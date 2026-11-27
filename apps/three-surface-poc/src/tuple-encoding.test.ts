@@ -22,7 +22,6 @@ import {
   PROJECT_SHAPE_FIXTURE_TEXTS_WITHOUT_PRECEDENCE,
   REJECTING_AUTHORITY,
   projectShapeFixtureGit,
-  projectShapeItemStateFixture,
 } from './test-project-shape-fixture.js';
 import { TRAJECTORY_HUMAN_PATH } from './trajectory.js';
 
@@ -72,32 +71,29 @@ function attribute(tag: string, name: string): string | undefined {
 }
 
 const VARIANT_NAMES = ['unevaluated', 'rejected', 'observed', 'secret', 'degraded', 'missing-freshness'] as const;
-const shared = sharedFixtureModels<(typeof VARIANT_NAMES)[number]>((cleanups) => {
+type VariantName = (typeof VARIANT_NAMES)[number];
+const shared = sharedFixtureModels<VariantName>((cleanups) => {
   const base = buildFixtureModel(cleanups, { projectShape: { authority: ADMITTING_AUTHORITY, runGit: projectShapeFixtureGit() } });
+  const currency = ADMITTING_AUTHORITY.currency;
+  if (currency?.kind !== 'effective') throw new Error('fixture currency registry is missing');
+  const authorityWithoutAccountBound = {
+    ...ADMITTING_AUTHORITY,
+    currency: { ...currency, bounds: currency.bounds.filter(({ claimClass }) => claimClass !== 'project-account-statement') },
+  };
   return {
     unevaluated: buildFixtureModel(cleanups),
     rejected: buildFixtureModel(cleanups, { projectShape: { authority: REJECTING_AUTHORITY, runGit: projectShapeFixtureGit() } }),
     observed: base,
     secret: buildFixtureModel(cleanups, { projectShape: { authority: ADMITTING_AUTHORITY, runGit: projectShapeFixtureGit(PROJECT_SHAPE_FIXTURE_TEXTS_WITH_SECRET) } }),
     degraded: buildFixtureModel(cleanups, { projectShape: { authority: ADMITTING_AUTHORITY, runGit: projectShapeFixtureGit(PROJECT_SHAPE_FIXTURE_TEXTS_WITHOUT_PRECEDENCE) } }),
-    'missing-freshness': withoutFreshness(projectShapeItemStateFixture(base, 'unknown')),
+    'missing-freshness': buildFixtureModel(cleanups, { projectShape: { authority: authorityWithoutAccountBound, runGit: projectShapeFixtureGit() } }),
   };
 });
 beforeAll(shared.prepare, SHARED_FIXTURE_TIMEOUT_MS);
 afterAll(shared.remove);
 
-function variants(): readonly { readonly name: string; readonly model: PocModel }[] {
+function variants(): readonly { readonly name: VariantName; readonly model: PocModel }[] {
   return VARIANT_NAMES.map((name) => ({ name, model: shared.get(name) }));
-}
-
-/** One Unknown item with no freshness: the absence the slot must not hold. */
-function withoutFreshness(model: PocModel): PocModel {
-  const shape = model.projectShape;
-  if (shape.kind !== 'observed') throw new Error('fixture shape unavailable');
-  const item = shape.items.find((candidate) => candidate.state === 'unknown');
-  if (item === undefined) throw new Error('unknown item missing');
-  const absent = { ...item, claim: { ...item.claim, epistemic: { ...item.claim.epistemic, freshness: undefined } } };
-  return { ...model, projectShape: { ...shape, items: shape.items.map((candidate) => candidate === item ? absent : candidate) } };
 }
 
 /** The observed fixture with one item's tier replaced by `tier`. */
@@ -114,7 +110,14 @@ interface Census {
   readonly tuples: number;
   readonly histogram: Record<string, Record<string, number>>;
   readonly absences: number;
+  readonly unevaluated: number;
 }
+
+const NO_BOUND_REASON = 'no-currency-bound-declared';
+const NO_BOUND_DESTINATION = '#polaris-gap-no-currency-bound-declared';
+const NO_BOUND_LABEL = 'Currency bound not declared';
+const NO_BOUND_ROUTE = 'Declare the bound in quality policy';
+const NO_EVALUATION = 'evaluation:not-evaluated';
 
 /** The served rule that renders one family value's mark on a tuple. */
 function markRule(family: keyof typeof SLOTS, value: string): string {
@@ -132,37 +135,59 @@ function serverCensus(html: string, omit?: 'tier' | 'freshness' | 'challenge'): 
   const histogram: Record<string, Record<string, number>> = { label: {}, tier: {}, freshness: {}, challenge: {} };
   let tuples = 0;
   let absences = 0;
+  let unevaluated = 0;
   const bump = (family: string, value: string): void => {
     const counts = histogram[family] as Record<string, number>;
     counts[value] = (counts[value] ?? 0) + 1;
   };
-  for (const match of body.matchAll(/<span class="claim-tuple"[^>]*>[^<]*<\/span>(<i><\/i>)?(<span class="freshness-absence"[^>]*>)?/g)) {
+  for (const match of body.matchAll(/(<span class="claim-tuple"[^>]*>[^<]*<\/span>)(<i><\/i>)?(<details class="freshness-absence"[^>]*>[\s\S]*?<\/details>)?/g)) {
     tuples += 1;
-    const tag = match[0];
+    const tag = match[1] ?? '';
+    const disclosure = match[3];
     const label = attribute(tag, 'data-epistemic-label') as string;
     const tier = attribute(tag, 'data-epistemic-tier') as string;
     const freshness = attribute(tag, 'data-epistemic-freshness');
     const challenge = attribute(tag, 'data-challenge-state') as string;
-    if (match[1] === undefined) throw new Error(`no mark element after the tuple ${tier}/${freshness ?? '-'}/${challenge}`);
+    if (match[2] === undefined) throw new Error(`no mark element after the tuple ${tier}/${freshness ?? '-'}/${challenge}`);
     const fields = [['tier', tier], ...(freshness === undefined ? [] : [['freshness', freshness]]), ['challenge', challenge]] as [keyof typeof SLOTS, string][];
     for (const [family, value] of fields) {
       if (TREATMENTS[value] === undefined || !css.includes(markRule(family, value))) throw new Error(`no served ${family} mark rule resolves ${value}`);
     }
     bump('label', label);
     for (const [family, value] of fields) if (family !== omit) bump(family, value);
-    if (freshness === undefined) {
+    if (attribute(tag, 'data-evaluation-id') === NO_EVALUATION) {
+      if (label !== 'Unknown' || freshness !== undefined || disclosure !== undefined) throw new Error('unevaluated tuple claims a currency judgment');
+      unevaluated += 1;
+    } else if (freshness === undefined) {
       if (label !== 'Unknown') throw new Error('a positive claim has no freshness');
-      if (match[2] === undefined) throw new Error('missing freshness is not disclosed beside the tuple');
+      if (disclosure === undefined) throw new Error('missing freshness is not disclosed beside the tuple');
+      const details = /^<details\b[^>]*>/.exec(disclosure)?.[0] ?? '';
+      const summary = /^\s*(<summary\b[^>]*>)([^<]+)<\/summary>/.exec(disclosure.slice(details.length));
+      const owner = attribute(tag, 'data-claim-id') ?? attribute(tag, 'data-folded-currency-claim');
+      const name = attribute(summary?.[1] ?? '', 'aria-label') ?? '';
+      const title = `${NO_BOUND_LABEL} — ${owner}`;
+      if (owner === undefined || attribute(details, 'data-unknown-disclosure') !== owner ||
+          attribute(details, 'data-currency-arm') !== 'no-bound-declared' || /\sopen(?:\s|=|>)/.test(details) ||
+          summary?.[2] !== NO_BOUND_LABEL || (name !== title && !name.startsWith(`${title} — `))) {
+        throw new Error('missing named, closed currency disclosure for the owning tuple');
+      }
+      if (attribute(tag, 'data-epistemic-primary-reason') !== NO_BOUND_REASON ||
+          !disclosure.includes(`href="${NO_BOUND_DESTINATION}"`) ||
+          !disclosure.includes(`Route: ${NO_BOUND_ROUTE}.`) ||
+          !body.includes(`id="${NO_BOUND_DESTINATION.slice(1)}"`)) {
+        throw new Error('missing currency disclosure reason and Declare route');
+      }
       absences += 1;
-    } else if (match[2] !== undefined) {
+    } else if (disclosure !== undefined) {
       throw new Error('absence disclosed beside a tuple that carries freshness');
     }
   }
   const independent = [...body.matchAll(/class="claim-tuple"/g)].length;
   if (independent !== tuples) throw new Error(`census reached ${tuples} of ${independent} tuples`);
+  if ([...body.matchAll(/class="freshness-absence"/g)].length !== absences) throw new Error('currency disclosures escaped their owning tuple');
   const sum = (family: string): number => Object.values(histogram[family] as Record<string, number>).reduce((a, b) => a + b, 0);
-  if (sum('tier') !== tuples || sum('challenge') !== tuples || sum('freshness') + absences !== tuples) throw new Error('a family does not cover the tuple denominator');
-  return { tuples, histogram, absences };
+  if (sum('tier') !== tuples || sum('challenge') !== tuples || sum('freshness') + absences + unevaluated !== tuples) throw new Error('a family does not cover the tuple denominator');
+  return { tuples, histogram, absences, unevaluated };
 }
 
 describe('tuple field encoding tables (syzygy-dov.3.2; P-70 M3 slice 5)', () => {
@@ -225,7 +250,14 @@ describe('tuple field encoding tables (syzygy-dov.3.2; P-70 M3 slice 5)', () => 
 
   it('follows every served tuple with marks that resolve its declared values, keeps the freshness slot closed at four, and discloses its absence', () => {
     let total = 0;
-    let absences = 0;
+    const expected = {
+      unevaluated: [0, 7],
+      rejected: [7, 0],
+      observed: [0, 0],
+      secret: [0, 0],
+      degraded: [0, 0],
+      'missing-freshness': [6, 0],
+    };
     for (const { name, model } of variants()) {
       const html = renderPolarisPage(model);
       const census = serverCensus(html);
@@ -233,15 +265,10 @@ describe('tuple field encoding tables (syzygy-dov.3.2; P-70 M3 slice 5)', () => 
       for (const value of Object.keys(census.histogram['tier'] as object)) expect([...TIERS, 'unstated'], `${name}: ${value}`).toContain(value);
       const attributes = [...html.matchAll(/\sdata-epistemic-freshness="([^"]*)"/g)].map((match) => match[1]);
       for (const value of attributes) expect(FRESHNESS).toContain(value);
-      for (const absence of html.matchAll(/<span class="freshness-absence"[^>]*>([\s\S]*?)<\/span>/g)) {
-        expect(absence[1]).toBe('Currency bound not declared; this claim remains Unknown. Route: Declare the bound in quality policy.');
-        expect(absence[0]).not.toContain('href=');
-      }
+      expect([census.absences, census.unevaluated], name).toEqual(expected[name]);
       total += census.tuples;
-      absences += census.absences;
     }
     expect(total).toBeGreaterThan(150);
-    expect(absences).toBe(1);
   });
 
   it('rejects a census that drops a family, a fifth freshness value, a positive claim with no freshness, or a mark that does not resolve, and refuses to render an undeclared tier', () => {
@@ -251,9 +278,18 @@ describe('tuple field encoding tables (syzygy-dov.3.2; P-70 M3 slice 5)', () => 
     for (const family of ['tier', 'freshness', 'challenge'] as const) expect(() => serverCensus(html, family)).toThrow();
     const fifth = html.replace(/data-epistemic-freshness="fresh"/, 'data-epistemic-freshness="unrecorded"');
     expect(() => serverCensus(fifth)).toThrow();
-    const positive = html.replace(/(<span class="claim-tuple"[^>]*data-epistemic-label=")Unknown("[^>]*>[^<]*<\/span><i><\/i><span class="freshness-absence")/, '$1Observed$2');
+    const positive = html.replace(/(<span class="claim-tuple"[^>]*data-epistemic-label=")Unknown("[^>]*>[^<]*<\/span><i><\/i><details class="freshness-absence")/, '$1Observed$2');
     expect(positive).not.toBe(html);
     expect(() => serverCensus(positive)).toThrow('a positive claim has no freshness');
+    const separated = html.replace('<i></i><details class="freshness-absence"', '<i></i><span></span><details class="freshness-absence"');
+    expect(separated).not.toBe(html);
+    expect(() => serverCensus(separated)).toThrow('missing freshness is not disclosed beside the tuple');
+    const unnamed = html.replace(/(<details class="freshness-absence"[^>]*>\s*<summary) aria-label="[^"]+"/, '$1');
+    expect(unnamed).not.toBe(html);
+    expect(() => serverCensus(unnamed)).toThrow('missing named, closed currency disclosure');
+    const misrouted = html.replace(/(<details class="freshness-absence"[^>]*>[\s\S]*?)href="#polaris-gap-no-currency-bound-declared"/, '$1href="#unrelated-target"');
+    expect(misrouted).not.toBe(html);
+    expect(() => serverCensus(misrouted)).toThrow('missing currency disclosure reason and Declare route');
     const swapped = html.replace('[data-epistemic-tier="report-fact"]::after { content: "◇ "', '[data-epistemic-tier="report-fact"]::after { content: "○ "');
     expect(swapped).not.toBe(html);
     expect(() => serverCensus(swapped)).toThrow('no served tier mark rule');
@@ -288,6 +324,15 @@ describe('tuple field encoding tables (syzygy-dov.3.2; P-70 M3 slice 5)', () => 
           expect(runtime.queried, `${form} ${path}`).toBe(runtime.walked);
           expect(runtime.walked, `${form} ${path}`).toBe(server.tuples);
           expect(runtime.histogram, `${form} ${path}`).toEqual(server.histogram);
+          expect(runtime.absences, `${form} ${path}`).toBe(server.absences);
+          expect(runtime.unevaluated, `${form} ${path}`).toBe(server.unevaluated);
+          if (path === POLARIS_HUMAN_PATH) {
+            await page.evaluate(`document.querySelector('details.freshness-absence > summary').focus()`);
+            await page.press('Enter');
+            expect(await page.evaluate(`document.querySelector('details.freshness-absence[open] a[href="#polaris-gap-no-currency-bound-declared"]').checkVisibility()`), form).toBe(true);
+            await page.press('Enter');
+            expect(await page.evaluate(`document.querySelectorAll('details.freshness-absence[open]').length`), form).toBe(0);
+          }
           perPage[path] = runtime;
         }
         // The page population is hand-typed: Home plus the three surfaces.
@@ -299,16 +344,16 @@ describe('tuple field encoding tables (syzygy-dov.3.2; P-70 M3 slice 5)', () => 
         expect(total).toBeGreaterThan(40);
         expect((perPage[POC_HUMAN_PATH] as BrowserTupleCensus).walked).toBe(0);
         expect((perPage[POLARIS_HUMAN_PATH] as BrowserTupleCensus).glossaryRows).toBe(12);
+        expect((perPage[POLARIS_HUMAN_PATH] as BrowserTupleCensus).absences).toBe(6);
       }
     });
   }, 60_000); // eight served-page loads in a real browser: worst 7.6 s over 5 alone runs at load1 62-71 (docs/evidence/syzygy-bpyt-4-31/durations/tuple-encoding.test.tests.json)
 });
 
-interface BrowserTupleCensus {
+interface BrowserTupleCensus extends Omit<Census, 'tuples'> {
   readonly queried: number;
   readonly walked: number;
   readonly glossaryRows: number;
-  readonly histogram: Record<string, Record<string, number>>;
   readonly failures: readonly string[];
 }
 
@@ -320,6 +365,11 @@ async function browserTupleCensus(page: BrowserPage): Promise<BrowserTupleCensus
   return page.evaluate<BrowserTupleCensus>(`(() => {
     const TREATMENTS = ${JSON.stringify(TREATMENTS)};
     const RGB = ${JSON.stringify(RGB)};
+    const noBoundReason = ${JSON.stringify(NO_BOUND_REASON)};
+    const noBoundDestination = ${JSON.stringify(NO_BOUND_DESTINATION)};
+    const noBoundLabel = ${JSON.stringify(NO_BOUND_LABEL)};
+    const noBoundRoute = ${JSON.stringify(NO_BOUND_ROUTE)};
+    const noEvaluation = ${JSON.stringify(NO_EVALUATION)};
     const failures = [];
     const histogram = { label: {}, tier: {}, freshness: {}, challenge: {} };
     const bump = (family, value) => { histogram[family][value] = (histogram[family][value] || 0) + 1; };
@@ -334,12 +384,14 @@ async function browserTupleCensus(page: BrowserPage): Promise<BrowserTupleCensus
     const PSEUDO = { tier: '::after', freshness: '::before', challenge: '::after' };
     const queried = document.querySelectorAll('.claim-tuple').length;
     let walked = 0;
+    let absences = 0;
+    let unevaluated = 0;
     const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT);
     while (nodes.nextNode()) {
       const tuple = nodes.currentNode;
       if (!tuple.classList.contains('claim-tuple')) continue;
       walked++;
-      const id = tuple.getAttribute('data-claim-id');
+      const id = tuple.getAttribute('data-claim-id') ?? tuple.getAttribute('data-folded-currency-claim');
       const fields = [['tier', tuple.getAttribute('data-epistemic-tier')], ['freshness', tuple.getAttribute('data-epistemic-freshness')], ['challenge', tuple.getAttribute('data-challenge-state')]].filter((field) => field[1] !== null);
       bump('label', tuple.getAttribute('data-epistemic-label'));
       const mark = tuple.nextElementSibling;
@@ -348,10 +400,34 @@ async function browserTupleCensus(page: BrowserPage): Promise<BrowserTupleCensus
         bump(family, value);
         check(family === 'tier' ? tuple : mark, PSEUDO[family], value, id + ' ' + family);
       }
-      if (tuple.getAttribute('data-epistemic-freshness') === null) {
+      const absence = mark.nextElementSibling;
+      const hasAbsence = absence?.classList.contains('freshness-absence');
+      const isUnevaluated = tuple.getAttribute('data-evaluation-id') === noEvaluation;
+      const hasFreshness = tuple.hasAttribute('data-epistemic-freshness');
+      if (isUnevaluated) unevaluated++;
+      if (isUnevaluated && (hasFreshness || hasAbsence)) failures.push(id + ': unevaluated tuple claims a currency judgment');
+      if (hasFreshness && hasAbsence) failures.push(id + ': absence disclosed beside a tuple that carries freshness');
+      if (!hasFreshness) {
         const empty = getComputedStyle(mark, '::before').content;
         if (empty !== 'none' && empty !== 'normal') failures.push(id + ': freshness mark without a value ' + empty);
-        if (!(mark.nextElementSibling && mark.nextElementSibling.classList.contains('freshness-absence'))) failures.push(id + ': absence not disclosed');
+        if (tuple.getAttribute('data-epistemic-label') !== 'Unknown') failures.push(id + ': positive claim without freshness');
+        if (!isUnevaluated) {
+          if (!hasAbsence || !(absence instanceof HTMLDetailsElement) || absence.open || absence.dataset.currencyArm !== 'no-bound-declared' || absence.dataset.unknownDisclosure !== id) {
+            failures.push(id + ': missing closed currency disclosure for the owning tuple'); continue;
+          }
+          const heading = absence.firstElementChild;
+          const title = noBoundLabel + ' — ' + id;
+          const name = heading?.getAttribute('aria-label');
+          if (heading?.tagName !== 'SUMMARY' || heading.textContent !== noBoundLabel || !name || (name !== title && !name.startsWith(title + ' — '))) {
+            failures.push(id + ': missing named currency summary');
+          }
+          const route = absence.querySelector('a[href="' + noBoundDestination + '"]');
+          const target = document.getElementById(noBoundDestination.slice(1));
+          if (!route || route.textContent !== noBoundReason || !target || target.closest('details') !== null || !absence.textContent.includes('Route: ' + noBoundRoute + '.')) {
+            failures.push(id + ': missing currency disclosure reason and Declare route');
+          }
+          absences++;
+        }
       }
     }
     const rows = [...document.querySelectorAll('#polaris-claim-states li[class^="tt-"]')];
@@ -361,6 +437,7 @@ async function browserTupleCensus(page: BrowserPage): Promise<BrowserTupleCensus
       check(row, '::before', value, 'glossary');
       if (getComputedStyle(row).color !== RGB[TREATMENTS[value] ? TREATMENTS[value][2] : '']) failures.push('glossary: row colour for ' + value);
     }
-    return { queried, walked, glossaryRows: rows.length, histogram, failures };
+    if (document.querySelectorAll('.freshness-absence').length !== absences) failures.push('currency disclosures escaped their owning tuple');
+    return { queried, walked, glossaryRows: rows.length, histogram, absences, unevaluated, failures };
   })()`);
 }
