@@ -674,7 +674,7 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     if (currency?.kind !== 'effective') throw new Error('fixture registry is missing');
     const authority = { ...ADMITTING_AUTHORITY, currency: {
       ...currency,
-      bounds: currency.bounds.filter(({ claimClass }) => claimClass !== 'project-account-statement'),
+      bounds: currency.bounds.filter(({ claimClass }) => claimClass !== 'project-account-statement' && claimClass !== 'project-account-section'),
     } };
     const model = buildFixtureModel(cleanups, {
       evaluationAsOf: '2026-09-14T10:00:00.001Z',
@@ -685,7 +685,7 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     });
     if (model.projectShape.kind !== 'observed') throw new Error('fixture observation unavailable');
     expect(model.projectShape.claim.currency).toEqual({ state: 'stale', basis: 'age-exceeds-bound' });
-    expect(model.projectShape.currencyCounts.unbounded).toBe(6);
+    expect(model.projectShape.currencyCounts.unbounded).toBe(19);
     expect(model.projectShape.unenumeratedHeadings.map((heading) => heading.claim.currency)).toEqual([{ state: 'no-bound-declared' }]);
     expect(model.projectShape.currencyCounts.fresh).toBeGreaterThan(0);
     expect(model.projectShape.currencyCounts.stale).toBeGreaterThan(0);
@@ -705,9 +705,23 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     const humanMounted = serveRoute(routes, '/polaris', mounted);
     const machine = serveRoute(routes, POC_MACHINE_PATH);
     for (const [host, html] of [[direct.host, human], [mounted.host, humanMounted]] as const) {
-      // Six account sections and the separately rendered fixture heading.
-      // The literal census must catch a tuple duplicated with its disclosure.
+      // Six main account sections, their six extracted items and six facts,
+      // the class summary, and the separately rendered fixture heading.
+      // Ownership alone cannot detect a tuple duplicated with its disclosure.
       expect.soft(currencyDisclosureNames(html), host).toEqual([
+        'Currency bound not declared — claim:class:project-account-section',
+        'Currency bound not declared — claim:fact:item:project-account-section:architecture — folded claims',
+        'Currency bound not declared — claim:fact:item:project-account-section:promises — folded claims',
+        'Currency bound not declared — claim:fact:item:project-account-section:purpose — folded claims',
+        'Currency bound not declared — claim:fact:item:project-account-section:refusals — folded claims',
+        'Currency bound not declared — claim:fact:item:project-account-section:v1-scope — folded claims',
+        'Currency bound not declared — claim:fact:item:project-account-section:v1-success — folded claims',
+        'Currency bound not declared — claim:item:project-account-section:architecture — folded claims',
+        'Currency bound not declared — claim:item:project-account-section:promises — folded claims',
+        'Currency bound not declared — claim:item:project-account-section:purpose — folded claims',
+        'Currency bound not declared — claim:item:project-account-section:refusals — folded claims',
+        'Currency bound not declared — claim:item:project-account-section:v1-scope — folded claims',
+        'Currency bound not declared — claim:item:project-account-section:v1-success — folded claims',
         'Currency bound not declared — claim:project-account:architecture',
         'Currency bound not declared — claim:project-account:promises',
         'Currency bound not declared — claim:project-account:purpose',
@@ -716,6 +730,9 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
         'Currency bound not declared — claim:project-account:v1-success',
         'Currency bound not declared — claim:unenumerated-heading:about/heart-and-soul/v1.md:28',
       ]);
+      const folded = containers(html, 'data-folded-currency-claims');
+      expect(folded).toHaveLength(1);
+      expect.soft(currencyDisclosureNames(folded[0]?.inner ?? ''), host).toHaveLength(12);
       expect(html).toContain('data-currency-basis="age-exceeds-bound"');
       expect(html).toContain('data-currency-count="broken" data-currency-unreachable="true"');
       expect(html).toContain('data-currency-count="superseded" data-currency-unreachable="true"');
