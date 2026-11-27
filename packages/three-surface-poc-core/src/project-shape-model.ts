@@ -672,7 +672,9 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       const shapeInput = { claimId: 'claim:project-shape', evaluationId, support: sources.flatMap((source) => source.claim.support) };
       const [firstReason, ...otherReasons] = memberReasons;
       const shapeClaim = judgeClaim(firstReason === undefined ? observedClaim(shapeInput) : unknownClaim(shapeInput, firstReason, otherReasons), judge);
-      const members = [...projectAccount, ...sources, ...items, ...Object.values(classes), ...facts, ...unenumeratedHeadings].map((member) => member.claim);
+      // The whole-shape reason counts already use this population. The
+      // separate unenumerated-heading disclosures do not add members to it.
+      const members = [...projectAccount, ...sources, ...items, ...Object.values(classes), ...facts].map((member) => member.claim);
 
       const shape: ProjectShape = {
         kind: 'observed',

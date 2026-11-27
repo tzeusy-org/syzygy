@@ -643,16 +643,23 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
   });
 
   it('serves one fixed mixed currency evaluation identically on both host forms and in JSON', () => {
+    const currency = ADMITTING_AUTHORITY.currency;
+    if (currency?.kind !== 'effective') throw new Error('fixture registry is missing');
+    const authority = { ...ADMITTING_AUTHORITY, currency: {
+      ...currency,
+      bounds: currency.bounds.filter(({ claimClass }) => claimClass !== 'project-account-statement'),
+    } };
     const model = buildFixtureModel(cleanups, {
       evaluationAsOf: '2026-09-14T10:00:00.001Z',
-      projectShape: { authority: ADMITTING_AUTHORITY, runGit: projectShapeFixtureGit({
+      projectShape: { authority, runGit: projectShapeFixtureGit({
         ...PROJECT_SHAPE_FIXTURE_TEXTS,
         'about/heart-and-soul/v1.md': PROJECT_SHAPE_FIXTURE_TEXTS['about/heart-and-soul/v1.md']!.replace('### Observability', '### Gateways\n\n### Observability'),
       }) },
     });
     if (model.projectShape.kind !== 'observed') throw new Error('fixture observation unavailable');
     expect(model.projectShape.claim.currency).toEqual({ state: 'stale', basis: 'age-exceeds-bound' });
-    expect(model.projectShape.currencyCounts.unbounded).toBe(1);
+    expect(model.projectShape.currencyCounts.unbounded).toBe(6);
+    expect(model.projectShape.unenumeratedHeadings.map((heading) => heading.claim.currency)).toEqual([{ state: 'no-bound-declared' }]);
     expect(model.projectShape.currencyCounts.fresh).toBeGreaterThan(0);
     expect(model.projectShape.currencyCounts.stale).toBeGreaterThan(0);
     const reports = sweep(model).reports;

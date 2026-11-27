@@ -81,7 +81,10 @@ describe('the parsers read a JSON container as an object only when it is one', (
   it.each(NOT_OBJECTS)('surface a first registry entry that is %s as the malformed entries list', (_label, entry) => {
     expect(registryOf({ entries: [entry] })).toEqual({
       kind: 'parsed',
-      fields: { governanceHome: MISSING, project: MISSING, repository: present([entry]), readOnlyAuthority: MISSING, writeSurface: MISSING },
+      fields: {
+        governanceHome: MISSING, project: MISSING, repository: present([entry]),
+        readOnlyAuthority: MISSING, writeSurface: MISSING, currencyBounds: MISSING, currencyBoundSemantics: MISSING,
+      },
     });
   });
 

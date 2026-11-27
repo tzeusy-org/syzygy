@@ -431,9 +431,10 @@ describe('PWB-REQ-002 (class-granular) — an unenumerated heading in the compos
     });
     expect(catalog.reasonCounts).toEqual({ primary: { 'no-currency-bound-declared': 1 }, secondary: { 'missing-declaration': 1 } });
     expect(mixed.claim.epistemic.freshness).toBe('fresh');
-    expect(mixed.currencyCounts.unbounded).toBe(mixed.sources.length + 1);
+    expect(mixed.unenumeratedHeadings.map((heading) => heading.claim.currency)).toEqual([{ state: 'no-bound-declared' }]);
+    expect(mixed.currencyCounts.unbounded).toBe(mixed.sources.length);
     expect(mixed.currencyCounts.membership).toBe(mixed.currencyCounts.fresh + mixed.currencyCounts.unbounded);
-    expect(mixed.reasonCounts.primary['no-currency-bound-declared']).toBe(mixed.sources.length + 1);
+    expect(mixed.reasonCounts.primary['no-currency-bound-declared']).toBe(mixed.sources.length);
   });
 
   it('mints no item and keeps the nine headings\' items modeled', () => {
