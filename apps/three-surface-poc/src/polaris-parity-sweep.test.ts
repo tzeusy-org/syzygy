@@ -152,6 +152,13 @@ function containers(html: string, attribute: string): { readonly tag: string; re
   return out;
 }
 
+function currencyDisclosureNames(html: string): string[] {
+  return containers(html, 'data-currency-arm').map(({ inner }) => {
+    const summary = /^\s*<summary\b([^>]*)>/.exec(inner);
+    return attrsOf(summary?.[1] ?? '').get('aria-label') ?? '<missing disclosure name>';
+  }).sort();
+}
+
 // ---------------------------------------------------------------------------
 // Multiset comparison, reporting both denominators.
 
@@ -697,8 +704,18 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     const human = serveRoute(routes, '/polaris', direct);
     const humanMounted = serveRoute(routes, '/polaris', mounted);
     const machine = serveRoute(routes, POC_MACHINE_PATH);
-    for (const html of [human, humanMounted]) {
-      expect(html).toContain('data-currency-arm="no-bound-declared"');
+    for (const [host, html] of [[direct.host, human], [mounted.host, humanMounted]] as const) {
+      // Six account sections and the separately rendered fixture heading.
+      // The literal census must catch a tuple duplicated with its disclosure.
+      expect.soft(currencyDisclosureNames(html), host).toEqual([
+        'Currency bound not declared — claim:project-account:architecture',
+        'Currency bound not declared — claim:project-account:promises',
+        'Currency bound not declared — claim:project-account:purpose',
+        'Currency bound not declared — claim:project-account:refusals',
+        'Currency bound not declared — claim:project-account:v1-scope',
+        'Currency bound not declared — claim:project-account:v1-success',
+        'Currency bound not declared — claim:unenumerated-heading:about/heart-and-soul/v1.md:28',
+      ]);
       expect(html).toContain('data-currency-basis="age-exceeds-bound"');
       expect(html).toContain('data-currency-count="broken" data-currency-unreachable="true"');
       expect(html).toContain('data-currency-count="superseded" data-currency-unreachable="true"');
@@ -714,6 +731,24 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     expect(sizes.direct).toBeLessThan(1650000);
     expect(sizes.mounted).toBeLessThan(1650000);
     expect(sizes.machine).toBeLessThan(16777216);
+  });
+
+  it('binds every repeated refused currency disclosure to its literal placement on both hosts', () => {
+    const model = modelFor('not-admitted', 'not-evaluated');
+    const routes = pocRoutes(() => model);
+    // One machine claim appears in seven intentional page placements.
+    for (const host of ['127.0.0.1:1', 'tzeusy.parrot-hen.ts.net']) {
+      const html = serveRoute(routes, '/polaris', { host });
+      expect.soft(currencyDisclosureNames(html), host).toEqual([
+        'Currency bound not declared — claim:project-shape — How Butlers is built',
+        'Currency bound not declared — claim:project-shape — Project catalog',
+        'Currency bound not declared — claim:project-shape — Scope and principles',
+        'Currency bound not declared — claim:project-shape — What Butlers is',
+        'Currency bound not declared — claim:project-shape — What V1 ships',
+        'Currency bound not declared — claim:project-shape — opening summary',
+        'Currency bound not declared — claim:project-shape — source evidence',
+      ]);
+    }
   });
 
   // Pursuit N3 slice 3 (syzygy-u05.3): the resource-ledger headroom is one
