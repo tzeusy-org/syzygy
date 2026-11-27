@@ -158,7 +158,7 @@ describe('first-reading and item-level Unknown counterexamples (M3)', () => {
     expect(tag).toBeDefined();
     expect(tag).not.toContain('data-epistemic-freshness=');
     expect(html).toContain(`data-currency-arm="no-bound-declared" data-unknown-disclosure="${item.claim.claimId}"`);
-    expect(html).toContain('>Currency bound not declared</a>');
+    expect(html).toContain('>Currency bound not declared</summary>');
     expect(html).not.toContain('data-epistemic-freshness="unstated"');
     const originalShape = base.projectShape;
     if (originalShape.kind !== 'observed') throw new Error('observed base unavailable');
@@ -183,7 +183,9 @@ describe('Polaris complete epistemic tuples (PWB-REQ-007; RFC2-24, RFC6-14, RFC7
       for (const match of tuples) {
         const tag = match[0];
         const text = match[1] as string;
-        for (const field of TUPLE_FIELDS.filter((name) => name !== 'data-epistemic-freshness')) expect(attribute(tag, field), `${variant}: ${field} absent on ${tag}`).toBeDefined();
+        for (const field of TUPLE_FIELDS.filter((name) => name !== 'data-epistemic-freshness' && name !== 'data-claim-id')) expect(attribute(tag, field), `${variant}: ${field} absent on ${tag}`).toBeDefined();
+        const claimId = attribute(tag, 'data-claim-id') ?? attribute(tag, 'data-folded-currency-claim');
+        expect(claimId, `${variant}: claim identity absent on ${tag}`).toBeDefined();
         const label = attribute(tag, 'data-epistemic-label') as string;
         const tier = attribute(tag, 'data-epistemic-tier') as string;
         const primary = attribute(tag, 'data-epistemic-primary-reason') as string;
@@ -212,7 +214,7 @@ describe('Polaris complete epistemic tuples (PWB-REQ-007; RFC2-24, RFC6-14, RFC7
         // Text and attributes agree.
         expect(text).toContain(`· ${tier}${freshness === undefined ? '' : ` · ${freshness}`} · ${challenge}`);
         // Machine answer carries the identical tuple.
-        const claim = claimsById.get(attribute(tag, 'data-claim-id') as string);
+        const claim = claimsById.get(claimId as string);
         expect(claim, `${variant}: tuple for a claim not in the machine answer: ${tag}`).toBeDefined();
         if (claim === undefined) continue;
         expect(label).toBe(claim.epistemic.label);

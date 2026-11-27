@@ -290,7 +290,7 @@ describe('Polaris narrative claim blocks (PWB-REQ-014; RFC7-2, RFC7-3, RFC7-9)',
     expect(empty.html).not.toContain('href="#polaris-class-status-baseline-spec"');
 
     const aggregate = shape.classes['baseline-spec'];
-    const unavailable = shared.get('rejected').projectShape.claim;
+    const unavailable = shared.get('unevaluated').projectShape.claim;
     const withheld: PocModel = {
       ...model,
       projectShape: {
@@ -401,7 +401,7 @@ describe('Polaris narrative claim blocks (PWB-REQ-014; RFC7-2, RFC7-3, RFC7-9)',
     const shape = base.projectShape;
     if (shape.kind !== 'observed') throw new Error('synthetic project shape unavailable');
     const aggregate = shape.classes['catalog-entry'];
-    const refused = shared.get('rejected').projectShape.claim;
+    const refused = shared.get('unevaluated').projectShape.claim;
     const input: PocModel = {
       ...base,
       projectShape: {

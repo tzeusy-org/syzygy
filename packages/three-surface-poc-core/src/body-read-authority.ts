@@ -333,7 +333,8 @@ const CURRENCY_SEMANTICS = [
 
 export type RegistryCurrency =
   | { readonly kind: 'effective'; readonly bounds: readonly CurrencyBoundDeclaration[]; readonly semantics: Readonly<Record<(typeof CURRENCY_SEMANTICS)[number], string>> }
-  | { readonly kind: 'ineffective'; readonly declaredClasses: readonly string[] };
+  | { readonly kind: 'ineffective'; readonly declaredClasses: readonly string[] }
+  | { readonly kind: 'invalid' };
 
 export interface BodyReadAuthorityEvaluation {
   readonly evaluationId: string;
@@ -721,7 +722,8 @@ function registryCurrency(artifact: ArtifactInput, registry: AuthorityState): Re
   const parsed = parseRegistryArtifact(artifact.bytes);
   if (parsed.kind !== 'parsed') return undefined;
   const { currencyBounds, currencyBoundSemantics } = parsed.fields;
-  if (currencyBounds.kind !== 'present' || !Array.isArray(currencyBounds.value)) return undefined;
+  if (currencyBounds.kind !== 'present') return undefined;
+  if (!Array.isArray(currencyBounds.value)) return { kind: 'invalid' };
   const bounds: CurrencyBoundDeclaration[] = [];
   const declaredClasses = new Set<string>();
   for (const row of currencyBounds.value as unknown[]) {
@@ -732,13 +734,16 @@ function registryCurrency(artifact: ArtifactInput, registry: AuthorityState): Re
       bounds.push({ claimClass: row['claimClass'], maxAgeMs: age });
     }
   }
-  if (registry.kind !== 'valid' || bounds.length !== currencyBounds.value.length || bounds.length !== declaredClasses.size) {
+  if (registry.kind !== 'valid') {
     return { kind: 'ineffective', declaredClasses: [...declaredClasses] };
+  }
+  if (bounds.length !== currencyBounds.value.length || bounds.length !== declaredClasses.size) {
+    return { kind: 'invalid' };
   }
   const semantics = currencyBoundSemantics.kind === 'present' ? currencyBoundSemantics.value : undefined;
   if (!isRecord(semantics) || Object.keys(semantics).length !== CURRENCY_SEMANTICS.length ||
     CURRENCY_SEMANTICS.some((key) => typeof semantics[key] !== 'string' || (semantics[key] as string).trim() === '')) {
-    return { kind: 'ineffective', declaredClasses: [...declaredClasses] };
+    return { kind: 'invalid' };
   }
   return { kind: 'effective', bounds, semantics: semantics as Record<(typeof CURRENCY_SEMANTICS)[number], string> };
 }

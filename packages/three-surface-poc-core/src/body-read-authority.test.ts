@@ -32,6 +32,7 @@ import {
   type BodyReadAuthorityExpectations,
   type BodyReadAuthorityInputs,
 } from './body-read-authority.js';
+import { projectShapeCurrencyJudge } from './project-shape-currency.js';
 import { PWB_ADMISSION_FAILURE_MAPPING, observeProjectShape } from './project-shape-observer.js';
 import { frozenCensus } from './test-frozen.testkit.js';
 
@@ -554,11 +555,27 @@ describe('PWB-REQ-005 valid triples (8)', () => {
     const duplicate = evaluateBodyReadAuthority(inputs({ registry: { artifactText: registryArtifact({ entry: {
       currencyBounds: [...currencyBounds, currencyBounds[0]], currencyBoundSemantics,
     } }) } }));
-    expect(duplicate.currency?.kind).toBe('ineffective');
+    expect(duplicate.currency).toEqual({ kind: 'invalid' });
     const malformed = evaluateBodyReadAuthority(inputs({ registry: { artifactText: registryArtifact({ entry: {
       currencyBounds, currencyBoundSemantics: { ...currencyBoundSemantics, measuredTo: '' },
     } }) } }));
-    expect(malformed.currency?.kind).toBe('ineffective');
+    expect(malformed.currency).toEqual({ kind: 'invalid' });
+    const malformedBound = registryArtifact({ entry: {
+      currencyBounds: [{ claimClass: 'project-shape', maxAgeMs: -1 }], currencyBoundSemantics,
+    } });
+    const invalidBound = evaluateBodyReadAuthority(inputs({ registry: { artifactText: malformedBound } }));
+    const withdrawnBound = evaluateBodyReadAuthority(inputs({ registry: { artifactText: malformedBound, lifecycle: { revokedBy: 'new-act' } } }));
+    expect(invalidBound.registry.kind).toBe('valid');
+    expect(invalidBound.currency).toEqual({ kind: 'invalid' });
+    expect(withdrawnBound.registry.kind).toBe('invalid');
+    const prior = { label: 'Observed', tier: 'report-fact' } as const;
+    const judge = (evaluation: BodyReadAuthorityEvaluation) =>
+      projectShapeCurrencyJudge(evaluation.currency, '2026-08-15T10:00:00Z', '2026-08-15T10:00:00Z')('claim:project-shape', prior);
+    expect(judge(invalidBound)).toEqual({
+      epistemic: { label: 'Unknown', reasons: { primary: 'no-currency-bound-declared', secondary: [] } },
+      currency: { state: 'no-bound-declared' },
+    });
+    expect(judge(withdrawnBound).currency).toMatchObject({ state: 'no-bound-declared', contradiction: { clause: 'RFC2-9', actor: 'owner' } });
     expect(evaluateBodyReadAuthority(inputs()).currency).toBeUndefined();
   });
 

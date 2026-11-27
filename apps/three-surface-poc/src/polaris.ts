@@ -333,7 +333,7 @@ function workItemsSection(model: PocModel): string {
  * them field by field to the machine answer, and as text for the reader.
  * Absent tier is an explicit absence. Missing freshness has no fifth value:
  * it stays outside the closed slot and can only accompany Unknown. */
-function claimTuple(claim: ProjectShapeClaim): string {
+function claimTuple(claim: ProjectShapeClaim, place?: string): string {
   const tier = claim.epistemic.tier ?? 'unstated';
   const epistemic = claim.epistemic;
   const freshness = epistemic.freshness;
@@ -350,9 +350,16 @@ function claimTuple(claim: ProjectShapeClaim): string {
   const arm = claim.currency?.state === 'no-bound-declared' ? claim.currency : undefined;
   const basis = claim.currency?.state === 'stale' ? ` data-currency-basis="${escapeHtml(claim.currency.basis)}"` : '';
   const contradiction = arm?.contradiction;
+  // Folded rows disclose the same tuple on demand without changing which
+  // claims have a standalone row in the existing narrative.
+  const identityAttribute = place === 'folded claims' ? 'data-folded-currency-claim' : 'data-claim-id';
+  const boundLabel = 'label.currency-bound-not-declared';
   const absence = arm === undefined ? '' :
-    `<span class="freshness-absence" data-currency-arm="no-bound-declared" data-unknown-disclosure="${escapeHtml(claim.claimId)}" data-unknown-reason="no-currency-bound-declared"${DISCLOSURE}><a href="#${gapId('no-currency-bound-declared')}">Currency bound not declared</a>. ${copy('label.route')} ${escapeHtml(UNKNOWN_REASON_ROUTES['no-currency-bound-declared'])}.${contradiction === undefined ? '' : ` <span data-currency-contradiction="${contradiction.clause}">${contradiction.clause}: ${escapeHtml(contradiction.route)}.</span>`}</span>`;
-  return `<span class="claim-tuple" data-claim-id="${escapeHtml(claim.claimId)}" data-epistemic-label="${escapeHtml(epistemic.label)}" data-epistemic-tier="${escapeHtml(tier)}" data-epistemic-primary-reason="${escapeHtml(primary)}" data-epistemic-secondary-reasons="${escapeHtml(secondary.join(','))}"${freshnessAttribute}${basis} data-challenge-state="${escapeHtml(claim.challenge)}" data-evaluation-id="${escapeHtml(claim.evaluationId)}" aria-describedby="polaris-claim-states-lede"${DISCLOSURE}>${escapeHtml(epistemic.label)}${reasonText} · ${escapeHtml(tier)}${freshnessText} · ${escapeHtml(claim.challenge)}</span>${tupleMarks(tier, freshness, claim.challenge)}${absence}`;
+    `<details class="freshness-absence" data-currency-arm="no-bound-declared" data-unknown-disclosure="${escapeHtml(claim.claimId)}"${DISCLOSURE}>
+      <summary aria-label="${escapeHtml(`${copyText(boundLabel)} — ${claim.claimId}${place === undefined ? '' : ` — ${place}`}`)}"${copyAttr(boundLabel)}>${copy(boundLabel)}</summary>
+      <p>${unknownReasonRef('no-currency-bound-declared')}. ${copy('label.route')} ${escapeHtml(UNKNOWN_REASON_ROUTES['no-currency-bound-declared'])}.${contradiction === undefined ? '' : ` <span data-currency-contradiction="${contradiction.clause}">${contradiction.clause}: ${escapeHtml(contradiction.route)}.</span>`}</p>
+    </details>`;
+  return `<span class="claim-tuple" ${identityAttribute}="${escapeHtml(claim.claimId)}" data-epistemic-label="${escapeHtml(epistemic.label)}" data-epistemic-tier="${escapeHtml(tier)}" data-epistemic-primary-reason="${escapeHtml(primary)}" data-epistemic-secondary-reasons="${escapeHtml(secondary.join(','))}"${freshnessAttribute}${basis} data-challenge-state="${escapeHtml(claim.challenge)}" data-evaluation-id="${escapeHtml(claim.evaluationId)}" aria-describedby="polaris-claim-states-lede"${DISCLOSURE}>${escapeHtml(epistemic.label)}${reasonText} · ${escapeHtml(tier)}${freshnessText} · ${escapeHtml(claim.challenge)}</span>${tupleMarks(tier, freshness, claim.challenge)}${absence}`;
 }
 
 /** The declared treatment of each tuple field (syzygy-dov.3.2; P-70 M3
@@ -398,7 +405,7 @@ function currencyCountsBlock(claimId: string, counts: CurrencyCounts): string {
   const unbounded = counts.unbounded === 0 ? '' :
     `<p data-currency-unbounded="${counts.unbounded}"${DISCLOSURE}>${counts.unbounded} without a declared currency bound. ${reasonRouteHtml('no-currency-bound-declared')}</p>`;
   return `<details data-currency-counts="${escapeHtml(claimId)}" data-currency-membership="${counts.membership}"${DISCLOSURE}>
-    <summary>Member currency</summary><ul>${reachable('fresh')}${reachable('stale')}${unreachable}</ul>${unbounded}
+    <summary${copyAttr('label.member-currency')}>${copy('label.member-currency')} — ${escapeHtml(claimId)}</summary><ul>${reachable('fresh')}${reachable('stale')}${unreachable}</ul>${unbounded}
   </details>`;
 }
 
@@ -508,8 +515,9 @@ function exactTextLink(identity: string, path: string): string {
   return `<a href="${escapeHtml(sourceRouteHref(activeMountPrefix, identity))}"${copyAttr('label.exact-text')}>${copy('label.exact-text')} — ${escapeHtml(path)}</a>`;
 }
 
-function tupleLine(claim: ProjectShapeClaim): string {
-  return `<p class="tuple-line"${DISCLOSURE}>${claimTuple(claim)}</p>`;
+function tupleLine(claim: ProjectShapeClaim, place?: string): string {
+  const wrapper = claim.currency?.state === 'no-bound-declared' ? 'div' : 'p';
+  return `<${wrapper} class="tuple-line"${DISCLOSURE}>${claimTuple(claim, place)}</${wrapper}>`;
 }
 
 function shortDigest(digest: string): string {
@@ -902,7 +910,7 @@ function shapeUnknownBlock(shape: Exclude<ProjectShape, { kind: 'observed' }>, g
     ${evidence}<div id="${evidenceTarget}">${unknownRoutes(shape.claim, '', copyText(`group.${group}`))}
     ${detail}
     ${shape.authority === undefined || group !== 'overview' ? '' : authorityLine(shape.authority)}
-    ${tupleLine(shape.claim)}</div>
+    ${tupleLine(shape.claim, copyText(`group.${group}`))}</div>
   </section>`;
 }
 
@@ -1274,7 +1282,7 @@ function openingUnknownBand(shape: ProjectShape): string {
   const total = shapeClaims(shape).filter((claim) => claim.epistemic.label === 'Unknown').length;
   const entries = unknowns.map(({ subject, claim, target }) => {
     const reason = 'reasons' in claim.epistemic ? claim.epistemic.reasons.primary : 'deferred';
-    return `<li data-unknown-disclosure="${escapeHtml(claim.claimId)}"${DISCLOSURE}><strong>${escapeHtml(subject)}</strong>: ${copy('label.unknown')} — ${unknownReasonRef(reason)}. ${copy('label.route')} ${escapeHtml(routeOf(claim, reason))}. <a href="#${target}"${SCOPE}>Inspect the full claim</a>${tupleLine(claim)}</li>`;
+    return `<li data-unknown-disclosure="${escapeHtml(claim.claimId)}"${DISCLOSURE}><strong>${escapeHtml(subject)}</strong>: ${copy('label.unknown')} — ${unknownReasonRef(reason)}. ${copy('label.route')} ${escapeHtml(routeOf(claim, reason))}. <a href="#${target}"${SCOPE}>Inspect the full claim</a>${tupleLine(claim, 'opening summary')}</li>`;
   }).join('');
   return `<section class="opening-unknown-band" data-opening-unknown-band${DISCLOSURE}><h2 id="polaris-opening-unknowns"${SCOPE}>Unknown claims before the catalog</h2><p data-opening-unknown-count="${total}"${DISCLOSURE}>${total} Unknown claim(s) on this page; ${unknowns.length} shown here.</p><ul>${entries}</ul></section>`;
 }
@@ -1284,8 +1292,8 @@ function foldedCurrencyClaims(shape: Extract<ProjectShape, { kind: 'observed' }>
   const folded = shapeClaims(shape).filter((claim) => !presented.has(claim.claimId));
   if (folded.length === 0) return '';
   return `<details data-folded-currency-claims="${folded.length}"${DISCLOSURE}>
-    <summary>Currency of claims presented with their parent</summary>
-    <ul>${folded.map((claim) => `<li><code>${escapeHtml(claim.claimId)}</code> ${claimTuple(claim)}</li>`).join('')}</ul>
+    <summary${copyAttr('label.folded-currency')}>${copy('label.folded-currency')}</summary>
+    <ul>${folded.map((claim) => `<li><code>${escapeHtml(claim.claimId)}</code> ${claimTuple(claim, 'folded claims')}</li>`).join('')}</ul>
   </details>`;
 }
 
@@ -1294,7 +1302,7 @@ function shapeEvidence(shape: ProjectShape): string {
     return `<section class="claim-section" data-polaris-section="shape:evidence">
       ${heading(3, 'polaris-shape-sources', 'evidence.sources')}
       ${unknownRoutes(shape.claim, `${copy('sentence.no-source-read')} `, copyText('evidence.sources'))}
-      ${tupleLine(shape.claim)}
+      ${tupleLine(shape.claim, 'source evidence')}
     </section>
     <section class="claim-section" data-polaris-section="shape:gaps">
       ${heading(3, 'polaris-shape-gaps', 'evidence.gaps')}
@@ -1402,7 +1410,7 @@ function currentIntentPart(dive: CapabilityDeepDive, revision: string, resolutio
           captured: capturedStateOf(current.claim),
         }]);
         return `<p${block.attrs}><span data-claim-provenance="${escapeHtml(current.claim.claimId)}"><code data-parity-field="current-authority-path">${escapeHtml(current.path)}</code></span>${supportCitations(current.claim.support, block.anchors)}${((): string => { const leaf = currentIntentLeaf(current, revision); return leaf !== undefined && activeExactSources.has(leaf.identity) ? ` ${exactTextLink(leaf.identity, leaf.path)}` : ''; })()}</p>
-      ${tupleLine(current.claim)}`;
+      ${tupleLine(current.claim, `current authority for ${dive.capabilityId}`)}`;
       })()
     : unknownLine(`${dive.capabilityId}/current-authority`, current.reason, current.route, current.detail);
   const adoption = dive.adoption.kind === 'unknown'

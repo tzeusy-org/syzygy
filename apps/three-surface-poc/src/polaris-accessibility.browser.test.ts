@@ -18,7 +18,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { findBrowserExecutable, launchBrowser, type Browser, type BrowserPage } from './cdp-browser.js';
 import { aaThreshold, candidateBackdrops, checkPolarisAccessibility, composite, contrastRatio, relativeLuminance } from './polaris-accessibility.js';
 import { renderProjectReading } from './polaris.js';
-import { ACCESSIBILITY_VARIANTS, renderVariant, type AccessibilityVariant } from './polaris-accessibility-variants.js';
+import { ACCESSIBILITY_VARIANTS, renderVariant, variantModel, type AccessibilityVariant } from './polaris-accessibility-variants.js';
+import { pocRoutes } from './routes.js';
 import { tempDir } from '@syzygy/test-kit';
 
 const cleanups: string[] = [];
@@ -137,6 +138,47 @@ describe.skipIf(executable === undefined)('Polaris keyboard, non-visual and cont
       await page.evaluate(`document.querySelector('.quick-links a').click()`);
       const destination = await page.evaluate<{ top: number; navBottom: number }>(`({ top: document.querySelector('#polaris-group-v1').getBoundingClientRect().top, navBottom: document.querySelector('.site-nav').getBoundingClientRect().bottom })`);
       expect(destination.top).toBeGreaterThanOrEqual(destination.navBottom);
+    } finally { await page.close(); }
+  });
+
+  it('opens the named currency-bound remedies by keyboard on direct and mounted Polaris', async () => {
+    const rejected = ACCESSIBILITY_VARIANTS.find((variant) => variant.shape === 'not-admitted');
+    if (rejected === undefined) throw new Error('fixture refused evaluation is missing');
+    const model = variantModel(rejected, cleanups);
+    const route = pocRoutes(() => model).find(({ path }) => path === '/polaris');
+    if (route === undefined) throw new Error('fixture Polaris route is missing');
+    const page = await browser.newPage();
+    try {
+      for (const [index, host] of ['127.0.0.1:1', 'tzeusy.parrot-hen.ts.net'].entries()) {
+        const answer = await route.handle({ request: { method: 'GET', path: '/polaris', query: new URLSearchParams(), headers: { host } } });
+        expect(answer.status).toBe(200);
+        const file = join(pages, `currency-refused-${index}.html`);
+        writeFileSync(file, answer.body.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ''));
+        await page.navigate(pathToFileURL(file).href);
+        const selector = 'details[data-currency-arm="no-bound-declared"]';
+        const summary = `document.querySelector('${selector} > summary')`;
+        const names = await page.evaluate<string[]>(`[...document.querySelectorAll('${selector} > summary')].map(node => node.getAttribute('aria-label'))`);
+        expect(names, host).toHaveLength(7);
+        expect(new Set(names).size, host).toBe(7);
+        const read = `(() => {
+          const disclosure = document.querySelector('${selector}');
+          const route = disclosure.querySelector('a[href]');
+          return [disclosure.open, route.checkVisibility(), route.getAttribute('href'),
+            document.querySelector(route.getAttribute('href')).closest('details') === null,
+            disclosure.textContent.includes('Declare the bound in quality policy') &&
+              disclosure.textContent.includes('RFC2-9')];
+        })()`;
+        expect(await page.evaluate(read), host).toEqual([false, false, '#polaris-gap-no-currency-bound-declared', true, true]);
+        expect(await page.evaluate<string>(`${summary}.getAttribute('aria-label')`), host)
+          .toMatch(/^Currency bound not declared — claim:project-shape — /);
+        await page.evaluate(`${summary}.focus()`);
+        await page.press('Enter');
+        expect(await page.evaluate(read), host).toEqual([true, true, '#polaris-gap-no-currency-bound-declared', true, true]);
+        await page.press('Tab');
+        expect(await page.evaluate<string>(`document.activeElement.getAttribute('href')`), host).toBe('#polaris-gap-no-currency-bound-declared');
+        await page.press('Enter');
+        expect(await page.evaluate<string>('location.hash'), host).toBe('#polaris-gap-no-currency-bound-declared');
+      }
     } finally { await page.close(); }
   });
 

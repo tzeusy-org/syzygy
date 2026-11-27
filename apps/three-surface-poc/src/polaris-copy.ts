@@ -152,6 +152,9 @@ export const POLARIS_COPY = [
   { id: 'label.amends', role: 'project-fact', kind: 'label', text: 'amends' },
 
   { id: 'label.coverage-counts', role: 'action-label', kind: 'label', text: 'Coverage counts' },
+  { id: 'label.member-currency', role: 'action-label', kind: 'label', text: 'Member currency' },
+  { id: 'label.folded-currency', role: 'action-label', kind: 'label', text: 'Currency of claims presented with their parent' },
+  { id: 'label.currency-bound-not-declared', role: 'action-label', kind: 'label', text: 'Currency bound not declared' },
   // Progressive disclosure (PWB-REQ-011): exhaustive populations stay
   // complete behind a native disclosure whose control names the count.
   { id: 'label.selected-passages', role: 'scope-instruction', kind: 'label', text: 'Selected passages from the project’s declaration. The complete account follows below.' },

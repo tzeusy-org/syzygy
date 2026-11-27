@@ -334,7 +334,8 @@ describe('Polaris copy roles (PWB-REQ-012)', () => {
     });
     const summaries = controls.filter(control => control.tag === 'summary');
     const anchors = controls.filter(control => control.tag === 'a');
-    expect(summaries).toHaveLength(39);
+    // Nine class aggregates, the whole-shape aggregate and folded currency.
+    expect(summaries).toHaveLength(50);
     // 144, plus the opening gloss's glossary link and the proof strip's four
     // segments (syzygy-u05.4), plus intent-to-work's action route (M4 slice 1);
     // 150, plus the opening index's eight routed rows (its gaps row routes

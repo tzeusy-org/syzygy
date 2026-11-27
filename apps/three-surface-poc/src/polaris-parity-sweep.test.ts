@@ -105,6 +105,8 @@ interface LeafMarker {
   readonly tag: string;
   readonly attrs: Map<string, string>;
   readonly text: string;
+  readonly offset: number;
+  readonly end: number;
 }
 
 /** Every element carrying `attribute`, with its text — which must be a leaf
@@ -121,15 +123,15 @@ function leafMarkers(html: string, attribute: string): LeafMarker[] {
     if (!html.startsWith(`</${tag}>`, end)) throw new Error(`non-leaf ${attribute} marker <${tag}${match[2]}${match[4]}> — its value is not one text node`);
     const attrs = attrsOf(`${match[2]}${match[4]}`);
     attrs.set(attribute, decode(match[3] as string));
-    out.push({ tag, attrs, text });
+    out.push({ tag, attrs, text, offset: match.index as number, end: end + tag.length + 3 });
   }
   return out;
 }
 
 /** Elements carrying `attribute` whose content may hold children: the
  * attribute value plus the raw inner HTML up to the matching close tag. */
-function containers(html: string, attribute: string): { readonly value: string; readonly attrs: Map<string, string>; readonly inner: string }[] {
-  const out: { value: string; attrs: Map<string, string>; inner: string }[] = [];
+function containers(html: string, attribute: string): { readonly tag: string; readonly value: string; readonly attrs: Map<string, string>; readonly inner: string; readonly offset: number }[] {
+  const out: { tag: string; value: string; attrs: Map<string, string>; inner: string; offset: number }[] = [];
   const open = new RegExp(`<([a-z]+)((?:\\s[A-Za-z][\\w-]*(?:="[^"]*")?)*)\\s${attribute}="([^"]*)"((?:\\s[A-Za-z][\\w-]*(?:="[^"]*")?)*)>`, 'g');
   for (const match of html.matchAll(open)) {
     const tag = match[1] as string;
@@ -145,7 +147,7 @@ function containers(html: string, attribute: string): { readonly value: string; 
       }
     }
     if (end === -1) throw new Error(`unclosed <${tag} ${attribute}>`);
-    out.push({ value: decode(match[3] as string), attrs: attrsOf(`${match[2]}${match[4]}`), inner: html.slice(start, end) });
+    out.push({ tag, value: decode(match[3] as string), attrs: attrsOf(`${match[2]}${match[4]}`), inner: html.slice(start, end), offset: match.index as number });
   }
   return out;
 }
@@ -213,7 +215,7 @@ function epistemicTuple(claim: ProjectShapeClaim): string {
   };
   const primary = e.reasons !== undefined ? e.reasons.primary : e.basis !== undefined ? e.basis : 'none';
   const secondary = e.reasons !== undefined ? e.reasons.secondary : [];
-  return [claim.claimId, e.label, e.tier ?? 'unstated', primary, secondary.join(','), e.freshness ?? 'unstated'].join('|');
+  return [claim.claimId, e.label, e.tier ?? 'unstated', primary, secondary.join(','), e.freshness ?? 'unstated', claim.challenge, claim.evaluationId].join('|');
 }
 
 function anchorsOf(claim: ProjectShapeClaim): { where: string[]; digests: string[] } {
@@ -420,9 +422,11 @@ function sweep(model: PocModel): SweepResult {
   // 2. Claim tuples: every rendered epistemic tuple equals the machine claim's.
   const population = shapeClaimPopulation(shape);
   const claimsById = new Map(population.map((claim) => [claim.claimId, claim]));
-  const tuples = leafMarkers(html, 'data-claim-id').map((marker) => {
+  const tupleMarkers = [...leafMarkers(html, 'data-claim-id'), ...leafMarkers(html, 'data-folded-currency-claim')].sort((a, b) => a.offset - b.offset);
+  const identity = (attrs: ReadonlyMap<string, string>): string => attrs.get('data-claim-id') ?? attrs.get('data-folded-currency-claim') ?? '';
+  const tuples = tupleMarkers.map((marker) => {
     const a = marker.attrs;
-    return [a.get('data-claim-id'), a.get('data-epistemic-label'), a.get('data-epistemic-tier'), a.get('data-epistemic-primary-reason'), a.get('data-epistemic-secondary-reasons'), a.get('data-epistemic-freshness') ?? 'unstated'].join('|');
+    return [identity(a), a.get('data-epistemic-label'), a.get('data-epistemic-tier'), a.get('data-epistemic-primary-reason'), a.get('data-epistemic-secondary-reasons'), a.get('data-epistemic-freshness') ?? 'unstated', a.get('data-challenge-state'), a.get('data-evaluation-id')].join('|');
   });
   const tupleExpected = tuples.map((tuple) => {
     const claim = claimsById.get(tuple.split('|')[0] as string);
@@ -434,15 +438,30 @@ function sweep(model: PocModel): SweepResult {
   reports.push(compareMultisets('claim-population', [...renderedIds].filter((id) => claimsById.has(id)), population.map((claim) => claim.claimId)));
 
   const armRows = containers(html, 'data-currency-arm');
-  const humanArm = new Set(armRows.map(({ value, attrs, inner }) =>
-    `${attrs.get('data-unknown-disclosure')}|${value}|${containers(inner, 'data-currency-contradiction')[0]?.value ?? ''}`));
-  const machineArm = population.flatMap((claim) => claim.currency?.state === 'no-bound-declared'
-    ? [`${claim.claimId}|no-bound-declared|${claim.currency.contradiction?.clause ?? ''}`] : []);
-  reports.push(compareMultisets('currency-arm', [...humanArm], machineArm));
-  const humanBasis = new Set(leafMarkers(html, 'data-currency-basis').map(({ attrs }) =>
-    `${attrs.get('data-claim-id')}|${attrs.get('data-currency-basis')}`));
-  const machineBasis = population.flatMap((claim) => claim.currency?.state === 'stale' ? [`${claim.claimId}|${claim.currency.basis}`] : []);
-  reports.push(compareMultisets('currency-basis', [...humanBasis], machineBasis));
+  let tupleIndex = -1;
+  const humanArm = armRows.map(({ tag, value, attrs, inner, offset }) => {
+    while ((tupleMarkers[tupleIndex + 1]?.offset ?? Infinity) < offset) tupleIndex++;
+    const tuple = tupleMarkers[tupleIndex];
+    // A disclosure belongs to the tuple it immediately follows, after its
+    // decoration. A duplicate or separately planted span cannot claim it.
+    const owner = tuple !== undefined && html.slice(tuple.end, offset) === '<i></i>' ? tupleIndex : 'detached';
+    const route = inner.includes('href="#polaris-gap-no-currency-bound-declared"') && inner.includes('Declare the bound in quality policy');
+    const expandable = tag === 'details' && !attrs.has('open') && /^\s*<summary\b[^>]*>Currency bound not declared<\/summary>/.test(inner);
+    return [owner, attrs.get('data-unknown-disclosure'), tuple?.attrs.get('data-evaluation-id'), value, containers(inner, 'data-currency-contradiction')[0]?.value ?? '', route, expandable].join('|');
+  });
+  const occurrenceClaims = tupleMarkers.map(({ attrs }) => claimsById.get(identity(attrs)));
+  const machineArm = occurrenceClaims.flatMap((claim, index) => claim?.currency?.state === 'no-bound-declared'
+    ? [[index, claim.claimId, claim.evaluationId, 'no-bound-declared', claim.currency.contradiction?.clause ?? '', true, true].join('|')] : []);
+  reports.push(compareMultisets('currency-arm', humanArm, machineArm));
+  reports.push(compareMultisets('currency-arm-claims',
+    [...new Set(armRows.map(({ attrs }) => attrs.get('data-unknown-disclosure') ?? ''))],
+    population.filter((claim) => claim.currency?.state === 'no-bound-declared').map((claim) => claim.claimId)));
+  const tupleByOffset = new Map(tupleMarkers.map((tuple, index) => [tuple.offset, index]));
+  const humanBasis = leafMarkers(html, 'data-currency-basis').map(({ attrs, offset }) =>
+    [tupleByOffset.get(offset) ?? 'detached', identity(attrs), attrs.get('data-evaluation-id'), attrs.get('data-currency-basis')].join('|'));
+  const machineBasis = occurrenceClaims.flatMap((claim, index) => claim?.currency?.state === 'stale'
+    ? [[index, claim.claimId, claim.evaluationId, claim.currency.basis].join('|')] : []);
+  reports.push(compareMultisets('currency-basis', humanBasis, machineBasis));
 
   const humanCounts = containers(html, 'data-currency-counts').map(({ value, attrs, inner }) => {
     const rows = containers(inner, 'data-currency-count');
@@ -492,7 +511,8 @@ function sweep(model: PocModel): SweepResult {
       const rows = containers(list.inner, 'data-reason').map((row) => `${list.value}:${row.value}=${row.attrs.get('data-count')}`);
       humanRows.push(...rows);
       if (observed !== undefined && list.value === observed.claim.claimId) {
-        machineRows.push(...mapEntries(reasonCountsOf(population.slice(1))[which]).map((entry) => `${list.value}:${entry}`));
+        const aggregateMembers = population.slice(1, population.length - observed.unenumeratedHeadings.length);
+        machineRows.push(...mapEntries(reasonCountsOf(aggregateMembers)[which]).map((entry) => `${list.value}:${entry}`));
       } else if (observed !== undefined) {
         const cls = CLASSES.find((candidate) => observed.classes[candidate].claim.claimId === list.value);
         machineRows.push(...(cls === undefined ? [`<no aggregate ${list.value}>`] : mapEntries(observed.classes[cls].reasonCounts[which]).map((entry) => `${list.value}:${entry}`)));
@@ -668,6 +688,9 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
       expect(report).toMatchObject({ onlyHuman: [], onlyMachine: [] });
       expect(report?.human).toBeGreaterThan(0);
     }
+    for (const family of ['reason-counts:primary', 'reason-counts:secondary']) {
+      expect(reports.find((entry) => entry.family === family)).toMatchObject({ onlyHuman: [], onlyMachine: [] });
+    }
     const routes = pocRoutes(() => model);
     const direct = { host: '127.0.0.1:1' };
     const mounted = { host: 'tzeusy.parrot-hen.ts.net' };
@@ -679,7 +702,9 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
       expect(html).toContain('data-currency-basis="age-exceeds-bound"');
       expect(html).toContain('data-currency-count="broken" data-currency-unreachable="true"');
       expect(html).toContain('data-currency-count="superseded" data-currency-unreachable="true"');
-      expect(html).not.toContain('stale — the evidence is too old, its instant is unreadable, or its instant is after this evaluation. Not reachable');
+      expect(/<li class="tt-stale"[^>]*>([^<]+)<\/li>/.exec(html)?.[1]).toBe(
+        'stale — the evidence is too old, its instant is unreadable, or its instant is after this evaluation.',
+      );
     }
     expect(serveRoute(routes, '/polaris', direct)).toBe(human);
     expect(serveRoute(routes, '/polaris', mounted)).toBe(humanMounted);
