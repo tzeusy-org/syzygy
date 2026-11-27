@@ -225,21 +225,35 @@ describe('Polaris progressive depth (PWB-REQ-011; RFC7-16)', () => {
     const machine = JSON.parse(JSON.stringify(model)) as PocModel;
     const claimsById = new Map(allShapeClaims(machine.projectShape).map((claim) => [claim.claimId, claim]));
 
-    const tuples = [...html.matchAll(/<span class="claim-tuple"[^>]*>/g)].map((match) => match[0]);
+    const tupleTags = (markup: string) => [...markup.matchAll(/<span class="claim-tuple"[^>]*>/g)].map((match) => match[0]);
+    const tuples = tupleTags(html);
     // Folded claims get one separately disclosed currency tuple each.
     const expectedTuples = claimsById.size;
     const examples = new Set(shape.items.filter((item) => item.class === 'catalog-entry' && item.claim.epistemic.label === 'Observed' && item.statement !== undefined).map((item) => item.context)).size;
     expect(tuples.length).toBe(expectedTuples + examples);
-    expect(new Set(tuples.map((tuple) => attribute(tuple, 'data-claim-id'))).size).toBe(expectedTuples);
+    const tupleIds = tuples.map((tuple) => {
+      const standalone = attribute(tuple, 'data-claim-id');
+      const folded = attribute(tuple, 'data-folded-currency-claim');
+      expect(standalone === undefined).not.toBe(folded === undefined);
+      return standalone ?? folded ?? '';
+    });
+    expect([...new Set(tupleIds)].sort()).toEqual([...claimsById.keys()].sort());
+    const disclosures = [...html.matchAll(/<details\b[^>]*\sdata-folded-currency-claims="(\d+)"[^>]*>\s*<summary\b[^>]*>[^<]*<\/summary>\s*<ul>([\s\S]*?)<\/ul>\s*<\/details>/g)];
+    expect(disclosures).toHaveLength(1);
+    const scopedTuples = tupleTags(disclosures[0]?.[2] ?? '');
+    const foldedTuples = tuples.filter((tuple) => attribute(tuple, 'data-folded-currency-claim') !== undefined);
+    expect(scopedTuples.length).toBeGreaterThan(0);
+    expect(scopedTuples).toEqual(foldedTuples);
+    expect(disclosures[0]?.[1]).toBe(String(scopedTuples.length));
     let matched = 0;
-    for (const tuple of tuples) {
-      const claim = claimsById.get(attribute(tuple, 'data-claim-id') ?? '');
+    for (const [index, tuple] of tuples.entries()) {
+      const claim = claimsById.get(tupleIds[index] ?? '');
       if (claim === undefined) continue;
       const label = attribute(tuple, 'data-epistemic-label');
       const tier = attribute(tuple, 'data-epistemic-tier');
       const freshness = attribute(tuple, 'data-epistemic-freshness');
       const evaluation = attribute(tuple, 'data-evaluation-id');
-      if (label === claim.epistemic.label && tier === (claim.epistemic.tier ?? 'unstated') && freshness === (claim.epistemic.freshness ?? 'unstated') && evaluation === claim.evaluationId) matched += 1;
+      if (label === claim.epistemic.label && tier === (claim.epistemic.tier ?? 'unstated') && freshness === claim.epistemic.freshness && evaluation === claim.evaluationId) matched += 1;
     }
     expect(matched).toBe(tuples.length);
   });
