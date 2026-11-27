@@ -728,10 +728,10 @@ function registryCurrency(artifact: ArtifactInput, registry: AuthorityState): Re
   const declaredClasses = new Set<string>();
   for (const row of currencyBounds.value as unknown[]) {
     if (!isRecord(row) || typeof row['claimClass'] !== 'string' || row['claimClass'].length === 0) continue;
-    declaredClasses.add(row['claimClass']);
     const age = row['maxAgeMs'];
     if (Object.keys(row).length === 2 && typeof age === 'number' && Number.isSafeInteger(age) && age >= 0) {
       bounds.push({ claimClass: row['claimClass'], maxAgeMs: age });
+      declaredClasses.add(row['claimClass']);
     }
   }
   if (registry.kind !== 'valid') {

@@ -561,7 +561,8 @@ describe('PWB-REQ-005 valid triples (8)', () => {
     } }) } }));
     expect(malformed.currency).toEqual({ kind: 'invalid' });
     const malformedBound = registryArtifact({ entry: {
-      currencyBounds: [{ claimClass: 'project-shape', maxAgeMs: -1 }], currencyBoundSemantics,
+      currencyBounds: [{ claimClass: 'project-shape', maxAgeMs: -1 }, { claimClass: 'principle', maxAgeMs: 17 }],
+      currencyBoundSemantics,
     } });
     const invalidBound = evaluateBodyReadAuthority(inputs({ registry: { artifactText: malformedBound } }));
     const withdrawnBound = evaluateBodyReadAuthority(inputs({ registry: { artifactText: malformedBound, lifecycle: { revokedBy: 'new-act' } } }));
@@ -569,13 +570,16 @@ describe('PWB-REQ-005 valid triples (8)', () => {
     expect(invalidBound.currency).toEqual({ kind: 'invalid' });
     expect(withdrawnBound.registry.kind).toBe('invalid');
     const prior = { label: 'Observed', tier: 'report-fact' } as const;
-    const judge = (evaluation: BodyReadAuthorityEvaluation) =>
-      projectShapeCurrencyJudge(evaluation.currency, '2026-08-15T10:00:00Z', '2026-08-15T10:00:00Z')('claim:project-shape', prior);
+    const judge = (evaluation: BodyReadAuthorityEvaluation, claimId = 'claim:project-shape') =>
+      projectShapeCurrencyJudge(evaluation.currency, '2026-08-15T10:00:00Z', '2026-08-15T10:00:00Z')(claimId, prior);
     expect(judge(invalidBound)).toEqual({
       epistemic: { label: 'Unknown', reasons: { primary: 'no-currency-bound-declared', secondary: [] } },
       currency: { state: 'no-bound-declared' },
     });
-    expect(judge(withdrawnBound).currency).toMatchObject({ state: 'no-bound-declared', contradiction: { clause: 'RFC2-9', actor: 'owner' } });
+    expect(judge(withdrawnBound).currency).toEqual({ state: 'no-bound-declared' });
+    for (const [evaluation, claimId] of [[withdrawn, 'claim:project-shape'], [withdrawnBound, 'claim:class:principle']] as const) {
+      expect(judge(evaluation, claimId).currency).toMatchObject({ state: 'no-bound-declared', contradiction: { clause: 'RFC2-9', actor: 'owner' } });
+    }
     expect(evaluateBodyReadAuthority(inputs()).currency).toBeUndefined();
   });
 
