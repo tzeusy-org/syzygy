@@ -152,10 +152,10 @@ function containers(html: string, attribute: string): { readonly tag: string; re
   return out;
 }
 
-function currencyDisclosureNames(html: string): string[] {
-  return containers(html, 'data-currency-arm').map(({ inner }) => {
+function currencyDisclosureNames(arms: readonly { readonly inner: string }[]): string[] {
+  return arms.map(({ inner }) => {
     const summary = /^\s*<summary\b([^>]*)>/.exec(inner);
-    return attrsOf(summary?.[1] ?? '').get('aria-label') ?? '<missing disclosure name>';
+    return (attrsOf(summary?.[1] ?? '').get('aria-label') ?? '').replace(/\s+/g, ' ').trim();
   }).sort();
 }
 
@@ -284,6 +284,7 @@ function machineStrings(value: unknown, out = new Set<string>()): Set<string> {
 interface SweepResult {
   readonly reports: readonly FamilyReport[];
   readonly parityFields: readonly string[];
+  readonly disclosureNames: readonly string[];
   readonly machineOnlyReports: readonly { readonly family: string; readonly human: number; readonly machine: number }[];
 }
 
@@ -605,7 +606,7 @@ function sweep(model: PocModel): SweepResult {
     { family: 'route-links:poc', human: 0, machine: machine.links?.length ?? 0 },
     { family: 'route-links:polaris-presentation', human: 0, machine: Array.isArray(presentation.links) ? presentation.links.length : 0 },
   ];
-  return { reports, parityFields: [...byField.keys()].sort(), machineOnlyReports };
+  return { reports, parityFields: [...byField.keys()].sort(), disclosureNames: currencyDisclosureNames(armRows), machineOnlyReports };
 }
 
 // ---------------------------------------------------------------------------
@@ -615,12 +616,16 @@ const MATRIX = SHAPE_STATES.flatMap((shapeState) => JUDGMENT_STATES.map((judgmen
 describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
   it.each(MATRIX)('%s shape / %s judgment: every marker family matches the machine answer as a multiset', (shapeState, judgmentState) => {
     const model = modelFor(shapeState, judgmentState);
-    const { reports } = sweep(model);
+    const { reports, disclosureNames } = sweep(model);
     const differences = reports.filter((report) => report.onlyHuman.length > 0 || report.onlyMachine.length > 0);
     expect(differences, JSON.stringify(reports.map((report) => `${report.family}: human ${report.human} / machine ${report.machine}`), null, 1)).toEqual([]);
     // Denominators are real: something was compared in every state.
     expect(reports.reduce((sum, report) => sum + report.human, 0)).toBeGreaterThan(0);
     for (const report of reports) expect(report.human, report.family).toBe(report.machine);
+    // The label identifies the actual claim and location, even when the
+    // same machine claim warrants disclosures at several page positions.
+    expect(disclosureNames).not.toContain('');
+    expect(new Set(disclosureNames).size).toBe(disclosureNames.length);
   });
 
   it('the observed-degraded / lawful-state-2 matrix cell carries every marker family with a non-empty denominator, and state (2) alone claims independent verification', () => {
@@ -708,7 +713,7 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
       // Six main account sections, their six extracted items and six facts,
       // the class summary, and the separately rendered fixture heading.
       // Ownership alone cannot detect a tuple duplicated with its disclosure.
-      expect.soft(currencyDisclosureNames(html), host).toEqual([
+      expect.soft(currencyDisclosureNames(containers(html, 'data-currency-arm')), host).toEqual([
         'Currency bound not declared — claim:class:project-account-section',
         'Currency bound not declared — claim:fact:item:project-account-section:architecture — folded claims',
         'Currency bound not declared — claim:fact:item:project-account-section:promises — folded claims',
@@ -732,7 +737,7 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
       ]);
       const folded = containers(html, 'data-folded-currency-claims');
       expect(folded).toHaveLength(1);
-      expect.soft(currencyDisclosureNames(folded[0]?.inner ?? ''), host).toHaveLength(12);
+      expect.soft(containers(folded[0]?.inner ?? '', 'data-currency-arm'), host).toHaveLength(12);
       expect(html).toContain('data-currency-basis="age-exceeds-bound"');
       expect(html).toContain('data-currency-count="broken" data-currency-unreachable="true"');
       expect(html).toContain('data-currency-count="superseded" data-currency-unreachable="true"');
@@ -756,7 +761,7 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     // One machine claim appears in seven intentional page placements.
     for (const host of ['127.0.0.1:1', 'tzeusy.parrot-hen.ts.net']) {
       const html = serveRoute(routes, '/polaris', { host });
-      expect.soft(currencyDisclosureNames(html), host).toEqual([
+      expect.soft(currencyDisclosureNames(containers(html, 'data-currency-arm')), host).toEqual([
         'Currency bound not declared — claim:project-shape — How Butlers is built',
         'Currency bound not declared — claim:project-shape — Project catalog',
         'Currency bound not declared — claim:project-shape — Scope and principles',
