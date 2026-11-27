@@ -17,7 +17,7 @@ import {
 import type { DispatchDisclosure, MaterializationRecord } from './materialization.js';
 import type { BodyReadAuthorityEvaluation } from './body-read-authority.js';
 import type { GitRunner, PwbResourceLimits } from './pwb-types.js';
-import type { UnknownReason } from '@syzygy/cap1-core';
+import type { CurrencyBoundDeclaration, UnknownReason } from '@syzygy/cap1-core';
 import { PRODUCER_UNKNOWN_REASONS, unknown, type PocEpistemic, type PocUnknown } from './epistemic.js';
 import { deepFreeze } from '@syzygy/support';
 
@@ -136,14 +136,13 @@ interface CurrencyProbe {
   readonly addedSources: number;
 }
 
-/** Additive machine evidence block. `currencyBounds` stays empty until the
- * separately gated owner-act slice 5; no assessCurrency call belongs here. */
+/** Evidence attached to the captured evaluation, including its effective currency rows. */
 export interface PocEvaluationEvidence {
   readonly pinnedRevision: string;
   readonly pinnedCommitterInstant: string | null;
   readonly observationInstant: string;
   readonly probe: CurrencyProbe;
-  readonly currencyBounds: readonly [];
+  readonly currencyBounds: readonly CurrencyBoundDeclaration[];
 }
 
 export interface PocModel {
@@ -454,6 +453,7 @@ export function buildPocModel(input: BuildPocModelInput): PocModel {
   const graph = buildGraphSlice(input.seeds, seed, trajectory.materialization);
   const acceptance = (input.acceptance ?? walkthroughAcceptance())(project.projectShape);
   const snapshotLabel = snapshotLabelFor(input.evaluation.snapshot, input.seeds.project.repositoryId);
+  const currency = input.projectShape?.authority.currency;
 
   const model: Omit<PocModel, 'responseIdentity'> & {
     readonly responseIdentity: ReturnType<typeof responseIdentityMetadata>;
@@ -464,7 +464,10 @@ export function buildPocModel(input: BuildPocModelInput): PocModel {
       snapshotLabel,
       inputsDigest: seed.inputsDigest,
       asOf: input.evaluation.asOf,
-      evidence: input.evidence ?? zeroDriftEvidence(input),
+      evidence: {
+        ...(input.evidence ?? zeroDriftEvidence(input)),
+        currencyBounds: currency?.kind === 'effective' ? currency.bounds : [],
+      },
     },
     project: { name: input.seeds.project.displayName, root: seed.repoRoot, revision: input.repositoryRevision },
     observerRevision: input.observerRevision,

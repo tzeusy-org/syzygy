@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import type { BodyReadAuthorityEvaluation } from './body-read-authority.js';
+import { FIXTURE_CURRENCY } from './project-shape-currency.testkit.js';
 import type { GitTreeEntry } from './git-tree.js';
 import { buildProjectShapeCoverage, type CoverageSourceInput } from './project-shape-coverage.js';
 import { extractSource } from './project-shape-extraction.js';
@@ -308,6 +309,7 @@ const ADMITTING: BodyReadAuthorityEvaluation = {
   consent: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:consent', artifactDigest: 'sha256:c'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
   policy: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:policy', artifactDigest: 'sha256:p'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
   registry: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:registry', artifactDigest: 'sha256:r'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
+  currency: FIXTURE_CURRENCY,
   contradiction: undefined,
 };
 
@@ -333,13 +335,13 @@ function texts(vision: string, v1Text: string): Record<string, string> {
   };
 }
 
-function observe(files: Record<string, string>): Extract<ProjectShape, { kind: 'observed' }> {
+function observe(files: Record<string, string>, authority = ADMITTING): Extract<ProjectShape, { kind: 'observed' }> {
   const bytes = new Map(Object.entries(files).map(([path, text]) => [path, encoder.encode(text)]));
   const entries: GitTreeEntry[] = [...bytes.entries()].map(([path, body]) => ({ mode: '100644', type: 'blob', objectId: sha1Blob(body), sizeBytes: body.byteLength, path }));
   const byOid = new Map(entries.map((entry) => [entry.objectId, bytes.get(entry.path) as Uint8Array]));
   const listing = entries.map((e) => `${e.mode} ${e.type} ${e.objectId} ${String(e.sizeBytes).padStart(7)}\t${e.path}\x00`).join('');
   const shape = buildProjectShape({
-    authority: ADMITTING,
+    authority,
     revision: 'main',
     capturedAt: '2026-11-02T01:00:00.000Z',
     runGit: (args) => {
@@ -413,8 +415,25 @@ describe('PWB-REQ-002 (class-granular) — an unenumerated heading in the compos
     const [heading] = shape.unenumeratedHeadings;
     expect(heading?.sourceIdentity).toBe(source?.identity);
     expect(heading?.anchor).toMatchObject({ path: 'about/heart-and-soul/v1.md', line: 37 });
-    expect(heading?.claim.epistemic).toMatchObject({ label: 'Unknown', reasons: { primary: 'missing-declaration' } });
-    expect(heading?.claim.resolutionRoutes[0]?.route).toBe('First-pass drafting for owner sign-off');
+    expect(heading?.claim.epistemic).toEqual({ label: 'Unknown', reasons: { primary: 'no-currency-bound-declared', secondary: ['missing-declaration'] } });
+    expect(heading?.claim.resolutionRoutes.map(({ route }) => route)).toEqual(['Declare the bound in quality policy', 'First-pass drafting for owner sign-off']);
+  });
+
+  it('counts both fresh items and a no-bound source in the class and whole aggregates', () => {
+    const mixed = observe(texts(VISION(GOOD_RULES), v1({ extra: ['', '### Gateways', '', '- **Hidden** - never read'] })), {
+      ...ADMITTING,
+      currency: { ...FIXTURE_CURRENCY, bounds: FIXTURE_CURRENCY.bounds.filter((row) => row.claimClass !== 'source-coverage') },
+    });
+    const catalog = mixed.classes['catalog-entry'];
+    expect(catalog.claim.epistemic.freshness).toBe('fresh');
+    expect(catalog.currencyCounts).toEqual({
+      membership: 4, fresh: 3, stale: 0, broken: 0, superseded: 0, unreachable: ['broken', 'superseded'], unbounded: 1,
+    });
+    expect(catalog.reasonCounts).toEqual({ primary: { 'no-currency-bound-declared': 1 }, secondary: { 'missing-declaration': 1 } });
+    expect(mixed.claim.epistemic.freshness).toBe('fresh');
+    expect(mixed.currencyCounts.unbounded).toBe(mixed.sources.length + 1);
+    expect(mixed.currencyCounts.membership).toBe(mixed.currencyCounts.fresh + mixed.currencyCounts.unbounded);
+    expect(mixed.reasonCounts.primary['no-currency-bound-declared']).toBe(mixed.sources.length + 1);
   });
 
   it('mints no item and keeps the nine headings\' items modeled', () => {

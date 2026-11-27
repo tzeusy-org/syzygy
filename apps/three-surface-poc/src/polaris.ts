@@ -7,6 +7,7 @@ import {
   resolutionRoute,
   type AuthorityDisclosure,
   type Declaration,
+  type CurrencyCounts,
   type Exclusion,
   type ExtractionClass,
   type ObservationDegradation,
@@ -346,10 +347,12 @@ function claimTuple(claim: ProjectShapeClaim): string {
     : '';
   const freshnessAttribute = freshness === undefined ? '' : ` data-epistemic-freshness="${escapeHtml(freshness)}"`;
   const freshnessText = freshness === undefined ? '' : ` · ${escapeHtml(freshness)}`;
-  const absence = freshness === undefined
-    ? `<span class="freshness-absence" data-unknown-disclosure="${escapeHtml(claim.claimId)}:currency" data-unknown-reason="no-currency-bound-declared"${DISCLOSURE}>Currency bound not declared; this claim remains Unknown. ${copy('label.route')} ${escapeHtml(UNKNOWN_REASON_ROUTES['no-currency-bound-declared'])}.</span>`
-    : '';
-  return `<span class="claim-tuple" data-claim-id="${escapeHtml(claim.claimId)}" data-epistemic-label="${escapeHtml(epistemic.label)}" data-epistemic-tier="${escapeHtml(tier)}" data-epistemic-primary-reason="${escapeHtml(primary)}" data-epistemic-secondary-reasons="${escapeHtml(secondary.join(','))}"${freshnessAttribute} data-challenge-state="${escapeHtml(claim.challenge)}" data-evaluation-id="${escapeHtml(claim.evaluationId)}" aria-describedby="polaris-claim-states-lede"${DISCLOSURE}>${escapeHtml(epistemic.label)}${reasonText} · ${escapeHtml(tier)}${freshnessText} · ${escapeHtml(claim.challenge)}</span>${tupleMarks(tier, freshness, claim.challenge)}${absence}`;
+  const arm = claim.currency?.state === 'no-bound-declared' ? claim.currency : undefined;
+  const basis = claim.currency?.state === 'stale' ? ` data-currency-basis="${escapeHtml(claim.currency.basis)}"` : '';
+  const contradiction = arm?.contradiction;
+  const absence = arm === undefined ? '' :
+    `<span class="freshness-absence" data-currency-arm="no-bound-declared" data-unknown-disclosure="${escapeHtml(claim.claimId)}" data-unknown-reason="no-currency-bound-declared"${DISCLOSURE}><a href="#${gapId('no-currency-bound-declared')}">Currency bound not declared</a>. ${copy('label.route')} ${escapeHtml(UNKNOWN_REASON_ROUTES['no-currency-bound-declared'])}.${contradiction === undefined ? '' : ` <span data-currency-contradiction="${contradiction.clause}">${contradiction.clause}: ${escapeHtml(contradiction.route)}.</span>`}</span>`;
+  return `<span class="claim-tuple" data-claim-id="${escapeHtml(claim.claimId)}" data-epistemic-label="${escapeHtml(epistemic.label)}" data-epistemic-tier="${escapeHtml(tier)}" data-epistemic-primary-reason="${escapeHtml(primary)}" data-epistemic-secondary-reasons="${escapeHtml(secondary.join(','))}"${freshnessAttribute}${basis} data-challenge-state="${escapeHtml(claim.challenge)}" data-evaluation-id="${escapeHtml(claim.evaluationId)}" aria-describedby="polaris-claim-states-lede"${DISCLOSURE}>${escapeHtml(epistemic.label)}${reasonText} · ${escapeHtml(tier)}${freshnessText} · ${escapeHtml(claim.challenge)}</span>${tupleMarks(tier, freshness, claim.challenge)}${absence}`;
 }
 
 /** The declared treatment of each tuple field (syzygy-dov.3.2; P-70 M3
@@ -384,6 +387,19 @@ export function reasonCountsBlock(claimId: string, counts: ReasonCounts): string
     ? `<p${copyAttr('sentence.no-member-unknowns')}>${copy('sentence.no-member-unknowns')}</p>`
     : `${primary}${secondary}`;
   return `<div class="reason-counts" data-reason-counts="${escapeHtml(claimId)}">${body}</div>`;
+}
+
+function currencyCountsBlock(claimId: string, counts: CurrencyCounts): string {
+  const reachable = (value: 'fresh' | 'stale'): string =>
+    `<li data-currency-count="${value}">${value}: ${counts[value]}</li>`;
+  const unreachable = FRESHNESS_ENCODING.filter(({ value }) => counts.unreachable.some((unreachableValue) => value === unreachableValue))
+    .map(({ value, unreachable: reason }) =>
+      `<li data-currency-count="${value}" data-currency-unreachable="true">${value}: ${escapeHtml(reason ?? '')}</li>`).join('');
+  const unbounded = counts.unbounded === 0 ? '' :
+    `<p data-currency-unbounded="${counts.unbounded}"${DISCLOSURE}>${counts.unbounded} without a declared currency bound. ${reasonRouteHtml('no-currency-bound-declared')}</p>`;
+  return `<details data-currency-counts="${escapeHtml(claimId)}" data-currency-membership="${counts.membership}"${DISCLOSURE}>
+    <summary>Member currency</summary><ul>${reachable('fresh')}${reachable('stale')}${unreachable}</ul>${unbounded}
+  </details>`;
 }
 
 /** Coverage counts stay available on demand, never as the default view. */
@@ -741,7 +757,7 @@ function classOutcomesLine(source: ProjectShapeSource): string {
 function unenumeratedHeadingsList(shape: Extract<ProjectShape, { kind: 'observed' }>): string {
   if (shape.unenumeratedHeadings.length === 0) return '';
   return `<ul data-polaris-unenumerated="${shape.unenumeratedHeadings.length}">${shape.unenumeratedHeadings
-    .map((heading) => `<li${DISCLOSURE}>Unenumerated heading <code>${escapeHtml('#'.repeat(heading.level))} ${escapeHtml(heading.text)}</code> (${escapeHtml(heading.class)}) — ${sourceRef(heading.path, `${heading.path}:${heading.line}`)}; the grammar has no row for it and mints no item; route: ${escapeHtml(heading.claim.resolutionRoutes[0]?.route ?? '')}.</li>`)
+    .map((heading) => `<li${DISCLOSURE}>Unenumerated heading <code>${escapeHtml('#'.repeat(heading.level))} ${escapeHtml(heading.text)}</code> (${escapeHtml(heading.class)}) — ${sourceRef(heading.path, `${heading.path}:${heading.line}`)}; the grammar has no row for it and mints no item; ${unknownRoutes(heading.claim, '')}${tupleLine(heading.claim)}</li>`)
     .join('')}</ul>`;
 }
 
@@ -809,6 +825,7 @@ function classBlock(shape: Extract<ProjectShape, { kind: 'observed' }>, cls: Ext
     ${heading(3, groupId, `class.${cls}`)}
     ${opening}${opening && unknown ? `<div id="${target}">${child}</div>` : child}
     ${reasonCountsBlock(aggregate.claim.claimId, aggregate.reasonCounts)}
+    ${currencyCountsBlock(aggregate.claim.claimId, aggregate.currencyCounts)}
     ${onDemandCounts(aggregate.claim.claimId, escapeHtml(denominatorText(aggregate)))}
     ${table}
   </section>`;
@@ -1195,17 +1212,6 @@ function gapsList(claims: readonly ProjectShapeClaim[], presented: readonly Proj
     .join('')}</ul>`;
 }
 
-function countReasonsOf(claims: readonly ProjectShapeClaim[]): ReasonCounts {
-  const primary: Record<string, number> = {};
-  const secondary: Record<string, number> = {};
-  for (const member of claims) {
-    if (!('reasons' in member.epistemic)) continue;
-    primary[member.epistemic.reasons.primary] = (primary[member.epistemic.reasons.primary] ?? 0) + 1;
-    for (const reason of member.epistemic.reasons.secondary) secondary[reason] = (secondary[reason] ?? 0) + 1;
-  }
-  return { primary, secondary } as ReasonCounts;
-}
-
 function shapeClaims(shape: ProjectShape): readonly ProjectShapeClaim[] {
   if (shape.kind !== 'observed') return [shape.claim];
   return [
@@ -1215,6 +1221,7 @@ function shapeClaims(shape: ProjectShape): readonly ProjectShapeClaim[] {
     ...shape.items.map((entry) => entry.claim),
     ...EXTRACTION_CLASSES.map((cls) => shape.classes[cls].claim),
     ...shape.facts.map((entry) => entry.claim),
+    ...shape.unenumeratedHeadings.map((entry) => entry.claim),
   ];
 }
 
@@ -1231,6 +1238,7 @@ function presentedClaims(shape: ProjectShape): readonly ProjectShapeClaim[] {
     ...shape.items.filter((entry) => entry.class !== 'project-account-section').map((entry) => entry.claim),
     ...EXTRACTION_CLASSES.map((cls) => shape.classes[cls].claim),
     ...shape.contradictions.map((entry) => entry.claim),
+    ...shape.unenumeratedHeadings.map((entry) => entry.claim),
   ];
 }
 
@@ -1271,6 +1279,16 @@ function openingUnknownBand(shape: ProjectShape): string {
   return `<section class="opening-unknown-band" data-opening-unknown-band${DISCLOSURE}><h2 id="polaris-opening-unknowns"${SCOPE}>Unknown claims before the catalog</h2><p data-opening-unknown-count="${total}"${DISCLOSURE}>${total} Unknown claim(s) on this page; ${unknowns.length} shown here.</p><ul>${entries}</ul></section>`;
 }
 
+function foldedCurrencyClaims(shape: Extract<ProjectShape, { kind: 'observed' }>): string {
+  const presented = new Set(presentedClaims(shape).map((claim) => claim.claimId));
+  const folded = shapeClaims(shape).filter((claim) => !presented.has(claim.claimId));
+  if (folded.length === 0) return '';
+  return `<details data-folded-currency-claims="${folded.length}"${DISCLOSURE}>
+    <summary>Currency of claims presented with their parent</summary>
+    <ul>${folded.map((claim) => `<li><code>${escapeHtml(claim.claimId)}</code> ${claimTuple(claim)}</li>`).join('')}</ul>
+  </details>`;
+}
+
 function shapeEvidence(shape: ProjectShape): string {
   if (shape.kind !== 'observed') {
     return `<section class="claim-section" data-polaris-section="shape:evidence">
@@ -1302,7 +1320,9 @@ function shapeEvidence(shape: ProjectShape): string {
     ${heading(3, 'polaris-shape-identity', 'evidence.observation')}
     ${whole}
     ${tupleLine(shape.claim)}
-    ${reasonCountsBlock(shape.claim.claimId, countReasonsOf(shapeClaims(shape).slice(1)))}
+    ${reasonCountsBlock(shape.claim.claimId, shape.reasonCounts)}
+    ${currencyCountsBlock(shape.claim.claimId, shape.currencyCounts)}
+    ${foldedCurrencyClaims(shape)}
     ${onDemandCounts(shape.claim.claimId, escapeHtml(counts))}
     <p${FACT}><small>Revision <code data-parity-field="shape-revision">${escapeHtml(identity.revision.slice(0, 12))}</code> (requested <code>${escapeHtml(identity.requestedRevision)}</code>), committed <code>${escapeHtml(identity.sourceClaimedInstant.instant)}</code>, captured <code>${escapeHtml(identity.capturedAt)}</code> by <code>${escapeHtml(identity.observer.observerId)}</code> ${escapeHtml(identity.observer.observerVersion)} under policy <code>${escapeHtml(identity.policy.policyId)}</code> ${escapeHtml(identity.policy.policyVersion)}; manifest <code data-parity-field="shape-manifest-digest">${escapeHtml(shortDigest(identity.manifestDigest))}</code>, observation <code data-parity-field="shape-observation-digest">${escapeHtml(shortDigest(identity.observationDigest))}</code>.</small></p>
     ${authorityLine(shape.authority)}

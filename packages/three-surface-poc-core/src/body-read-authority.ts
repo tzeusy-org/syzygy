@@ -34,7 +34,8 @@
 // correlator; a failed, unavailable or indeterminate correlation is
 // invalid and never falls back to state (1).
 
-import { deepFreeze, sha256 } from '@syzygy/support';
+import type { CurrencyBoundDeclaration } from '@syzygy/cap1-core';
+import { deepFreeze, isRecord, sha256 } from '@syzygy/support';
 import {
   ACT_IDENTITY,
   ISO_DATE,
@@ -325,6 +326,15 @@ export interface Rfc316aContradiction {
   readonly failing: readonly { readonly authority: AuthorityKind; readonly state: string }[];
 }
 
+const CURRENCY_SEMANTICS = [
+  'measuredFrom', 'measuredTo', 'claimClassAssignment', 'undeclaredClass',
+  'outOfBoundResult', 'outsideTheseBounds', 'boundChange',
+] as const;
+
+export type RegistryCurrency =
+  | { readonly kind: 'effective'; readonly bounds: readonly CurrencyBoundDeclaration[]; readonly semantics: Readonly<Record<(typeof CURRENCY_SEMANTICS)[number], string>> }
+  | { readonly kind: 'ineffective'; readonly declaredClasses: readonly string[] };
+
 export interface BodyReadAuthorityEvaluation {
   readonly evaluationId: string;
   readonly evaluationInstant: string;
@@ -333,6 +343,7 @@ export interface BodyReadAuthorityEvaluation {
   readonly consent: AuthorityState;
   readonly policy: AuthorityState;
   readonly registry: AuthorityState;
+  readonly currency?: RegistryCurrency;
   readonly contradiction: Rfc316aContradiction | undefined;
 }
 
@@ -703,6 +714,35 @@ function contradictionFor(
   };
 }
 
+// B1: project only the two currency fields of the same artifact the gate
+// evaluated. Retain class names alone for the RFC2-9 contradiction route.
+function registryCurrency(artifact: ArtifactInput, registry: AuthorityState): RegistryCurrency | undefined {
+  if (artifact.kind !== 'present') return undefined;
+  const parsed = parseRegistryArtifact(artifact.bytes);
+  if (parsed.kind !== 'parsed') return undefined;
+  const { currencyBounds, currencyBoundSemantics } = parsed.fields;
+  if (currencyBounds.kind !== 'present' || !Array.isArray(currencyBounds.value)) return undefined;
+  const bounds: CurrencyBoundDeclaration[] = [];
+  const declaredClasses = new Set<string>();
+  for (const row of currencyBounds.value as unknown[]) {
+    if (!isRecord(row) || typeof row['claimClass'] !== 'string' || row['claimClass'].length === 0) continue;
+    declaredClasses.add(row['claimClass']);
+    const age = row['maxAgeMs'];
+    if (Object.keys(row).length === 2 && typeof age === 'number' && Number.isSafeInteger(age) && age >= 0) {
+      bounds.push({ claimClass: row['claimClass'], maxAgeMs: age });
+    }
+  }
+  if (registry.kind !== 'valid' || bounds.length !== currencyBounds.value.length || bounds.length !== declaredClasses.size) {
+    return { kind: 'ineffective', declaredClasses: [...declaredClasses] };
+  }
+  const semantics = currencyBoundSemantics.kind === 'present' ? currencyBoundSemantics.value : undefined;
+  if (!isRecord(semantics) || Object.keys(semantics).length !== CURRENCY_SEMANTICS.length ||
+    CURRENCY_SEMANTICS.some((key) => typeof semantics[key] !== 'string' || (semantics[key] as string).trim() === '')) {
+    return { kind: 'ineffective', declaredClasses: [...declaredClasses] };
+  }
+  return { kind: 'effective', bounds, semantics: semantics as Record<(typeof CURRENCY_SEMANTICS)[number], string> };
+}
+
 export function evaluateBodyReadAuthority(inputs: BodyReadAuthorityInputs): BodyReadAuthorityEvaluation {
   const states = {
     consent: evaluateAuthority('consent', inputs.consent, inputs.expectations, inputs.correlate),
@@ -718,6 +758,7 @@ export function evaluateBodyReadAuthority(inputs: BodyReadAuthorityInputs): Body
     : valid.every((state) => state.provenance === 'state-2')
       ? 'independently-verified'
       : 'owner-trusted-bootstrap';
+  const currency = registryCurrency(inputs.registry.artifact, states.registry);
   return deepFreeze({
     evaluationId: inputs.evaluationId,
     evaluationInstant: inputs.expectations.evaluationInstant,
@@ -726,6 +767,7 @@ export function evaluateBodyReadAuthority(inputs: BodyReadAuthorityInputs): Body
     consent: states.consent,
     policy: states.policy,
     registry: states.registry,
+    ...(currency === undefined ? {} : { currency }),
     contradiction: admits ? undefined : contradictionFor(states),
   });
 }

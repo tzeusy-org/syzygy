@@ -63,6 +63,7 @@ function allShapeClaims(shape: ProjectShape): ProjectShapeClaim[] {
     ...shape.items.map((entry) => entry.claim),
     ...Object.values(shape.classes).map((entry) => entry.claim),
     ...shape.facts.map((entry) => entry.claim),
+    ...shape.unenumeratedHeadings.map((entry) => entry.claim),
   ];
 }
 
@@ -146,14 +147,18 @@ describe('first-reading and item-level Unknown counterexamples (M3)', () => {
     const shape = fixture.projectShape;
     const item = shape.items.find((candidate) => candidate.state === 'unknown');
     if (item === undefined) throw new Error('unknown item missing');
-    const absent = { ...item, claim: { ...item.claim, epistemic: { ...item.claim.epistemic, freshness: undefined } } };
+    const absent = { ...item, claim: {
+      ...item.claim,
+      currency: { state: 'no-bound-declared' as const },
+      epistemic: { label: 'Unknown' as const, reasons: { primary: 'no-currency-bound-declared' as const, secondary: [] } },
+    } };
     const withItem = (replacement: typeof item): PocModel => ({ ...fixture, projectShape: { ...shape, items: shape.items.map((candidate) => candidate === item ? replacement : candidate) } });
     const html = renderPolarisPage(withItem(absent));
     const tag = [...html.matchAll(/<span class="claim-tuple"[^>]*>/g)].map((match) => match[0]).find((candidate) => attribute(candidate, 'data-claim-id') === item.claim.claimId);
     expect(tag).toBeDefined();
     expect(tag).not.toContain('data-epistemic-freshness=');
-    expect(html).toContain(`data-unknown-disclosure="${item.claim.claimId}:currency"`);
-    expect(html).toContain('Currency bound not declared; this claim remains Unknown.');
+    expect(html).toContain(`data-currency-arm="no-bound-declared" data-unknown-disclosure="${item.claim.claimId}"`);
+    expect(html).toContain('>Currency bound not declared</a>');
     expect(html).not.toContain('data-epistemic-freshness="unstated"');
     const originalShape = base.projectShape;
     if (originalShape.kind !== 'observed') throw new Error('observed base unavailable');
@@ -165,7 +170,7 @@ describe('first-reading and item-level Unknown counterexamples (M3)', () => {
 });
 
 describe('Polaris complete epistemic tuples (PWB-REQ-007; RFC2-24, RFC6-14, RFC7-16)', () => {
-  it('renders every tuple with every field present, in vocabulary, and equal to the machine answer, over every shape state', () => {
+  it('renders every tuple with the applicable fields present, in vocabulary, and equal to the machine answer, over every shape state', () => {
     let totalTuples = 0;
     let unknownTuples = 0;
     for (const variant of VARIANTS) {
@@ -178,17 +183,18 @@ describe('Polaris complete epistemic tuples (PWB-REQ-007; RFC2-24, RFC6-14, RFC7
       for (const match of tuples) {
         const tag = match[0];
         const text = match[1] as string;
-        for (const field of TUPLE_FIELDS) expect(attribute(tag, field), `${variant}: ${field} absent on ${tag}`).toBeDefined();
+        for (const field of TUPLE_FIELDS.filter((name) => name !== 'data-epistemic-freshness')) expect(attribute(tag, field), `${variant}: ${field} absent on ${tag}`).toBeDefined();
         const label = attribute(tag, 'data-epistemic-label') as string;
         const tier = attribute(tag, 'data-epistemic-tier') as string;
         const primary = attribute(tag, 'data-epistemic-primary-reason') as string;
         const secondary = (attribute(tag, 'data-epistemic-secondary-reasons') as string).split(',').filter((reason) => reason !== '');
-        const freshness = attribute(tag, 'data-epistemic-freshness') as string;
+        const freshness = attribute(tag, 'data-epistemic-freshness');
         const challenge = attribute(tag, 'data-challenge-state') as string;
         const evaluationId = attribute(tag, 'data-evaluation-id') as string;
         expect(LABELS).toContain(label);
         expect(TIERS).toContain(tier);
-        expect(FRESHNESS).toContain(freshness);
+        if (freshness === undefined) expect(label).toBe('Unknown');
+        else expect(FRESHNESS).toContain(freshness);
         expect(CHALLENGE).toContain(challenge);
         expect(evaluationId).not.toBe('');
         if (label === 'Unknown') {
@@ -204,7 +210,7 @@ describe('Polaris complete epistemic tuples (PWB-REQ-007; RFC2-24, RFC6-14, RFC7
           expect(secondary).toEqual([]);
         }
         // Text and attributes agree.
-        expect(text).toContain(`· ${tier} · ${freshness} · ${challenge}`);
+        expect(text).toContain(`· ${tier}${freshness === undefined ? '' : ` · ${freshness}`} · ${challenge}`);
         // Machine answer carries the identical tuple.
         const claim = claimsById.get(attribute(tag, 'data-claim-id') as string);
         expect(claim, `${variant}: tuple for a claim not in the machine answer: ${tag}`).toBeDefined();

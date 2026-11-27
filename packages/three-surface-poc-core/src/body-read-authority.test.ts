@@ -523,6 +523,45 @@ describe('PWB-REQ-005 valid triples (8)', () => {
     });
   }
 
+  it('projects currency only from the same effective registry bytes, independently of consent', () => {
+    const currencyBounds = [
+      { claimClass: 'project-shape', maxAgeMs: 2592000000 },
+      { claimClass: 'principle', maxAgeMs: 17 },
+    ];
+    const currencyBoundSemantics = {
+      measuredFrom: 'committer instant', measuredTo: 'fixed as-of',
+      claimClassAssignment: 'whole claim identity', undeclaredClass: 'Unknown',
+      outOfBoundResult: 'stale', outsideTheseBounds: 'probe', boundChange: 'registry act',
+    };
+    const artifactText = registryArtifact({ entry: {
+      currencyBounds, currencyBoundSemantics,
+      maxBriefingResponseBytes: 4, governingBehaviorContract: 'separate lane',
+    } });
+    const success = evaluateBodyReadAuthority(inputs({ registry: { artifactText } }));
+    expect(success.currency).toEqual({
+      kind: 'effective',
+      bounds: [{ claimClass: 'project-shape', maxAgeMs: 2592000000 }, { claimClass: 'principle', maxAgeMs: 17 }],
+      semantics: currencyBoundSemantics,
+    });
+    const noConsent = evaluateBodyReadAuthority(inputs({
+      consent: { artifact: { kind: 'missing' } }, registry: { artifactText },
+    }));
+    expect(noConsent.admits).toBe(false);
+    expect(noConsent.currency).toEqual(success.currency);
+    const withdrawn = evaluateBodyReadAuthority(inputs({ registry: { artifactText, lifecycle: { revokedBy: 'new-act' } } }));
+    expect(withdrawn.admits).toBe(false);
+    expect(withdrawn.currency).toEqual({ kind: 'ineffective', declaredClasses: ['project-shape', 'principle'] });
+    const duplicate = evaluateBodyReadAuthority(inputs({ registry: { artifactText: registryArtifact({ entry: {
+      currencyBounds: [...currencyBounds, currencyBounds[0]], currencyBoundSemantics,
+    } }) } }));
+    expect(duplicate.currency?.kind).toBe('ineffective');
+    const malformed = evaluateBodyReadAuthority(inputs({ registry: { artifactText: registryArtifact({ entry: {
+      currencyBounds, currencyBoundSemantics: { ...currencyBoundSemantics, measuredTo: '' },
+    } }) } }));
+    expect(malformed.currency?.kind).toBe('ineffective');
+    expect(evaluateBodyReadAuthority(inputs()).currency).toBeUndefined();
+  });
+
   it('projects three parsed authority constraints plus the six act-ordered fixed prohibitions', () => {
     const evaluation = evaluateBodyReadAuthority(inputs());
     const disclosure = discloseAuthority(evaluation);

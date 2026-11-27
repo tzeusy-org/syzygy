@@ -46,6 +46,7 @@ export * from './owner-act-record.js';
 export * from './owner-act-drafter.js';
 export * from './authority-artifact-fields.js';
 export * from './body-read-authority.js';
+export type { CurrencyCounts } from './project-shape-currency.js';
 export * from './authority-disclosure.js';
 export * from './project-shape-observer.js';
 export * from './git-tree.js';

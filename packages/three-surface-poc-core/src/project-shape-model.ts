@@ -17,10 +17,8 @@
 // facts; excluded sources carry hash-not-body provenance only.
 
 import {
-  FRESHNESS_STATES,
   RENDERING_TIERS,
   type EpistemicState,
-  type FreshnessState,
   type RenderingTier,
   type UnknownReason,
 } from '@syzygy/cap1-core';
@@ -67,6 +65,7 @@ import {
   type ObservationScope,
   type PWB_OBSERVER_IDENTITY,
 } from './project-shape-observation.js';
+import { countCurrency, projectShapeCurrencyJudge, type ClaimCurrency, type CurrencyCounts, type ProjectShapeCurrencyJudge } from './project-shape-currency.js';
 import { observeProjectShape, type AdmissionFailureReason } from './project-shape-observer.js';
 import type { GitRunner, PwbResourceLimits, ResourceLimitBreach } from './pwb-types.js';
 import { createResourceLedger, type ResourceLedgerSummary } from './resource-ledger.js';
@@ -167,6 +166,7 @@ export interface ProjectShapeClaim {
   readonly evaluationId: string;
   // cap1-core's tuple verbatim: label, tier, reasons (primary + secondary), freshness.
   readonly epistemic: EpistemicState;
+  readonly currency?: ClaimCurrency;
   // One route per carried reason, RFC2-24 order preserved.
   readonly resolutionRoutes: readonly ResolutionRoute[];
   readonly challenge: ChallengeState;
@@ -190,12 +190,6 @@ interface ClaimInput {
   readonly support: readonly ProjectShapeSupport[];
 }
 
-// Every project-shape claim is bound to the exact evaluated revision, so
-// the evaluation itself is the currency: `fresh`. An immutable model never
-// carries a claim from an earlier evaluation, which is what `superseded`
-// would mean; no currency bound is involved (RFC2-9 bounds evidence
-// currency, and these are declaration facts at one revision).
-const FRESH: FreshnessState = FRESHNESS_STATES[0];
 const REPORT_FACT: RenderingTier = RENDERING_TIERS[1];
 const SUSPENDED: RenderingTier = RENDERING_TIERS[5];
 
@@ -213,7 +207,7 @@ function claim(input: ClaimInput, epistemic: EpistemicState): ProjectShapeClaim 
 // "The source declares X" is Observed as a fact about the source
 // (RFC2-25 `report-fact`); X's satisfaction is not thereby claimed.
 function observedClaim(input: ClaimInput): ProjectShapeClaim {
-  return claim(input, { label: 'Observed', tier: REPORT_FACT, freshness: FRESH });
+  return claim(input, { label: 'Observed', tier: REPORT_FACT });
 }
 
 function unknownClaim(input: ClaimInput, primary: UnknownReason, secondary: readonly UnknownReason[] = [], tier?: RenderingTier): ProjectShapeClaim {
@@ -221,8 +215,12 @@ function unknownClaim(input: ClaimInput, primary: UnknownReason, secondary: read
     label: 'Unknown',
     reasons: { primary, secondary: secondary.filter((reason, index, all) => reason !== primary && all.indexOf(reason) === index) },
     ...(tier === undefined ? {} : { tier }),
-    freshness: FRESH,
   });
+}
+
+function judgeClaim(subject: ProjectShapeClaim, judge: ProjectShapeCurrencyJudge): ProjectShapeClaim {
+  const decision = judge(subject.claimId, subject.epistemic);
+  return { ...subject, ...decision, resolutionRoutes: routesFor(decision.epistemic) };
 }
 
 // ---------------------------------------------------------------------
@@ -270,6 +268,7 @@ export interface ProjectShapeClassAggregate extends ClassCoverage {
   // primary/secondary reason counts over the members — never a headline.
   readonly claim: ProjectShapeClaim;
   readonly reasonCounts: ReasonCounts;
+  readonly currencyCounts: CurrencyCounts;
 }
 
 export interface ProjectAccountStatement {
@@ -363,6 +362,8 @@ export type ProjectShape =
       readonly discovery: readonly PillarDiscovery[];
       readonly projectAccount: readonly ProjectAccountStatement[];
       readonly counts: ProjectShapeCounts;
+      readonly reasonCounts: ReasonCounts;
+      readonly currencyCounts: CurrencyCounts;
       readonly claim: ProjectShapeClaim;
     };
 
@@ -444,7 +445,7 @@ export function countReasons(claims: readonly ProjectShapeClaim[]): ReasonCounts
   return { primary, secondary };
 }
 
-function classAggregate(coverage: ClassCoverage, members: readonly ProjectShapeItem[], sources: readonly ProjectShapeSource[], evaluationId: string): ProjectShapeClassAggregate {
+function classAggregate(coverage: ClassCoverage, members: readonly ProjectShapeItem[], sources: readonly ProjectShapeSource[], evaluationId: string, judge: ProjectShapeCurrencyJudge): ProjectShapeClassAggregate {
   const classSources = sources.filter((source) => source.extractionClasses.includes(coverage.class));
   const input = { claimId: `claim:class:${coverage.class}`, evaluationId, support: classSources.flatMap((source) => source.claim.support) };
   let aggregate: ProjectShapeClaim;
@@ -459,16 +460,18 @@ function classAggregate(coverage: ClassCoverage, members: readonly ProjectShapeI
   // Reason counts over the class's members and its declaring sources: an
   // excluded or uncaptured source declares nothing, so its reason would
   // otherwise vanish from the aggregate.
-  const discoveryClaims = Array.from({ length: coverage.discoveryUnknown }, () => aggregate);
+  const judgedAggregate = judgeClaim(aggregate, judge);
+  const discoveryClaims = Array.from({ length: coverage.discoveryUnknown }, () => judgedAggregate);
   // A source in which this class read adds nothing; one in which it is
   // Unknown adds that class's own reason, not the source's.
   const sourceClaims = classSources.flatMap((source) => {
     const denominator = source.classOutcomes.find((outcome) => outcome.class === coverage.class)?.denominator;
     return denominator === undefined || denominator.kind === 'known'
       ? []
-      : [unknownClaim({ claimId: source.claim.claimId, evaluationId, support: source.claim.support }, denominator.unknownReason)];
+      : [judgeClaim(unknownClaim({ claimId: source.claim.claimId, evaluationId, support: source.claim.support }, denominator.unknownReason), judge)];
   });
-  return { ...coverage, claim: aggregate, reasonCounts: countReasons([...members.map((entry) => entry.claim), ...sourceClaims, ...discoveryClaims]) };
+  const population = [...members.map((entry) => entry.claim), ...sourceClaims, ...discoveryClaims];
+  return { ...coverage, claim: judgedAggregate, reasonCounts: countReasons(population), currencyCounts: countCurrency(population) };
 }
 
 function projectAccountOf(items: readonly ProjectShapeItem[], sources: readonly ProjectShapeSource[], classes: Readonly<Record<ExtractionClass, ProjectShapeClassAggregate>>, evaluationId: string): readonly ProjectAccountStatement[] {
@@ -505,12 +508,12 @@ function projectAccountOf(items: readonly ProjectShapeItem[], sources: readonly 
   });
 }
 
-function observationFailed(authority: BodyReadAuthorityEvaluation, failure: Extract<ProjectShape, { kind: 'observation-failed' }>['failure']): ProjectShape {
+function observationFailed(authority: BodyReadAuthorityEvaluation, failure: Extract<ProjectShape, { kind: 'observation-failed' }>['failure'], judge: ProjectShapeCurrencyJudge): ProjectShape {
   return {
     kind: 'observation-failed',
     authority: discloseAuthority(authority),
     failure,
-    claim: unknownClaim({ claimId: 'claim:project-shape', evaluationId: authority.evaluationId, support: [] }, failure.reason),
+    claim: judgeClaim(unknownClaim({ claimId: 'claim:project-shape', evaluationId: authority.evaluationId, support: [] }, failure.reason), judge),
   };
 }
 
@@ -518,6 +521,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
   const repositoryId = input.repositoryId ?? PWB_REPOSITORY_ID;
   const policy = input.policy ?? PWB_SECRET_POLICY;
   const phaseADetectors = compileDetectors(policy);
+  const judgeWithoutSource = projectShapeCurrencyJudge(input.authority.currency, undefined, input.capturedAt);
   const gated = observeProjectShape({
     authority: input.authority,
     read: ({ authority }) => {
@@ -545,7 +549,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
           degradationState: undefined,
           reason: PWB_FAILURE_STATES.gitCaptureFailed.unknownReason,
           detail: observation.reason,
-        });
+        }, judgeWithoutSource);
       }
       if (observation.kind === 'unknown') {
         return observationFailed(authority, {
@@ -553,7 +557,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
           degradationState: observation.degradationState,
           reason: observation.reason,
           detail: observation.detail,
-        });
+        }, judgeWithoutSource);
       }
       // Phase B: the exact tree phase A listed at the resolved commit bounds
       // every read; it is listed once per evaluation (syzygy-bpyt.6.5).
@@ -605,9 +609,10 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       });
 
       const evaluationId = authority.evaluationId;
+      const judge = projectShapeCurrencyJudge(authority.currency, observation.sourceClaimedInstant.instant, observation.capturedAt);
       const identities = new Map(observation.sources.map((source) => [source.path, source.identity]));
       const stamped = new Map(observation.sources.map((source) => [source.path, source]));
-      const sources: ProjectShapeSource[] = coverage.sources.map((source) => {
+      const baseSources: ProjectShapeSource[] = coverage.sources.map((source) => {
         const origin = stamped.get(source.path);
         if (origin === undefined) throw new Error(`coverage names ${source.path}, which the observation did not stamp`);
         return {
@@ -621,11 +626,13 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
           claim: sourceClaim(source, origin.identity, evaluationId),
         };
       });
-      const items: ProjectShapeItem[] = coverage.items.map((item) => ({ ...item, claim: itemClaim(item, identities, evaluationId) }));
+      const sources = baseSources.map((source) => ({ ...source, claim: judgeClaim(source.claim, judge) }));
+      const baseItems: ProjectShapeItem[] = coverage.items.map((item) => ({ ...item, claim: itemClaim(item, identities, evaluationId) }));
+      const items = baseItems.map((item) => ({ ...item, claim: judgeClaim(item.claim, judge) }));
       const classes = Object.fromEntries(
         Object.entries(coverage.classes).map(([cls, classCoverage]) => [
           cls,
-          classAggregate(classCoverage, items.filter((item) => item.class === cls), sources, evaluationId),
+          classAggregate(classCoverage, items.filter((item) => item.class === cls), sources, evaluationId, judge),
         ]),
       ) as Record<ExtractionClass, ProjectShapeClassAggregate>;
       const unenumeratedHeadings: ProjectShapeUnenumeratedHeading[] = coverage.unenumeratedHeadings.map((heading) => {
@@ -633,15 +640,17 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         return {
           ...heading,
           sourceIdentity,
-          claim: unknownClaim(
+          claim: judgeClaim(unknownClaim(
             { claimId: `claim:unenumerated-heading:${heading.path}:${heading.line}`, evaluationId, support: supportOf([heading.anchor], identities) },
             'missing-declaration',
-          ),
+          ), judge),
         };
       });
-      const facts: ProjectShapeFact[] = coverage.facts.map((fact) => ({ fact, claim: factClaim(fact, identities, evaluationId) }));
+      const baseFacts: ProjectShapeFact[] = coverage.facts.map((fact) => ({ fact, claim: factClaim(fact, identities, evaluationId) }));
+      const facts = baseFacts.map((fact) => ({ ...fact, claim: judgeClaim(fact.claim, judge) }));
       const contradictions = facts.filter((entry) => entry.fact.state === 'contradicted');
-      const projectAccount = projectAccountOf(items, sources, classes, evaluationId);
+      const projectAccount = projectAccountOf(baseItems, sources, classes, evaluationId)
+        .map((entry) => ({ ...entry, claim: judgeClaim(entry.claim, judge) }));
       const finalRecords = coverage.sources.map((source) => source.record);
       const finalExclusions = finalRecords.flatMap((record) => record.outcome === 'excluded' ? [record.exclusion] : []);
       const finalClassification = classificationCounts(finalRecords);
@@ -658,11 +667,12 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         : [];
       const memberReasons = [
         ...discoveryReasons,
-        ...[...sources, ...facts].flatMap((entry) => ('reasons' in entry.claim.epistemic ? [entry.claim.epistemic.reasons.primary] : [])),
+        ...[...baseSources, ...baseFacts].flatMap((entry) => ('reasons' in entry.claim.epistemic ? [entry.claim.epistemic.reasons.primary] : [])),
       ];
       const shapeInput = { claimId: 'claim:project-shape', evaluationId, support: sources.flatMap((source) => source.claim.support) };
       const [firstReason, ...otherReasons] = memberReasons;
-      const shapeClaim: ProjectShapeClaim = firstReason === undefined ? observedClaim(shapeInput) : unknownClaim(shapeInput, firstReason, otherReasons);
+      const shapeClaim = judgeClaim(firstReason === undefined ? observedClaim(shapeInput) : unknownClaim(shapeInput, firstReason, otherReasons), judge);
+      const members = [...projectAccount, ...sources, ...items, ...Object.values(classes), ...facts, ...unenumeratedHeadings].map((member) => member.claim);
 
       const shape: ProjectShape = {
         kind: 'observed',
@@ -697,6 +707,8 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         discovery: observation.manifest.pillars,
         projectAccount,
         counts: { ...coverage.counts, exclusions: finalExclusions.length, classification: finalClassification },
+        reasonCounts: countReasons(members),
+        currencyCounts: countCurrency(members),
         claim: shapeClaim,
       };
       return shape;
@@ -709,11 +721,11 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
     reason: gated.reason,
     secondaryReasons: gated.secondaryReasons,
     contradiction: gated.contradiction,
-    claim: unknownClaim(
+    claim: judgeClaim(unknownClaim(
       { claimId: 'claim:project-shape', evaluationId: gated.authority.evaluationId, support: [] },
       gated.reason,
       gated.secondaryReasons,
-    ),
+    ), judgeWithoutSource),
   };
 }
 

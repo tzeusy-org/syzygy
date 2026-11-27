@@ -390,7 +390,6 @@ describe('three-surface Butlers POC model', () => {
     expect(unevaluated.projectShape.claim.epistemic).toEqual({
       label: 'Unknown',
       reasons: { primary: 'unconsented-source-or-provider', secondary: [] },
-      freshness: 'fresh',
     });
     if (unevaluated.projectShape.kind === 'not-evaluated') expect(unevaluated.projectShape.detail).toBe('no governance tree in this test');
 

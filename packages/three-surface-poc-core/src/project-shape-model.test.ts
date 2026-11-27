@@ -13,6 +13,8 @@ import { describe, expect, it } from 'vitest';
 import { FRESHNESS_STATES, RENDERING_TIERS, UNKNOWN_REASONS } from '@syzygy/cap1-core';
 
 import type { BodyReadAuthorityEvaluation } from './body-read-authority.js';
+import { FIXTURE_CURRENCY } from './project-shape-currency.testkit.js';
+import { countCurrency, projectShapeCurrencyJudge } from './project-shape-currency.js';
 import type { GitTreeEntry } from './git-tree.js';
 import type { FixedUnknown } from './content-classification.js';
 import { PRODUCER_UNKNOWN_REASONS, unknown as unknownEpistemic } from './epistemic.js';
@@ -192,6 +194,7 @@ function sha256(text: string): string {
 interface Fixture {
   readonly texts: Readonly<Record<string, string>>;
   readonly failRevParse?: boolean;
+  readonly commitInstant?: string;
   readonly failLsTree?: boolean;
   readonly dropFromTree?: readonly string[];
 }
@@ -211,7 +214,7 @@ function fixture(input: Fixture) {
         if (input.failRevParse === true) throw new Error('fatal: Needed a single revision');
         return encoder.encode(`${COMMIT}\n`);
       case 'show':
-        return encoder.encode(`${COMMITTED_AT}\n`);
+        return encoder.encode(`${input.commitInstant ?? COMMITTED_AT}\n`);
       case 'ls-tree':
         if (args[4] !== COMMIT) throw new Error(`fixture lists trees only at the resolved commit, not ${args[4] ?? ''}`);
         if (input.failLsTree === true) throw new Error('fatal: not a tree object');
@@ -236,6 +239,7 @@ const ADMITTING: BodyReadAuthorityEvaluation = {
   consent: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:consent', artifactDigest: 'sha256:c'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
   policy: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:policy', artifactDigest: 'sha256:p'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
   registry: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:registry', artifactDigest: 'sha256:r'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
+  currency: FIXTURE_CURRENCY,
   contradiction: undefined,
 };
 
@@ -247,15 +251,16 @@ const REJECTING: BodyReadAuthorityEvaluation = {
   consent: { kind: 'absent', what: 'artifact-missing', artifactDigest: undefined },
   policy: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:policy', artifactDigest: 'sha256:p'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
   registry: { kind: 'invalid', caseId: 'registry:phrase-mismatched', detail: 'wrong phrase', artifactDigest: 'sha256:r'.padEnd(71, '0'), claimedProvenance: 'state-1' },
+  currency: { kind: 'ineffective', declaredClasses: ['project-shape'] },
   contradiction: { clause: 'RFC3-16(a)', definedTerm: 'authorization-bearing governance artifact', statement: 'No effective act.', failing: [] },
 };
 
-function build(input: Fixture & { authority?: BodyReadAuthorityEvaluation; revision?: string; limits?: Partial<PwbResourceLimits> }) {
+function build(input: Fixture & { authority?: BodyReadAuthorityEvaluation; revision?: string; asOf?: string; limits?: Partial<PwbResourceLimits> }) {
   const git = fixture(input);
   const shape = buildProjectShape({
     authority: input.authority ?? ADMITTING,
     revision: input.revision ?? 'main',
-    capturedAt: CAPTURED_AT,
+    capturedAt: input.asOf ?? CAPTURED_AT,
     runGit: git.runGit,
     ...(input.limits === undefined ? {} : { resourceLimits: { ...PWB_RESOURCE_LIMITS, ...input.limits } }),
   });
@@ -316,7 +321,7 @@ const IDENTITIES = [
 function isValidClaim(claim: ProjectShapeClaim): void {
   expect(LABELS).toContain(claim.epistemic.label);
   if (claim.epistemic.tier !== undefined) expect(TIERS).toContain(claim.epistemic.tier);
-  expect(FRESHNESS).toContain(claim.epistemic.freshness);
+  if (claim.epistemic.freshness !== undefined) expect(FRESHNESS).toContain(claim.epistemic.freshness);
   expect(claim.challenge).toBe('unchallenged');
   expect(claim.claimId).toMatch(/^claim:/);
   expect(claim.evaluationId).not.toBe('');
@@ -404,12 +409,11 @@ describe('the gate comes first', () => {
     ]);
     expect(shape.authority.authorities.every((a) => a.independentlyVerified === false)).toBe(true);
     expect(shape.contradiction.clause).toBe('RFC3-16(a)');
-    isValidClaim(shape.claim);
     expect(shape.claim.epistemic).toEqual({
       label: 'Unknown',
-      reasons: { primary: 'unconsented-source-or-provider', secondary: ['source-uncaptured-or-unreachable'] },
-      freshness: 'fresh',
+      reasons: { primary: 'no-currency-bound-declared', secondary: ['unconsented-source-or-provider', 'source-uncaptured-or-unreachable'] },
     });
+    expect(shape.claim).toMatchObject({ currency: { state: 'no-bound-declared', contradiction: { clause: 'RFC2-9', actor: 'owner' } } });
     expect(shape.claim.evaluationId).toBe('evaluation:test-rejecting');
   });
 
@@ -420,8 +424,76 @@ describe('the gate comes first', () => {
     if (shape.kind !== 'not-evaluated') return;
     expect(shape.detail).toBe('daemon could not load the governance tree');
     isValidClaim(shape.claim);
+    expect(shape.claim.epistemic).not.toHaveProperty('freshness');
+    expect(shape.claim).not.toHaveProperty('currency');
     expect(shape.claim.epistemic.label).toBe('Unknown');
     expect(shape.claim.resolutionRoutes).toEqual([{ reason: 'unconsented-source-or-provider', route: 'Record consent', actor: 'owner', verb: 'consent', target: 'act' }]);
+  });
+});
+
+describe('M2 currency at one identified project-shape evaluation', () => {
+  it('uses the exact committer boundary and assigns the account independently of the underlying item', () => {
+    const current = observed({ texts: BASE_TEXTS, asOf: '2026-09-14T10:00:00.000Z' });
+    expect(current.claim.epistemic).toEqual({ label: 'Observed', tier: 'report-fact', freshness: 'fresh' });
+    const aged = observed({ texts: BASE_TEXTS, asOf: '2026-09-14T10:00:00.001Z' });
+    expect(aged.claim.epistemic).toEqual({ label: 'Unknown', reasons: { primary: 'stale-beyond-currency-bound', secondary: [] }, freshness: 'stale' });
+    expect(aged.claim.currency).toEqual({ state: 'stale', basis: 'age-exceeds-bound' });
+    const independent = observed({
+      texts: BASE_TEXTS,
+      authority: { ...ADMITTING, currency: {
+        ...FIXTURE_CURRENCY,
+        bounds: FIXTURE_CURRENCY.bounds.map((row) => row.claimClass === 'project-account-statement' ? { ...row, maxAgeMs: 0 } : row),
+      } },
+    });
+    expect(independent.items.find(({ claim }) => claim.claimId === 'claim:item:project-account-section:purpose')?.claim.epistemic.freshness).toBe('fresh');
+    expect(independent.projectAccount.find(({ key }) => key === 'purpose')?.claim).toMatchObject({
+      claimId: 'claim:project-account:purpose', epistemic: { label: 'Unknown', freshness: 'stale' },
+    });
+  });
+
+  it('keeps the consent refusal primary with effective rows and distinguishes future from unreadable evidence', () => {
+    const refusal = build({
+      texts: BASE_TEXTS,
+      authority: { ...REJECTING, registry: ADMITTING.registry, currency: FIXTURE_CURRENCY },
+    });
+    expect(refusal.calls).toEqual([]);
+    expect(refusal.shape.kind).toBe('not-admitted');
+    expect(refusal.shape.claim.epistemic).toEqual({ label: 'Unknown', reasons: {
+      primary: 'unconsented-source-or-provider', secondary: ['stale-beyond-currency-bound'],
+    }, freshness: 'stale' });
+    expect(refusal.shape.claim.currency).toEqual({ state: 'stale', basis: 'unreadable-instant' });
+    const unreadable = build({ texts: BASE_TEXTS, commitInstant: 'not an instant' });
+    expect(unreadable.shape.kind).toBe('observation-failed');
+    expect(unreadable.shape.claim.currency).toEqual({ state: 'stale', basis: 'unreadable-instant' });
+    const future = observed({ texts: BASE_TEXTS, commitInstant: '2026-09-05T09:00:00.000Z' });
+    expect(future.claim.currency).toEqual({ state: 'stale', basis: 'future-dated-instant' });
+  });
+
+  it('matches full claim identities, keeps relation exceptions and counts mixed members without extra freshness values', () => {
+    const judge = projectShapeCurrencyJudge(FIXTURE_CURRENCY, '2026-08-15T10:00:00Z', '2026-09-15T10:00:00Z');
+    const observedPrior = { label: 'Observed', tier: 'report-fact' } as const;
+    const suspendedPrior = { label: 'Unknown', tier: 'suspended', reasons: {
+      primary: 'missing-declaration', secondary: ['missing-evidence'],
+    } } as const;
+    const valid = judge('claim:fact:item:success-criterion:vision:1', observedPrior);
+    const stale = judge('claim:project-shape', suspendedPrior);
+    const fake = judge('claim:class:principle:suffix', observedPrior);
+    expect(valid).toEqual({ epistemic: { ...observedPrior, freshness: 'fresh' } });
+    expect(stale).toEqual({ epistemic: { label: 'Unknown', tier: 'suspended', reasons: {
+      primary: 'missing-declaration', secondary: ['missing-evidence', 'stale-beyond-currency-bound'],
+    }, freshness: 'stale' }, currency: { state: 'stale', basis: 'age-exceeds-bound' } });
+    expect(fake).toEqual({ epistemic: { label: 'Unknown', reasons: {
+      primary: 'no-currency-bound-declared', secondary: [],
+    } }, currency: { state: 'no-bound-declared' } });
+    expect(judge('claim:invented:claim:item:principle:Rule', observedPrior)).toEqual(fake);
+    expect(judge('claim:relation:claim:item:principle:Rule', observedPrior, 'governing-intent-relation')).toEqual(fake);
+    expect(judge('claim:relation:claim:item:principle:Different', suspendedPrior, 'governing-intent-relation')).toEqual({
+      epistemic: { label: 'Unknown', tier: 'suspended', reasons: {
+        primary: 'no-currency-bound-declared', secondary: ['missing-evidence'],
+      } }, currency: { state: 'no-bound-declared' },
+    });
+    expect(judge('claim:currency-probe', observedPrior)).toEqual({ epistemic: observedPrior });
+    expect(countCurrency([valid, stale, fake])).toEqual({ membership: 3, fresh: 1, stale: 1, broken: 0, superseded: 0, unreachable: ['broken', 'superseded'], unbounded: 1 });
   });
 });
 
@@ -850,14 +922,14 @@ describe('claim helpers at the seam the coverage types define', () => {
 
   it('renders the three item states: modeled Observed, contradicted suspended, unknown with its reason', () => {
     const modeled = itemClaim({ class: 'principle', key: 'k', state: 'modeled', anchors }, identities, 'evaluation:x');
-    expect(modeled.epistemic).toEqual({ label: 'Observed', tier: 'report-fact', freshness: 'fresh' });
+    expect(modeled.epistemic).toEqual({ label: 'Observed', tier: 'report-fact' });
     expect(modeled.support).toEqual([{ path: 'a.md', line: 4, sourceIdentity: 'repository:x@1:a.md#0' }]);
     const contradicted = itemClaim({ class: 'principle', key: 'k', state: 'contradicted', anchors, unknownReason: 'contradicted-pending-adjudication' }, identities, 'evaluation:x');
-    expect(contradicted.epistemic).toEqual({ label: 'Unknown', reasons: { primary: 'contradicted-pending-adjudication', secondary: [] }, tier: 'suspended', freshness: 'fresh' });
+    expect(contradicted.epistemic).toEqual({ label: 'Unknown', reasons: { primary: 'contradicted-pending-adjudication', secondary: [] }, tier: 'suspended' });
     const unknown = itemClaim({ class: 'principle', key: 'k', state: 'unknown', anchors, unknownReason: 'excluded-content' }, identities, 'evaluation:x');
-    expect(unknown.epistemic).toEqual({ label: 'Unknown', reasons: { primary: 'excluded-content', secondary: [] }, freshness: 'fresh' });
+    expect(unknown.epistemic).toEqual({ label: 'Unknown', reasons: { primary: 'excluded-content', secondary: [] } });
     const bare = itemClaim({ class: 'principle', key: 'k', state: 'unknown', anchors }, identities, 'evaluation:x');
-    expect(bare.epistemic).toEqual({ label: 'Unknown', reasons: { primary: 'source-uncaptured-or-unreachable', secondary: [] }, freshness: 'fresh' });
+    expect(bare.epistemic).toEqual({ label: 'Unknown', reasons: { primary: 'source-uncaptured-or-unreachable', secondary: [] } });
     expect(bare.claimId).toBe('claim:item:principle:k');
     for (const entry of [modeled, contradicted, unknown, bare]) isValidClaim(entry);
   });

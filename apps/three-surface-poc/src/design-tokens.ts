@@ -88,9 +88,9 @@ export const TIER_ABSENCE_ENCODING: TupleFieldEncoding<'unstated'> = {
  * value from this slot; its absence is disclosed beside the tuple. */
 export const FRESHNESS_ENCODING: readonly TupleFieldEncoding<Freshness>[] = [
   { field: 'freshness', value: 'fresh', className: 'tt-fresh', symbol: '▲', token: '--ink', description: 'states.freshness.fresh',
-    unreachable: 'Not reachable at this evaluation: no claim was captured at this evaluation. Route: capture an evaluation that carries the evidence.' },
+    unreachable: 'Not reachable at this evaluation: no claim demonstrates evidence within its bound. Route: capture an evaluation that carries current evidence.' },
   { field: 'freshness', value: 'stale', className: 'tt-stale', symbol: '△', token: '--muted', description: 'states.freshness.stale',
-    unreachable: 'Not reachable at this evaluation: no claim freshness is judged against a currency bound; declare the bound and route freshness through the currency assessor.' },
+    unreachable: 'Not reachable at this evaluation: no claim has stale evidence at this evaluation. Route: inspect currency bounds and the evidence of a later evaluation.' },
   { field: 'freshness', value: 'broken', className: 'tt-broken', symbol: '✕', token: '--muted', description: 'states.freshness.broken',
     unreachable: 'Not reachable at this evaluation: one pinned revision carries no earlier claim; a changed source belongs to a later evidence probe, not this freshness value. Route: re-observe the repository.' },
   { field: 'freshness', value: 'superseded', className: 'tt-superseded', symbol: '»', token: '--muted', description: 'states.freshness.superseded',

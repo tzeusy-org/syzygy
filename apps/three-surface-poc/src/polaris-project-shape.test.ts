@@ -72,6 +72,7 @@ function allShapeClaims(shape: ProjectShape): ProjectShapeClaim[] {
     ...shape.items.map((entry) => entry.claim),
     ...Object.values(shape.classes).map((entry) => entry.claim),
     ...shape.facts.map((entry) => entry.claim),
+    ...shape.unenumeratedHeadings.map((entry) => entry.claim),
   ];
 }
 
@@ -225,17 +226,8 @@ describe('Polaris progressive depth (PWB-REQ-011; RFC7-16)', () => {
     const claimsById = new Map(allShapeClaims(machine.projectShape).map((claim) => [claim.claimId, claim]));
 
     const tuples = [...html.matchAll(/<span class="claim-tuple"[^>]*>/g)].map((match) => match[0]);
-    // Summary (whole shape) + detail (six statements, nine classes) + leaf
-    // (classed items, sources, contradicted facts). Reconciled facts that
-    // agree are counts already shown on their class; account-section items
-    // are shown as the statements. Counted here from the model, not the HTML.
-    const expectedTuples =
-      1 +
-      shape.projectAccount.length +
-      Object.keys(shape.classes).length +
-      shape.items.filter((item) => item.class !== 'project-account-section').length +
-      shape.sources.length +
-      shape.contradictions.length;
+    // Folded claims get one separately disclosed currency tuple each.
+    const expectedTuples = claimsById.size;
     const examples = new Set(shape.items.filter((item) => item.class === 'catalog-entry' && item.claim.epistemic.label === 'Observed' && item.statement !== undefined).map((item) => item.context)).size;
     expect(tuples.length).toBe(expectedTuples + examples);
     expect(new Set(tuples.map((tuple) => attribute(tuple, 'data-claim-id'))).size).toBe(expectedTuples);

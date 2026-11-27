@@ -36,6 +36,8 @@ interface RegistryArtifactFields {
   readonly repository: ArtifactField;
   readonly readOnlyAuthority: ArtifactField;
   readonly writeSurface: ArtifactField;
+  readonly currencyBounds: ArtifactField;
+  readonly currencyBoundSemantics: ArtifactField;
 }
 
 type ArtifactParse<T> =
@@ -126,12 +128,16 @@ export function parseRegistryArtifact(bytes: Uint8Array): ArtifactParse<Registry
   let repository: ArtifactField = MISSING;
   let readOnlyAuthority: ArtifactField = MISSING;
   let writeSurface: ArtifactField = MISSING;
+  let currencyBounds: ArtifactField = MISSING;
+  let currencyBoundSemantics: ArtifactField = MISSING;
   if (Object.hasOwn(root, 'entries')) {
     const entries = root['entries'];
     const entry = Array.isArray(entries) ? entries[0] : undefined;
     if (!Array.isArray(entries) || entry === undefined || !isRecord(entry)) {
       repository = present(entries);
     } else {
+      currencyBounds = jsonField(entry, 'currencyBounds');
+      currencyBoundSemantics = jsonField(entry, 'currencyBoundSemantics');
       const subject = entry['subject'];
       if (isRecord(subject)) repository = jsonField(subject, 'observedRepository');
       else if (Object.hasOwn(entry, 'subject')) repository = present(subject);
@@ -144,6 +150,6 @@ export function parseRegistryArtifact(bytes: Uint8Array): ArtifactParse<Registry
   }
   return {
     kind: 'parsed',
-    fields: { governanceHome, project, repository, readOnlyAuthority, writeSurface },
+    fields: { governanceHome, project, repository, readOnlyAuthority, writeSurface, currencyBounds, currencyBoundSemantics },
   };
 }

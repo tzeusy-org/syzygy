@@ -199,18 +199,8 @@ function shapeClaimPopulation(shape: ProjectShape): readonly ProjectShapeClaim[]
     ...shape.items.map((entry) => entry.claim),
     ...CLASSES.map((cls) => shape.classes[cls].claim),
     ...shape.facts.map((entry) => entry.claim),
+    ...shape.unenumeratedHeadings.map((entry) => entry.claim),
   ];
-}
-
-/** The claims Polaris presents with their own tuple: everything above except
- * the reconciled facts (whose content reaches the reader through the item
- * rows and class aggregates; only a contradicted fact is presented as such)
- * and the project-account-section items (presented once, as the account's
- * own section claims, never as an item table). */
-function presentedClaimPopulation(shape: ProjectShape): readonly ProjectShapeClaim[] {
-  if (shape.kind !== 'observed') return [shape.claim];
-  const omitted = new Set([...shape.facts.map((fact) => fact.claim.claimId), ...shape.items.filter((item) => item.class === 'project-account-section').map((item) => item.claim.claimId)]);
-  return [...shapeClaimPopulation(shape).filter((claim) => !omitted.has(claim.claimId)), ...shape.contradictions.map((fact) => fact.claim)];
 }
 
 function epistemicTuple(claim: ProjectShapeClaim): string {
@@ -288,18 +278,19 @@ interface SweepResult {
   readonly machineOnlyReports: readonly { readonly family: string; readonly human: number; readonly machine: number }[];
 }
 
+function serveRoute(routes: ReturnType<typeof pocRoutes>, path: string, headers: Record<string, string> = {}): string {
+  const route = routes.find((candidate) => candidate.path === path);
+  if (route === undefined) throw new Error(`missing route ${path}`);
+  const answer = route.handle({ request: { method: 'GET', path, query: new URLSearchParams(), headers } });
+  if (answer instanceof Promise || answer.status !== 200) throw new Error(`route ${path} did not serve a body`);
+  return answer.body;
+}
+
 function sweep(model: PocModel): SweepResult {
   const html = renderPolarisPage(model);
   const routes = pocRoutes(() => model);
-  const served = (path: string): Record<string, unknown> => {
-    const route = routes.find((candidate) => candidate.path === path);
-    if (route === undefined) throw new Error(`missing machine route ${path}`);
-    const answer = route.handle({ request: { method: 'GET', path, query: new URLSearchParams(), headers: {} } });
-    if (answer instanceof Promise || answer.status !== 200) throw new Error(`machine route ${path} did not serve a body`);
-    return JSON.parse(answer.body) as Record<string, unknown>;
-  };
-  const machine = served(POC_MACHINE_PATH) as unknown as PocModel;
-  const presentation = served(POLARIS_PRESENTATION_PATH);
+  const machine = JSON.parse(serveRoute(routes, POC_MACHINE_PATH)) as PocModel;
+  const presentation = JSON.parse(serveRoute(routes, POLARIS_PRESENTATION_PATH)) as Record<string, unknown>;
   const shape = machine.projectShape;
   const reports: FamilyReport[] = [];
 
@@ -431,7 +422,7 @@ function sweep(model: PocModel): SweepResult {
   const claimsById = new Map(population.map((claim) => [claim.claimId, claim]));
   const tuples = leafMarkers(html, 'data-claim-id').map((marker) => {
     const a = marker.attrs;
-    return [a.get('data-claim-id'), a.get('data-epistemic-label'), a.get('data-epistemic-tier'), a.get('data-epistemic-primary-reason'), a.get('data-epistemic-secondary-reasons'), a.get('data-epistemic-freshness')].join('|');
+    return [a.get('data-claim-id'), a.get('data-epistemic-label'), a.get('data-epistemic-tier'), a.get('data-epistemic-primary-reason'), a.get('data-epistemic-secondary-reasons'), a.get('data-epistemic-freshness') ?? 'unstated'].join('|');
   });
   const tupleExpected = tuples.map((tuple) => {
     const claim = claimsById.get(tuple.split('|')[0] as string);
@@ -440,8 +431,31 @@ function sweep(model: PocModel): SweepResult {
   reports.push(compareMultisets('claim-tuple', tuples, tupleExpected));
   // Every claim the machine carries is rendered at least once (tuple line).
   const renderedIds = new Set(tuples.map((tuple) => tuple.split('|')[0] as string));
-  const presented = presentedClaimPopulation(shape).map((claim) => claim.claimId);
-  reports.push(compareMultisets('claim-population', [...renderedIds].filter((id) => claimsById.has(id)), presented));
+  reports.push(compareMultisets('claim-population', [...renderedIds].filter((id) => claimsById.has(id)), population.map((claim) => claim.claimId)));
+
+  const armRows = containers(html, 'data-currency-arm');
+  const humanArm = new Set(armRows.map(({ value, attrs, inner }) =>
+    `${attrs.get('data-unknown-disclosure')}|${value}|${containers(inner, 'data-currency-contradiction')[0]?.value ?? ''}`));
+  const machineArm = population.flatMap((claim) => claim.currency?.state === 'no-bound-declared'
+    ? [`${claim.claimId}|no-bound-declared|${claim.currency.contradiction?.clause ?? ''}`] : []);
+  reports.push(compareMultisets('currency-arm', [...humanArm], machineArm));
+  const humanBasis = new Set(leafMarkers(html, 'data-currency-basis').map(({ attrs }) =>
+    `${attrs.get('data-claim-id')}|${attrs.get('data-currency-basis')}`));
+  const machineBasis = population.flatMap((claim) => claim.currency?.state === 'stale' ? [`${claim.claimId}|${claim.currency.basis}`] : []);
+  reports.push(compareMultisets('currency-basis', [...humanBasis], machineBasis));
+
+  const humanCounts = containers(html, 'data-currency-counts').map(({ value, attrs, inner }) => {
+    const rows = containers(inner, 'data-currency-count');
+    const fields = rows.map((row) => row.attrs.get('data-currency-unreachable') === 'true'
+      ? `${row.value}=unreachable` : `${row.value}=${/^\w+: (\d+)$/.exec(row.inner)?.[1] ?? '?'}`);
+    return `${value}|${attrs.get('data-currency-membership')}|${fields.join('|')}|${containers(inner, 'data-currency-unbounded')[0]?.value ?? '0'}`;
+  });
+  const machineCounts = observed === undefined ? [] : [
+    [observed.claim.claimId, observed.currencyCounts] as const,
+    ...Object.values(observed.classes).map(({ claim, currencyCounts }) => [claim.claimId, currencyCounts] as const),
+  ].map(([id, counts]) =>
+    `${id}|${counts.membership}|fresh=${counts.fresh}|stale=${counts.stale}|broken=${counts.unreachable.includes('broken') ? 'unreachable' : counts.broken}|superseded=${counts.unreachable.includes('superseded') ? 'unreachable' : counts.superseded}|${counts.unbounded}`);
+  reports.push(compareMultisets('currency-counts', humanCounts, machineCounts));
 
   // 3. Unknown disclosures name only claims (or regions/entities) the machine
   // holds as Unknown.
@@ -624,7 +638,50 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     expect(section).toContain(`data-currency-probe-changed="${probe.changedSources}"`);
     expect(section).toContain(`data-currency-probe-added="${probe.addedSources}"`);
     expect(section).not.toContain('data-epistemic-freshness');
-    expect(evidence.currencyBounds).toEqual([]);
+    expect(evidence.currencyBounds).toHaveLength(13);
+    expect(evidence.currencyBounds).toContainEqual({ claimClass: 'project-shape', maxAgeMs: 2592000000 });
+  });
+
+  it('serves one fixed mixed currency evaluation identically on both host forms and in JSON', () => {
+    const model = buildFixtureModel(cleanups, {
+      evaluationAsOf: '2026-09-14T10:00:00.001Z',
+      projectShape: { authority: ADMITTING_AUTHORITY, runGit: projectShapeFixtureGit({
+        ...PROJECT_SHAPE_FIXTURE_TEXTS,
+        'about/heart-and-soul/v1.md': PROJECT_SHAPE_FIXTURE_TEXTS['about/heart-and-soul/v1.md']!.replace('### Observability', '### Gateways\n\n### Observability'),
+      }) },
+    });
+    if (model.projectShape.kind !== 'observed') throw new Error('fixture observation unavailable');
+    expect(model.projectShape.claim.currency).toEqual({ state: 'stale', basis: 'age-exceeds-bound' });
+    expect(model.projectShape.currencyCounts.unbounded).toBe(1);
+    expect(model.projectShape.currencyCounts.fresh).toBeGreaterThan(0);
+    expect(model.projectShape.currencyCounts.stale).toBeGreaterThan(0);
+    const reports = sweep(model).reports;
+    for (const family of ['currency-arm', 'currency-basis', 'currency-counts']) {
+      const report = reports.find((entry) => entry.family === family);
+      expect(report).toMatchObject({ onlyHuman: [], onlyMachine: [] });
+      expect(report?.human).toBeGreaterThan(0);
+    }
+    const routes = pocRoutes(() => model);
+    const direct = { host: '127.0.0.1:1' };
+    const mounted = { host: 'tzeusy.parrot-hen.ts.net' };
+    const human = serveRoute(routes, '/polaris', direct);
+    const humanMounted = serveRoute(routes, '/polaris', mounted);
+    const machine = serveRoute(routes, POC_MACHINE_PATH);
+    for (const html of [human, humanMounted]) {
+      expect(html).toContain('data-currency-arm="no-bound-declared"');
+      expect(html).toContain('data-currency-basis="age-exceeds-bound"');
+      expect(html).toContain('data-currency-count="broken" data-currency-unreachable="true"');
+      expect(html).toContain('data-currency-count="superseded" data-currency-unreachable="true"');
+      expect(html).not.toContain('stale — the evidence is too old, its instant is unreadable, or its instant is after this evaluation. Not reachable');
+    }
+    expect(serveRoute(routes, '/polaris', direct)).toBe(human);
+    expect(serveRoute(routes, '/polaris', mounted)).toBe(humanMounted);
+    expect(serveRoute(routes, POC_MACHINE_PATH)).toBe(machine);
+    const sizes = { direct: Buffer.byteLength(human), mounted: Buffer.byteLength(humanMounted), machine: Buffer.byteLength(machine) };
+    if (process.env['SYZYGY_SYNTHETIC_CURRENCY_SIZES'] === '1') console.log(JSON.stringify(sizes));
+    expect(sizes.direct).toBeLessThan(1650000);
+    expect(sizes.mounted).toBeLessThan(1650000);
+    expect(sizes.machine).toBeLessThan(16777216);
   });
 
   // Pursuit N3 slice 3 (syzygy-u05.3): the resource-ledger headroom is one
@@ -633,15 +690,8 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
   it.each(SHAPE_STATES)('%s shape: every resource tuple on the served /polaris status entry matches the machine block by id', (shapeState) => {
     const model = modelFor(shapeState, 'lawful-state-2');
     const routes = pocRoutes(() => model);
-    const serve = (path: string, headers: Record<string, string>): string => {
-      const route = routes.find((candidate) => candidate.path === path);
-      if (route === undefined) throw new Error(`missing route ${path}`);
-      const answer = route.handle({ request: { method: 'GET', path, query: new URLSearchParams(), headers } });
-      if (answer instanceof Promise || answer.status !== 200) throw new Error(`route ${path} did not serve a body`);
-      return answer.body;
-    };
-    const html = serve('/polaris', { host: '127.0.0.1:1' });
-    const machine = JSON.parse(serve(POC_MACHINE_PATH, {})) as { resourceHeadroom: { entries: { id: string; declared: number; observed: { state: string; value?: number }; remaining: { state: string; value?: number } }[]; cost: { id: string; state: string; bodiesRead?: number; bytes?: number; parsePasses?: number; worstSourcePasses?: number } } };
+    const html = serveRoute(routes, '/polaris', { host: '127.0.0.1:1' });
+    const machine = JSON.parse(serveRoute(routes, POC_MACHINE_PATH)) as { resourceHeadroom: { entries: { id: string; declared: number; observed: { state: string; value?: number }; remaining: { state: string; value?: number } }[]; cost: { id: string; state: string; bodiesRead?: number; bytes?: number; parsePasses?: number; worstSourcePasses?: number } } };
     const value = (o: { state: string; value?: number }): string => (o.state === 'observed' ? String(o.value) : 'unknown');
     const block = machine.resourceHeadroom;
     const machineTuples = new Map<string, string>([

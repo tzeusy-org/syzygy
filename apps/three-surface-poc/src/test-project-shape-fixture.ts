@@ -213,7 +213,9 @@ export function projectShapeItemStateFixture(model: PocModel, state: 'unknown' |
     ? [{ path: 'about/heart-and-soul/missing-source.md', line: 1 }]
     : [...item.anchors, { path: 'about/heart-and-soul/competing-source.md', line: 1 }];
   const unknownReason: UnknownReason = state === 'unknown' ? 'source-uncaptured-or-unreachable' : 'contradicted-pending-adjudication';
-  const changed = { ...item, state, anchors, unknownReason, claim: itemClaim({ ...item, state, anchors, unknownReason }, new Map(), item.claim.evaluationId) };
+  const prior = itemClaim({ ...item, state, anchors, unknownReason }, new Map(), item.claim.evaluationId);
+  const claim = { ...prior, epistemic: { ...prior.epistemic, freshness: item.claim.epistemic.freshness } };
+  const changed = { ...item, state, anchors, unknownReason, claim };
   return { ...model, projectShape: { ...shape, items: shape.items.map((candidate) => candidate === item ? changed : candidate) } };
 }
 
@@ -275,6 +277,33 @@ export const ADMITTING_AUTHORITY: BodyReadAuthorityEvaluation = {
   consent: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:consent', artifactDigest: 'sha256:c'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
   policy: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:policy', artifactDigest: 'sha256:p'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
   registry: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:registry', artifactDigest: 'sha256:r'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
+  currency: {
+    kind: 'effective',
+    bounds: [
+      { claimClass: 'project-account-section', maxAgeMs: 31536000000 },
+      { claimClass: 'principle', maxAgeMs: 31536000000 },
+      { claimClass: 'success-criterion', maxAgeMs: 31536000000 },
+      { claimClass: 'catalog-entry', maxAgeMs: 7776000000 },
+      { claimClass: 'design-contract', maxAgeMs: 15552000000 },
+      { claimClass: 'baseline-spec', maxAgeMs: 15552000000 },
+      { claimClass: 'topology-component', maxAgeMs: 7776000000 },
+      { claimClass: 'craft-policy', maxAgeMs: 15552000000 },
+      { claimClass: 'roster-identity', maxAgeMs: 2592000000 },
+      { claimClass: 'project-fact-declaration', maxAgeMs: 7776000000 },
+      { claimClass: 'project-account-statement', maxAgeMs: 31536000000 },
+      { claimClass: 'source-coverage', maxAgeMs: 7776000000 },
+      { claimClass: 'project-shape', maxAgeMs: 2592000000 },
+    ],
+    semantics: {
+      measuredFrom: 'committer instant',
+      measuredTo: 'evaluation as-of',
+      claimClassAssignment: 'exact claim identity',
+      undeclaredClass: 'Unknown',
+      outOfBoundResult: 'stale',
+      outsideTheseBounds: 'currency probe',
+      boundChange: 'registry act',
+    },
+  },
   contradiction: undefined,
 };
 
@@ -287,5 +316,6 @@ export const REJECTING_AUTHORITY: BodyReadAuthorityEvaluation = {
   consent: { kind: 'absent', what: 'artifact-missing', artifactDigest: undefined },
   policy: { kind: 'valid', provenance: 'state-1', actIdentity: 'act:policy', artifactDigest: 'sha256:p'.padEnd(71, '0'), actInstant: '2026-09-02T00:00:00Z' },
   registry: { kind: 'invalid', caseId: 'registry:phrase-mismatched', detail: 'wrong phrase', artifactDigest: 'sha256:r'.padEnd(71, '0'), claimedProvenance: 'state-1' },
+  currency: { kind: 'ineffective', declaredClasses: ['project-shape'] },
   contradiction: { clause: 'RFC3-16(a)', definedTerm: 'authorization-bearing governance artifact', statement: 'No effective act.', failing: [] },
 };
