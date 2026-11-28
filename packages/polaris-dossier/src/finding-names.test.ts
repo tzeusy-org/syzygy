@@ -529,16 +529,23 @@ describe('the identity and location screens alone (syzygy-3efd.95)', () => {
   const admit = (value: string): 'admitted' | 'withheld' | 'unavailable' => (value.includes('hush') ? 'withheld' : value === 'undecided' ? 'unavailable' : 'admitted');
   const DETAIL = 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another';
 
-  it('finds every handle-shaped string the screen withholds, at any member, in document order, and names no value', () => {
+  it('finds every string the screen withholds at an identity member, whatever its form, in document order, and names no value (review R95 finding 1)', () => {
     const doc = { id: 'ok', elements: [{ id: 'hush-1' }, 'hush-2', 'no hush here'], b: { c: { parent: 'undecided' }, to: 'hush-1', label: 'hush-3' }, e: 7, f: null, id2: 'hush/path', from: 'hush/path' };
     const { findings, values } = withheldIdentityFindings(doc, admit);
-    // A string with a space or a slash is no handle, so the schema check, not this one, answers for it; a string at any member but an
-    // identity's (`label`, `id2`) is not read.
+    // A string with a space or a slash is no handle, but the rules that read it still write it: it is screened all the same. A string at
+    // any member but an identity's (`label`, `id2`) is not read.
     expect(findings).toEqual([
       { kind: 'schema', at: '$.elements[0].id', detail: DETAIL }, { kind: 'schema', at: '$.elements[1]', detail: DETAIL },
-      { kind: 'schema', at: '$.b.c.parent', detail: DETAIL }, { kind: 'schema', at: '$.b.to', detail: DETAIL },
+      { kind: 'schema', at: '$.elements[2]', detail: DETAIL },
+      { kind: 'schema', at: '$.b.c.parent', detail: DETAIL }, { kind: 'schema', at: '$.b.to', detail: DETAIL }, { kind: 'schema', at: '$.from', detail: DETAIL },
     ]);
-    expect([...values]).toEqual(['hush-1', 'hush-2', 'undecided']);
+    // A matched value that is no handle is also withheld by each handle-shaped part screening withholds alone (`hush`), never by one it
+    // admits (`no`, `here`, `path`); a handle is one part.
+    expect([...values]).toEqual([['hush-1', 'matched'], ['hush-2', 'matched'], ['no hush here', 'matched'], ['hush', 'matched'], ['undecided', 'undecided'], ['hush/path', 'matched']]);
+  });
+
+  it('screens sessionId as an identity (review R95 finding 2)', () => {
+    expect(withheldIdentityFindings({ sessionId: 'hush-session', title: 'hush' }, admit).findings).toEqual([{ kind: 'schema', at: '$.sessionId', detail: DETAIL }]);
   });
 
   it('screens each distinct value once, fails closed where the screen throws, and reads a deep document on its own stack', () => {
@@ -546,18 +553,51 @@ describe('the identity and location screens alone (syzygy-3efd.95)', () => {
     const counting = (value: string) => { calls++; return admit(value); };
     withheldIdentityFindings({ elements: Array.from({ length: 50_000 }, () => 'same') }, counting);
     expect(calls).toBe(1);
-    expect(withheldIdentityFindings({ id: 'x' }, () => { throw new Error('screen'); }).findings).toEqual([{ kind: 'schema', at: '$.id', detail: DETAIL }]);
+    const thrown = withheldIdentityFindings({ id: 'x' }, () => { throw new Error('screen'); });
+    expect(thrown.findings).toEqual([{ kind: 'schema', at: '$.id', detail: DETAIL }]);
+    expect([...thrown.values]).toEqual([['x', 'undecided']]);
     let deep: unknown = { id: 'hush' };
     for (let k = 0; k < 200_000; k++) deep = [deep];
     expect(withheldIdentityFindings(deep, admit).findings).toHaveLength(1);
   });
 
-  it('replaces a withheld identity in every string and member name of an output, and returns an output untouched where none is withheld', () => {
-    const output = { list: ['hush-1', 'a hush-1 b', 'ok'], ['key-hush-1']: { n: 1, s: 'hush-12' } };
-    expect(withoutWithheldIdentities(output, new Set(['hush-1', 'hush-12']))).toEqual({
-      list: ['withheld-identity', 'a withheld-identity b', 'ok'], ['key-withheld-identity']: { n: 1, s: 'withheld-identity' },
+  it('replaces a matched identity whole and between word boundaries in every string and member name, and leaves a word that only contains it', () => {
+    const matched = (...ids: string[]) => new Map(ids.map((id) => [id, 'matched' as const]));
+    const output = { list: ['hush-1', 'a hush-1 b', 'c-hush-1', '"hush-1",', 'ok', 'xhush-1', 'hush-1x', 'hush-1-2'], ['key-hush-1']: { n: 1, s: 'hush-12' }, nested: [['hush-1']] };
+    expect(withoutWithheldIdentities(output, matched('hush-1', 'hush-12'))).toEqual({
+      list: ['withheld-identity', 'a withheld-identity b', 'c-withheld-identity', '"withheld-identity",', 'ok', 'xhush-1', 'hush-1x', 'withheld-identity-2'],
+      ['key-withheld-identity']: { n: 1, s: 'withheld-identity' }, nested: [['withheld-identity']],
     });
-    expect(withoutWithheldIdentities(output, new Set())).toBe(output);
+    // Values sharing a first word run: the longest that occurs is replaced, so no tail of it is left behind.
+    expect(withoutWithheldIdentities({ s: 'tok x y and tok x' }, matched('tok x', 'tok x y'))).toEqual({ s: 'withheld-identity and withheld-identity' });
+    // A value whose longest word run is not its first: it must still begin at a boundary.
+    expect(withoutWithheldIdentities({ s: 'xab-hush1 ab-hush1' }, matched('ab-hush1'))).toEqual({ s: 'xab-hush1 withheld-identity' });
+    // A value that opens with a character outside a word.
+    expect(withoutWithheldIdentities({ s: 'a -hush b' }, matched('-hush'))).toEqual({ s: 'a withheld-identity b' });
+    // A digest is one word run, so a matched value inside it is left: the digest stays the bytes it hashes.
+    const digest = `${'0'.repeat(20)}abc123${'f'.repeat(38)}`;
+    expect(withoutWithheldIdentities({ sha256: digest }, matched('abc123'))).toEqual({ sha256: digest });
+    expect(withoutWithheldIdentities(output, new Map())).toBe(output);
+  });
+
+  it('replaces an undecided identity whole only, never within a string or a member name Syzygy owns (review R95 note 5)', () => {
+    const undecided = new Map([['a', 'undecided' as const], ['id', 'undecided' as const]]);
+    expect(withoutWithheldIdentities({ sectionId: 'a', id: 'a b', list: ['id', 'is a handle'], sha256: 'ab' }, undecided)).toEqual({
+      sectionId: 'withheld-identity', ['withheld-identity']: 'a b', list: ['withheld-identity', 'is a handle'], sha256: 'ab',
+    });
+  });
+
+  it('scrubs an output in time that grows with its length, not with the number of identities (review R95 note 6)', () => {
+    const n = 30_000;
+    const ids = Array.from({ length: n }, (_, k) => `${['gh', 'p_'].join('')}${String(k).padStart(6, '0')}${'k'.repeat(30)}`);
+    const withheld = new Map(ids.map((id) => [id, 'matched' as const]));
+    const output = { findings: ids.map((id, k) => ({ at: `$.sections[${k}].id`, detail: `the section "${id}" is fine` })), advice: ids.map((id) => `walk ${id} reads`), other: ids.flatMap((id) => [id, `c-${id}`, 'plain words']) };
+    const started = performance.now();
+    const out = withoutWithheldIdentities(output, withheld);
+    const took = performance.now() - started;
+    expect(JSON.stringify(out).includes(['gh', 'p_'].join(''))).toBe(false);
+    // The quadratic scrub took about 25 s at 20,000 identities (R95 note 6); one pass with a map lookup takes well under one.
+    expect(took).toBeLessThan(5_000);
   });
 
   it('replaces a withheld member name in a finding\'s location, and drops a withheld block or citation identity', () => {
@@ -577,6 +617,17 @@ describe('the identity and location screens alone (syzygy-3efd.95)', () => {
     // The members keep the finding's own order.
     expect(Object.keys(out[1]!)).toEqual(['kind', 'at', 'citationId', 'detail']);
     expect(out[3]).toBe(findings[3]);
+    // A block or citation identity is screened by the detectors only, never by the denied-path words a location's names are (R95 note 4).
+    const denied = (word: string) => word === 'id_rsa';
+    expect(screenFindingDetails([{ kind: 'range-invalid', at: '$.y', blockId: 'id_rsa', citationId: 'id_rsa', detail: 'fine' }] as never, admit, denied)[0])
+      .toEqual({ kind: 'range-invalid', at: '$.y', blockId: 'id_rsa', citationId: 'id_rsa', detail: 'fine' });
+    expect(screenFindingDetails([{ kind: 'schema', at: '$.id_rsa', detail: 'fine' }] as never, admit, denied)[0]!.at).toBe('$.withheld-member');
+    // An index is Syzygy's own digits, never screened as a name; the location is screened whole once per shape.
+    const digits = (v: string): 'admitted' | 'withheld' => (v === '1' ? 'withheld' : 'admitted');
+    expect(screenFindingDetails([{ kind: 'schema', at: '$.a[1]', detail: 'fine' }] as never, digits)[0]!.at).toBe('$.a[1]');
+    let wholes = 0;
+    screenFindingDetails(Array.from({ length: 50 }, (_, k) => ({ kind: 'schema', at: `$.a[${k}]`, detail: 'fine' })) as never, (v) => { if (v.startsWith('$')) wholes++; return 'admitted'; });
+    expect(wholes).toBe(1);
     // A location the screen cannot pass whole after its names are replaced falls back to the root.
     expect(screenFindingDetails([{ kind: 'schema', at: '$.a', detail: 'fine' }] as never, (v) => (v === '$.a' ? 'withheld' : 'admitted'))[0]!.at).toBe('$');
   });

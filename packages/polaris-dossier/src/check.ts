@@ -39,7 +39,7 @@ import { figureAdvice as computeFigureAdvice, figurePlanFindings, plansFigures, 
 import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
-import { withheldIdentityFindings, withoutWithheldIdentities } from './identity-screen.js';
+import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
 export type { BoundedCheckRecord, BoundedRecordOmits, RecordMeasure, MechanismAdvice, CheckFindingKind, CheckFinding, VerifiedQuotation, ExcludedQuotation, ReviewVisibility, CitedBlob, BlobRedaction, CheckStage, CheckCommand, CheckRefusal, CheckRecord, CheckReport, CheckResult, CheckRequest, CheckDeps } from './check-model.js';
 export { deriveFindings, draftRules, collectBlocks, collectCitations } from './check-derive.js';
@@ -380,9 +380,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...levelFindings(walked, findings, checkBaseMaps(treeFacts, manifestFacts)));
   // Version 2.54: after every finding version 2.53 reports, a v18 draft's code excerpts' highlight and note findings, which read no blob.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...codeMarkFindings(walked, findings));
-  // After every other finding (syzygy-3efd.95): every handle-shaped string of the document as submitted that a secret detector matches, a
-  // `schema` finding at its path naming no value, so a secret-shaped identity never passes check and never renders.
-  const identities = parseFault === null ? withheldIdentityFindings(submitted, admitOf(screen)) : { findings: [], values: new Set<string>() };
+  // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
+  // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
+  // passes check and never renders.
+  const identities = parseFault === null ? withheldIdentityFindings(submitted, admitOf(screen)) : { findings: [], values: new Map<string, WithheldReason>() };
   for (const finding of identities.findings) findings.push(finding);
 
   const frozen = path.join(frozenDir, `rev-${revision}.json`), checkFile = path.join(checksDir, `rev-${revision}.json`);

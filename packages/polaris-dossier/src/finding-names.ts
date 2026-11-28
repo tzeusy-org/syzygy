@@ -41,6 +41,7 @@ export function screenFindingDetails(findings: readonly CheckFinding[], admit: (
   const admitted = (detail: string): boolean => clear(detail, false) && detail.split(DETAIL_WORD_BREAK).every((word) => word.length === 0 || clear(word, true));
   // A location (syzygy-3efd.95): each member name of `at` screened as a word, a matched one replaced by the fixed name, and then the whole
   // location, which falls back to the root where it still does not pass. A member name is the draft's own where the schema did not know it.
+  // It is screened as a detail's word is, denied-path words included: an unknown member name is free text the draft wrote, not an identity.
   // The whole is read with each index written `[]`: an index is Syzygy's own digits, and the shape alone repeats, so a draft of many
   // findings costs one screen call per distinct member name and per distinct shape.
   const located = (at: string): string => {
@@ -51,9 +52,10 @@ export function screenFindingDetails(findings: readonly CheckFinding[], admit: (
   for (const finding of findings) {
     const at = located(finding.at);
     const detail = admitted(finding.detail) ? finding.detail : FINDING_DETAIL_WITHHELD;
-    // A block or citation identity is the draft's: a finding keeps it only where screening admits it (syzygy-3efd.95).
-    const keepBlock = finding.blockId === undefined || clear(finding.blockId, true);
-    const keepCitation = finding.citationId === undefined || clear(finding.citationId, true);
+    // A block or citation identity is the draft's: a finding keeps it only where screening admits it (syzygy-3efd.95). It is screened as
+    // an identity is, by the detectors only: a denied-path word names a file, not a secret value, and an identity asserts no path.
+    const keepBlock = finding.blockId === undefined || clear(finding.blockId, false);
+    const keepCitation = finding.citationId === undefined || clear(finding.citationId, false);
     if (at === finding.at && detail === finding.detail && keepBlock && keepCitation) { out.push(finding); continue; }
     // Rebuilt member by member in the finding's own order, so the record's bytes move only where screening withholds.
     const rebuilt: Record<string, unknown> = {};

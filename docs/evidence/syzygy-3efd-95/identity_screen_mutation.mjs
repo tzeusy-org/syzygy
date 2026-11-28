@@ -7,7 +7,8 @@
 // docs/evidence/syzygy-3efd-93/finding_names_mutation.mjs.
 // Run 1 (identity-screen-mutation-run1-2026-11-29.json) killed 16 of 17: no draft drew a member the report alone carries, so the report's own
 // scrub survived (report-not-scrubbed). Repair: a draft with a section no figure draws, whose reader advice names the section. Run 2
-// (identity-screen-mutation-run2-2026-11-29.json) killed 17 of 17.
+// (identity-screen-mutation-run2-2026-11-29.json) killed 17 of 17. Run 3, after review R95: the screen reads every string at an identity
+// member whatever its form, sessionId among them, and scrubs in one pass; the mutants cover every line R95 note 8 lists.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -31,25 +32,47 @@ const TESTS = { [SCREEN]: [UNITS, SITES], [NAMES]: [UNITS, SITES], [CHECK]: [UNI
 const TIMEOUT_MS = 600_000;
 
 const ALL = [
-  ['sweep-off', SCREEN, 'if (member && isHandle(value) && !clear(value))', 'if (false && member && isHandle(value) && !clear(value))'],
-  ['throw-admitted', SCREEN, "try { ok = admit(value) === 'admitted'; } catch { ok = false; }", "try { ok = admit(value) === 'admitted'; } catch { ok = true; }"],
-  ['undecided-admitted', SCREEN, "try { ok = admit(value) === 'admitted'; }", "try { ok = admit(value) !== 'withheld'; }"],
+  ['sweep-off', SCREEN, 'const reason = member ? reasonOf(value) : null;', 'const reason = null as WithheldReason | null;'],
+  // R95 finding 1 and note 8: the handle gate restored, so a non-handle string at an identity member goes unscreened.
+  ['handle-gate', SCREEN, 'const reason = member ? reasonOf(value) : null;', 'const reason = member && /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/u.test(value) && value.length <= 100 ? reasonOf(value) : null;'],
+  ['throw-admitted', SCREEN, "} catch { reason = 'undecided'; }", '} catch { reason = null; }'],
+  ['undecided-admitted', SCREEN, "reason = answer === 'admitted' ? null", "reason = answer !== 'withheld' ? null"],
+  ['undecided-as-matched', SCREEN, "'matched' : 'undecided';", "'matched' : 'matched';"],
+  ['cache-off', SCREEN, '      seen.set(value, reason);\n', '\n'],
+  ['parts-not-withheld', SCREEN, "reasonOf(part) === 'matched') withhold(part, 'matched');", "reasonOf(part) === 'matched') {}"],
   ['list-items-not-members', SCREEN, 'at: `${at}[${i}]`, member });', 'at: `${at}[${i}]`, member: false });'],
   ['members-not-read', SCREEN, 'member: IDENTITY_MEMBERS.has(keys[k]!) });', 'member: false });'],
   ['member-id-dropped', SCREEN, "'from', 'id', 'lane',", "'from', 'lane',"],
-  ['value-not-kept', SCREEN, 'values.add(value); }', '}'],
+  ['member-session-dropped', SCREEN, "'sections', 'sessionId', 'target',", "'sections', 'target',"],
+  ['value-not-kept', SCREEN, '        withhold(value, reason);\n', '\n'],
+  ['shortcut-off', SCREEN, '  if (withheld.size === 0) return value;\n', '\n'],
+  ['undecided-within', SCREEN, "    if (reason !== 'matched') continue;\n", '\n'],
+  ['within-off', SCREEN, '    if (byRun.size === 0) return text;\n', '    return text;\n'],
+  ['longest-last', SCREEN, 'list.sort((x, y) => y.value.length - x.value.length);', 'list.sort((x, y) => x.value.length - y.value.length);'],
+  ['start-boundary-off', SCREEN, '(start > 0 && isWordChar(text.charCodeAt(start)) && isWordChar(text.charCodeAt(start - 1)))', '(false)'],
+  ['end-boundary-off', SCREEN, '(end < text.length && isWordChar(text.charCodeAt(end - 1)) && isWordChar(text.charCodeAt(end)))) continue;', '(false)) continue;'],
+  ['array-branch-kept', SCREEN, 'if (Array.isArray(item)) { const out: unknown[] = []; for (const entry of item) out.push(copy(entry)); return out; }', 'if (Array.isArray(item)) return item;'],
   ['scrub-keys-kept', SCREEN, 'out[words(key)] = copy(entry);', 'out[key] = copy(entry);'],
   ['scrub-strings-kept', SCREEN, "if (typeof item === 'string') return words(item);", "if (typeof item === 'string') return item;"],
   ['check-findings-dropped', CHECK, '  for (const finding of identities.findings) findings.push(finding);\n', '\n'],
-  ['record-not-scrubbed', CHECK, '  }, identities.values);\n', '  }, new Set<string>());\n'],
-  ['report-not-scrubbed', CHECK, '  }, identities.values) };\n', '  }, new Set<string>()) };\n'],
+  ['check-reads-stripped', CHECK, 'withheldIdentityFindings(submitted, admitOf(screen))', 'withheldIdentityFindings(doc, admitOf(screen))'],
+  ['record-not-scrubbed', CHECK, '  }, identities.values);\n', '  }, new Map<string, WithheldReason>());\n'],
+  ['report-not-scrubbed', CHECK, '  }, identities.values) };\n', '  }, new Map<string, WithheldReason>()) };\n'],
   ['at-member-kept', NAMES, '(/^[0-9]+$/u.test(word) || clear(word, true) ? word : AT_MEMBER_WITHHELD)', '(word)'],
+  ['at-index-screened', NAMES, '(/^[0-9]+$/u.test(word) || clear(word, true) ? word : AT_MEMBER_WITHHELD)', '(clear(word, true) ? word : AT_MEMBER_WITHHELD)'],
+  ['at-shape-kept', NAMES, "clear(named.replace(/\\[[0-9]+\\]/gu, '[]'), false)", 'clear(named, false)'],
   ['at-whole-kept', NAMES, "? named : '$';", '? named : named;'],
-  ['block-id-kept', NAMES, 'const keepBlock = finding.blockId === undefined || clear(finding.blockId, true);', 'const keepBlock = true;'],
-  ['citation-id-kept', NAMES, 'const keepCitation = finding.citationId === undefined || clear(finding.citationId, true);', 'const keepCitation = true;'],
+  ['fast-path-off', NAMES, '    if (at === finding.at && detail === finding.detail && keepBlock && keepCitation) { out.push(finding); continue; }\n', '\n'],
+  ['block-id-kept', NAMES, 'const keepBlock = finding.blockId === undefined || clear(finding.blockId, false);', 'const keepBlock = true;'],
+  ['block-id-denied-words', NAMES, 'const keepBlock = finding.blockId === undefined || clear(finding.blockId, false);', 'const keepBlock = finding.blockId === undefined || clear(finding.blockId, true);'],
+  ['citation-id-kept', NAMES, 'const keepCitation = finding.citationId === undefined || clear(finding.citationId, false);', 'const keepCitation = true;'],
+  ['citation-id-denied-words', NAMES, 'const keepCitation = finding.citationId === undefined || clear(finding.citationId, false);', 'const keepCitation = finding.citationId === undefined || clear(finding.citationId, true);'],
   ['member-order-moved', NAMES, 'for (const [key, value] of Object.entries(finding)) {', 'for (const [key, value] of Object.entries(finding).reverse()) {'],
 ];
-const EQUIVALENT = [];
+// A document that does not parse is undefined, and the screen reads no member of it: the guard moves no finding.
+const EQUIVALENT = [
+  { id: 'parse-guard-off', file: CHECK, old: 'const identities = parseFault === null ? withheldIdentityFindings(', new: 'const identities = true ? withheldIdentityFindings(', why: 'Where parseFault is set, doc and so submitted are undefined, and withheldIdentityFindings(undefined) returns no finding and no value; the guard only spares the call.' },
+];
 const MUTANTS = only === null ? ALL : ALL.filter(([id]) => only.has(id));
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const files = [...new Set(MUTANTS.map(([, file]) => file))].sort();

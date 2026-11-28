@@ -15,7 +15,7 @@ import { GIT_ENV, tempDir } from '@syzygy/test-kit';
 import { measureDraft } from './rerender-measure.js';
 import { packetDraftView } from './review-packet.js';
 import { withoutLevels } from './view-level.js';
-import { issuedDraftSchema } from './draft-schema.js';
+import { BASE_END_SCHEMA, BASE_SCHEMA, draftSchemaDocument, HIGHLIGHTS_SCHEMA, localDraftSchema, NOTES_SCHEMA, SESSION_ID_PATTERN } from './draft-schema.js';
 import { IDENTITY_MEMBERS } from './identity-screen.js';
 import { handle as HANDLE_SCHEMA } from '@syzygy/polaris-generation-core/live';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
@@ -619,15 +619,19 @@ describe('schema v17: zoom links (version 2.50)', () => {
 // until it is walked here too.
 describe('secret-shaped identities never pass check or reach an output (syzygy-3efd.95)', () => {
   const ID_KEYS = ['assetIds', 'blockId', 'element', 'elements', 'entryId', 'executionIds', 'figure', 'from', 'id', 'lane', 'parent', 'relationships',
-    'repeatsDiagram', 'scope', 'sectionId', 'target', 'to', 'block', 'whySection', 'quotations', 'sections'];
+    'repeatsDiagram', 'scope', 'sectionId', 'target', 'to', 'block', 'whySection', 'quotations', 'sections', 'sessionId'];
   const WITHHELD_ID = 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another';
-  const tokenOf = (k: number): string => `${['gh', 'p_'].join('')}${String(k).padStart(4, '0')}${'k'.repeat(32)}`;
-  /** `doc` with every string at an `ID_KEYS` member (or an item of one) replaced by its value's token, and the paths replaced. */
-  const planted = (doc: Doc): { doc: Doc; paths: string[]; tokens: string[] } => {
+  const TOKEN_PREFIX = ['gh', 'p_'].join('');
+  const tokenOf = (k: number): string => `${TOKEN_PREFIX}${String(k).padStart(4, '0')}${'k'.repeat(32)}`;
+  /** The three forms a token is planted in (review R95 finding 1): a handle; a token, a space and a word, which is no handle; and a token
+   * past the handle's 100-character bound. The last two the schema refuses, but the rules that read the draft still write them. */
+  const FORMS: [string, (token: string) => string][] = [['a handle', (token) => token], ['a token and a word', (token) => `${token} x`], ['an over-long token', (token) => `${token}${'k'.repeat(70)}`]];
+  /** `doc` with every string at an `ID_KEYS` member (or an item of one) replaced by its value's token in `form`, and the paths replaced. */
+  const planted = (doc: Doc, form: (token: string) => string = (token) => token): { doc: Doc; paths: string[]; tokens: string[] } => {
     const tokens = new Map<string, string>();
     const paths: string[] = [];
     const swap = (value: string, at: string): string => {
-      if (!tokens.has(value)) tokens.set(value, tokenOf(tokens.size));
+      if (!tokens.has(value)) tokens.set(value, form(tokenOf(tokens.size)));
       paths.push(at);
       return tokens.get(value)!;
     };
@@ -664,36 +668,59 @@ describe('secret-shaped identities never pass check or reach an output (syzygy-3
     ['a v11 draft with one section and no figure', () => draftOf([])],
   ];
 
-  it('walks every member the issued schema types as a handle or a list of handles', () => {
-    const schema = issuedDraftSchema({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 });
-    const found = new Set<string>();
-    const isHandle = (node: Doc | undefined): boolean => node !== undefined && node.type === 'string' && node.pattern === HANDLE_SCHEMA.pattern;
-    const seen = new Set<unknown>();
-    const visit = (node: Doc | undefined): void => {
-      if (node === undefined || seen.has(node)) return;
-      seen.add(node);
-      if (typeof node.$ref === 'string') { visit((schema.defs as Doc)[node.$ref.slice('#/$defs/'.length)]); return; }
-      for (const arm of node.oneOf ?? []) visit(arm);
-      if (node.items !== undefined) visit(node.items);
-      for (const [key, member] of Object.entries((node.properties ?? {}) as Doc)) {
-        const resolved = (m: Doc): Doc => (typeof m.$ref === 'string' ? (schema.defs as Doc)[m.$ref.slice('#/$defs/'.length)] : m);
-        const m = resolved(member as Doc);
-        if (isHandle(m) || (m.type === 'array' && isHandle(resolved(m.items))) || (m.oneOf ?? []).some((arm: Doc) => isHandle(resolved(arm)))) found.add(key);
-        visit(member as Doc);
+  it('walks every member any draft schema types as a handle, a list of handles or a session identifier (review R95 finding 2, note 7)', () => {
+    const parameters = { pinnedRevision: 'a'.repeat(40), maxQuestions: 1 };
+    // The published document (with its walk, base views, base ends, levels and excerpt marks), every earlier form the local schema builds,
+    // and the side schemas the rules read on their own.
+    const schemas: { root: unknown; defs: Doc }[] = [];
+    const published = draftSchemaDocument(parameters) as Doc;
+    schemas.push({ root: published, defs: (published.$defs ?? {}) as Doc });
+    const choices = { diagram: ['home', 'sectionId'], thesis: ['required', 'absent'], kinds: ['taken', 'absent', 'unnamed'], two: ['taken', 'absent'] } as const;
+    for (const hero of ['required', 'absent'] as const) for (const d of choices.diagram) for (const t of choices.thesis) for (const k of choices.kinds)
+      for (const sub of choices.two) for (const r of choices.two) for (const w of choices.two) for (const c of choices.two) for (const m of choices.two) {
+        try {
+          const built = localDraftSchema({ ...parameters, hero } as never, d, t, k, sub, r, w, c, m);
+          schemas.push({ root: built.root, defs: built.defs as Doc });
+        } catch { /* a combination no schema has */ }
       }
-    };
-    visit(schema.root as Doc);
-    for (const def of Object.values(schema.defs)) visit(def as Doc);
-    expect([...found].filter((key) => !ID_KEYS.includes(key))).toEqual([]);
+    for (const side of [HIGHLIGHTS_SCHEMA, NOTES_SCHEMA, BASE_SCHEMA, BASE_END_SCHEMA]) schemas.push({ root: side, defs: {} });
+    expect(schemas.length).toBeGreaterThan(20);
+    const found = new Set<string>();
+    for (const { root, defs } of schemas) {
+      const resolved = (m: Doc | undefined): Doc | undefined => (m !== undefined && typeof m.$ref === 'string' ? defs[m.$ref.replace(/^#\/\$defs\//u, '')] as Doc : m);
+      const isId = (node: Doc | undefined): boolean => {
+        const n = resolved(node);
+        return n !== undefined && n.type === 'string' && (n.pattern === HANDLE_SCHEMA.pattern || n.pattern === SESSION_ID_PATTERN);
+      };
+      const seen = new Set<unknown>();
+      // Every object of the schema at any depth: a member is an identity where its schema is one, a list of one, or a choice among them.
+      const visit = (node: unknown): void => {
+        if (typeof node !== 'object' || node === null || seen.has(node)) return;
+        seen.add(node);
+        const n = node as Doc;
+        if (typeof n.$ref === 'string') visit(resolved(n));
+        if (typeof n.properties === 'object' && n.properties !== null) {
+          for (const [key, member] of Object.entries(n.properties as Doc)) {
+            const m = resolved(member as Doc);
+            if (isId(m) || (m?.type === 'array' && isId(m.items as Doc)) || ((m?.oneOf ?? []) as Doc[]).some((arm) => isId(arm))) found.add(key);
+          }
+        }
+        for (const value of Object.values(n)) visit(value);
+      };
+      visit(root);
+      for (const def of Object.values(defs)) visit(def);
+    }
+    // `scope` (a level's, version 2.50) names a view or element but is a string of no pattern: the one member listed by hand.
+    expect([...found].sort()).toEqual([...ID_KEYS].filter((key) => key !== 'scope').sort());
     // The module screens exactly the members this test walks.
     expect([...IDENTITY_MEMBERS].sort()).toEqual([...ID_KEYS].sort());
-    expect(found.size).toBeGreaterThan(10);
   });
 
-  it.each(DRAFTS)('%s: passes as written, and with every identity token-shaped fails at each and writes none of them', async (_name, make) => {
+  const CASES = DRAFTS.flatMap(([name, make]) => FORMS.map(([formName, form]) => [`${name}, each identity ${formName}`, make, form] as const));
+  it.each(CASES)('%s: passes as written, and with every identity token-shaped fails at each and writes none of them', async (_name, make, form) => {
     const doc = make();
     expect(await findingsOf(A, doc)).toEqual(PASSED);
-    const leaky = planted(doc);
+    const leaky = planted(doc, form);
     // The denominator: every identity site of the draft, each a distinct value's token.
     expect(leaky.paths.length).toBeGreaterThan(30);
     const { run, result } = await checked(A, leaky.doc);
@@ -705,7 +732,8 @@ describe('secret-shaped identities never pass check or reach an output (syzygy-3
     const out = await renderRun(run, { sources: sources(A.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier });
     expect(out.ok).toBe(false);
     const files = written(run, draft);
-    for (const token of leaky.tokens) {
+    // Each token, and the token alone where the form adds to it: no output carries either.
+    for (const token of leaky.tokens.flatMap((planted) => [planted, planted.slice(0, TOKEN_PREFIX.length + 36)])) {
       expect(JSON.stringify(result.report).includes(token), token).toBe(false);
       expect(JSON.stringify(out).includes(token), token).toBe(false);
       for (const [file, text] of files) expect(text.includes(token), `${file}: ${token}`).toBe(false);
