@@ -31,6 +31,7 @@ import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry } from './
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { deriveRoughEdges, roughEdgesUnknown, type RoughEdges } from './rough-edges.js';
+import { deriveSalience } from './salience.js';
 import { deriveDocsAndCode, docsAndCodeUnknown, type DocsAndCode } from './doc-references.js';
 import { errno, latestInventorySession, logStep, openRun, promptRecordName, readRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput } from './design-review.js';
@@ -268,13 +269,16 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const roughEdges = await renderRoughEdges(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.48 (syzygy-5dhm.119): the documents' paths and identifiers, resolved here the same way, for the docs-and-code page.
   const docsAndCode = await renderDocsAndCode(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // Version 2.63 (syzygy-5dhm.77): the salience ranking, computed from the derived structure, the rendered revision's stored import facts
+  // and the test names above; it reads no blob.
+  const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
   const walks = walksAt(walked, bases.resolved);
   // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
   const viewLevels = viewLevelsAt(walked);
   // Version 2.54: a v18 draft's code excerpts, numbered, with their highlights and notes.
   const codeMarks = codeMarksAt(walked);
-  const built = { ...input, local: { ...input.local, derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }) } };
+  const built = { ...input, local: { ...input.local, derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, salience, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -417,7 +421,7 @@ export async function edgeRelationsAt(inputs: {
 /** The `importFacts` member as the rendered revision's check record holds it (version 2.49): its facts, and the SHA-256 of the member's
  * bytes in that record (two-space JSON indented one level, as `check` writes it). Unknown where the record cannot be read under the read
  * bound, holds no member (written before version 2.39, or bounded), or holds one in state `unknown`. No file body is read. */
-export type RecordImportFacts = (ImportFactsInput & { readonly state: 'derived'; readonly sha256: string }) | { readonly state: 'unknown' };
+export type RecordImportFacts = (ImportFactsInput & { readonly state: 'derived'; readonly sha256: string; readonly complete: boolean }) | { readonly state: 'unknown' };
 export function importFactsOfRecord(run: string, revision: number): RecordImportFacts {
   let record: unknown;
   try { record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return { state: 'unknown' }; }
@@ -432,7 +436,11 @@ export function importFactsOfRecord(run: string, revision: number): RecordImport
     if (checked === undefined) return { state: 'unknown' };
     facts.push(checked);
   }
-  return { state: 'derived', facts, sha256: importFactsDigest(member) };
+  // Complete (version 2.63, the salience ranking's inbound term): every candidate scanned, every listed statement decided, every fact and
+  // edge listed. Otherwise the facts are a floor.
+  const complete = member['coverage'] === 'complete' && member['factsNotListed'] === 0 && member['edgesNotListed'] === 0
+    && facts.every((fact) => fact.outcome !== 'unknown');
+  return { state: 'derived', facts, sha256: importFactsDigest(member), complete };
 }
 
 type ImportFactOfRecord = Extract<ImportFactsInput, { readonly state: 'derived' }>['facts'][number];

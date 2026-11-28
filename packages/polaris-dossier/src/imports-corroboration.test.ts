@@ -382,8 +382,14 @@ describe('imports corroboration: a tampered record never reaches the page (syzyg
     expect(importFactsOfRecord(run, 0)).toEqual({ state: 'unknown' });
     write(JSON.stringify({ format: 'polaris-dossier-check/1', revision: 0, importFacts: member }, null, 2));
     const memberText = JSON.stringify(member, null, 2).split('\n').join('\n  ');
-    expect(importFactsOfRecord(run, 0)).toEqual({ state: 'derived', sha256: sha(memberText),
+    expect(importFactsOfRecord(run, 0)).toEqual({ state: 'derived', sha256: sha(memberText), complete: false,
       facts: [{ id: '_import-3', rule: 'typescript-relative-import', ruleVersion: 1, form: 'import', outcome: 'edge', from: 'web/package.json', to: 'core/package.json' }] });
+    // Complete (version 2.63) only where coverage is complete and nothing is left unlisted.
+    const whole = { ...member, coverage: 'complete', factsNotListed: 0, edgesNotListed: 0 };
+    write(JSON.stringify({ format: 'polaris-dossier-check/1', revision: 0, importFacts: whole }, null, 2));
+    expect(importFactsOfRecord(run, 0)).toMatchObject({ state: 'derived', complete: true });
+    write(JSON.stringify({ format: 'polaris-dossier-check/1', revision: 0, importFacts: { ...whole, factsNotListed: 1 } }, null, 2));
+    expect(importFactsOfRecord(run, 0)).toMatchObject({ state: 'derived', complete: false });
   });
 });
 
