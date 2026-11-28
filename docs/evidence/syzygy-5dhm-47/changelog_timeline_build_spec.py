@@ -2,7 +2,7 @@
 """syzygy-5dhm.47: build REQ-polaris-generation-034 version VERSION (changelog timeline) from the effective predecessor's bytes.
 
 Usage: changelog_timeline_build_spec.py <predecessor spec.md> <predecessor label> <out>
-<predecessor label> is the banner's words for the predecessor, for example 'version 2.57 (the identity screening, syzygy-3efd.95, A-350)'.
+<predecessor label> is the banner's words for the predecessor, for example 'version 2.58 (the walk coverage, syzygy-3efd.34, A-351)'.
 The script replaces the title (line 1) and the banner (the one line starting 'Candidate version '), places three paragraphs immediately
 after the docs-and-code page paragraph, eight scenarios immediately after the last scenario (the end of the file), and appends one sentence
 to each of the oracle's Observable, Oracle and Falsifier lines. Every other byte is the predecessor's; removing these additions and
