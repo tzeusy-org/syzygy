@@ -2,7 +2,7 @@
 
 ## Predecessor
 
-[Observed] REQ-polaris-generation-034 v2.55, the view levels errata (syzygy-3efd.91, A-346), at `fa319acc9741e84cdfa18330a972e5c1449c8d30`, `openspec/changes/dossier-view-levels-errata/proposed/polaris-generation/spec.md`, SHA-256 `9831c976e1b52bb681fc57f324a5a2758ad0fbb05db13204e112605a68384cde`, 349 scenario headings. It is the effective REQ-034 on `origin/main`. This change was numbered 2.47 and built in turn over v2.44 (the rough-edge markers), v2.48 (the docs and code), v2.49 (the imports corroboration) and v2.50 (the view levels) as each landed; it was renumbered 2.61 so that it follows v2.54, rebuilt over v2.54 (the code excerpts), and then over v2.55 by the same script. Row A-341 is unchanged.
+[Observed] REQ-polaris-generation-034 v2.56, the code excerpts errata (syzygy-3efd.94, A-348), at `d08d0a6f4c990f987407f2e356bfdbbd3f9547ca`, `openspec/changes/dossier-code-excerpts-errata/proposed/polaris-generation/spec.md`, SHA-256 `99dc606ae36ac2dc8f59b364adaaaef597610adf43b3ee03874f7a2828159799`, 350 scenario headings. It is the effective REQ-034 on `origin/main`. This change was numbered 2.47 and built in turn over v2.44 (the rough-edge markers), v2.48 (the docs and code), v2.49 (the imports corroboration) and v2.50 (the view levels) as each landed; it was renumbered 2.61 so that it follows v2.54, rebuilt over v2.54 (the code excerpts), v2.55 (the view levels errata) and then v2.56 by the same script. Row A-341 is unchanged.
 
 ## Amended in place
 
@@ -12,7 +12,7 @@
 ## Added
 
 - Three paragraphs immediately after the docs-and-code page paragraph: recognizer `changelog-heading` version 1, its candidate names and the extension that picks each of the three forms, the headings each form names, the version-heading grammar and the three date forms as published regular expressions, and what an entry states; the render's `changelogTimeline` member, its dispositions, the `no-version-heading` Unknown, value checks, listing limits and constant Observed label; and the reference page `reference/timeline.html`, its timelines in each file's order, its `Not established.` statements for Unknown files, its fit at 390 pixels, and the machine view's `changelogTimeline` member.
-- Eight scenarios immediately after the last scenario: timelines in three forms; a changelog with no version heading Unknown; headings by form, never in a fence or under a heading; files left out, set apart or Unknown; headings the value checks refuse; the page rendered; the member Unknown; and no page without the member. The proposed requirement has 357 scenarios; the 349 predecessor scenarios are byte-identical.
+- Eight scenarios immediately after the last scenario: timelines in three forms; a changelog with no version heading Unknown; headings by form, never in a fence or under a heading; files left out, set apart or Unknown; headings the value checks refuse; the page rendered; the member Unknown; and no page without the member. The proposed requirement has 358 scenarios; the 350 predecessor scenarios are byte-identical.
 
 ## Carried and reversed
 

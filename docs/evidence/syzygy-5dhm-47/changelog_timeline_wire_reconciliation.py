@@ -99,7 +99,7 @@ s = s.replace(f'not is_{lo}_row(line)', f'not is_{lo}_row(line) and not is_chlog
 m = s.count(f'not is_{lo}_row(line.rstrip("\\n"))')
 s = s.replace(f'not is_{lo}_row(line.rstrip("\\n"))', f'not is_{lo}_row(line.rstrip("\\n")) and not is_chlog_row(line.rstrip("\\n"))')
 s = s.replace('@own@', own)
-assert n == 26 and m == 1, (n, m)
+assert n == 28 and m == 1, (n, m)
 
 # 1. Constants.
 consts = block(s, f'# The v{pv} {nm} ({SRC["bead"]})', f'{up}_BOUND_PARTS = len({up}_SUBJECTS)\n')
