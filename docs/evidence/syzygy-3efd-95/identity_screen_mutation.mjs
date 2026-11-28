@@ -8,7 +8,8 @@
 // Run 1 (identity-screen-mutation-run1-2026-11-29.json) killed 16 of 17: no draft drew a member the report alone carries, so the report's own
 // scrub survived (report-not-scrubbed). Repair: a draft with a section no figure draws, whose reader advice names the section. Run 2
 // (identity-screen-mutation-run2-2026-11-29.json) killed 17 of 17. Run 3, after review R95: the screen reads every string at an identity
-// member whatever its form, sessionId among them, and scrubs in one pass; the mutants cover every line R95 note 8 lists.
+// member whatever its form, sessionId among them, and scrubs in one pass; the mutants cover every line R95 note 8 lists. Run 3
+// (identity-screen-mutation-run3-2026-11-29.json) killed 35 of 35, one equivalent recorded.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
