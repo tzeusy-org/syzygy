@@ -3881,7 +3881,7 @@ WCOV_REPLACES = (POLARIS_ID + "034",)
 WCOV_COUNT_SCOPE = "With the walk coverage"
 WCOV_COUNT_PREFIX = "With the walk coverage version effective, Polaris has "
 WCOV_SUBJECTS = {
-    WCOV_SPEC: "a225d2a152c3378c99fb31ede54ed060f672b44e355cfe81a77a9dbb8c5bf240",
+    WCOV_SPEC: "2164887046e4b9dfb5124315869c20f3e500bd54615ec8c7cccd98c9a6cde5d4",
 }
 WCOV_BOUND_PARTS = len(WCOV_SUBJECTS)
 
