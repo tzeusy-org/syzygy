@@ -875,7 +875,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       const baseReading = baseSchemaReading(doc, current.defs);
       for (const at of baseReading.fieldVersioned) subsectionPaths.add(at);
       const fieldVersioned = (path: string): boolean => subsectionPaths.has(path) || relationPaths.has(path)
-        || (hasHeroForm(version) && (path === '$.hero' || path === '$.hero.figure' || path === '$.hero.regions'));
+        || (hasHeroForm(version) && (path === '$.hero' || path === '$.hero.figure'));
       if (hasFigureKindForm(version)) {
         const standing = new Set(figureKindFindings(doc).map((finding) => finding.member));
         // A diagram naming none of the eight kinds matches none of v7's forms, which would report one fault for all of it: its faults are

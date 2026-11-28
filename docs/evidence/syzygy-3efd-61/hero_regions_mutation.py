@@ -4,7 +4,7 @@ import hashlib, json, os, subprocess, sys, tempfile
 
 WT = '/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-3efd.61'
 OUT = sys.argv[1]
-TESTS = ['packages/polaris-dossier/src/hero-regions.test.ts', 'apps/three-surface-poc/src/polaris-generation/hero-poles.browser.test.ts', 'packages/polaris-dossier/src/brief.test.ts', 'packages/polaris-dossier/src/draft-schema.test.ts', 'packages/polaris-dossier/src/containment-figure.test.ts']
+TESTS = ['packages/polaris-dossier/src/hero-regions.test.ts', 'apps/three-surface-poc/src/polaris-generation/hero-poles.browser.test.ts', 'packages/polaris-dossier/src/brief.test.ts', 'packages/polaris-dossier/src/draft-schema.test.ts', 'packages/polaris-dossier/src/containment-figure.test.ts', 'apps/three-surface-poc/src/polaris-generation/dossier-reading.test.ts']
 HR = 'packages/polaris-dossier/src/hero-regions.ts'
 CD = 'packages/polaris-dossier/src/check-derive.ts'
 CK = 'packages/polaris-dossier/src/check.ts'
@@ -29,7 +29,6 @@ MUTANTS = [
     ('detail-name-unscreened', HR, ".length === 0 ? value : `\\`${at}\\``", ".length >= 0 ? value : `\\`${at}\\``"),
     ('graph-kind-unread', HR, "return diagram !== undefined && GRAPH_KINDS.has(diagram['kind']) ? diagram : undefined;", "return diagram;"),
     ('hero-kind-members', CD, "if (!(DIAGRAM_KINDS as readonly unknown[]).includes(diagram['kind'])) {", "if (membersOfKind(diagram['kind'], doc['schemaVersion'])?.[0] !== 'nodes') {"),
-    ('regions-path-unreported', CD, " || path === '$.hero.regions'));", "));"),
     ('field-version-unprepended', CD, "  return [...regions, ...heroFormFindings(doc)];", "  return heroFormFindings(given);"),
     ('check-findings-dropped', CK, "findings.push(...heroRegionFindings(walked));", "void heroRegionFindings;"),
     ('check-strip-dropped', CK, "doc = withoutHeroRegions(withoutCodeMarks(withoutLevels(withoutWalks(doc))));", "doc = withoutCodeMarks(withoutLevels(withoutWalks(doc))); void withoutHeroRegions;"),
@@ -55,7 +54,9 @@ MUTANTS = [
     ('css-name-small', WALK, "top:${tokens.length.none};font-size:${tokens.type.walkBadge};`\n  + `font-weight:${tokens.type.strongWeight};line-height:${tokens.type.compactLeading};padding:${tokens.spacing.none} ${tokens.spacing.labelInset};`\n  + `background:var(--panel);color:var(--ink);border:${tokens.line.hairline} solid var(--line)}", "top:${tokens.length.none};font-size:10px;`\n  + `font-weight:${tokens.type.strongWeight};line-height:${tokens.type.compactLeading};padding:${tokens.spacing.none} ${tokens.spacing.labelInset};`\n  + `background:var(--panel);color:var(--ink);border:${tokens.line.hairline} solid var(--line)}"),
 ]
 
-EQUIVALENT = {}
+EQUIVALENT = {
+    'render-findings-dropped': 'render reads only the frozen revision check passed, and check reports the same findings over the same bytes, so no draft reaching this line carries a region finding; the line mirrors 2.54, which render.ts also re-reports',
+}
 
 def run_tests():
     with tempfile.NamedTemporaryFile('r', suffix='.json', dir='/home/orca/.tmp/spec86', delete=False) as f:
@@ -108,7 +109,7 @@ def main():
     record = {
         'format': 'mutation-run/1', 'bead': 'syzygy-3efd.61', 'date': '2026-11-29', 'ranAt': commit, 'subject': subject,
         'command': 'SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run ' + ' '.join(TESTS) + ' --reporter=json',
-        'round': int(os.environ.get('MUT_ROUND', '1')), 'method': 'Each mutant replaces old with new once in the named file at ranAt, runs the five test files (the browser test with the Chromium named in command), and restores the file', 
+        'round': int(os.environ.get('MUT_ROUND', '1')), 'method': 'Round 1 (at 32809ac55) left six survivors: four closed by tests (a hero of both forms, a shared label at render, a non-graph hero diagram, a non-hero figure drawing a region element), one by removing the never-reported `$.hero.regions` schema path, and one recorded equivalent. Each mutant replaces old with new once in the named file at ranAt, runs the six test files (the browser test with the Chromium named in command), and restores the file', 
         'mutants': out, 'killed': sum(m['killed'] for m in out),
         'killedByAssertion': sum(1 for m in out if m['killed'] and any(f['message'].startswith('AssertionError') for f in m['failedTests'])),
         'total': len(out),

@@ -239,6 +239,9 @@ describe('hero regions: check (version 2.59)', () => {
     // An omitted hero carrying `regions` still draws the hero finding of version 2.20.
     const omitted = (await findingsOf(A, heroDraft(undefined, V19, { hero: { omitted: draftOf([]).hero.omitted, regions: REGIONS } }))).findings;
     expect(ours(omitted)).toEqual([{ kind: 'hero', at: '$.hero', detail: '`hero` is exactly one of {"figure": <diagram id>} and {"omitted": <claim block>}' }]);
+    // So does a hero carrying both forms and `regions`: it is of neither form, and its regions are read by no finding of this version.
+    const both = (await findingsOf(A, heroDraft(undefined, V19, { hero: { figure: 'system', omitted: draftOf([]).hero.omitted, regions: [] } }))).findings;
+    expect(ours(both)).toEqual([{ kind: 'hero', at: '$.hero', detail: '`hero` is exactly one of {"figure": <diagram id>} and {"omitted": <claim block>}' }]);
   });
 
   it('Hero regions in an earlier schema', async () => {
@@ -327,6 +330,9 @@ describe('hero regions: the module (version 2.59)', () => {
     expect([...heroRegionsAt(doc())]).toEqual([['log', 0], ['replica', 1]]);
     expect([...heroRegionsAt(heroDraft(REGIONS, V18))]).toEqual([]);
     expect([...heroRegionsAt(heroDraft([{ element: 'log', pole: 'Compute' }]))]).toEqual([]);
+    // A label two Poles carry names neither, so the region renders nowhere.
+    expect([...heroRegionsAt(heroDraft(REGIONS, V19, { poles: [{ label: 'Storage', sections: ['s1'] }, { label: 'Storage', sections: ['s2'] }, { label: 'Network', sections: ['s3'] }] }))])
+      .toEqual([['replica', 2]]);
   });
   it('reports field-version for a v10 to v18 hero only', () => {
     expect(heroRegionFieldVersion(heroDraft(REGIONS, V18)).findings).toEqual([
@@ -335,6 +341,11 @@ describe('hero regions: the module (version 2.59)', () => {
     expect(heroRegionFieldVersion(doc()).findings).toEqual([]);
     expect(heroRegionFieldVersion(heroDraft(REGIONS, 'polaris-dossier-local-draft-v9')).findings).toEqual([]);
     expect(heroRegionFindings(heroDraft(REGIONS, V18))).toEqual([]);
+  });
+  it('reads no element of a hero whose diagram is not of a graph kind, and still reads its Poles', () => {
+    const d = heroDraft([{ element: 'ghost', pole: 'Compute' }]);
+    d.diagrams[0].kind = 'sequence';
+    expect(heroRegionFindings(d)).toEqual([{ kind: 'unresolved-reference', at: '$.hero.regions[0].pole', detail: '`hero.regions[0].pole` names no Pole of this draft' }]);
   });
   it('names a duplicate element by its path where it is not a handle', () => {
     const odd = 'a b';
