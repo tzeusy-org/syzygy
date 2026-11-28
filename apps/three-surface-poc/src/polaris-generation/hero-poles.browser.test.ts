@@ -45,6 +45,9 @@ it.skipIf(executable === undefined)('reaches the hero\'s Pole links first by key
       // The box carries Pole 2's hue, so its border is that hue's line colour; the why Pole's box carries hue 1.
       expect(await page.evaluate('[...document.querySelectorAll("#figure-overview-figure .walk-node")].map(n => n.getAttribute("data-hue"))')).toEqual(['2', '1']);
       expect(await page.evaluate('(() => { const [a, b] = document.querySelectorAll("#figure-overview-figure .hero-pole"); return getComputedStyle(a).borderTopColor !== getComputedStyle(b).borderTopColor; })()')).toBe(true);
+      // Over the centre of a region's box the pointer reaches its Pole link, not the drawing, and the pointer cursor shows.
+      const centre = await page.evaluate<number[]>('(() => { const node = document.querySelector("#figure-overview-figure .walk-node"); node.scrollIntoView({ block: "center", behavior: "instant" }); const r = node.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()');
+      expect(await page.evaluate(`(() => { const e = document.elementFromPoint(${centre[0]}, ${centre[1]}); return [e.closest(".hero-pole") !== null, e.closest("svg") === null]; })()`)).toEqual([true, true]);
       await page.press('Tab');
       expect(await page.evaluate(active)).toEqual(['hero-pole', 'index.html#section-one', 'Node q, explained in Why it exists']);
       await page.press('Tab');
