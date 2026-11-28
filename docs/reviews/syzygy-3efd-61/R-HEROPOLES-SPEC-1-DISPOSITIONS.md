@@ -61,7 +61,7 @@ Repaired. Three scenarios are added:
 - **"A hero box with both a Pole link and a zoom link".** One wrapper and one layer. The Pole link comes before the zoom link. The two corners do not overlap, and a long name is cut (finding 12).
 - **"A hero shown only as its list keeps the Pole links".** A hero not produced, or at 1048 px, has no `hero-pole` element, no layer and no `hero-pole` rules. Its list keeps the `pole-text` links.
 
-With finding 9's scenario, REQ-034 goes from 357 to 361 scenarios and Polaris from 681 to 685. The status line, the row and the checker's count move together, and `count_polaris_effective_scenarios.py` agrees (685).
+With finding 9's scenario, REQ-034 goes from 357 to 361 scenarios and Polaris from 681 to 685 (362 and 686 with the graph-kind scenario added after the review; see the end). The status line, the row and the checker's count move together, and `count_polaris_effective_scenarios.py` agrees (685).
 
 ## 9. Note: no brief v27 scenario
 
@@ -102,4 +102,6 @@ The review held four things, and the repairs keep each of them:
 
 The delta now inserts eight scenarios and the five paragraphs over 2.58. No 2.58 line is changed: the delta script reports 0 changed and 2,436 kept, over the 2.58 merged at `fa007f25d` as over the one the review read.
 
-The merge `fa007f25d` resets both scripts to 2.58's bytes, and `a652ef3a8` re-adds the wiring. So the revert is `git revert 63c6c8343`, then `git revert a652ef3a8`, then the `git rm -r` of the package and evidence.
+The merge `fa007f25d` resets both scripts to 2.58's bytes, and `a652ef3a8` re-adds the wiring. After the review, `84363d04f` adds one paragraph and its scenario, outside the findings above: the hero's graph-kind finding of 2.20 reads the diagram's `kind` alone (design D8). The code branch found that check read the members, so every v12 or later graph hero was refused. REQ-034 goes to 362 and Polaris to 686.
+
+So the revert is `git revert 84363d04f`, then `git revert 63c6c8343`, then `git revert a652ef3a8`, then the `git rm -r` of the package and evidence.
