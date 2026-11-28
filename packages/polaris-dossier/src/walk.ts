@@ -4,6 +4,7 @@ import type { CheckFinding } from './check-model.js';
 import { type BaseMaps, type ResolvedBase, baseOf, resolveBasePath, shownOf } from './derived-base.js';
 import { LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V16, PRESENTATION_ELEMENT_KINDS, SUBSECTIONS_FIELD, WALK_FIELD, hasWalkForm } from './draft-schema.js';
 import { isViewKind, modelIndex, viewLists } from './system-model.js';
+import { handleOr } from './finding-names.js';
 
 /** The figure walk of a schema-v16 draft (REQ-polaris-generation-034 version 2.40, syzygy-3efd.88).
  *
@@ -17,7 +18,7 @@ const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? val
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
 /** The six graph kinds a walk's figure may be. */
-const GRAPH_KINDS: ReadonlySet<unknown> = new Set(DIAGRAM_KINDS);
+export const GRAPH_KINDS: ReadonlySet<unknown> = new Set(DIAGRAM_KINDS);
 /** The presentation elements of a place's `paragraphs` (draft-schema.ts, the set check reads): a block inside one is never a step's paragraph. */
 const PRESENTATION_KINDS = PRESENTATION_ELEMENT_KINDS;
 /** A walk's bounds: two to twelve steps. */
@@ -42,7 +43,7 @@ const exactly = (value: unknown, members: readonly string[]): value is Doc =>
   isRecord(value) && Object.keys(value).length === members.length && members.every((member) => Object.hasOwn(value, member));
 
 /** A step's element as written: an identity, or a base end `{"map", "path"}`. */
-type StepElement = { readonly kind: 'identity'; readonly id: string } | { readonly kind: 'base'; readonly map: string; readonly path: string };
+export type StepElement = { readonly kind: 'identity'; readonly id: string } | { readonly kind: 'base'; readonly map: string; readonly path: string };
 interface WellFormedWalk { readonly figure: string; readonly steps: readonly { readonly element: StepElement; readonly block: string }[] }
 
 /** A walk read in its one well-formed shape, or undefined. */
@@ -63,7 +64,7 @@ export function wellFormed(walk: unknown): WellFormedWalk | undefined {
 }
 
 /** Every walk a draft carries, in draft order (sections' before deep dives'), with its place and path. */
-function walksOf(doc: Doc): { readonly place: Doc; readonly part: typeof PLACES[number]; readonly at: string; readonly walk: unknown }[] {
+export function walksOf(doc: Doc): { readonly place: Doc; readonly part: typeof PLACES[number]; readonly at: string; readonly walk: unknown }[] {
   return PLACES.flatMap((part) => list(doc[part]).flatMap((place, i) => (isRecord(place) && Object.hasOwn(place, WALK_FIELD)
     ? [{ place, part, at: `$.${part}[${i}].${WALK_FIELD}`, walk: place[WALK_FIELD] }] : [])));
 }
@@ -124,8 +125,8 @@ function drawnIdentities(doc: Doc, diagram: Doc): ReadonlySet<string> {
 /** How a step's base end resolves in its figure: the fact identity of the one base element it names among those the figure shows; `absent`
  * where it names none of them (or the figure carries no base, or one of another map); `unestablished` where the figure's base map is not
  * established, so check reports nothing for the step's element. */
-type BaseStep = { readonly state: 'shown'; readonly factId: string } | { readonly state: 'absent' } | { readonly state: 'unestablished' };
-function baseStep(doc: Doc, diagram: Doc, element: Extract<StepElement, { kind: 'base' }>, maps: BaseMaps): BaseStep {
+export type BaseStep = { readonly state: 'shown'; readonly factId: string } | { readonly state: 'absent' } | { readonly state: 'unestablished' };
+export function baseStep(doc: Doc, diagram: Doc, element: Extract<StepElement, { kind: 'base' }>, maps: BaseMaps): BaseStep {
   const base = baseOf(doc, diagram);
   if (base === undefined || base.map !== element.map) return { state: 'absent' };
   const map = maps[base.map];
@@ -147,8 +148,8 @@ export function walkFindings(doc: Doc, maps: BaseMaps): CheckFinding[] {
     const diagram = diagrams.find((entry): entry is Doc => isRecord(entry) && entry['id'] === read.figure);
     if (diagram === undefined) out.push({ kind: 'unresolved-reference', at: `${at}.figure`, detail: WALK_DETAIL.unresolved });
     else {
-      if (!homedAt(diagram, place, part)) out.push({ kind: 'walk', at: `${at}.figure`, detail: WALK_DETAIL.home(read.figure) });
-      if (!GRAPH_KINDS.has(diagram['kind'])) out.push({ kind: 'walk', at: `${at}.figure`, detail: WALK_DETAIL.kind(read.figure) });
+      if (!homedAt(diagram, place, part)) out.push({ kind: 'walk', at: `${at}.figure`, detail: WALK_DETAIL.home(handleOr(read.figure, `${at}.figure`)) });
+      if (!GRAPH_KINDS.has(diagram['kind'])) out.push({ kind: 'walk', at: `${at}.figure`, detail: WALK_DETAIL.kind(handleOr(read.figure, `${at}.figure`)) });
     }
     const graph = diagram !== undefined && GRAPH_KINDS.has(diagram['kind']) ? diagram : undefined;
     const drawn = graph === undefined ? new Set<string>() : drawnIdentities(doc, graph);
@@ -159,10 +160,10 @@ export function walkFindings(doc: Doc, maps: BaseMaps): CheckFinding[] {
       if (graph !== undefined) {
         const element = step.element;
         const resolved: { readonly key: string; readonly name: string } | 'absent' | 'skip' = element.kind === 'identity'
-          ? (drawn.has(element.id) ? { key: `element:${element.id}`, name: element.id } : 'absent')
+          ? (drawn.has(element.id) ? { key: `element:${element.id}`, name: handleOr(element.id, `${stepAt}.element`) } : 'absent')
           : (() => { const found = baseStep(doc, graph, element, maps); return found.state === 'unestablished' ? 'skip' as const : found.state === 'absent' ? 'absent' as const
             : { key: `base:${found.factId}`, name: `\`walk.steps[${k}].element\`` }; })();
-        if (resolved === 'absent') out.push({ kind: 'walk', at: `${stepAt}.element`, detail: WALK_DETAIL.element(k, read.figure) });
+        if (resolved === 'absent') out.push({ kind: 'walk', at: `${stepAt}.element`, detail: WALK_DETAIL.element(k, handleOr(read.figure, `${at}.figure`)) });
         else if (resolved !== 'skip') {
           if (named.has(resolved.key)) out.push({ kind: 'walk', at: `${stepAt}.element`, detail: WALK_DETAIL.repeated(resolved.name) });
           named.add(resolved.key);
@@ -170,7 +171,7 @@ export function walkFindings(doc: Doc, maps: BaseMaps): CheckFinding[] {
       }
       const block = paragraphs.get(step.block);
       if (block === undefined) out.push({ kind: 'walk', at: `${stepAt}.block`, detail: WALK_DETAIL.block(k) });
-      else if (list(block['citations']).length === 0) out.push({ kind: 'walk', at: `${stepAt}.block`, detail: WALK_DETAIL.uncited(step.block) });
+      else if (list(block['citations']).length === 0) out.push({ kind: 'walk', at: `${stepAt}.block`, detail: WALK_DETAIL.uncited(handleOr(step.block, `${stepAt}.block`)) });
     });
   }
   return out;
