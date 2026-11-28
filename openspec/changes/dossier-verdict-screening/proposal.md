@@ -4,7 +4,7 @@
 
 ## Why
 
-- [Observed] Code review R96 of syzygy-3efd.96 (`docs/reviews/syzygy-3efd-96/R96-CODE-REVIEW-RAW.md` on `agent/syzygy-3efd.96`) found that a verdict's prose (`reason`, `message`), enumerated members and members the schema does not name were frozen under `reviews/` as written, and that an inventory `reason` could be typed into another session. SEC-5 counts a secret in any Syzygy store as a breach, and AGENTS.md forbids one being sent.
+- [Observed] Code review R96 of syzygy-3efd.96 (its raw is retained as R96-CODE-REVIEW-RAW.md in the syzygy-3efd-96 review directory on `agent/syzygy-3efd.96`, and lands with that branch) found that a verdict's prose (`reason`, `message`), enumerated members and members the schema does not name were frozen under `reviews/` as written, and that an inventory `reason` could be typed into another session. SEC-5 counts a secret in any Syzygy store as a breach, and AGENTS.md forbids one being sent.
 - [Observed] The same review (note 8) found that REQ-polaris-generation-035's validation list states neither the screening of a verdict nor what is frozen when it fails, so the code's rule had no specification statement.
 
 ## What changes
