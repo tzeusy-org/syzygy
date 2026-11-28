@@ -74,13 +74,16 @@ describe('the release timeline reference page (version 2.47)', () => {
     expect(page).not.toContain('href="https://');
   });
 
-  it('links the page from the contents page after the rough-edges page, and names the member in the machine view', () => {
+  it('links the page from the contents page after the rough-edges and docs-and-code pages, and names the member in the machine view', () => {
     const files = site(MEMBER);
     expect(files.get('contents.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Release timeline</a></li>`);
     const input = readingInput();
     const roughEdges = { format: 'polaris-dossier-rough-edges/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' } as const;
     const both = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: DERIVED, roughEdges, changelogTimeline: MEMBER } }).files;
     expect(both.get('contents.html')).toContain(`<li><a href="reference/rough-edges.html">Rough edges</a></li><li><a href="${PAGE}">Release timeline</a></li>`);
+    const docsAndCode = { format: 'polaris-dossier-docs-and-code/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' } as const;
+    const three = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: DERIVED, roughEdges, docsAndCode, changelogTimeline: MEMBER } }).files;
+    expect(three.get('contents.html')).toContain(`<li><a href="reference/rough-edges.html">Rough edges</a></li><li><a href="reference/docs-and-code.html">Docs and code</a></li><li><a href="${PAGE}">Release timeline</a></li>`);
     const machine = JSON.parse(files.get('machine.json')!) as { changelogTimeline: { page: string; state: string; timelines: unknown[] } };
     expect([machine.changelogTimeline.page, machine.changelogTimeline.state, machine.changelogTimeline.timelines.length]).toEqual([PAGE, 'derived', 2]);
   });
