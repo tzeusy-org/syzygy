@@ -8,7 +8,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-identity-screening/proposed/polaris-generation/spec.md` (dossier identity screening version 2.57, row A-350, tag `polaris-dossier-identity-screening-v2.57`; sha256 `f2a70a6223ef25f8b74209d6ae3b58e95b4f5224df0562169cc97fac6bc8d602`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-walk-coverage/proposed/polaris-generation/spec.md`, sha256 `a225d2a152c3378c99fb31ede54ed060f672b44e355cfe81a77a9dbb8c5bf240`) replaces that text, composed after version 2.57. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.57's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-identity-screening/proposed/polaris-generation/spec.md` (dossier identity screening version 2.57, row A-350, tag `polaris-dossier-identity-screening-v2.57`; sha256 `25ce8f30425615bb625742fab2e7b34343158b18b07f66349b31f6c3253d8e31`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-walk-coverage/proposed/polaris-generation/spec.md`, sha256 `2164887046e4b9dfb5124315869c20f3e500bd54615ec8c7cccd98c9a6cde5d4`) replaces that text, composed after version 2.57. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.57's, byte for byte.
 
 ## Carried unchanged
 
