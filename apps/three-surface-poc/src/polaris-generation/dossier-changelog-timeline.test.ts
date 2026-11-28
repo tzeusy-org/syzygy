@@ -29,7 +29,7 @@ const MEMBER: LocalChangelogTimeline = {
   },
   timelines: [
     {
-      path: 'CHANGELOG.md', form: 'markdown', blob: BLOB, entries: 3, dated: 2, earliest: '2017-06-20', latest: '2019-02-15', entriesNotListed: 0,
+      path: 'CHANGELOG.md', form: 'markdown', blob: BLOB, entries: 3, dated: 2, earliest: '2017-06-20', latest: '2019-02-15', entriesNotListed: 0, valuesLeftOut: 0,
       listed: [
         { id: '_release-1', version: '1.1.0', writtenDate: '2019-02-15', date: '2019-02-15', line: 5, quote: '## [1.1.0] - 2019-02-15 <b>', epistemic: 'observed' },
         { id: '_release-2', version: '1.0.1', writtenDate: '2018-13-01', date: null, line: 9, quote: '## 1.0.1 - 2018-13-01', epistemic: 'observed' },
@@ -37,7 +37,7 @@ const MEMBER: LocalChangelogTimeline = {
       ],
     },
     {
-      path: 'docs/HISTORY.rst', form: 'rst', blob: BLOB, entries: 1, dated: 0, earliest: null, latest: null, entriesNotListed: 0,
+      path: 'docs/HISTORY.rst', form: 'rst', blob: BLOB, entries: 1, dated: 0, earliest: null, latest: null, entriesNotListed: 0, valuesLeftOut: 0,
       listed: [{ id: '_release-4', version: '0.9', writtenDate: null, date: null, line: 4, quote: 'Version 0.9', epistemic: 'observed' }],
     },
   ],
@@ -54,7 +54,7 @@ describe('the release timeline reference page (version 2.47)', () => {
     expect(page).toContain('<h2 data-release-file="CHANGELOG.md" style="overflow-wrap:anywhere">CHANGELOG.md</h2><p class="map-coverage" data-epistemic="observed">3 version headings, read as Markdown; 2 with a calendar date, from 2017-06-20 to 2019-02-15. Listed in the file&#39;s order, which this page does not reorder.</p><ol class="release-timeline">');
     expect(page).toContain('<li data-release-id="_release-1" data-epistemic="observed" data-release-version="1.1.0" data-release-line="5" style="overflow-wrap:anywhere">'
       + '<strong>1.1.0</strong>, dated <time datetime="2019-02-15">2019-02-15</time>, heading at line 5: <q>## [1.1.0] - 2019-02-15 &lt;b&gt;</q> <span class="derived-mark">Derived by Syzygy</span>'
-      + `<span class="visually-hidden ev"> Evidence: label Observed; line 5 of CHANGELOG.md, blob ${BLOB}, quoted exactly but for its leading and trailing spaces and tabs; read by Syzygy by rule changelog-heading version 1 at revision ${REV}.</span></li>`);
+      + `<span class="visually-hidden ev"> Evidence: label Observed; line 5 of CHANGELOG.md, blob ${BLOB}, quoted exactly but for its leading and trailing spaces and tabs and, on line 1, a byte-order mark; read by Syzygy by rule changelog-heading version 1 at revision ${REV}.</span></li>`);
     expect(page).not.toContain('<b>');
     expect(page).toContain('<strong>1.0.1</strong>, dated 2018-13-01 as written, which is no calendar date, heading at line 9:');
     expect(page).toContain('<strong>0.9</strong>, undated, heading at line 4: <q>Version 0.9</q>');
@@ -62,10 +62,13 @@ describe('the release timeline reference page (version 2.47)', () => {
     // The three entries of CHANGELOG.md keep the file's order, never a date order.
     expect(page.indexOf('_release-1')).toBeLessThan(page.indexOf('_release-2'));
     expect(page.indexOf('_release-2')).toBeLessThan(page.indexOf('_release-3'));
-    expect(page).toContain('changelog-heading: 4 candidate files; 2 read for headings, 1 Unknown with no entry taken; 0 left out and not named, because a secret detector matches their path; 1 set apart as vendored or generated paths; 0 entries left out because the value checks refuse its heading; 4 entries.');
+    expect(page).toContain('changelog-heading: 4 candidate files; 2 Observed, 1 Unknown with no entry taken; 0 left out and not named, because a secret detector matches their path; 1 set apart as vendored or generated paths; 0 entries left out because the value checks refuse its heading; 4 entries.');
     expect(page).toContain('<p class="release-timeline-floor" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> What 1 candidate file whose timeline is Unknown or left out writes is in no timeline here, so these timelines are not every release note the tree holds.</p>');
     expect(page).toContain('<li data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent" data-release-path="pkg/CHANGES.txt" data-release-file-reason="no-version-heading" style="overflow-wrap:anywhere"><span class="not-established">Not established.</span> pkg/CHANGES.txt: which versions it names is Unknown (no-version-heading).</li>');
     expect(page).toContain('never that the version was released, or released on that date: no tag, commit or registry is read.');
+    expect(page).toContain('A file is a candidate by its name, CHANGELOG, CHANGES, HISTORY, NEWS, RELEASES, RELEASE-NOTES, RELEASE_NOTES or RELEASENOTES in any case,');
+    expect(page).toContain('A heading naming another product&#39;s version, such as a sub-heading `Django 4.2` under a release, is read as an entry too.');
+    expect(page).not.toContain('release-timeline-refused');
     expect(page).toContain('Show the evidence view');
     expect(page).not.toContain('<script');
     expect(page).not.toContain('href="https://');
@@ -91,6 +94,22 @@ describe('the release timeline reference page (version 2.47)', () => {
     expect(page).not.toContain('release-timeline-floor');
     const secretOnly = site({ ...none, recognizer: { ...none.recognizer, candidates: 2, secretPathsLeftOut: 2 } }).get(PAGE)!;
     expect(secretOnly).toContain('What 2 candidate files whose timeline is Unknown or left out write is in no timeline here');
+  });
+
+  it('states in words that headings the value checks refuse are in no timeline, on the file and on the floor', () => {
+    if (MEMBER.state !== 'derived') throw new Error('fixture');
+    const [md, rst] = MEMBER.timelines;
+    const refused = { ...MEMBER, recognizer: { ...MEMBER.recognizer, unknown: 0, valuesLeftOut: 2, files: MEMBER.recognizer.files.slice(0, 2).map((f, i) => ({ ...f, valuesLeftOut: i === 0 ? 2 : 0 })) },
+      timelines: [{ ...md!, valuesLeftOut: 2 }, rst!] };
+    const page = site(refused).get(PAGE)!;
+    expect(page).toContain('</ol><p class="release-timeline-refused" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> 2 more version headings of this file are left out because the value checks refuse its heading, so this timeline is not every version heading the file writes.</p><h2 data-release-file="docs/HISTORY.rst"');
+    expect(page.match(/release-timeline-refused/gu)).toHaveLength(1);
+    expect(page).toContain('<p class="release-timeline-floor" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> 2 version headings the value checks refuse are in no timeline here, so a timeline may not hold every version heading its file writes.</p>');
+    const allRefused = { ...refused, recognizer: { ...refused.recognizer, candidates: 1, setApart: 0, observed: 1, entries: 0, valuesLeftOut: 1, files: [{ ...refused.recognizer.files[0]!, entries: 0, valuesLeftOut: 1 }] }, timelines: [] };
+    const none = site(allRefused).get(PAGE)!;
+    expect(none).toContain('<p>No changelog file gave an entry the value checks admit, so no timeline is shown.</p>');
+    expect(none).toContain('Not established.</span> 1 version heading the value checks refuse is in no timeline here');
+    expect(none).not.toContain('No changelog file gave an entry, so');
   });
 
   it('states the member Unknown in words when the tree could not be listed', () => {

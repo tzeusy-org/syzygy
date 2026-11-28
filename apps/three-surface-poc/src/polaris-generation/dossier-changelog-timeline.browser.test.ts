@@ -24,7 +24,7 @@ function input() {
       files: [{ path: LONG_PATH, form: 'markdown', epistemic: 'observed', unknownReason: null, entries: 1, valuesLeftOut: 0 },
         { path: `${LONG_PATH}x`, form: 'markdown', epistemic: 'unknown', unknownReason: 'no-version-heading', entries: null, valuesLeftOut: null }],
       filesNotListed: 0 },
-    timelines: [{ path: LONG_PATH, form: 'markdown', blob: 'b'.repeat(40), entries: 1, dated: 1, earliest: '2017-06-20', latest: '2017-06-20', entriesNotListed: 0,
+    timelines: [{ path: LONG_PATH, form: 'markdown', blob: 'b'.repeat(40), entries: 1, dated: 1, earliest: '2017-06-20', latest: '2017-06-20', entriesNotListed: 0, valuesLeftOut: 0,
       listed: [{ id: '_release-1', version: '1.0.0', writtenDate: '2017-06-20', date: '2017-06-20', line: 3, quote: LONG_HEADING, epistemic: 'observed' }] }],
   };
   const reading = readingInput();

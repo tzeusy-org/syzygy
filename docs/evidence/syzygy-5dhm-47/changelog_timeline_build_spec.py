@@ -51,7 +51,9 @@ PARAGRAPHS = [
     'calendar, a month by its English name, and null otherwise; its 1-based `line`; and `quote`, that line without its terminator and its '
     'leading and trailing spaces and tabs. An entry states only that the file writes that heading: never that the version was released, '
     'or released on that date, for no tag, commit or registry is read. The grammar takes one optional word before the version, so a '
-    'plain-text line such as `Fixed 1.9`, standing alone, is read as an entry; the entry still states only that the file writes that line.',
+    'plain-text line such as `Fixed 1.9`, standing alone, is read as an entry, and so is a Markdown heading at any level naming another '
+    'product\'s version (a sub-heading `### Django 4.2` under a release) or standing inside an HTML comment, which this version does not '
+    'recognize; each such entry still states only that the file writes that line.',
     # The member.
     'Each candidate takes the disposition, in the order, that the rough-edge markers give theirs, with three differences: the recognizer '
     'reads and lists at most 200 files; a file read and admitted whole that writes no version heading is Unknown `no-version-heading`, '
@@ -63,11 +65,11 @@ PARAGRAPHS = [
     '`recognizer` holds the members the rough-edge markers\' recognizer holds, with `entries` in place of `markers`, and each of its file '
     'entries is `{"path", "form", "epistemic", "unknownReason", "entries", "valuesLeftOut"}`, `form` being `markdown`, `rst` or `text`, '
     'the files read listed first and then the others, each in path order. `timelines` holds one `{"path", "form", "blob", "entries", '
-    '"dated", "earliest", "latest", "listed", "entriesNotListed"}` for each file with an entry kept, in order of path, code unit by code '
+    '"dated", "earliest", "latest", "listed", "entriesNotListed", "valuesLeftOut"}` for each file with an entry kept, in order of path, code unit by code '
     'unit: `blob` the object id of the blob read, `entries` every entry kept, `dated` those with a `date`, `earliest` and `latest` the '
     'least and greatest `date` or null, and `listed` its listed entries in the file\'s order, each `{"id", "version", "writtenDate", '
     '"date", "line", "quote", "epistemic": "observed"}`. Across the timelines in that order the first 2000 entries are listed, with the '
-    'identities `_release-<k>`, and each timeline\'s `entriesNotListed` counts its others. Every entry and every read file entry is '
+    'identities `_release-<k>`, each timeline\'s `entriesNotListed` counts its others, and its `valuesLeftOut` is its file\'s. Every entry and every read file entry is '
     'labelled Observed: the blob at that path and revision holds that heading. The render derives the member itself, as it derives the '
     'rough-edge markers; check does not write it, and no reader takes it from a stored record.',
     # The page and the machine view.
@@ -76,19 +78,22 @@ PARAGRAPHS = [
     'the computed maps, the test-names page and the rough-edges page where each is published, and opening with a legend of its own: the '
     'view switch a map page\'s legend carries, and what `Derived by Syzygy` and `Not established.` mean there. Its section `<section '
     'id="release-timeline" data-reading-level="1" data-topics="">` holds: a note naming the revision, the bound screening policy, the rule '
-    'and its version, the candidate names and the three forms, that an entry is a heading whose whole text names a version and that the '
+    'and its version, the candidate names and the three forms, that a heading naming another product\'s version is read as an entry too, that an entry is a heading whose whole text names a version and that the '
     'lines under it are not read, that each heading is quoted and each file\'s order kept, and that an entry never says a version was '
     'released, or released on that date, because no tag, commit or registry is read; a coverage line giving the candidate files, the files '
-    'read for headings, the files Unknown, the paths left out because a secret detector matches them, the paths set apart, the entries the '
+    'Observed, the files Unknown, the paths left out because a secret detector matches them, the paths set apart, the entries the '
     'value checks left out, and the entries; where any candidate file is Unknown or left out for its secret path, a `Not established.` '
     'sentence giving the number of both and saying that what they write is in no timeline here, so the timelines shown are not every '
-    'release note the tree holds (VIS-2); for each timeline, an `<h2>` naming its path, a sentence giving its entries, its form, how many '
+    'release note the tree holds (VIS-2), and where the value checks left any entry out, a sentence in that same paragraph giving their '
+    'number and saying that they are in no timeline here, so a timeline may not hold every version heading its file writes; for each timeline, an `<h2>` naming its path, a sentence giving its entries, its form, how many '
     'have a calendar date and, where any does, the earliest and latest, and saying that the entries keep the file\'s order, then an '
     'ordered list of its listed entries, each in Syzygy\'s words `<version>, dated <date>, heading at line <n>:`, the date in a `<time>` '
     'element, or with `dated <written date> as written, which is no calendar date` or `undated` in place of the date, followed by the '
     'heading in a `<q>` element, marked `Derived by Syzygy` and carrying in its DOM text its label Observed, its path, line and blob, the '
-    'rule and version and the revision, and a sentence counting the timeline\'s entries not listed where there are any; where no timeline '
-    'is held, the sentence `No changelog file gave an entry, so no timeline is shown.`; and under `<h2>Files whose timeline is '
+    'rule and version and the revision, a sentence counting the timeline\'s entries not listed where there are any, and where its '
+    '`valuesLeftOut` is not 0, a `Not established.` sentence giving that number and saying that the timeline is not every version '
+    'heading the file writes; where no timeline is held, the sentence `No changelog file gave an entry, so no timeline is shown.`, or, '
+    'where the value checks left any entry out, `No changelog file gave an entry the value checks admit, so no timeline is shown.`; and under `<h2>Files whose timeline is '
     'Unknown</h2>` each listed Unknown file, opened by `Not established.`, with its reason and the RFC2-24 reason the rough-edges page '
     'gives that reason, `no-version-heading` taking `mapping-coverage-absent`. No heading or path is a link. Each path heading, entry and '
     'Unknown file wraps anywhere, so the page fits a screen 390 pixels wide with no sideways scroll. Where the member is `unknown` the '
@@ -127,7 +132,8 @@ SCENARIOS = '''
 #### Scenario: Changelog headings the value checks refuse
 
 - **WHEN** a Markdown changelog's headings are a version heading of more than 256 characters and `## 2.0.0`, and a plain-text changelog's one heading holds a tab between its version and its date
-- **THEN** the first file is Observed with `entries` 1 and `valuesLeftOut` 1 and a timeline of 2.0.0 alone, the second is Observed with `entries` 0 and `valuesLeftOut` 1 and has no timeline
+- **THEN** the first file is Observed with `entries` 1 and `valuesLeftOut` 1 and a timeline of 2.0.0 alone whose `valuesLeftOut` is 1, the second is Observed with `entries` 0 and `valuesLeftOut` 1 and has no timeline
+- **AND** the page states under the first file's timeline, opened by `Not established.`, that 1 more version heading of the file is left out, and the floor sentence that 2 version headings the value checks refuse are in no timeline here
 
 #### Scenario: Release timeline page rendered
 

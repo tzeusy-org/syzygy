@@ -73,6 +73,8 @@ export interface ChangelogTimelineFile {
   readonly latest: string | null;
   readonly listed: readonly ChangelogEntry[];
   readonly entriesNotListed: number;
+  /** Version headings of this file the value checks refused, so in no timeline. */
+  readonly valuesLeftOut: number;
 }
 export type ChangelogTimeline =
   | {
@@ -143,6 +145,7 @@ export async function deriveChangelogTimeline(inputs: ManifestInputs): Promise<C
       return {
         path: o.entry.path, form: o.entry.form, blob: o.blob!, entries: o.kept.length, dated: dates.length,
         earliest: dates[0] ?? null, latest: dates.at(-1) ?? null, listed, entriesNotListed: o.kept.length - listed.length,
+        valuesLeftOut: o.entry.valuesLeftOut ?? 0,
       };
     });
   return {

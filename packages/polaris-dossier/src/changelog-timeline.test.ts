@@ -114,7 +114,7 @@ describe('changelogTimeline: changelog-heading v1 under declared-source policy 2
     const m = derived(await derive(fixture(tree, ['CHANGELOG.md', 'NEWS'])));
     expect(m.recognizer.files).toEqual([observedFile('CHANGELOG.md', 'markdown', 1, 1), observedFile('NEWS', 'text', 0, 1)]);
     expect([m.recognizer.observed, m.recognizer.unknown, m.recognizer.valuesLeftOut, m.recognizer.entries]).toEqual([2, 0, 2, 1]);
-    expect(m.timelines.map((t) => [t.path, t.entries, t.listed.map((e) => e.version)])).toEqual([['CHANGELOG.md', 1, ['2.0.0']]]);
+    expect(m.timelines.map((t) => [t.path, t.entries, t.valuesLeftOut, t.listed.map((e) => e.version)])).toEqual([['CHANGELOG.md', 1, 1, ['2.0.0']]]);
   });
 
   it('withholds a file whose class the statement does not list, or that no statement lists, unread', async () => {

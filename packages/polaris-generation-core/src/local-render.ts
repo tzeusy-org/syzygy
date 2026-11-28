@@ -402,6 +402,7 @@ export interface LocalChangelogTimelineFile {
   readonly latest: string | null;
   readonly listed: readonly LocalChangelogEntry[];
   readonly entriesNotListed: number;
+  readonly valuesLeftOut: number;
 }
 export type LocalChangelogTimeline =
   | {
