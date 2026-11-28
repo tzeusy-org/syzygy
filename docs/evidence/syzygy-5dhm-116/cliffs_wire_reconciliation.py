@@ -9,22 +9,24 @@ before P are marked first, P is renamed to this version, and the marks are resto
 occurs the expected number of times, so a run over a changed predecessor stops rather than guessing. Run once, over main's two scripts.
 
 History: this version was first built as 2.49 over the v2.48 docs and code. The imports corroboration (2.49), the view levels (2.50) and the
-walk advice (2.51) each took their number on main first, so it was rebuilt by its script each time (the dispatch's rebuild recipe); P
-below names the predecessor it is wired after now. Earlier forms of this script are in git history.
+walk advice (2.51) each took their number on main first, so it was rebuilt by its script each time (the dispatch's rebuild recipe); then
+the walk errata (2.53) and code excerpts (2.54) landed, with 2.53 to 2.59 reserved for that lane, so the lead set this version to 2.60
+over the code excerpts. P below names the predecessor it is wired after now. Earlier forms of this script are in git history.
 """
 import pathlib
 import re
 import sys
 
-VERSION = '2.52'
+VERSION = '2.60'
 # The predecessor: its constant and function prefixes, its words in prose, its change slug, version and bead.
-P = dict(UP='WALKADV', low='walkadv', words='walk advice', Words='Walk advice', slug='walk-advice', version='2.51', bead='syzygy-3efd.35',
-         projection_indent=48, row_filters=22, count_guards=10,
-         mutant=('    current_bound = "The threshold is zero new words: the rule never fires at one."\n'
-                 '    changed = "The threshold is one new word."\n', 'modified-threshold'))
+P = dict(UP='CODEEX', low='codeex', words='code excerpts', Words='Code excerpts', slug='code-excerpts', version='2.54', bead='syzygy-3efd.33',
+         projection_indent=56, row_filters=26, count_guards=12,
+         mutant=('    current_bound = "so that every line of the bands, as every line of the gutter, opens with an element"\n'
+                 '    changed = "so that every line of the bands, as every line of the gutter, may open with a line feed"\n', 'modified-bands'))
 # P's predecessor, and the versions before it whose names P's wiring may carry (marked, never renamed).
-PP = dict(UP='VIEWLVL', low='viewlvl', words='view levels', version='2.50')
-EARLIER = (('VIEWLVL', 'viewlvl', 'view levels', '2.50'), ('IMPWIT', 'impwit', 'imports corroboration', '2.49'),
+PP = dict(UP='WALKERR', low='walkerr', words='walk errata', version='2.53')
+EARLIER = (('WALKERR', 'walkerr', 'walk errata', '2.53'), ('WALKADV', 'walkadv', 'walk advice', '2.51'),
+           ('VIEWLVL', 'viewlvl', 'view levels', '2.50'), ('IMPWIT', 'impwit', 'imports corroboration', '2.49'),
            ('DOCCODE', 'doccode', 'docs and code', '2.48'))
 
 root, subject = pathlib.Path(sys.argv[1]), sys.argv[2]
@@ -180,17 +182,18 @@ s = after(s, f'{U}_STATUS_PREFIX, {U}_COUNT_SCOPE', ', CLIFFS_STATUS_PREFIX, CLI
 old_comment = '    # migration bounds on v2.42, the v2.44 rough-edge markers on v2.43 and the v2.48 docs and code on v2.44,\n'
 assert s.count(old_comment) == 1
 s = s.replace(old_comment, '    # migration bounds on v2.42, the v2.44 rough-edge markers on v2.43, the v2.48 docs and code on v2.44, the\n'
-                           '    # v2.49 imports corroboration on v2.48, the v2.50 view levels on v2.49, the v2.51 walk advice on v2.50\n'
-                           f'    # and the v{VERSION} cliffs on v{V},\n', 1)
+                           '    # v2.49 imports corroboration on v2.48, the v2.50 view levels on v2.49, the v2.51 walk advice on v2.50,\n'
+                           f'    # the v2.53 walk errata on v2.51, the v{V} code excerpts on v2.53 and the v{VERSION} cliffs on v{V},\n', 1)
 s = after(s, f'{PP["UP"]}_INDEX_PREFIX, {U}_INDEX_PREFIX', ', CLIFFS_INDEX_PREFIX')
 
 # 13. The selftest case, mirroring P's.
 case = block(s, f'def {L}_cases(tmp, base, witnesses, failures):\n',
              '    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)\n')
 mine = rename(case)
-dup = 'if not is_cliffs_row(line) and not is_cliffs_row(line))'
-assert mine.count(dup) == 1, mine[:1500]
-mine = mine.replace(dup, 'if not is_cliffs_row(line))')
+# P's own filter may already name its row twice; every repeat of this row's test collapses to one.
+dup = re.compile(r'if not is_cliffs_row\(line\)(?: and not is_cliffs_row\(line\))+\)')
+assert len(dup.findall(mine)) == 1, mine[:1500]
+mine = dup.sub('if not is_cliffs_row(line))', mine)
 mine = mine.replace(f'"R1 requires effective v{PP["version"]}"', f'"R1 requires effective v{V}"')
 mine = mine.replace(f'"prior v{PP["version"]} {PP["words"]}"', f'"prior v{V} {W}"')
 old_floor, old_name = P['mutant']

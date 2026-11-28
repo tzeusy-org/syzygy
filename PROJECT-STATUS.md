@@ -367,11 +367,18 @@ advises on a walk step whose paragraph adds no word to its element's label, and 
 
 With the walk advice version effective, Polaris has 39 requirements and 657 scenarios.
 
-[Cliffs amendment 2.52](openspec/changes/dossier-cliffs) is agent-adopted in A-343.
-It replaces REQ-polaris-generation-034 from version 2.51, the walk advice (336 to 344 scenarios): each operator-agent
-render reads the limits and defaults its code and configuration declare and publishes them on `reference/cliffs.html`.
+[Walk errata amendment 2.53](openspec/changes/dossier-walk-errata) is agent-adopted in A-344.
+It replaces REQ-polaris-generation-034 from version 2.51, the walk advice (336 scenarios, none added): the brief v24
+paragraph is quoted as the brief issues it, and a walked figure's loss of the drawing's tooltips is stated as a trade-off.
 
-With the cliffs version effective, Polaris has 39 requirements and 665 scenarios.
+With the walk errata version effective, Polaris has 39 requirements and 657 scenarios.
+
+[Code excerpts amendment 2.54](openspec/changes/dossier-code-excerpts) is agent-adopted in A-345.
+It replaces REQ-polaris-generation-034 from version 2.53, the walk errata (336 to 348 scenarios): a code excerpt's
+lines are numbered, its highlights marked and named, and its notes linked to cited paragraphs, with no script
+(draft schema v18, brief v26).
+
+With the code excerpts version effective, Polaris has 39 requirements and 669 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
