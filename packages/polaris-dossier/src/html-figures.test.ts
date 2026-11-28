@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { draftSchemaDocument } from './draft-schema.js';
 import { figureFit } from './figure-fit.js';
 import { figureAdvice } from './figure-plan.js';
 import { issueBrief } from './brief.js';
@@ -237,6 +238,12 @@ describe('HTML figure kinds: a record, a stack and a timeline (version 2.62)', (
     expect(formOf(figureOf(page, 'header'))).toBe('<div class="figure-html"><ol class="figure-record"><li class="inferred">magic (4 bytes)</li><li class="unknown">Withheld item ?</li></ol></div>');
     expect(formOf(figureOf(page, 'history'))).toBe('<div class="figure-html"><ol class="figure-timeline"><li class="inferred"><span class="timeline-when">v1.0</span> First release</li><li class="unknown">Withheld item ?</li></ol></div>');
     for (const gone of ['secret field', 'v9.9', 'Hidden release']) expect(page).not.toContain(gone);
+    // Check names each withheld element among the review's unreachable elements, at its own path, as it names a node.
+    const { result } = await checked(B, draftOf([header, history]));
+    if (!result.ok) throw new Error('check refused');
+    const reach = (result.report as { reviewReach?: { elements: Doc[] } }).reviewReach!;
+    expect(reach.elements.map(({ at, kind, id }) => ({ at, kind, id }))).toEqual([
+      { at: '$.diagrams[0].fields[1]', kind: 'diagram-node', id: 'f-key' }, { at: '$.diagrams[1].events[1]', kind: 'diagram-node', id: 'e-2' }]);
     // A figure all of whose elements are withheld has its title withheld too, as a graph figure's is.
     const hidden = kinded('hidden', 'stack', { layers: [part('l-a', 'secret top', { citations: [env('c-env-3')] }), part('l-b', 'secret bottom', { citations: [env('c-env-4')] })] });
     const held = (await rendered(B, draftOf([hidden]))).files.get('index.html')!;
@@ -321,6 +328,9 @@ describe('HTML figure kinds: check (version 2.62)', () => {
     expect(findings.filter((f) => f.kind === 'schema' && (f.at === '$.diagrams[0].kind' || f.at === '$.diagrams[0].events'))).toEqual([]);
     // A draft of an unknown version takes no field-version finding at the kind or its member: its schema finding names the version.
     expect((await findingsOf(A, draftOf([HISTORY()], 'polaris-dossier-local-draft-v21'))).findings.filter((f) => f.kind === 'field-version' && /^\$\.diagrams\[0\]\.(?:kind|events)$/u.test(f.at))).toEqual([]);
+    // A v19 matrix whose row misses the column count takes field-version, never figure-matrix: that finding is v20's alone.
+    const short = kinded('stores', 'matrix', { columns: [part('k-a', 'A'), part('k-b', 'B'), part('k-c', 'C')], rows: [row('r-1', 'First', [part('x-1a', 'one'), part('x-1b', 'two')])] });
+    expect((await findingsOf(A, draftOf([short], V19))).findings.filter((f) => f.kind === 'figure-matrix')).toEqual([]);
     const both = kinded('stores', 'matrix', { columns: [], rows: [] });
     expect((await findingsOf(A, draftOf([both], V19))).findings.filter((f) => f.kind === 'field-version').map((f) => f.at)).toEqual(['$.diagrams[0].kind', '$.diagrams[0].columns', '$.diagrams[0].rows']);
   });
@@ -334,6 +344,17 @@ describe('HTML figure kinds: check (version 2.62)', () => {
       expect(v20.files.get(name), name).toBe(bytes);
     }
   }, 120_000);
+});
+
+describe('HTML figure kinds: the published schema (version 2.62)', () => {
+  it('admits each of the four kinds with its own members, and none carries nodes, edges or view', () => {
+    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    const arms = (document['properties']['diagrams']['items']['oneOf'] as Doc[]).filter((arm) => ['record', 'stack', 'timeline', 'matrix'].includes(arm['properties']?.['kind']?.['enum']?.[0]));
+    expect(arms.map((arm) => [arm['properties']['kind']['enum'][0], Object.keys(arm['properties']).filter((key) => !['id', 'title', 'home', 'kind', 'relationship', 'disposition'].includes(key))]))
+      .toEqual([['record', ['fields']], ['stack', ['layers']], ['timeline', ['events']], ['matrix', ['columns', 'rows']]]);
+    expect(Object.keys(arms[2]!['properties']['events']['items']['properties'])).toEqual(['id', 'when', 'label', 'epistemic', 'citations']);
+    expect(arms[3]!['properties']['rows']['items']['properties']['cells']).toMatchObject({ type: 'array', minItems: 2, maxItems: 5 });
+  });
 });
 
 describe('HTML figure kinds: figure fit and advice (version 2.62)', () => {

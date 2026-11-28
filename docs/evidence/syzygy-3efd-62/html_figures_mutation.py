@@ -16,7 +16,9 @@ FP = 'packages/polaris-dossier/src/figure-plan.ts'
 BR = 'packages/polaris-dossier/src/brief.ts'
 SITE = 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts'
 TOK = 'apps/three-surface-poc/src/polaris-generation/dossier-style-tokens.ts'
-METHOD = ('Each mutant replaces old with new once in the named file at ranAt, runs the five test files (the browser test with the Chromium named '
+METHOD = ('Round 1 left three survivors, each closed by a test (a v19 matrix takes no figure-matrix finding, check names withheld HTML elements under '
+          'reviewReach, the published schema holds the four arms), and its rd-matrix-dropped mutant failed to compile, so round 2 states it as a guarded push. '
+          'Each mutant replaces old with new once in the named file at ranAt, runs the five test files (the browser test with the Chromium named '
           'in command), and restores the file')
 MUTANTS = [
     ('diagrams-any-version', HF, "  if (!hasHtmlFigureForm(doc['schemaVersion'])) return [];\n  return list(doc['diagrams'])", "  return list(doc['diagrams'])"),
@@ -35,7 +37,7 @@ MUTANTS = [
     ('cd-schema-v19', CD, "hasHtmlFigureForm(version) ? htmlKinds : ", ""),
     ('cd-when-unchecked', CD, "  out.push(...timelineWhens(doc));\n", ""),
     ('ck-matrix-dropped', CK, "isRecord(walked)) findings.push(...htmlFigureFindings(", "false) findings.push(...htmlFigureFindings("),
-    ('rd-matrix-dropped', RD, "  findings.push(...htmlFigureFindings(walked,", "  void (walked,"),
+    ('rd-matrix-dropped', RD, "  findings.push(...htmlFigureFindings(walked,", "  if (false) findings.push(...htmlFigureFindings(walked,"),
     ('rd-when-not-withheld', RD, "when: withheldNote(value) === undefined ? title(value['when']) : ''", "when: title(value['when'])"),
     ('rd-kind-unread', RD, "hasHtmlFigureForm(doc['schemaVersion']) && isHtmlFigureKind(diagram['kind']) ? diagram['kind'] : undefined);", "undefined);"),
     ('rd-elements-graph', RD, "    if (isHtmlFigureKind(kind)) return htmlElementsOf(diagram, 0).map(({ element: part }) => part);\n", ""),
