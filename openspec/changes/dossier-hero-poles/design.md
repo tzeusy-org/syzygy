@@ -2,14 +2,14 @@
 
 [Inferred] This is version 2.59 of REQ-polaris-generation-034, for syzygy-3efd.61.
 
-- It is drafted on `agent/syzygy-3efd.61-spec` over walk coverage 2.58 (`dossier-walk-coverage`, row A-351, tag `polaris-dossier-walk-coverage-v2.58`), which is unlanded on `agent/syzygy-3efd.34-spec` at `068aac1b6`. This branch starts from that commit.
+- It is drafted on `agent/syzygy-3efd.61-spec` over walk coverage 2.58 (`dossier-walk-coverage`, row A-351, tag `polaris-dossier-walk-coverage-v2.58`), which is unlanded on `agent/syzygy-3efd.34-spec` at `7a22204cd`. This branch started from `068aac1b6` and merged the rebound 2.58 at `7a22204cd`.
 - Its code is on `agent/syzygy-3efd.61`, from main.
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] REQ-034 versions above main run to 2.58 (A-351, on `agent/syzygy-3efd.34-spec`). On 2026-11-29 a sweep of every origin ref for a spec preamble "Candidate version 2.59" or later found 2.60 on `agent/syzygy-5dhm.116` and 2.61 on `agent/syzygy-5dhm.47`, and none for 2.59. The highest adoption row on any ref was A-352.
   - So this change takes 2.59, row A-353 and tag `polaris-dossier-hero-poles-v2.59`.
-- [Observed] The predecessor hashes to `a225d2a152c3378c99fb31ede54ed060f672b44e355cfe81a77a9dbb8c5bf240`. If 2.58 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's `HPOLE_SUBJECTS` digest, `hpole_binding` and `hpole_delta`, and the counter's chain.
+- [Observed] The predecessor hashes to `2164887046e4b9dfb5124315869c20f3e500bd54615ec8c7cccd98c9a6cde5d4`. If 2.58 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's `HPOLE_SUBJECTS` digest, `hpole_binding` and `hpole_delta`, and the counter's chain.
 - [Observed] REQ-034 goes from 353 scenarios to 357, and Polaris from 677 to 681.
 - [Inferred] Placement: the five paragraphs follow the last paragraph of 2.54's code excerpts, the paragraphs of the latest draft schema, so each schema's paragraphs stay in schema order.
 

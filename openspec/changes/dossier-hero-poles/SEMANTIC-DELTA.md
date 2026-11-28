@@ -8,7 +8,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-walk-coverage/proposed/polaris-generation/spec.md` (dossier walk coverage version 2.58, row A-351, tag `polaris-dossier-walk-coverage-v2.58`; sha256 `a225d2a152c3378c99fb31ede54ed060f672b44e355cfe81a77a9dbb8c5bf240`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md`, sha256 `cd117925cffd4effb96cf97ffdaf833a851c193979f0165afe1136a2094c2f74`) replaces that text, composed after version 2.58. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.58's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-walk-coverage/proposed/polaris-generation/spec.md` (dossier walk coverage version 2.58, row A-351, tag `polaris-dossier-walk-coverage-v2.58`; sha256 `2164887046e4b9dfb5124315869c20f3e500bd54615ec8c7cccd98c9a6cde5d4`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md`, sha256 `2b94624f82b6f7b188110d38c55499f98434bc405c93d52288103a808409d0a5`) replaces that text, composed after version 2.58. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.58's, byte for byte.
 
 ## Carried unchanged
 
