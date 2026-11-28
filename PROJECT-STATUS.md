@@ -354,11 +354,12 @@ arrow that a stored lexical import fact joins is corroborated, never Observed, a
 
 With the imports corroboration version effective, Polaris has 39 requirements and 638 scenarios.
 
-[Changelog timeline amendment 2.47](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
-It replaces REQ-polaris-generation-034 from version 2.49, the imports corroboration (317 to 325 scenarios): each operator-agent
-render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+[View levels amendment 2.50](openspec/changes/dossier-view-levels) is agent-adopted in A-274.
+It replaces REQ-polaris-generation-034 from version 2.49, the imports corroboration (317 to 329 scenarios): a view
+may carry a level and a scope, checked by element type and by parent, and a box whose element has its own view
+links to it with no script (draft schema v17, brief v25).
 
-With the changelog timeline version effective, Polaris has 39 requirements and 646 scenarios.
+With the view levels version effective, Polaris has 39 requirements and 650 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

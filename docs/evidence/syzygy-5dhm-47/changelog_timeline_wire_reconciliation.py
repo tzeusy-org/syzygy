@@ -3,12 +3,12 @@
 
 Usage: changelog_timeline_wire_reconciliation.py <worktree> <subject sha256>
 Edits scripts/check_spec_reconciliation.py and scripts/count_polaris_effective_scenarios.py in place: each place the predecessor version
-(SRC below: the v2.49 imports corroboration, syzygy-3efd.86) is wired gains the same wiring for this version with SRC as its predecessor,
+(SRC below: the v2.50 view levels, syzygy-3efd.39) is wired gains the same wiring for this version with SRC as its predecessor,
 every filter that leaves out SRC's row also leaves out this one (this version stands on SRC, so it leaves with it), and a selftest case
-mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.48 docs and code) is marked first, then SRC is
+mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.49 imports corroboration) is marked first, then SRC is
 renamed to this version, then the marks are restored, so no rename collides. Each edit asserts its anchor occurs once, so a run over a
 changed predecessor stops rather than guessing. Run once, over main's two scripts. Earlier revisions of this file (in git history) wired the
-same version over the v2.44 rough-edge markers and the v2.48 docs and code before those landed in turn.
+same version over the v2.44 rough-edge markers, the v2.48 docs and code and the v2.49 imports corroboration before those landed in turn.
 """
 import pathlib
 import re
@@ -16,12 +16,14 @@ import sys
 
 VERSION = '2.47'
 # The predecessor this version is cloned from and composed over, and that predecessor's own predecessor.
-SRC = {'low': 'impwit', 'up': 'IMPWIT', 'name': 'imports corroboration', 'cap': 'Imports corroboration', 'change': 'dossier-imports-corroboration',
-       'case': 'imports-corroboration-', 'version': '2.49', 'bead': 'syzygy-3efd.86'}
-PREV = {'low': 'doccode', 'up': 'DOCCODE', 'name': 'docs and code', 'cap': 'Docs and code', 'version': '2.48', 'bead': 'syzygy-5dhm.119'}
+SRC = {'low': 'viewlvl', 'up': 'VIEWLVL', 'name': 'view levels', 'cap': 'View levels', 'change': 'dossier-view-levels',
+       'case': 'view-levels-', 'version': '2.50', 'bead': 'syzygy-3efd.39'}
+PREV = {'low': 'impwit', 'up': 'IMPWIT', 'name': 'imports corroboration', 'cap': 'Imports corroboration', 'version': '2.49', 'bead': 'syzygy-3efd.86'}
+# How deep SRC's selected census projection sits (it nests inside its predecessor's).
+SEL = ' ' * 44
 # SRC's own selftest mutates one clause of its spec; this version's case mutates one of its own.
-SRC_BOUND = ('    current_bound = "never `challenged`, whatever the member\'s `coverage`,"\n'
-             '    changed = "`challenged` where the member\'s `coverage` is `complete`,"\n')
+SRC_BOUND = ('    current_bound = "a container view, those three and the five container types, every type but `module`;"\n'
+             '    changed = "a container view, every type;"\n')
 MY_BOUND = ('    current_bound = "the recognizer reads and lists at most 200 files"\n'
             '    changed = "the recognizer reads and lists at most 201 files"\n')
 
@@ -95,7 +97,7 @@ s = s.replace(f'not is_{lo}_row(line)', f'not is_{lo}_row(line) and not is_chlog
 m = s.count(f'not is_{lo}_row(line.rstrip("\\n"))')
 s = s.replace(f'not is_{lo}_row(line.rstrip("\\n"))', f'not is_{lo}_row(line.rstrip("\\n")) and not is_chlog_row(line.rstrip("\\n"))')
 s = s.replace('@own@', own)
-assert n == 19 and m == 1, (n, m)
+assert n == 20 and m == 1, (n, m)
 
 # 1. Constants.
 consts = block(s, f'# The v{pv} {nm} ({SRC["bead"]})', f'{up}_BOUND_PARTS = len({up}_SUBJECTS)\n')
@@ -134,9 +136,9 @@ assert f'if {lo}_amendment is None:' in mine and f'requires effective {nm} v{pv}
 s = after(s, comp, mine)
 
 # 5. The selected census projection, nested one level deeper, inside SRC's own branch.
-sel = block(s, f'                                        {lo}_amendment, _records, _subjects = {lo}_binding(root)\n'
-               f'                                        if {lo}_amendment is not None:\n                                            by_id,',
-            '                                            selected_population = by_id\n')
+sel = block(s, f'{SEL}{lo}_amendment, _records, _subjects = {lo}_binding(root)\n'
+               f'{SEL}if {lo}_amendment is not None:\n{SEL}    by_id,',
+            f'{SEL}    selected_population = by_id\n')
 s = after(s, sel, ''.join('    ' + line if line.strip() else line for line in rename(sel).splitlines(keepends=True)))
 
 # 6. The scenario arithmetic.
@@ -177,7 +179,7 @@ s = after(s, f' - {PREV["low"]}_subjects - {lo}_subjects', ' - chlog_subjects')
 
 # 12. The earlier-history projection: this version stands on SRC, so its routes leave with it.
 s = after(s, f'{up}_STATUS_PREFIX, {up}_COUNT_SCOPE', ', CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE')
-s = after(s, f'LEANRUN_INDEX_PREFIX, {up}_INDEX_PREFIX', ', CHLOG_INDEX_PREFIX')
+s = after(s, f'{PREV["up"]}_INDEX_PREFIX, {up}_INDEX_PREFIX', ', CHLOG_INDEX_PREFIX')
 old_comment = '    # so their routes leave with it. The v2.46 URL lean run stands on v2.1,\n'
 assert s.count(old_comment) == 1
 s = s.replace(old_comment, f'    # so their routes leave with it; the v{pv} {nm} and the v{VERSION} changelog timeline on it leave too.\n'
