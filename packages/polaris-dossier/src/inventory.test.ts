@@ -428,6 +428,30 @@ describe('inventory-check', () => {
     ]);
   });
 
+  it('screens an inventory\'s identities as a draft\'s: a secret-shaped sessionId is a schema finding, and no record or report carries it (syzygy-3efd.95, 2.57)', async () => {
+    const run = await runWithDrafts(['author-0']);
+    const dir = await handedOver(run);
+    // Built as the fixtures build one, so no secret literal is written here: a GitHub token prefix and 36 letters and digits.
+    const token = `${['gh', 'p_'].join('')}0001${'k'.repeat(32)}`;
+    writeInventory(dir, { ...validInventory(), sessionId: token });
+    const result = await checkInventory(run, {}, deps());
+    if (!result.ok) throw new Error(`refused at ${result.refusal.stage}`);
+    expect(result.report.outcome).toBe('findings');
+    expect(result.report.findings.filter((finding) => finding.at === '$.sessionId').map(({ kind, detail }) => ({ kind, detail }))).toEqual([
+      { kind: 'schema', detail: 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another' }]);
+    expect(JSON.stringify(result)).not.toContain(token);
+    const written: string[] = [];
+    const sweep = (at: string): void => { for (const entry of fs.readdirSync(at, { withFileTypes: true })) { const full = path.join(at, entry.name); if (entry.isDirectory()) sweep(full); else written.push(full); } };
+    sweep(run);
+    // Denominator: every file in the run whose bytes are not the submitted inventory's (the inventory and its frozen copy, which check
+    // freezes as submitted), the check record among them.
+    const submitted = fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((name) => name.endsWith('.json'))!), 'utf8');
+    const records = written.filter((file) => fs.readFileSync(file, 'utf8') !== submitted);
+    expect(records).toContain(path.join(run, 'inventory', 'checks', 'rev-0.json'));
+    expect(records.length).toBeGreaterThan(0);
+    for (const file of records) expect(fs.readFileSync(file, 'utf8'), file).not.toContain(token);
+  });
+
   it('refuses an inventory under the authoring session\'s identifier, freezing nothing', async () => {
     const run = await runWithDrafts(['author-0', 'author-1']);
     const dir = await handedOver(run);

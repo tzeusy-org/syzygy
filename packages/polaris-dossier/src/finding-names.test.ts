@@ -587,6 +587,18 @@ describe('the identity and location screens alone (syzygy-3efd.95)', () => {
     });
   });
 
+  it('withholds every withheld value in its JSON-quoted and its member path spellings wherever they occur (spec86, syzygy-3efd.95)', () => {
+    const undecided = new Map([['und-9', 'undecided' as const]]);
+    // A detail built with JSON.stringify quotes the value inside a sentence; an `at` or a message names it as a member path.
+    const output = { detail: 'no section has the identity "und-9", see $.sections.und-9[0] and $.x.und-9', message: 'at $.a.und-9.b', keep: 'und-9x .und-9x "und-9x"' };
+    expect(withoutWithheldIdentities(output, undecided)).toEqual({
+      detail: 'no section has the identity "withheld-identity", see $.sections.withheld-identity[0] and $.x.withheld-identity',
+      message: 'at $.a.withheld-identity.b', keep: 'und-9x .und-9x "und-9x"',
+    });
+    // A matched value, too, and one holding JSON's own escapes.
+    expect(withoutWithheldIdentities({ d: 'the id "q\\"t" here, and .q"t' }, new Map([['q"t', 'matched' as const]]))).toEqual({ d: 'the id "withheld-identity" here, and .withheld-identity' });
+  });
+
   it('scrubs an output in time that grows with its length, not with the number of identities (review R95 note 6)', () => {
     const n = 30_000;
     const ids = Array.from({ length: n }, (_, k) => `${['gh', 'p_'].join('')}${String(k).padStart(6, '0')}${'k'.repeat(30)}`);
