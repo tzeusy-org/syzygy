@@ -395,6 +395,12 @@ lines are numbered, its highlights marked and named, and its notes linked to cit
 (draft schema v18, brief v26).
 
 With the code excerpts version effective, Polaris has 39 requirements and 672 scenarios.
+
+[Cliffs amendment 2.60](openspec/changes/dossier-cliffs) is agent-adopted in A-343.
+It replaces REQ-polaris-generation-034 from version 2.54, the code excerpts (348 to 356 scenarios): each operator-agent
+render reads the limits and defaults its code and configuration declare and publishes them on `reference/cliffs.html`.
+
+With the cliffs version effective, Polaris has 39 requirements and 680 scenarios.
 *(2026-11-28: the predecessor figure of 669 scenarios is superseded by session usage 2.45's three REQ-033 scenarios.)*
 
 [Session usage amendment 2.45](openspec/changes/dossier-session-usage) is agent-adopted in A-339.
