@@ -120,14 +120,14 @@ const draftOf = (diagrams: Doc[], version = V11): Doc => ({
 });
 
 /** A briefed run over `tree` with `doc` as its draft, checked once. */
-async function checked(tree: Pinned, doc: Doc, over: Partial<CheckDeps> = {}): Promise<{ run: string; result: CheckResult }> {
+async function checked(tree: Pinned, doc: Doc, over: Partial<CheckDeps> = {}, config: Doc = {}): Promise<{ run: string; result: CheckResult }> {
   const clone = path.join(tempDir('dossier-hero-clone-'), 'kestrel');
   execFileSync('git', ['clone', '-q', '--no-hardlinks', tree.origin, clone], { env: GIT_ENV });
   const run = path.join(tempDir('dossier-hero-state-'), RUN_ID);
   fs.mkdirSync(run);
   const parsed = parseRunConfig(JSON.stringify({
     operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
-    deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+    deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true, ...config,
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone, tree.commit)));
@@ -146,8 +146,8 @@ const findingsOf = async (tree: Pinned, doc: Doc, over: Partial<CheckDeps> = {})
 const PASSED = { outcome: 'passed', findings: [] };
 
 /** The site of a run whose draft passed check, rendered without a review. */
-async function rendered(tree: Pinned, doc: Doc, over: Partial<RenderDeps> = {}, checkOver: Partial<CheckDeps> = {}): Promise<{ files: Map<string, string>; machine: Doc }> {
-  const { run, result } = await checked(tree, doc, checkOver);
+async function rendered(tree: Pinned, doc: Doc, over: Partial<RenderDeps> = {}, checkOver: Partial<CheckDeps> = {}, config: Doc = {}): Promise<{ files: Map<string, string>; machine: Doc }> {
+  const { run, result } = await checked(tree, doc, checkOver, config);
   if (!result.ok || result.report.outcome !== 'passed') throw new Error(`fixture draft: ${JSON.stringify(result.ok ? result.report.findings : result.refusal)}`);
   const out = await renderRun(run, { sources: sources(tree.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier, ...over });
   if (!out.ok) throw new Error(`render refused at ${out.refusal.stage}: ${out.refusal.reason}`);
@@ -221,6 +221,12 @@ describe('hero regions: check (version 2.59)', () => {
   });
 
   it('A region names an element the hero draws, once', async () => {
+    // The scenario's literal (review R-HEROPOLES-SPEC-1 finding 2): per region its element finding, then its Pole finding, region by region.
+    const ordered = await findingsOf(A, heroDraft([{ element: 'ghost', pole: 'Compute' }, { element: 'log', pole: 'Storage' }, { element: 'log', pole: 'Storage' }]));
+    expect(ordered).toEqual({ outcome: 'findings', findings: [
+      { kind: 'unresolved-reference', at: '$.hero.regions[0].element', detail: '`hero.regions[0].element` names no element drawn in system' },
+      { kind: 'unresolved-reference', at: '$.hero.regions[0].pole', detail: '`hero.regions[0].pole` names no Pole of this draft' },
+      { kind: 'hero', at: '$.hero.regions[2].element', detail: 'log: a second region for this element' }] });
     const out = await findingsOf(A, heroDraft([{ element: 'ghost', pole: 'Storage' }, { element: 'log', pole: 'Storage' }, { element: 'log', pole: 'Network' }]));
     expect(out).toEqual({ outcome: 'findings', findings: [
       { kind: 'unresolved-reference', at: '$.hero.regions[0].element', detail: '`hero.regions[0].element` names no element drawn in system' },
@@ -250,11 +256,13 @@ describe('hero regions: check (version 2.59)', () => {
       expect(ours(out.findings), version).toEqual([
         { kind: 'field-version', at: '$.hero.regions', detail: '`hero.regions` needs draft schema polaris-dossier-local-draft-v19' }]);
     }
-    // A further member is still the hero finding; the field-version finding stands for `regions` alone.
-    const extra = await findingsOf(A, heroDraft(REGIONS, V18, { hero: { figure: 'system', regions: REGIONS, note: 'x' } }));
-    expect(ours(extra.findings)).toEqual([
-      { kind: 'field-version', at: '$.hero.regions', detail: '`hero.regions` needs draft schema polaris-dossier-local-draft-v19' },
-      { kind: 'hero', at: '$.hero', detail: '`hero` is exactly one of {"figure": <diagram id>} and {"omitted": <claim block>}' }]);
+    // A hero of any other shape keeps the hero finding of version 2.20 and draws no field-version finding (review note 11): `regions`
+    // beside a further member, or beside `omitted`.
+    for (const hero of [{ figure: 'system', regions: REGIONS, note: 'x' }, { omitted: draftOf([]).hero.omitted, regions: REGIONS }]) {
+      const out = await findingsOf(A, heroDraft(undefined, V18, { hero }));
+      expect(ours(out.findings), Object.keys(hero).join()).toEqual([
+        { kind: 'hero', at: '$.hero', detail: '`hero` is exactly one of {"figure": <diagram id>} and {"omitted": <claim block>}' }]);
+    }
   });
 });
 
@@ -298,7 +306,8 @@ describe('hero regions: render (version 2.59)', () => {
     expect(index).toContain('.hero-pole{position:absolute;left:0;top:0;width:100%;height:100%;box-sizing:border-box;border:2px solid var(--line)');
     expect(index).toContain('[data-hue]>.hero-pole{border-color:var(--accent)}.zoom-only .hero-pole{pointer-events:auto}');
     expect(index).toContain('.hero-pole:hover,.hero-pole:focus-visible{outline:3px dashed var(--ink);outline-offset:2px}');
-    expect(index).toContain('.hero-pole-name{position:absolute;right:0;top:0;font-size:13px;');
+    expect(index).toContain('.hero-pole-name{position:absolute;left:0;top:0;max-width:100%;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;');
+    expect(index).not.toContain('.zoom-link{top:auto');
     expect(index).toContain('.zoom-only .walk-layer,.zoom-only .walk-node{pointer-events:none}');
     for (const [file, body] of site) if (file.endsWith('.html') && file !== 'index.html') expect(body, file).not.toContain('hero-pole');
     expect(bare.files.get('index.html')).not.toContain('hero-pole');
@@ -314,6 +323,34 @@ describe('hero regions: render (version 2.59)', () => {
     expect(hero).toContain('<a class="hero-pole" href="poles/2.html"><span class="visually-hidden">client, explained in </span><span class="hero-pole-name">Network</span></a>');
     expect(hero).toContain(' <a class="pole-text" href="index.html#section-s1">Explained in Why</a></li>');
     expect(index).toContain('<a href="index.html#section-s1">Why</a>');
+  });
+
+  it('A Pole of the why section alone, and a Pole after the sixth', async () => {
+    const labels = ['Purpose', 'Keys', 'Disk', 'Logs', 'Ops', 'Tests', 'Edges'];
+    const poles = labels.map((label, i) => ({ label, sections: [`s${i + 1}`] }));
+    const doc = heroDraft([{ element: 'log', pole: 'Purpose' }, { element: 'client', pole: 'Edges' }], V19, { poles,
+      sections: labels.map((_, i) => sec(`s${i + 1}`)), figurePlan: [OVERVIEW_PLAN, ...labels.map((_, i) => SECTION_PLAN(`s${i + 1}`))] });
+    const { files } = await rendered(A, doc, {}, {}, { poleLimit: 7 });
+    const hero = heroOf(files.get('index.html')!);
+    expect(hero).toContain('<span class="walk-node" data-hue="1" style=');
+    expect(hero).toContain('<a class="hero-pole" href="index.html#section-s1"><span class="visually-hidden">log, explained in </span><span class="hero-pole-name">Purpose</span></a>');
+    expect(hero).toContain(' <a class="pole-text" href="index.html#section-s1">Explained in Purpose</a></li>');
+    const boxes = [...hero.matchAll(/<span class="walk-node"( data-hue="\d")? style="[^"]*">(.*?)<\/span>(?=<span class="walk-node"|<\/div>)/gu)].map((m) => [m[1] ?? '', m[2]]);
+    expect(boxes[2]).toEqual(['', '<a class="hero-pole" href="poles/7.html"><span class="visually-hidden">client, explained in </span><span class="hero-pole-name">Edges</span></a>']);
+    expect(files.has('poles/7.html')).toBe(true);
+    // The neutral line colour: a box with no hue keeps the `.hero-pole` border of `var(--line)`, the hue rule matching only `[data-hue]`.
+    expect(files.get('index.html')).toContain('border:2px solid var(--line)');
+  });
+
+  // The scenario's first branch, a hero whose diagram is not produced: no box, no layer and no region rules. Such a hero renders no list
+  // either, so its AND holds with no `pole-text` link. The second branch, a drawing 1048 px wide, is reached by no graph hero: the
+  // readable layout stacks any diagram wider than its column (`stackWiderThan`), and `walkableWidth` alone is tested at that width.
+  it('A hero shown only as its list keeps the Pole links: a hero not produced draws no Pole box', async () => {
+    const { files } = await rendered(A, heroDraft(REGIONS, V19, { diagrams: [{ ...HERO(), disposition: { kind: 'omitted', reason: 'No useful drawing this run.', citations: [] } }] }));
+    const index = files.get('index.html')!;
+    expect(index).not.toContain('hero-pole');
+    expect(index).not.toContain('walk-layer');
+    expect(index).not.toContain('pole-text');
   });
 });
 
@@ -341,6 +378,7 @@ describe('hero regions: the module (version 2.59)', () => {
     expect(heroRegionFieldVersion(doc()).findings).toEqual([]);
     expect(heroRegionFieldVersion(heroDraft(REGIONS, 'polaris-dossier-local-draft-v9')).findings).toEqual([]);
     expect(heroRegionFindings(heroDraft(REGIONS, V18))).toEqual([]);
+    expect(heroRegionFieldVersion(heroDraft(undefined, V18, { hero: { figure: 'system', regions: REGIONS, note: 'x' } })).findings).toEqual([]);
   });
   it('reads no element of a hero whose diagram is not of a graph kind, and still reads its Poles', () => {
     const d = heroDraft([{ element: 'ghost', pole: 'Compute' }]);

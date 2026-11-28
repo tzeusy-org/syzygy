@@ -24,7 +24,8 @@ MUTANTS = [
     ('pole-shared-unchecked', HR, "else if (count > 1) out.push(", "else if (count > 2) out.push("),
     ('strip-dropped', HR, "return hero === undefined ? doc : withoutMember(doc, hero) as T;", "return doc;"),
     ('omitted-guard-dropped', HR, " && !Object.hasOwn(hero, 'omitted') ? hero", " ? hero"),
-    ('field-version-dropped', HR, "if (hero === undefined || hasHeroRegionForm(version) ||", "if (true || hasHeroRegionForm(version) ||"),
+    ('field-version-dropped', HR, "  if (hero === undefined || !exactly(hero, ['figure', HERO_REGIONS_FIELD]) ||", "  if (true ||"),
+    ('field-version-any-shape', HR, "  if (hero === undefined || !exactly(hero, ['figure', HERO_REGIONS_FIELD]) ||", "  if (hero === undefined ||"),
     ('render-pole-not-unique', HR, "if (indices.length === 1 && !out.has(region.element))", "if (indices.length >= 1 && !out.has(region.element))"),
     ('detail-name-unscreened', HR, ".length === 0 ? value : `\\`${at}\\``", ".length >= 0 ? value : `\\`${at}\\``"),
     ('graph-kind-unread', HR, "return diagram !== undefined && GRAPH_KINDS.has(diagram['kind']) ? diagram : undefined;", "return diagram;"),
@@ -51,7 +52,13 @@ MUTANTS = [
     ('css-hue-border-dropped', WALK, "[data-hue]>.hero-pole{border-color:var(--accent)}", ""),
     ('css-pass-through-dropped', WALK, ": heroPole ? ZOOM_PASS_THROUGH_CSS : ''}", ": ''}"),
     ('css-outline-solid', WALK, "outline:${tokens.line.emphasis} dashed var(--ink);outline-offset:${tokens.line.focus}}`\n  + `.hero-pole-name", "outline:${tokens.line.emphasis} solid var(--ink);outline-offset:${tokens.line.focus}}`\n  + `.hero-pole-name"),
-    ('css-name-small', WALK, "top:${tokens.length.none};font-size:${tokens.type.walkBadge};`\n  + `font-weight:${tokens.type.strongWeight};line-height:${tokens.type.compactLeading};padding:${tokens.spacing.none} ${tokens.spacing.labelInset};`\n  + `background:var(--panel);color:var(--ink);border:${tokens.line.hairline} solid var(--line)}", "top:${tokens.length.none};font-size:10px;`\n  + `font-weight:${tokens.type.strongWeight};line-height:${tokens.type.compactLeading};padding:${tokens.spacing.none} ${tokens.spacing.labelInset};`\n  + `background:var(--panel);color:var(--ink);border:${tokens.line.hairline} solid var(--line)}"),
+    ('css-name-small', WALK, "text-overflow:ellipsis;font-size:${tokens.type.walkBadge};", "text-overflow:ellipsis;font-size:10px;"),
+    ('css-name-top-right', WALK, ".hero-pole-name{position:absolute;left:${tokens.length.none};", ".hero-pole-name{position:absolute;right:${tokens.length.none};"),
+    ('css-name-wraps', WALK, "white-space:nowrap;overflow:hidden;", "overflow:hidden;"),
+    ('css-name-no-ellipsis', WALK, "overflow:hidden;text-overflow:ellipsis;", "overflow:hidden;"),
+    ('css-name-unbounded', WALK, "top:${tokens.length.none};max-width:${tokens.length.full};box-sizing:border-box;`", "top:${tokens.length.none};box-sizing:border-box;`"),
+    ('css-name-beside-zoom-full', WALK, "\n  + `.hero-pole:has(~.zoom-link) .hero-pole-name{max-width:${tokens.length.heroPoleNameBesideZoom}}`;", ";"),
+    ('css-zoom-moved-down', WALK, "max-width:${tokens.length.heroPoleNameBesideZoom}}`;", "max-width:${tokens.length.heroPoleNameBesideZoom}}.hero-pole~.zoom-link{top:auto;bottom:${tokens.length.none}}`;"),
 ]
 
 EQUIVALENT = {
@@ -109,7 +116,7 @@ def main():
     record = {
         'format': 'mutation-run/1', 'bead': 'syzygy-3efd.61', 'date': '2026-11-29', 'ranAt': commit, 'subject': subject,
         'command': 'SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run ' + ' '.join(TESTS) + ' --reporter=json',
-        'round': int(os.environ.get('MUT_ROUND', '1')), 'method': 'Round 1 (at 32809ac55) left six survivors: four closed by tests (a hero of both forms, a shared label at render, a non-graph hero diagram, a non-hero figure drawing a region element), one by removing the never-reported `$.hero.regions` schema path, and one recorded equivalent. Each mutant replaces old with new once in the named file at ranAt, runs the six test files (the browser test with the Chromium named in command), and restores the file', 
+        'round': int(os.environ.get('MUT_ROUND', '1')), 'method': 'Round 3 aligns the code to the 2.59 text repaired under review R-HEROPOLES-SPEC-1: the Pole name at the top left, cut on one line with an ellipsis and kept short of a zoom link, the zoom link no longer moved, and the field-version finding for a hero of exactly figure and regions; seven CSS mutants and one check mutant are added, and css-name-small and field-version-dropped retarget the changed fragments. Round 1 (at 32809ac55) left six survivors: four closed by tests (a hero of both forms, a shared label at render, a non-graph hero diagram, a non-hero figure drawing a region element), one by removing the never-reported `$.hero.regions` schema path, and one recorded equivalent. Each mutant replaces old with new once in the named file at ranAt, runs the six test files (the browser test with the Chromium named in command), and restores the file', 
         'mutants': out, 'killed': sum(m['killed'] for m in out),
         'killedByAssertion': sum(1 for m in out if m['killed'] and any(f['message'].startswith('AssertionError') for f in m['failedTests'])),
         'total': len(out),
