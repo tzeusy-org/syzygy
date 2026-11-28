@@ -13,9 +13,11 @@ import type { TestNames } from './test-names.js';
  * Signals, per unit U:
  * - inbound: how many other top-level units hold a file with an import fact of outcome `edge` whose target unit lies under U. An import
  *   fact names its units by the raw path of their `package.json`; the top-level unit of that path is its first segment, and a fact whose
- *   source or target `package.json` is at the root names no top-level unit and counts nowhere.
+ *   source or target `package.json` is at the root names no top-level unit and counts nowhere, as does a fact between two packages under
+ *   one top-level unit. The import rules read TypeScript files alone, so the term is `partial` wherever they scanned a file, and `unknown`
+ *   where they scanned none or the record holds no usable member.
  * - files: the file count rule `top-level-unit` gives U.
- * - tests: how many test names the test-name recognizers read in files under U, listed or not.
+ * - tests: how many test names the test-name recognizers read and kept in files under U, listed or not.
  *
  * Each signal is a term whose state is `complete`, `partial` (its counts are floors: something it would count was not read or not listed)
  * or `unknown` (its input is not established at this render: every unit's value is null, and the term adds nothing to any score). The
@@ -62,10 +64,10 @@ export type Salience =
   }
   | { readonly format: typeof SALIENCE_FORMAT; readonly state: 'unknown'; readonly why: string };
 
-/** The import facts as the ranking reads them: each fact's outcome and its two units, whether the member is complete (every candidate
- * scanned, every statement decided and every fact listed), and the SHA-256 of the member's bytes; or Unknown. */
+/** The import facts as the ranking reads them: each fact's outcome and its two units, how many candidate files the import rules scanned,
+ * and the SHA-256 of the member's bytes; or Unknown. */
 export type SalienceImports =
-  | { readonly state: 'derived'; readonly facts: readonly { readonly outcome: string; readonly from: string | null; readonly to: string | null }[]; readonly complete: boolean; readonly sha256: string }
+  | { readonly state: 'derived'; readonly facts: readonly { readonly outcome: string; readonly from: string | null; readonly to: string | null }[]; readonly scanned: number; readonly sha256: string }
   | { readonly state: 'unknown' };
 
 export interface SalienceInputs {
@@ -94,8 +96,11 @@ export function deriveSalience({ structure, imports, testNames }: SalienceInputs
   const filesState: SalienceTermState = known === 0 ? 'unknown' : known === unitFacts.length ? 'complete' : 'partial';
 
   // Inbound: distinct other top-level units with an `edge` fact into the unit.
+  // The import rules read TypeScript files alone and name no coverage over the tree's other files, so a count is always a floor; where they
+  // scanned no file, no import was read and the term is Unknown, never 0.
   let inbound: Map<string, number> | null = null;
-  if (imports.state === 'derived') {
+  const importsRead = imports.state === 'derived' && imports.scanned > 0;
+  if (importsRead) {
     const sources = new Map<string, Set<string>>();
     for (const fact of imports.facts) {
       if (fact.outcome !== 'edge' || fact.from === null || fact.to === null) continue;
@@ -105,7 +110,7 @@ export function deriveSalience({ structure, imports, testNames }: SalienceInputs
     }
     inbound = new Map(names.map((unit) => [unit, sources.get(unit)?.size ?? 0]));
   }
-  const inboundState: SalienceTermState = imports.state !== 'derived' ? 'unknown' : imports.complete ? 'complete' : 'partial';
+  const inboundState: SalienceTermState = importsRead ? 'partial' : 'unknown';
 
   // Tests: every name the recognizers read under the unit, listed or not.
   let tests: Map<string, number> | null = null;
@@ -113,7 +118,7 @@ export function deriveSalience({ structure, imports, testNames }: SalienceInputs
   if (testNames.state === 'derived') {
     const rows = new Map(testNames.units.filter((row) => row.unit !== null).map((row) => [row.unit!, row.names]));
     tests = new Map(names.map((unit) => [unit, rows.get(unit) ?? 0]));
-    const unread = testNames.recognizers.some((r) => r.unknown > 0 || r.secretPathsLeftOut > 0);
+    const unread = testNames.recognizers.some((r) => r.unknown > 0 || r.secretPathsLeftOut > 0 || r.valuesLeftOut > 0);
     testsState = unread || testNames.unitsNotListed > 0 ? 'partial' : 'complete';
   }
 
@@ -131,7 +136,7 @@ export function deriveSalience({ structure, imports, testNames }: SalienceInputs
     label: 'inferred', formula: SALIENCE_FORMULA, tieBreak: SALIENCE_TIE_BREAK,
     weights: { inbound: weights.inbound, files: weights.files, tests: weights.tests },
     terms: {
-      inbound: { state: inboundState, importFactsSha256: imports.state === 'derived' ? imports.sha256 : null },
+      inbound: { state: inboundState, importFactsSha256: importsRead && imports.state === 'derived' ? imports.sha256 : null },
       files: { state: filesState },
       tests: { state: testsState },
     },

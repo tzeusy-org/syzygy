@@ -23,7 +23,7 @@ for add in [*('\n\n' + p for p in b.PARAGRAPHS), b.SCENARIOS, b.OBSERVABLE_ADD, 
     inv = inv.replace(add, '', 1)
 old_lines, inv_lines = prior.split('\n'), inv.split('\n')
 banner = next(i for i, line in enumerate(old_lines) if line.startswith('Candidate version '))
-label = inv_lines[banner].split('replaces effective ')[1].split('. It binds')[0]
+label = inv_lines[banner].split('replaces effective ')[1].split('. It adds rule')[0]
 assert inv_lines[0] == b.NEW_TITLE and inv_lines[banner] == b.banner(label)
 inv_lines[0], inv_lines[banner] = old_lines[0], old_lines[banner]
 print('inverse equals the predecessor:', '\n'.join(inv_lines) == prior)

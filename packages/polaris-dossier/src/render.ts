@@ -421,7 +421,7 @@ export async function edgeRelationsAt(inputs: {
 /** The `importFacts` member as the rendered revision's check record holds it (version 2.49): its facts, and the SHA-256 of the member's
  * bytes in that record (two-space JSON indented one level, as `check` writes it). Unknown where the record cannot be read under the read
  * bound, holds no member (written before version 2.39, or bounded), or holds one in state `unknown`. No file body is read. */
-export type RecordImportFacts = (ImportFactsInput & { readonly state: 'derived'; readonly sha256: string; readonly complete: boolean }) | { readonly state: 'unknown' };
+export type RecordImportFacts = (ImportFactsInput & { readonly state: 'derived'; readonly sha256: string; readonly scanned: number }) | { readonly state: 'unknown' };
 export function importFactsOfRecord(run: string, revision: number): RecordImportFacts {
   let record: unknown;
   try { record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return { state: 'unknown' }; }
@@ -436,13 +436,10 @@ export function importFactsOfRecord(run: string, revision: number): RecordImport
     if (checked === undefined) return { state: 'unknown' };
     facts.push(checked);
   }
-  // Complete (version 2.63, the salience ranking's inbound term): every language the member names assessed, every candidate scanned, every
-  // statement decided, every fact and edge listed. Otherwise the facts are a floor: an import no rule reads is counted nowhere.
-  const languages = member['languages'];
-  const complete = Array.isArray(languages) && languages.every((language) => isRecord(language) && language['state'] === 'assessed')
-    && member['coverage'] === 'complete' && member['factsNotListed'] === 0 && member['edgesNotListed'] === 0
-    && facts.every((fact) => fact.outcome !== 'unknown');
-  return { state: 'derived', facts, sha256: importFactsDigest(member), complete };
+  // How many candidate files the import rules scanned (version 2.63, the salience ranking's inbound term): where none was, no import was
+  // read, and an inbound count of 0 would be a claim with no evidence.
+  const scanned = typeof member['scanned'] === 'number' && Number.isSafeInteger(member['scanned']) && member['scanned'] >= 0 ? member['scanned'] : 0;
+  return { state: 'derived', facts, sha256: importFactsDigest(member), scanned };
 }
 
 type ImportFactOfRecord = Extract<ImportFactsInput, { readonly state: 'derived' }>['facts'][number];

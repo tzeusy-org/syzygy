@@ -38,14 +38,14 @@ describe('the salience reference page (version 2.63)', () => {
     expect(page).toContain(`<p class="salience-formula">Formula: <code>${FORMULA}</code>; ties go to the higher inbound count, then the larger file count, then the unit name in code-unit order.</p>`);
     expect(page).toContain('A rank says where this formula puts a unit, never that a unit matters or does not');
     expect(page).toContain('with no model and nothing fetched');
-    expect(page).toContain('<p class="salience-term" data-salience-term="inbound" data-salience-term-state="partial" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> The import facts leave some imports unread: a language the import rules do not evaluate, a candidate file not scanned to its end, a statement left undecided, or a fact not listed. So each inbound count is a floor, and a unit counted 0 may still be imported.</p>');
+    expect(page).toContain('<p class="salience-term" data-salience-term="inbound" data-salience-term-state="partial" data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent"><span class="not-established">Not established.</span> The import rules read TypeScript files alone, and may leave a file unscanned, a statement undecided or a fact unlisted, so each inbound count is a floor: a unit counted at least 0 may still be imported.</p>');
     expect(page).toContain('<p class="salience-term" data-salience-term="tests" data-salience-term-state="unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> The test names are Unknown at this render, so no test-name count is established and the term adds nothing to any score.</p>');
     expect(page).not.toContain('data-salience-term="files"');
     expect(page).toContain('<caption>Top-level units by score: 2 units ranked; 3 more units the derived structure counts and does not list, and so not ranked</caption>');
     expect(page).toContain('<tr><th scope="col">Rank</th><th scope="col">Unit</th><th scope="col">Score</th><th scope="col">Units importing it</th><th scope="col">Files</th><th scope="col">Test names</th></tr>');
     expect(page).toContain('<tr data-salience-unit="core" data-salience-rank="1" data-epistemic="inferred"><td>1</td><th scope="row">core/ <span class="derived-mark">Derived by Syzygy</span>'
       + `<span class="visually-hidden ev"> Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision ${REV}: 4 × 2 + 1 × bits(40) = 8 + 6 = 14; the test-name count is Unknown and adds nothing.</span></th>`
-      + '<td>14</td><td>2</td><td>40</td><td data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent">Unknown</td></tr>');
+      + '<td>14</td><td data-salience-floor="true">at least 2</td><td>40</td><td data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable">Unknown</td></tr>');
     expect(page).toContain('<th scope="row">a&lt;b/ ');
     expect(page).not.toContain('a<b');
     expect(page.indexOf('data-salience-rank="1"')).toBeLessThan(page.indexOf('data-salience-rank="2"'));
@@ -58,6 +58,15 @@ describe('the salience reference page (version 2.63)', () => {
     expect(files.get('contents.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Salience ranking</a></li>`);
     const machine = JSON.parse(files.get('machine.json')!) as Record<string, unknown>;
     expect(machine['salience']).toEqual({ page: PAGE, ...MEMBER });
+  });
+
+  it('writes a partial files term\'s counts exactly and a complete term\'s counts without a floor', () => {
+    const member: LocalSalience = { ...MEMBER, terms: { inbound: { state: 'complete', importFactsSha256: 'e'.repeat(64) }, files: { state: 'partial' }, tests: { state: 'partial' } },
+      units: [{ rank: 1, unit: 'core', score: 12, inbound: 2, files: null, tests: 3 }] };
+    const page = site(member).get(PAGE)!;
+    expect(page).toContain('<td>12</td><td>2</td><td data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent">Unknown</td><td data-salience-floor="true">at least 3</td></tr>');
+    expect(page).toContain('4 × 2 + 2 × bits(3) = 8 + 4 = 12; the file count is Unknown and adds nothing.');
+    expect(page).toContain('an import between two packages under one unit counting nowhere');
   });
 
   it('states an empty ranking, and an Unknown member, in words', () => {
@@ -74,8 +83,9 @@ describe('the salience reference page (version 2.63)', () => {
       expect(files.get('contents.html')).not.toContain(PAGE);
       expect(JSON.parse(files.get('machine.json')!)).not.toHaveProperty('salience');
     }
-    const without = site(undefined), plain = renderLocalDossier(readingInput()).files;
-    expect([...without.keys()].sort()).toEqual([...site(undefined).keys()].sort());
-    expect(plain.get('contents.html')).toBe(site(undefined, null).get('contents.html'));
+    // Without the member, the files are those a render without the derived structure's new member gives (R-SALIENCE-1 F8).
+    const plain = renderLocalDossier({ ...readingInput(), local: { ...readingInput().local, derivedStructure: derived } }).files;
+    expect([...site(undefined).keys()].sort()).toEqual([...plain.keys()].sort());
+    for (const [path, bytes] of plain) expect(site(undefined).get(path), path).toBe(bytes);
   });
 });

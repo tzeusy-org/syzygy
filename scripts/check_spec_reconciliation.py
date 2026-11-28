@@ -3864,7 +3864,7 @@ SAL_REPLACES = (POLARIS_ID + "034",)
 SAL_COUNT_SCOPE = "With the salience ranking"
 SAL_COUNT_PREFIX = "With the salience ranking version effective, Polaris has "
 SAL_SUBJECTS = {
-    SAL_SPEC: "31f77752db625de238fa55a6c2d7c9ac2fdd08388210bad2bc9ba8fd2314c634",
+    SAL_SPEC: "2a2f46cdbdaeeab21817bdb7b5c8915d09e5261ed5e6717c21ddb186fa99613d",
 }
 SAL_BOUND_PARTS = len(SAL_SUBJECTS)
 

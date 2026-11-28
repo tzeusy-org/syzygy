@@ -28,16 +28,19 @@ PARAGRAPHS = [
     'computes from the pinned tree alone, and ranked by that score. For a unit U, `inbound` is how many other top-level units hold a '
     'file with an import fact of outcome `edge` whose target lies under U, each such unit counted once however many facts join them: an '
     'import fact names its two units by the paths of their `package.json`, the top-level unit of such a path is its first segment, and a '
-    'fact either of whose `package.json` lies at the root, or whose two paths share their first segment, counts nowhere. `files` is the '
+    'fact either of whose `package.json` lies at the root, or whose two paths share their first segment, counts nowhere, so an import '
+    'between two packages under one top-level unit is not counted. `files` is the '
     'file count rule `top-level-unit` gives U where that fact is Observed. `tests` is how many test names the test-name recognizers read '
     'in files under U, listed or not, 0 where the render\'s test names have no row for U. The score is, in these words, which the code '
     f'publishes as a constant and the page prints: `{FORMULA}`. A term is `unknown` where its input is not established at this render: '
-    '`inbound` where the rendered revision\'s check record holds no usable `importFacts` member, `files` where no listed unit\'s count is '
+    '`inbound` where the rendered revision\'s check record holds no usable `importFacts` member or that member\'s `scanned` is 0, so that no '
+    'import was read, `files` where no listed unit\'s count is '
     'Observed, and `tests` where the render\'s test names are `unknown`; an Unknown value is null, never 0 (VIS-2), and adds nothing to its '
-    'score. A term is `partial` where its counts are floors: `inbound` unless every language the `importFacts` member names is `assessed`, '
-    'its `coverage` is `complete`, its `factsNotListed` and `edgesNotListed` are 0 and none of its facts has outcome `unknown`, so at '
-    'this version, whose member leaves Python `unevaluated`, always; `files` where some listed unit\'s count is Unknown; and `tests` where '
-    'any test-name recognizer counts an Unknown file or a path left out for its secret, or the test names count a unit they do not list. '
+    'score. A term is `partial` where some of its values are floors or Unknown: `inbound` whenever it is not `unknown`, since the import '
+    'rules read TypeScript files alone and state no coverage over the tree\'s other files, so each inbound count is a floor; `files` where '
+    'some listed unit\'s count is Unknown, its other counts staying exact; and `tests` where any test-name recognizer counts an Unknown '
+    'file, a path left out for its secret or a name its value checks left out, or the test names count a unit they do not list, so each '
+    'test-name count is a floor. '
     'Otherwise a term is `complete`. The order is total: by score, highest first, then, in these words, '
     f'{TIE_BREAK}; a value that is null sorts below every count. The rank is the 1-based position in that order. The ranking is Inferred: '
     'a rank says where this formula puts a unit, never that a unit matters or does not, and files at the root belong to no unit and have '
@@ -60,16 +63,20 @@ PARAGRAPHS = [
     'legend of its own: the view switch a map page\'s legend carries, and what `Derived by Syzygy` and `Not established.` mean there. Its '
     'section `<section id="salience" data-reading-level="1" data-topics="">` holds: a note naming the revision, the rule and its version, '
     'that the ranking is computed from the tree alone with no model and nothing fetched, rule `top-level-unit`, the three signals in words, '
+    'that an import between two packages under one unit counts nowhere, '
     'that a rank says where the formula puts a unit and never that a unit matters or does not, that root files have no row, and that the '
     'ranking is Inferred; the line `Formula: <code>` the formula `</code>;` followed by the tie-break and a full stop; for each term that is '
     'not `complete`, in the order inbound, files, tests, a `Not established.` sentence marked `data-epistemic="unknown"`, with RFC2-24 '
     'reason `source-uncaptured-or-unreachable` where the term is `unknown`, saying that no such count is established and the term adds '
-    'nothing to any score, and `mapping-coverage-absent` where it is `partial`, saying that each such count is a floor; and under '
+    'nothing to any score, and `mapping-coverage-absent` where it is `partial`, saying for `inbound` and `tests` that each such count is a '
+    'floor and for `files` that some counts are Unknown and each adds nothing; and under '
     '`<h2>Ranking</h2>` a table with one row per listed unit in rank order and the column headers `Rank`, `Unit`, `Score`, `Units '
     'importing it`, `Files` and `Test names`, the unit named `<dir>/`, marked `Derived by Syzygy` and carrying in its DOM text its label '
     'Inferred, the rule and version, the revision and the sum that gives its score, each established term written as its weight times its '
-    'value, and each Unknown one named as adding nothing, a null value shown as `Unknown` in a cell marked `data-epistemic="unknown"`, '
-    'never as 0, the caption saying how many units are ranked and how many the derived structure counts and does not list; or, where '
+    'value, and each Unknown one named as adding nothing, a null value shown as `Unknown` in a cell marked `data-epistemic="unknown"` '
+    'with its term\'s RFC2-24 reason, never as 0, a value of a `partial` `inbound` or `tests` term shown as `at least <n>` in a cell '
+    'marked `data-salience-floor="true"`, the caption saying how many units are ranked and how many the derived structure counts and '
+    'does not list; or, where '
     'the derived structure lists no unit, the sentence `The derived structure names no top-level unit, so nothing is ranked.`. Nothing on '
     'the page is a link but the legend\'s view switch. Where the member is `unknown` the section holds only its heading and a `Not '
     'established.` sentence saying that how the top-level units at that revision rank is Unknown at this render because the derived '
@@ -83,13 +90,13 @@ SCENARIOS = '''
 
 #### Scenario: Salience ranked by the published formula
 
-- **WHEN** a render's derived structure lists the units `cli`, `core`, `docs` and `web`, Observed with 3, 40, 9 and 20 files; its import facts hold `edge` facts from `web/package.json` and from `web/sub/package.json` to `core/package.json`, from `cli/package.json` to `core/package.json` and to `web/package.json`, from `core/a/package.json` to `core/package.json` and from the root `package.json` to `docs/package.json`, and a `same-unit` fact from `docs/package.json` to `cli/package.json`; and its test names count 12 names under `core`, 1 under `web` and 4 at the root
+- **WHEN** a render's derived structure lists the units `cli`, `core`, `docs` and `web`, Observed with 3, 40, 9 and 20 files; its import facts, with 5 files scanned, hold `edge` facts from web/package.json and from web/sub/package.json to core/package.json, from cli/package.json to core/package.json and to web/package.json, from core/a/package.json to core/package.json and from the root `package.json` to docs/package.json, and a `same-unit` fact from docs/package.json to cli/package.json; and its test names count 12 names under `core`, 1 under `web` and 4 at the root
 - **THEN** the member's `units` are, in order, `core` (rank 1, score 22, inbound 2, files 40, tests 12), `web` (2, 11, 1, 20, 1), `docs` (3, 4, 0, 9, 0) and `cli` (4, 2, 0, 3, 0)
-- **AND** its `formula` and `tieBreak` are the requirement's words exactly, its `weights` are 4, 1 and 2, and its `label` is `inferred`
+- **AND** its `formula` and `tieBreak` are the requirement's words exactly, its `weights` are 4, 1 and 2, its `label` is `inferred`, and its `inbound` term is `partial`
 
 #### Scenario: One import edge changes the order
 
-- **WHEN** the same render's import facts instead hold `edge` facts from `web/package.json` and `cli/package.json` to `core/package.json` and from `cli/package.json` to `docs/package.json`
+- **WHEN** the one fact of the same render that runs from cli/package.json to web/package.json instead runs to docs/package.json, every other fact unchanged
 - **THEN** the order is `core` (22), `docs` (8, inbound 1), `web` (7, inbound 0) and `cli` (2)
 
 #### Scenario: Ties broken by inbound, files and name
@@ -101,12 +108,12 @@ SCENARIOS = '''
 
 - **WHEN** the rendered revision's check record holds no usable `importFacts` member and the test names are `unknown`, over the units of the first scenario
 - **THEN** the terms `inbound` and `tests` are `unknown`, every unit's `inbound` and `tests` are null, the order is `core` (6), `web` (5), `docs` (4) and `cli` (2), and `importFactsSha256` is null
-- **AND** where instead the `importFacts` member leaves Python `unevaluated`, a unit's file count is Unknown, or a test-name recognizer counts an Unknown file, that term is `partial` and its values stay counts
+- **AND** where instead the import facts scanned no file, the `inbound` term is `unknown` in the same way and the order is `core` (14), `web` (7), `docs` (4) and `cli` (2); and where a unit's file count is Unknown, or a test-name recognizer counts an Unknown file or a name its value checks left out, that term is `partial`
 
 #### Scenario: Salience page rendered
 
 - **WHEN** a render holds the derived structure and a member whose `inbound` term is `partial`, whose `tests` term is `unknown`, and whose units are `core` (rank 1, score 14, inbound 2, files 40, tests null) and `a<b` (rank 2), with 3 units not listed
-- **THEN** `reference/salience.html` holds the formula line, a `Not established.` sentence for `inbound` with `data-unknown-reason="mapping-coverage-absent"` and one for `tests` with `data-unknown-reason="source-uncaptured-or-unreachable"`, none for `files`, a caption naming 2 units ranked and 3 not listed, and the row of `core/` with `Derived by Syzygy`, the evidence `4 × 2 + 1 × bits(40) = 8 + 6 = 14; the test-name count is Unknown and adds nothing.` and a cell `Unknown` in place of a test-name count
+- **THEN** `reference/salience.html` holds the formula line, a `Not established.` sentence for `inbound` with `data-unknown-reason="mapping-coverage-absent"` and one for `tests` with `data-unknown-reason="source-uncaptured-or-unreachable"`, none for `files`, a caption naming 2 units ranked and 3 not listed, and the row of `core/` with `Derived by Syzygy`, the evidence `4 × 2 + 1 × bits(40) = 8 + 6 = 14; the test-name count is Unknown and adds nothing.`, an inbound cell `at least 2`, and a cell `Unknown` with `data-unknown-reason="source-uncaptured-or-unreachable"` in place of a test-name count
 - **AND** the second unit is named `a&lt;b/`, `contents.html` links the page, `machine.json`'s `salience` holds its page and the member, and the page holds no script
 
 #### Scenario: Salience Unknown without the derived structure
@@ -123,13 +130,13 @@ OBSERVABLE_ADD = ' For the salience ranking, record the render\'s `salience` mem
 ORACLE_ADD = (' For the salience ranking, fix each fixture\'s expected ranks, scores, term values and term states as literals computed by hand '
               'from the formula\'s words, outside the ranking code.')
 FALSIFIER_ADD = (' For the salience ranking: a score differs from the published formula over its row\'s values; an Unknown term is counted as '
-                 '0 or shown as 0; moving one import edge leaves an order unchanged that the formula changes; the page omits the formula or a '
+                 '0 or shown as 0; a floor is shown as an exact count; moving one import edge leaves an order unchanged that the formula changes; the page omits the formula or a '
                  'term\'s floor; the ranking reads a blob, calls a model or fetches anything; or a render without the member changes a byte.')
 
 
 def banner(label: str) -> str:
-    return (f'Candidate version {VERSION}. One MODIFIED requirement, REQ-polaris-generation-034, whose complete text below replaces effective '
-            f'{label}. It binds through its agent adoption row and the annotated tag `{TAG}`. It adds rule `salience-rank` version 1, the '
+    return (f'Candidate version {VERSION}; binds nothing until its agent adoption row in AGENT-ADOPTIONS.md and its version tag `{TAG}`. '
+            f'One MODIFIED requirement, REQ-polaris-generation-034, whose complete text below replaces effective {label}. It adds rule `salience-rank` version 1, the '
             'render\'s `salience` member, the reference page `reference/salience.html` and the machine view\'s `salience` member, all in the '
             'operator-agent mode; it changes no finding, no gate, no other page of a render without the member, and no provider-mode byte.')
 

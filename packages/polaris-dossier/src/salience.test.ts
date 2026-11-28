@@ -17,9 +17,9 @@ const structureOf = (facts: readonly LocalDerivedFact[], unitsNotListed = 0): Lo
   unitsNotListed, tree: { files: 0, rootFiles: 3, unitsListed: facts.length, unitFiles: 0, unitsNotListed, secretPathsLeftOut: 0, submodules: 0 }, countsMatch: true,
 });
 const edge = (from: string, to: string, outcome = 'edge') => ({ outcome, from, to });
-const importsOf = (facts: ReturnType<typeof edge>[], complete = true): SalienceImports => ({ state: 'derived', facts, complete, sha256: 'e'.repeat(64) });
-const recognizer = (unknown = 0, secretPathsLeftOut = 0) => ({
-  rule: 'pytest-test-name', ruleVersion: 1, label: 'inferred' as const, candidates: 0, secretPathsLeftOut, setApart: 0, inferred: 0, unknown, valuesLeftOut: 0, names: 0, files: [], filesNotListed: 0,
+const importsOf = (facts: ReturnType<typeof edge>[], scanned = 5): SalienceImports => ({ state: 'derived', facts, scanned, sha256: 'e'.repeat(64) });
+const recognizer = (unknown = 0, secretPathsLeftOut = 0, valuesLeftOut = 0) => ({
+  rule: 'pytest-test-name', ruleVersion: 1, label: 'inferred' as const, candidates: 0, secretPathsLeftOut, setApart: 0, inferred: 0, unknown, valuesLeftOut, names: 0, files: [], filesNotListed: 0,
 });
 const testNamesOf = (units: { unit: string | null; names: number }[], unknown = 0, unitsNotListed = 0): TestNames => ({
   format: 'polaris-dossier-test-names/1', state: 'derived', screeningPolicy: { policyId: 'P', policyVersion: '2.0.0', sha256: 'a'.repeat(64) },
@@ -29,11 +29,12 @@ const testNamesOf = (units: { unit: string | null; names: number }[], unknown = 
 
 // A workspace: `core` is imported by `web` and `cli` (from two files of `web`, counted once), `web` by `cli`; `docs` imports nothing.
 const STRUCTURE = structureOf([unitFact('cli', 3), unitFact('core', 40), unitFact('docs', 9), unitFact('web', 20)]);
-const IMPORTS = importsOf([
+const FACTS = [
   edge('web/package.json', 'core/package.json'), edge('web/sub/package.json', 'core/package.json'), edge('cli/package.json', 'core/package.json'),
   edge('cli/package.json', 'web/package.json'), edge('core/a/package.json', 'core/package.json'),
   edge('package.json', 'docs/package.json'), edge('docs/package.json', 'cli/package.json', 'same-unit'),
-]);
+];
+const IMPORTS = importsOf(FACTS);
 const TESTS = testNamesOf([{ unit: null, names: 4 }, { unit: 'core', names: 12 }, { unit: 'web', names: 1 }]);
 
 const ranked = (salience: ReturnType<typeof deriveSalience>) => (salience.state === 'derived' ? salience.units.map((u) => [u.rank, u.unit, u.score, u.inbound, u.files, u.tests]) : salience.why);
@@ -52,16 +53,16 @@ describe('salience-rank v1 (version 2.63)', () => {
       label: 'inferred', weights: { inbound: 4, files: 1, tests: 2 },
       formula: 'score = 4 × inbound + 1 × bits(files) + 2 × bits(tests), where bits(n) is the number of binary digits of n and bits(0) is 0; a term that is Unknown adds nothing',
       tieBreak: 'ties go to the higher inbound count, then the larger file count, then the unit name in code-unit order',
-      terms: { inbound: { state: 'complete', importFactsSha256: 'e'.repeat(64) }, files: { state: 'complete' }, tests: { state: 'complete' } },
+      // The import rules read TypeScript alone, so the inbound term is a floor wherever they scanned a file.
+      terms: { inbound: { state: 'partial', importFactsSha256: 'e'.repeat(64) }, files: { state: 'complete' }, tests: { state: 'complete' } },
       unitsNotListed: 0,
     });
   });
 
   it('changes the order when one edge changes', () => {
-    // Moving the one edge into `web` so it points at `docs` instead: docs 4×1 + 4 → 8 passes web 0 + 5 + 2 → 7.
-    const moved = importsOf([
-      edge('web/package.json', 'core/package.json'), edge('cli/package.json', 'core/package.json'), edge('cli/package.json', 'docs/package.json'),
-    ]);
+    // The one fact from cli to web now runs to docs: docs 4×1 + 4 → 8 passes web 0 + 5 + 2 → 7.
+    const moved = importsOf(FACTS.map((fact) => (fact.from === 'cli/package.json' && fact.to === 'web/package.json' ? edge('cli/package.json', 'docs/package.json') : fact)));
+    expect(FACTS.filter((fact) => fact.to === 'web/package.json')).toHaveLength(1);
     expect(ranked(deriveSalience({ structure: STRUCTURE, imports: moved, testNames: TESTS }))).toEqual([[1, 'core', 22, 2, 40, 12], [2, 'docs', 8, 1, 9, 0], [3, 'web', 7, 0, 20, 1], [4, 'cli', 2, 0, 3, 0]]);
   });
 
@@ -77,7 +78,7 @@ describe('salience-rank v1 (version 2.63)', () => {
   it('gives the same bytes for shuffled inputs', () => {
     const a = deriveSalience({ structure: STRUCTURE, imports: IMPORTS, testNames: TESTS });
     const shuffled = structureOf([unitFact('web', 20), unitFact('docs', 9), unitFact('cli', 3), unitFact('core', 40)]);
-    const b = deriveSalience({ structure: shuffled, imports: importsOf([...(IMPORTS as { facts: ReturnType<typeof edge>[] }).facts].reverse()), testNames: TESTS });
+    const b = deriveSalience({ structure: shuffled, imports: importsOf([...FACTS].reverse()), testNames: TESTS });
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
   });
 
@@ -90,13 +91,24 @@ describe('salience-rank v1 (version 2.63)', () => {
 
   it('marks a term partial where its input is a floor', () => {
     const structure = structureOf([unitFact('core', 40), unitFact('web', 20, 'unknown')], 2);
-    const salience = deriveSalience({ structure, imports: importsOf([edge('web/package.json', 'core/package.json')], false), testNames: testNamesOf([{ unit: 'core', names: 3 }], 1) });
+    const salience = deriveSalience({ structure, imports: importsOf([edge('web/package.json', 'core/package.json')]), testNames: testNamesOf([{ unit: 'core', names: 3 }], 1) });
     // core: 4×1 + 6 + 2×2 → 14; web: 0 + (Unknown) + 0 → 0.
     expect(ranked(salience)).toEqual([[1, 'core', 14, 1, 40, 3], [2, 'web', 0, 0, null, 0]]);
     expect(salience).toMatchObject({ terms: { inbound: { state: 'partial' }, files: { state: 'partial' }, tests: { state: 'partial' } }, unitsNotListed: 2 });
     expect(deriveSalience({ structure: STRUCTURE, imports: IMPORTS, testNames: testNamesOf([], 0, 1) })).toMatchObject({ terms: { tests: { state: 'partial' } } });
     const secret = { ...testNamesOf([]), recognizers: [recognizer(0, 1)] } as unknown as TestNames;
     expect(deriveSalience({ structure: STRUCTURE, imports: IMPORTS, testNames: secret })).toMatchObject({ terms: { tests: { state: 'partial' } } });
+    // A name the value checks refused is counted in no unit row (R-SALIENCE-1 F5).
+    const refused = { ...testNamesOf([]), recognizers: [recognizer(0, 0, 1)] } as unknown as TestNames;
+    expect(deriveSalience({ structure: STRUCTURE, imports: IMPORTS, testNames: refused })).toMatchObject({ terms: { tests: { state: 'partial' } } });
+    expect(deriveSalience({ structure: STRUCTURE, imports: IMPORTS, testNames: TESTS })).toMatchObject({ terms: { tests: { state: 'complete' } } });
+  });
+
+  it('marks the inbound term Unknown, never 0, where the import rules scanned no file (R-SALIENCE-1 F3)', () => {
+    const salience = deriveSalience({ structure: STRUCTURE, imports: importsOf([], 0), testNames: TESTS });
+    // core: bits(40)=6 + 2×bits(12)=8 → 14; web: 5 + 2 → 7; docs 4; cli 2.
+    expect(ranked(salience)).toEqual([[1, 'core', 14, null, 40, 12], [2, 'web', 7, null, 20, 1], [3, 'docs', 4, null, 9, 0], [4, 'cli', 2, null, 3, 0]]);
+    expect(salience).toMatchObject({ terms: { inbound: { state: 'unknown', importFactsSha256: null } } });
   });
 
   it('marks the files term Unknown where no unit count is established', () => {

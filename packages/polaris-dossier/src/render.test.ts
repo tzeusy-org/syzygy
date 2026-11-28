@@ -492,6 +492,13 @@ describe('render', () => {
       expect(files.has('reference/docs-and-code.html')).toBe(true);
       // Version 2.63: the salience ranking is computed from what the render holds, so its page is always published here too.
       expect(files.has('reference/salience.html')).toBe(true);
+      // R-SALIENCE-1 F8: the member reaches the machine view from what the render held, every listed unit ranked once.
+      const salience = JSON.parse(files.get('machine.json')!).salience;
+      // The fixture's check record holds no import facts, so inbound is Unknown and null; src (3 files) and docs (2) tie at bits 2 and the
+      // larger file count goes first.
+      expect(salience).toMatchObject({ page: 'reference/salience.html', state: 'derived',
+        terms: { inbound: { state: 'unknown', importFactsSha256: null }, files: { state: 'complete' }, tests: { state: 'complete' } },
+        units: [{ rank: 1, unit: 'src', score: 2, inbound: null, files: 3, tests: 0 }, { rank: 2, unit: 'docs', score: 2, inbound: null, files: 2, tests: 0 }] });
       const legend = files.get('index.html')!;
       expect(legend).toContain('<a href="#evidence-view">Show the evidence view</a>');
       expect(legend).toContain('text with such a mark is the agent\'s reading of that source.');

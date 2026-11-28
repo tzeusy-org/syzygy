@@ -19,19 +19,25 @@ const bits = (n: number): number => (n <= 0 ? 0 : n.toString(2).length);
 
 /** Each term's words, its column heading, and what its state says when it is not complete. */
 const TERMS: readonly { readonly key: 'inbound' | 'files' | 'tests'; readonly count: string; readonly heading: string; readonly what: string; readonly partial: string; readonly unknown: string }[] = [
-  { key: 'inbound', count: 'inbound count', heading: 'Units importing it', what: 'inbound: how many other top-level units hold a file whose import statement, as the check record\'s import facts resolve it, names a package under the unit',
-    partial: 'The import facts leave some imports unread: a language the import rules do not evaluate, a candidate file not scanned to its end, a statement left undecided, or a fact not listed. So each inbound count is a floor, and a unit counted 0 may still be imported.',
-    unknown: 'The rendered revision\'s check record holds no usable import facts, so no inbound count is established and the term adds nothing to any score.' },
+  { key: 'inbound', count: 'inbound count', heading: 'Units importing it', what: 'inbound: how many other top-level units hold a file whose import statement, as the check record\'s import facts resolve it, names a package under the unit, an import between two packages under one unit counting nowhere',
+    partial: 'The import rules read TypeScript files alone, and may leave a file unscanned, a statement undecided or a fact unlisted, so each inbound count is a floor: a unit counted at least 0 may still be imported.',
+    unknown: 'The rendered revision\'s check record holds no usable import facts, or the import rules scanned no file, so no inbound count is established and the term adds nothing to any score.' },
   { key: 'files', count: 'file count', heading: 'Files', what: 'files: the file count rule top-level-unit gives the unit',
     partial: 'Some units\' file counts are Unknown at this render; such a count adds nothing to its score.',
     unknown: 'No unit\'s file count is established at this render, so the term adds nothing to any score.' },
   { key: 'tests', count: 'test-name count', heading: 'Test names', what: 'tests: how many test names the test-name recognizers read in files under the unit, listed or not, a test no recognizer reads being counted nowhere',
-    partial: 'Some candidate test files were not read or not counted, so each test-name count is a floor.',
+    partial: 'Some candidate test files were not read, or some test names were not counted, so each test-name count is a floor.',
     unknown: 'The test names are Unknown at this render, so no test-name count is established and the term adds nothing to any score.' },
 ];
 
-function cell(value: number | null): string {
-  return value === null ? '<td data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent">Unknown</td>' : `<td>${value}</td>`;
+/** The RFC2-24 reason an Unknown statement gives for a term in that state: its input not established, or its coverage partial. */
+const reasonOf = (state: LocalSalienceTermState): string => (state === 'unknown' ? 'source-uncaptured-or-unreachable' : 'mapping-coverage-absent');
+
+/** One value's cell: Unknown where null, with its term's reason (R-SALIENCE-1 F6); `at least` where its term's counts are floors
+ * (R-SALIENCE-1 F3); otherwise the count. A partial files term holds exact counts beside null ones, so it writes no floor. */
+function cell(value: number | null, state: LocalSalienceTermState, floors: boolean): string {
+  if (value === null) return `<td data-epistemic="unknown" data-unknown-reason="${reasonOf(state)}">Unknown</td>`;
+  return floors && state === 'partial' ? `<td data-salience-floor="true">at least ${value}</td>` : `<td>${value}</td>`;
 }
 
 function row(unit: LocalSalienceUnit, member: Extract<LocalSalience, { state: 'derived' }>, revision: string): string {
@@ -49,13 +55,12 @@ function row(unit: LocalSalienceUnit, member: Extract<LocalSalience, { state: 'd
     + (missing.length === 0 || known.length === 0 ? '' : `; the ${missing.join(' and the ')} ${missing.length === 1 ? 'is' : 'are'} Unknown and add${missing.length === 1 ? 's' : ''} nothing`);
   return `<tr data-salience-unit="${escape(unit.unit)}" data-salience-rank="${unit.rank}" data-epistemic="inferred"><td>${unit.rank}</td>`
     + `<th scope="row">${escape(`${unit.unit}/`)} <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> ${escape(`Evidence: label Inferred; computed by Syzygy by rule ${member.rule.rule} version ${member.rule.ruleVersion} at revision ${revision}: ${sum}.`)}</span></th>`
-    + `<td>${unit.score}</td>${cell(unit.inbound)}${cell(unit.files)}${cell(unit.tests)}</tr>`;
+    + `<td>${unit.score}</td>${cell(unit.inbound, member.terms.inbound.state, true)}${cell(unit.files, member.terms.files.state, false)}${cell(unit.tests, member.terms.tests.state, true)}</tr>`;
 }
 
 function termNote(state: LocalSalienceTermState, term: (typeof TERMS)[number]): string {
   if (state === 'complete') return '';
-  const reason = state === 'unknown' ? 'source-uncaptured-or-unreachable' : 'mapping-coverage-absent';
-  return `<p class="salience-term" data-salience-term="${term.key}" data-salience-term-state="${state}" data-epistemic="unknown" data-unknown-reason="${reason}"><span class="not-established">Not established.</span> ${escape(state === 'unknown' ? term.unknown : term.partial)}</p>`;
+  return `<p class="salience-term" data-salience-term="${term.key}" data-salience-term-state="${state}" data-epistemic="unknown" data-unknown-reason="${reasonOf(state)}"><span class="not-established">Not established.</span> ${escape(state === 'unknown' ? term.unknown : term.partial)}</p>`;
 }
 
 /** The page's main content: its section, from the member and the revision of the derived record the render holds. */
