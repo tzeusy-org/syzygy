@@ -369,3 +369,5 @@ Three review rounds; the raw texts are kept beside the owner packet. Corrected i
 - After the spec review (R-WALKCOV-SPEC-1): a step box outlines its item only from its
   `walk-source` link, never from a zoom link it also holds; a test seam now makes the coverage
   computation throw and pins that check is unchanged, closing the gap above.
+- Mutation run round 3 at those repairs (record `docs/evidence/syzygy-3efd-34/walk-coverage-code-mutation-r3-2026-11-29.json`):
+  29 of 30 killed, the one survivor the base-edge mutant argued equivalent above.
