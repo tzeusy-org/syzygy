@@ -117,6 +117,24 @@ describe('changelogTimeline: changelog-heading v1 under declared-source policy 2
     expect(m.timelines.map((t) => [t.path, t.entries, t.valuesLeftOut, t.listed.map((e) => e.version)])).toEqual([['CHANGELOG.md', 1, 1, ['2.0.0']]]);
   });
 
+  it('states a body a screen double retains with lines withheld Unknown, redacted-body, and reads no heading from it', async () => {
+    const retaining: DossierScreen = { ...V2, screenTargetBody: () => ({ kind: 'redacted', retained: '## 1.0.0\n', retainedLines: ['## 1.0.0'], lineByteOffsets: [0], originalBytes: 9, contentSha256: '0'.repeat(64), withheld: [2], detectorIds: ['x'] }) };
+    const f = fixture({ 'CHANGELOG.md': '## 1.0.0\n' }, ['CHANGELOG.md']);
+    const m = derived(await deriveChangelogTimeline({ entries: f.entries, screen: retaining, consented: CONSENTED, read: f.read }));
+    expect(m.recognizer.files).toEqual([unknownFile('CHANGELOG.md', 'markdown', 'redacted-body')]);
+    expect(m.timelines).toEqual([]);
+  });
+
+  it('leaves out a heading a secret detector matches although the whole body passed, as a screen double makes it', async () => {
+    // The real screen excludes such a body whole first; a double that admits the body isolates the check on each quote.
+    const quoteMatching: DossierScreen = { ...V2, screenTargetBody: () => ({ kind: 'admitted' }), screenBody: (value: string) => (value.includes('7.7.7') ? 'secret-detector-match' : V2.screenBody(value)) };
+    const f = fixture({ 'CHANGELOG.md': '## 7.7.7\n\n## 1.0.0\n' }, ['CHANGELOG.md']);
+    const m = derived(await deriveChangelogTimeline({ entries: f.entries, screen: quoteMatching, consented: CONSENTED, read: f.read }));
+    expect(m.recognizer.files).toEqual([observedFile('CHANGELOG.md', 'markdown', 1, 1)]);
+    expect(m.timelines.map((t) => [t.path, t.valuesLeftOut, t.listed.map((e) => e.version)])).toEqual([['CHANGELOG.md', 1, ['1.0.0']]]);
+    expect(JSON.stringify(m)).not.toContain('7.7.7');
+  });
+
   it('withholds a file whose class the statement does not list, or that no statement lists, unread', async () => {
     for (const consented of [['code-content'], null]) {
       const m = derived(await derive(fixture({ 'CHANGELOG.md': '## 1.0.0\n' }, []), consented));

@@ -63,6 +63,10 @@ describe('recognizeChangelog: Markdown (Keep a Changelog and conventional-change
       .toEqual(['1.0.0', '4.0.0']);
   });
 
+  it('takes no setext heading whose text line is indented four spaces or more', () => {
+    expect(recognizeChangelog('    9.9.9\n---\n\n1.0.0\n=====\n', 'markdown').map((e) => [e.version, e.line])).toEqual([['1.0.0', 4]]);
+  });
+
   it('reads a backtick line whose info string holds a backtick as no fence', () => {
     expect(rows(body(['``` a`b', '## 1.0.0']), 'markdown').map((r) => r[0])).toEqual(['1.0.0']);
   });
@@ -96,6 +100,10 @@ describe('recognizeChangelog: reStructuredText (towncrier and section-title head
     '0.8.1 [security]', //                        24: a bracketed tag
     '+++++++++++++++++++', //                     25
   ]);
+
+  it('takes no indented title over an underline that opens its line', () => {
+    expect(recognizeChangelog('  9.9.9\n=======\n\n1.0.0\n=====\n', 'rst').map((e) => [e.version, e.line])).toEqual([['1.0.0', 4]]);
+  });
 
   it('takes each section title naming a version, never a list line or a short underline', () => {
     expect(rows(RST, 'rst')).toEqual([
