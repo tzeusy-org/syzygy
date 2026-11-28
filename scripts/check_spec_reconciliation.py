@@ -3688,7 +3688,7 @@ CHLOG_REPLACES = (POLARIS_ID + "034",)
 CHLOG_COUNT_SCOPE = "With the changelog timeline"
 CHLOG_COUNT_PREFIX = "With the changelog timeline version effective, Polaris has "
 CHLOG_SUBJECTS = {
-    CHLOG_SPEC: "a562923a21323c47f9c0d10b31d439fff86970ec3c0888a27eca9eaa71396107",
+    CHLOG_SPEC: "cf4ec1c04b9fd5a9d5b2e44fa068316023a15a79382c2d3f679e7584603cbdd2",
 }
 CHLOG_BOUND_PARTS = len(CHLOG_SUBJECTS)
 
