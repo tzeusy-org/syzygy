@@ -23,4 +23,5 @@ REQ-034 goes from 350 to 351 scenarios.
 [Inferred] Left out:
 - any brief, draft schema or code: each statement is what A-349's code does;
 - screening strings at members that are not identities (prose, quotations' text, captions): the rules that show them already screen them where they show them;
-- the hero's identity, which keeps the screen refusal of version 2.17.
+- the hero's identity, which check refuses at stage `screen` before any finding; the paragraph now states that refusal, which no earlier version stated (R-IDSCR-SPEC-1 finding 1);
+- a review verdict's `blockIds` and `spanIds`, which review-check records and this rule does not screen (syzygy-3efd.96).

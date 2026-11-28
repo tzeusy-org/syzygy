@@ -2,12 +2,13 @@
 
 [Inferred] Version 2.57 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.95. It states the identity screen Syzygy ships since syzygy-3efd.95 (row A-349), with one added scenario:
 
-- every string at an identity member of a submitted draft (a member a draft schema types as a handle or a list of handles, and `scope` and `sessionId`), whatever its form, is screened by the secret detectors;
+- every string at an identity member of a submitted draft or inventory (a member whose name a draft schema types as a handle or a list of handles, wherever it occurs, and `scope` and `sessionId`), whatever its form, is screened by the secret detectors;
 - a match, or a case screening cannot decide, is a `schema` finding at that path with a fixed detail that names no value, after every other finding, so the draft fails check and no such identity is rendered;
 - no check record, run advice file or check report carries a withheld value: each occurrence reads `withheld-identity`;
-- a finding's location reads `withheld-member` for a withheld member name, or `$`, and a matched `blockId` or `citationId` is left out.
+- a finding's location reads `withheld-member` for a withheld member name, or `$`, and a `blockId` or `citationId` that a detector matches, or that screening cannot decide, is left out;
+- the hero's identity keeps check's refusal at stage `screen`, now stated, and a review verdict's `blockIds` and `spanIds` stay unscreened (syzygy-3efd.96).
 
-It extends the last sentence of version 2.56's finding-detail paragraph to point to the new paragraph. No draft schema or brief version moves, and a draft with no withheld identity writes the bytes it wrote before. REQ-034 gains one scenario.
+It extends the last sentence of version 2.56's finding-detail paragraph to point to the new paragraph. No draft schema or brief version moves, and a draft with no withheld identity and no withheld run in a finding's location writes the bytes it wrote before. REQ-034 gains one scenario.
 
 | File | What it holds |
 |---|---|
