@@ -366,3 +366,6 @@ Three review rounds; the raw texts are kept beside the owner packet. Corrected i
 - Mutation run round 2 (record `docs/evidence/syzygy-3efd-34/walk-coverage-code-mutation-2026-11-29.json`):
   26 of 28 killed. One survivor is argued equivalent (a base edge carries no citation). One is
   a stated gap: no fixture makes the coverage computation throw, so its catch is unexercised.
+- After the spec review (R-WALKCOV-SPEC-1): a step box outlines its item only from its
+  `walk-source` link, never from a zoom link it also holds; a test seam now makes the coverage
+  computation throw and pins that check is unchanged, closing the gap above.
