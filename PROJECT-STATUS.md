@@ -335,6 +335,12 @@ It replaces REQ-polaris-generation-034 from version 2.43, the migration bounds (
 render reads TODO, FIXME, HACK, deprecation markers and issue references lexically and publishes them per unit on `reference/rough-edges.html`.
 
 With the rough-edge markers version effective, Polaris has 39 requirements and 652 scenarios.
+
+[Changelog timeline amendment 2.47](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
+It replaces REQ-polaris-generation-034 from version 2.44, the rough-edge markers (305 to 313 scenarios): each operator-agent
+render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+
+With the changelog timeline version effective, Polaris has 39 requirements and 660 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
