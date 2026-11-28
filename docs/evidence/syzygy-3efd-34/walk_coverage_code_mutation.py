@@ -33,6 +33,8 @@ MUTANTS = [
     ('css-pairing-shifted', CSS, '.walk-node[id$="-2"],', '.walk-node[id$="-3"],'),
     ('css-edge-hover-dropped', CSS, "  + `.walk-edge:hover,.walk-edge:focus-within{outline:${tokens.line.emphasis} solid var(--accent)}`\n", "\n"),
     ('css-edge-pointer-none', CSS, ".walk-edge{position:absolute;box-sizing:border-box;pointer-events:auto;", ".walk-edge{position:absolute;box-sizing:border-box;pointer-events:none;"),
+    ('css-box-focus-widened', CSS, ',.walk-node[id$="-1"]>.walk-source:focus)', ',.walk-node[id$="-1"]:focus-within)'),
+    ('css-box-focus-dropped', CSS, ',.walk-node[id$="-1"]>.walk-source:focus)', ')'),
     ('site-edges-dropped', SITE, "<div class=\"walk-layer\">${boxes}${edgeBoxes}</div>", "<div class=\"walk-layer\">${boxes}</div>"),
     ('site-edges-first', SITE, "<div class=\"walk-layer\">${boxes}${edgeBoxes}</div>", "<div class=\"walk-layer\">${edgeBoxes}${boxes}</div>"),
     ('site-held-edge-boxed', SITE, " || held(e.id) !== undefined || first === undefined", " || first === undefined"),
@@ -99,8 +101,7 @@ def main():
     record = {
         'format': 'mutation-run/1', 'bead': 'syzygy-3efd.34', 'date': '2026-11-29', 'ranAt': commit, 'subject': subject,
         'command': 'SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run ' + ' '.join(TESTS) + ' --reporter=json',
-        'round': 2, 'method': 'round 2 runs after two tests were added for round 1 survivors (site-held-edge-boxed, chk-findings-unpassed); each mutant replaces old with new exactly once in file, runs the five test files (the browser tier among them) and restores the file; killed means the run exited non-zero',
-        'notes': {'chk-failure-propagates': 'not argued equivalent: walk coverage is pure over the parsed draft and the base maps, and no fixture was found that makes it throw, so the catch is unexercised; it guards a failure the requirement says never fails check'},
+        'round': 3, 'method': 'round 3 runs at the R-WALKCOV-SPEC-1 repairs: the box-to-item focus narrowed to the walk-source link (two mutants added for it) and a seam that makes walk coverage throw; each mutant replaces old with new exactly once in file, runs the five test files (the browser tier among them) and restores the file; killed means the run exited non-zero',
         'mutants': out, 'killed': sum(m['killed'] for m in out),
         'killedByAssertion': sum(1 for m in out if m['killed'] and any(f['message'].startswith('AssertionError') for f in m['failedTests'])),
         'total': len(out),
