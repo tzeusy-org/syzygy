@@ -204,6 +204,18 @@ describe('hero regions: check (version 2.59)', () => {
     expect(await findingsOf(A, heroDraft(undefined, V18))).toEqual(PASSED);
   });
 
+  // 2.59's graph-kind paragraph (row A-356): the finding reads the diagram's `kind` alone, so a v18 hero of a graph kind carrying `view`
+  // passes, and a v18 hero of the kind `sequence` still draws it.
+  it('A hero of a graph kind in a later schema passes', async () => {
+    const view = heroDraft(undefined, V18);
+    expect(view.diagrams[0].view).toBeDefined();
+    expect(view.diagrams[0].nodes).toBeUndefined();
+    expect(ours((await findingsOf(A, view)).findings)).toEqual([]);
+    const sequence = heroDraft(undefined, V18, { diagrams: [{ ...HERO(), kind: 'sequence' }] });
+    expect(ours((await findingsOf(A, sequence)).findings)).toContainEqual(
+      { kind: 'hero', at: '$.hero.figure', detail: 'system: the hero is a figure of a graph kind' });
+  });
+
   it('A region naming a missing Pole is refused', async () => {
     const missing = await findingsOf(A, heroDraft([{ element: 'log', pole: 'Compute' }]));
     expect(missing).toEqual({ outcome: 'findings', findings: [
