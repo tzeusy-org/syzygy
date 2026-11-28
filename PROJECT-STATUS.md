@@ -417,6 +417,14 @@ excerpts text agrees with itself and the code on the skip rule, the order of sch
 where it is a handle and is screened before it is reported (the code of A-347).
 
 With the excerpts errata version effective, Polaris has 39 requirements and 674 scenarios.
+
+[Identity screening amendment 2.57](openspec/changes/dossier-identity-screening) is agent-adopted in A-350.
+It replaces REQ-polaris-generation-034 from version 2.56, the code excerpts errata (350 to 351 scenarios): check screens
+every string at an identity member of a submitted draft with the secret detectors, a match fails check with a finding that
+names no value, and no check record, advice file or report carries it; a finding's location, blockId and citationId are
+screened too (the code of A-349).
+
+With the identity screening version effective, Polaris has 39 requirements and 675 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

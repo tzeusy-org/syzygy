@@ -5,7 +5,7 @@
 ## Why
 
 - [Observed] The R93 code review of syzygy-3efd.93 found that a passing draft whose handle identities are token-shaped renders them: in page section and block ids, `data-claim-id`, the contents and name-index links, and `machine.json`. No secret screen ran over identities at check. AGENTS.md forbids letting a secret be rendered.
-- [Observed] Bead syzygy-3efd.95 repairs it in code (row A-349): every identity of a submitted draft is screened, and a match fails check. Its review, R95 (`docs/reviews/syzygy-3efd-95/R95-CODE-REVIEW-RAW.md`), asked for identities of every form to be screened, not only handle-shaped ones (finding 1), for `sessionId` to be screened (finding 2) and for a spec version stating the rule (finding 3); its notes 4 and 5 asked which rules screen a finding's `blockId` and `citationId`, and where the scrub of outputs may rewrite.
+- [Observed] Bead syzygy-3efd.95 repairs it in code (row A-349): every identity of a submitted draft is screened, and a match fails check. Its review, R95 (`R95-CODE-REVIEW-RAW.md` under `docs/reviews/syzygy-3efd-95/` on `agent/syzygy-3efd.95` until that branch lands), asked for identities of every form to be screened, not only handle-shaped ones (finding 1), for `sessionId` to be screened (finding 2) and for a spec version stating the rule (finding 3); its notes 4 and 5 asked which rules screen a finding's `blockId` and `citationId`, and where the scrub of outputs may rewrite.
 - [Observed] Version 2.56's finding-detail paragraph says `at`, `blockId`, `citationId` and the record's `sessionId` are not screened by it, and names syzygy-3efd.95 as the place they are. This version is that place.
 
 ## What changes

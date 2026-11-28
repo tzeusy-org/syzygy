@@ -7693,13 +7693,6 @@ def vbase_screening_projects(root, pop, findings):
                                                                 if errors_a or errors_b or by_id != by_name:
                                                                     findings.append("POLARIS view levels errata: selected census projections disagree")
                                                                 selected_population = by_id
-                                                                idscr_amendment, _records, _subjects = idscr_binding(root)
-                                                                if idscr_amendment is not None:
-                                                                    by_id, errors_a = compose_figure_by_id(selected_population, idscr_amendment, IDSCR_REPLACES)
-                                                                    by_name, errors_b = compose_figure_by_name(selected_population, idscr_amendment, IDSCR_REPLACES)
-                                                                    if errors_a or errors_b or by_id != by_name:
-                                                                        findings.append("POLARIS identity screening: selected census projections disagree")
-                                                                    selected_population = by_id
                                                                 cxerr_amendment, _records, _subjects = cxerr_binding(root)
                                                                 if cxerr_amendment is not None:
                                                                     by_id, errors_a = compose_figure_by_id(selected_population, cxerr_amendment, CXERR_REPLACES)
@@ -7707,6 +7700,13 @@ def vbase_screening_projects(root, pop, findings):
                                                                     if errors_a or errors_b or by_id != by_name:
                                                                         findings.append("POLARIS code excerpts errata: selected census projections disagree")
                                                                     selected_population = by_id
+                                                                    idscr_amendment, _records, _subjects = idscr_binding(root)
+                                                                    if idscr_amendment is not None:
+                                                                        by_id, errors_a = compose_figure_by_id(selected_population, idscr_amendment, IDSCR_REPLACES)
+                                                                        by_name, errors_b = compose_figure_by_name(selected_population, idscr_amendment, IDSCR_REPLACES)
+                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                            findings.append("POLARIS identity screening: selected census projections disagree")
+                                                                        selected_population = by_id
     if leanrun_amendment is not None:
         by_id, errors_a = compose_figure_by_id(selected_population, leanrun_amendment, LEANRUN_REPLACES)
         by_name, errors_b = compose_figure_by_name(selected_population, leanrun_amendment, LEANRUN_REPLACES)
