@@ -27,7 +27,7 @@ import { CONTAINMENT_KIND, UNDERSTANDING_ITEMS, WORTH_KNOWING_FIELD, WORTH_KNOWI
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
-import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry } from './git-object-reader.js';
+import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { deriveRoughEdges, roughEdgesUnknown, type RoughEdges } from './rough-edges.js';
@@ -264,10 +264,17 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const model = hasModelForm(doc['schemaVersion']) ? localModelOf(doc, drawnEnd) : undefined;
   // Version 2.38 (syzygy-5dhm.45): the declared test names, derived here the same way, for the test-names reference page.
   const testNames = await renderTestNames(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
-  // Version 2.43 (syzygy-5dhm.46): the rough-edge markers, derived here the same way, for the rough-edges reference page.
-  const roughEdges = await renderRoughEdges(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
-  // Version 2.48 (syzygy-5dhm.119): the documents' paths and identifiers, resolved here the same way, for the docs-and-code page.
-  const docsAndCode = await renderDocsAndCode(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // Version 2.43 (syzygy-5dhm.46): the rough-edge markers, derived here the same way, for the rough-edges reference page; version 2.48
+  // (syzygy-5dhm.119): the documents' paths and identifiers, resolved here the same way, for the docs-and-code page. Both read their
+  // bodies one at a time through one session of the same bounded reader (syzygy-5dhm.138), so the store is opened once, not per file.
+  const bodies = openBodyReads(subject.clone.path, pinned, deps);
+  let roughEdges: RoughEdges, docsAndCode: DocsAndCode;
+  try {
+    roughEdges = await renderRoughEdges(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, bodies.read);
+    docsAndCode = await renderDocsAndCode(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, bodies.read);
+  } finally {
+    await bodies.close();
+  }
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
   const walks = walksAt(walked, bases.resolved);
   // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
@@ -553,10 +560,20 @@ export async function renderTestNames(clonePath: string, pinned: string, deps: P
   return deriveTestNames({ entries, screen, consented, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });
 }
 
-/** The render's own rough-edges member (version 2.43): as `renderTestNames`, each source file read alone through its own pinned reader
- * whose object bound is `MANIFEST_BLOB_LIMIT`; `unknown` where the tree cannot be listed. */
+/** One reader bound at `MANIFEST_BLOB_LIMIT` on the clone, read one blob per call (syzygy-5dhm.138). Where the reader offers a blob
+ * session, every call goes through one session, which opens the object store once and still re-hashes each blob's way down from the
+ * pinned commit under a fresh per-call budget; otherwise each call is `readBlobs([path])`. What either returns or refuses is the same. */
+export function openBodyReads(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>): { readonly read: (path: string) => Promise<VerifiedBlob>; readonly close: () => Promise<void> } {
+  const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  const session = reader.openBlobSession?.();
+  if (session === undefined) return { read: async (blobPath) => (await reader.readBlobs([blobPath]))[0]!, close: async () => undefined };
+  return { read: (blobPath) => session.readBlob(blobPath), close: () => session.close() };
+}
+
+/** The render's own rough-edges member (version 2.43): as `renderTestNames`, each source file read alone, through `read` where the
+ * caller shares one (`openBodyReads`), else through reads of its own of the same kind; `unknown` where the tree cannot be listed. */
 export async function renderRoughEdges(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<RoughEdges> {
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<RoughEdges> {
   let entries: readonly TreeEntry[];
   try {
     entries = await reader.listTree();
@@ -564,14 +581,16 @@ export async function renderRoughEdges(clonePath: string, pinned: string, deps: 
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return roughEdgesUnknown(cause.reason);
   }
-  const markerReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-  return deriveRoughEdges({ entries, screen, consented, read: async (sourcePath) => (await markerReader.readBlobs([sourcePath]))[0]! });
+  if (read !== undefined) return deriveRoughEdges({ entries, screen, consented, read });
+  const own = openBodyReads(clonePath, pinned, deps);
+  try { return await deriveRoughEdges({ entries, screen, consented, read: own.read }); } finally { await own.close(); }
 }
 
-/** The render's own docs-and-code member (version 2.48): as `renderRoughEdges`, each document and code file read alone through its own
- * pinned reader whose object bound is `MANIFEST_BLOB_LIMIT`; `unknown` where the tree cannot be listed. */
+/** The render's own docs-and-code member (version 2.48): as `renderRoughEdges`, each document and code file read alone, through `read`
+ * where the caller shares one (`openBodyReads`), else through reads of its own of the same kind; `unknown` where the tree cannot be
+ * listed. */
 export async function renderDocsAndCode(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<DocsAndCode> {
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<DocsAndCode> {
   let entries: readonly TreeEntry[];
   try {
     entries = await reader.listTree();
@@ -579,8 +598,9 @@ export async function renderDocsAndCode(clonePath: string, pinned: string, deps:
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return docsAndCodeUnknown(cause.reason);
   }
-  const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-  return deriveDocsAndCode({ entries, screen, consented, read: async (blobPath) => (await bodyReader.readBlobs([blobPath]))[0]! });
+  if (read !== undefined) return deriveDocsAndCode({ entries, screen, consented, read });
+  const own = openBodyReads(clonePath, pinned, deps);
+  try { return await deriveDocsAndCode({ entries, screen, consented, read: own.read }); } finally { await own.close(); }
 }
 
 /** Write the site into a new numbered directory under `site/`, through a staging directory renamed into place only when every file is
