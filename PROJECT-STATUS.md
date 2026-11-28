@@ -432,6 +432,12 @@ and its figure's boxes outline each other under the pointer and the focus with n
 labels link to their cited lines, and check reports walk coverage as advice that gates nothing.
 
 With the walk coverage version effective, Polaris has 39 requirements and 677 scenarios.
+
+[Changelog timeline amendment 2.61](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
+It replaces REQ-polaris-generation-034 from version 2.58, the walk coverage (353 to 361 scenarios): each operator-agent
+render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+
+With the changelog timeline version effective, Polaris has 39 requirements and 685 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
