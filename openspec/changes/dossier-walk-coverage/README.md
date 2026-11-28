@@ -4,7 +4,7 @@
 
 - a walk's step and its element mark each other: a step's list item under the pointer or holding the focus outlines its box, and the box outlines its item, by `:has()` rules alone; the `:target` outline of version 2.40 stays the fallback;
 - a walked figure's layer holds a box over each cited edge label, whose link lands on the cited lines, as a node box's does;
-- check's report carries `walkCoverage`: per walk, its steps and the elements its figure draws, `null` where a base map is not established; advice that gates nothing.
+- check's report carries `walkCoverage`: per walk, its steps and the elements a step may name in its figure (version 2.40), `null` where a base map is not established; advice that gates nothing.
 
 No draft schema or brief version moves, and no page holding no walk. REQ-034 gains two scenarios.
 
