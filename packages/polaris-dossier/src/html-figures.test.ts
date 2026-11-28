@@ -237,6 +237,11 @@ describe('HTML figure kinds: a record, a stack and a timeline (version 2.62)', (
     expect(formOf(figureOf(page, 'header'))).toBe('<div class="figure-html"><ol class="figure-record"><li class="inferred">magic (4 bytes)</li><li class="unknown">Withheld item ?</li></ol></div>');
     expect(formOf(figureOf(page, 'history'))).toBe('<div class="figure-html"><ol class="figure-timeline"><li class="inferred"><span class="timeline-when">v1.0</span> First release</li><li class="unknown">Withheld item ?</li></ol></div>');
     for (const gone of ['secret field', 'v9.9', 'Hidden release']) expect(page).not.toContain(gone);
+    // A figure all of whose elements are withheld has its title withheld too, as a graph figure's is.
+    const hidden = kinded('hidden', 'stack', { layers: [part('l-a', 'secret top', { citations: [env('c-env-3')] }), part('l-b', 'secret bottom', { citations: [env('c-env-4')] })] });
+    const held = (await rendered(B, draftOf([hidden]))).files.get('index.html')!;
+    expect(figureOf(held, 'hidden')).toContain('<figcaption id="diagram-title-0">Withheld item</figcaption>');
+    expect(held).not.toContain('Figure hidden');
     expect(figureOf(page, 'history')).toContain('<li data-unknown-reason="excluded-content" data-withheld-sources="1" data-claim-id="e-2" data-epistemic="unknown">Withheld item <span class="withheld-note">');
   });
 });
@@ -272,6 +277,10 @@ describe('HTML figure kinds: check (version 2.62)', () => {
     const unnamed = { ...three(), id: 'Not An Id' };
     const findings = (await findingsOf(A, draftOf([unnamed]))).findings;
     expect(findings.at(-1)).toEqual({ kind: 'figure-matrix', at: '$.diagrams[0].rows[1].cells', detail: '$.diagrams[0]: a row holds one cell for each column; this row holds 2 cells and the matrix 3 columns' });
+    // A row holding more cells than there are columns is reported too.
+    const more = kinded('stores', 'matrix', { columns: [part('k-a', 'A'), part('k-b', 'B')], rows: [row('r-1', 'First', [part('x-1a', 'one'), part('x-1b', 'two'), part('x-1c', 'three')])] });
+    expect((await findingsOf(A, draftOf([more]))).findings).toEqual([
+      { kind: 'figure-matrix', at: '$.diagrams[0].rows[0].cells', detail: 'stores: a row holds one cell for each column; this row holds 3 cells and the matrix 2 columns' }]);
   });
 
   it('draws a schema finding and no figure-matrix for a list out of its bounds', async () => {
@@ -310,6 +319,8 @@ describe('HTML figure kinds: check (version 2.62)', () => {
       { kind: 'field-version', at: '$.diagrams[0].kind', detail: 'history: the kind `timeline` needs draft schema polaris-dossier-local-draft-v20' },
       { kind: 'field-version', at: '$.diagrams[0].events', detail: 'history: `events` needs draft schema polaris-dossier-local-draft-v20' }]);
     expect(findings.filter((f) => f.kind === 'schema' && (f.at === '$.diagrams[0].kind' || f.at === '$.diagrams[0].events'))).toEqual([]);
+    // A draft of an unknown version takes no field-version finding at the kind or its member: its schema finding names the version.
+    expect((await findingsOf(A, draftOf([HISTORY()], 'polaris-dossier-local-draft-v21'))).findings.filter((f) => f.kind === 'field-version' && /^\$\.diagrams\[0\]\.(?:kind|events)$/u.test(f.at))).toEqual([]);
     const both = kinded('stores', 'matrix', { columns: [], rows: [] });
     expect((await findingsOf(A, draftOf([both], V19))).findings.filter((f) => f.kind === 'field-version').map((f) => f.at)).toEqual(['$.diagrams[0].kind', '$.diagrams[0].columns', '$.diagrams[0].rows']);
   });

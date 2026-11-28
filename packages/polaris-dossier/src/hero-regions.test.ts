@@ -23,7 +23,7 @@ const RENDERER_MODULE = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-p
 const NOW = Date.UTC(2026, 10, 23, 12, 0, 0);
 const LATER = NOW + 60_000;
 const RUN_ID = `run-${'e'.repeat(32)}`;
-const V11 = 'polaris-dossier-local-draft-v11', V10 = 'polaris-dossier-local-draft-v10', V18 = 'polaris-dossier-local-draft-v18', V19 = 'polaris-dossier-local-draft-v19';
+const V11 = 'polaris-dossier-local-draft-v11', V10 = 'polaris-dossier-local-draft-v10', V18 = 'polaris-dossier-local-draft-v18', V19 = 'polaris-dossier-local-draft-v19', V20 = 'polaris-dossier-local-draft-v20';
 
 const LIVE_POLICY = JSON.parse(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json'), 'utf8'));
 const POLICY = new TextEncoder().encode(JSON.stringify({
@@ -200,6 +200,8 @@ describe('hero regions: check (version 2.59)', () => {
   it('passes a v19 draft whose regions name drawn nodes and Poles of the draft, and one whose hero carries none', async () => {
     expect(await findingsOf(A, heroDraft(REGIONS))).toEqual(PASSED);
     expect(await findingsOf(A, heroDraft())).toEqual(PASSED);
+    // A v20 draft carries regions as a v19 draft does (version 2.62).
+    expect(await findingsOf(A, heroDraft(REGIONS, V20))).toEqual(PASSED);
     // A v18 hero that is a graph view passes too: before this change the kind test read the members, and a view's are not `nodes`.
     expect(await findingsOf(A, heroDraft(undefined, V18))).toEqual(PASSED);
   });
