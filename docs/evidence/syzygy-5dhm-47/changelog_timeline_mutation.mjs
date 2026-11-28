@@ -75,8 +75,8 @@ const MUTANTS = [
   ['page-none-sentence-refused-ignored', 'page', PAGE, 'const none = r.valuesLeftOut === 0 ?', 'const none = true ?'],
   ['page-no-heading-reason-moved', 'page', PAGE, "'no-version-heading': 'mapping-coverage-absent',", "'no-version-heading': 'excluded-content',"],
   ['site-page-without-record', 'page', SITE, 'const releaseTimeline = local?.derivedStructure !== undefined && local.changelogTimeline !== undefined ?', 'const releaseTimeline = local?.changelogTimeline !== undefined ?'],
-  ['site-order-swapped', 'page', SITE, '...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE])',
-    '...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE])'],
+  ['site-order-swapped', 'page', SITE, '...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE])',
+    '...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE])'],
   ['site-machine-member-dropped', 'page', SITE, '      ...(releaseTimeline === undefined ? {} : { changelogTimeline: changelogTimelineMachine(releaseTimeline.member) }),\n', ''],
   // The 390-pixel fit, run against the browser test alone so the unit tests' literal markup does not kill it first.
   ['page-wrap-dropped-browser', 'browser', PAGE, `const WRAP = ' style="overflow-wrap:anywhere"';`, "const WRAP = '';", 'browser'],
