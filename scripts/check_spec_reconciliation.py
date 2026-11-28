@@ -3898,7 +3898,7 @@ HPOLE_REPLACES = (POLARIS_ID + "034",)
 HPOLE_COUNT_SCOPE = "With the hero Poles"
 HPOLE_COUNT_PREFIX = "With the hero Poles version effective, Polaris has "
 HPOLE_SUBJECTS = {
-    HPOLE_SPEC: "9fb5e4585ef4b0d483ccdd2051e90dc8ee77d67789195c6bac98dfbdbf9d9582",
+    HPOLE_SPEC: "a0ca75e07c533dcf7d858772995e0673dec22569ec1f56951fba5e415abb336d",
 }
 HPOLE_BOUND_PARTS = len(HPOLE_SUBJECTS)
 

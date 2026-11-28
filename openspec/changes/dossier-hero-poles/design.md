@@ -10,8 +10,8 @@
 - [Observed] REQ-034 versions above main run to 2.58 (A-351, on `agent/syzygy-3efd.34-spec`). On 2026-11-29 a sweep of every origin ref for a spec preamble "Candidate version 2.59" or later found 2.60 on `agent/syzygy-5dhm.116` and 2.61 on `agent/syzygy-5dhm.47`, and none for 2.59. The highest adoption row on any ref was A-352.
   - So this change takes 2.59, row A-353 and tag `polaris-dossier-hero-poles-v2.59`.
 - [Observed] The predecessor hashes to `593f3d09fc27399666b4a9bf314b2fb57d2afb6523b0326b32f565e658b6e7a2` (2.58 as repaired under its review 1, merged at `fa007f25d`; before that, `2164887046e4b9dfb5124315869c20f3e500bd54615ec8c7cccd98c9a6cde5d4`). If 2.58 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's `HPOLE_SUBJECTS` digest, `hpole_binding` and `hpole_delta`, and the counter's chain.
-- [Observed] REQ-034 goes from 353 scenarios to 361, and Polaris from 677 to 685 (four scenarios at first, four more from the R-HEROPOLES-SPEC-1 repair).
-- [Inferred] Placement: the five paragraphs follow the last paragraph of 2.54's code excerpts, the paragraphs of the latest draft schema, so each schema's paragraphs stay in schema order.
+- [Observed] REQ-034 goes from 353 scenarios to 362, and Polaris from 677 to 686 (four scenarios at first, four more from the R-HEROPOLES-SPEC-1 repair, and one for the graph-kind reading, D8).
+- [Inferred] Placement: the six paragraphs follow the last paragraph of 2.54's code excerpts, the paragraphs of the latest draft schema, so each schema's paragraphs stay in schema order.
 
 ## D2. Schema v19 and `hero.regions`
 
@@ -48,10 +48,15 @@
 
 - [Inferred] The first is the browser and render test's draft: two Poles, three nodes, two regions; hues 1 and 2, an empty third box, the list links, the keyboard order and the landing on the Pole page, no script.
 - [Inferred] The second covers the edges of the href and hue rules: a why-only Pole (`index.html#section-<why>`, as the Pole map writes it) and a seventh Pole (no hue). The third is a box with both a Pole link and a zoom link, and a long name. The fourth is a hero shown only as its list.
-- [Inferred] The fifth is the missing-Pole refusal the bead names, with the shared-label case, all literal. The sixth covers the element checks, the finding order and the form finding. The seventh is brief v27. The eighth covers the earlier schemas.
+- [Inferred] The fifth is the missing-Pole refusal the bead names, with the shared-label case, all literal. The sixth covers the element checks, the finding order and the form finding. The seventh is brief v27. The eighth covers the earlier schemas. The ninth is the graph-kind reading (D8).
 
 ## D7. Composition, bytes and code
 
 - [Inferred] 2.58: no sentence changed.
 - [Inferred] Bytes: against main the code moves the landing page of a v19 draft whose hero carries `regions` (the wrapper, layer, boxes, list links and style rules) and check's findings for such a draft. No other page, no record, `machine.json`, `dossier.json` or provider-mode byte moves; the provider golden is unchanged. The draft schema gains v19 and the brief v27.
 - [Observed] Six tests on main use `polaris-dossier-local-draft-v19` as an unknown version and move to v20 when v19 becomes known: `packages/polaris-dossier/src/check.test.ts` (two, near lines 2315 and 2542), `code-marks.test.ts` (near 341), `system-model.test.ts` (near 858), `view-level.test.ts` (near 396) and `walk.test.ts` (near 542).
+
+## D8. The hero's graph kind, read from `kind`
+
+- [Observed] Version 2.20's finding `<identity>: the hero is a figure of a graph kind` was implemented by reading the diagram's members: a graph kind was a kind whose members are `nodes`. From schema v12 a graph diagram carries `view` instead, so check reported the finding for every v12 or later hero of a graph kind, and no resubmission could clear it. The code branch found it while writing the regions tests.
+- [Inferred] The text of 2.20 names the kind, not the members, so the reading is a correction. It still moves what check reports for v12 to v18 drafts, which the earlier-schemas paragraph otherwise freezes at 2.58, so 2.59 states it in its own paragraph and names it as the second exception there. The code change has its own adoption row on the code branch, apart from A-353.

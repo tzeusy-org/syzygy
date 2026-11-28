@@ -5,9 +5,9 @@ their colour (syzygy-3efd.61).
 Built from the walk coverage 2.58 bytes by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: hero_poles_build_spec.py <worktree> <out>.
 
-1. Five paragraphs after the last paragraph of version 2.54's code excerpts (design.md D1 to D5): schema v19 and its `regions`; the
-   findings; the render; brief v27; and the earlier schemas.
-2. Four scenarios, last in the requirement (design.md D6).
+1. Six paragraphs after the last paragraph of version 2.54's code excerpts (design.md D1 to D5): schema v19 and its `regions`; the
+   findings; the render; brief v27; the earlier schemas; and the graph-kind reading (design.md D8).
+2. Nine scenarios, last in the requirement (design.md D6).
 """
 import pathlib
 import sys
@@ -158,12 +158,21 @@ EARLIER = (
     'shape keeps the `hero` finding of version 2.20 and draws no `field-version` finding. A draft in schema v18 or earlier '
     f'SHALL be checked and rendered exactly as version {PRED_VERSION} checks and renders it, the same findings and the '
     'same bytes of every page, of `machine.json` and of every record check writes, except for that `field-version` '
-    'finding; wherever this requirement says that a draft of an earlier schema is checked or rendered exactly as an '
+    'finding and the graph-kind reading of the next paragraph; wherever this requirement says that a draft of an earlier schema is checked or rendered exactly as an '
     'earlier version checks or renders it, that exception holds too. A v19 draft whose hero carries no `regions` SHALL '
     'be checked and rendered exactly as the same draft in schema v18, apart from any byte that names the draft\'s schema '
     'or digest. No migration yields a v19 draft.')
 
-lines[at[0] + 1:at[0] + 1] = ['', SCHEMA, '', FINDINGS, '', RENDER, '', BRIEF, '', EARLIER]
+HEROKIND = (
+    'Since version 2.59, in a draft of any schema from v10, the `hero` finding of version 2.20 at `$.hero.figure` with '
+    'the detail `` <identity>: the hero is a figure of a graph kind `` SHALL be reported exactly where the diagram\'s '
+    '`kind` is none of the six graph kinds, whatever members the diagram carries. Before schema v12 the graph kinds are '
+    'exactly the kinds whose members are `nodes`; from v12 a graph diagram carries `view` instead, and until this version '
+    'check read the members and so reported that finding for every v12 or later hero of a graph kind, a draft no '
+    'resubmission could clear. This corrects the check and adds no form; a v12 to v18 draft whose hero is a graph view '
+    'passes where version 2.58 refused it, and no other finding or byte of such a draft moves.')
+
+lines[at[0] + 1:at[0] + 1] = ['', SCHEMA, '', FINDINGS, '', RENDER, '', BRIEF, '', EARLIER, '', HEROKIND]
 text = '\n'.join(lines)
 
 assert text.endswith('\n'), 'the predecessor ends with a newline'
@@ -236,7 +245,13 @@ text = text + ('\n#### Scenario: The hero\'s regions link to the Poles that expl
     '- **AND** a v18 `hero` that carries `regions` beside `omitted` or a further member keeps the `hero` finding of '
     'version 2.20 at `$.hero` and draws no `field-version` finding, and a v19 draft whose hero carries no `regions` '
     'renders every page as the same draft in schema v18 renders it, apart from any byte that names the draft\'s schema '
-    'or digest\n')
+    'or digest\n'
+    '\n#### Scenario: A hero of a graph kind in a later schema passes\n\n'
+    '- **WHEN** a v18 draft\'s hero is a produced `boundary` diagram homed on the overview that carries `view` and no '
+    '`nodes`\n'
+    '- **THEN** check reports no `hero` finding at `$.hero.figure`\n'
+    '- **AND** a v18 hero whose diagram is of the kind `sequence` still draws the finding `` <identity>: the hero is a '
+    'figure of a graph kind `` at `$.hero.figure`\n')
 
 assert '2.NN' not in text
 out.parent.mkdir(parents=True, exist_ok=True)
