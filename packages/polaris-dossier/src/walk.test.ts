@@ -271,6 +271,11 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
     if (!result.ok || !('quotations' in result.report)) throw new Error('refused');
     expect(result.report.outcome).toBe('passed');
     expect(result.report.walkCoverage).toEqual({ figures: [{ at: '$.sections[0].walk', figure: 'f', steps: 3, elements: 4 }] });
+    // A walk with a finding at or below its path is not counted: here a step names an element its figure does not draw.
+    const off = await checked(A, walking(walkDraft(WRITE(), WRITE_RELS(), [writeView()]), { figure: 'f', steps: [...STEPS().slice(0, 2), { element: 'nowhere', block: 'p3' }] }));
+    if (!off.result.ok || !('quotations' in off.result.report)) throw new Error('refused');
+    expect(off.result.report.findings.some((finding) => finding.at.startsWith('$.sections[0].walk.'))).toBe(true);
+    expect(off.result.report.walkCoverage).toEqual({ figures: [] });
     const written: string[] = [];
     const sweep = (dir: string): void => { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, entry.name); if (entry.isDirectory()) sweep(full); else written.push(full); } };
     sweep(run);

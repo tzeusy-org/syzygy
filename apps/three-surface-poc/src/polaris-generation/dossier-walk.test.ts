@@ -122,6 +122,16 @@ describe('a figure walk (version 2.40)', () => {
     expect(site(stray)).toEqual(plain);
   });
 
+  it('gives a withheld edge no edge box, and keeps the others in edge order (version 2.58)', () => {
+    const input = walkInput();
+    const edgeBoxes = (html: string) => [...figureOf(html, 'flow').matchAll(/<span class="walk-edge"[^>]*><a class="walk-source" href="[^"]*"><span class="visually-hidden">([^<]*)<\/span>/gu)].map((m) => m[1]);
+    const held = { ...input, local: { ...input.local, withheldElements: new Map([...(input.local.withheldElements ?? new Map()), ['edge-c', { sources: 1, named: [] }]]) } };
+    expect(edgeBoxes(site(input).get('index.html')!)).toHaveLength(4);
+    const kept = edgeBoxes(site(held).get('index.html')!);
+    expect(kept).toHaveLength(3);
+    expect(kept.some((label) => label!.startsWith('Node b \u2192 Node c'))).toBe(false);
+  });
+
   it('places a box below a base element\'s `called` line where the drawing does: 18 px further down in a connected pair', () => {
     const nodes = [{ id: 'a', label: 'api', epistemic: 'inferred' as const, sourceIds: [] }, { id: 'b', label: 'Service', epistemic: 'inferred' as const, sourceIds: [] }];
     const edges = [{ id: 'e', from: 'a', to: 'b', label: 'calls', epistemic: 'inferred' as const, sourceIds: [] }];
