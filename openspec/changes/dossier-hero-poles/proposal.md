@@ -17,7 +17,7 @@
 - brief v27 (D5);
 - the earlier schemas' `field-version` finding (D5).
 
-Four scenarios are added (D6). REQ-034 goes from 353 to 357 scenarios.
+Eight scenarios are added (D6). REQ-034 goes from 353 to 361 scenarios.
 
 ## Non-goals
 
