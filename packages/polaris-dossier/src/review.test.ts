@@ -996,3 +996,82 @@ describe('a cited path both denied and secret-matching in the fidelity packet', 
     expect(frozen.unresolved[0].citations[0].path === BOTH_PATH).toBe(true);
   });
 });
+
+// syzygy-3efd.96: a verdict names blocks, entries, spans, a finding's target, its packet and its own session by string, and review-check
+// copies those strings into its problems, its record, its report and the frozen verdict. Every such string here is a distinct value's
+// token, shaped like a GitHub token and built in pieces as the screening fixtures build one, so no secret literal is committed.
+describe('a verdict whose identities are secret-shaped (syzygy-3efd.96)', () => {
+  const tokenOf = (k: number): string => `${['gh', 'p_'].join('')}${String(k).padStart(4, '0')}${'v'.repeat(32)}`;
+  const MEMBERS = new Set(['blockId', 'blockIds', 'entryId', 'packetSha256', 'page', 'quotations', 'sessionId', 'spanIds', 'target']);
+  /** `doc` with every string at an identity member (or an item of one) replaced by its value's token, the entry `e-purpose`'s with a quote
+   * and a backslash after it, so a problem detail that quotes it with `JSON.stringify` spells it escaped; and the paths replaced. */
+  const planted = (doc: Doc): { doc: Doc; paths: string[]; tokens: string[] } => {
+    const tokens = new Map<string, string>();
+    const paths: string[] = [];
+    const tokenFor = (value: string): string => {
+      if (!tokens.has(value)) tokens.set(value, `${tokenOf(tokens.size)}${value === 'e-purpose' ? '"\\' : ''}`);
+      return tokens.get(value)!;
+    };
+    const walk = (value: unknown, at: string, member: boolean): unknown => {
+      if (typeof value === 'string') { if (!member) return value; paths.push(at); return tokenFor(value); }
+      if (Array.isArray(value)) return value.map((item, i) => walk(item, `${at}[${i}]`, member));
+      if (typeof value === 'object' && value !== null) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item, `${at}.${key}`, MEMBERS.has(key))]));
+      return value;
+    };
+    return { doc: walk(doc, '$', false) as Doc, paths, tokens: [...tokens.values()] };
+  };
+  const files = (root: string): Map<string, string> => {
+    const out = new Map<string, string>();
+    for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const file = path.join(entry.parentPath, entry.name);
+      out.set(path.relative(root, file), fs.readFileSync(file, 'latin1'));
+    }
+    return out;
+  };
+
+  it('refuses it with a schema problem at each, naming no value, and no output carries any of them', async () => {
+    const run = await prepared();
+    const dir = await reviewSessionOf(run);
+    const leaky = planted(verdict(sha256(expectedPacket(run))));
+    // The denominator: every identity site of the fixture verdict, each a distinct value's token.
+    expect(leaky.paths).toHaveLength(23);
+    expect(leaky.tokens).toHaveLength(14);
+    // A member name a detector matches, too: the path that names it would carry it.
+    const keyToken = tokenOf(99);
+    leaky.doc.findings[0][keyToken] = 'x';
+    writeVerdict(dir, leaky.doc);
+    const before = files(run);
+    const result = await reviewCheck(run, {}, deps());
+    if (!result.ok) throw new Error(result.refusal.reason);
+    expect(result.report.outcome).toBe('refused');
+    expect(result.report.readiness.blocking).toBeNull();
+    const withheld = result.report.problems.filter((problem) => problem.detail === 'is withheld under source screening: a secret detector matches it, so the verdict cannot name it');
+    expect(withheld.map((problem) => problem.at)).toEqual(leaky.paths);
+    expect(result.report.problems.filter((problem) => problem.detail === 'carries a member name a secret detector matches; the name is withheld under source screening').map((problem) => problem.at)).toEqual(['$.findings[0]']);
+    // The outputs: the report, and every file review-check wrote or changed under the run, the session's own verdict file aside.
+    const after = files(run);
+    const written = [...after.keys()].filter((file) => before.get(file) !== after.get(file)).sort();
+    expect(written).toEqual(['reviews/checks/fidelity-verdict-0.json', 'reviews/fidelity-verdict-0.json', 'steps.jsonl']);
+    const outputs: [string, string][] = [['report', JSON.stringify(result.report)], ...written.map((file): [string, string] => [file, after.get(file)!])];
+    for (const token of [...leaky.tokens, keyToken]) {
+      for (const [name, text] of outputs) expect(text.includes(token.slice(0, 40)), `${name}: ${token.slice(0, 8)}`).toBe(false);
+    }
+    // The frozen verdict carries the fixed words in each value's place, and the record names its bytes.
+    const frozen = fs.readFileSync(path.join(run, 'reviews', 'fidelity-verdict-0.json'));
+    expect(JSON.parse(frozen.toString('utf8')).sessionId).toBe('withheld-identity');
+    expect(result.report.verdict.sha256).toBe(createHash('sha256').update(frozen).digest('hex'));
+    expect(result.report.session.sessionId).toBe('withheld-identity');
+    expect(result.report.verdict.packetSha256Named).toBe('withheld-identity');
+  });
+
+  it('writes the verdict it was given byte for byte, and the same record, when nothing is withheld', async () => {
+    const run = await prepared();
+    const dir = await reviewSessionOf(run);
+    const file = writeVerdict(dir, verdict(sha256(expectedPacket(run))));
+    const result = await reviewCheck(run, {}, deps());
+    if (!result.ok) throw new Error(result.refusal.reason);
+    expect(result.report.outcome).toBe('validated');
+    expect(fs.readFileSync(path.join(run, 'reviews', 'fidelity-verdict-0.json')).equals(fs.readFileSync(file))).toBe(true);
+  });
+});
