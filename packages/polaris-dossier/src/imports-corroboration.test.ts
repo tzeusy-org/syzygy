@@ -243,6 +243,11 @@ describe('imports corroboration: an import statement corroborates an imports arr
     for (const named of ['web/src/a.ts', '../../core/src/b.js', 'checks/', 'rev-']) expect(text).not.toContain(named);
     expect(machine['edges']).toEqual([{ diagram: 'f1', page: 'index.html', id: 'i1', from: 'web', to: 'core', epistemic: 'inferred', text: 'loads the core', relation: 'imports', witness: corroborated('_import-3') }]);
     expect((machine['claims'] as Doc[]).filter((claim) => claim['id'] === 'i1').map((claim) => claim['epistemic'])).toEqual(['inferred']);
+    // Version 2.63 (syzygy-5dhm.77): the salience ranking reads the same stored member; web's fact into core counts one inbound unit, a
+    // floor, bound to the member's digest.
+    const salience = machine['salience'] as Doc;
+    expect(salience['terms']).toMatchObject({ inbound: { state: 'partial', importFactsSha256: sha(memberBytes(record)) } });
+    expect((salience['units'] as Doc[]).map((unit) => [unit['unit'], unit['inbound']])).toEqual([['core', 1], ['web', 0]]);
   });
 
   it('leaves the draft\'s counts, tally and legend equal to those of the same draft whose i1 is unknown', async () => {
