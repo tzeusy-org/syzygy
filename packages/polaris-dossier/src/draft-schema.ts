@@ -90,11 +90,15 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V17 = 'polaris-dossier-local-draft-v17';
  * `highlights`, ranges of its lines, and `notes`, each tying one of its lines to a cited paragraph of its place (code-marks.ts). Brief v26
  * issues it. A v17 or earlier draft still checks and renders as before, and in a v3 to v17 draft either member is field-version. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V18 = 'polaris-dossier-local-draft-v18';
-/** The schema the brief issues: v18. */
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V18;
+/** v19 (REQ-polaris-generation-034 version 2.59, syzygy-3efd.61): a schema-v18 draft in every respect but one. The figure form of `hero`
+ * may carry `regions`, each tying one node the hero draws to the Pole whose pages explain it, by the Pole's label (hero-regions.ts). Brief
+ * v27 issues it. A v18 or earlier draft still checks and renders as before, and in a v10 to v18 draft the member is field-version. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V19 = 'polaris-dossier-local-draft-v19';
+/** The schema the brief issues: v19. */
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V19;
 export { CONTAINMENT_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
 const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
@@ -129,8 +133,11 @@ export const hasWalkForm = (version: unknown): boolean => version === LOCAL_DRAF
 /** Whether a graph or containment view may carry `level` and `scope`: v17 (version 2.50), and v18 (version 2.54, which reads every rule
  * naming schema v17 as naming v18 too). */
 export const hasLevelForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V17 || hasExcerptMarkForm(version);
-/** Whether a code excerpt may carry `highlights` and `notes`, and a verified one renders with numbered lines: v18 (version 2.54). */
-export const hasExcerptMarkForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V18;
+/** Whether a code excerpt may carry `highlights` and `notes`, and a verified one renders with numbered lines: v18 (version 2.54), and v19
+ * (version 2.59, which reads every rule naming schema v18 as naming v19 too). */
+export const hasExcerptMarkForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V18 || hasHeroRegionForm(version);
+/** Whether the figure form of `hero` may carry `regions`: v19 (version 2.59). */
+export const hasHeroRegionForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V19;
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
 /** Whether a draft is of a known version that has no system model and is not v13, so `model` or a diagram's `view` in it is field-version
@@ -583,7 +590,21 @@ export function draftSchemaDocument(parameters: DraftSchemaParameters): Record<s
   const planned = { ...object, properties: { ...object.properties, [FIGURE_PLAN_FIELD]: { description: FIGURE_PLAN_DESCRIPTION },
     diagrams: withLevels(withBaseViews(object.properties['diagrams'] as ArraySchema)), [MODEL_FIELD]: withBaseEnds(object.properties[MODEL_FIELD] as ObjectSchema),
     sections: withWalk(object.properties['sections'] as ArraySchema), deepDives: withWalk(object.properties['deepDives'] as ArraySchema) } } as unknown as DraftSchema;
-  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', { root: planned, defs: withExcerptMarks(defs) });
+  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', { root: withHeroRegions(planned), defs: withExcerptMarks(defs) });
+}
+
+/** A v19 hero's regions (version 2.59, hero-regions.ts). */
+export const HERO_REGIONS_FIELD = 'regions';
+export const HERO_REGIONS_DESCRIPTION = 'Optional. 1 to 50 regions `{"element", "pole"}`, one to a node: `element` the id of a node the hero draws, '
+  + '`pole` the label of the Pole whose pages explain that part, written exactly as that Pole\'s label.';
+
+/** The v19 document's hero (version 2.59): its figure form may carry `regions`, at which the document admits any value, every failure of
+ * its form being a `hero` finding of hero-regions.ts. */
+function withHeroRegions(root: DraftSchema): DraftSchema {
+  const top = root as ObjectSchema;
+  const figure = object({ figure: handle, [HERO_REGIONS_FIELD]: handle }, [HERO_REGIONS_FIELD]) as ObjectSchema;
+  const regions = { ...figure, properties: { ...figure.properties, [HERO_REGIONS_FIELD]: { description: HERO_REGIONS_DESCRIPTION } } } as unknown as DraftSchema;
+  return { ...top, properties: { ...top.properties, hero: { oneOf: [regions, object({ omitted: ref('paragraph') })] } } } as unknown as DraftSchema;
 }
 
 /** A v18 code excerpt's highlights and notes (version 2.54, code-marks.ts). */

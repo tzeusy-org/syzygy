@@ -418,6 +418,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // known by its colour alone (R-POLE-HUE-1 F3).
   const poleHue = new Map(poles.flatMap(pole => pole.hue === null ? [] : pole.sections.map(id => [id, pole.hue!] as const)));
   const poleHueAttr = (hue: number | null): string => hue === null ? '' : hueAttr(hue);
+  // The Pole map's link for a Pole from `from`: its page, or for a Pole holding only the why section, that section on the landing page.
+  const poleTarget = (from: string, pole: { readonly path: string | null }): string =>
+    pole.path === null ? href(from, 'index.html', `section-${poleSpec!.whySection}`) : href(from, pole.path);
   const sectionHue = (sectionId: string): string => { const hue = poleHue.get(sectionId); return hue === undefined ? '' : hueAttr(hue); };
   // Every operator-agent figure drawn from the draft says it is curated (RFC7-28, version 2.3); the provider mode's bytes are pinned.
   const curated = local === undefined ? '' : ' data-visual-provenance="curated"';
@@ -837,18 +840,24 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // zoom link after any badge and source link; with no walk, its wrapper is `zoom-only` and its boxes carry nothing else. Undefined where
   // neither renders, so the page's bytes are those without it.
   const walkOf = (from: string, d: DraftDiagram, index: number, isBase: (id: string) => boolean, decorate: ((id: string) => BoxDecoration | undefined) | undefined,
-    held: (id: string) => WithheldNote | undefined): { readonly wrapper: string; readonly layer: string; readonly list: string } | undefined => {
+    held: (id: string) => WithheldNote | undefined, asHero = false): { readonly wrapper: string; readonly layer: string; readonly list: string } | undefined => {
     const nodes = new Map(d.nodes.map(n => [n.id, n]));
     const given = local?.walks?.get(d.id);
     const steps = given === undefined || given.some(step => !nodes.has(step.node)) ? undefined : given;
     const zooms = new Map(d.nodes.flatMap(n => { const zoom = isBase(n.id) ? undefined : zoomOf(from, n.id, index); return zoom === undefined ? [] : [[n.id, zoom] as const]; }));
-    if (steps === undefined && zooms.size === 0) return undefined;
+    // The hero's regions (version 2.59): each named node's Pole, its box linking to the Pole's page with its hue and name.
+    const regions = new Map(d.nodes.flatMap(n => { const pole = asHero && !isBase(n.id) ? regionPole(from, n.id) : undefined; return pole === undefined ? [] : [[n.id, pole] as const]; }));
+    if (steps === undefined && zooms.size === 0 && regions.size === 0) return undefined;
     const geometry = diagramNodeBoxes(d, READABLE_SPACING, decorate);
     if (!walkableWidth(geometry.width)) return undefined;
     const zoomAt = (id: string): string => { const zoom = zooms.get(id); return zoom === undefined ? '' : zoomLink(nodes.get(id)!.label, zoom); };
     if (zooms.size > 0) zoomPages.add(from);
+    if (regions.size > 0) heroPolePages.add(from);
+    const regionHue = (id: string): string => { const pole = regions.get(id); return pole === undefined ? '' : poleHueAttr(pole.hue); };
+    const regionAt = (id: string): string => { const pole = regions.get(id); return pole === undefined ? ''
+      : `<a class="hero-pole" href="${escape(pole.href)}"><span class="visually-hidden">${escape(nodes.get(id)!.label)}, explained in </span><span class="hero-pole-name">${escape(pole.label)}</span></a>`; };
     if (steps === undefined) {
-      const boxes = geometry.boxes.map(box => `<span class="walk-node" style="${walkBoxStyle(box)}">${zoomAt(box.id)}</span>`).join('');
+      const boxes = geometry.boxes.map(box => `<span class="walk-node"${regionHue(box.id)} style="${walkBoxStyle(box)}">${regionAt(box.id)}${zoomAt(box.id)}</span>`).join('');
       return { wrapper: '<div class="walk-figure zoom-only">', layer: `<div class="walk-layer">${boxes}</div>`, list: '' };
     }
     const numberOf = new Map(steps.map((step, k) => [step.node, k + 1]));
@@ -941,6 +950,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // A list item gains, after everything it holds, one space and its `zoom-text` link.
   const zoomText = (item: string, zoom: { readonly href: string; readonly title: string } | undefined): string =>
     (zoom === undefined ? item : `${item.slice(0, -'</li>'.length)} <a class="zoom-text" href="${escape(zoom.href)}">Zoom in: ${escape(zoom.title)}</a></li>`);
+  // The Pole a hero region names (version 2.59): its label, its hue and the Pole map's own link for it, from `from`; undefined where no
+  // region names the element.
+  const regionPole = (from: string, id: string): { readonly label: string; readonly hue: number | null; readonly href: string } | undefined => {
+    const at = local?.heroRegions?.get(id);
+    const pole = at === undefined ? undefined : poles[at];
+    return pole === undefined ? undefined : { label: pole.label, hue: pole.hue, href: poleTarget(from, pole) };
+  };
+  // A hero list item gains, after everything it holds, its zoom text among them, one space and its `pole-text` link (version 2.59).
+  const poleText = (item: string, pole: { readonly label: string; readonly href: string } | undefined): string =>
+    (pole === undefined ? item : `${item.slice(0, -'</li>'.length)} <a class="pole-text" href="${escape(pole.href)}">Explained in ${escape(pole.label)}</a></li>`);
+  // The pages holding a `hero-pole` link (version 2.59) carry the region rules.
+  const heroPolePages = new Set<string>();
   const zoomLink = (label: string, zoom: { readonly href: string; readonly title: string }): string =>
     `<a class="zoom-link" href="${escape(zoom.href)}"><span aria-hidden="true">+</span><span class="visually-hidden">Zoom in to ${escape(label)}: ${escape(zoom.title)}</span></a>`;
   // The pages holding a `zoom-link` (version 2.50) carry the positioning, zoom and pass-through rules.
@@ -974,7 +995,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const baseElement = (id: string) => drawnBase?.elements.find(element => element.factId === id);
     const nodeList = d.nodes.map(n => { if (isBase(n.id)) { const element = baseElement(n.id)!; return baseItem(from, drawnBase!, n.id, element.label, n.epistemic, element.unknownReason); }
       const shown = asShown(from, n.id, index); return shown !== undefined ? `<li>${escape(n.label)}${shown}</li>` : claim('li', n.id, n.epistemic, `${escape(n.label)}${heldText(n.id)} ${mark(from, n.epistemic)} ${refs(from, n.sourceIds, n.id)}`, heldAttrs(n.id), held(n.id) === undefined ? null : 'excluded-content', held(n.id) === undefined ? undefined : { withheldSources: held(n.id)!.sources }); })
-      .map((item, k) => zoomText(item, isBase(d.nodes[k]!.id) ? undefined : zoomOf(from, d.nodes[k]!.id, index))).join('');
+      .map((item, k) => zoomText(item, isBase(d.nodes[k]!.id) ? undefined : zoomOf(from, d.nodes[k]!.id, index)))
+      .map((item, k) => (asHero && !isBase(d.nodes[k]!.id) ? poleText(item, regionPole(from, d.nodes[k]!.id)) : item)).join('');
     const witnessItem = (e: DraftDiagram['edges'][number], relation: WitnessedRelation): string =>
       `<li${witnessAttrs(relation)} data-epistemic="observed">${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(relation.evidence.words)} <span class="derived-mark">Witnessed by Syzygy</span>`
       + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; witnessed by fact ${relation.witness.fact} (${relation.evidence.factKind}), derived by Syzygy by rule ${relation.witness.rule} version ${relation.witness.ruleVersion} at revision ${relation.evidence.revision}; record sha256:${relation.evidence.recordSha256}.`)}</span></li>`;
@@ -1035,7 +1057,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const baseMap = drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`, chip = drawnBase === undefined ? '' : baseChip(drawnBase, from);
     const hidden = drawnBase === undefined ? '' : baseHiddenItems(drawnBase);
     // A v16 walk (version 2.40): the drawing, byte for byte, wrapped with the layer over it, and the walk's list after it.
-    const walked = local === undefined ? undefined : walkOf(from, d, index, isBase, drawnBase === undefined ? undefined : id => baseDecoration(drawnBase, id), held);
+    const walked = local === undefined ? undefined : walkOf(from, d, index, isBase, drawnBase === undefined ? undefined : id => baseDecoration(drawnBase, id), held, asHero);
     const drawing = walked === undefined ? svg : `${walked.wrapper}${svg}${walked.layer}</div>`;
     drawnFigures.add(d.id);
     return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
@@ -1270,7 +1292,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
       files.set(path, '');
@@ -1345,7 +1367,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const sections = withheld ? '' : `${landingCallout}${pageContents(onLanding)}${onLanding.map(section => sectionMarkup(from, section, draft.sections.indexOf(section))).join('')}`;
   // The map of the Poles: each Pole's label linking to its page (the why section's Pole to the section here), with its sections.
   const poleMap = poles.length === 0 ? '' : `<nav class="pole-map" aria-label="The parts of this dossier"><h2>The parts of this dossier</h2><ol>${poles.map(pole => {
-    const target = pole.path === null ? href(from, 'index.html', `section-${poleSpec!.whySection}`) : href(from, pole.path);
+    const target = poleTarget(from, pole);
     return `<li${poleHueAttr(pole.hue)}><a href="${escape(target)}">${escape(pole.label)}</a><ul>${pole.sections.map(id => `<li><a href="${escape(sectionHref(from, id))}">${escape(draft.sections.find(section => section.id === id)!.title)}</a></li>`).join('')}</ul></li>`;
   }).join('')}</ol></nav>`;
   // Claim ids are unique across the dossier, so each page's banner carries its own.

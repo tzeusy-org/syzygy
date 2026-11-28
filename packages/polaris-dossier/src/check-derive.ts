@@ -1,12 +1,13 @@
 import * as path from 'node:path';
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
-import { checkShape, ref, handle, leadInQuotations, lineCount, locateQuote, normaliseTracked, retainedWithMarkers, spanTouchesWithheld, verifiedRedactedBody, type VerifiedRedactedBody, type TrackedText, type Schema } from '@syzygy/polaris-generation-core/live';
+import { DIAGRAM_KINDS, checkShape, ref, handle, leadInQuotations, lineCount, locateQuote, normaliseTracked, retainedWithMarkers, spanTouchesWithheld, verifiedRedactedBody, type VerifiedRedactedBody, type TrackedText, type Schema } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
 import { hasFigurePlanForm, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
 import { isEntryPoint } from './derive.js';
 import { admitOf, baseFieldVersionFindings, baseSchemaReading } from './derived-base.js';
 import { levelFieldVersionFindings, levelFieldVersionPaths, withoutLevels } from './view-level.js';
 import { codeMarkFieldVersionFindings, codeMarkFieldVersionPaths } from './code-marks.js';
+import { heroRegionFieldVersion } from './hero-regions.js';
 import { walkFieldVersionFindings, walkFieldVersionPaths, withoutWalks } from './walk.js';
 import { expandModel, modelFieldVersionFindings, modelFieldVersionPaths, modelIndex } from './system-model.js';
 import { containmentName, containmentDiagrams, containmentFieldVersionFindings, containmentFieldVersionPaths, containmentStructuralFindings, groupName, groupsOf } from './containment.js';
@@ -732,7 +733,14 @@ export function applyHeroFindings(doc: Readonly<Record<string, unknown>>, findin
   if (index >= 0) findings[index] = { kind: 'field-version', at: '$.hero', detail: `\`hero\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION_V10}` };
 }
 
-function heroFindings(doc: Readonly<Record<string, unknown>>): CheckFinding[] {
+function heroFindings(given: Readonly<Record<string, unknown>>): CheckFinding[] {
+  // Version 2.59: a v10 to v18 hero's `regions`, `field-version`, in place of the `hero` finding at `$.hero` for that member; the other hero
+  // findings read the hero without it.
+  const { findings: regions, doc } = heroRegionFieldVersion(given);
+  return [...regions, ...heroFormFindings(doc)];
+}
+
+function heroFormFindings(doc: Readonly<Record<string, unknown>>): CheckFinding[] {
   if (!Object.hasOwn(doc, 'hero')) {
     return [{ kind: 'hero', at: '$.hero', detail: 'a v10 draft names its hero figure or declares it omitted with a reason' }];
   }
@@ -752,7 +760,9 @@ function heroFindings(doc: Readonly<Record<string, unknown>>): CheckFinding[] {
   if (!isRecord(home) || home['kind'] !== 'overview' || Object.keys(home).length !== 1) {
     findings.push({ kind: 'hero', at, detail: `${hero.value}: the hero is a figure homed on the overview` });
   }
-  if (membersOfKind(diagram['kind'], doc['schemaVersion'])?.[0] !== 'nodes') {
+  // One of the six graph kinds. Before v12 those are exactly the kinds whose members are `nodes`; from v12 a graph kind takes `view`, so
+  // the members test refused every v12 or later graph hero (syzygy-3efd.61), and the kind alone is read.
+  if (!(DIAGRAM_KINDS as readonly unknown[]).includes(diagram['kind'])) {
     findings.push({ kind: 'hero', at, detail: `${hero.value}: the hero is a figure of a graph kind` });
   }
   return findings;
@@ -865,7 +875,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       const baseReading = baseSchemaReading(doc, current.defs);
       for (const at of baseReading.fieldVersioned) subsectionPaths.add(at);
       const fieldVersioned = (path: string): boolean => subsectionPaths.has(path) || relationPaths.has(path)
-        || (hasHeroForm(version) && (path === '$.hero' || path === '$.hero.figure'));
+        || (hasHeroForm(version) && (path === '$.hero' || path === '$.hero.figure' || path === '$.hero.regions'));
       if (hasFigureKindForm(version)) {
         const standing = new Set(figureKindFindings(doc).map((finding) => finding.member));
         // A diagram naming none of the eight kinds matches none of v7's forms, which would report one fault for all of it: its faults are

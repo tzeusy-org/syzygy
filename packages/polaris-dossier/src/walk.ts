@@ -113,7 +113,7 @@ function homedAt(diagram: Doc, place: Doc, part: typeof PLACES[number]): boolean
 
 /** The identities a string step may name in a figure: for a view, the elements of the model it selects; otherwise its nodes. A base element
  * is named by a base end, never by its fact identity. */
-function drawnIdentities(doc: Doc, diagram: Doc): ReadonlySet<string> {
+export function drawnIdentities(doc: Doc, diagram: Doc): ReadonlySet<string> {
   if (isViewKind(diagram) && isRecord(diagram['view'])) {
     const elements = modelIndex(doc).elementById;
     return new Set(viewLists(diagram).elements.filter((id) => elements.has(id)));

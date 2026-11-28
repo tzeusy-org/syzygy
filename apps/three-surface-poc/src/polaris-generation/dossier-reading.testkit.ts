@@ -243,6 +243,14 @@ export function poleHueInput(): ReturnType<typeof readingInput> {
   } as unknown as LocalRenderInput['draft'] } };
 }
 
+/** The hero's regions (version 2.59, syzygy-3efd.61): `poleHueInput`'s overview figure as the hero, its node p a region of the Pole `Words`
+ * (index 1, its own page `poles/2.html`) and its node q a region of `Why it exists` (index 0, the why section's Pole, with no page). */
+export function heroPolesInput(): ReturnType<typeof readingInput> {
+  const { local, sources } = poleHueInput();
+  return { sources, local: { ...local, hero: { form: 'figure', diagram: 'overview-figure' },
+    heroRegions: new Map([['overview-figure-p', 1], ['overview-figure-q', 0]]) } };
+}
+
 function lineCitationFixture(body: string, introduction: readonly { start: number; end: number }[], forms: readonly { start: number; end: number }[]) {
   const input = readingInput();
   const { repositoryId, revision, evaluationId } = READING_SOURCE;
