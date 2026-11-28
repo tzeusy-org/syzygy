@@ -3,7 +3,7 @@ import type { LocalChangelogTimeline, LocalDerivedStructure } from '@syzygy/pola
 import { readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
-// syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.47): the release timeline reference page and its machine member. Inputs are built
+// syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.61): the release timeline reference page and its machine member. Inputs are built
 // here; every expected string and count is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
@@ -47,7 +47,7 @@ const site = (changelogTimeline: LocalChangelogTimeline | undefined, structure: 
   return renderLocalDossier({ ...input, local: { ...input.local, ...(structure === null ? {} : { derivedStructure: structure }), ...(changelogTimeline === undefined ? {} : { changelogTimeline }) } }).files;
 };
 
-describe('the release timeline reference page (version 2.47)', () => {
+describe('the release timeline reference page (version 2.61)', () => {
   it('renders one ordered timeline per file with each entry\'s version, date, quoted heading and evidence, and the Unknown files', () => {
     const page = site(MEMBER).get(PAGE)!;
     expect(page).toContain('<section id="release-timeline" data-reading-level="1" data-topics=""><h1>Release timeline</h1>');

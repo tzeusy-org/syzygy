@@ -361,11 +361,24 @@ links to it with no script (draft schema v17, brief v25).
 
 With the view levels version effective, Polaris has 39 requirements and 650 scenarios.
 
-[Changelog timeline amendment 2.47](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
-It replaces REQ-polaris-generation-034 from version 2.50, the view levels (329 to 337 scenarios): each operator-agent
-render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+[Walk advice amendment 2.51](openspec/changes/dossier-walk-advice) is agent-adopted in A-275.
+It replaces REQ-polaris-generation-034 from version 2.50, the view levels (329 to 336 scenarios): check's report
+advises on a walk step whose paragraph adds no word to its element's label, and the advice gates nothing.
 
-With the changelog timeline version effective, Polaris has 39 requirements and 658 scenarios.
+With the walk advice version effective, Polaris has 39 requirements and 657 scenarios.
+
+[Walk errata amendment 2.53](openspec/changes/dossier-walk-errata) is agent-adopted in A-344.
+It replaces REQ-polaris-generation-034 from version 2.51, the walk advice (336 scenarios, none added): the brief v24
+paragraph is quoted as the brief issues it, and a walked figure's loss of the drawing's tooltips is stated as a trade-off.
+
+With the walk errata version effective, Polaris has 39 requirements and 657 scenarios.
+
+[Code excerpts amendment 2.54](openspec/changes/dossier-code-excerpts) is agent-adopted in A-345.
+It replaces REQ-polaris-generation-034 from version 2.53, the walk errata (336 to 348 scenarios): a code excerpt's
+lines are numbered, its highlights marked and named, and its notes linked to cited paragraphs, with no script
+(draft schema v18, brief v26).
+
+With the code excerpts version effective, Polaris has 39 requirements and 669 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

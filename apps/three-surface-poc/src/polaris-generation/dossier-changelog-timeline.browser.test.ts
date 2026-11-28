@@ -31,7 +31,7 @@ function input() {
   return { ...reading, local: { ...reading.local, derivedStructure: derived, changelogTimeline } };
 }
 
-// syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.47): the release timeline page opened from disk with the pages' own CSP, at 390 by
+// syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.61): the release timeline page opened from disk with the pages' own CSP, at 390 by
 // 844, wraps its long path, heading and Unknown file inside the screen, with no script and no sideways scroll.
 it.skipIf(executable === undefined)('fits the release timeline page at 390 by 844, wrapping long paths and headings', async () => {
   if (!executable) throw Error('Browser required');

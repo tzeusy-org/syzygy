@@ -158,7 +158,7 @@ export const DOC_REFERENCE = {
   outcomes: ['resolves', 'document-only', 'unknown'],
 } as const;
 
-/** The changelog heading recognizer (REQ-polaris-generation-034 version 2.47, syzygy-5dhm.47), version 1: the version headings one admitted
+/** The changelog heading recognizer (REQ-polaris-generation-034 version 2.61, syzygy-5dhm.47), version 1: the version headings one admitted
  * changelog or release-notes file writes, read by `changelog-*.ts` line by line in the form its extension names, so an entry is a heading
  * whose whole text is a version heading and never a line of an entry's body. It reads bodies, so it is outside `DERIVE_RULES`. A change to
  * a candidate name, an extension or the heading grammar is a new version. */

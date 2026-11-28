@@ -1,6 +1,6 @@
 import { CHANGELOG_HEADING } from './derive-rules.js';
 
-/** The changelog heading recognizer (REQ-polaris-generation-034 version 2.47, syzygy-5dhm.47), version 1: a path rule saying which blobs
+/** The changelog heading recognizer (REQ-polaris-generation-034 version 2.61, syzygy-5dhm.47), version 1: a path rule saying which blobs
  * are candidates and in which form, and a line-by-line reading of one body that returns every version heading it writes, each with its
  * line and that line's text. Pure.
  *

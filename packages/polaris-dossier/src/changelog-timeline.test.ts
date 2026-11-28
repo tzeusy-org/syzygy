@@ -7,7 +7,7 @@ import { changelogTimelineUnknown, deriveChangelogTimeline, type ChangelogTimeli
 import { GitObjectReadRefusal, type VerifiedBlob } from './git-object-reader.js';
 import { buildDossierScreen, type DossierScreen } from './screen.js';
 
-// syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.47): the changelogTimeline member from a tree listing, the bound policy's screen
+// syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.61): the changelogTimeline member from a tree listing, the bound policy's screen
 // and a reader double that fails the test on any path the stated dispositions do not read. Expected members, counts and entries are
 // literals written from the fixture before the driver ran. Planted secret values are fake and assembled from pieces.
 

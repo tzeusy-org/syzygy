@@ -4,7 +4,7 @@
 Usage: rough_edges_reconcile_mutation.py <worktree> <out.json>. The tree must be clean. Each mutant replaces one
 fragment (found exactly once) in one file, runs `scripts/check_spec_reconciliation.py --check` (or the counter),
 records whether the expected finding appears, and restores the file with `git checkout`. The selftest base is
-projected before the v2.36 advice, so v2.47 is effective only here, on the delivered tree.
+projected before the v2.36 advice, so v2.61 is effective only here, on the delivered tree.
 """
 import json
 import pathlib
@@ -27,13 +27,13 @@ MUTANTS = [
     ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 658 scenarios.', 'Polaris has 39 requirements and 657 scenarios.',
      COUNT_RUN, 'changelog timeline count differs'),
     ('status-route-old-id', STATUS, 'is agent-adopted in A-341.', 'is agent-adopted in A-338.',
-     CHECK_RUN, 'does not route changelog timeline v2.47'),
-    ('index-old-tag', README, '`polaris-dossier-changelog-timeline-v2.47`', '`polaris-dossier-changelog-timeline-v2.40`',
-     CHECK_RUN, 'does not route changelog timeline v2.47'),
+     CHECK_RUN, 'does not route changelog timeline v2.61'),
+    ('index-old-tag', README, '`polaris-dossier-changelog-timeline-v2.61`', '`polaris-dossier-changelog-timeline-v2.40`',
+     CHECK_RUN, 'does not route changelog timeline v2.61'),
     ('spec-one-byte', SPEC, '# Dossier changelog timeline', '# Dossier changelog timelinz',
-     CHECK_RUN, 'differs from the reviewed v2.47 subject'),
-    ('row-old-tag', LEDGER, '| `polaris-dossier-changelog-timeline-v2.47` |', '| `polaris-dossier-changelog-timeline-v2.40` |',
-     CHECK_RUN, 'calls changelog timeline v2.47 adopted while it is not in force'),
+     CHECK_RUN, 'differs from the reviewed v2.61 subject'),
+    ('row-old-tag', LEDGER, '| `polaris-dossier-changelog-timeline-v2.61` |', '| `polaris-dossier-changelog-timeline-v2.40` |',
+     CHECK_RUN, 'calls changelog timeline v2.61 adopted while it is not in force'),
     ('row-test-is-viewlvl', CHECK, 'for line in adoption_table_rows(root) if is_chlog_row(line)]',
      'for line in adoption_table_rows(root) if is_viewlvl_row(line)]', CHECK_RUN, 'changelog timeline: malformed adoption identity'),
     ('census-skips-chlog', CHECK, '                a, extra_a = compose_figure_by_id(a, chlog_amendment, CHLOG_REPLACES)\n'

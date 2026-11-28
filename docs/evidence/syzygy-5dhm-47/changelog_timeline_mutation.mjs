@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rule-6 mutation run for syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.47 changelog timeline).
+// Rule-6 mutation run for syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.61 changelog timeline).
 // Usage: node docs/evidence/syzygy-5dhm-47/changelog_timeline_mutation.mjs <out.json>
 // Applies each mutant (an exact, unique old -> new fragment) to a clean tree, runs the changelog test files (or, for a mutant naming the
 // browser tier, the 390-pixel browser test alone), records the failed-test count read from vitest's output, and restores the file byte for
@@ -117,7 +117,7 @@ for (const [id, layer, file, oldText, newText, tier] of MUTANTS) {
 }
 const after = { unit: run(UNIT), browser: run(BROWSER) };
 const record = {
-  subject: 'REQ-polaris-generation-034 version 2.47 changelog timeline (syzygy-5dhm.47)',
+  subject: 'REQ-polaris-generation-034 version 2.61 changelog timeline (syzygy-5dhm.47)',
   rule: 'AGENTS.md verification rule 6',
   commit,
   files,

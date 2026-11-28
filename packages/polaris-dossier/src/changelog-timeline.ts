@@ -7,7 +7,7 @@ import { BLOB_MODES, GitObjectReadRefusal, type TreeEntry, type VerifiedBlob } f
 import { MANIFEST_BLOB_LIMIT, MANIFEST_PATH_LIMIT, MANIFEST_VALUE_LIMIT, type ManifestInputs } from './manifest-facts.js';
 import { secretPathOf } from './screen.js';
 
-/** The changelog timeline (REQ-polaris-generation-034 version 2.47, syzygy-5dhm.47): every version heading recognizer `changelog-heading`
+/** The changelog timeline (REQ-polaris-generation-034 version 2.61, syzygy-5dhm.47): every version heading recognizer `changelog-heading`
  * v1 reads in the admitted changelog and release-notes files of the pinned tree, each a row whose heading line is quoted from the blob
  * read, one timeline per file in the file's own order. A row is Observed: the blob at that path holds that heading. It never says that a
  * version was released, or released on the date it writes: no tag, commit or registry is read.

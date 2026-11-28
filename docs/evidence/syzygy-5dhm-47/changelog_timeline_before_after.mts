@@ -30,7 +30,7 @@ const forms: Record<string, number> = {};
 for (const f of r.files) forms[f.form] = (forms[f.form] ?? 0) + 1;
 console.log(JSON.stringify({
   subject: { tree: label, commit, treeEntries: entries.length, policy: `${load.screen.policyId} ${load.screen.policyVersion}`, policySha256: load.screen.policySha256, consented },
-  before: { entriesRead: 0, pagesListingEntries: 0, basis: 'no rule before REQ-polaris-generation-034 version 2.47 read a changelog heading' },
+  before: { entriesRead: 0, pagesListingEntries: 0, basis: 'no rule before REQ-polaris-generation-034 version 2.61 read a changelog heading' },
   after: {
     format: member.format,
     recognizer: { rule: r.rule, ruleVersion: r.ruleVersion, label: r.label, candidates: r.candidates, secretPathsLeftOut: r.secretPathsLeftOut, setApart: r.setApart, observed: r.observed, unknown: r.unknown, valuesLeftOut: r.valuesLeftOut, entries: r.entries, filesNotListed: r.filesNotListed },

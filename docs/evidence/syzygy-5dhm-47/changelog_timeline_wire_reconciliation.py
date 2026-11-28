@@ -3,27 +3,28 @@
 
 Usage: changelog_timeline_wire_reconciliation.py <worktree> <subject sha256>
 Edits scripts/check_spec_reconciliation.py and scripts/count_polaris_effective_scenarios.py in place: each place the predecessor version
-(SRC below: the v2.50 view levels, syzygy-3efd.39) is wired gains the same wiring for this version with SRC as its predecessor,
+(SRC below: the v2.54 code excerpts, syzygy-3efd.33) is wired gains the same wiring for this version with SRC as its predecessor,
 every filter that leaves out SRC's row also leaves out this one (this version stands on SRC, so it leaves with it), and a selftest case
-mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.49 imports corroboration) is marked first, then SRC is
+mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.53 walk errata) is marked first, then SRC is
 renamed to this version, then the marks are restored, so no rename collides. Each edit asserts its anchor occurs once, so a run over a
 changed predecessor stops rather than guessing. Run once, over main's two scripts. Earlier revisions of this file (in git history) wired the
-same version over the v2.44 rough-edge markers, the v2.48 docs and code and the v2.49 imports corroboration before those landed in turn.
+same version, then numbered 2.47, over the v2.44 rough-edge markers, the v2.48 docs and code, the v2.49 imports corroboration and the v2.50
+view levels before those landed in turn; it was renumbered 2.61 so that it follows main's v2.54.
 """
 import pathlib
 import re
 import sys
 
-VERSION = '2.47'
+VERSION = '2.61'
 # The predecessor this version is cloned from and composed over, and that predecessor's own predecessor.
-SRC = {'low': 'viewlvl', 'up': 'VIEWLVL', 'name': 'view levels', 'cap': 'View levels', 'change': 'dossier-view-levels',
-       'case': 'view-levels-', 'version': '2.50', 'bead': 'syzygy-3efd.39'}
-PREV = {'low': 'impwit', 'up': 'IMPWIT', 'name': 'imports corroboration', 'cap': 'Imports corroboration', 'version': '2.49', 'bead': 'syzygy-3efd.86'}
+SRC = {'low': 'codeex', 'up': 'CODEEX', 'name': 'code excerpts', 'cap': 'Code excerpts', 'change': 'dossier-code-excerpts',
+       'case': 'code-excerpts-', 'version': '2.54', 'bead': 'syzygy-3efd.33'}
+PREV = {'low': 'walkerr', 'up': 'WALKERR', 'name': 'walk errata', 'cap': 'Walk errata', 'version': '2.53', 'bead': 'syzygy-3efd.90'}
 # How deep SRC's selected census projection sits (it nests inside its predecessor's).
-SEL = ' ' * 44
+SEL = ' ' * 56
 # SRC's own selftest mutates one clause of its spec; this version's case mutates one of its own.
-SRC_BOUND = ('    current_bound = "a container view, those three and the five container types, every type but `module`;"\n'
-             '    changed = "a container view, every type;"\n')
+SRC_BOUND = ('    current_bound = "so that every line of the bands, as every line of the gutter, opens with an element"\n'
+             '    changed = "so that every line of the bands, as every line of the gutter, may open with a line feed"\n')
 MY_BOUND = ('    current_bound = "the recognizer reads and lists at most 200 files"\n'
             '    changed = "the recognizer reads and lists at most 201 files"\n')
 
@@ -89,7 +90,7 @@ def as_pred(text: str) -> str:
 
 # 0. Every filter that leaves out SRC's row leaves out this one too; SRC's own pending case alone filters its row by itself, and its
 # clone below filters this one's.
-own = f'                      if not is_{lo}_row(line))\n'
+own = f'                      if not is_{lo}_row(line) and not is_{lo}_row(line))\n'
 assert s.count(own) == 1
 s = s.replace(own, '@own@')
 n = s.count(f'not is_{lo}_row(line)')
@@ -97,7 +98,7 @@ s = s.replace(f'not is_{lo}_row(line)', f'not is_{lo}_row(line) and not is_chlog
 m = s.count(f'not is_{lo}_row(line.rstrip("\\n"))')
 s = s.replace(f'not is_{lo}_row(line.rstrip("\\n"))', f'not is_{lo}_row(line.rstrip("\\n")) and not is_chlog_row(line.rstrip("\\n"))')
 s = s.replace('@own@', own)
-assert n == 20 and m == 1, (n, m)
+assert n == 24 and m == 1, (n, m)
 
 # 1. Constants.
 consts = block(s, f'# The v{pv} {nm} ({SRC["bead"]})', f'{up}_BOUND_PARTS = len({up}_SUBJECTS)\n')
@@ -188,7 +189,7 @@ s = s.replace(old_comment, f'    # so their routes leave with it; the v{pv} {nm}
 # 13. The selftest case, mirroring SRC's.
 case = block(s, f'def {lo}_cases(tmp, base, witnesses, failures):\n',
              '    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)\n')
-mine = as_pred(rename(case))
+mine = as_pred(rename(case)).replace('if not is_chlog_row(line) and not is_chlog_row(line))', 'if not is_chlog_row(line))')
 assert mine.count(SRC_BOUND) == 1, 'SRC bound clause'
 mine = mine.replace(SRC_BOUND, MY_BOUND)
 mine = mine.replace(f'v{PREV["version"]} {PREV["name"]} this version stands on', f'v{pv} {nm} this version stands on')

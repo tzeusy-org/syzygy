@@ -1,7 +1,7 @@
 import type { LocalChangelogEntry, LocalChangelogFile, LocalChangelogTimeline, LocalChangelogTimelineFile } from '@syzygy/polaris-generation-core/live';
 import { escapeHtml as escape } from './draft-preview.js';
 
-/** The release timeline reference page (REQ-polaris-generation-034 version 2.47, syzygy-5dhm.47): the version headings recognizer
+/** The release timeline reference page (REQ-polaris-generation-034 version 2.61, syzygy-5dhm.47): the version headings recognizer
  * `changelog-heading` v1 read in the admitted changelog and release-notes files of the pinned tree, one ordered list per file in the file's
  * own order, each entry with its version, its date as written and its quoted heading, and the files whose timeline is Unknown. Every entry
  * is Observed and carries its label and evidence in the DOM text; no entry says a version was released. Long paths and headings wrap, so

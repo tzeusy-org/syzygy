@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calendarDate, changelogFormOf, recognizeChangelog } from './changelog-recognize.js';
 
-// syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.47): recognizer changelog-heading v1 over three changelog forms. Each fixture is an
+// syzygy-5dhm.47 (REQ-polaris-generation-034 version 2.61): recognizer changelog-heading v1 over three changelog forms. Each fixture is an
 // array of lines, so a line number is its index plus one; expected entries are literals written from the fixture before the recognizer ran.
 
 const body = (lines: readonly string[]): string => `${lines.join('\n')}\n`;
