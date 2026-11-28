@@ -7,7 +7,8 @@ The repairs are on `agent/syzygy-3efd.61-spec`:
 - the spec commit `facf27fc6`, which changes the build script, the rebuilt spec, the package prose and the checker's bound digest, and the commit `7f54cbf00`, which landed this file and moved the census from 681 to 685;
 - the merge `fa007f25d`, which brings in walk coverage 2.58 as repaired under its own review 1;
 - the spec commit `a652ef3a8`, which rebuilds the repaired 2.59 over that 2.58 and rewires it;
-- the commit that rebinds row A-353 to `a652ef3a8`.
+- the commit that rebinds row A-353 to `a652ef3a8`;
+- the spec commit `63c6c8343`, found while aligning the code, and the commit that rebinds A-353 to it. The scenario for a why-only Pole wrote its address as `#section-why`, but the paragraph defers to the Pole map, which writes `index.html#section-why`. The scenario and the paragraph now both name the map's form.
 
 Every repaired sentence is in `docs/evidence/syzygy-3efd-61/hero_poles_build_spec.py`, and the spec is rebuilt from it. The code on `agent/syzygy-3efd.61` is aligned to this text in a later commit there (findings 3, 4 and 12, and the six tests of 13).
 
@@ -101,4 +102,4 @@ The review held four things, and the repairs keep each of them:
 
 The delta now inserts eight scenarios and the five paragraphs over 2.58. No 2.58 line is changed: the delta script reports 0 changed and 2,436 kept, over the 2.58 merged at `fa007f25d` as over the one the review read.
 
-The merge `fa007f25d` resets both scripts to 2.58's bytes, and `a652ef3a8` re-adds the wiring. So the revert is `git revert a652ef3a8` followed by the `git rm -r` of the package and evidence, as before.
+The merge `fa007f25d` resets both scripts to 2.58's bytes, and `a652ef3a8` re-adds the wiring. So the revert is `git revert 63c6c8343`, then `git revert a652ef3a8`, then the `git rm -r` of the package and evidence.
