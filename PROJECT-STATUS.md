@@ -418,11 +418,13 @@ where it is a handle and is screened before it is reported (the code of A-347).
 
 With the excerpts errata version effective, Polaris has 39 requirements and 674 scenarios.
 
-[Changelog timeline amendment 2.61](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
-It replaces REQ-polaris-generation-034 from version 2.56, the code excerpts errata (350 to 358 scenarios): each operator-agent
-render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+[Identity screening amendment 2.57](openspec/changes/dossier-identity-screening) is agent-adopted in A-350.
+It replaces REQ-polaris-generation-034 from version 2.56, the code excerpts errata (350 to 351 scenarios): check screens
+every string at an identity member of a submitted draft with the secret detectors, a match fails check with a finding that
+names no value, and no check record, advice file or report carries it; a finding's location, blockId and citationId are
+screened too (the code of A-349).
 
-With the changelog timeline version effective, Polaris has 39 requirements and 682 scenarios.
+With the identity screening version effective, Polaris has 39 requirements and 675 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
