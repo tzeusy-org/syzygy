@@ -91,7 +91,7 @@ Every other new sentence is appended to or set inside an existing line and appea
 
 ## Effect on bytes
 
-[Inferred] As `design.md` D7 states: the text states the code of syzygy-3efd.95 (`identity-screen.ts`, the location and identity screens in `finding-names.ts`, their wiring in `check.ts`; row A-349), whose tests (`view-level.test.ts`, `finding-names.test.ts`) pin the added scenario. Against main, that code makes a draft with a secret-shaped identity fail and rewrites the record and report where a value is withheld, which A-349 records; a draft with no withheld identity writes the bytes it wrote before, and no brief, schema, page or provider-mode byte moves.
+[Inferred] As `design.md` D7 states: the text states the code of syzygy-3efd.95 (`identity-screen.ts`, the location and identity screens in `finding-names.ts`, their wiring in `check.ts`; row A-349), whose tests (`view-level.test.ts`, `finding-names.test.ts`) pin the added scenario. Against main, that code makes a draft with a secret-shaped identity fail and rewrites the record and report where a value is withheld, which A-349 records, and does the same for an inventory and its inventory check record and report; a draft or inventory with no withheld identity and no withheld run in a finding's location writes the bytes it wrote before, and no brief, schema, page or provider-mode byte moves.
 '''
 (W / 'openspec/changes/dossier-identity-screening/SEMANTIC-DELTA.md').write_text(out, encoding='utf-8')
 assert not removed, removed

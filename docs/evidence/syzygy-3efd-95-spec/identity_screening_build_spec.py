@@ -44,7 +44,8 @@ lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row 
             "every string at an identity member of a submitted draft, whatever its form, is screened by the secret "
             "detectors, a match or a case screening cannot decide is a `schema` finding that names no value, and no check "
             "record, run advice file or report carries such a value; a finding's location, `blockId` and `citationId` are "
-            "screened as well. No draft schema, brief version or byte of a passing draft moves; one scenario is added. Every "
+            "screened as well, and inventory check screens an inventory by the same rules. No draft schema, brief version or "
+            "byte of a passing draft moves; one scenario is added. Every "
             "other sentence and scenario of the predecessor is carried unchanged; the exact changes are in SEMANTIC-DELTA.md. "
             "Unmentioned effective requirements are unchanged.")
 text = '\n'.join(lines)
@@ -58,38 +59,48 @@ replace('`at`, `blockId` and `citationId`, the record\'s `sessionId`, the adviso
         'of the record or report are not screened by it; from version 2.57 the next paragraph screens the identities, '
         '`sessionId` among them, and a finding\'s `at`, `blockId` and `citationId`.\n\n'
         f'From version {V} check SHALL screen every string at an identity member of the submitted draft, whatever its form, '
-        'with the secret detectors that screen finding details. An identity member is a member any draft schema types as a '
-        'handle or a list of handles, at any depth, the member\'s own value or each item of a list there, and also `scope` '
-        'and `sessionId`. A string a detector matches, or one screening cannot decide, SHALL be a `schema` finding at that '
+        'with the secret detectors that screen finding details. An identity member is a member whose name any draft schema '
+        'types, at some position, as a handle or a list of handles, wherever that name occurs in the submitted draft, and '
+        'also `scope` and `sessionId`; the string screened is the member\'s own value or each string item of a list there, at '
+        'any depth of nesting. A string a detector matches, or one screening cannot decide, SHALL be a `schema` finding at that '
         f'member\'s path with the detail `{WITHHELD_DETAIL}`, after every other finding, so such a draft does not pass check '
-        'and no such identity is rendered; the hero\'s identity keeps the screen refusal of version 2.17. The schema '
+        'and no such identity is rendered. The hero\'s identity is screened before them: where its `figure`, or the `id` of '
+        'its `omitted` member, is a string a secret detector matches, read as a repository path or as a file\'s body, check '
+        'SHALL refuse at stage `screen` with the reason `the hero identity is withheld by screening` before it reports any '
+        'finding, so no finding, record or report names it. The schema '
         'finding a value of another form also draws is reported as before. A value a detector matches that is not a handle '
         '(a token followed by a space and a word, say) is also withheld by each of its runs of handle characters that a '
         'detector matches alone. No check record, run advice file or check report SHALL carry a withheld value: each '
         'occurrence is replaced by `withheld-identity`. A value a detector matches is replaced wherever a string or a member '
         'name equals it and wherever it occurs between word boundaries, a word being a run of letters and digits, so a '
         'sentence or a composed name that carries it is scrubbed while a word that only contains it, a digest among them, '
-        'is left as written; a value screening cannot decide is replaced only where a string or a member name equals it. A '
-        'draft with no withheld value writes the bytes it wrote before. A member name in a finding\'s `at` that screening '
-        'withholds, its indices excepted, SHALL read `withheld-member`, and a location that still does not pass whole SHALL '
-        'read `$`; a finding\'s `blockId` or `citationId` that a detector matches, or that screening cannot decide, SHALL be left out. The identities, '
+        'is left as written; a value screening cannot decide is replaced only where a string or a member name equals it. In '
+        'a finding\'s `at`, each run of characters between `.`, `[`, `]` and `$` that is not all digits SHALL be screened as '
+        'a detail\'s word is, and one screening withholds SHALL read `withheld-member`; the location so written, with each '
+        'bracketed index written `[]`, SHALL then be screened against the secret detectors, and one that does not pass SHALL '
+        'read `$`. A draft with no withheld identity and no withheld run in a finding\'s location writes the bytes it wrote '
+        'before. A finding\'s `blockId` or `citationId` that a detector matches, or that screening cannot decide, SHALL be left out. The identities, '
         '`blockId` and `citationId` are screened against the secret detectors only, never the bound policy\'s denied paths: '
         'a denied-path word names a file, not a secret value, and an identity asserts no path, so `id_rsa` is an identity '
         'like any other. A location\'s member names are screened against both, as a detail\'s words are, an unknown member '
-        'name being text the draft wrote. A string at any other member is not an identity under this rule; the rules that '
-        'show it screen it where they show it.')
+        'name being text the draft wrote. `syzygy dossier inventory-check` checks an inventory by the same steps, so it runs '
+        'the same identity screen, finding, scrub and location rules over the submitted inventory, whose root carries '
+        '`sessionId`, and over the inventory check record and report it writes. A string at a member whose name no draft '
+        'schema types as a handle is not an identity under this rule; the rules that show it screen it where they show it. '
+        'A review verdict\'s `blockIds` and `spanIds`, which `syzygy dossier review-check` records, are not screened by this '
+        'rule (syzygy-3efd.96).')
 
 # 3. Its scenario, last in the requirement.
 assert text.endswith('\n'), 'the predecessor ends with a newline'
 text = text + ('\n#### Scenario: A secret-shaped identity fails check and no output carries it\n\n'
     '- **WHEN** a draft that passes check has every string at an identity member, `sessionId` among them and the hero\'s '
-    'excepted (it keeps its refusal of version 2.17), replaced value by value by a distinct token-shaped value (built as the fixtures build one: the four-character prefix of a GitHub '
+    'excepted (a withheld hero identity refuses check before any finding), replaced value by value by a distinct token-shaped value (built as the fixtures build one: the four-character prefix of a GitHub '
     'personal access token followed by 36 letters and digits, which a secret detector matches) followed by a space and '
     'the word `x`\n'
     f'- **THEN** check reports a `schema` finding with the detail `{WITHHELD_DETAIL}` at exactly each path that held one, '
     '`$.sessionId` among them, beside the schema findings the values of no handle form draw, and the draft fails check\n'
     '- **AND** none of the values, nor any token alone, appears in the check report, the check record, the run advice file '
-    'or render\'s refusal, and render writes no page and no `machine.json`\n')
+    'or render\'s refusal, and render refuses\n')
 
 assert '2.NN' not in text
 out.parent.mkdir(parents=True, exist_ok=True)
