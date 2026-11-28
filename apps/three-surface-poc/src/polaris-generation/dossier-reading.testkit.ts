@@ -121,6 +121,25 @@ export function figureKindsInput(): { readonly local: LocalRenderInput; readonly
   }] } as unknown as LocalRenderInput['draft'] } };
 }
 
+/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.62, syzygy-3efd.62) on the reading dossier's first section: the
+ * requirement's record `header`, stack `layers`, timeline `history` and matrix `stores`, with a long unbroken field label that must wrap. */
+export function htmlFiguresInput(): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
+  const { local, sources } = readingInput();
+  const sourceIds = [READING_SOURCE.sourceId];
+  const el = (id: string, label: string, epistemic = 'inferred') => ({ id, label, sourceIds, epistemic });
+  const kinded = (id: string, kind: string, title: string, figure: Record<string, unknown>) => ({ id, sectionId: 'one', kind, title, relationship: `how ${id} reads`,
+    disposition: { kind: 'produced', assetIds: [] }, nodes: [], edges: [], figure: { kind, ...figure } });
+  const draft = local.draft as unknown as Record<string, unknown>;
+  return { sources, local: { ...local, draft: { ...draft, diagrams: [
+    kinded('header', 'record', 'Header', { fields: [el('f-magic', 'magic (4 bytes)'), el('f-length', 'length (2 bytes)'), el('f-flags', 'flags', 'unknown'),
+      el('f-long', 'an_unbroken_field_label_that_is_far_longer_than_any_phone_column_can_hold_without_wrapping')] }),
+    kinded('layers', 'stack', 'Layers', { layers: [el('l-cli', 'CLI'), el('l-core', 'Core')] }),
+    kinded('history', 'timeline', 'History', { events: [{ ...el('e-1', 'First release'), when: 'v1.0' }, { ...el('e-2', 'Plugins'), when: 'v2.0' }] }),
+    kinded('stores', 'matrix', 'Stores', { columns: [el('k-sqlite', 'SQLite'), el('k-pg', 'Postgres')],
+      rows: [{ ...el('r-writers', 'Concurrent writers'), cells: [el('x-one', 'One'), el('x-many', 'Many')] }] }),
+  ] } as unknown as LocalRenderInput['draft'] } };
+}
+
 /** A figure walk (REQ-polaris-generation-034 version 2.40, syzygy-3efd.88) over the reading dossier's flow on section one: the five-node chain
  * `a` to `e`, its node `b` citing lines 1 to 1 of the reading source and `d` withheld, walked in three steps, `b`, `e` and `d`, each with the
  * section's one paragraph `forms`. */

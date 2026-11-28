@@ -1,5 +1,5 @@
 import { isRecord } from '@syzygy/support';
-import { CONTAINMENT_BOUNDS, CONTAINMENT_KIND, FIGURE_BOUNDS, figureMembersOf, hasContainmentForm, hasFigureKindForm, membersOfKind } from './draft-schema.js';
+import { CONTAINMENT_BOUNDS, CONTAINMENT_KIND, FIGURE_BOUNDS, HTML_FIGURE_BOUNDS, figureMembersOf, hasContainmentForm, hasFigureKindForm, hasHtmlFigureForm, isHtmlFigureKind, membersOfKind } from './draft-schema.js';
 
 /**
  * Figure fit (REQ-polaris-generation-034, dossier figure homes and fit 2.2; syzygy-3efd.20): whether each produced figure of a draft
@@ -93,6 +93,20 @@ function containmentShape(groups: unknown): FigureShape | undefined {
   return fault || !nested || total > CONTAINMENT_BOUNDS.total ? undefined : { kind: CONTAINMENT_KIND, groups: top };
 }
 
+/** Whether an HTML figure's form can be computed (version 2.62): it carries exactly its kind's members, each a list of records within its
+ * bounds, and, for a matrix, every row's cells a list within its bounds holding one cell for each column. Otherwise the draft holds a
+ * `figure-kind`, `schema` or `figure-matrix` finding for it. */
+function htmlFormComputable(diagram: Readonly<Record<string, unknown>>, version: unknown): boolean {
+  const takes = membersOfKind(diagram['kind'], version)!;
+  if (figureMembersOf(version).some((member) => Object.hasOwn(diagram, member) !== takes.includes(member))) return false;
+  const within = (value: unknown, [least, most]: readonly [number, number]): value is readonly Readonly<Record<string, unknown>>[] =>
+    Array.isArray(value) && value.length >= least && value.length <= most && value.every(isRecord);
+  if (!takes.every((member) => within(diagram[member], HTML_FIGURE_BOUNDS[member as keyof typeof HTML_FIGURE_BOUNDS]))) return false;
+  if (diagram['kind'] !== 'matrix') return true;
+  const columns = (diagram['columns'] as readonly unknown[]).length;
+  return (diagram['rows'] as readonly Readonly<Record<string, unknown>>[]).every((row) => within(row['cells'], HTML_FIGURE_BOUNDS.cells) && row['cells'].length === columns);
+}
+
 /** Rounded half away from zero to two places; the fit itself compares the unrounded size. The product is first cut to twelve significant
  * digits, so a binary representation just under a true half (1.005 × 100 = 100.49999…) still rounds up. */
 const twoPlaces = (value: number): number => Math.sign(value) * Math.round(Number((Math.abs(value) * 100).toPrecision(12))) / 100;
@@ -115,6 +129,12 @@ export function figureFit(doc: unknown, layout: FigureLayout | undefined): Figur
     examined += 1;
     const id = str(diagram['id']);
     if (layout === undefined) { entries.push({ diagram: id, unknown: NO_LAYOUT }); continue; }
+    // A v20 record, stack, timeline or matrix (version 2.62) shows its HTML form, which fills its box (D = C) and wraps, its text the 13 px the
+    // stylesheet sets: it fits at every viewport and has no entry, unless its form cannot be computed.
+    if (hasHtmlFigureForm(version) && isHtmlFigureKind(diagram['kind'])) {
+      if (!htmlFormComputable(diagram, version)) entries.push({ diagram: id, unknown: LAYOUT_FAILED });
+      continue;
+    }
     // A v11 containment (version 2.23) is examined as a sequence or swimlane is: its drawing or its phone form.
     const kinded = v7 && (diagram['kind'] === 'sequence' || diagram['kind'] === 'swimlane' || (hasContainmentForm(version) && diagram['kind'] === CONTAINMENT_KIND));
     const shape: FigureShape | undefined = kinded ? figureShape(diagram, version) : {

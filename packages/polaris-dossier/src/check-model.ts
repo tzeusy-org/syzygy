@@ -47,7 +47,7 @@ export type CheckFindingKind =
   | 'thesis-basis'
   | 'hero'
   // Version 2.5 (schema v7): members that do not fit a diagram's kind, and a participant or lane nothing names.
-  | 'figure-kind' | 'figure-unused'
+  | 'figure-kind' | 'figure-unused' | 'figure-matrix'
   // A v11 containment (REQ-polaris-generation-034 version 2.23).
   | 'containment-depth' | 'containment-size' | 'containment-flat'
   // Version 2.24's system model (v12).

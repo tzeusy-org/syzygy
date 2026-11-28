@@ -1,6 +1,6 @@
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import {
-  CONTAINMENT_KIND, DIAGRAM_KINDS, FIGURE_KINDS, QUOTE_LEAD_IN, checkShape, choice, handle, list, object, one, ref, refs, text, type Schema, type SchemaError, type SchemaWithDefs,
+  CONTAINMENT_KIND, DIAGRAM_KINDS, FIGURE_KINDS, HTML_FIGURE_KINDS, QUOTE_LEAD_IN, checkShape, choice, handle, list, object, one, ref, refs, text, type Schema, type SchemaError, type SchemaWithDefs,
 } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
 import { EXECUTION_SCOPES } from './execution-flags.js';
@@ -94,11 +94,16 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V18 = 'polaris-dossier-local-draft-v18';
  * may carry `regions`, each tying one node the hero draws to the Pole whose pages explain it, by the Pole's label (hero-regions.ts). Brief
  * v27 issues it. A v18 or earlier draft still checks and renders as before, and in a v10 to v18 draft the member is field-version. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V19 = 'polaris-dossier-local-draft-v19';
-/** The schema the brief issues: v19. */
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V19;
+/** v20 (REQ-polaris-generation-034 version 2.62, syzygy-3efd.62): a schema-v19 draft in every respect but one. A diagram's `kind` may also
+ * be one of the four HTML figure kinds, `record` (`fields`), `stack` (`layers`), `timeline` (`events`) and `matrix` (`columns` and `rows`),
+ * rendered as page text (html-figures.ts). Brief v28 issues it. A v19 or earlier draft still checks and renders as before, and in one each
+ * such kind and member is field-version. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V20 = 'polaris-dossier-local-draft-v20';
+/** The schema the brief issues: v20. */
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V20;
 export { CONTAINMENT_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
 const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
@@ -137,7 +142,9 @@ export const hasLevelForm = (version: unknown): boolean => version === LOCAL_DRA
  * (version 2.59, which reads every rule naming schema v18 as naming v19 too). */
 export const hasExcerptMarkForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V18 || hasHeroRegionForm(version);
 /** Whether the figure form of `hero` may carry `regions`: v19 (version 2.59). */
-export const hasHeroRegionForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V19;
+export const hasHeroRegionForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V19 || hasHtmlFigureForm(version);
+/** Whether a draft's diagrams may be of the four HTML figure kinds: v20 (version 2.62). */
+export const hasHtmlFigureForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V20;
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
 /** Whether a draft is of a known version that has no system model and is not v13, so `model` or a diagram's `view` in it is field-version
@@ -205,14 +212,28 @@ export const GROUPS_FIELD = 'groups';
 /** A v12 graph or containment diagram's one member (version 2.24), and the draft's system model. */
 export const VIEW_FIELD = 'view';
 export const MODEL_FIELD = 'model';
-export type FigureMember = typeof FIGURE_MEMBERS[number] | typeof GROUPS_FIELD | typeof VIEW_FIELD;
-/** The members a diagram of a draft's version may carry by its kind: v11 adds `groups` to v7's six, and v12 adds `view`. */
-export const figureMembersOf = (version: unknown): readonly FigureMember[] => (hasModelForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD]
+/** The four HTML figure kinds' members (v20, version 2.62), in the order a `field-version` finding names them. */
+export const HTML_FIGURE_MEMBERS = Object.freeze(['fields', 'layers', 'events', 'columns', 'rows'] as const);
+export type HtmlFigureMember = typeof HTML_FIGURE_MEMBERS[number];
+export type FigureMember = typeof FIGURE_MEMBERS[number] | typeof GROUPS_FIELD | typeof VIEW_FIELD | HtmlFigureMember;
+/** The members a diagram of a draft's version may carry by its kind: v11 adds `groups` to v7's six, v12 adds `view` and v20 the HTML kinds'. */
+export const figureMembersOf = (version: unknown): readonly FigureMember[] => (hasHtmlFigureForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD, ...HTML_FIGURE_MEMBERS]
+  : hasModelForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD]
   : hasContainmentForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD] : FIGURE_MEMBERS);
+/** The members each HTML figure kind takes (version 2.62). */
+export const HTML_KIND_MEMBERS: Readonly<Record<typeof HTML_FIGURE_KINDS[number], readonly HtmlFigureMember[]>> = Object.freeze({
+  record: ['fields'], stack: ['layers'], timeline: ['events'], matrix: ['columns', 'rows'],
+});
+/** Whether a kind is one of the four HTML figure kinds, whatever the draft's version. */
+export const isHtmlFigureKind = (kind: unknown): kind is typeof HTML_FIGURE_KINDS[number] => (HTML_FIGURE_KINDS as readonly unknown[]).includes(kind);
+/** The bounds of the HTML figure kinds' lists (version 2.62): `cells` is each matrix row's. */
+export const HTML_FIGURE_BOUNDS = Object.freeze({ fields: [1, 32] as const, layers: [2, 12] as const, events: [2, 30] as const, columns: [2, 5] as const,
+  rows: [1, 20] as const, cells: [2, 5] as const });
 /** The members only a v7 draft's diagram may carry, each a field-version finding in an earlier draft. */
 export const V7_FIGURE_MEMBERS = Object.freeze(['participants', 'messages', 'lanes', 'steps'] as const);
 /** The members a kind takes at a draft's version: `containment` is a kind only in v11, so in any other version it takes nothing known. */
-export const membersOfKind = (kind: unknown, version?: unknown): readonly FigureMember[] | undefined => (kind === 'sequence' ? ['participants', 'messages']
+export const membersOfKind = (kind: unknown, version?: unknown): readonly FigureMember[] | undefined => (hasHtmlFigureForm(version) && isHtmlFigureKind(kind) ? HTML_KIND_MEMBERS[kind]
+  : kind === 'sequence' ? ['participants', 'messages']
   : kind === 'swimlane' ? ['lanes', 'steps']
   // A v12 graph kind and a v12 containment take `view` alone (version 2.24).
   : hasModelForm(version) && (kind === CONTAINMENT_KIND || (DIAGRAM_KINDS as readonly unknown[]).includes(kind)) ? [VIEW_FIELD]
@@ -247,7 +268,7 @@ export type BaseMapName = typeof BASE_MAPS[number];
 export const BASE_BOUNDS = Object.freeze({ hide: [1, 20] as const, hidePaths: [1, 40] as const, select: [1, 40] as const, group: [1, 5] as const,
   groupPaths: [1, 8] as const, names: [1, 40] as const, reason: [1, 200] as const, viewElements: [0, 40] as const, viewRelationships: [0, 80] as const, boxes: 40 });
 /** The bounds of the v7 figure kinds' lists. */
-export const FIGURE_BOUNDS: Readonly<Record<Exclude<FigureMember, 'nodes' | 'edges' | 'groups' | 'view'>, readonly [number, number]>> = Object.freeze({
+export const FIGURE_BOUNDS: Readonly<Record<Exclude<FigureMember, 'nodes' | 'edges' | 'groups' | 'view' | HtmlFigureMember>, readonly [number, number]>> = Object.freeze({
   participants: [2, 5], messages: [1, 30], lanes: [2, 5], steps: [2, 20],
 });
 /** What a v6 draft's introduction rests on. */
@@ -590,7 +611,35 @@ export function draftSchemaDocument(parameters: DraftSchemaParameters): Record<s
   const planned = { ...object, properties: { ...object.properties, [FIGURE_PLAN_FIELD]: { description: FIGURE_PLAN_DESCRIPTION },
     diagrams: withLevels(withBaseViews(object.properties['diagrams'] as ArraySchema)), [MODEL_FIELD]: withBaseEnds(object.properties[MODEL_FIELD] as ObjectSchema),
     sections: withWalk(object.properties['sections'] as ArraySchema), deepDives: withWalk(object.properties['deepDives'] as ArraySchema) } } as unknown as DraftSchema;
-  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', { root: withHeroRegions(planned), defs: withExcerptMarks(defs) });
+  const html = { ...(planned as ObjectSchema), properties: { ...(planned as ObjectSchema).properties,
+    diagrams: withHtmlKinds((planned as ObjectSchema).properties['diagrams'] as ArraySchema) } } as unknown as DraftSchema;
+  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', { root: withHeroRegions(html), defs: withExcerptMarks(defs) });
+}
+
+/** The schema check reads a v20 draft against (version 2.62): the v14 to v19 check schema with the four HTML figure kinds. */
+export const htmlKindsDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => {
+  const { root, defs } = issuedDraftSchema(parameters);
+  const top = root as ObjectSchema;
+  return { defs, root: { ...top, properties: { ...top.properties, diagrams: withHtmlKinds(top.properties['diagrams'] as ArraySchema) } } as unknown as DraftSchema };
+};
+
+/** The v20 diagrams (version 2.62): every v19 form, and one form for each HTML figure kind, which shares a diagram's `id`, `title`, `home`,
+ * `kind`, `relationship` and `disposition` and carries its own members in place of `nodes`, `edges` and `view`. Every element is a claim as a
+ * node is; an event also has `when`, a short label, and a matrix row `cells`, one claim per column. */
+function withHtmlKinds(diagrams: ArraySchema): ArraySchema {
+  const arms = (diagrams.items as { readonly oneOf: readonly DraftSchema[] }).oneOf;
+  const graphArm = arms[0] as ObjectSchema;
+  const { nodes: _nodes, edges: _edges, [VIEW_FIELD]: _view, disposition, kind: _kind, ...shared } = graphArm.properties;
+  const claim = { id: handle, label: text, epistemic, citations: citations(1) };
+  const element = object(claim);
+  const own: Readonly<Record<typeof HTML_FIGURE_KINDS[number], Record<string, DraftSchema>>> = {
+    record: { fields: list(element, ...HTML_FIGURE_BOUNDS.fields) },
+    stack: { layers: list(element, ...HTML_FIGURE_BOUNDS.layers) },
+    timeline: { events: list(object({ id: handle, when: presentationLabel, label: text, epistemic, citations: citations(1) }), ...HTML_FIGURE_BOUNDS.events) },
+    matrix: { columns: list(element, ...HTML_FIGURE_BOUNDS.columns), rows: list(object({ ...claim, cells: list(element, ...HTML_FIGURE_BOUNDS.cells) }), ...HTML_FIGURE_BOUNDS.rows) },
+  };
+  const html = HTML_FIGURE_KINDS.map((kind) => object({ ...(shared as Record<string, DraftSchema>), kind: one(kind), ...own[kind], disposition: disposition as DraftSchema }));
+  return { ...diagrams, items: { oneOf: [...arms, ...html] } };
 }
 
 /** A v19 hero's regions (version 2.59, hero-regions.ts). */

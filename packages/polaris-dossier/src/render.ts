@@ -5,7 +5,7 @@ import {
   backtickSpans, COST_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
   type EpistemicMarking, type EvidenceAnchor, type GenerationExclusionReason, type GenerationSource, type LocalBlock,
   type LocalBase, type LocalDerivedFact, type LocalDerivedStructure, type LocalDisclosureItem, type LocalDraftLayer, type LocalEdgeRelation, type LocalPage, type LocalPageItem, type LocalRenderInput, type LocalSegment, type WithheldNote,
-  type DossierDraft, type DraftBlock, type DraftDiagramHome, type DraftContainmentGroup, type DraftFigure, type DraftFigureElement, type DraftParagraph,
+  type DossierDraft, type DraftBlock, type DraftDiagramHome, type DraftContainmentGroup, type DraftFigure, type DraftFigureElement, type DraftTimelineEvent, type HtmlFigureKind, type DraftParagraph,
 } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { collectBlocks, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
@@ -13,6 +13,7 @@ import { figurePlanFindings, withoutFigurePlan } from './figure-plan.js';
 import { levelFindings, viewLevelsAt, withoutLevels } from './view-level.js';
 import { codeMarkFindings, codeMarksAt, withoutCodeMarks } from './code-marks.js';
 import { heroRegionFindings, heroRegionsAt, withoutHeroRegions } from './hero-regions.js';
+import { htmlElementsOf, htmlFigureFindings } from './html-figures.js';
 import { walkFindings, walksAt, withoutWalks } from './walk.js';
 import { applyHeroFindings, relationDecisions } from './check-derive.js';
 import { applyContainmentFindings, groupsOf } from './containment.js';
@@ -24,7 +25,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { CONTAINMENT_KIND, UNDERSTANDING_ITEMS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { CONTAINMENT_KIND, UNDERSTANDING_ITEMS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -219,6 +220,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   findings.push(...levelFindings(walked, findings, {}));
   findings.push(...codeMarkFindings(walked, findings));
   findings.push(...heroRegionFindings(walked));
+  findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
   if (findings.length > 0) {
     return refuse('rederive', `draft revision ${draftRev.revision} passed its check, but checking it again at this render from the objects read now finds ${findings.length} finding(s); the stored result is not trusted, so nothing is rendered`,
       { reasons: findings.map((finding) => `${finding.kind} at ${finding.at}`) });
@@ -961,11 +963,14 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   };
   // A v7 sequence or swimlane (version 2.5): its participants, lanes and steps are rendered as nodes are, its messages as edges are.
   // A v11 containment (version 2.23): each group, at every level, is rendered as a node is.
-  const figureKind = (diagram: Readonly<Record<string, unknown>>): 'sequence' | 'swimlane' | typeof CONTAINMENT_KIND | undefined =>
+  // A v20 record, stack, timeline or matrix (version 2.62): each field, layer, event, column, row and cell is rendered as a node is.
+  const figureKind = (diagram: Readonly<Record<string, unknown>>): 'sequence' | 'swimlane' | typeof CONTAINMENT_KIND | HtmlFigureKind | undefined =>
     (hasFigureKindForm(doc['schemaVersion']) && (diagram['kind'] === 'sequence' || diagram['kind'] === 'swimlane') ? diagram['kind']
-      : hasContainmentForm(doc['schemaVersion']) && diagram['kind'] === CONTAINMENT_KIND ? CONTAINMENT_KIND : undefined);
+      : hasContainmentForm(doc['schemaVersion']) && diagram['kind'] === CONTAINMENT_KIND ? CONTAINMENT_KIND
+      : hasHtmlFigureForm(doc['schemaVersion']) && isHtmlFigureKind(diagram['kind']) ? diagram['kind'] : undefined);
   const elementsOf = (diagram: Readonly<Record<string, unknown>>): unknown[] => {
     const kind = figureKind(diagram);
+    if (isHtmlFigureKind(kind)) return htmlElementsOf(diagram, 0).map(({ element: part }) => part);
     return kind === CONTAINMENT_KIND ? groupsOf(diagram, 0).map(({ group }) => group) : kind === 'sequence' ? [...list(diagram['participants']), ...list(diagram['messages'])]
       : kind === 'swimlane' ? [...list(diagram['lanes']), ...list(diagram['steps'])] : [...list(diagram['nodes']), ...list(diagram['edges'])];
   };
@@ -1010,7 +1015,15 @@ export function buildLocalInput(inputs: BuildInputs): Built {
         };
         const records = (key: string): Readonly<Record<string, unknown>>[] => list(diagram[key]).filter(isRecord);
         const groupOf = (value: Readonly<Record<string, unknown>>): DraftContainmentGroup => ({ ...claimOf(value), children: list(value['children']).filter(isRecord).map(groupOf) });
-        const figure: DraftFigure = kind === CONTAINMENT_KIND ? { kind, groups: records('groups').map(groupOf) } : kind === 'sequence'
+        // A withheld event's `when` is withheld with its label (version 2.62): it renders as nothing.
+        const eventOf = (value: Readonly<Record<string, unknown>>): DraftTimelineEvent => {
+          const claim = claimOf(value);
+          return { ...claim, when: withheldNote(value) === undefined ? title(value['when']) : '' };
+        };
+        const figure: DraftFigure = kind === 'record' ? { kind, fields: records('fields').map(claimOf) } : kind === 'stack' ? { kind, layers: records('layers').map(claimOf) }
+          : kind === 'timeline' ? { kind, events: records('events').map(eventOf) }
+          : kind === 'matrix' ? { kind, columns: records('columns').map(claimOf), rows: records('rows').map((row) => ({ ...claimOf(row), cells: list(row['cells']).filter(isRecord).map(claimOf) })) }
+          : kind === CONTAINMENT_KIND ? { kind, groups: records('groups').map(groupOf) } : kind === 'sequence'
           ? { kind, participants: records('participants').map(claimOf), messages: records('messages').map((message) => ({ ...claimOf(message), from: text(message['from'])!, to: text(message['to'])! })) }
           : { kind, lanes: records('lanes').map(claimOf), steps: records('steps').map((step) => ({ ...claimOf(step), lane: text(step['lane'])! })) };
         return {
