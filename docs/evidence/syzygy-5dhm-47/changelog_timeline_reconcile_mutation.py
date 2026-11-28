@@ -22,9 +22,9 @@ CHECK_RUN = ['python3', CHECK, '--check']
 COUNT_RUN = ['python3', COUNT]
 
 MUTANTS = [
-    ('status-count-off', STATUS, 'Polaris has 39 requirements and 660 scenarios.', 'Polaris has 39 requirements and 659 scenarios.',
+    ('status-count-off', STATUS, 'Polaris has 39 requirements and 646 scenarios.', 'Polaris has 39 requirements and 645 scenarios.',
      CHECK_RUN, 'does not declare the exact changelog timeline census'),
-    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 660 scenarios.', 'Polaris has 39 requirements and 659 scenarios.',
+    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 646 scenarios.', 'Polaris has 39 requirements and 645 scenarios.',
      COUNT_RUN, 'changelog timeline count differs'),
     ('status-route-old-id', STATUS, 'is agent-adopted in A-341.', 'is agent-adopted in A-338.',
      CHECK_RUN, 'does not route changelog timeline v2.47'),
@@ -34,19 +34,19 @@ MUTANTS = [
      CHECK_RUN, 'differs from the reviewed v2.47 subject'),
     ('row-old-tag', LEDGER, '| `polaris-dossier-changelog-timeline-v2.47` |', '| `polaris-dossier-changelog-timeline-v2.40` |',
      CHECK_RUN, 'calls changelog timeline v2.47 adopted while it is not in force'),
-    ('row-test-is-rough', CHECK, 'for line in adoption_table_rows(root) if is_chlog_row(line)]',
-     'for line in adoption_table_rows(root) if is_rough_row(line)]', CHECK_RUN, 'changelog timeline: malformed adoption identity'),
+    ('row-test-is-impwit', CHECK, 'for line in adoption_table_rows(root) if is_chlog_row(line)]',
+     'for line in adoption_table_rows(root) if is_impwit_row(line)]', CHECK_RUN, 'changelog timeline: malformed adoption identity'),
     ('census-skips-chlog', CHECK, '                a, extra_a = compose_figure_by_id(a, chlog_amendment, CHLOG_REPLACES)\n'
      '                b, extra_b = compose_figure_by_name(b, chlog_amendment, CHLOG_REPLACES)\n',
      '                extra_a = extra_b = []\n', CHECK_RUN, 'FAIL  R3'),
     ('expected-skips-chlog', CHECK, '        n_scen += chlog_delta(root, findings)\n', '        pass\n', CHECK_RUN, 'FAIL  R3'),
-    ('projection-skips-chlog', CHECK, '                                            findings.append("POLARIS changelog timeline: selected census projections disagree")\n'
-     '                                        selected_population = by_id\n',
-     '                                            findings.append("POLARIS changelog timeline: selected census projections disagree")\n',
+    ('projection-skips-chlog', CHECK, '                                                    findings.append("POLARIS changelog timeline: selected census projections disagree")\n'
+     '                                                selected_population = by_id\n',
+     '                                                    findings.append("POLARIS changelog timeline: selected census projections disagree")\n',
      CHECK_RUN, 'selected census differs'),
     ('status-want-unadjusted', CHECK, "            want = (want[0], str(int(want[1]) - chlog_delta(root, findings)))\n", '',
      CHECK_RUN, 'FAIL  R5'),
-    ('rough-filter-keeps-chlog-row', CHECK, 'not is_rough_row(line) and not is_chlog_row(line)', 'not is_rough_row(line)',
+    ('impwit-filter-keeps-chlog-row', CHECK, 'not is_impwit_row(line) and not is_chlog_row(line)', 'not is_impwit_row(line)',
      CHECK_RUN, 'FAIL'),
 ]
 
@@ -62,7 +62,7 @@ for name, rel, old, new, command, expect in MUTANTS:
     path = root / rel
     body = path.read_text(encoding='utf-8')
     count = body.count(old)
-    assert count == 1 or name == 'rough-filter-keeps-chlog-row', (name, count)
+    assert count == 1 or name == 'impwit-filter-keeps-chlog-row', (name, count)
     path.write_text(body.replace(old, new), encoding='utf-8')
     try:
         run = subprocess.run(command, cwd=root, capture_output=True, text=True)
