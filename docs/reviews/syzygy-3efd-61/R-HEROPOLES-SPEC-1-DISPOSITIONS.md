@@ -4,8 +4,10 @@ Review: `R-HEROPOLES-SPEC-1-RAW.md` in this directory, verdict `REVISE` (line 2)
 
 The repairs are on `agent/syzygy-3efd.61-spec`:
 
-- the spec commit `facf27fc6`, which changes the build script, the rebuilt spec, the package prose and the checker's bound digest;
-- the commit that lands this file, which also rebinds row A-353 to `facf27fc6` and moves the census from 681 to 685.
+- the spec commit `facf27fc6`, which changes the build script, the rebuilt spec, the package prose and the checker's bound digest, and the commit `7f54cbf00`, which landed this file and moved the census from 681 to 685;
+- the merge `fa007f25d`, which brings in walk coverage 2.58 as repaired under its own review 1;
+- the spec commit `a652ef3a8`, which rebuilds the repaired 2.59 over that 2.58 and rewires it;
+- the commit that rebinds row A-353 to `a652ef3a8`.
 
 Every repaired sentence is in `docs/evidence/syzygy-3efd-61/hero_poles_build_spec.py`, and the spec is rebuilt from it. The code on `agent/syzygy-3efd.61` is aligned to this text in a later commit there (findings 3, 4 and 12, and the six tests of 13).
 
@@ -97,6 +99,6 @@ The review held four things, and the repairs keep each of them:
 - the free version numbers;
 - the revert.
 
-The delta now inserts eight scenarios and the five paragraphs over 2.58. No 2.58 line is changed: the delta script reports 0 changed and 2,436 kept.
+The delta now inserts eight scenarios and the five paragraphs over 2.58. No 2.58 line is changed: the delta script reports 0 changed and 2,436 kept, over the 2.58 merged at `fa007f25d` as over the one the review read.
 
-The revert gains a first step, `git revert facf27fc6`, before the earlier `git revert 22a211ded` and the `git rm -r`.
+The merge `fa007f25d` resets both scripts to 2.58's bytes, and `a652ef3a8` re-adds the wiring. So the revert is `git revert a652ef3a8` followed by the `git rm -r` of the package and evidence, as before.
