@@ -1,7 +1,7 @@
 {
-  "subject": "REQ-polaris-generation-034 version 2.52 the cliffs (syzygy-5dhm.116)",
+  "subject": "REQ-polaris-generation-034 version 2.60 the cliffs (syzygy-5dhm.116)",
   "rule": "AGENTS.md verification rule 6",
-  "commit": "f5fb85a8d6ca805b276eb2ce0497061a8467ed2a",
+  "commit": "67b969dd50db2e4446e3c7c27659f2c2b20a2c34",
   "files": [
     "packages/polaris-dossier/src/limits-recognize.ts",
     "packages/polaris-dossier/src/limits.ts",
