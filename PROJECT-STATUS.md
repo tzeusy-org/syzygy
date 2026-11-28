@@ -417,6 +417,13 @@ excerpts text agrees with itself and the code on the skip rule, the order of sch
 where it is a handle and is screened before it is reported (the code of A-347).
 
 With the excerpts errata version effective, Polaris has 39 requirements and 674 scenarios.
+
+[Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
+It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 50 scenarios): review-check screens
+every string and member name of a fidelity or design verdict with the run's secret detectors; a match, or a case
+screening cannot decide, refuses the verdict, which is frozen as a fixed document carrying none of its bytes.
+
+With the verdict screening version effective, Polaris has 39 requirements and 678 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
