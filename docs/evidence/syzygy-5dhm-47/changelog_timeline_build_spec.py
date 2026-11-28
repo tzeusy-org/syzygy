@@ -2,9 +2,9 @@
 """syzygy-5dhm.47: build REQ-polaris-generation-034 version VERSION (changelog timeline) from the effective predecessor's bytes.
 
 Usage: changelog_timeline_build_spec.py <predecessor spec.md> <predecessor label> <out>
-<predecessor label> is the banner's words for the predecessor, for example 'version 2.44 (the rough-edge markers, syzygy-5dhm.46, A-338)'.
+<predecessor label> is the banner's words for the predecessor, for example 'version 2.48 (the docs and code, syzygy-5dhm.119, A-342)'.
 The script replaces the title (line 1) and the banner (the one line starting 'Candidate version '), places three paragraphs immediately
-after the rough-edges page paragraph, eight scenarios immediately after the last scenario (the end of the file), and appends one sentence
+after the docs-and-code page paragraph, eight scenarios immediately after the last scenario (the end of the file), and appends one sentence
 to each of the oracle's Observable, Oracle and Falsifier lines. Every other byte is the predecessor's; removing these additions and
 restoring the title and banner recovers it. Rebuilding as another version is a re-run with VERSION changed.
 """
@@ -15,7 +15,7 @@ VERSION = '2.47'
 TAG = f'polaris-dossier-changelog-timeline-v{VERSION}'
 
 NEW_TITLE = '# Dossier changelog timeline'
-ANCHOR = 'Where a render holds both the derived structure and the member, it SHALL publish one reference page, `reference/rough-edges.html`'
+ANCHOR = 'Where a render holds both the derived structure and the member, it SHALL publish one reference page, `reference/docs-and-code.html`'
 
 # The heading grammar, verbatim as the code compiles it (`changelog-recognize.ts`), with the date forms written once as DATE.
 VERSION_HEADING = (r'^\[?(?:[A-Za-z][A-Za-z0-9_.-]* +)?v?([0-9]+(?:\.[0-9]+){1,3}(?:(?:a|b|rc|\.dev|\.post)[0-9]+)?(?:-[0-9A-Za-z.]+)?'
@@ -75,7 +75,7 @@ PARAGRAPHS = [
     # The page and the machine view.
     'Where a render holds both the derived structure and the member, it SHALL publish one reference page, `reference/timeline.html`, '
     'titled `Release timeline`, linked in the reading order and on `contents.html` as the last of the items after the Sources page: after '
-    'the computed maps, the test-names page and the rough-edges page where each is published, and opening with a legend of its own: the '
+    'the computed maps, the test-names page, the rough-edges page and the docs-and-code page where each is published, and opening with a legend of its own: the '
     'view switch a map page\'s legend carries, and what `Derived by Syzygy` and `Not established.` mean there. Its section `<section '
     'id="release-timeline" data-reading-level="1" data-topics="">` holds: a note naming the revision, the bound screening policy, the rule '
     'and its version, the candidate names and the three forms, that a heading naming another product\'s version is read as an entry too, that an entry is a heading whose whole text names a version and that the '
@@ -139,7 +139,7 @@ SCENARIOS = '''
 
 - **WHEN** a render holds the derived structure and a member whose timelines are `CHANGELOG.md`, with 1.1.0 dated 2019-02-15 quoted `## [1.1.0] - 2019-02-15 <b>`, 1.0.1 written 2018-13-01 and 1.0.0, and docs/HISTORY.rst with 0.9 undated, and whose one Unknown file is pkg/CHANGES.txt (`no-version-heading`)
 - **THEN** `reference/timeline.html` holds the `CHANGELOG.md` timeline in the file's order, its entry `1.1.0, dated 2019-02-15, heading at line 5:` with its quote shown as `## [1.1.0] - 2019-02-15 &lt;b&gt;`, `Derived by Syzygy` and its evidence, the entry `1.0.1, dated 2018-13-01 as written, which is no calendar date`, the entry `0.9, undated`, the `Not established.` floor sentence, and the Unknown file's item with `data-unknown-reason="mapping-coverage-absent"`
-- **AND** `contents.html` links the page after the rough-edges page where that is published, `machine.json`'s `changelogTimeline` holds its page and the member's timelines, the page holds no script and no link to a changelog, and at 390 by 844 pixels a path, a heading and an Unknown file each wider than the screen wrap inside it with no sideways scroll
+- **AND** `contents.html` links the page after the docs-and-code page where that is published, `machine.json`'s `changelogTimeline` holds its page and the member's timelines, the page holds no script and no link to a changelog, and at 390 by 844 pixels a path, a heading and an Unknown file each wider than the screen wrap inside it with no sideways scroll
 
 #### Scenario: Release timeline Unknown when the tree is not listed
 
@@ -185,7 +185,7 @@ def build(prior: str, label: str) -> str:
     assert len(banners) == 1, 'predecessor banner'
     lines[banners[0]] = banner(label)
     at = [i for i, line in enumerate(lines) if line.startswith(ANCHOR)]
-    assert len(at) == 1, 'rough-edges page anchor'
+    assert len(at) == 1, 'docs-and-code page anchor'
     for k, paragraph in enumerate(PARAGRAPHS):
         lines[at[0] + 1 + 2 * k:at[0] + 1 + 2 * k] = ['', paragraph]
     spec = '\n'.join(lines)
