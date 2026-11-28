@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
 import { findBrowserExecutable, launchBrowser, type Browser } from '../cdp-browser.js';
-import { walkInput } from './dossier-reading.testkit.js';
+import { walkInput, zoomInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
 const executable = findBrowserExecutable();
@@ -124,6 +124,46 @@ it.skipIf(executable === undefined)('ties each step and its box both ways under 
       expect(stops).toEqual(['node:', 'walk-flow-1:item1', 'node:', 'walk-flow-2:item2', 'edge:', 'edge:', 'edge:', 'edge:',
         'item:box1', 'item:box1', 'item:box2', 'item:box2', 'item:box3', 'item:box3']);
       expect(await page.evaluate('document.scripts.length')).toBe(0);
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await browser?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 60_000);
+
+// R-WALKCOV-SPEC-1 finding 1 (version 2.58): a step box that also holds a zoom link of version 2.50 outlines its item while its `walk-source`
+// link holds the focus, and not while the zoom link does; the item still outlines the box, and the pointer over the box outlines the item.
+it.skipIf(executable === undefined)('outlines a step\'s item from its box\'s source link, never from the zoom link the box also holds', async () => {
+  if (!executable) throw Error('Browser required');
+  const directory = await mkdtemp(join(tmpdir(), 'polaris-walk-zoom-pairing-'));
+  let browser: Browser | undefined;
+  try {
+    for (const [path, content] of renderLocalDossier(zoomInput(true)).files) {
+      await mkdir(dirname(join(directory, path)), { recursive: true });
+      await writeFile(join(directory, path), content);
+    }
+    browser = await launchBrowser(executable);
+    const page = await browser.newPage();
+    try {
+      await page.setViewport(1440, 900);
+      await page.navigate(pathToFileURL(join(directory, 'index.html')).href);
+      expect(await page.evaluate('document.scripts.length')).toBe(0);
+      const item = 'getComputedStyle(document.querySelector("#figure-flow .figure-walk>li:nth-child(1)")).outlineStyle';
+      // Step 1's box holds both links.
+      expect(await page.evaluate('[...document.querySelectorAll("#walk-flow-1 a")].map(a => a.className)')).toEqual(['walk-source', 'zoom-link']);
+      await page.evaluate('document.querySelector("#walk-flow-1 .zoom-link").focus()');
+      expect(await page.evaluate('document.activeElement.className')).toBe('zoom-link');
+      expect(await page.evaluate(item)).toBe('none');
+      await page.evaluate('document.querySelector("#walk-flow-1 .walk-source").focus()');
+      expect(await page.evaluate(item)).toBe('dashed');
+      await page.evaluate('document.activeElement.blur()');
+      expect(await page.evaluate(item)).toBe('none');
+      const at = await page.evaluate<number[]>(`(() => { const e = document.querySelector("#walk-flow-1"); e.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = e.getBoundingClientRect(); return [r.left + 8, r.top + r.height / 2]; })()`);
+      await page.mouseMove(at[0]!, at[1]!);
+      expect(await page.evaluate(item)).toBe('dashed');
     } finally {
       await page.close();
     }

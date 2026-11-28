@@ -10,6 +10,12 @@ vi.mock('./walk-advice.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./walk-advice.js')>();
   return { ...actual, walkAdvice: (...args: Parameters<typeof actual.walkAdvice>) => { if (walkAdviceFails.on) throw new Error('walk advice failed'); return actual.walkAdvice(...args); } };
 });
+// Walk coverage (version 2.58) fails on demand too (R-WALKCOV-SPEC-1 note 5).
+const walkCoverageFails = vi.hoisted(() => ({ on: false }));
+vi.mock('./walk-coverage.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./walk-coverage.js')>();
+  return { ...actual, walkCoverage: (...args: Parameters<typeof actual.walkCoverage>) => { if (walkCoverageFails.on) throw new Error('walk coverage failed'); return actual.walkCoverage(...args); } };
+});
 import { issueBrief } from './brief.js';
 import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
@@ -292,6 +298,19 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
     const plain = await checked(A, walkDraft(WRITE(), WRITE_RELS(), [writeView()]));
     if (!plain.result.ok || !('quotations' in plain.result.report)) throw new Error('refused');
     expect(plain.result.report.walkCoverage).toEqual({ figures: [] });
+    // A failure to compute it leaves the member out and check otherwise as it was.
+    walkCoverageFails.on = true;
+    let failed: Awaited<ReturnType<typeof checked>>;
+    try { failed = await checked(A, doc); } finally { walkCoverageFails.on = false; }
+    if (!failed.result.ok || !('quotations' in failed.result.report)) throw new Error('refused');
+    expect([failed.result.report.outcome, failed.result.report.findings.length, 'walkCoverage' in failed.result.report]).toEqual(['passed', 0, false]);
+    const { walkCoverage: _gone, ...rest } = result.report as unknown as Doc;
+    expect(Object.keys(failed.result.report)).toEqual(Object.keys(rest));
+    // A walked v16 draft with a `schema` finding carries no member.
+    const broken = await checked(A, { ...doc, unknownMember: true });
+    if (!broken.result.ok || !('quotations' in broken.result.report)) throw new Error('refused');
+    expect(broken.result.report.findings.some((finding) => finding.kind === 'schema')).toBe(true);
+    expect('walkCoverage' in broken.result.report).toBe(false);
     const earlier = await checked(A, walkDraft(WRITE(), WRITE_RELS(), [writeView()], S1(), V15));
     if (!earlier.result.ok || !('quotations' in earlier.result.report)) throw new Error('refused');
     expect('walkCoverage' in earlier.result.report).toBe(false);
