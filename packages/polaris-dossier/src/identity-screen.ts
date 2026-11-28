@@ -81,7 +81,8 @@ const isWordChar = (code: number): boolean => (code >= 48 && code <= 57) || (cod
  * rewriting it within Syzygy's own words and member names would garble the record rather than protect anything. Each string is read once,
  * looking up the word run at each boundary in a map, so the cost grows with the output's length, not with the number of values. The
  * outputs a failed draft still writes (its check record, the run's advice file built from the records, and check's report) read the
- * draft for advice and counts, and each is passed through this before it is written or returned, whatever member names an identity. */
+ * draft for advice and counts, and each is passed through this before it is written or returned, whatever member names an identity. Every
+ * withheld value is also replaced in its JSON-quoted spelling and its member path spelling (`.<value>`), wherever they occur. */
 export function withoutWithheldIdentities<T>(value: T, withheld: ReadonlyMap<string, WithheldReason>): T {
   if (withheld.size === 0) return value;
   // Each matched value under the longest word run it holds (the first of equal length) and that run's offset in it, longest value first.
@@ -97,8 +98,51 @@ export function withoutWithheldIdentities<T>(value: T, withheld: ReadonlyMap<str
     byRun.set(anchor.run, list);
   }
   for (const list of byRun.values()) list.sort((x, y) => y.value.length - x.value.length);
-  const words = (text: string): string => {
-    if (withheld.has(text)) return IDENTITY_WITHHELD_WORDS;
+  // Every withheld value, matched or undecided, is also withheld in the two spellings Syzygy's own words quote it in (syzygy-3efd.95, spec86's
+  // finding): its JSON-quoted spelling (`"<value>"`, as a detail built with `JSON.stringify` writes it inside a sentence) and its member
+  // path spelling (`.<value>`, ending at the end or before `.`, `[`, `]` or a character that is neither a letter, a digit nor one of `_:-`).
+  // Fail-closed, at the cost of rewriting a short undecided value there; a value holding a character outside a path run is matched longest first.
+  // Each string is read once for both: a quoted span is looked up whole in a set, and a path run (a `.` and the letters, digits and `_:-`
+  // after it) likewise; only a value holding another character is searched for by itself, and such values are few.
+  const jsonSpellings = new Set([...withheld.keys()].map((v) => JSON.stringify(v)));
+  const PATH_CHAR = /[A-Za-z0-9_:-]/u;
+  const simplePaths = new Set([...withheld.keys()].filter((v) => /^[A-Za-z0-9_:-]+$/u.test(v)));
+  const otherPaths = [...withheld.keys()].filter((v) => !simplePaths.has(v)).sort((x, y) => y.length - x.length).map((v) => `.${v}`);
+  const QUOTED = JSON.stringify(IDENTITY_WITHHELD_WORDS), PATHED = `.${IDENTITY_WITHHELD_WORDS}`;
+  const spellings = (text: string): string => {
+    if (!text.includes('"') && !text.includes('.')) return text;
+    let out = '', from = 0, i = 0;
+    while (i < text.length) {
+      const c = text[i];
+      if (c === '"') {
+        let j = i + 1;
+        while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+        if (j < text.length && jsonSpellings.has(text.slice(i, j + 1))) { out += text.slice(from, i) + QUOTED; from = i = j + 1; continue; }
+        i++; continue;
+      }
+      if (c === '.') {
+        let j = i + 1;
+        while (j < text.length && PATH_CHAR.test(text[j]!)) j++;
+        if (j > i + 1 && simplePaths.has(text.slice(i + 1, j))) { out += text.slice(from, i) + PATHED; from = i = j; continue; }
+      }
+      i++;
+    }
+    let result = from === 0 ? text : out + text.slice(from);
+    for (const path of otherPaths) {
+      if (!result.includes(path)) continue;
+      let built = '', start = 0, at = result.indexOf(path);
+      while (at >= 0) {
+        const end = at + path.length;
+        if (end === result.length || !PATH_CHAR.test(result[end]!)) { built += `${result.slice(start, at)}${PATHED}`; start = end; at = result.indexOf(path, end); }
+        else at = result.indexOf(path, at + 1);
+      }
+      result = built + result.slice(start);
+    }
+    return result;
+  };
+  const words = (whole: string): string => {
+    if (withheld.has(whole)) return IDENTITY_WITHHELD_WORDS;
+    const text = spellings(whole);
     if (byRun.size === 0) return text;
     let out = '', from = 0, i = 0;
     while (i < text.length) {
