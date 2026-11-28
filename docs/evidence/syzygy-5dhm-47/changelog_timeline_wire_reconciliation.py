@@ -3,13 +3,13 @@
 
 Usage: changelog_timeline_wire_reconciliation.py <worktree> <subject sha256>
 Edits scripts/check_spec_reconciliation.py and scripts/count_polaris_effective_scenarios.py in place: each place the predecessor version
-(SRC below: the v2.55 view levels errata, syzygy-3efd.91) is wired gains the same wiring for this version with SRC as its predecessor,
+(SRC below: the v2.56 code excerpts errata, syzygy-3efd.94) is wired gains the same wiring for this version with SRC as its predecessor,
 every filter that leaves out SRC's row also leaves out this one (this version stands on SRC, so it leaves with it), and a selftest case
-mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.54 code excerpts) is marked first, then SRC is
+mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.55 view levels errata) is marked first, then SRC is
 renamed to this version, then the marks are restored, so no rename collides. Each edit asserts its anchor occurs once, so a run over a
 changed predecessor stops rather than guessing. Run once, over main's two scripts. Earlier revisions of this file (in git history) wired the
 same version, then numbered 2.47, over the v2.44 rough-edge markers, the v2.48 docs and code, the v2.49 imports corroboration and the v2.50
-view levels before those landed in turn; it was renumbered 2.61 so that it follows main's v2.54, and rebuilt over the v2.55 view levels errata.
+view levels before those landed in turn; it was renumbered 2.61 so that it follows main's v2.54, and rebuilt over the v2.55 view levels errata and the v2.56 code excerpts errata.
 """
 import pathlib
 import re
@@ -17,14 +17,14 @@ import sys
 
 VERSION = '2.61'
 # The predecessor this version is cloned from and composed over, and that predecessor's own predecessor.
-SRC = {'low': 'vlerr', 'up': 'VLERR', 'name': 'view levels errata', 'cap': 'View levels errata', 'change': 'dossier-view-levels-errata',
-       'case': 'view-levels-errata-', 'version': '2.55', 'bead': 'syzygy-3efd.91'}
-PREV = {'low': 'codeex', 'up': 'CODEEX', 'name': 'code excerpts', 'cap': 'Code excerpts', 'version': '2.54', 'bead': 'syzygy-3efd.33'}
+SRC = {'low': 'cxerr', 'up': 'CXERR', 'name': 'code excerpts errata', 'cap': 'Code excerpts errata', 'change': 'dossier-code-excerpts-errata',
+       'case': 'code-excerpts-errata-', 'version': '2.56', 'bead': 'syzygy-3efd.94'}
+PREV = {'low': 'vlerr', 'up': 'VLERR', 'name': 'view levels errata', 'cap': 'View levels errata', 'version': '2.55', 'bead': 'syzygy-3efd.91'}
 # How deep SRC's selected census projection sits (it nests inside its predecessor's).
-SEL = ' ' * 60
+SEL = ' ' * 64
 # SRC's own selftest mutates one clause of its spec; this version's case mutates one of its own.
-SRC_BOUND = ('    current_bound = "Syzygy SHALL refuse the render and write no page, rather than pass that view over"\n'
-             '    changed = "Syzygy SHALL pass that view over"\n')
+SRC_BOUND = ('    current_bound = "citation therefore skips none of them"\n'
+             '    changed = "citation therefore skips them"\n')
 MY_BOUND = ('    current_bound = "the recognizer reads and lists at most 200 files"\n'
             '    changed = "the recognizer reads and lists at most 201 files"\n')
 
@@ -71,7 +71,7 @@ def rename(text: str) -> str:
         text = text.replace(old, new)
     for old, new in (("changelog timeline' own", "changelog timeline's own"), ('changelog timeline require ', 'changelog timeline requires '),
                      ('changelog timeline add to', 'changelog timeline adds to'),
-                     ('With the levels errata', 'With the changelog timeline')):
+                     ('With the excerpts errata', 'With the changelog timeline')):
         text = text.replace(old, new)
     for old, mark in MARKS:
         text = text.replace(mark, old)

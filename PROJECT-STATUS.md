@@ -410,11 +410,13 @@ clause and a refused render for a zoom target that fails the inertness check, an
 
 With the levels errata version effective, Polaris has 39 requirements and 673 scenarios.
 
-[Changelog timeline amendment 2.61](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
-It replaces REQ-polaris-generation-034 from version 2.55, the view levels errata (349 to 357 scenarios): each operator-agent
-render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+[Code excerpts errata amendment 2.56](openspec/changes/dossier-code-excerpts-errata) is agent-adopted in A-348.
+It replaces REQ-polaris-generation-034 from version 2.55, the view levels errata (349 to 350 scenarios): the code
+excerpts text agrees with itself and the code on the skip rule, the order of schema findings, range-beyond-blob, the
+10,000,000 line bound and the line boxes of bands and gutter numbers; and a finding detail names a draft identity only
+where it is a handle and is screened before it is reported (the code of A-347).
 
-With the changelog timeline version effective, Polaris has 39 requirements and 681 scenarios.
+With the excerpts errata version effective, Polaris has 39 requirements and 674 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
