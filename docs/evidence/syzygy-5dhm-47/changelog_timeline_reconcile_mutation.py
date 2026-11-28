@@ -47,7 +47,7 @@ MUTANTS = [
     ('status-want-unadjusted', CHECK, "            want = (want[0], str(int(want[1]) - chlog_delta(root, findings)))\n", '',
      CHECK_RUN, 'FAIL  R5'),
     ('codeex-filter-keeps-chlog-row', CHECK, 'not is_codeex_row(line) and not is_chlog_row(line)', 'not is_codeex_row(line)',
-     CHECK_RUN, 'FAIL'),
+     CHECK_RUN, 'FAIL  R'),
 ]
 
 baseline = {}
