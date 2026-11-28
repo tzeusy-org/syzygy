@@ -8,7 +8,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-view-levels-errata/proposed/polaris-generation/spec.md` (dossier view levels errata version 2.55, row A-346, tag `polaris-dossier-view-levels-errata-v2.55`; sha256 `530a79f837497883430ba9ca98f8965e005abb50b64cb6f4a35e9b302c5776fb`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-code-excerpts-errata/proposed/polaris-generation/spec.md`, sha256 `735a1ed6045c94c21b2c550e4c021486c2a60b474490cfd50e6196d1402bff80`) replaces that text, composed after version 2.55. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.55's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-view-levels-errata/proposed/polaris-generation/spec.md` (dossier view levels errata version 2.55, row A-346, tag `polaris-dossier-view-levels-errata-v2.55`; sha256 `9831c976e1b52bb681fc57f324a5a2758ad0fbb05db13204e112605a68384cde`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-code-excerpts-errata/proposed/polaris-generation/spec.md`, sha256 `99dc606ae36ac2dc8f59b364adaaaef597610adf43b3ee03874f7a2828159799`) replaces that text, composed after version 2.55. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.55's, byte for byte.
 
 ## Carried unchanged
 

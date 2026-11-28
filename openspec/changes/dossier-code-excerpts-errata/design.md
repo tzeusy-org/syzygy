@@ -19,8 +19,8 @@
   - the counter's chain;
   - the prose that names "over 2.55";
   - then the row is rebound and the three checks are re-run in a fresh clone.
-- [Observed] The predecessor hashes to `530a79f837497883430ba9ca98f8965e005abb50b64cb6f4a35e9b302c5776fb`. The build script edits it only at anchors it asserts occur exactly once.
-- [Observed] REQ-034 goes from 349 scenarios to 350, and Polaris from 670 to 671. No draft schema or brief version is taken.
+- [Observed] The predecessor hashes to `9831c976e1b52bb681fc57f324a5a2758ad0fbb05db13204e112605a68384cde`, as syzygy-3efd.91 stands at `39880f5aa` after merging main; it was `530a79f837497883430ba9ca98f8965e005abb50b64cb6f4a35e9b302c5776fb` before .91's last repairs (two scenario lines and one paragraph line, none at an anchor of this build). The build script edits it only at anchors it asserts occur exactly once.
+- [Observed] REQ-034 goes from 349 scenarios to 350, and Polaris from 673 to 674 (session usage 2.45, A-339, added three REQ-033 scenarios to main after this package was first built at 670 to 671). No draft schema or brief version is taken.
 
 ## D2. The range condition read on its own, and the absent path (bead points 1 and 6)
 

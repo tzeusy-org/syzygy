@@ -3847,7 +3847,7 @@ CXERR_REPLACES = (POLARIS_ID + "034",)
 CXERR_COUNT_SCOPE = "With the excerpts errata"
 CXERR_COUNT_PREFIX = "With the excerpts errata version effective, Polaris has "
 CXERR_SUBJECTS = {
-    CXERR_SPEC: "735a1ed6045c94c21b2c550e4c021486c2a60b474490cfd50e6196d1402bff80",
+    CXERR_SPEC: "99dc606ae36ac2dc8f59b364adaaaef597610adf43b3ee03874f7a2828159799",
 }
 CXERR_BOUND_PARTS = len(CXERR_SUBJECTS)
 
