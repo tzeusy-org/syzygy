@@ -409,6 +409,12 @@ text agrees with itself and the code on a deep-dive address, walks on a section,
 clause and a refused render for a zoom target that fails the inertness check, and a denied-path directory stays named.
 
 With the levels errata version effective, Polaris has 39 requirements and 673 scenarios.
+
+[Changelog timeline amendment 2.61](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
+It replaces REQ-polaris-generation-034 from version 2.55, the view levels errata (349 to 357 scenarios): each operator-agent
+render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+
+With the changelog timeline version effective, Polaris has 39 requirements and 681 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

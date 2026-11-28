@@ -21,7 +21,7 @@ SRC = {'low': 'vlerr', 'up': 'VLERR', 'name': 'view levels errata', 'cap': 'View
        'case': 'view-levels-errata-', 'version': '2.55', 'bead': 'syzygy-3efd.91'}
 PREV = {'low': 'codeex', 'up': 'CODEEX', 'name': 'code excerpts', 'cap': 'Code excerpts', 'version': '2.54', 'bead': 'syzygy-3efd.33'}
 # How deep SRC's selected census projection sits (it nests inside its predecessor's).
-SEL = ' ' * 56
+SEL = ' ' * 60
 # SRC's own selftest mutates one clause of its spec; this version's case mutates one of its own.
 SRC_BOUND = ('    current_bound = "Syzygy SHALL refuse the render and write no page, rather than pass that view over"\n'
              '    changed = "Syzygy SHALL pass that view over"\n')
@@ -70,7 +70,8 @@ def rename(text: str) -> str:
                      (lo, 'chlog'), (up, 'CHLOG')):
         text = text.replace(old, new)
     for old, new in (("changelog timeline' own", "changelog timeline's own"), ('changelog timeline require ', 'changelog timeline requires '),
-                     ('changelog timeline add to', 'changelog timeline adds to')):
+                     ('changelog timeline add to', 'changelog timeline adds to'),
+                     ('With the levels errata', 'With the changelog timeline')):
         text = text.replace(old, new)
     for old, mark in MARKS:
         text = text.replace(mark, old)
@@ -98,7 +99,7 @@ s = s.replace(f'not is_{lo}_row(line)', f'not is_{lo}_row(line) and not is_chlog
 m = s.count(f'not is_{lo}_row(line.rstrip("\\n"))')
 s = s.replace(f'not is_{lo}_row(line.rstrip("\\n"))', f'not is_{lo}_row(line.rstrip("\\n")) and not is_chlog_row(line.rstrip("\\n"))')
 s = s.replace('@own@', own)
-assert n == 24 and m == 1, (n, m)
+assert n == 26 and m == 1, (n, m)
 
 # 1. Constants.
 consts = block(s, f'# The v{pv} {nm} ({SRC["bead"]})', f'{up}_BOUND_PARTS = len({up}_SUBJECTS)\n')
