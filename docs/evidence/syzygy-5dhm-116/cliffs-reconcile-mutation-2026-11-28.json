@@ -1,5 +1,5 @@
 {
-  "commit": "67b969dd50db2e4446e3c7c27659f2c2b20a2c34",
+  "commit": "1a1ff8230ca63d0d7cf13a5dbe579d28e554f708",
   "script": "docs/evidence/syzygy-5dhm.116/cliffs_reconcile_mutation.py",
   "baseline": {
     "python3 scripts/check_spec_reconciliation.py --check": {
@@ -13,8 +13,8 @@
     {
       "mutant": "status-count-off",
       "path": "PROJECT-STATUS.md",
-      "old": "Polaris has 39 requirements and 677 scenarios.",
-      "new": "Polaris has 39 requirements and 676 scenarios.",
+      "old": "Polaris has 39 requirements and 680 scenarios.",
+      "new": "Polaris has 39 requirements and 679 scenarios.",
       "command": "python3 scripts/check_spec_reconciliation.py --check",
       "expected": "does not declare the exact cliffs census",
       "exit": 1,
@@ -23,8 +23,8 @@
     {
       "mutant": "status-count-off-counter",
       "path": "PROJECT-STATUS.md",
-      "old": "Polaris has 39 requirements and 677 scenarios.",
-      "new": "Polaris has 39 requirements and 676 scenarios.",
+      "old": "Polaris has 39 requirements and 680 scenarios.",
+      "new": "Polaris has 39 requirements and 679 scenarios.",
       "command": "python3 scripts/count_polaris_effective_scenarios.py",
       "expected": "cliffs count differs",
       "exit": 1,
