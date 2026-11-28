@@ -22,9 +22,9 @@ CHECK_RUN = ['python3', CHECK, '--check']
 COUNT_RUN = ['python3', COUNT]
 
 MUTANTS = [
-    ('status-count-off', STATUS, 'Polaris has 39 requirements and 677 scenarios.', 'Polaris has 39 requirements and 676 scenarios.',
+    ('status-count-off', STATUS, 'Polaris has 39 requirements and 680 scenarios.', 'Polaris has 39 requirements and 679 scenarios.',
      CHECK_RUN, 'does not declare the exact changelog timeline census'),
-    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 677 scenarios.', 'Polaris has 39 requirements and 676 scenarios.',
+    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 680 scenarios.', 'Polaris has 39 requirements and 679 scenarios.',
      COUNT_RUN, 'changelog timeline count differs'),
     ('status-route-old-id', STATUS, 'is agent-adopted in A-341.', 'is agent-adopted in A-338.',
      CHECK_RUN, 'does not route changelog timeline v2.61'),

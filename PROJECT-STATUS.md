@@ -402,6 +402,12 @@ It replaces REQ-polaris-generation-033 from version 2.31, the close measures (25
 per-session token counts, read by Syzygy from each session's own transcripts, with a run total; close, status and the review
 page give one cost line, money Unknown. Every composition state above contains REQ-033, so each figure above counts its three
 added scenarios.
+
+[Changelog timeline amendment 2.61](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
+It replaces REQ-polaris-generation-034 from version 2.54, the code excerpts (348 to 356 scenarios): each operator-agent
+render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+
+With the changelog timeline version effective, Polaris has 39 requirements and 680 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
