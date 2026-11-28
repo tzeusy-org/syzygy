@@ -436,9 +436,11 @@ export function importFactsOfRecord(run: string, revision: number): RecordImport
     if (checked === undefined) return { state: 'unknown' };
     facts.push(checked);
   }
-  // Complete (version 2.63, the salience ranking's inbound term): every candidate scanned, every listed statement decided, every fact and
-  // edge listed. Otherwise the facts are a floor.
-  const complete = member['coverage'] === 'complete' && member['factsNotListed'] === 0 && member['edgesNotListed'] === 0
+  // Complete (version 2.63, the salience ranking's inbound term): every language the member names assessed, every candidate scanned, every
+  // statement decided, every fact and edge listed. Otherwise the facts are a floor: an import no rule reads is counted nowhere.
+  const languages = member['languages'];
+  const complete = Array.isArray(languages) && languages.every((language) => isRecord(language) && language['state'] === 'assessed')
+    && member['coverage'] === 'complete' && member['factsNotListed'] === 0 && member['edgesNotListed'] === 0
     && facts.every((fact) => fact.outcome !== 'unknown');
   return { state: 'derived', facts, sha256: importFactsDigest(member), complete };
 }

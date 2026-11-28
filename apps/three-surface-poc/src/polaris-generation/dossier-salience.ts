@@ -20,12 +20,12 @@ const bits = (n: number): number => (n <= 0 ? 0 : n.toString(2).length);
 /** Each term's words, its column heading, and what its state says when it is not complete. */
 const TERMS: readonly { readonly key: 'inbound' | 'files' | 'tests'; readonly count: string; readonly heading: string; readonly what: string; readonly partial: string; readonly unknown: string }[] = [
   { key: 'inbound', count: 'inbound count', heading: 'Units importing it', what: 'inbound: how many other top-level units hold a file whose import statement, as the check record\'s import facts resolve it, names a package under the unit',
-    partial: 'The import facts did not scan every candidate file, decide every statement or list every fact, so each inbound count is a floor.',
+    partial: 'The import facts leave some imports unread: a language the import rules do not evaluate, a candidate file not scanned to its end, a statement left undecided, or a fact not listed. So each inbound count is a floor, and a unit counted 0 may still be imported.',
     unknown: 'The rendered revision\'s check record holds no usable import facts, so no inbound count is established and the term adds nothing to any score.' },
   { key: 'files', count: 'file count', heading: 'Files', what: 'files: the file count rule top-level-unit gives the unit',
     partial: 'Some units\' file counts are Unknown at this render; such a count adds nothing to its score.',
     unknown: 'No unit\'s file count is established at this render, so the term adds nothing to any score.' },
-  { key: 'tests', count: 'test-name count', heading: 'Test names', what: 'tests: how many test names the test-name recognizers read in files under the unit, listed or not',
+  { key: 'tests', count: 'test-name count', heading: 'Test names', what: 'tests: how many test names the test-name recognizers read in files under the unit, listed or not, a test no recognizer reads being counted nowhere',
     partial: 'Some candidate test files were not read or not counted, so each test-name count is a floor.',
     unknown: 'The test names are Unknown at this render, so no test-name count is established and the term adds nothing to any score.' },
 ];
