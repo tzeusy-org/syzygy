@@ -71,7 +71,7 @@ def rename(text: str) -> str:
         text = text.replace(old, new)
     for old, new in (("changelog timeline' own", "changelog timeline's own"), ('changelog timeline require ', 'changelog timeline requires '),
                      ('changelog timeline add to', 'changelog timeline adds to'),
-                     ('With the excerpts errata', 'With the changelog timeline')):
+                     ('With the excerpts errata', 'With the changelog timeline'), ('an changelog timeline', 'a changelog timeline')):
         text = text.replace(old, new)
     for old, mark in MARKS:
         text = text.replace(mark, old)
@@ -92,6 +92,8 @@ def as_pred(text: str) -> str:
 # 0. Every filter that leaves out SRC's row leaves out this one too; SRC's own pending case alone filters its row by itself, and its
 # clone below filters this one's.
 own = f'                      if not is_{lo}_row(line) and not is_{lo}_row(line))\n'
+if s.count(own) == 0:  # a predecessor whose own selftest filter names its row once
+    own = f'                      if not is_{lo}_row(line))\n'
 assert s.count(own) == 1
 s = s.replace(own, '@own@')
 n = s.count(f'not is_{lo}_row(line)')
@@ -99,7 +101,7 @@ s = s.replace(f'not is_{lo}_row(line)', f'not is_{lo}_row(line) and not is_chlog
 m = s.count(f'not is_{lo}_row(line.rstrip("\\n"))')
 s = s.replace(f'not is_{lo}_row(line.rstrip("\\n"))', f'not is_{lo}_row(line.rstrip("\\n")) and not is_chlog_row(line.rstrip("\\n"))')
 s = s.replace('@own@', own)
-assert n == 30 and m == 1, (n, m)
+assert n == 29 and m == 1, (n, m)
 
 # 1. Constants.
 consts = block(s, f'# The v{pv} {nm} ({SRC["bead"]})', f'{up}_BOUND_PARTS = len({up}_SUBJECTS)\n')
@@ -162,7 +164,7 @@ s = after(s, routes, mine)
 
 # 9. The status census: this version's sentence states the current total, then SRC's states its own.
 cen = block(s, f'        if {lo}_binding(root)[0] is not None:\n            # The {nm}',
-            f'declares a {nm} census while it is not in force")\n')
+            f'declares {"an" if nm[0] in "aeiou" else "a"} {nm} census while it is not in force")\n')
 mine = rename(cen)
 assert 'declares a changelog timeline census' in mine and "changelog timeline's own sentence" in mine, mine
 s = before(s, cen, mine)
