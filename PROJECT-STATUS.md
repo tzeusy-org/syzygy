@@ -353,6 +353,12 @@ It replaces REQ-polaris-generation-034 from version 2.48, the docs and code (313
 arrow that a stored lexical import fact joins is corroborated, never Observed, and every other one stays Unknown.
 
 With the imports corroboration version effective, Polaris has 39 requirements and 638 scenarios.
+
+[Changelog timeline amendment 2.47](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
+It replaces REQ-polaris-generation-034 from version 2.49, the imports corroboration (317 to 325 scenarios): each operator-agent
+render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+
+With the changelog timeline version effective, Polaris has 39 requirements and 646 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
