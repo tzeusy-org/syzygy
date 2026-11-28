@@ -347,3 +347,30 @@ Three review rounds; the raw texts are kept beside the owner packet. Corrected i
 - **Lane structure.** Each lane ran its full unit list in one dispatch, checkpointing per unit.
   No engineering audit lane ran; run 3's engineering findings were not re-verified `[Unknown]`.
 - **No harvest file is committed.** The data file holds every unit's structured output.
+
+## Delivery: syzygy-3efd.62, HTML figure kinds
+
+`[Observed]` Code on `agent/syzygy-3efd.62`, stated by REQ-polaris-generation-034 version 2.62
+(row A-354, tag `polaris-dossier-html-figure-kinds-v2.62`, on `agent/syzygy-3efd.62-spec`):
+
+- Draft schema v20 and brief v28: a diagram may be a `record` (fields), a `stack` (layers), a
+  `timeline` (events, each with a `when`) or a `matrix` (columns, and rows of cells). Each
+  element is a claim as a node is: checked, screened, withheld, review-reached and listed once.
+- Check reports `figure-kind` for the four, `figure-matrix` where a row's cells miss the column
+  count, and `field-version` for any of them in a v19 or earlier draft. A v20 figure plan entry
+  may name them; figure fit lists none (they fit by construction); figure advice reads none.
+- The site renders each as inert page text in a `figure-html` box: ordered lists for the record,
+  stack and timeline, and a table for the matrix whose header cells carry `scope` and every part
+  its ARIA role. Below 480 px the matrix shows one block per row by a container query, its head
+  row clipped but kept for assistive technology. No drawing, no script; rules are carried per
+  page and per kind. The provider golden is unchanged.
+- Tests: an integration file with literal markup for each kind, its tallies, list, machine
+  form and stylesheet gating, the schema refusals and findings, withholding, the v19 reading and
+  the v19-equals-v20 render; a browser test at 1440 and 390 px for no sideways scroll, the matrix
+  forms and its accessibility tree (each cell in its row header's row, under its column header).
+- Mutation runs (records `docs/evidence/syzygy-3efd-62/html-figures-mutation-r1-2026-11-29.json`
+  and `docs/evidence/syzygy-3efd-62/html-figures-mutation-r2-2026-11-29.json`): round 1, 52 of
+  55 killed; its three survivors closed by tests; round 2, 54 of 55, the one survivor (render's
+  re-report of `figure-matrix`) argued equivalent, as 2.59's is.
+- Spec repairs found while implementing (spec head `b8823c82a`): the matrix scenario's tally
+  counted six elements where it holds five, and a plan entry may now name the four kinds.
