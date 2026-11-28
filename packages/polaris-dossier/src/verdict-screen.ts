@@ -2,17 +2,15 @@ import type { WithheldReason } from './identity-screen.js';
 import type { ReviewProblem } from './review-model.js';
 import type { DossierScreen } from './screen.js';
 
-/** Secret-shaped values in a review verdict (syzygy-3efd.96, after the .95 identity screen of check). A verdict names draft blocks,
- * inventory entries, packet spans, a finding's target, a design page and its own session by string, and review-check copies those strings
- * into a problem's detail, the check record, its report and the frozen verdict. So review-check screens every string at an identity member
- * of the verdict, at any depth and whatever its form, with the secret detectors alone; a match, or a case the detectors cannot decide, is a
- * `schema` problem at that member's path with a fixed detail that names no value, so the verdict never counts, and every output carries
- * the fixed words in the value's place. A member name a detector matches is withheld the same way, since a path carries it. A `reason` or
- * `message` is the review session's prose: no output carries it, so it is not screened here. */
-
-/** Every member name of the fidelity and design verdict schemas whose value names something by identity, or is a list of such names, and
- * `packetSha256`, which the check record copies as the verdict writes it. */
-export const VERDICT_IDENTITY_MEMBERS: ReadonlySet<string> = new Set(['blockId', 'blockIds', 'entryId', 'packetSha256', 'page', 'quotations', 'sessionId', 'spanIds', 'target']);
+/** Secret-shaped values in a review verdict (syzygy-3efd.96, after the .95 identity screen of check; review R96 findings 1 to 4). A verdict
+ * is the review session's own text, and review-check freezes it under `reviews/`, copies its strings into problems, the check record and
+ * its report, and a later step types its inventory reasons into another session. So review-check screens every string of the verdict, at
+ * any member, prose (`reason`, `message`) and enum members included, and every member name, known to the schema or not, with the secret
+ * detectors alone. A match, or a case the detectors cannot decide, is a `schema` problem at that path with a fixed detail that names no
+ * value, so the verdict never counts. The problems are written with fixed words in each such value's place; the record's own identifiers
+ * of the verdict (`session.sessionId`, `verdict.packetSha256Named`) are `null` where withheld; and the frozen verdict is a fixed document
+ * (`WITHHELD_VERDICT_BYTES`) carrying none of the verdict's bytes, which the record's `verdict.sha256` names. A verdict with nothing
+ * withheld is frozen byte for byte as written. */
 
 /** The detail of the problem: fixed words, never the value. */
 export const VERDICT_WITHHELD_DETAIL = 'is withheld under source screening: a secret detector matches it, so the verdict cannot name it';
@@ -28,9 +26,9 @@ export function detectorsOnly(screen: Pick<DossierScreen, 'screenBody'>): (value
   };
 }
 
-/** The `schema` problems of every string at an identity member of `verdict` (the member's own value, or an item of a list there, at any
- * depth) that `admits` does not admit, in depth-first document order, and each of those values with its reason. Each distinct value is
- * screened once; the reading keeps its own stack. */
+/** The `schema` problems of every string of `verdict` and every member name in it that `admits` does not admit, in depth-first document
+ * order, and each of those values with its reason. A withheld member name is one problem at the object holding it, and its value is not
+ * read further, so no path of this reading spells it. Each distinct string is screened once; the reading keeps its own stack. */
 export function withheldVerdictValues(verdict: unknown, admits: (value: string) => 'admitted' | WithheldReason): { readonly problems: ReviewProblem[]; readonly values: ReadonlyMap<string, WithheldReason> } {
   const seen = new Map<string, 'admitted' | WithheldReason>();
   const values = new Map<string, WithheldReason>();
@@ -41,28 +39,25 @@ export function withheldVerdictValues(verdict: unknown, admits: (value: string) 
     return answer === 'admitted';
   };
   const problems: ReviewProblem[] = [];
-  const stack: { readonly value: unknown; readonly at: string; readonly member: boolean }[] = [{ value: verdict, at: '$', member: false }];
+  const stack: { readonly value: unknown; readonly at: string }[] = [{ value: verdict, at: '$' }];
   while (stack.length > 0) {
-    const { value, at, member } = stack.pop()!;
+    const { value, at } = stack.pop()!;
     if (typeof value === 'string') {
-      if (member && !clear(value)) { problems.push({ kind: 'schema', at, detail: VERDICT_WITHHELD_DETAIL }); }
+      if (!clear(value)) problems.push({ kind: 'schema', at, detail: VERDICT_WITHHELD_DETAIL });
     } else if (Array.isArray(value)) {
-      for (let i = value.length - 1; i >= 0; i--) stack.push({ value: value[i], at: `${at}[${i}]`, member });
+      for (let i = value.length - 1; i >= 0; i--) stack.push({ value: value[i], at: `${at}[${i}]` });
     } else if (typeof value === 'object' && value !== null) {
-      const keys = Object.keys(value);
-      // A withheld member name is also withheld as a path spells it, after its dot, so a schema path through it is replaced too.
-      for (const key of keys) if (!clear(key)) { problems.push({ kind: 'schema', at, detail: VERDICT_WITHHELD_MEMBER_DETAIL }); values.set(`.${key}`, 'matched'); }
-      for (let k = keys.length - 1; k >= 0; k--) stack.push({ value: (value as Record<string, unknown>)[keys[k]!], at: `${at}.${keys[k]}`, member: VERDICT_IDENTITY_MEMBERS.has(keys[k]!) });
+      const kept: string[] = [];
+      for (const key of Object.keys(value)) {
+        if (clear(key)) kept.push(key);
+        else problems.push({ kind: 'schema', at, detail: VERDICT_WITHHELD_MEMBER_DETAIL });
+      }
+      for (let k = kept.length - 1; k >= 0; k--) stack.push({ value: (value as Record<string, unknown>)[kept[k]!], at: `${at}.${kept[k]}` });
     }
   }
   return { problems, values };
 }
 
-/** The forms in which an output may spell each withheld value, for `withoutWithheldIdentities`: the value itself, under its own reason, and
- * the value as a problem's detail quotes it (`JSON.stringify`, quotes and escapes included), as matched, so the quoted name is replaced
- * within a sentence even where the detectors could not decide the value itself, which is otherwise replaced whole only. */
-export function spelledForms(values: ReadonlyMap<string, WithheldReason>): ReadonlyMap<string, WithheldReason> {
-  const out = new Map<string, WithheldReason>();
-  for (const [value, reason] of values) { out.set(value, reason); out.set(JSON.stringify(value), 'matched'); }
-  return out;
-}
+/** The frozen verdict where anything in it is withheld: a fixed document in Syzygy's words, carrying none of the verdict's bytes. */
+export const WITHHELD_VERDICT_BYTES: Uint8Array = new TextEncoder().encode(`${JSON.stringify({ withheldVerdict:
+  'the verdict carries a string or member name a secret detector matches, or that screening cannot decide; Syzygy keeps none of its bytes' }, null, 2)}\n`);
