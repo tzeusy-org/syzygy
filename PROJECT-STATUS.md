@@ -417,6 +417,13 @@ excerpts text agrees with itself and the code on the skip rule, the order of sch
 where it is a handle and is screened before it is reported (the code of A-347).
 
 With the excerpts errata version effective, Polaris has 39 requirements and 674 scenarios.
+
+[Salience ranking amendment 2.63](openspec/changes/dossier-salience) is agent-adopted in A-354.
+It replaces REQ-polaris-generation-034 from version 2.56, the code excerpts errata (350 to 357 scenarios): each
+operator-agent render ranks the top-level units by rule `salience-rank` (4 × units importing it + bits(files) +
+2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
+
+With the salience ranking version effective, Polaris has 39 requirements and 681 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
