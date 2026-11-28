@@ -19,6 +19,8 @@
 - [Inferred] Every element is a claim as a node is, with its own citations and mark. A matrix cell is its own claim, since "Postgres: many writers" is a fact that needs its own source; a column and a row are claims too (the things compared and the criterion).
 - [Inferred] Not graph kinds: hero, walk, view, base map, zoom links and regions all require one of the six graph kinds already, so the four are excluded by the existing sentences; D2's paragraph says so in one sentence instead of amending each.
 - [Inferred] Figure advice stays out: its thin and duplicate rules are written for drawings (a chain of three nodes is a sentence), and a list of two layers is not a thin picture. A later version can add it.
+- [Inferred] A figure plan entry may name one of the four as its `kind` (added at implementation, 2026-11-29): a plan answers a place's question with the figure that answers it, and a comparison matrix or a timeline is such an answer. Without the sentence the v19 rule would read an entry naming `matrix` as malformed, leaving the author only `omitted` for a place whose figure is a matrix.
+- [Observed] The matrix scenario's tally counts five elements (two columns, one row, two cells); the first text said six, which no count of that fixture gives. Corrected at implementation, 2026-11-29.
 
 ## D3. The members and bounds
 

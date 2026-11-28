@@ -68,7 +68,8 @@ SCHEMA = (
     'zoom links (version 2.50), the regions (version 2.59) and every other rule this requirement states for one of the '
     'six graph kinds take none of them, as they take no sequence; and figure advice (version 2.33) and the '
     'graph-without-narrow-form advisory read none of them: such a figure belongs to no family, is never thin and '
-    'never a duplicate, and raises no figure-advice entry or advisory. Every rule this requirement and '
+    'never a duplicate, and raises no figure-advice entry or advisory. A figure plan entry (version 2.33) of a v20 draft MAY '
+    'name `record`, `stack`, `timeline` or `matrix` as its `kind`, as it names any other kind. Every rule this requirement and '
     'REQ-polaris-generation-035 state for a schema-v19 draft holds for a schema-v20 draft; wherever such a rule names '
     'schema v19, alone or in a list of schemas, it SHALL read it as naming schema v20 too, and the v20 schema document '
     'admits every member the v19 document does, where and as it does, and each of the four kinds with its members.')
@@ -223,7 +224,7 @@ text = text + ('\n#### Scenario: Record, stack and timeline render as ordered li
     'role="rowgroup"><tr role="row"><th scope="row" role="rowheader" class="inferred">Concurrent writers</th><td '
     'role="cell" class="inferred"><span class="matrix-column" aria-hidden="true">SQLite</span> One</td><td role="cell" '
     'class="inferred"><span class="matrix-column" aria-hidden="true">Postgres</span> Many</td></tr></tbody></table></div>`\n'
-    '- **AND** its tally reads `2 columns, 1 row and 2 cells, as marked: 0 observed, 6 inferred, 0 unknown.`; its list '
+    '- **AND** its tally reads `2 columns, 1 row and 2 cells, as marked: 0 observed, 5 inferred, 0 unknown.`; its list '
     'holds the items `SQLite`, `Postgres` and `Concurrent writers` and then `Concurrent writers, SQLite: One` and '
     '`Concurrent writers, Postgres: Many`; and, in a browser, the accessibility tree names the cell `Many` a cell '
     'whose column header is `Postgres` and whose row header is `Concurrent writers`, at 1440 and at 390 px\n'
