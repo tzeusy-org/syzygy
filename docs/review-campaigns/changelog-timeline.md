@@ -1,0 +1,21 @@
+# Dossier changelog timeline 2.47
+
+## Patterns
+
+- `syzygy-5dhm-47/R-CHANGELOG-TIMELINE-.*-RAW\.md`
+
+## What was under review
+
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.47, then built over the v2.44 rough-edge markers (rebuilt over the v2.48 docs and code after review, its additions unchanged but for the repairs below), in `openspec/changes/dossier-changelog-timeline/` (recognizer `changelog-heading` v1, the render's `changelogTimeline` member and `reference/timeline.html`; bead syzygy-5dhm.47), its implementation, evidence scripts and reconciler wiring, bound by the commit in the raw's head. The adoption row A-341 existed at the reviewed commit and was re-bound to the rebuilt spec after it. The review establishes no adoption.
+
+## Last verdict of record, and where the findings landed
+
+[Observed] Review 1 records `CONFIRM WITH EXCEPTIONS` (`syzygy-5dhm-47/R-CHANGELOG-TIMELINE-1-RAW.md:3`) with five findings.
+
+- F1 (Important; a heading the value checks refuse left its file's timeline with no `Not established.` statement, and "No changelog file gave an entry" was said when every entry was withheld): each timeline now carries its file's `valuesLeftOut`; the page states a refused heading under its file's timeline and on the floor, each opened by `Not established.`, and says `No changelog file gave an entry the value checks admit` when that is why no timeline is shown. The requirement states all three, a scenario asserts them, and a page test pins the literal markup.
+- F2 (the page's note named six of the eight candidate names): the note names all eight, pinned by the page test.
+- F3 (a Markdown sub-heading or a commented-out heading naming another product's version is read as an entry): disclosed, not changed: the requirement names both cases and the page note names the sub-heading case. Narrowing the grammar is a new recognizer version.
+- F4 (the coverage line said "read for headings" for the Observed files; the evidence sentence omitted the byte-order mark): the coverage line says `Observed`, and the evidence sentence names the byte-order mark.
+- F5 (the version tag does not exist yet): recorded, not repaired here: the tag is created at the commit A-341 names when the change lands, which this branch does not do.
+
+[Observed] Rule-6 run 1 (`docs/evidence/syzygy-5dhm-47/changelog-timeline-mutants-run1-2026-11-28.json`) killed 49 of 53 at the repaired code; fixtures were added for its four survivors (an indented setext text line, an indented reStructuredText title, a redacted body and the per-quote secret check, the last two through screen doubles because the real screen excludes such a body whole first). The spec was rebuilt by its script for F1, F3 and F4, then rebuilt over v2.48, so the adopted digest differs from the reviewed one, and no review has read the repaired bytes.

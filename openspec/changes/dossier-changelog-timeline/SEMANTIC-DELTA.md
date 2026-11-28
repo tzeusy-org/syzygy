@@ -2,7 +2,7 @@
 
 ## Predecessor
 
-[Observed] REQ-polaris-generation-034 v2.44, the rough-edge markers (syzygy-5dhm.46, A-338), at `aca3476d7f9fab2eedc7d4a1b0831dd38ff695c0`, `openspec/changes/dossier-rough-edges/proposed/polaris-generation/spec.md`, SHA-256 `3c03ebff0f05c791fed0ddcd3a6cec5d259db64a8fcb7eb47b3b661c4e5661c1`, 305 scenario headings. It is the effective REQ-034 on `origin/main`. Versions 2.45, 2.46 and 2.48 are held by other open work (syzygy-5dhm.26, syzygy-05 and syzygy-5dhm.119); this change takes 2.47.
+[Observed] REQ-polaris-generation-034 v2.48, the docs and code (syzygy-5dhm.119, A-342), at `f8da91cd24681e360a980862d1ab99553a0aa91c`, `openspec/changes/dossier-docs-and-code/proposed/polaris-generation/spec.md`, SHA-256 `19a2fe88ec003d0a114051eccff33d1b92969fe5e7d80fb58370dc7a9cb162bf`, 313 scenario headings. It is the effective REQ-034 on `origin/main`. Version 2.47 was reserved for this change before 2.48 landed, so the numbers do not follow the order of adoption; the version tag and the adoption row, not the number, say what stands on what. This change was first built over v2.44, the rough-edge markers, and rebuilt over v2.48 by the same script after 2.48 landed.
 
 ## Amended in place
 
@@ -11,8 +11,8 @@
 
 ## Added
 
-- Three paragraphs immediately after the rough-edges page paragraph: recognizer `changelog-heading` version 1, its candidate names and the extension that picks each of the three forms, the headings each form names, the version-heading grammar and the three date forms as published regular expressions, and what an entry states; the render's `changelogTimeline` member, its dispositions, the `no-version-heading` Unknown, value checks, listing limits and constant Observed label; and the reference page `reference/timeline.html`, its timelines in each file's order, its `Not established.` statements for Unknown files, its fit at 390 pixels, and the machine view's `changelogTimeline` member.
-- Eight scenarios immediately after the last scenario: timelines in three forms; a changelog with no version heading Unknown; headings by form, never in a fence or under a heading; files left out, set apart or Unknown; headings the value checks refuse; the page rendered; the member Unknown; and no page without the member. The proposed requirement has 313 scenarios; the 305 predecessor scenarios are byte-identical.
+- Three paragraphs immediately after the docs-and-code page paragraph: recognizer `changelog-heading` version 1, its candidate names and the extension that picks each of the three forms, the headings each form names, the version-heading grammar and the three date forms as published regular expressions, and what an entry states; the render's `changelogTimeline` member, its dispositions, the `no-version-heading` Unknown, value checks, listing limits and constant Observed label; and the reference page `reference/timeline.html`, its timelines in each file's order, its `Not established.` statements for Unknown files, its fit at 390 pixels, and the machine view's `changelogTimeline` member.
+- Eight scenarios immediately after the last scenario: timelines in three forms; a changelog with no version heading Unknown; headings by form, never in a fence or under a heading; files left out, set apart or Unknown; headings the value checks refuse; the page rendered; the member Unknown; and no page without the member. The proposed requirement has 321 scenarios; the 313 predecessor scenarios are byte-identical.
 
 ## Carried and reversed
 
