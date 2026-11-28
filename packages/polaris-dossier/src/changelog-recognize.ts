@@ -71,8 +71,9 @@ export const SETEXT_UNDERLINE = /^ {0,3}(?:=+|-+)[ \t]*$/u;
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/u;
 const RST_UNDERLINE = /^([!-\/:-@\[-`{-~])\1*[ \t]*$/u;
 
-/** Markdown: each ATX heading, and each setext heading whose text line follows a blank line or opens the file, outside fenced code
- * blocks; a fence runs to its closing fence or the end of the body. */
+/** Markdown: each ATX heading, and each setext heading, outside fenced code blocks; a fence runs to its closing fence or the end of the
+ * body. A setext heading's text line may follow a paragraph or list line, as a changelog's version line often does, which CommonMark
+ * would read as that paragraph's continuation; the heading grammar still has to match the whole line. */
 function markdownHeadings(lines: readonly string[]): [number, string][] {
   const out: [number, string][] = [];
   let fence: { readonly char: string; readonly length: number } | null = null;
@@ -89,7 +90,7 @@ function markdownHeadings(lines: readonly string[]): [number, string][] {
     const atx = ATX.exec(line);
     if (atx !== null) { out.push([i, atx[1] ?? '']); continue; }
     const next = lines[i + 1];
-    if (next !== undefined && SETEXT_UNDERLINE.test(next) && !blank(line) && /^ {0,3}[^ \t]/u.test(line) && (i === 0 || blank(lines[i - 1]!))) {
+    if (next !== undefined && SETEXT_UNDERLINE.test(next) && !blank(line) && /^ {0,3}[^ \t]/u.test(line)) {
       out.push([i, line]);
       i++;
     }

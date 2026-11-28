@@ -39,7 +39,7 @@ describe('recognizeChangelog: Markdown (Keep a Changelog and conventional-change
     'Release 0.0.4', //                                                 16: a setext heading after a blank line
     '=============', //                                                 17
     'A paragraph line', //                                              18
-    '0.0.3', //                                                         19: setext text not after a blank line
+    '0.0.3', //                                                         19: setext text directly under a paragraph line
     '-----', //                                                         20
     '', //                                                              21
     '#### 0.0.2 \u2014 2013-13-01', //                                       22: a written date that is no calendar date
@@ -53,6 +53,7 @@ describe('recognizeChangelog: Markdown (Keep a Changelog and conventional-change
       ['1.0.0', '2017-06-20', '2017-06-20', 12, '## [1.0.0](https://github.com/o/r/compare/v0.9.0...v1.0.0) (2017-06-20)'],
       ['0.0.5', '2014-12-13', '2014-12-13', 14, '## [0.0.5] - 2014-12-13 [YANKED] ##'],
       ['0.0.4', null, null, 16, 'Release 0.0.4'],
+      ['0.0.3', null, null, 19, '0.0.3'],
       ['0.0.2', '2013-13-01', null, 22, '#### 0.0.2 \u2014 2013-13-01'],
     ]);
   });
