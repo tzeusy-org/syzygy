@@ -17,7 +17,7 @@ const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? val
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
 /** The six graph kinds a walk's figure may be. */
-const GRAPH_KINDS: ReadonlySet<unknown> = new Set(DIAGRAM_KINDS);
+export const GRAPH_KINDS: ReadonlySet<unknown> = new Set(DIAGRAM_KINDS);
 /** The presentation elements of a place's `paragraphs` (draft-schema.ts, the set check reads): a block inside one is never a step's paragraph. */
 const PRESENTATION_KINDS = PRESENTATION_ELEMENT_KINDS;
 /** A walk's bounds: two to twelve steps. */
@@ -63,7 +63,7 @@ export function wellFormed(walk: unknown): WellFormedWalk | undefined {
 }
 
 /** Every walk a draft carries, in draft order (sections' before deep dives'), with its place and path. */
-function walksOf(doc: Doc): { readonly place: Doc; readonly part: typeof PLACES[number]; readonly at: string; readonly walk: unknown }[] {
+export function walksOf(doc: Doc): { readonly place: Doc; readonly part: typeof PLACES[number]; readonly at: string; readonly walk: unknown }[] {
   return PLACES.flatMap((part) => list(doc[part]).flatMap((place, i) => (isRecord(place) && Object.hasOwn(place, WALK_FIELD)
     ? [{ place, part, at: `$.${part}[${i}].${WALK_FIELD}`, walk: place[WALK_FIELD] }] : [])));
 }
@@ -113,7 +113,7 @@ function homedAt(diagram: Doc, place: Doc, part: typeof PLACES[number]): boolean
 
 /** The identities a string step may name in a figure: for a view, the elements of the model it selects; otherwise its nodes. A base element
  * is named by a base end, never by its fact identity. */
-function drawnIdentities(doc: Doc, diagram: Doc): ReadonlySet<string> {
+export function drawnIdentities(doc: Doc, diagram: Doc): ReadonlySet<string> {
   if (isViewKind(diagram) && isRecord(diagram['view'])) {
     const elements = modelIndex(doc).elementById;
     return new Set(viewLists(diagram).elements.filter((id) => elements.has(id)));

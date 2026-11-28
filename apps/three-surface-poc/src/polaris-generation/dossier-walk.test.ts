@@ -16,6 +16,11 @@ const LAYER = '<div class="walk-layer">'
   + `<span class="walk-node" style="left:24px;top:268px;width:200px;height:56px"><a class="walk-source" href="${SOURCE_PAGE}#exact-text"><span class="visually-hidden">Node c: cited lines</span></a></span>`
   + '<span class="walk-node" style="left:24px;top:390px;width:200px;height:56px" id="walk-flow-3"><span class="walk-badge" aria-hidden="true">3</span></span>'
   + `<span class="walk-node" style="left:24px;top:512px;width:200px;height:56px" id="walk-flow-2"><span class="walk-badge" aria-hidden="true">2</span><a class="walk-source" href="${SOURCE_PAGE}#exact-text"><span class="visually-hidden">Node e: cited lines</span></a></span>`
+  // Version 2.58: after the node boxes, one box over each cited edge label, at the label's rect in the drawing.
+  + `<span class="walk-edge" style="left:35.1px;top:87.5px;width:177.9px;height:51px"><a class="walk-source" href="${SOURCE_PAGE}#exact-text"><span class="visually-hidden">Node a → Node b: hands the parsed command onward to the next stage for processing: cited lines</span></a></span>`
+  + `<span class="walk-edge" style="left:35.1px;top:209.5px;width:177.9px;height:51px"><a class="walk-source" href="${SOURCE_PAGE}#exact-text"><span class="visually-hidden">Node b → Node c: hands the parsed command onward to the next stage for processing: cited lines</span></a></span>`
+  + `<span class="walk-edge" style="left:35.1px;top:331.5px;width:177.9px;height:51px"><a class="walk-source" href="${SOURCE_PAGE}#exact-text"><span class="visually-hidden">Node c → Node d: hands the parsed command onward to the next stage for processing: cited lines</span></a></span>`
+  + `<span class="walk-edge" style="left:35.1px;top:453.5px;width:177.9px;height:51px"><a class="walk-source" href="${SOURCE_PAGE}#exact-text"><span class="visually-hidden">Node d → Node e: hands the parsed command onward to the next stage for processing: cited lines</span></a></span>`
   + '</div>';
 const LIST = '<ol class="figure-walk" aria-label="Walk through this figure">'
   + '<li><a href="#walk-flow-1">Node b</a> <a class="walk-text" href="#block-forms">Read step 1</a></li>'
@@ -25,7 +30,11 @@ const STYLE = '.walk-figure{position:relative;width:max-content}.walk-layer{posi
   + '.walk-node{position:absolute;box-sizing:border-box;pointer-events:auto;border-radius:6px}.walk-node:hover{outline:3px solid var(--accent)}'
   + '.walk-node:target{outline:3px dashed var(--ink);outline-offset:2px}'
   + '.walk-badge{position:absolute;left:0;top:0;font-size:13px;font-weight:600;line-height:1.4;padding:0 .25em;background:var(--panel);color:var(--ink);border:1px solid var(--accent)}'
-  + '.walk-source{position:absolute;left:0;top:0;width:100%;height:100%;cursor:pointer}';
+  + '.walk-source{position:absolute;left:0;top:0;width:100%;height:100%;cursor:pointer}'
+  // Version 2.58: the pairing rules, item to box and box to item for each step number 1 to 12, then the edge boxes.
+  + '.walk-edge{position:absolute;box-sizing:border-box;pointer-events:auto;border-radius:6px}.walk-edge:hover,.walk-edge:focus-within{outline:3px solid var(--accent)}'
+  + 'figure:has(.figure-walk>li:nth-child(1):is(:hover,:focus-within)) .walk-node[id$="-1"],figure:has(.figure-walk>li:nth-child(2):is(:hover,:focus-within)) .walk-node[id$="-2"],figure:has(.figure-walk>li:nth-child(3):is(:hover,:focus-within)) .walk-node[id$="-3"],figure:has(.figure-walk>li:nth-child(4):is(:hover,:focus-within)) .walk-node[id$="-4"],figure:has(.figure-walk>li:nth-child(5):is(:hover,:focus-within)) .walk-node[id$="-5"],figure:has(.figure-walk>li:nth-child(6):is(:hover,:focus-within)) .walk-node[id$="-6"],figure:has(.figure-walk>li:nth-child(7):is(:hover,:focus-within)) .walk-node[id$="-7"],figure:has(.figure-walk>li:nth-child(8):is(:hover,:focus-within)) .walk-node[id$="-8"],figure:has(.figure-walk>li:nth-child(9):is(:hover,:focus-within)) .walk-node[id$="-9"],figure:has(.figure-walk>li:nth-child(10):is(:hover,:focus-within)) .walk-node[id$="-10"],figure:has(.figure-walk>li:nth-child(11):is(:hover,:focus-within)) .walk-node[id$="-11"],figure:has(.figure-walk>li:nth-child(12):is(:hover,:focus-within)) .walk-node[id$="-12"]{outline:3px dashed var(--ink);outline-offset:2px}'
+  + 'figure:has(.walk-node[id$="-1"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(1),figure:has(.walk-node[id$="-2"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(2),figure:has(.walk-node[id$="-3"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(3),figure:has(.walk-node[id$="-4"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(4),figure:has(.walk-node[id$="-5"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(5),figure:has(.walk-node[id$="-6"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(6),figure:has(.walk-node[id$="-7"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(7),figure:has(.walk-node[id$="-8"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(8),figure:has(.walk-node[id$="-9"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(9),figure:has(.walk-node[id$="-10"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(10),figure:has(.walk-node[id$="-11"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(11),figure:has(.walk-node[id$="-12"]:is(:hover,:focus-within)) .figure-walk>li:nth-child(12){outline:3px dashed var(--ink);outline-offset:2px}';
 
 const site = (input: ReturnType<typeof readingInput>): Map<string, string> => new Map(renderLocalDossier(input).files);
 const withoutWalk = (): ReturnType<typeof readingInput> => { const { local, sources } = walkInput(); const { walks: _walks, ...rest } = local; return { sources, local: rest }; };
@@ -47,6 +56,8 @@ describe('a figure walk (version 2.40)', () => {
     for (const [y, label] of [[24, 'a'], [146, 'b'], [268, 'c'], [390, 'd'], [512, 'e']] as const) {
       expect(svg).toContain(`<title>Node ${label} (inferred)</title><rect x="24" y="${y}" width="200" height="56" rx="6"/>`);
     }
+    // Each edge box covers its label's rect in the drawing.
+    for (const y of ['87.5', '209.5', '331.5', '453.5']) expect(svg).toContain(`<rect class="edge-label" x="35.1" y="${y}" width="177.9" height="51" rx="3"/>`);
     // The walked figure is the plain one with the wrapper, layer and list added and nothing else.
     expect(walked.replace('<div class="walk-figure">', '').replace(`${LAYER}</div>`, '').replace(LIST, '')).toBe(plain);
   });

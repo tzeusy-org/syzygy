@@ -27,10 +27,11 @@ it.skipIf(executable === undefined)('highlights a step\'s box by :target with no
       await page.setViewport(1440, 900);
       await page.navigate(pathToFileURL(join(directory, 'index.html')).href);
       expect(await page.evaluate('document.scripts.length')).toBe(0);
-      // Tab order: the boxes' source links in the drawing's node order, then the walk's list in step order.
+      // Tab order: the boxes' source links in the drawing's node order, then (version 2.58) the four edge boxes' links in edge order, then the
+      // walk's list in step order.
       expect(await page.evaluate(`[...document.querySelectorAll("#figure-flow a")].filter(a => !a.closest("details")).map(a => a.getAttribute("href"))`)).toEqual([
         'sources/6e042a3d943e7663eb4d591e.html#exact-text', 'sources/6e042a3d943e7663eb4d591e.html#L1', 'sources/6e042a3d943e7663eb4d591e.html#exact-text',
-        'sources/6e042a3d943e7663eb4d591e.html#exact-text', '#walk-flow-1', '#block-forms', '#walk-flow-2', '#block-forms', '#walk-flow-3', '#block-forms']);
+        'sources/6e042a3d943e7663eb4d591e.html#exact-text', ...Array(4).fill('sources/6e042a3d943e7663eb4d591e.html#exact-text'), '#walk-flow-1', '#block-forms', '#walk-flow-2', '#block-forms', '#walk-flow-3', '#block-forms']);
       // From the first item's paragraph link, one Tab reaches the second item's first link; Enter follows it.
       await page.evaluate('document.querySelector(".figure-walk li:nth-child(1) .walk-text").focus()');
       await page.press('Tab');
@@ -48,6 +49,81 @@ it.skipIf(executable === undefined)('highlights a step\'s box by :target with no
       expect(await page.evaluate('[document.activeElement.className, document.activeElement.parentElement.id]')).toEqual(['walk-source', 'walk-flow-2']);
       // No fragment target the walk adds or links lies in a collapsible section.
       expect(await page.evaluate('[...document.querySelectorAll("[id^=walk-], #block-forms")].filter(e => e.closest("details")).length')).toBe(0);
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await browser?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 60_000);
+
+// syzygy-3efd.34 (REQ-polaris-generation-034 version 2.58): a walk's steps and its figure's elements mark each other with no script, by
+// `:has()`. The walked reading flow opened from disk: focus on a step's list item outlines that step's box and no other, focus on a box's
+// source link outlines its item, and the pointer does the same in each direction; an edge box over a cited edge label takes the pointer and
+// links the cited lines. A keyboard sweep of every link in the figure, well inside Chrome's navigation budget (no navigation at all, and
+// fewer than 200 key presses), finds the pairing at each stop.
+it.skipIf(executable === undefined)('ties each step and its box both ways under focus and pointer, and links edge labels, with no script', async () => {
+  if (!executable) throw Error('Browser required');
+  const directory = await mkdtemp(join(tmpdir(), 'polaris-walk-pairing-'));
+  let browser: Browser | undefined;
+  try {
+    for (const [path, content] of renderLocalDossier(walkInput()).files) {
+      await mkdir(dirname(join(directory, path)), { recursive: true });
+      await writeFile(join(directory, path), content);
+    }
+    browser = await launchBrowser(executable);
+    const page = await browser.newPage();
+    try {
+      await page.setViewport(1440, 900);
+      await page.navigate(pathToFileURL(join(directory, 'index.html')).href);
+      expect(await page.evaluate('document.scripts.length')).toBe(0);
+      const outlines = `[1, 2, 3].map(n => [getComputedStyle(document.querySelector("#walk-flow-" + n)).outlineStyle,
+        getComputedStyle(document.querySelector("#figure-flow .figure-walk>li:nth-child(" + n + ")")).outlineStyle])`;
+      // At rest nothing is outlined.
+      expect(await page.evaluate(outlines)).toEqual([['none', 'none'], ['none', 'none'], ['none', 'none']]);
+      // Focus on the first item's step link outlines the first box alone, in a dashed line.
+      await page.evaluate('document.querySelector("#figure-flow .figure-walk>li:nth-child(1) a").focus()');
+      expect(await page.evaluate(outlines)).toEqual([['dashed', 'none'], ['none', 'none'], ['none', 'none']]);
+      // Focus on the first box's source link outlines the first item alone.
+      await page.evaluate('document.querySelector("#walk-flow-1 .walk-source").focus()');
+      expect(await page.evaluate(outlines)).toEqual([['none', 'dashed'], ['none', 'none'], ['none', 'none']]);
+      await page.evaluate('document.activeElement.blur()');
+      // The pointer over the second item outlines the second box; over the second box it outlines the second item.
+      const centre = (selector: string) => page.evaluate<number[]>(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+      let at = await centre('#figure-flow .figure-walk>li:nth-child(2)');
+      await page.mouseMove(at[0]!, at[1]!);
+      expect(await page.evaluate(outlines)).toEqual([['none', 'none'], ['dashed', 'none'], ['none', 'none']]);
+      at = await centre('#walk-flow-2');
+      await page.mouseMove(at[0]!, at[1]!);
+      expect((await page.evaluate<string[][]>(outlines)).map((pair) => pair[1])).toEqual(['none', 'dashed', 'none']);
+      // The first edge box lies over the first edge label the drawing draws, takes the pointer, is outlined, and links the cited lines.
+      expect(await page.evaluate(`(() => { const box = document.querySelector("#figure-flow .walk-edge").getBoundingClientRect(), rect = document.querySelector("#figure-flow svg rect.edge-label").getBoundingClientRect();
+        return [Math.abs(box.left - rect.left) < 0.5, Math.abs(box.top - rect.top) < 0.5, Math.abs(box.width - rect.width) < 0.5, Math.abs(box.height - rect.height) < 0.5]; })()`)).toEqual([true, true, true, true]);
+      at = await centre('#figure-flow .walk-edge');
+      await page.mouseMove(at[0]!, at[1]!);
+      expect(await page.evaluate(`(() => { const e = document.querySelector("#figure-flow .walk-edge"), s = getComputedStyle(e);
+        return [document.elementFromPoint(${at[0]}, ${at[1]}).closest(".walk-edge") === e, s.outlineStyle, s.backgroundColor, e.querySelector("a").getAttribute("href")]; })()`))
+        .toEqual([true, 'solid', 'rgba(0, 0, 0, 0)', 'sources/6e042a3d943e7663eb4d591e.html#exact-text']);
+      await page.mouseMove(1, 1);
+      // The keyboard sweep: from a tabbable placed before the figure, Tab through every link of the figure, reading the pairing at each stop.
+      await page.evaluate(`(() => { const start = document.createElement("a"); start.href = "#start"; start.id = "start"; start.textContent = "start";
+        const figure = document.querySelector("#figure-flow"); figure.parentNode.insertBefore(start, figure); start.focus(); })()`);
+      const links = await page.evaluate<number>('[...document.querySelectorAll("#figure-flow a")].filter(a => !a.closest("details")).length');
+      const stops: string[] = [];
+      let presses = 0;
+      for (; presses < links; presses++) {
+        await page.press('Tab');
+        stops.push(await page.evaluate<string>(`(() => { const a = document.activeElement, box = a.closest(".walk-node"), edge = a.closest(".walk-edge"), item = a.closest(".figure-walk>li");
+          const o = ${outlines}; const marked = o.flatMap((pair, k) => pair.map((style, side) => style === "dashed" ? (side ? "item" : "box") + (k + 1) : "")).filter(Boolean).join("+");
+          return (box ? box.id || "node" : edge ? "edge" : item ? "item" : "other") + ":" + marked; })()`));
+      }
+      expect(presses).toBeLessThan(200);
+      expect(await page.evaluate('location.hash')).toBe('');
+      expect(stops).toEqual(['node:', 'walk-flow-1:item1', 'node:', 'walk-flow-2:item2', 'edge:', 'edge:', 'edge:', 'edge:',
+        'item:box1', 'item:box1', 'item:box2', 'item:box2', 'item:box3', 'item:box3']);
+      expect(await page.evaluate('document.scripts.length')).toBe(0);
     } finally {
       await page.close();
     }

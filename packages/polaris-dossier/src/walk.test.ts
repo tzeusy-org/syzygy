@@ -242,8 +242,11 @@ const walkFindingsOf = async (tree: Pinned, doc: Doc, over: Partial<CheckDeps> =
   (await findingsOf(tree, doc, over)).findings.filter((finding) => /\.walk(?:$|[.[])/u.test(finding.at));
 const STRUCTURE = '<div class="walk-figure">';
 /** Each walk box's style, id and inner markup, in order. */
-const boxesOf = (figureHtml: string): string[] => [...figureHtml.matchAll(/<span class="walk-node" style="([^"]*)"((?: id="[^"]*")?)>(.*?)<\/span>(?=<span class="walk-node"|<\/div>)/gu)]
+const boxesOf = (figureHtml: string): string[] => [...figureHtml.matchAll(/<span class="walk-node" style="([^"]*)"((?: id="[^"]*")?)>(.*?)<\/span>(?=<span class="walk-node"|<span class="walk-edge"|<\/div>)/gu)]
   .map((match) => `${match[1]}|${match[2]!.trim()}|${match[3]}`);
+/** Each edge box of a figure's layer (version 2.58): its style and its link's address and words. */
+const edgesOf = (figureHtml: string): string[] => [...figureHtml.matchAll(/<span class="walk-edge" style="([^"]*)"><a class="walk-source" href="([^"]*)"><span class="visually-hidden">([^<]*)<\/span><\/a><\/span>/gu)]
+  .map((match) => `${match[1]}|${match[2]}|${match[3]}`);
 /** The first citation link's address in a claim's list item. */
 const citeHref = (figureHtml: string, claim: string): string => {
   const at = figureHtml.indexOf(`data-claim-id="${claim}"`);
@@ -262,6 +265,27 @@ const checkRecordOf = async (tree: Pinned, doc: Doc): Promise<Doc> => {
 };
 
 describe('schema v16: a walk through a figure (version 2.40)', () => {
+  it('Check reports walk coverage on its report alone (version 2.58): steps over the elements the figure may name, and no record carries it', async () => {
+    const doc = walking(walkDraft(WRITE(), WRITE_RELS(), [writeView()]), { figure: 'f', steps: STEPS() });
+    const { run, result } = await checked(A, doc);
+    if (!result.ok || !('quotations' in result.report)) throw new Error('refused');
+    expect(result.report.outcome).toBe('passed');
+    expect(result.report.walkCoverage).toEqual({ figures: [{ at: '$.sections[0].walk', figure: 'f', steps: 3, elements: 4 }] });
+    const written: string[] = [];
+    const sweep = (dir: string): void => { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, entry.name); if (entry.isDirectory()) sweep(full); else written.push(full); } };
+    sweep(run);
+    // Denominator: every file in the run after check, the draft among them.
+    expect(written.length).toBeGreaterThan(1);
+    expect(written.filter((file) => fs.readFileSync(file, 'utf8').includes('walkCoverage'))).toEqual([]);
+    // A v16 draft with no walk carries the member with no entry; a v15 draft none.
+    const plain = await checked(A, walkDraft(WRITE(), WRITE_RELS(), [writeView()]));
+    if (!plain.result.ok || !('quotations' in plain.result.report)) throw new Error('refused');
+    expect(plain.result.report.walkCoverage).toEqual({ figures: [] });
+    const earlier = await checked(A, walkDraft(WRITE(), WRITE_RELS(), [writeView()], S1(), V15));
+    if (!earlier.result.ok || !('quotations' in earlier.result.report)) throw new Error('refused');
+    expect('walkCoverage' in earlier.result.report).toBe(false);
+  });
+
   it('A walk ties a section\'s paragraphs to its figure\'s elements: the layer, its boxes, ids and badges, and the list', async () => {
     const plain = walkDraft(WRITE(), WRITE_RELS(), [writeView()]);
     const doc = walking(plain, { figure: 'f', steps: STEPS() });
@@ -291,7 +315,9 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
     const page = withWalk.files.get('index.html')!;
     const layer = page.slice(page.indexOf('<div class="walk-layer">'), page.indexOf('</div></div></div><ol class="figure-walk"') + '</div>'.length);
     const list = page.slice(page.indexOf('<ol class="figure-walk"'), page.indexOf('</ol>', page.indexOf('<ol class="figure-walk"')) + '</ol>'.length);
-    const style = page.slice(page.indexOf('.walk-figure{'), page.indexOf('cursor:pointer}') + 'cursor:pointer}'.length);
+    // The walk rules of version 2.40, then version 2.58's pairing and edge-box rules, which end with the edge box's focus outline.
+    const styleEnd = '.figure-walk>li:nth-child(12){outline:3px dashed var(--ink);outline-offset:2px}';
+    const style = page.slice(page.indexOf('.walk-figure{'), page.indexOf(styleEnd) + styleEnd.length);
     expect(page.replace(STRUCTURE, '').replace(layer + '</div>', '').replace(list, '').replace(style, '')).toBe(without.files.get('index.html'));
     const [record, plainRecord] = [await checkRecordOf(A, doc), await checkRecordOf(A, plain)];
     for (const member of ['outcome', 'findings', 'readingLedger', 'figureFit', 'manifestFacts']) expect(record[member], member).toEqual(plainRecord[member]);
@@ -342,6 +368,13 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
     for (const [title, top] of [['Client', 24], ['Server', 146], ['Log', 268], ['Withheld item', 390]] as const) expect(rectStyle(fig, title)).toBe(`left:24px;top:${top}px;width:200px;height:56px`);
     // The withheld node's step reads as the drawing names it.
     expect(fig).toContain('<li><a href="#walk-f-2">Withheld item</a> <a class="walk-text" href="#block-p2">Read step 2</a></li>');
+    // Version 2.58: one edge box per cited edge, over its label's rect, linking where the edge's citation link in the list lands.
+    expect(edgesOf(fig)).toEqual([
+      `left:70.6px;top:102.5px;width:106.8px;height:21px|${page}#L1|Client → Server: sends writes: cited lines`,
+      `left:90.4px;top:224.5px;width:67.3px;height:21px|${page}#L1|Server → Log: appends: cited lines`,
+      `left:98.3px;top:346.5px;width:51.5px;height:21px|${page}#L1|Server → Withheld item: reads: cited lines`]);
+    for (const [x, y, w] of [['70.6', '102.5', '106.8'], ['90.4', '224.5', '67.3'], ['98.3', '346.5', '51.5']] as const) expect(fig).toContain(`<rect class="edge-label" x="${x}" y="${y}" width="${w}" height="21" rx="3"/>`);
+    for (const claim of ['r1', 'r2', 'r3']) expect(citeHref(fig, claim)).toBe(`${page}#L1`);
     expect(fig.slice(fig.indexOf('<svg'), fig.indexOf('</svg>'))).not.toContain('href');
   });
 
