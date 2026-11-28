@@ -101,7 +101,7 @@ s = s.replace(f'not is_{lo}_row(line)', f'not is_{lo}_row(line) and not is_chlog
 m = s.count(f'not is_{lo}_row(line.rstrip("\\n"))')
 s = s.replace(f'not is_{lo}_row(line.rstrip("\\n"))', f'not is_{lo}_row(line.rstrip("\\n")) and not is_chlog_row(line.rstrip("\\n"))')
 s = s.replace('@own@', own)
-assert n == 31 and m == 1, (n, m)
+assert n == 27 and m == 1, (n, m)
 
 # 1. Constants.
 consts = block(s, f'# The v{pv} {nm} ({SRC["bead"]})', f'{up}_BOUND_PARTS = len({up}_SUBJECTS)\n')
@@ -209,7 +209,8 @@ fn = block(c, f'def {lo}_amendment(root: Path) -> str | None:\n', '    return te
 c = after(c, fn, '\n\n' + fn.replace(f'{lo}_amendment', 'chlog_amendment').replace(f'{lo}_binding', 'chlog_binding').replace(nm, 'changelog timeline'))
 c = after(c, f'                        (adoption.{up}_SPEC, {lo}_amendment(root))', ',\n                        (adoption.CHLOG_SPEC, chlog_amendment(root))')
 c = after(c, f'    {lo}_amendment(root)\n', '    chlog_amendment(root)\n')
-c = after(c, f'*adoption.{up}_SUBJECTS', ', *adoption.CHLOG_SUBJECTS')
+# The counter's input set may omit SRC's subjects (main's v2.58 lists IDSCR's last); this version follows the last one listed.
+c = after(c, f'*adoption.{up}_SUBJECTS' if f'*adoption.{up}_SUBJECTS' in c else f'*adoption.{PREV["up"]}_SUBJECTS', ', *adoption.CHLOG_SUBJECTS')
 k = c.count(f'adoption.{up}_COUNT_SCOPE))')
 c = c.replace(f'adoption.{up}_COUNT_SCOPE))', f'adoption.{up}_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE))')
 print('counter guards widened:', k)
