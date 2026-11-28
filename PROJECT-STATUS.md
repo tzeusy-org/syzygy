@@ -402,6 +402,21 @@ It replaces REQ-polaris-generation-033 from version 2.31, the close measures (25
 per-session token counts, read by Syzygy from each session's own transcripts, with a run total; close, status and the review
 page give one cost line, money Unknown. Every composition state above contains REQ-033, so each figure above counts its three
 added scenarios.
+
+[View levels errata amendment 2.55](openspec/changes/dossier-view-levels-errata) is agent-adopted in A-346.
+It replaces REQ-polaris-generation-034 from version 2.54, the code excerpts (348 to 349 scenarios): the view levels
+text agrees with itself and the code on a deep-dive address, walks on a section, an omitted view, a dropped 1048 px
+clause and a refused render for a zoom target that fails the inertness check, and a denied-path directory stays named.
+
+With the levels errata version effective, Polaris has 39 requirements and 673 scenarios.
+
+[Code excerpts errata amendment 2.56](openspec/changes/dossier-code-excerpts-errata) is agent-adopted in A-348.
+It replaces REQ-polaris-generation-034 from version 2.55, the view levels errata (349 to 350 scenarios): the code
+excerpts text agrees with itself and the code on the skip rule, the order of schema findings, range-beyond-blob, the
+10,000,000 line bound and the line boxes of bands and gutter numbers; and a finding detail names a draft identity only
+where it is a handle and is screened before it is reported (the code of A-347).
+
+With the excerpts errata version effective, Polaris has 39 requirements and 674 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
