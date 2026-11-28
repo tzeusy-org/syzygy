@@ -47,7 +47,7 @@
 ## D6. The scenarios
 
 - [Inferred] The first is the browser and render test's draft: two Poles, three nodes, two regions; hues 1 and 2, an empty third box, the list links, the keyboard order and the landing on the Pole page, no script.
-- [Inferred] The second covers the edges of the href and hue rules: a why-only Pole (`#section-<why>`) and a seventh Pole (no hue). The third is a box with both a Pole link and a zoom link, and a long name. The fourth is a hero shown only as its list.
+- [Inferred] The second covers the edges of the href and hue rules: a why-only Pole (`index.html#section-<why>`, as the Pole map writes it) and a seventh Pole (no hue). The third is a box with both a Pole link and a zoom link, and a long name. The fourth is a hero shown only as its list.
 - [Inferred] The fifth is the missing-Pole refusal the bead names, with the shared-label case, all literal. The sixth covers the element checks, the finding order and the form finding. The seventh is brief v27. The eighth covers the earlier schemas.
 
 ## D7. Composition, bytes and code
