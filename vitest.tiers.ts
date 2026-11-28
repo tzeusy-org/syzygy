@@ -140,6 +140,7 @@ export const E2E_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/polaris-accessible-names.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/computed-maps.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/containment.browser.test.ts',
+  'apps/three-surface-poc/src/polaris-generation/dossier-changelog-timeline.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/dossier-reading.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/draft-preview.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/figure-aria.browser.test.ts',

@@ -358,6 +358,60 @@ export type LocalRoughEdges =
     readonly markersNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The changelog timeline this render derived itself (REQ-polaris-generation-034 version 2.47): recognizer `changelog-heading` v1's version
+ * headings in the admitted changelog and release-notes files of the pinned tree, each Observed with its quoted heading line, one timeline
+ * per file in the file's own order. */
+export interface LocalChangelogFile {
+  readonly path: string;
+  readonly form: 'markdown' | 'rst' | 'text';
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly entries: number | null;
+  readonly valuesLeftOut: number | null;
+}
+export interface LocalChangelogRecognizer {
+  readonly rule: string;
+  readonly ruleVersion: number;
+  readonly label: 'observed';
+  readonly candidates: number;
+  readonly secretPathsLeftOut: number;
+  readonly setApart: number;
+  readonly observed: number;
+  readonly unknown: number;
+  readonly valuesLeftOut: number;
+  readonly entries: number;
+  readonly files: readonly LocalChangelogFile[];
+  readonly filesNotListed: number;
+}
+export interface LocalChangelogEntry {
+  readonly id: string;
+  readonly version: string;
+  readonly writtenDate: string | null;
+  readonly date: string | null;
+  readonly line: number;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
+export interface LocalChangelogTimelineFile {
+  readonly path: string;
+  readonly form: 'markdown' | 'rst' | 'text';
+  readonly blob: string;
+  readonly entries: number;
+  readonly dated: number;
+  readonly earliest: string | null;
+  readonly latest: string | null;
+  readonly listed: readonly LocalChangelogEntry[];
+  readonly entriesNotListed: number;
+}
+export type LocalChangelogTimeline =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
+    readonly recognizer: LocalChangelogRecognizer;
+    readonly timelines: readonly LocalChangelogTimelineFile[];
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** A schema-v12 draft's model (version 2.24): identities, types, parents, bases and the views (diagram ids, in diagram order) selecting
  * each. Labels, marks and citations stay in the expanded figures' claims. */
 export interface LocalModel {
@@ -426,6 +480,9 @@ export interface LocalRenderInput {
   /** The rough-edge markers this render derived itself (version 2.43), from which the rough-edges reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly roughEdges?: LocalRoughEdges;
+  /** The changelog timeline this render derived itself (version 2.47), from which the timeline reference page is drawn. The page renders
+   * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
+  readonly changelogTimeline?: LocalChangelogTimeline;
   /** A schema-v9 draft's graph edges (REQ-polaris-generation-034 version 2.19), by edge id: each edge's relation and the witness state rule
    * `relation-witness` gives it at this render. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly edgeRelations?: ReadonlyMap<string, LocalEdgeRelation>;

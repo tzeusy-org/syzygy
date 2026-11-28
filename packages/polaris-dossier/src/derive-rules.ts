@@ -138,5 +138,21 @@ export const ROUGH_EDGE_MARKER = {
   kinds: ['todo', 'fixme', 'hack', 'deprecation', 'issue-reference'],
 } as const;
 
+/** The changelog heading recognizer (REQ-polaris-generation-034 version 2.47, syzygy-5dhm.47), version 1: the version headings one admitted
+ * changelog or release-notes file writes, read by `changelog-*.ts` line by line in the form its extension names, so an entry is a heading
+ * whose whole text is a version heading and never a line of an entry's body. It reads bodies, so it is outside `DERIVE_RULES`. A change to
+ * a candidate name, an extension or the heading grammar is a new version. */
+export const CHANGELOG_HEADING = {
+  id: 'changelog-heading', version: 1,
+  /** A candidate: a basename that is one of these names, compared without case, followed by one extension of a form. */
+  names: ['CHANGELOG', 'CHANGES', 'HISTORY', 'NEWS', 'RELEASES', 'RELEASE-NOTES', 'RELEASE_NOTES', 'RELEASENOTES'],
+  /** Each form's extensions; the empty extension is a basename that is the name alone. */
+  forms: {
+    markdown: ['.md', '.markdown'],
+    rst: ['.rst'],
+    text: ['', '.txt'],
+  },
+} as const;
+
 export const DERIVE_RULES: readonly DeriveRuleId[] = [VENDORED_PATH, GENERATED_PATH, LANGUAGE_BY_EXTENSION, DOCS_TREE, TESTS_PATH, MANIFEST_NAMES, TOP_LEVEL_UNIT, SERVER_ENTRY]
   .map(({ id, version }) => ({ id, version }));
