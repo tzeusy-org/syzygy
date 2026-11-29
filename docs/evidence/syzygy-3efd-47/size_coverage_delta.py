@@ -61,7 +61,7 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Four paragraphs and ten scenarios added after the top-unit coverage paragraph of version 2.84: rules `first-party-bytes`, `size-tier` and `size-partition` version 1, which measure the pinned tree in the sizes the object store records for its first-party blobs, with no file body read, vendored and generated files, symbolic links and submodules set apart; the three bands, deep-read, derived-only and withheld, and their `complete`, `partial` and `unknown` states; the private rule that only deep-read files are sized, failing closed; the four tiers and their bounds; the partition into parts of at most 1,000,000 bytes; the render's `sizeMap` member, the reference page `reference/coverage.html` and the machine member. This changes what the text requires where it was silent: a new read of blob sizes, a new member, page and machine member on every operator-agent render that holds the derived structure; no finding, check record, brief, schema or provider-mode byte changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two lines amended in place: the derived-structure paragraph says the size rules of version 2.70 are not derived structural facts and read a public repository's sizes alone, and the private no-size scenario names the new `sizeMap` member and page among what carries no size. Five paragraphs and ten scenarios added after the top-unit coverage paragraph of version 2.84: rules `first-party-bytes`, `size-tier` and `size-partition` version 1, which measure a public repository's pinned tree in the sizes the object store records for its first-party blobs, with no file body read, vendored and generated files, symbolic links and submodules set apart; the three bands, deep-read, derived-only and withheld, and their `complete`, `partial` and `unknown` states; the private rule that no size of any blob is read, so every private band and part counts files and the total and tier are Unknown; the four tiers and their bounds; the partition into parts of at most 1,000,000 bytes, never named by a directory the derived structure would not name and never showing a withheld size; the render's `sizeMap` member, the reference page `reference/coverage.html` and the machine member. This changes what the text requires where it was silent: a new read of a public repository's blob sizes, a new member, page and machine member on every operator-agent render; no finding, check record, brief, schema or provider-mode byte changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
@@ -75,7 +75,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 [Observed] The title and preamble (file head, not requirement text) name version {V}. In the requirement, each changed line, with the displaced words and the words that replace them:
 
-{chr(10).join(amend) or '- None: no line of the requirement is amended; the four paragraphs are new lines.'}
+{chr(10).join(amend) or '- None: no line of the requirement is amended; the five paragraphs are new lines.'}
 
 ## Added
 
@@ -91,7 +91,7 @@ Every other new sentence is appended to or set inside an existing line and appea
 
 ## Effect on bytes
 
-[Inferred] As `design.md` D7 states: the code of syzygy-3efd.47, on its own branch, adds the three rules, a size read of first-party blobs from the clone's object store, the render's `sizeMap` member, the page `reference/coverage.html`, its navigation item on every page and the machine member. It moves the bytes of every operator-agent render that holds the derived structure (one new page, one navigation item per page, one machine member); no finding, check record, brief, schema or provider-mode byte moves.
+[Inferred] As `design.md` D7 states: the code of syzygy-3efd.47, on its own branch, adds the three rules, a header-only size read of a public repository's first-party blobs from the clone's object store, the render's `sizeMap` member, the page `reference/coverage.html` and the machine member. It moves the bytes of every operator-agent render: the new page, one navigation item on every page, the page's item on `contents.html`, its path in `machine.json`'s `pages` list beside the `sizeMap` member, and the page count and byte totals the size report states. No finding, check record, brief, schema or provider-mode byte moves.
 '''
 (W / 'openspec/changes/dossier-size-coverage/SEMANTIC-DELTA.md').write_text(out, encoding='utf-8')
 assert not removed, removed
