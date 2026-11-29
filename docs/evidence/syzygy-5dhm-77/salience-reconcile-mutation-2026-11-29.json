@@ -1,5 +1,5 @@
 {
-  "commit": "5f702b440a634b64bd6551b26ba79d3cad78a796",
+  "commit": "f2f4e30784eceb8da5f7057df7b93a1840aecd93",
   "script": "docs/evidence/syzygy-5dhm-77/salience_reconcile_mutation.py",
   "baseline": {
     "python3 scripts/check_spec_reconciliation.py --check": {
@@ -13,8 +13,8 @@
     {
       "mutant": "status-count-off",
       "path": "PROJECT-STATUS.md",
-      "old": "Polaris has 39 requirements and 717 scenarios.",
-      "new": "Polaris has 39 requirements and 716 scenarios.",
+      "old": "Polaris has 39 requirements and 723 scenarios.",
+      "new": "Polaris has 39 requirements and 722 scenarios.",
       "command": "python3 scripts/check_spec_reconciliation.py --check",
       "expected": "does not declare the exact salience ranking census",
       "exit": 1,
@@ -23,8 +23,8 @@
     {
       "mutant": "status-count-off-counter",
       "path": "PROJECT-STATUS.md",
-      "old": "Polaris has 39 requirements and 717 scenarios.",
-      "new": "Polaris has 39 requirements and 716 scenarios.",
+      "old": "Polaris has 39 requirements and 723 scenarios.",
+      "new": "Polaris has 39 requirements and 722 scenarios.",
       "command": "python3 scripts/count_polaris_effective_scenarios.py",
       "expected": "salience ranking count differs",
       "exit": 1,
@@ -33,8 +33,8 @@
     {
       "mutant": "status-route-old-id",
       "path": "PROJECT-STATUS.md",
-      "old": "is agent-adopted in A-359.",
-      "new": "is agent-adopted in A-358.",
+      "old": "is agent-adopted in A-360.",
+      "new": "is agent-adopted in A-359.",
       "command": "python3 scripts/check_spec_reconciliation.py --check",
       "expected": "does not route salience ranking v2.80",
       "exit": 1,
