@@ -30,7 +30,7 @@ MARKER = "POLARIS-UNDERSTANDING-SPECIFICATION-ADOPTION"
 # The readability-successor tool decides which successors count as performed,
 # so the recorder runs only the tool bytes its history review saw. A tool
 # change needs a new pin here, and so a new history review.
-# 2026-11-30 (syzygy-3efd.100, agent adoption A-367): the pin moved from
+# 2026-11-30 (syzygy-3efd.100, agent adoption A-368): the pin moved from
 # f9e24b65... for a temp-cleanup change only, with no behaviour change: the
 # tool's --selftest now makes its fixture directories under one scratch parent
 # that is removed on every path. No history review was dispatched: since D10 a
