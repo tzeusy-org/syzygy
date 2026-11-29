@@ -440,7 +440,7 @@ boxes link to their Poles' pages with each Pole's colour and name, with no scrip
 
 With the hero Poles version effective, Polaris has 39 requirements and 686 scenarios.
 
-[HTML figure kinds amendment 2.62](openspec/changes/dossier-html-figure-kinds) is agent-adopted in A-354.
+[HTML figure kinds amendment 2.64](openspec/changes/dossier-html-figure-kinds) is agent-adopted in A-357.
 It replaces REQ-polaris-generation-034 from version 2.59, the hero Poles (362 to 370 scenarios): draft schema v20
 lets a figure be a record layout, a stack, a timeline or a comparison matrix, rendered as page text with no script,
 three ordered lists and a table with scoped header cells that reflow so no figure scrolls sideways.
