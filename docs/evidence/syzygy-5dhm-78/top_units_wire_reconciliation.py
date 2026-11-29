@@ -118,7 +118,10 @@ assert 'if rex_amendment is None:' in mine and f'requires effective running exam
 s = after(s, comp, mine)
 
 # 5. The selected census projection, nested one level deeper, inside the running example's own branch.
-I = ' ' * 96
+# The indent is read from main's bytes: the one line pair that binds the predecessor and branches on it before a by_id projection.
+_m = re.findall(r'\n( +)rex_amendment, _records, _subjects = rex_binding\(root\)\n\1if rex_amendment is not None:\n\1    by_id,', s)
+assert len(_m) == 1, _m
+I = _m[0]
 sel = block(s, I + 'rex_amendment, _records, _subjects = rex_binding(root)\n' + I + 'if rex_amendment is not None:\n' + I + '    by_id,',
             I + '    selected_population = by_id\n')
 s = after(s, sel, ''.join('    ' + line if line.strip() else line for line in rename(sel).splitlines(keepends=True)))
@@ -156,14 +159,20 @@ s = after(s, '    rex_subjects = REX_BOUND_PARTS if rex_rows_now and not rex_ret
           '    tuc_retired = tuc_disposition(tree, tuc_rows_now)\n'
           '    tuc_records = 2 if tuc_retired else int(bool(tuc_rows_now))\n'
           '    tuc_subjects = TUC_BOUND_PARTS if tuc_rows_now and not tuc_retired else 0\n')
-s = after(s, ' - sal_records - rex_records', ' - tuc_records')
-s = after(s, ' - sal_subjects - rex_subjects', ' - tuc_subjects')
+assert len(re.findall(r' - rex_records\b', s)) == 1
+s = re.sub(r' - rex_records\b', ' - rex_records - tuc_records', s, count=1)
+assert len(re.findall(r' - rex_subjects\b', s)) == 1
+s = re.sub(r' - rex_subjects\b', ' - rex_subjects - tuc_subjects', s, count=1)
 
 # 12. The earlier-history projection: this version stands on v2.66, so its routes leave with it.
-# [Observed] main pairs the running example's status prefix with the salience ranking's count scope here; the anchor follows main's
-# bytes as they are, and this version adds its own pair.
-s = after(s, 'REX_STATUS_PREFIX, SAL_COUNT_SCOPE', ', TUC_STATUS_PREFIX, TUC_COUNT_SCOPE')
-s = after(s, 'SAL_INDEX_PREFIX, REX_INDEX_PREFIX', ', TUC_INDEX_PREFIX')
+# The predecessor's status prefix is paired with whichever count scope main gives it there ([Observed] the v2.66 running example's
+# pair names the salience ranking's scope, tracked by syzygy-ljj8); the anchor follows main's bytes and this version adds its own pair.
+_pair = re.findall(r'REX_STATUS_PREFIX, [A-Z]+_COUNT_SCOPE', s)
+assert len(_pair) == 1, _pair
+s = after(s, _pair[0], ', TUC_STATUS_PREFIX, TUC_COUNT_SCOPE')
+_pair = re.findall(r'[A-Z]+_INDEX_PREFIX, REX_INDEX_PREFIX', s)
+assert len(_pair) == 1, _pair
+s = after(s, _pair[0], ', TUC_INDEX_PREFIX')
 
 # 13. The selftest case, mirroring the running example's.
 case_now = block(s, 'def rex_cases(tmp, base, witnesses, failures):\n',
@@ -171,9 +180,10 @@ case_now = block(s, 'def rex_cases(tmp, base, witnesses, failures):\n',
 dup = 'if not is_tuc_row(line) and not is_tuc_row(line))'
 assert case_mine.count(dup) <= 1, case_mine[:1500]
 case_mine = case_mine.replace(dup, 'if not is_tuc_row(line))')  # absent where the predecessor's own filter is single
-old_bound = ('    current_bound = "a value that is null sorts below every count"\n'
-             '    changed = "a value that is null sorts above every count"\n')
-assert case_mine.count(old_bound) == 1
+# The predecessor case's own bound pair, read from main's bytes (exactly one).
+_bounds = re.findall(r'    current_bound = "[^"\n]*"\n    changed = "[^"\n]*"\n', case_mine)
+assert len(_bounds) == 1, _bounds
+old_bound = _bounds[0]
 # Mutate this version's own clause, not the predecessor's text it carries.
 case_mine = case_mine.replace(old_bound, '    current_bound = "The top units are the first 10 units of the ranking in rank order"\n'
                                          '    changed = "The top units are the first 11 units of the ranking in rank order"\n')
