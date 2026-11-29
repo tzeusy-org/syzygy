@@ -252,6 +252,22 @@ describe('the running example: check (version 2.66)', () => {
     ]);
   });
 
+  it('names no element as a step, and refuses a step resting on executions rather than sources', async () => {
+    const table = { kind: 'table', id: 't1', caption: 'Kinds', columns: ['Kind'], rowHeaders: false, rows: [{ id: 'r1', cells: [inferred('t1-a', { children: undefined })] }] };
+    delete table.rows[0]!.cells[0]!.children;
+    const run = inferred('x1', { basis: 'execution', executionIds: ['run-1'] });
+    const { findings } = await findingsOf(A, exampleDraft({ title: 'Saving one note', steps: ['t1', 'e1', 'x1'] }, { why: [inferred('e1'), table, run] }));
+    expect(ofThisVersion(findings)).toEqual([
+      { kind: 'unresolved-reference', at: '$.example.steps[0]', detail: '`example.steps[0]` names no paragraph of a section' },
+      { kind: 'example', at: '$.example.steps[2]', detail: 'x1: a step of the running example is an Inferred claim that cites its sources' },
+    ]);
+  });
+
+  it('reads the title as a short label: markup in it is refused at its path', async () => {
+    const { findings } = await findingsOf(A, exampleDraft({ ...SAVING, title: 'Saving <b>one</b> note' }));
+    expect(findings.map((f) => `${f.kind} ${f.at}`)).toEqual(['label-markup $.example.title']);
+  });
+
   it('withholds a step a secret detector matches, at its own path, and no finding or record carries it (version 2.57)', async () => {
     const token = `${['gh', 'p_'].join('')}0001${'k'.repeat(32)}`;
     const { run, result } = await checked(A, exampleDraft({ title: 'Saving one note', steps: ['e1', 'e2', token] }));
@@ -306,6 +322,25 @@ describe('the analogy: check (version 2.66)', () => {
     const earlier = (await findingsOf(A, exampleDraft(undefined, { version: V21, store: [inferred('e2'), analogies[0]!] }))).findings;
     expect(earlier.map((f) => f.kind)).toEqual(['schema']);
     expect(earlier[0]!.at.startsWith('$.sections[1].paragraphs[1]')).toBe(true);
+  });
+
+  it('reports a subsection\'s and a collapsible section\'s analogies in draft order, the likeness before the limit', async () => {
+    const both = analogy('a5', inferred('l5', { children: undefined }), unknownLimit);
+    delete both['likeness'].children;
+    const details = { kind: 'details', id: 'd1', summary: 'More', elements: [analogy('a6', framing('l6'), unknownLimit)] };
+    const draft = exampleDraft(undefined, { store: [inferred('e2'), details] });
+    draft['sections'][1].subsections[0].paragraphs.push(both);
+    expect(ofThisVersion((await findingsOf(A, draft)).findings)).toEqual([
+      { kind: 'analogy', at: '$.sections[1].paragraphs[1].elements[0].limit', detail: 'a6: an analogy\'s limit is an Inferred claim that cites where the comparison stops holding' },
+      { kind: 'analogy', at: '$.sections[1].subsections[0].paragraphs[1].likeness', detail: 'a5: an analogy\'s likeness is non-normative framing' },
+      { kind: 'analogy', at: '$.sections[1].subsections[0].paragraphs[1].limit', detail: 'a5: an analogy\'s limit is an Inferred claim that cites where the comparison stops holding' },
+    ]);
+  });
+
+  it('checks an analogy\'s limit as a claim block: a path absent at the pinned revision is refused there', async () => {
+    const limit = inferred('m1', { citations: [{ id: 'c-m1', path: 'docs/absent.md', startLine: 1, endLine: 1 }] });
+    const { findings } = await findingsOf(A, exampleDraft(undefined, { store: [inferred('e2'), analogy('a1', framing('l1'), limit)] }));
+    expect(findings.filter((f) => f.at.startsWith('$.sections[1].paragraphs[1]')).map((f) => `${f.kind} ${f.at}`)).toEqual(['path-absent $.sections[1].paragraphs[1].limit.citations[0].path']);
   });
 
   it('refuses an analogy inside a callout as a schema finding', async () => {
@@ -369,6 +404,15 @@ describe('the running example and the analogy through render (version 2.66)', ()
     expect(search).not.toContain('class="example-here"');
     for (const [file, bytes] of files) expect(bytes, file).not.toContain('builds its index offline');
     expect(JSON.stringify(machine)).not.toContain('builds its index offline');
+  });
+
+  it('renders an analogy\'s likeness and limit, each its own block', async () => {
+    const framing = { id: 'l1', label: 'non-normative', text: 'Like a ledger kept in ink.' };
+    const { children: _c, ...limit } = inferred('m1');
+    const { files } = await rendered(A, exampleDraft(undefined, { store: [inferred('e2'), { kind: 'analogy', id: 'a1', likeness: framing, limit }] }));
+    const aside = /<aside class="analogy"[^]*?<\/aside>/u.exec(files.get('poles/1.html')!)![0];
+    expect(aside).toContain('<p class="non-normative" data-non-normative="l1" data-claim-kind="non-normative" id="block-l1">Like a ledger kept in ink. <span class="framing-mark">framing</span>');
+    expect(aside).toMatch(/<p class="analogy-limit-head">Where the comparison stops holding<\/p><p [^>]*data-claim-id="m1"[^>]* id="block-m1">[^]*?The server keeps keys \(m1\)\./u);
   });
 
   it('keeps a withheld step\'s item and its target', async () => {

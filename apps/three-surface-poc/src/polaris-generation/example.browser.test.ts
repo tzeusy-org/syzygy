@@ -31,6 +31,8 @@ it.skipIf(executable === undefined)('reflows the ribbon at both widths and lands
   let browser: Browser | undefined;
   try {
     const sites = { saving: renderLocalDossier(exampleInput({ example: SAVING })).files,
+      // Twelve steps, the most the schema admits: at 390 px the ribbon's items cannot sit on one line, so it must wrap.
+      twelve: renderLocalDossier(exampleInput({ example: { ...SAVING, steps: Array.from({ length: 12 }, (_, k) => SAVING.steps[k % 3]!) } })).files,
       passed: renderLocalDossier(exampleInput({ extra: true, example: { title: 'Saving one note', steps: SAVING.steps.slice(0, 2), passedBy: ['poles/3.html'] } })).files };
     for (const [site, files] of Object.entries(sites)) for (const [path, content] of files) {
       await mkdir(dirname(join(directory, site, path)), { recursive: true });
@@ -60,6 +62,7 @@ it.skipIf(executable === undefined)('reflows the ribbon at both widths and lands
         expect((await at(`${url('saving', 'poles/1.html')}#depth-1`)).e3, `${width}`).toBe('3 none');
         expect(await activate('Step 3'), `${width}`).toMatchObject({ target: 'block-e3', e3: '3 block' });
 
+        expect(await at(url('twelve', 'poles/1.html')), `${width}`).toMatchObject({ sideways: false, ribbonSideways: false });
         const passed = await at(url('passed', 'poles/3.html'));
         expect(passed, `${width}`).toMatchObject({ sideways: false, ribbonSideways: false, links: ['other 400 none', 'other 400 none'], passedBy: `block ${PASSED_BY}` });
       }
