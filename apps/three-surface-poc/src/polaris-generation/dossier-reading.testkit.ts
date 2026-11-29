@@ -121,6 +121,30 @@ export function figureKindsInput(): { readonly local: LocalRenderInput; readonly
   }] } as unknown as LocalRenderInput['draft'] } };
 }
 
+/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.64, syzygy-3efd.62) on the reading dossier's first section: the fixture
+ * of the requirement's reflow scenario. The record `header`, stack `layers`, timeline `history` and matrix `stores` of its first two
+ * scenarios, then its hard cases: a record `wide` of 32 fields whose first label is 120 unbroken letters, a timeline `eras` whose first
+ * `when` is 120 unbroken letters, and a matrix `grid` of five columns and 20 rows of five cells. */
+export function htmlFiguresInput(): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
+  const { local, sources } = readingInput();
+  const sourceIds = [READING_SOURCE.sourceId];
+  const el = (id: string, label: string, epistemic = 'inferred') => ({ id, label, sourceIds, epistemic });
+  const kinded = (id: string, kind: string, title: string, figure: Record<string, unknown>) => ({ id, sectionId: 'one', kind, title, relationship: `how ${id} reads`,
+    disposition: { kind: 'produced', assetIds: [] }, nodes: [], edges: [], figure: { kind, ...figure } });
+  const draft = local.draft as unknown as Record<string, unknown>;
+  return { sources, local: { ...local, draft: { ...draft, diagrams: [
+    kinded('header', 'record', 'Header', { fields: [el('f-magic', 'magic (4 bytes)'), el('f-length', 'length (2 bytes)'), el('f-flags', 'flags', 'unknown')] }),
+    kinded('layers', 'stack', 'Layers', { layers: [el('l-cli', 'CLI'), el('l-core', 'Core')] }),
+    kinded('history', 'timeline', 'History', { events: [{ ...el('e-1', 'First release'), when: 'v1.0' }, { ...el('e-2', 'Plugins'), when: 'v2.0' }] }),
+    kinded('stores', 'matrix', 'Stores', { columns: [el('k-sqlite', 'SQLite'), el('k-pg', 'Postgres')],
+      rows: [{ ...el('r-writers', 'Concurrent writers'), cells: [el('x-one', 'One'), el('x-many', 'Many')] }] }),
+    kinded('wide', 'record', 'Wide', { fields: Array.from({ length: 32 }, (_, k) => el(`w-${k}`, k === 0 ? 'a'.repeat(120) : `field ${k}`)) }),
+    kinded('eras', 'timeline', 'Eras', { events: [{ ...el('t-1', 'Founding'), when: 'b'.repeat(120) }, { ...el('t-2', 'Growth'), when: '2024-03' }] }),
+    kinded('grid', 'matrix', 'Grid', { columns: Array.from({ length: 5 }, (_, c) => el(`g-c${c}`, `Option ${c + 1}`)),
+      rows: Array.from({ length: 20 }, (_, r) => ({ ...el(`g-r${r}`, `Criterion ${r + 1}`), cells: Array.from({ length: 5 }, (_, c) => el(`g-${r}-${c}`, `Answer ${r + 1}.${c + 1}`)) })) }),
+  ] } as unknown as LocalRenderInput['draft'] } };
+}
+
 /** A figure walk (REQ-polaris-generation-034 version 2.40, syzygy-3efd.88) over the reading dossier's flow on section one: the five-node chain
  * `a` to `e`, its node `b` citing lines 1 to 1 of the reading source and `d` withheld, walked in three steps, `b`, `e` and `d`, each with the
  * section's one paragraph `forms`. */

@@ -1,0 +1,1212 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.96",
+  "date": "2026-11-29",
+  "ranAt": "22ebb66029825578575f5d3445e07b34c0b0c403",
+  "subject": {
+    "packages/polaris-dossier/src/render.test.ts": "47bbcdd0483fea35cf8b7fd8f08edfad1d67442b41a365bc78e98febb05179a4",
+    "packages/polaris-dossier/src/review.test.ts": "616cafcad9b54987e6a63727aa139fc30e155aee3cf7a47d4e0a4d307c59fdb5",
+    "packages/polaris-dossier/src/review.ts": "2ea351259abb294ccb4d1e0e28f7ed65cd44a9348ffd2aefde36cbb02de74eab",
+    "packages/polaris-dossier/src/verdict-screen.test.ts": "659e8767cb15133c8af9570d9964ce6da9d9b4e2b8f04ab633b6c3861e56320c",
+    "packages/polaris-dossier/src/verdict-screen.ts": "67cb53f8524b80ea865e937f87016309768b0df6165481e8792c826768573b2f",
+    "packages/polaris-dossier/src/waiting-sessions.test.ts": "0249528668f2cdd358089e4cb8607c5588f6f755de22c6dc9c2930a90cc8cab3",
+    "packages/polaris-dossier/src/waiting-sessions.ts": "20b84c52681bf18a589369e2ca11e502a106bd9bbc9119784827cc6a51d9950c"
+  },
+  "command": "SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run packages/polaris-dossier/src/verdict-screen.test.ts packages/polaris-dossier/src/review.test.ts packages/polaris-dossier/src/render.test.ts packages/polaris-dossier/src/waiting-sessions.test.ts --reporter=json",
+  "round": 5,
+  "method": "round 5 follows spec review R-VERDICTSCR-SPEC-1 findings 1 and 2: the round 4 mutants (the R96 repair) are kept, two with their old fragments moved to the repaired lines, and eleven are added over the text screen of a verdict that is not one bounded JSON object and the await --submit --stdin screen, with waiting-sessions.test.ts added to the tests. Round 4 (review-check-screen-mutation-r4-2026-11-29.json) is the record of the code before. Each mutant replaces old with new once in the named file at ranAt, runs the four test files, and restores the file",
+  "mutants": [
+    {
+      "id": "detector-throw-admitted",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "} catch { return 'undecided'; }",
+      "new": "} catch { return 'admitted'; }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected true to be null"
+        },
+        {
+          "test": "asks the detectors alone, and withholds where they throw",
+          "message": "AssertionError: expected [ 'admitted', 'matched', 'admitted' ] to deeply equal [ 'admitted', 'matched', 'undecided' ]"
+        }
+      ]
+    },
+    {
+      "id": "detector-polarity",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "screen.screenBody(value) === 'secret-detector-match' ? 'matched' : 'admitted'",
+      "new": "screen.screenBody(value) === 'secret-detector-match' ? 'admitted' : 'matched'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a declaration refusal as Unknown and an independent readable observation as Observed",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "renders a source refusal as Unknown and an independent readable observation as Observed",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "renders a undetermined refusal as Unknown and an independent readable observation as Observed",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "renders every quotation as the bytes Syzygy located in the blob it read now, with an RFC7-10 anchor",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "lands every ranged reading citation on its first kept line and keeps the unranged fallback",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "labels blocks by the agent's label, the counted review and screening, and keeps the pages and machine view in parity per tuple",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "shows no label token in the block text of a narrative page, and keeps every one for the evidence view",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "carries the legend and the evidence-view target once per narrative page and map page, and the redaction legend elsewhere",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "gives each block an evidence note whose values equal its machine attributes",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "says in each citation pop which lines of which file the mark cites",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "puts the evidence view in the rendered-design packet: each narrative page holds both views",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "counts in the appendix what the machine view counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "discloses declaration and screening evidence without treating historical launch records as authority",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "keeps actual agent transmissions unobserved in the disclosure",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "carries the one sentence and the machine disclosure on every page, the human disclosure in the appendix, and one review-status region per page holding no claim",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "says on the sources list why the agent reports choosing each source, Inferred, never a secret-named path (syzygy-pdja.15)",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "says on the sources list which pages cite each source and how often (syzygy-pdja.15)",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "folds how the dossier was made under one About this run entry, the last of the navigation, apart from the subject, open on the pages it holds (syzygy-pdja.13, syzygy-5dhm.136)",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "folds exactly the pages the one page-class definition classes as run pages (scripts/dossier_page_classes.json, syzygy-5dhm.136)",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "renders an attributed editorial draft without an RFC7-20 reading act",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "renders an uncited judgement Inferred with its mark where the counted review finds it advisory",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "builds the design packet from the latest site, outside the review-status region, byte for byte, and names its digest at render",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "hands a design review session the packet under the sessions root with its own prompt",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "keeps a counted design review through a render that changes only the review-status region",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "retires a counted design review when a render changes anything outside the region",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "refuses the render where the brief record names a pack this Syzygy does not ship, or its standards cannot be read, and writes no site",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "refuses a render whose statement of the design review leaks outside the region, and writes no site",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "counts a validated design verdict only once its launch form is recorded",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "states a counted review that declares the pages not ready beside its blocking finding",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with a page without a row, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with a row for a page the packet does not hold, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with two rows for one page, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with a finding on a file the packet does not hold, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with a stale packet digest, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with the authoring session's identifier, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with a quotation in a reason, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with readiness beside a blocking finding, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with readiness beside a deficient page, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records and refuses a design verdict with a fidelity verdict's shape, which never counts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "refuses to check a design verdict, and writes nothing, when the screen its names are screened with cannot be loaded (syzygy-3efd.96)",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "records a validated design verdict, with what it observed and what stays Inferred, and a stored site altered since is a stale packet",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "refuses a design packet from a site holding anything but the renderer's files, and an unknown kind",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "drives the design review through the CLI",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "numbers each page's sources [1], [2] in first-cited order, keeping the identifier in data-source-id only",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "draws complete backtick pairs in agent prose as inline code and leaves an unpaired backtick literal",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "carries the soft dark theme with a light variant and tinted callouts",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "draws a section's diagrams before its blocks on an operator-agent page",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "is stable across renders of one draft revision, and two checks of the same bytes differ only in capturedAt",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "builds the fidelity packet and renders the whole site on that revision, where version 2.7 refused both",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "displays the written glossary terms as definitions, with one first-use link and one index entry per term",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "still links the earlier hyphenated glossary term from its space-separated form",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "draws the routes after the overview, each step with its label, its source, its file and lines, and indexes what they name",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "a draft with no routes renders, and its find-by-task page says so",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "renders the reasoned omission as its own overview claim and requires its own fidelity entry",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "renders a v13 draft carrying questionKinds as the same draft without it, but for the draft's digests",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "draws a Pole's marked block once, in a callout before its sections, linked to its section, and says none was found on a Pole that says why",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "draws the callout on the landing page, before the sections, for a draft with no Poles",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "lifts only a supported Inferred block: an Unknown, a withheld or a detector-matched marked block stays in its section",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "draws a v14 draft's marked block in the same callout as the same draft at v13 (version 2.33, R84 finding 4)",
+          "message": "Error: fixture verdict: [{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"schema\",\"at\":\"$\",\"detail\":\"carries a member name a secret detector matches; the name is withheld under source screening\"},{\"kind\":\"sche"
+        },
+        {
+          "test": "validates a complete, consistent verdict bound to the rebuilt packet and records it; it counts once its launch form is recorded",
+          "message": "AssertionError: expected { command: 'review-check', …(18) } to match object { command: 'review-check', …(10) }"
+        },
+        {
+          "test": "validates `advisory` on the uncited judgement and `withheld` on the withheld block, neither blocking",
+          "message": "AssertionError: expected { command: 'review-check', …(18) } to match object { outcome: 'validated', …(2) }"
+        },
+        {
+          "test": "records an inventory omission as blocking: the verdict validates, and the draft does not become ready",
+          "message": "AssertionError: expected { command: 'review-check', …(18) } to match object { outcome: 'validated', …(1) }"
+        },
+        {
+          "test": "retires a counted verdict when the draft is revised, the stored frozen draft is altered or the frozen verdict changes",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: a FIFO, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: a symbolic link to /dev/zero, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: a directory, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: one byte past its bound, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: grown past its bound after its size was taken, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: exactly at its bound, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "validates a ready verdict with no blocking row",
+          "message": "AssertionError: expected { ok: true, report: { …(19) } } to match object { ok: true, report: { …(3) } }"
+        },
+        {
+          "test": "does not count a verdict whose launch record is altered to another form, role or prompt",
+          "message": "AssertionError: expected { counts: false, …(1) } to deeply equal { counts: false, …(1) }"
+        },
+        {
+          "test": "stops counting a declared launch once the run's launched marker is present but unreadable (syzygy-bpyt.8.8)",
+          "message": "AssertionError: expected { counts: false, …(1) } to deeply equal { counts: false, …(1) }"
+        },
+        {
+          "test": "observes only the packet, its digest and that the verdict names it: the reviewer's reading, independence, completeness, identifiers and launch form stay Inferred",
+          "message": "AssertionError: expected [ '$.built.report.label', …(3) ] to deeply equal [ '$.built.report.label', …(4) ]"
+        },
+        {
+          "test": "observes only the packet and its digest under a TMPDIR whose path holds a verdict leaf",
+          "message": "AssertionError: expected [ '$.built.report.label', …(3) ] to deeply equal [ '$.built.report.label', …(4) ]"
+        },
+        {
+          "test": "stops counting a fidelity verdict when its recorded provider differs",
+          "message": "AssertionError: expected { ok: true, report: { …(19) } } to match object { ok: true, …(1) }"
+        },
+        {
+          "test": "builds a packet and checks a verdict through syzygy dossier, exiting 1 on a refused verdict",
+          "message": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [] to deeply equal [ '$.schemaVersion', …(51) ]"
+        },
+        {
+          "test": "refuses a verdict whose prose alone is secret-shaped, and neither the frozen verdict nor the repair message carries it",
+          "message": "AssertionError: expected [] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "screens a verdict nested past the depth bound as text, and freezes the fixed document (the review's probe)",
+          "message": "AssertionError: expected [ { kind: 'not-json', at: '$', …(1) } ] to deeply equal [ { kind: 'not-json', …(2) }, …(1) ]"
+        },
+        {
+          "test": "screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written",
+          "message": "AssertionError: expected [ { kind: 'not-json', at: '$', …(1) } ] to deeply equal [ { kind: 'not-json', …(2) }, …(1) ]"
+        },
+        {
+          "test": "writes the verdict it was given byte for byte, and the same record, when nothing is withheld",
+          "message": "AssertionError: expected 'refused' to be 'validated' // Object.is equality"
+        },
+        {
+          "test": "writes the fixed document in place of a verdict a secret detector matches, and no output carries it (mutant: write the bytes)",
+          "message": "AssertionError: expected { command: 'await', …(9) } to match object { outcome: 'refused', stage: 'screen' }"
+        },
+        {
+          "test": "discloses a first-round reviewer as such on the review page (mutant: omit the continuity item)",
+          "message": "AssertionError: expected { command: 'await', …(4) } to match object { outcome: 'submitted', passed: true }"
+        },
+        {
+          "test": "delivers the repaired subject to the same session as round 2 and discloses it on the review page and in the machine view (mutant: never mark continuing)",
+          "message": "AssertionError: expected { command: 'await', …(4) } to match object { outcome: 'submitted', passed: true }"
+        },
+        {
+          "test": "discloses a fresh session that declares an earlier verdict's session identifier as continuing (mutant: read delivery records only)",
+          "message": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "test": "does not mark a fresh session with a new identifier as continuing (mutant: mark every later verdict continuing)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'No earlier packet was delivered to th…'"
+        },
+        {
+          "test": "says a first-round design reviewer had no earlier packet (mutant: disclose a continuing design reviewer only)",
+          "message": "AssertionError: expected { command: 'await', …(4) } to match object { outcome: 'submitted', passed: true }"
+        },
+        {
+          "test": "discloses a design reviewer that continued to round 2 (mutant: drop the design continuity sentence)",
+          "message": "AssertionError: expected { command: 'await', …(4) } to match object { outcome: 'submitted', passed: true }"
+        },
+        {
+          "test": "asks the detectors alone, and withholds where they throw",
+          "message": "AssertionError: expected [ 'matched', 'admitted', 'undecided' ] to deeply equal [ 'admitted', 'matched', 'undecided' ]"
+        }
+      ]
+    },
+    {
+      "id": "detector-undecided-matched",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "} catch { return 'undecided'; }",
+      "new": "} catch { return 'matched'; }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "asks the detectors alone, and withholds where they throw",
+          "message": "AssertionError: expected [ 'admitted', 'matched', 'matched' ] to deeply equal [ 'admitted', 'matched', 'undecided' ]"
+        }
+      ]
+    },
+    {
+      "id": "prose-unscreened",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "    if (typeof value === 'string') {\n",
+      "new": "    if (typeof value === 'string' && !/\\.(reason|message)$/u.test(at)) {\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)",
+          "message": "AssertionError: expected 'validated' to be 'refused' // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [ '$.schemaVersion', …(39) ] to deeply equal [ '$.schemaVersion', …(51) ]"
+        },
+        {
+          "test": "refuses a verdict whose prose alone is secret-shaped, and neither the frozen verdict nor the repair message carries it",
+          "message": "AssertionError: expected [] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected [ '$.sessionId', '$.readiness', …(3) ] to deeply equal [ '$.sessionId', '$.reason', …(5) ]"
+        }
+      ]
+    },
+    {
+      "id": "enum-unscreened",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "    if (typeof value === 'string') {\n",
+      "new": "    if (typeof value === 'string' && !/\\.(schemaVersion|readiness|accuracy|disposition|verdict|severity|subject)$/u.test(at)) {\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [ '$.pinnedRevision', …(36) ] to deeply equal [ '$.schemaVersion', …(51) ]"
+        },
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected [ '$.sessionId', '$.reason', …(4) ] to deeply equal [ '$.sessionId', '$.reason', …(5) ]"
+        }
+      ]
+    },
+    {
+      "id": "unknown-member-unscreened",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "    if (typeof value === 'string') {\n",
+      "new": "    if (typeof value === 'string' && !/^\\$\\.notes$/u.test(at)) {\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [ '$.schemaVersion', …(50) ] to deeply equal [ '$.schemaVersion', …(51) ]"
+        }
+      ]
+    },
+    {
+      "id": "keys-unscreened",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "        if (clear(key)) kept.push(key);\n        else problems.push({ kind: 'schema', at, detail: VERDICT_WITHHELD_MEMBER_DETAIL });\n",
+      "new": "        kept.push(key);\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [] to deeply equal [ '$.findings[0]' ]"
+        },
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected [] to deeply equal [ '$', '$', '$', '$', '$', '$', …(3) ]"
+        },
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected [ '$.sessionId', '$.reason', …(5) ] to deeply equal [ '$.sessionId', '$.reason', …(5) ]"
+        },
+        {
+          "test": "withholds a submission on standard input by its text whole or by any string or member name",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "withheld-key-read",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "stack.push({ value: (value as Record<string, unknown>)[kept[k]!], at: `${at}.${kept[k]}` });",
+      "new": "stack.push({ value: (value as Record<string, unknown>)[Object.keys(value)[k]!], at: `${at}.${Object.keys(value)[k]}` });",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected [ '$.sessionId', '$.reason', …(5) ] to deeply equal [ '$.sessionId', '$.reason', …(5) ]"
+        }
+      ]
+    },
+    {
+      "id": "lists-unread",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "      for (let i = value.length - 1; i >= 0; i--) stack.push({ value: value[i], at: `${at}[${i}]` });\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: expected [ '$.packetSha256', '$.sessionId' ] to deeply equal [ '$.packetSha256', …(24) ]"
+        },
+        {
+          "test": "refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)",
+          "message": "AssertionError: expected 'validated' to be 'refused' // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [ '$.schemaVersion', …(5) ] to deeply equal [ '$.schemaVersion', …(51) ]"
+        },
+        {
+          "test": "refuses a verdict whose prose alone is secret-shaped, and neither the frozen verdict nor the repair message carries it",
+          "message": "AssertionError: expected [] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected [ '$.sessionId', '$.reason', …(1) ] to deeply equal [ '$.sessionId', '$.reason', …(5) ]"
+        }
+      ]
+    },
+    {
+      "id": "values-not-recorded",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "    if (answer !== 'admitted') values.set(value, answer);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: ghp_0000: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)",
+          "message": "AssertionError: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: reviews/fidelity-verdict-0.json: ghp_0000: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses a verdict whose prose alone is secret-shaped, and neither the frozen verdict nor the repair message carries it",
+          "message": "AssertionError: expected '{\\n  \"schemaVersion\": \"polaris-dossie…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "freezes the fixed document, names its bytes, and records no withheld identifier, so no later reader compares one",
+          "message": "AssertionError: expected '{\\n  \"schemaVersion\": \"polaris-dossie…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected [ 'fidelity', 'refused', …(3) ] to deeply equal [ 'fidelity', 'refused', null, …(2) ]"
+        },
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected [] to deeply equal [ [ 'x-enum', 'matched' ], …(4) ]"
+        },
+        {
+          "test": "withholds a submission on standard input by its text whole or by any string or member name",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "value-problem-dropped",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "      if (!clear(value)) problems.push({ kind: 'schema', at, detail: VERDICT_WITHHELD_DETAIL });\n",
+      "new": "      clear(value);\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: expected [] to deeply equal [ '$.packetSha256', …(24) ]"
+        },
+        {
+          "test": "refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)",
+          "message": "AssertionError: expected 'validated' to be 'refused' // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [] to deeply equal [ '$.schemaVersion', …(51) ]"
+        },
+        {
+          "test": "refuses a verdict whose prose alone is secret-shaped, and neither the frozen verdict nor the repair message carries it",
+          "message": "AssertionError: expected [] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected [ '$.rows[0]' ] to deeply equal [ '$.sessionId', '$.reason', …(5) ]"
+        }
+      ]
+    },
+    {
+      "id": "reverse-order",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "for (let i = value.length - 1; i >= 0; i--) stack.push",
+      "new": "for (let i = 0; i < value.length; i++) stack.push",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: expected [ '$.packetSha256', …(24) ] to deeply equal [ '$.packetSha256', …(24) ]"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [ '$.schemaVersion', …(51) ] to deeply equal [ '$.schemaVersion', …(51) ]"
+        },
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected [ '$.sessionId', '$.reason', …(5) ] to deeply equal [ '$.sessionId', '$.reason', …(5) ]"
+        }
+      ]
+    },
+    {
+      "id": "no-memo",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "if (answer === undefined) { answer = admits(value); seen.set(value, answer); }",
+      "new": "{ answer = admits(value); seen.set(value, answer); }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "screens every string, prose and enum members and unknown members included, and every member name, in document order, each once",
+          "message": "AssertionError: expected 17 to be 14 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "placeholder-carries-nothing-else",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "Syzygy keeps none of its bytes' }",
+      "new": "Syzygy keeps none of its bytes', at: 'x' }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a verdict whose prose alone is secret-shaped, and neither the frozen verdict nor the repair message carries it",
+          "message": "AssertionError: expected '{\\n  \"withheldVerdict\": \"the verdict …' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "freezes the fixed document, names its bytes, and records no withheld identifier, so no later reader compares one",
+          "message": "AssertionError: expected '{\\n  \"withheldVerdict\": \"the verdict …' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected '{\\n  \"withheldVerdict\": \"the verdict …' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "screens a verdict nested past the depth bound as text, and freezes the fixed document (the review's probe)",
+          "message": "AssertionError: expected '{\\n  \"withheldVerdict\": \"the verdict …' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written",
+          "message": "AssertionError: expected '{\\n  \"withheldVerdict\": \"the verdict …' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "writes the fixed document in place of a verdict a secret detector matches, and no output carries it (mutant: write the bytes)",
+          "message": "AssertionError: expected '{\\n  \"withheldVerdict\": \"the verdict …' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "freezes a fixed document in place of a withheld verdict, carrying none of its bytes",
+          "message": "AssertionError: expected '{\\n  \"withheldVerdict\": \"the verdict …' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rc-problems-not-added",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "  for (const problem of screened.problems) problems.push(problem);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: expected [] to deeply equal [ '$.packetSha256', …(24) ]"
+        },
+        {
+          "test": "refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)",
+          "message": "AssertionError: expected 'validated' to be 'refused' // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: expected [] to deeply equal [ '$.schemaVersion', …(51) ]"
+        },
+        {
+          "test": "refuses a verdict whose prose alone is secret-shaped, and neither the frozen verdict nor the repair message carries it",
+          "message": "AssertionError: expected [] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected true to be null"
+        },
+        {
+          "test": "screens a verdict nested past the depth bound as text, and freezes the fixed document (the review's probe)",
+          "message": "AssertionError: expected [ { kind: 'not-json', at: '$', …(1) } ] to deeply equal [ { kind: 'not-json', …(2) }, …(1) ]"
+        },
+        {
+          "test": "screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written",
+          "message": "AssertionError: expected [ { kind: 'not-json', at: '$', …(1) } ] to deeply equal [ { kind: 'not-json', …(2) }, …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "rc-problems-unscrubbed",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "  const shown = withheld.size === 0 ? problems : problems.map(",
+      "new": "  const shown = problems; void problems.map(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: ghp_0002: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: report: ghp_0004: expected true to be false // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rc-problem-path-unscrubbed",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "at: withoutWithheldIdentities(problem.at, withheld), ",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: report: ghp_0099: expected true to be false // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rc-session-kept",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "kept('sessionId', declaredSessionId(verdict))",
+      "new": "declaredSessionId(verdict)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: ghp_0001: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: report: ghp_0003: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "freezes the fixed document, names its bytes, and records no withheld identifier, so no later reader compares one",
+          "message": "AssertionError: expected 'ghp_0003vvvvvvvvvvvvvvvvvvvvvvvvvvvvv…' to be null"
+        },
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected [ 'fidelity', 'refused', …(3) ] to deeply equal [ 'fidelity', 'refused', null, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rc-digest-kept",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "const named = kept('packetSha256', verdict",
+      "new": "const named = ((_m: string, v: string | null) => v)('packetSha256', verdict",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: ghp_0000: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: report: ghp_0002: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "freezes the fixed document, names its bytes, and records no withheld identifier, so no later reader compares one",
+          "message": "AssertionError: expected 'ghp_0004vvvvvvvvvvvvvvvvvvvvvvvvvvvvv…' to be null"
+        },
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected [ 'fidelity', 'refused', null, …(2) ] to deeply equal [ 'fidelity', 'refused', null, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rc-unread-member-kept",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": " || withheld.has(member) ? null : value",
+      "new": " ? null : value",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected [ 'fidelity', 'refused', …(3) ] to deeply equal [ 'fidelity', 'refused', null, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rc-frozen-raw",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "fs.writeFileSync(path.join(run, frozen), frozenBytes,",
+      "new": "fs.writeFileSync(path.join(run, frozen), bytes,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "AssertionError: ghp_0000: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)",
+          "message": "AssertionError: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses it with a schema problem at every string and member name, naming no value, and no output carries any of them",
+          "message": "AssertionError: reviews/fidelity-verdict-0.json: ghp_0000: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "refuses a verdict whose prose alone is secret-shaped, and neither the frozen verdict nor the repair message carries it",
+          "message": "AssertionError: expected '{\\n  \"schemaVersion\": \"polaris-dossie…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "freezes the fixed document, names its bytes, and records no withheld identifier, so no later reader compares one",
+          "message": "AssertionError: expected '{\\n  \"schemaVersion\": \"polaris-dossie…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected '{\\n  \"schemaVersion\": \"polaris-dossie…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "screens a verdict nested past the depth bound as text, and freezes the fixed document (the review's probe)",
+          "message": "AssertionError: expected '{\"schemaVersion\":\"polaris-dossier-loc…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written",
+          "message": "AssertionError: expected '{\"sessionId\": \"ghp_0006vvvvvvvvvvvvvv…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rc-frozen-digest-raw",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "sha256: sha256(frozenBytes), bytes: frozenBytes.byteLength",
+      "new": "sha256: sha256(bytes), bytes: bytes.byteLength",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "freezes the fixed document, names its bytes, and records no withheld identifier, so no later reader compares one",
+          "message": "AssertionError: expected '3bdbf7309f53e09fa2d6d5f65010ac2a61b79…' to be '4f7ec9dca3cd48553eb245e7dcce654f997a1…' // Object.is equality"
+        },
+        {
+          "test": "keeps the record whole where the detectors cannot decide a single string or member name of the verdict",
+          "message": "AssertionError: expected '7dcb5444fa7e05a53bad094d87df649d92690…' to be '4f7ec9dca3cd48553eb245e7dcce654f997a1…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rc-frozen-always-placeholder",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "const frozenBytes = withheld.size === 0 && !textWithheld ? bytes :",
+      "new": "const frozenBytes = verdict === undefined ? bytes :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders every quotation as the bytes Syzygy located in the blob it read now, with an RFC7-10 anchor",
+          "message": "AssertionError: expected { …(14) } to match object { outcome: 'rendered', …(6) }"
+        },
+        {
+          "test": "labels blocks by the agent's label, the counted review and screening, and keeps the pages and machine view in parity per tuple",
+          "message": "AssertionError: expected 'unknown' to be 'inferred' // Object.is equality"
+        },
+        {
+          "test": "counts in the appendix what the machine view counts",
+          "message": "AssertionError: expected 4 to be 2 // Object.is equality"
+        },
+        {
+          "test": "carries the one sentence and the machine disclosure on every page, the human disclosure in the appendix, and one review-status region per page holding no claim",
+          "message": "AssertionError: appendix.html: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"run-sentence\">This is a dra…'"
+        },
+        {
+          "test": "renders an uncited judgement Inferred with its mark where the counted review finds it advisory",
+          "message": "AssertionError: expected { epistemic: 'unknown', …(1) } to deeply equal { epistemic: 'inferred', reason: null }"
+        },
+        {
+          "test": "keeps a counted design review through a render that changes only the review-status region",
+          "message": "AssertionError: expected { counts: false, …(2) } to deeply equal { counts: true, …(2) }"
+        },
+        {
+          "test": "retires a counted design review when a render changes anything outside the region",
+          "message": "AssertionError: expected { counts: false, …(2) } to match object { counts: false, …(1) }"
+        },
+        {
+          "test": "counts a validated design verdict only once its launch form is recorded",
+          "message": "AssertionError: expected { counts: false, …(2) } to deeply equal { counts: false, …(2) }"
+        },
+        {
+          "test": "states a counted review that declares the pages not ready beside its blocking finding",
+          "message": "AssertionError: expected '<aside class=\"review-status\" data-rev…' to contain 'its verdict, not-ready beside a block…'"
+        },
+        {
+          "test": "drives the design review through the CLI",
+          "message": "AssertionError: expected { counts: false, …(2) } to deeply equal { counts: true, …(2) }"
+        },
+        {
+          "test": "is stable across renders of one draft revision, and two checks of the same bytes differ only in capturedAt",
+          "message": "AssertionError: expected { counts: false, …(2) } to deeply equal { counts: true, …(2) }"
+        },
+        {
+          "test": "draws the routes after the overview, each step with its label, its source, its file and lines, and indexes what they name",
+          "message": "AssertionError: expected '<section id=\"find-by-task\" data-topic…' to contain '<section id=\"route-route-1\" class=\"ta…'"
+        },
+        {
+          "test": "renders the reasoned omission as its own overview claim and requires its own fidelity entry",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'id=\"block-hero-omission-reason\">A sin…'"
+        },
+        {
+          "test": "draws a Pole's marked block once, in a callout before its sections, linked to its section, and says none was found on a Pole that says why",
+          "message": "AssertionError: expected -1 to be greater than -1"
+        },
+        {
+          "test": "draws the callout on the landing page, before the sections, for a draft with no Poles",
+          "message": "AssertionError: expected -1 to be greater than 30973"
+        },
+        {
+          "test": "lifts only a supported Inferred block: an Unknown, a withheld or a detector-matched marked block stays in its section",
+          "message": "AssertionError: expected -1 to be greater than -1"
+        },
+        {
+          "test": "draws a v14 draft's marked block in the same callout as the same draft at v13 (version 2.33, R84 finding 4)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "validates a complete, consistent verdict bound to the rebuilt packet and records it; it counts once its launch form is recorded",
+          "message": "AssertionError: expected { command: 'review-check', …(18) } to match object { command: 'review-check', …(10) }"
+        },
+        {
+          "test": "retires a counted verdict when the draft is revised, the stored frozen draft is altered or the frozen verdict changes",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: a FIFO, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: a symbolic link to /dev/zero, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: a directory, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: one byte past its bound, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: grown past its bound after its size was taken, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "reads a frozen verdict under 4,194,304 bytes: exactly at its bound, counting no review from one it cannot read (syzygy-3efd.80)",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "does not count a verdict whose launch record is altered to another form, role or prompt",
+          "message": "AssertionError: expected { counts: false, …(1) } to deeply equal { counts: false, …(1) }"
+        },
+        {
+          "test": "observes only the packet, its digest and that the verdict names it: the reviewer's reading, independence, completeness, identifiers and launch form stay Inferred",
+          "message": "AssertionError: expected [ '$.built.report.label', …(3) ] to deeply equal [ '$.built.report.label', …(4) ]"
+        },
+        {
+          "test": "observes only the packet and its digest under a TMPDIR whose path holds a verdict leaf",
+          "message": "AssertionError: expected [ '$.built.report.label', …(3) ] to deeply equal [ '$.built.report.label', …(4) ]"
+        },
+        {
+          "test": "stops counting a fidelity verdict when its recorded provider differs",
+          "message": "AssertionError: expected { counts: false, …(1) } to match object { counts: true }"
+        },
+        {
+          "test": "screens a verdict nested past the depth bound as text, and freezes the fixed document (the review's probe)",
+          "message": "AssertionError: expected '{\"schemaVersion\":\"polaris-dossier-loc…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written",
+          "message": "AssertionError: expected '{\"sessionId\": \"ghp_0006vvvvvvvvvvvvvv…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "writes the verdict it was given byte for byte, and the same record, when nothing is withheld",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "test": "discloses a first-round reviewer as such on the review page (mutant: omit the continuity item)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'Reviewer continuity'"
+        },
+        {
+          "test": "delivers the repaired subject to the same session as round 2 and discloses it on the review page and in the machine view (mutant: never mark continuing)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'Continuing reviewer: Syzygy delivered…'"
+        },
+        {
+          "test": "discloses a fresh session that declares an earlier verdict's session identifier as continuing (mutant: read delivery records only)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'Continuing reviewer: earlier fidelity…'"
+        },
+        {
+          "test": "does not mark a fresh session with a new identifier as continuing (mutant: mark every later verdict continuing)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'No earlier packet was delivered to th…'"
+        },
+        {
+          "test": "says a first-round design reviewer had no earlier packet (mutant: disclose a continuing design reviewer only)",
+          "message": "AssertionError: expected '{\\n  \"format\": \"polaris-dossier-local…' to contain 'is the review session\\'s. No earlier …'"
+        },
+        {
+          "test": "discloses a design reviewer that continued to round 2 (mutant: drop the design continuity sentence)",
+          "message": "AssertionError: expected '{\\n  \"format\": \"polaris-dossier-local…' to contain 'Continuing reviewer: Syzygy delivered…'"
+        }
+      ]
+    },
+    {
+      "id": "rc-screen-load-ignored",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "  if (!screenLoad.ok) return refuse('screen', `the screen cannot be loaded, so no verdict is checked: ${screenLoad.why}`, undefined, run);\n  // A verdict",
+      "new": "  // A verdict",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses to check a design verdict, and writes nothing, when the screen its names are screened with cannot be loaded (syzygy-3efd.96)",
+          "message": "AssertionError: expected { ok: true, report: { …(19) } } to match object { ok: false, refusal: { …(2) } }"
+        },
+        {
+          "test": "refuses before freezing anything when the loaded screen is not the one the run binds",
+          "message": "AssertionError: expected true to be false // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rc-text-unscreened",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "problems: withheldVerdictText(bytes, admit)",
+      "new": "problems: [] as ReviewProblem[]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "screens a verdict nested past the depth bound as text, and freezes the fixed document (the review's probe)",
+          "message": "AssertionError: expected [ { kind: 'not-json', at: '$', …(1) } ] to deeply equal [ { kind: 'not-json', …(2) }, …(1) ]"
+        },
+        {
+          "test": "screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written",
+          "message": "AssertionError: expected [ { kind: 'not-json', at: '$', …(1) } ] to deeply equal [ { kind: 'not-json', …(2) }, …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "rc-text-frozen-raw",
+      "file": "packages/polaris-dossier/src/review.ts",
+      "old": "withheld.size === 0 && !textWithheld ? bytes",
+      "new": "withheld.size === 0 ? bytes",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "screens a verdict nested past the depth bound as text, and freezes the fixed document (the review's probe)",
+          "message": "AssertionError: expected '{\"schemaVersion\":\"polaris-dossier-loc…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        },
+        {
+          "test": "screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written",
+          "message": "AssertionError: expected '{\"sessionId\": \"ghp_0006vvvvvvvvvvvvvv…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "text-nonutf8-admitted",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "return text !== undefined && admits(text) === 'admitted' ? []",
+      "new": "return text === undefined || admits(text) === 'admitted' ? []",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written",
+          "message": "AssertionError: expected [ { kind: 'not-json', at: '$', …(1) } ] to deeply equal [ { kind: 'not-json', …(2) }, …(1) ]"
+        },
+        {
+          "test": "screens a verdict that is not one bounded JSON object as text, whole, and withholds bytes that are not UTF-8 (review R-VERDICTSCR-SPEC-1)",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'schema', at: '$', …(1) } ]"
+        }
+      ]
+    },
+    {
+      "id": "text-undecided-admitted",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "return text !== undefined && admits(text) === 'admitted' ? []",
+      "new": "return text !== undefined && admits(text) !== 'matched' ? []",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "screens a verdict that is not one bounded JSON object as text, whole, and withholds bytes that are not UTF-8 (review R-VERDICTSCR-SPEC-1)",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'schema', at: '$', …(1) } ]"
+        }
+      ]
+    },
+    {
+      "id": "submission-text-skipped",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": "return withheldVerdictText(bytes, admits).length > 0 || ",
+      "new": "return ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a submission on standard input by its text whole or by any string or member name",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "submission-values-skipped",
+      "file": "packages/polaris-dossier/src/verdict-screen.ts",
+      "old": " || withheldVerdictValues(value, admits).values.size > 0;",
+      "new": ";",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a submission on standard input by its text whole or by any string or member name",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "await-unscreened",
+      "file": "packages/polaris-dossier/src/waiting-sessions.ts",
+      "old": "const withheld = admits !== undefined && withheldVerdictSubmission(bytes, value, admits);",
+      "new": "const withheld = false && withheldVerdictSubmission(bytes, value, admits!);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the fixed document in place of a verdict a secret detector matches, and no output carries it (mutant: write the bytes)",
+          "message": "AssertionError: expected { command: 'await', …(9) } to match object { outcome: 'refused', stage: 'screen' }"
+        }
+      ]
+    },
+    {
+      "id": "await-writes-bytes",
+      "file": "packages/polaris-dossier/src/waiting-sessions.ts",
+      "old": "fs.writeFileSync(pending, written,",
+      "new": "fs.writeFileSync(pending, bytes,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the fixed document in place of a verdict a secret detector matches, and no output carries it (mutant: write the bytes)",
+          "message": "AssertionError: expected '{\"schemaVersion\":\"polaris-dossier-loc…' to be '{\\n  \"withheldVerdict\": \"the verdict …' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "await-withheld-checked",
+      "file": "packages/polaris-dossier/src/waiting-sessions.ts",
+      "old": "      if (stdinRefusal === 'withheld') return refuse('screen', AWAIT_WITHHELD_REASON);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the fixed document in place of a verdict a secret detector matches, and no output carries it (mutant: write the bytes)",
+          "message": "AssertionError: expected { command: 'await', …(4) } to match object { outcome: 'refused', stage: 'screen' }"
+        }
+      ]
+    },
+    {
+      "id": "await-screen-load-ignored",
+      "file": "packages/polaris-dossier/src/waiting-sessions.ts",
+      "old": "        if (!screenLoad.ok) return refuse('screen', `the screen cannot be loaded, so nothing is written: ${screenLoad.why}`);\n        admits = detectorsOnly(screenLoad.screen);",
+      "new": "        if (screenLoad.ok) admits = detectorsOnly(screenLoad.screen);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the fixed document in place of a verdict a secret detector matches, and no output carries it (mutant: write the bytes)",
+          "message": "AssertionError: expected { command: 'await', …(4) } to match object { outcome: 'refused', …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "await-review-unscreened",
+      "file": "packages/polaris-dossier/src/waiting-sessions.ts",
+      "old": "      if (role.role === 'review') {\n        const screenLoad",
+      "new": "      if (role.role !== 'review') {\n        const screenLoad",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the fixed document in place of a verdict a secret detector matches, and no output carries it (mutant: write the bytes)",
+          "message": "AssertionError: expected { command: 'await', …(9) } to match object { outcome: 'refused', stage: 'screen' }"
+        }
+      ]
+    }
+  ],
+  "killed": 35,
+  "killedByAssertion": 35,
+  "total": 35,
+  "equivalent": 0,
+  "survivedNotEquivalent": []
+}
