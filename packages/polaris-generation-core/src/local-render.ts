@@ -733,6 +733,9 @@ export interface LocalRenderInput {
    * section's own paragraphs, in draft order, and the indexes into `poles` of the Poles that say none of their blocks meets the test.
    * Absent for every earlier draft, so its pages keep their bytes. */
   readonly worthKnowing?: { readonly blockIds: readonly string[]; readonly nonePoles: readonly number[] };
+  /** A schema-v21 draft's reading depth (REQ-polaris-generation-034 version 2.65): each part of a produced section renders in a depth
+   * wrapper, and a page holding one carries the depth switch. Absent for every earlier draft, so its pages and machine view keep their bytes. */
+  readonly readingDepth?: true;
 }
 
 /** One task route: a reader's task as a short label, and the cited steps that answer it. A step may name, in `see`, the section or deep
