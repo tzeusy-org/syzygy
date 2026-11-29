@@ -21,3 +21,5 @@
 - F7 (legend path samples stroked cyan beside accent rects; the token lint did not cover the module): the path rule strokes `var(--accent)`, and the module is renamed `dossier-element-shapes.ts`, inside the lint's population.
 
 [Observed] The spec was rebuilt by its script for F1, F2, F3, F5 and F6, so the adopted digest differs from the reviewed one, and no review has read the repaired bytes.
+
+[Observed] Rule-6 run 1 (`docs/evidence/syzygy-5dhm-57/shape-vocabulary-mutants-run1-2026-11-29.json`) killed 22 of 22 table, legend and wiring mutants at the repaired head, before the renumbering, which changed only version words in those files. The reconciler wiring mutants (`docs/evidence/syzygy-5dhm-57/shape-vocabulary-reconcile-mutation-2026-11-29.json`) killed 11 of 12 under `--check`; the survivor drops this row's filter from the HTML figure kinds selftest cases, which run only under `--selftest`, so this harness cannot kill it.
