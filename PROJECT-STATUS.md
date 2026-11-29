@@ -489,12 +489,20 @@ analogy element pairing a non-normative comparison with a cited limit saying whe
 
 With the running example version effective, Polaris has 39 requirements and 739 scenarios.
 
-[Top-unit coverage amendment 2.84](openspec/changes/dossier-top-unit-coverage) is agent-adopted in A-362.
-It replaces REQ-polaris-generation-034 from version 2.66, the running example (409 to 416 scenarios): check advises,
-by rule `top-unit-coverage`, each of the ten top-ranked units no reading content cites and the author has not declined,
-and each operator-agent render states the top-ten coverage as a count on `review.html`.
+[State figures amendment 2.67](openspec/changes/dossier-state-figures) is agent-adopted in A-362.
+It replaces REQ-polaris-generation-034 from version 2.66, the running example (409 to 420 scenarios): draft schema
+v23 adds a state figure, its self-loops, back edges and skips each on a lane of its own with no script, and keeps
+`lifecycle` and `state-machine` as graph kinds, the old names for a figure of states, so every stored draft renders as before.
 
-With the top-unit coverage version effective, Polaris has 39 requirements and 746 scenarios.
+With the state figures version effective, Polaris has 39 requirements and 750 scenarios.
+
+[Claim-ledger equality amendment 2.83](openspec/changes/dossier-claim-ledger-equality) is agent-adopted in A-361.
+It replaces REQ-polaris-generation-034 from version 2.67, the state figures (420 to 425 scenarios): check can
+compare the claim ledgers of two revisions of a draft, equal across a rewording, a reordering, a merge and a split,
+and reporting every change to a citation, marking, quotation, figure, excerpt, running example or Unknown, an
+analogy's likeness and limit read as claims; no command runs it yet.
+
+With the claim-ledger equality version effective, Polaris has 39 requirements and 755 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

@@ -25,7 +25,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { CONTAINMENT_KIND, UNDERSTANDING_ITEMS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { CONTAINMENT_KIND, UNDERSTANDING_ITEMS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -1268,6 +1268,8 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       // and the Poles that say none was found. The reason a Pole gives is never rendered. Only a block the counted review found supported,
       // rendering Inferred, neither withheld nor matched by a secret detector, is lifted into the callout; any other marked block stays
       // in its section, as it renders there unmarked, so the callout never carries an Unknown or withheld claim under "Worth knowing".
+      // A v21 draft takes reading depth (version 2.65): its sections render each part at its depth, with the switch in the legend.
+      ...(hasDepthForm(doc['schemaVersion']) ? { readingDepth: true as const } : {}),
       ...(hasWorthKnowingForm(doc['schemaVersion']) ? { worthKnowing: {
         blockIds: list(doc['sections']).filter(isRecord).flatMap((section) => list(section['paragraphs'])
           .flatMap((entry) => (isRecord(entry) && entry[WORTH_KNOWING_FIELD] === true && typeof entry['id'] === 'string'

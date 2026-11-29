@@ -50,6 +50,8 @@ import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReaso
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
 export type { BoundedCheckRecord, BoundedRecordOmits, RecordMeasure, MechanismAdvice, CheckFindingKind, CheckFinding, VerifiedQuotation, ExcludedQuotation, ReviewVisibility, CitedBlob, BlobRedaction, CheckStage, CheckCommand, CheckRefusal, CheckRecord, CheckReport, CheckResult, CheckRequest, CheckDeps } from './check-model.js';
 export { deriveFindings, draftRules, collectBlocks, collectCitations } from './check-derive.js';
+export { claimLedger, claimLedgerDifferences, compareClaimLedgers } from './claim-ledger.js';
+export type { ClaimLedger, ClaimLedgerDifference, ClaimLedgerField } from './claim-ledger.js';
 export type { Derived, DeriveInputs, SubjectBlock, SubjectRules, Citation } from './check-derive.js';
 
 /** `syzygy dossier check <run> [--draft <file>]` (REQ-polaris-generation-033, 034, 036).

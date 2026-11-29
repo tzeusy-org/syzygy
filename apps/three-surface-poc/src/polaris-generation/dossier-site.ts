@@ -1086,6 +1086,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const htmlFigurePages = new Map<string, Set<HtmlFigureKind>>();
   // The pages that render a subsection (version 2.16), which alone carry the subsection and contents-list style rules.
   const subsectionPages = new Set<string>();
+  // A v21 draft's reading depth (version 2.65): per page holding a depth wrapper, the wrappers of each depth that hold a block and a figure.
+  const depthPages = new Map<string, { blocks: [number, number, number]; figures: [number, number, number] }>();
   const figureStructures: { readonly index: number; readonly entry: Record<string, unknown> }[] = [];
   // A v11 containment (version 2.23): the figure a graph figure with its home takes, holding its drawing and its phone form, a nested list.
   // Each group is a claim as a node is, listed once in preorder; a witnessed nesting is listed after them in Syzygy's words, Observed, with
@@ -1329,6 +1331,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   };
   // The dossier's open questions and Unknown claims, counted for the one sentence before any page is drawn.
   const openQuestions = withheld ? 0 : draft.unresolved.length;
+  // The non-normative blocks a secret detector matched (version 2.65): each renders Syzygy's withheld sentence, so its part is promoted.
+  const withheldFraming: ReadonlySet<string> = new Set(local === undefined ? [] : [...local.blocks].flatMap(([id, b]) => (b.marking === 'non-normative' && b.secretMatched === true ? [id] : [])));
+  const holdsUnknown = (markup: string): boolean => unknownIn(markup, withheldFraming);
   const unknownClaims = local === undefined || withheld ? 0 : [...local.blocks.values()].filter(b => b.marking === 'unknown').length
     + draft.diagrams.filter(d => d.disposition.kind === 'produced').flatMap(d => [...d.nodes, ...d.edges, ...figureElements(d)]).filter(element => element.epistemic === 'unknown').length;
   const tally = [openQuestions === 0 ? '' : `${openQuestions} open question(s)`, unknownClaims === 0 ? '' : `${unknownClaims} Unknown claim(s)`].filter(part => part !== '');
@@ -1351,7 +1356,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const pages: { path: string; depth: number }[] = [];
   const claimsByPage: { page: string; id: string; epistemic: EpistemicMarking; unknownReason: string | null; v15?: ClaimMarks }[] = [];
   // A page citing a redacted file says once what the mark on its citations means (RFC7-34: a visual encoding is legended).
-  const legended = (path: string, main: string): string => narrative(path) ? `${READING_LEGEND}${main}`
+  const legended = (path: string, main: string): string => narrative(path) ? `${depthLegend(depthPages.get(path))}${main}`
     : MAP_PATHS.has(path) ? `${MAP_READING_LEGEND}${main}`
     : testNames !== undefined && path === TEST_NAMES_PAGE.path ? `${TEST_NAMES_LEGEND}${main}`
     : roughEdges !== undefined && path === ROUGH_EDGES_PAGE.path ? `${ROUGH_EDGES_LEGEND}${main}`
@@ -1365,7 +1370,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
       files.set(path, '');
@@ -1397,15 +1402,26 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     if (view.deferredSections.has(section.id)) return `<section id="section-${escape(section.id)}" data-reading-level="1" data-topics="">${head}${notGenerated(section.id, 'section')}</section>`;
     if (section.disposition.kind !== 'produced') return `<section id="section-${escape(section.id)}" data-reading-level="1"${topicAttr(section.id)}>${head}${notice(from, section.id, section.disposition)}</section>`;
     // A figure homed on a deep dive that has no page of its own (not produced, or the draft layer withheld) shows in the dive's section.
-    const figures = draft.diagrams.map((d, i) => (d.home === undefined || (d.home.kind === 'deep-dive' && !deepPaths.has(d.home.id))) && d.sectionId === section.id ? diagram(from, d, i) : '').join('');
+    // A v21 draft's reading depth (version 2.65): each part wrapped at its place's depth, promoted to 1 where what it renders holds an
+    // Unknown or is a figure's notice. Its inner bytes are the v20 render's.
+    const depthOf = (part: 'blocks' | 'figures', place: 1 | 2 | 3, markup: string, notified = false): string => {
+      if (local?.readingDepth !== true) return markup;
+      const depth = notified || holdsUnknown(markup) ? 1 : place;
+      const tally = depthPages.get(from) ?? { blocks: [0, 0, 0], figures: [0, 0, 0] };
+      tally[part][depth - 1]! += 1;
+      depthPages.set(from, tally);
+      return `<div class="depth" data-depth="${depth}">${markup}</div>`;
+    };
+    const figures = draft.diagrams.map((d, i) => (d.home === undefined || (d.home.kind === 'deep-dive' && !deepPaths.has(d.home.id))) && d.sectionId === section.id
+      ? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('');
     const dives = draft.deepDives.filter(dive => dive.sectionId === section.id).map(dive => dive.disposition.kind === 'produced'
       ? `<li><a href="${escape(href(from, deepPaths.get(dive.id)!))}">Explore: ${escape(dive.title)}</a></li>` : `<li>${notice(from, dive.id, dive.disposition)}</li>`).join('');
     // An operator-agent section leads with its diagrams (syzygy-mea.10.4); the provider mode's bytes are pinned, so its figures follow.
     // A worth-knowing block (version 2.26) renders once, in its page's callout, and not again here.
-    const body = section.paragraphs.filter(b => !worthKnowingIds.has(b.id)).map(b => block(from, b)).join('');
+    const body = section.paragraphs.map((b, k) => (worthKnowingIds.has(b.id) ? '' : depthOf('blocks', k === 0 ? 1 : 2, block(from, b)))).join('');
     // A v8 section's subsections follow its own paragraphs and precede its deep-dive links (version 2.16): each its title as an `h3`, its
     // answer first, rendered as the introduction's block is, then its paragraphs as the section's own are.
-    const subsections = (section.subsections ?? []).map(sub => `<section class="subsection" id="subsection-${escape(sub.id)}"><h3>${escape(sub.title)}</h3><div class="subsection-answer">${paragraph(from, sub.answer, 'p')}</div>${sub.paragraphs.map(b => block(from, b)).join('')}</section>`).join('');
+    const subsections = (section.subsections ?? []).map(sub => `<section class="subsection" id="subsection-${escape(sub.id)}"><h3>${escape(sub.title)}</h3><div class="subsection-answer">${paragraph(from, sub.answer, 'p')}</div>${sub.paragraphs.map(b => depthOf('blocks', 3, block(from, b))).join('')}</section>`).join('');
     if (subsections !== '') subsectionPages.add(from);
     return `<section id="section-${escape(section.id)}" data-reading-level="1"${topicAttr(section.id)}${from.startsWith('poles/') ? '' : sectionHue(section.id)}>${head}${local === undefined ? `${body}${figures}` : `${figures}${body}`}${subsections}${dives ? `<ul class="deep-links">${dives}</ul>` : ''}</section>`;
   };
@@ -1966,6 +1982,36 @@ export const SUBSECTION_CSS = `.subsection{margin:${tokens.spacing.section} ${to
   + `margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.section};font-size:${tokens.type.bodySmall}}`
   + `.page-contents-title{margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.tight};font-weight:${tokens.type.strongWeight}}`
   + `.page-contents ol{margin:${tokens.spacing.tight} ${tokens.spacing.none};padding-left:${tokens.spacing.legendInset}}`;
+
+/** The reading-depth rules (REQ-polaris-generation-034 version 2.65), carried only by a page holding a depth wrapper: a chosen depth hides
+ * the deeper wrappers and shows its state sentence, the chosen link is outlined, and print shows every depth. */
+/** Whether a part of a v21 section renders an Unknown (version 2.65), and so is promoted to depth 1: where an element of it carries
+ * `data-epistemic="unknown"`; where it holds a non-normative block that a secret detector matched, which renders Syzygy's withheld sentence;
+ * and where a drawing marks a node, an edge or an edge's label Unknown (only a figure draws one), as a shared element drawn after its first figure is,
+ * whose list item there carries no marking of its own. A glossary term's pop-up never promotes: only an Inferred entry links a pop-up, so
+ * none carries an Unknown marking, and a term whose entry is Unknown links nothing. */
+const DRAWN_UNKNOWN = /<g class="(?:node|edge|edge-text) unknown[" ]/u;
+const unknownIn = (markup: string, withheldFraming: ReadonlySet<string>): boolean =>
+  markup.includes('data-epistemic="unknown"')
+  || [...withheldFraming].some(id => markup.includes(` data-non-normative="${id}"`))
+  || DRAWN_UNKNOWN.test(markup);
+
+export const DEPTH_CSS = '.depth-state{display:none}main:has(#depth-1:target) [data-depth-state="1"],main:has(#depth-2:target) [data-depth-state="2"]{display:block}'
+  + 'main:has(#depth-1:target) [data-depth="2"],main:has(#depth-1:target) [data-depth="3"],main:has(#depth-2:target) [data-depth="3"]{display:none}'
+  + `main:has(#depth-1:target) .depth-switch a[href="#depth-1"],main:has(#depth-2:target) .depth-switch a[href="#depth-2"]{outline:${tokens.line.focus} solid currentColor;outline-offset:${tokens.line.focus}}`
+  + '@media print{.depth{display:block!important}.depth-state{display:none!important}}';
+const depthCount = (n: number, one: string): string => (n === 1 ? `1 ${one}` : `${n} ${one}s`);
+/** The reading legend, with the depth switch and its two state sentences immediately after the view switch and its target on a page
+ * holding a depth wrapper (version 2.65); every other page's legend is unchanged. */
+const depthLegend = (tally: { readonly blocks: readonly number[]; readonly figures: readonly number[] } | undefined): string => {
+  if (tally === undefined) return READING_LEGEND;
+  const { blocks: b, figures: f } = tally;
+  const at = '<span id="evidence-view"></span>';
+  const state = (d: 1 | 2, blocks: number, figures: number, read: string): string => `<p class="depth-state" data-depth-state="${d}">Showing the ${read} read. Hidden at this depth: ${depthCount(blocks, 'block')}, ${depthCount(figures, 'figure')}. Choose everything to show them.</p>`;
+  const switcher = '<p class="depth-switch">Read for: <a href="#depth-1">30 seconds</a> · <a href="#depth-2">5 minutes</a> · <a href="#content">everything</a>. Following any link shows everything.</p><span id="depth-1"></span><span id="depth-2"></span>'
+    + state(1, b[1]! + b[2]!, f[1]! + f[2]!, '30-second') + state(2, b[2]!, f[2]!, '5-minute');
+  return READING_LEGEND.replace(at, `${at}${switcher}`);
+};
 
 /** The legend every narrative page carries once (REQ-polaris-generation-034, v1.5), with the control that opens the evidence view. The
  * control is a fragment link and a CSS rule, so it works with scripts off. */
