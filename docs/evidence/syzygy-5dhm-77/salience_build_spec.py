@@ -2,7 +2,7 @@
 """syzygy-5dhm.77: build REQ-polaris-generation-034 version VERSION (the salience ranking) from the effective predecessor's bytes.
 
 Usage: salience_build_spec.py <predecessor spec.md> <predecessor label> <out>
-<predecessor label> is the banner's words for the predecessor, for example 'version 2.64 (the HTML figure kinds, syzygy-3efd.62, A-357)'. The
+<predecessor label> is the banner's words for the predecessor, for example 'version 2.65 (the reading depth, syzygy-3efd.51, A-358)'. The
 script replaces the title (line 1) and the banner (the one line starting 'Candidate version '), places three paragraphs immediately after
 the release timeline page paragraph (the last reference page paragraph), seven scenarios immediately after the last scenario (the end of the file), and appends one sentence to
 each of the oracle's Observable, Oracle and Falsifier lines. Every other byte is the predecessor's; removing these additions and restoring

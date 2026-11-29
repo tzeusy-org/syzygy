@@ -23,11 +23,11 @@ COUNT_RUN = ['python3', COUNT]
 
 I = ' ' * 96
 MUTANTS = [
-    ('status-count-off', STATUS, 'Polaris has 39 requirements and 717 scenarios.', 'Polaris has 39 requirements and 716 scenarios.',
+    ('status-count-off', STATUS, 'Polaris has 39 requirements and 723 scenarios.', 'Polaris has 39 requirements and 722 scenarios.',
      CHECK_RUN, 'does not declare the exact salience ranking census'),
-    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 717 scenarios.', 'Polaris has 39 requirements and 716 scenarios.',
+    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 723 scenarios.', 'Polaris has 39 requirements and 722 scenarios.',
      COUNT_RUN, 'salience ranking count differs'),
-    ('status-route-old-id', STATUS, 'is agent-adopted in A-359.', 'is agent-adopted in A-358.',
+    ('status-route-old-id', STATUS, 'is agent-adopted in A-360.', 'is agent-adopted in A-359.',
      CHECK_RUN, 'does not route salience ranking v2.80'),
     ('index-old-tag', README, '`polaris-dossier-salience-v2.80`', '`polaris-dossier-salience-v2.70`',
      CHECK_RUN, 'does not route salience ranking v2.80'),

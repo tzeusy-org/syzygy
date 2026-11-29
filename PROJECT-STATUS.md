@@ -465,6 +465,13 @@ v21 gives each block of a section a reading depth by its place, 30 seconds, 5 mi
 Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
 
 With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
+
+[Salience ranking amendment 2.80](openspec/changes/dossier-salience) is agent-adopted in A-360.
+It replaces REQ-polaris-generation-034 from version 2.65, the reading depth (392 to 399 scenarios): each
+operator-agent render ranks the top-level units by rule `salience-rank` (4 × units importing it + bits(files) +
+2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
+
+With the salience ranking version effective, Polaris has 39 requirements and 723 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

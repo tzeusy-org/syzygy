@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034, then numbered version 2.63 over the v2.56 code excerpts errata (rebuilt as 2.80 over the v2.64 HTML figure kinds after review, its additions unchanged but for the page's place), in `openspec/changes/dossier-salience/` (rule `salience-rank` v1, the render's `salience` member and `reference/salience.html`; bead syzygy-5dhm.77, pursuit move R19 slice 1), its implementation, evidence scripts and reconciler wiring, bound by the commit in the raw's head (proposed spec SHA-256 `31f77752db625de238fa55a6c2d7c9ac2fdd08388210bad2bc9ba8fd2314c634`). The adoption row A-359, status route, index row and tag were written after the review. The review establishes no adoption.
+[Observed] The MODIFIED REQ-polaris-generation-034, then numbered version 2.63 over the v2.56 code excerpts errata (rebuilt as 2.80 over the v2.65 reading depth after review, its additions unchanged but for the page's place), in `openspec/changes/dossier-salience/` (rule `salience-rank` v1, the render's `salience` member and `reference/salience.html`; bead syzygy-5dhm.77, pursuit move R19 slice 1), its implementation, evidence scripts and reconciler wiring, bound by the commit in the raw's head (proposed spec SHA-256 `31f77752db625de238fa55a6c2d7c9ac2fdd08388210bad2bc9ba8fd2314c634`). The adoption row A-360, status route, index row and tag were written after the review. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 
@@ -23,4 +23,4 @@
 - F9 (inbound blind within a top-level directory): stated on the page note, in the requirement and in design.md; not otherwise changed.
 - F10 (the banner read as bound): it now opens "binds nothing until its agent adoption row".
 
-[Observed] The spec was rebuilt by its script for F2, F3, F5 to F7, F9 and F10, then rebuilt as 2.80 over the v2.64 HTML figure kinds, so the adopted digest differs from the reviewed one, and no review has read the repaired bytes.
+[Observed] The spec was rebuilt by its script for F2, F3, F5 to F7, F9 and F10, then rebuilt as 2.80 over the v2.65 reading depth, so the adopted digest differs from the reviewed one, and no review has read the repaired bytes.
