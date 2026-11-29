@@ -433,6 +433,12 @@ labels link to their cited lines, and check reports walk coverage as advice that
 
 With the walk coverage version effective, Polaris has 39 requirements and 677 scenarios.
 
+[Changelog timeline amendment 2.61](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
+It replaces REQ-polaris-generation-034 from version 2.58, the walk coverage (353 to 361 scenarios): each operator-agent
+render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+
+With the changelog timeline version effective, Polaris has 39 requirements and 685 scenarios.
+
 [Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
 It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 50 scenarios): review-check screens
 every string and member name of a fidelity or design verdict with the run's secret detectors; a match, or a case
