@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
@@ -49,7 +49,7 @@ beforeAll(() => {
   git(LOOSE, ['commit', '-q', '-m', 'one']);
   HEAD = git(LOOSE, ['rev-parse', 'HEAD']);
   PACKED = path.join(T, 'packed');
-  execFileSync('cp', ['-a', LOOSE, PACKED]);
+  cpSync(LOOSE, PACKED, { recursive: true, verbatimSymlinks: true });
   git(PACKED, ['repack', '-q', '-a', '-d']);
   git(PACKED, ['prune-packed']);
   const load = buildDossierScreen(POLICY_V2, true, { repository: 'repository:o-r', commit: HEAD }, 'public');
@@ -149,7 +149,7 @@ const packIndex = (repo: string): string => {
 describe('a blob session keeps the opened store, never a verified object', () => {
   it('the store is opened once: a pack index moved away after the first read still serves the session, never a fresh call', async () => {
     const repo = path.join(T, 'moved-index');
-    execFileSync('cp', ['-a', PACKED, repo]);
+    cpSync(PACKED, repo, { recursive: true, verbatimSymlinks: true });
     const reader = openPinnedObjectReader({ gitDir: path.join(repo, '.git'), revision: HEAD, maxObjectBytes: MANIFEST_BLOB_LIMIT });
     const session = reader.openBlobSession!();
     await session.readBlob('src/f0.ts');
@@ -161,7 +161,7 @@ describe('a blob session keeps the opened store, never a verified object', () =>
 
   it('every read re-hashes: an object overwritten after a good read refuses the next read in the same session', async () => {
     const repo = path.join(T, 'overwritten');
-    execFileSync('cp', ['-a', LOOSE, repo]);
+    cpSync(LOOSE, repo, { recursive: true, verbatimSymlinks: true });
     const id = git(repo, ['rev-parse', 'HEAD:src/f2.ts']);
     const session = openPinnedObjectReader({ gitDir: path.join(repo, '.git'), revision: HEAD }).openBlobSession!();
     await session.readBlob('src/f2.ts');
@@ -174,7 +174,7 @@ describe('a blob session keeps the opened store, never a verified object', () =>
 
   it('a refused read closes the store and the next read opens it again', async () => {
     const repo = path.join(T, 'reopened');
-    execFileSync('cp', ['-a', PACKED, repo]);
+    cpSync(PACKED, repo, { recursive: true, verbatimSymlinks: true });
     const session = openPinnedObjectReader({ gitDir: path.join(repo, '.git'), revision: HEAD }).openBlobSession!();
     expect(await refusal(session.readBlob('src/missing.ts'))).toBe('path-not-found');
     expect(Buffer.from((await session.readBlob('src/f3.ts')).bytes).toString('utf8')).toBe(FILES['src/f3.ts']);
