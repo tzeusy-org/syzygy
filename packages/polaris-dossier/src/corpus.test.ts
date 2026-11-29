@@ -10,17 +10,22 @@ import { corpusRefusals, mechanismVersion, type MechanismTree } from './corpus.j
 // Tier: unit (unlisted in vitest.tiers.ts). It reads files and starts no process.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const CORPUS = 'docs/polaris-generation/dossier-corpus-v1.json';
+const CORPUS_V2 = 'docs/polaris-generation/dossier-corpus-v2.json';
 const MEASURE_NOW = 'docs/evidence/pursuit-2026-11-21b/measure-now.json';
 /** The seal of corpus version 1. Editing a sealed member fails this test: write dossier-corpus-v2.json and a new adoption row instead. */
 const SEAL_V1 = 'b68e7826af426bf8e60d8e6f0b23b5aa41f8a88d46a44fe29217add160cc4f10';
+/** The seal of corpus version 2 (syzygy-3efd.99), computed by `dossier_corpus.mjs --seal` and again by Python's sorted-key JSON. */
+const SEAL_V2 = '69f579d00afa05db95a76a7d153408c1c74a504060927f2b6eab1c69b6d2a255';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let corpus: Json;
+let corpusV2: Json;
 const copy = (): Json => JSON.parse(JSON.stringify(corpus)) as Json;
+const copyV2 = (): Json => JSON.parse(JSON.stringify(corpusV2)) as Json;
 const readJson = (file: string): Json => JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8')) as Json;
 const checkoutTree: MechanismTree = { list: (dir) => fs.readdirSync(path.join(ROOT, dir)), read: (file) => fs.readFileSync(path.join(ROOT, file)) };
 
-beforeAll(() => { corpus = readJson(CORPUS); });
+beforeAll(() => { corpus = readJson(CORPUS); corpusV2 = readJson(CORPUS_V2); });
 
 describe('dossier corpus v1: the file', () => {
   it('is a valid corpus with no refusal', () => {
@@ -93,7 +98,7 @@ describe('dossier corpus v1: the file', () => {
 describe('dossier corpus: each predicate refuses a mutated copy', () => {
   const refusalsAfter = (mutate: (value: Json) => void): string[] => { const value = copy(); mutate(value); return corpusRefusals(value); };
   const cases: readonly (readonly [string, (value: Json) => void, string])[] = [
-    ['format', (v) => { v['format'] = 'other'; }, 'format is polaris-dossier-corpus/1'],
+    ['format', (v) => { v['format'] = 'other'; }, 'format is polaris-dossier-corpus/1 or polaris-dossier-corpus/2'],
     ['short commit', (v) => { v['entries'][1]['commit'] = '6e83187b'; }, 'entry 2: commit is 40 lower-case hex digits'],
     ['upper-case commit', (v) => { v['entries'][1]['commit'] = (v['entries'][1]['commit'] as string).toUpperCase(); }, 'entry 2: commit is 40 lower-case hex digits'],
     ['duplicate shape', (v) => { v['entries'][2]['shape'] = v['entries'][1]['shape']; }, 'entry 3: shape python-library is already held by another entry'],
@@ -105,7 +110,7 @@ describe('dossier corpus: each predicate refuses a mutated copy', () => {
     ['tier mismatch', (v) => { v['entries'][0]['tier'] = 'M'; }, 'entry 1: tier M is not the tier of 21574480 bytes'],
     ['tier not held', (v) => { v['entries'] = (v['entries'] as Json[]).filter((e) => e['tier'] !== 'XL' || e['visibility'] === 'synthetic'); }, 'no surveyed entry is of tier XL'],
     ['no server trait', (v) => { for (const e of v['entries'] as Json[]) if (e['survey']) e['survey']['serverEntry'] = false; }, 'no surveyed entry holds the server-entry trait (the server shape pack)'],
-    ['no default-only entry', (v) => { for (const e of v['entries'] as Json[]) if (e['survey']) e['survey']['serverEntry'] = true; }, 'no surveyed entry lacks the server-entry trait (the default shape pack alone)'],
+    ['no default-only entry', (v) => { for (const e of v['entries'] as Json[]) if (e['survey']) e['survey']['serverEntry'] = true; }, 'no surveyed entry lacks the server-entry trait (a pass without the server shape pack)'],
     ['public entry with no survey', (v) => { v['entries'][0]['survey'] = null; }, 'entry 1: only a synthetic fixture has no survey'],
     ['survey field', (v) => { v['entries'][0]['survey']['packages'] = 'monorepo'; }, 'entry 1: survey needs packages as one of no-package-manifest, single-package, workspace'],
     ['tiers out of order', (v) => { v['tiers']['S'] = 1; }, 'tiers holds increasing positive byte bounds XS, S, M and L'],
@@ -123,6 +128,73 @@ describe('dossier corpus: each predicate refuses a mutated copy', () => {
 
   it('an unsealed field outside the sealed members does not move the seal', () => {
     expect(refusalsAfter((v) => { v['status'] = 'a later note'; })).toEqual([]);
+  });
+});
+
+// syzygy-3efd.99: version 2 surveys the cli-entry and library-entry traits (REQ-polaris-generation-034 version 2.69) beside server-entry.
+describe('dossier corpus v2: the file', () => {
+  const surveyed = (): Json[] => (corpusV2['entries'] as Json[]).filter((entry) => entry['survey'] !== null);
+  const holding = (key: string): string[] => surveyed().filter((entry) => entry['survey'][key] === true).map((entry) => entry['id'] as string);
+
+  it('is a valid format-2 corpus with no refusal, sealed by the literal seal of version 2', () => {
+    expect(corpusRefusals(corpusV2)).toEqual([]);
+    expect([corpusV2['format'], corpusV2['version'], corpusV2['seal']['sha256']]).toEqual(['polaris-dossier-corpus/2', 2, SEAL_V2]);
+  });
+
+  it('records each pack trait over the thirteen surveyed entries, held by some and lacked by others', () => {
+    expect(surveyed().length).toBe(13);
+    expect(holding('serverEntry')).toEqual(['C01', 'C04', 'C06', 'C12', 'C13']);
+    expect(holding('cliEntry')).toEqual(['C04', 'C06', 'C12']);
+    expect(holding('libraryEntry')).toEqual(['C02', 'C03', 'C12']);
+    expect(surveyed().filter((e) => !e['survey']['serverEntry'] && !e['survey']['cliEntry'] && !e['survey']['libraryEntry']).map((e) => e['id']))
+      .toEqual(['C05', 'C07', 'C08', 'C09', 'C10', 'C11']);
+  });
+
+  it('changes only the entries\' surveys and trait strata, and the goalposts\' next file name, from version 1', () => {
+    const strip = (value: Json): Json => {
+      const out = JSON.parse(JSON.stringify(value)) as Json;
+      for (const entry of out['entries'] as Json[]) {
+        if (entry['survey']) { delete entry['survey']['cliEntry']; delete entry['survey']['libraryEntry']; }
+        entry['strata'] = (entry['strata'] as string[]).filter((s) => s !== 'trait:cli-entry' && s !== 'trait:library-entry');
+      }
+      out['passRule']['goalposts'] = (out['passRule']['goalposts'] as string).replace('dossier-corpus-v3.json', 'dossier-corpus-v2.json');
+      return out;
+    };
+    for (const member of ['entries', 'tiers', 'mechanismVersion', 'passBudget', 'passRule']) expect(strip(corpusV2)[member], member).toEqual(corpus[member]);
+  });
+
+  it('carries a trait stratum exactly where its trait holds', () => {
+    for (const entry of surveyed()) {
+      for (const [key, stratum] of [['serverEntry', 'trait:server-entry'], ['cliEntry', 'trait:cli-entry'], ['libraryEntry', 'trait:library-entry']] as const) {
+        expect((entry['strata'] as string[]).includes(stratum), `${entry['id']} ${stratum}`).toBe(entry['survey'][key]);
+      }
+    }
+  });
+});
+
+describe('dossier corpus v2: each trait predicate refuses a mutated copy', () => {
+  const refusalsAfter = (mutate: (value: Json) => void): string[] => { const value = copyV2(); mutate(value); return corpusRefusals(value); };
+  const each = (v: Json, key: string, to: boolean): void => { for (const e of v['entries'] as Json[]) if (e['survey']) e['survey'][key] = to; };
+  const cases: readonly (readonly [string, (value: Json) => void, string])[] = [
+    ['no cli trait', (v) => each(v, 'cliEntry', false), 'no surveyed entry holds the cli-entry trait (the cli shape pack)'],
+    ['no entry without the cli trait', (v) => each(v, 'cliEntry', true), 'no surveyed entry lacks the cli-entry trait (a pass without the cli shape pack)'],
+    ['no library trait', (v) => each(v, 'libraryEntry', false), 'no surveyed entry holds the library-entry trait (the library shape pack)'],
+    ['no entry without the library trait', (v) => each(v, 'libraryEntry', true), 'no surveyed entry lacks the library-entry trait (a pass without the library shape pack)'],
+    ['no server trait', (v) => each(v, 'serverEntry', false), 'no surveyed entry holds the server-entry trait (the server shape pack)'],
+    ['cli trait missing', (v) => { delete v['entries'][0]['survey']['cliEntry']; }, 'entry 1: survey needs cliEntry as a boolean'],
+    ['library trait not a boolean', (v) => { v['entries'][1]['survey']['libraryEntry'] = 'yes'; }, 'entry 2: survey needs libraryEntry as a boolean'],
+    ['survey edited', (v) => { v['entries'][2]['survey']['cliEntry'] = true; }, 'seal.sha256 is not the digest of the sealed members: a sealed member was edited, which needs a new corpus version'],
+  ];
+  it.each(cases)('%s', (_name, mutate, refusal) => {
+    expect(refusalsAfter(mutate)).toContain(refusal);
+  });
+
+  it('a format-1 corpus needs neither new trait; a format-2 one read as format 1 drops them', () => {
+    const v1 = copy();
+    expect(v1['entries'][0]['survey']['cliEntry']).toBeUndefined();
+    expect(corpusRefusals(v1)).toEqual([]);
+    expect(refusalsAfter((v) => { v['format'] = 'polaris-dossier-corpus/1'; each(v, 'cliEntry', false); }))
+      .toEqual(['seal.sha256 is not the digest of the sealed members: a sealed member was edited, which needs a new corpus version']);
   });
 });
 

@@ -1,5 +1,6 @@
 import { encodeCanonicalJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
+import { SHIPPED_PACKS } from './shape-packs.js';
 
 /** The dossier corpus (pursuit 2026-11-21b R16 slice 1, syzygy-5dhm.74): a versioned list of repositories, each pinned to a commit and
  * placed in the strata it fills, with the mechanism-version definition, the pass budget and the generality pass rule, all written before
@@ -8,9 +9,16 @@ import { isRecord, sha256 } from '@syzygy/support';
  *
  * Goalposts: `seal.sha256` is the SHA-256 of the canonical JSON (`encodeCanonicalJson`, sorted keys) of the sealed members. A pass
  * record names the corpus version and the seal it ran under, so a rule edited after a pass started cannot judge that pass, and the
- * corpus test holds the seal as a literal, so an edit to a sealed member fails a check until a new corpus version is written. */
+ * corpus test holds the seal as a literal, so an edit to a sealed member fails a check until a new corpus version is written.
+ *
+ * Format 2 (corpus version 2, `dossier-corpus-v2.json`, syzygy-3efd.99): each survey records every trait a shipped shape pack is selected
+ * by (`server-entry`, and since REQ-polaris-generation-034 version 2.69 `cli-entry` and `library-entry`), read from the packs' own
+ * selectors, so a pack added later makes a format-2 corpus refuse until a new corpus version surveys its trait. Format 1 records
+ * `server-entry` alone and is still read, so version 1 keeps its seal. */
 
 export const CORPUS_FORMAT = 'polaris-dossier-corpus/1';
+export const CORPUS_FORMAT_V2 = 'polaris-dossier-corpus/2';
+export const CORPUS_FORMATS = [CORPUS_FORMAT, CORPUS_FORMAT_V2] as const;
 export const MECHANISM_FORMAT = 'polaris-dossier-mechanism/1';
 export const TIERS = ['XS', 'S', 'M', 'L', 'XL'] as const;
 export type Tier = (typeof TIERS)[number];
@@ -34,6 +42,9 @@ export interface CorpusSurvey {
   readonly bytes: number;
   /** Whether rule `server-entry` v1 holds over the listing (the trait that selects the server shape pack). */
   readonly serverEntry: boolean;
+  /** Format 2: whether rules `cli-entry` v1 and `library-entry` v1 hold (the traits that select the command-line and library packs). */
+  readonly cliEntry?: boolean;
+  readonly libraryEntry?: boolean;
   readonly docsTree: boolean;
   /** Whether a blob at the root is named README, with or without an extension, in any case. */
   readonly rootReadme: boolean;
@@ -52,7 +63,7 @@ export interface CorpusEntry {
 }
 export interface MechanismMember { readonly group: string; readonly path: string }
 export interface Corpus {
-  readonly format: typeof CORPUS_FORMAT;
+  readonly format: (typeof CORPUS_FORMATS)[number];
   readonly version: number;
   readonly entries: readonly CorpusEntry[];
   /** Upper bounds, exclusive, in listed blob bytes: a tree below `XS` is XS, and so on; at or above `L` is XL. */
@@ -81,10 +92,19 @@ export const corpusSeal = (corpus: Pick<Corpus, (typeof SEALED_MEMBERS)[number]>
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
-function surveyRefusal(value: unknown): string | undefined {
+/** A pack trait a survey records: the trait id, the survey key (the id in camel case) and the pack it selects. */
+interface SurveyedTrait { readonly trait: string; readonly key: string; readonly pack: string }
+const camel = (id: string): string => id.replace(/-([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
+/** Format 1: `server-entry` alone. Format 2: every trait a shipped pack is selected by, in pack-identity code-unit order. */
+const surveyedTraits = (format: unknown): readonly SurveyedTrait[] => (format === CORPUS_FORMAT_V2
+  ? [...SHIPPED_PACKS.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).flatMap(([, pack]) =>
+    (pack.selectedBy === null ? [] : [{ trait: pack.selectedBy.trait, key: camel(pack.selectedBy.trait), pack: pack.id }]))
+  : [{ trait: 'server-entry', key: 'serverEntry', pack: 'server' }]);
+
+function surveyRefusal(value: unknown, traits: readonly SurveyedTrait[]): string | undefined {
   if (!isRecord(value)) return 'is not an object';
   if (!isCount(value['files']) || !isCount(value['bytes'])) return 'needs files and bytes as non-negative integers';
-  for (const key of ['serverEntry', 'docsTree', 'rootReadme']) if (typeof value[key] !== 'boolean') return `needs ${key} as a boolean`;
+  for (const key of [...traits.map((trait) => trait.key), 'docsTree', 'rootReadme']) if (typeof value[key] !== 'boolean') return `needs ${key} as a boolean`;
   if (!PACKAGES.includes(value['packages'] as string)) return `needs packages as one of ${PACKAGES.join(', ')}`;
   return undefined;
 }
@@ -93,7 +113,8 @@ function surveyRefusal(value: unknown): string | undefined {
 export function corpusRefusals(value: unknown): string[] {
   const out: string[] = [];
   if (!isRecord(value)) return ['the corpus is a JSON object'];
-  if (value['format'] !== CORPUS_FORMAT) out.push(`format is ${CORPUS_FORMAT}`);
+  if (!(CORPUS_FORMATS as readonly unknown[]).includes(value['format'])) out.push(`format is ${CORPUS_FORMATS.join(' or ')}`);
+  const traits = surveyedTraits(value['format']);
   if (!isCount(value['version']) || value['version'] < 1) out.push('version is a positive integer');
   const tiers = value['tiers'];
   const tiersOk = isRecord(tiers) && TIERS.slice(0, 4).every((tier) => isCount(tiers[tier]) && (tiers[tier] as number) > 0)
@@ -101,7 +122,8 @@ export function corpusRefusals(value: unknown): string[] {
   if (!tiersOk) out.push('tiers holds increasing positive byte bounds XS, S, M and L');
   const entries = value['entries'];
   if (!Array.isArray(entries)) return [...out, 'entries is a list'];
-  const ids = new Set<string>(), shapes = new Set<string>(), held = new Set<string>(), tiersHeld = new Set<string>(), serverEntry = new Set<boolean>();
+  const ids = new Set<string>(), shapes = new Set<string>(), held = new Set<string>(), tiersHeld = new Set<string>();
+  const traitValues = new Map(traits.map((trait) => [trait.key, new Set<boolean>()]));
   entries.forEach((entry: unknown, index) => {
     const at = `entry ${index + 1}`;
     if (!isRecord(entry)) { out.push(`${at} is an object`); return; }
@@ -129,11 +151,11 @@ export function corpusRefusals(value: unknown): string[] {
     if (survey === null) {
       if (visibility !== 'synthetic') out.push(`${at}: only a synthetic fixture has no survey`);
     } else {
-      const why = surveyRefusal(survey);
+      const why = surveyRefusal(survey, traits);
       if (why !== undefined) out.push(`${at}: survey ${why}`);
       else {
         const record = survey as unknown as CorpusSurvey;
-        serverEntry.add(record.serverEntry);
+        for (const trait of traits) traitValues.get(trait.key)!.add((survey as Record<string, unknown>)[trait.key] as boolean);
         if (tiersOk && tier !== tierOf(record.bytes, tiers as unknown as Corpus['tiers'])) out.push(`${at}: tier ${String(tier)} is not the tier of ${record.bytes} bytes`);
         else tiersHeld.add(tier as string);
       }
@@ -142,10 +164,11 @@ export function corpusRefusals(value: unknown): string[] {
   if (shapes.size < MIN_SHAPES) out.push(`the corpus names at least ${MIN_SHAPES} shapes, not ${shapes.size}`);
   for (const stratum of REQUIRED_STRATA) if (!held.has(stratum)) out.push(`no entry holds the stratum ${stratum}`);
   for (const tier of TIERS) if (!tiersHeld.has(tier)) out.push(`no surveyed entry is of tier ${tier}`);
-  // The trait check is hard-coded to the one trait that selects a shape pack today (server-entry); a corpus v2 should read the
-  // traits from the shape packs' own selectors, so a new pack's trait is required without editing this function.
-  if (!serverEntry.has(true)) out.push('no surveyed entry holds the server-entry trait (the server shape pack)');
-  if (!serverEntry.has(false)) out.push('no surveyed entry lacks the server-entry trait (the default shape pack alone)');
+  // Every surveyed trait is held by one entry and lacked by another, so the pass sees each pack both selected and left out.
+  for (const { trait, key, pack } of traits) {
+    if (!traitValues.get(key)!.has(true)) out.push(`no surveyed entry holds the ${trait} trait (the ${pack} shape pack)`);
+    if (!traitValues.get(key)!.has(false)) out.push(`no surveyed entry lacks the ${trait} trait (a pass without the ${pack} shape pack)`);
+  }
   const mechanism = value['mechanismVersion'];
   if (!isRecord(mechanism) || mechanism['format'] !== MECHANISM_FORMAT || !Array.isArray(mechanism['members']) || mechanism['members'].length === 0
     || !Array.isArray(mechanism['excludeSuffixes']) || !mechanism['excludeSuffixes'].every((suffix) => typeof suffix === 'string' && suffix.length > 0)) {

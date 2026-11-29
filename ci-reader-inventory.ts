@@ -3,18 +3,20 @@ import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import ts from 'typescript';
 
-export const DOSSIER_CORPUS_MANIFEST = 'docs/polaris-generation/dossier-corpus-v1.json';
+/** Every corpus version the reader test reads (version 2, syzygy-3efd.99, beside version 1); its declared paths are their union. */
+export const DOSSIER_CORPUS_MANIFESTS = ['docs/polaris-generation/dossier-corpus-v1.json', 'docs/polaris-generation/dossier-corpus-v2.json'] as const;
+const CORPUS_FORMATS: readonly unknown[] = ['polaris-dossier-corpus/1', 'polaris-dossier-corpus/2'];
 const DOSSIER_CORPUS_READER = 'packages/polaris-dossier/src/corpus.test.ts';
 const DOSSIER_CORPUS_IMPLEMENTATION = 'packages/polaris-dossier/src/corpus.ts';
 const DOSSIER_CORPUS_MODULE = DOSSIER_CORPUS_IMPLEMENTATION.slice(0, -3);
-const DOSSIER_CORPUS_DIRECT_INPUTS = [DOSSIER_CORPUS_MANIFEST, 'docs/evidence/pursuit-2026-11-21b/measure-now.json'];
+const DOSSIER_CORPUS_DIRECT_INPUTS: readonly string[] = [...DOSSIER_CORPUS_MANIFESTS, 'docs/evidence/pursuit-2026-11-21b/measure-now.json'];
 const MECHANISM_MEMBER = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]*\*?[A-Za-z0-9._-]*$/u;
 
 // Review both files' filesystem reads and path interpretation before refreshing either digest. They bind the
 // exact tracked source bytes, including comments and layout. With unreviewed bytes the selector runs in full.
 const REVIEWED_SOURCES = [
-  [DOSSIER_CORPUS_READER, 'fa03f3127aea8142226cddcc6fe50657f4af400d3b138058016b4f9a82bd7584'],
-  [DOSSIER_CORPUS_IMPLEMENTATION, '1ebebdb159f486643c26f5c51872fae1c76e15c4e198c6cf0c4f7c3326ce53c5'],
+  [DOSSIER_CORPUS_READER, '5ef4fb4fe311ff1566d66a9e0e99d9a6d29e6f886264f37de2f3e598a5e93568'],
+  [DOSSIER_CORPUS_IMPLEMENTATION, '79122a259bb7f2da99d8b15c4d4a842d1c69ab4a59d1ed2f8608063b4197d613'],
 ] as const;
 
 export type ReaderInventory =
@@ -46,7 +48,7 @@ function corpusPaths(value: unknown): ((path: string) => boolean) | undefined {
   const mechanism = record(manifest?.['mechanismVersion']);
   const rows = mechanism?.['members'];
   const excluded = mechanism?.['excludeSuffixes'];
-  if (manifest?.['format'] !== 'polaris-dossier-corpus/1' || mechanism?.['format'] !== 'polaris-dossier-mechanism/1' ||
+  if (!CORPUS_FORMATS.includes(manifest?.['format']) || mechanism?.['format'] !== 'polaris-dossier-mechanism/1' ||
       !Array.isArray(rows) || rows.length === 0 || !Array.isArray(excluded) ||
       !excluded.every((suffix): suffix is string => typeof suffix === 'string' && suffix.length > 0)) {
     return undefined;
@@ -96,14 +98,16 @@ export function dossierCorpusReaders(
       return { issue: `Tracked dossier corpus reader source drifted: ${path}` };
     }
   }
-  try {
-    const manifest = readBlob(DOSSIER_CORPUS_MANIFEST);
-    if (manifest) {
-      const matches = corpusPaths(JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(manifest)));
-      if (matches) return { reader: DOSSIER_CORPUS_READER, matches };
+  const matchers: Array<(path: string) => boolean> = [];
+  for (const path of DOSSIER_CORPUS_MANIFESTS) {
+    try {
+      const manifest = readBlob(path);
+      const matches = manifest && corpusPaths(JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(manifest)));
+      if (matches) matchers.push(matches);
+    } catch {
+      // An invalid UTF-8 or JSON manifest cannot establish a bounded read set.
     }
-  } catch {
-    // An invalid UTF-8 or JSON manifest cannot establish a bounded read set.
   }
-  return { issue: 'Tracked dossier corpus reader manifest could not be read exactly' };
+  if (matchers.length !== DOSSIER_CORPUS_MANIFESTS.length) return { issue: 'Tracked dossier corpus reader manifest could not be read exactly' };
+  return { reader: DOSSIER_CORPUS_READER, matches: (path) => matchers.some((matches) => matches(path)) };
 }
