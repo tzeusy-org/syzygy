@@ -15,6 +15,9 @@ import { GIT_ENV, tempDir } from '@syzygy/test-kit';
 import { measureDraft } from './rerender-measure.js';
 import { packetDraftView } from './review-packet.js';
 import { withoutLevels } from './view-level.js';
+import { BASE_END_SCHEMA, BASE_SCHEMA, draftSchemaDocument, HIGHLIGHTS_SCHEMA, localDraftSchema, NOTES_SCHEMA, SESSION_ID_PATTERN } from './draft-schema.js';
+import { IDENTITY_MEMBERS } from './identity-screen.js';
+import { handle as HANDLE_SCHEMA } from '@syzygy/polaris-generation-core/live';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 
 // View levels, scopes and zoom links (REQ-polaris-generation-034 version 2.50, schema v17, syzygy-3efd.39): each scenario over a pinned tree
@@ -393,7 +396,7 @@ describe('schema v17: a view\'s level and scope (version 2.50)', () => {
       expect(after.filter((finding) => !/\.view\.(?:level|scope)$/u.test(finding.at)), version).toEqual(before);
     }
     // An unknown version is read against the schema of its own form, never as v16 or v17: no finding of this version.
-    const unknown = (await findingsOf(A, { ...levelled, schemaVersion: 'polaris-dossier-local-draft-v19' })).findings;
+    const unknown = (await findingsOf(A, { ...levelled, schemaVersion: 'polaris-dossier-local-draft-v22' })).findings;
     expect(unknown.filter((finding) => LEVEL_KINDS.has(finding.kind) || /\.view\.(?:level|scope)$/u.test(finding.at))).toEqual([]);
     // A v13 draft admits no view: the view is its own finding, and this version adds none.
     expect((await findingsOf(A, { ...levelled, schemaVersion: V13 })).findings.filter((finding) => finding.kind === 'field-version' && /\.view\.(?:level|scope)$/u.test(finding.at))).toEqual([]);
@@ -542,7 +545,9 @@ describe('schema v17: zoom links (version 2.50)', () => {
     expect(figureOf(page, 'flow')).not.toContain('zoom-');
     expect(figureOf(page, 'ctx')).toContain('<div class="diagram-scroll"><div class="walk-figure zoom-only"><svg');
     expect(page.split('.walk-figure{').length).toBe(2);
-    expect(page).toContain(`.walk-source{position:absolute;left:0;top:0;width:100%;height:100%;cursor:pointer}${ZOOM_CSS}`);
+    expect(page).toContain('.walk-source{position:absolute;left:0;top:0;width:100%;height:100%;cursor:pointer}.walk-edge{position:absolute;box-sizing:border-box;pointer-events:auto;border-radius:6px}.walk-edge:hover,.walk-edge:focus-within{outline:3px solid var(--accent)}figure:has(.figure-walk>li:nth-child(1):is(:hover,:focus-within)) .walk-node[id$="-1"],');
+    // Version 2.58's pairing and edge-box rules sit between the walk rules and the zoom rules.
+    expect(page).toContain(`.figure-walk>li:nth-child(12){outline:3px dashed var(--ink);outline-offset:2px}${ZOOM_CSS}`);
   });
 
   it('The zoom target is the first rendered container view, never a context view and never a view rendered as a notice', async () => {
@@ -606,6 +611,136 @@ describe('schema v17: zoom links (version 2.50)', () => {
     expect([...without.keys()].sort()).toEqual([...v16.keys()].sort());
     for (const [file, text] of without) expect(plain(text), file).toBe(plain(v16.get(file)!));
   });
+});
+
+// Secret-shaped draft identities (syzygy-3efd.95): every identity of a passing draft replaced, value by value and consistently, by a
+// distinct value shaped like a GitHub token and built in pieces as the screening fixtures build one, so no secret literal is committed.
+// Check must not pass, must report a `schema` finding with the fixed detail at exactly each path that holds one, and nothing check or
+// render writes (report, check record, review packet, pages, machine.json) may carry any of them. The members walked are those whose
+// schema is a handle or a list of handles: the issued schema's own set is pinned below, so a member a later schema adds fails this test
+// until it is walked here too.
+describe('secret-shaped identities never pass check or reach an output (syzygy-3efd.95)', () => {
+  const ID_KEYS = ['assetIds', 'blockId', 'element', 'elements', 'entryId', 'executionIds', 'figure', 'from', 'id', 'lane', 'parent', 'relationships',
+    'repeatsDiagram', 'scope', 'sectionId', 'target', 'to', 'block', 'whySection', 'quotations', 'sections', 'sessionId'];
+  const WITHHELD_ID = 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another';
+  const TOKEN_PREFIX = ['gh', 'p_'].join('');
+  const tokenOf = (k: number): string => `${TOKEN_PREFIX}${String(k).padStart(4, '0')}${'k'.repeat(32)}`;
+  /** The three forms a token is planted in (review R95 finding 1): a handle; a token, a space and a word, which is no handle; and a token
+   * past the handle's 100-character bound. The last two the schema refuses, but the rules that read the draft still write them. */
+  const FORMS: [string, (token: string) => string][] = [['a handle', (token) => token], ['a token and a word', (token) => `${token} x`], ['an over-long token', (token) => `${token}${'k'.repeat(70)}`]];
+  /** `doc` with every string at an `ID_KEYS` member (or an item of one) replaced by its value's token in `form`, and the paths replaced. */
+  const planted = (doc: Doc, form: (token: string) => string = (token) => token): { doc: Doc; paths: string[]; tokens: string[] } => {
+    const tokens = new Map<string, string>();
+    const paths: string[] = [];
+    const swap = (value: string, at: string): string => {
+      if (!tokens.has(value)) tokens.set(value, form(tokenOf(tokens.size)));
+      paths.push(at);
+      return tokens.get(value)!;
+    };
+    const walk = (value: unknown, at: string, idKey: boolean): unknown => {
+      // The hero's identity refuses check outright at stage `screen` (check.ts), so this sweep leaves the hero as written.
+      if (at === '$.hero') return value;
+      if (typeof value === 'string') return idKey ? swap(value, at) : value;
+      if (Array.isArray(value)) return value.map((item, i) => walk(item, `${at}[${i}]`, idKey));
+      if (typeof value === 'object' && value !== null) {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item, `${at}.${key}`, ID_KEYS.includes(key))]));
+      }
+      return value;
+    };
+    return { doc: walk(doc, '$', false) as Doc, paths, tokens: [...tokens.values()] };
+  };
+  /** Every file under `dir` whose bytes are not the submitted draft's (the draft and its frozen copy). */
+  const written = (dir: string, draft: string): Map<string, string> => {
+    const out = new Map<string, string>();
+    const visit = (at: string): void => {
+      for (const entry of fs.readdirSync(at, { withFileTypes: true })) {
+        const full = path.join(at, entry.name);
+        if (entry.isDirectory()) visit(full);
+        else { const text = fs.readFileSync(full, 'utf8'); if (text !== draft) out.set(path.relative(dir, full), text); }
+      }
+    };
+    visit(dir);
+    return out;
+  };
+  const DRAFTS: [string, () => Doc][] = [
+    ['a v17 draft with a model, two levelled views, a deep dive and a walk', () => walking(levelDraft(ZOOM_MODEL(), [ctxView(at({ kind: 'section', target: 's1' })), partsView()], [dive('runtime')]),
+      { figure: 'ctx', steps: [{ element: 'app', block: 'p1' }, { element: 'user', block: 'p2' }] })],
+    ['a v16 draft with a flow view and a walk over three paragraphs', () => walking(walkDraft(WRITE(), WRITE_RELS(), [writeView()]), { figure: 'f', steps: STEPS() })],
+    // No figure draws its one section, so check's reader advice names the section (RS-16): a member the report alone carries.
+    ['a v11 draft with one section and no figure', () => draftOf([])],
+  ];
+
+  it('walks every member any draft schema types as a handle, a list of handles or a session identifier (review R95 finding 2, note 7)', () => {
+    const parameters = { pinnedRevision: 'a'.repeat(40), maxQuestions: 1 };
+    // The published document (with its walk, base views, base ends, levels and excerpt marks), every earlier form the local schema builds,
+    // and the side schemas the rules read on their own.
+    const schemas: { root: unknown; defs: Doc }[] = [];
+    const published = draftSchemaDocument(parameters) as Doc;
+    schemas.push({ root: published, defs: (published.$defs ?? {}) as Doc });
+    const choices = { diagram: ['home', 'sectionId'], thesis: ['required', 'absent'], kinds: ['taken', 'absent', 'unnamed'], two: ['taken', 'absent'] } as const;
+    for (const hero of ['required', 'absent'] as const) for (const d of choices.diagram) for (const t of choices.thesis) for (const k of choices.kinds)
+      for (const sub of choices.two) for (const r of choices.two) for (const w of choices.two) for (const c of choices.two) for (const m of choices.two) {
+        try {
+          const built = localDraftSchema({ ...parameters, hero } as never, d, t, k, sub, r, w, c, m);
+          schemas.push({ root: built.root, defs: built.defs as Doc });
+        } catch { /* a combination no schema has */ }
+      }
+    for (const side of [HIGHLIGHTS_SCHEMA, NOTES_SCHEMA, BASE_SCHEMA, BASE_END_SCHEMA]) schemas.push({ root: side, defs: {} });
+    expect(schemas.length).toBeGreaterThan(20);
+    const found = new Set<string>();
+    for (const { root, defs } of schemas) {
+      const resolved = (m: Doc | undefined): Doc | undefined => (m !== undefined && typeof m.$ref === 'string' ? defs[m.$ref.replace(/^#\/\$defs\//u, '')] as Doc : m);
+      const isId = (node: Doc | undefined): boolean => {
+        const n = resolved(node);
+        return n !== undefined && n.type === 'string' && (n.pattern === HANDLE_SCHEMA.pattern || n.pattern === SESSION_ID_PATTERN);
+      };
+      const seen = new Set<unknown>();
+      // Every object of the schema at any depth: a member is an identity where its schema is one, a list of one, or a choice among them.
+      const visit = (node: unknown): void => {
+        if (typeof node !== 'object' || node === null || seen.has(node)) return;
+        seen.add(node);
+        const n = node as Doc;
+        if (typeof n.$ref === 'string') visit(resolved(n));
+        if (typeof n.properties === 'object' && n.properties !== null) {
+          for (const [key, member] of Object.entries(n.properties as Doc)) {
+            const m = resolved(member as Doc);
+            if (isId(m) || (m?.type === 'array' && isId(m.items as Doc)) || ((m?.oneOf ?? []) as Doc[]).some((arm) => isId(arm))) found.add(key);
+          }
+        }
+        for (const value of Object.values(n)) visit(value);
+      };
+      visit(root);
+      for (const def of Object.values(defs)) visit(def);
+    }
+    // `scope` (a level's, version 2.50) names a view or element but is a string of no pattern: the one member listed by hand.
+    expect([...found].sort()).toEqual([...ID_KEYS].filter((key) => key !== 'scope').sort());
+    // The module screens exactly the members this test walks.
+    expect([...IDENTITY_MEMBERS].sort()).toEqual([...ID_KEYS].sort());
+  });
+
+  const CASES = DRAFTS.flatMap(([name, make]) => FORMS.map(([formName, form]) => [`${name}, each identity ${formName}`, make, form] as const));
+  it.each(CASES)('%s: passes as written, and with every identity token-shaped fails at each and writes none of them', async (_name, make, form) => {
+    const doc = make();
+    expect(await findingsOf(A, doc)).toEqual(PASSED);
+    const leaky = planted(doc, form);
+    // The denominator: every identity site of the draft, each a distinct value's token.
+    expect(leaky.paths.length).toBeGreaterThan(30);
+    const { run, result } = await checked(A, leaky.doc);
+    if (!result.ok || !('quotations' in result.report)) throw new Error(`the check must report in full: ${JSON.stringify(result.ok ? Object.keys(result.report) : result.refusal)}`);
+    expect(result.report.outcome).toBe('findings');
+    const withheld = result.report.findings.filter((f) => f.kind === 'schema' && f.detail === WITHHELD_ID).map((f) => f.at);
+    expect(withheld).toEqual(leaky.paths);
+    const draft = fs.readFileSync(path.join(run, 'drafts', 'next.json'), 'utf8');
+    const out = await renderRun(run, { sources: sources(A.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier });
+    expect(out.ok).toBe(false);
+    const files = written(run, draft);
+    // Each token, and the token alone where the form adds to it: no output carries either.
+    for (const token of leaky.tokens.flatMap((planted) => [planted, planted.slice(0, TOKEN_PREFIX.length + 36)])) {
+      expect(JSON.stringify(result.report).includes(token), token).toBe(false);
+      expect(JSON.stringify(out).includes(token), token).toBe(false);
+      for (const [file, text] of files) expect(text.includes(token), `${file}: ${token}`).toBe(false);
+    }
+  }, 120_000);
 });
 
 describe('walk advice over a levelled view (version 2.51, syzygy-3efd.35)', () => {

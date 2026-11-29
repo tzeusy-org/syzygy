@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { generationAnchorId, gitBlobObjectId, pageSinkCspFinding, type GenerationSource } from '@syzygy/polaris-generation-core';
-import { READING_QUOTE, READING_SOURCE, navigationInput, poleHueInput, readingInput } from './dossier-reading.testkit.js';
+import { READING_QUOTE, READING_SOURCE, heroPolesInput, navigationInput, poleHueInput, readingInput } from './dossier-reading.testkit.js';
 import { DOSSIER_THEME_CSS, figureLegend, renderLocalDossier } from './dossier-site.js';
 
 // syzygy-pdja.1: the owner's review of the Redis dossier. Expected values are literals, never read from the renderer.
@@ -369,8 +369,10 @@ describe('colour: a hue names a Pole and nothing else, never a position (syzygy-
       'apps/three-surface-poc/src/polaris-accessibility.ts',
       'apps/three-surface-poc/src/polaris-generation/dossier-site.ts',
       'apps/three-surface-poc/src/polaris-generation/dossier-source-lines.ts',
+      // Version 2.58's pairing rules name a walk step's list position; they outline in the ink, never a hue.
+      'apps/three-surface-poc/src/polaris-generation/dossier-walk.ts',
     ]);
-    // The accessibility audit builds a selector to name an element, not a style; the two stylesheet rules set no hue.
+    // The accessibility audit builds a selector to name an element, not a style; the stylesheet rules set no hue.
     const hueBearing = /--accent(?:-tint)?:|var\(--h\d|var\(--cyan\)|#[0-9a-f]{3,8}\b/u;
     for (const hit of hits.filter(hit => !hit.file.endsWith('polaris-accessibility.ts'))) expect(hueBearing.test(hit.block), `${hit.file} ${hit.block}`).toBe(false);
   });
@@ -518,3 +520,19 @@ describe('figure legend and tally (syzygy-3efd.17)', () => {
     expect((figure.match(/<g class="(?:node|edge) unknown[ "]/gu) ?? []).length).toBe(2);
   });
 });
+
+// syzygy-3efd.61 (version 2.59): a region links the hero's box and list item alone. The same element drawn by a figure that is not the hero
+// takes no Pole link, and a hero region renders on the landing page and on no other page.
+describe('hero regions on the hero alone', () => {
+  it('links only the hero, on the landing page', () => {
+    const input = heroPolesInput();
+    const regions = new Map(input.local.heroRegions);
+    regions.set('dive-figure-p', 1);
+    const files = renderLocalDossier({ ...input, local: { ...input.local, heroRegions: regions } }).files;
+    const index = files.get('index.html')!;
+    expect(index.match(/class="hero-pole"/gu)?.length).toBe(2);
+    expect(index.match(/class="pole-text"/gu)?.length).toBe(2);
+    for (const [path, body] of files) if (path !== 'index.html') expect(body, path).not.toMatch(/hero-pole|pole-text/u);
+  });
+});
+

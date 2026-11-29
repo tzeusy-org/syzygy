@@ -1,0 +1,152 @@
+{
+  "subject": "REQ-polaris-generation-034 version 2.47 changelog timeline (syzygy-5dhm.47), recognizer changelog-heading v1 at commit 8b67c44c8 (the implementation with the Markdown setext rule the requirement states)",
+  "command": "npx tsx --conditions=source docs/evidence/syzygy-5dhm-47/changelog_timeline_before_after.mts <git-dir> <commit> <label>",
+  "runs": [
+    {
+      "subject": {
+        "tree": "syzygy (this repository)",
+        "commit": "5d1f3c6809b3669164719f84983113e6fa8780d0",
+        "treeEntries": 11132,
+        "policy": "polaris-butlers-project-shape-secrets dossier-declared-source/2.0.0",
+        "policySha256": "8c10531f57d129ad5d402e53d7d9fdc741387f6eaab701bbdb46419181b11967",
+        "consented": [
+          "code-content",
+          "project-documentation"
+        ]
+      },
+      "before": {
+        "entriesRead": 0,
+        "pagesListingEntries": 0,
+        "basis": "no rule before REQ-polaris-generation-034 version 2.47 read a changelog heading"
+      },
+      "after": {
+        "format": "polaris-dossier-changelog-timeline/1",
+        "recognizer": {
+          "rule": "changelog-heading",
+          "ruleVersion": 1,
+          "label": "observed",
+          "candidates": 1,
+          "secretPathsLeftOut": 0,
+          "setApart": 0,
+          "observed": 0,
+          "unknown": 1,
+          "valuesLeftOut": 0,
+          "entries": 0,
+          "filesNotListed": 0
+        },
+        "filesByForm": {
+          "markdown": 1
+        },
+        "unknownFilesListedByReason": {
+          "unknown-extraction-class": 1
+        },
+        "timelines": [],
+        "deriveElapsedMs": 74
+      }
+    },
+    {
+      "subject": {
+        "tree": "four Go module changelogs from the local module cache",
+        "commit": "86100f14a705e9c1503a2f072424274d988f7126",
+        "treeEntries": 4,
+        "policy": "polaris-butlers-project-shape-secrets dossier-declared-source/2.0.0",
+        "policySha256": "8c10531f57d129ad5d402e53d7d9fdc741387f6eaab701bbdb46419181b11967",
+        "consented": [
+          "code-content",
+          "project-documentation"
+        ]
+      },
+      "before": {
+        "entriesRead": 0,
+        "pagesListingEntries": 0,
+        "basis": "no rule before REQ-polaris-generation-034 version 2.47 read a changelog heading"
+      },
+      "after": {
+        "format": "polaris-dossier-changelog-timeline/1",
+        "recognizer": {
+          "rule": "changelog-heading",
+          "ruleVersion": 1,
+          "label": "observed",
+          "candidates": 4,
+          "secretPathsLeftOut": 0,
+          "setApart": 0,
+          "observed": 3,
+          "unknown": 1,
+          "valuesLeftOut": 0,
+          "entries": 40,
+          "filesNotListed": 0
+        },
+        "filesByForm": {
+          "markdown": 4
+        },
+        "unknownFilesListedByReason": {
+          "secret-detector-match": 1
+        },
+        "timelines": [
+          {
+            "path": "pq/CHANGELOG.md",
+            "form": "markdown",
+            "entries": 5,
+            "dated": 5,
+            "earliest": "2023-04-26",
+            "latest": "2026-03-18",
+            "listed": 5,
+            "entriesNotListed": 0
+          },
+          {
+            "path": "util/CHANGELOG.md",
+            "form": "markdown",
+            "entries": 31,
+            "dated": 31,
+            "earliest": "2023-09-16",
+            "latest": "2026-07-16",
+            "listed": 31,
+            "entriesNotListed": 0
+          },
+          {
+            "path": "uuid/CHANGELOG.md",
+            "form": "markdown",
+            "entries": 4,
+            "dated": 4,
+            "earliest": "2023-08-18",
+            "latest": "2024-01-16",
+            "listed": 4,
+            "entriesNotListed": 0
+          }
+        ],
+        "deriveElapsedMs": 33
+      }
+    }
+  ],
+  "handCount": {
+    "basis": "version headings counted by grep in the corpus files, one pattern per file form; an \"unreleased\" heading names no version and is no entry by design",
+    "commands": {
+      "pq/CHANGELOG.md": "grep -c '^v[0-9]'",
+      "util/CHANGELOG.md": "grep -c '^# v[0-9]'",
+      "uuid/CHANGELOG.md": "grep -c '^## \\[\\?[0-9]'",
+      "actionlint/CHANGELOG.md": "grep -c '^# \\[v'"
+    },
+    "files": {
+      "pq/CHANGELOG.md": {
+        "versionHeadings": 5,
+        "entries": 5,
+        "note": "setext headings directly under list lines; a rule requiring a blank line before them found 0"
+      },
+      "util/CHANGELOG.md": {
+        "versionHeadings": 32,
+        "entries": 31,
+        "note": "the one not taken is \"v0.10.0 (unreleased)\", whose parenthesised word is no date form"
+      },
+      "uuid/CHANGELOG.md": {
+        "versionHeadings": 4,
+        "entries": 4
+      },
+      "actionlint/CHANGELOG.md": {
+        "versionHeadings": 51,
+        "entries": null,
+        "note": "Unknown secret-detector-match: the body screen excluded the whole file, so no heading was read"
+      }
+    }
+  },
+  "corpus": "four CHANGELOG.md files copied from the local Go module cache (go.mau.fi/util v0.9.12 pseudo-version, rhysd/actionlint v1.7.7, google/uuid v1.6.0, lib/pq v1.12.0) into a scratch repository committed once; bodies are not reproduced here"
+}

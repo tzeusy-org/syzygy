@@ -313,6 +313,37 @@ export type LocalTestNames =
 /** The rough-edge markers this render derived itself (REQ-polaris-generation-034 version 2.43): recognizer `rough-edge-marker` v1's
  * TODO, FIXME, HACK, deprecation and issue-reference markers in the admitted source files of the pinned tree, each Observed with its quoted
  * line, mapped to its unit by rule `top-level-unit`. */
+/** The salience ranking this render computed itself (REQ-polaris-generation-034 version 2.80): each top-level unit of the derived
+ * structure scored by rule `salience-rank` version 1 over its inbound unit count from the check record's import facts, its file count and
+ * its test-name count, with the formula's words, each term's state, and the rank the score gives. Inferred. */
+export type LocalSalienceTermState = 'complete' | 'partial' | 'unknown';
+export interface LocalSalienceUnit {
+  readonly rank: number;
+  readonly unit: string;
+  readonly score: number;
+  readonly inbound: number | null;
+  readonly files: number | null;
+  readonly tests: number | null;
+}
+export type LocalSalience =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly rule: { readonly rule: string; readonly ruleVersion: number };
+    readonly unitRule: { readonly rule: string; readonly ruleVersion: number };
+    readonly label: 'inferred';
+    readonly formula: string;
+    readonly tieBreak: string;
+    readonly weights: { readonly inbound: number; readonly files: number; readonly tests: number };
+    readonly terms: {
+      readonly inbound: { readonly state: LocalSalienceTermState; readonly importFactsSha256: string | null };
+      readonly files: { readonly state: LocalSalienceTermState };
+      readonly tests: { readonly state: LocalSalienceTermState };
+    };
+    readonly units: readonly LocalSalienceUnit[];
+    readonly unitsNotListed: number;
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 export interface LocalRoughEdgesFile {
   readonly path: string;
   readonly epistemic: 'observed' | 'unknown';
@@ -358,6 +389,61 @@ export type LocalRoughEdges =
     readonly unitsNotListed: number;
     readonly markers: readonly LocalRoughEdgeMarker[];
     readonly markersNotListed: number;
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The changelog timeline this render derived itself (REQ-polaris-generation-034 version 2.61): recognizer `changelog-heading` v1's version
+ * headings in the admitted changelog and release-notes files of the pinned tree, each Observed with its quoted heading line, one timeline
+ * per file in the file's own order. */
+export interface LocalChangelogFile {
+  readonly path: string;
+  readonly form: 'markdown' | 'rst' | 'text';
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly entries: number | null;
+  readonly valuesLeftOut: number | null;
+}
+export interface LocalChangelogRecognizer {
+  readonly rule: string;
+  readonly ruleVersion: number;
+  readonly label: 'observed';
+  readonly candidates: number;
+  readonly secretPathsLeftOut: number;
+  readonly setApart: number;
+  readonly observed: number;
+  readonly unknown: number;
+  readonly valuesLeftOut: number;
+  readonly entries: number;
+  readonly files: readonly LocalChangelogFile[];
+  readonly filesNotListed: number;
+}
+export interface LocalChangelogEntry {
+  readonly id: string;
+  readonly version: string;
+  readonly writtenDate: string | null;
+  readonly date: string | null;
+  readonly line: number;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
+export interface LocalChangelogTimelineFile {
+  readonly path: string;
+  readonly form: 'markdown' | 'rst' | 'text';
+  readonly blob: string;
+  readonly entries: number;
+  readonly dated: number;
+  readonly earliest: string | null;
+  readonly latest: string | null;
+  readonly listed: readonly LocalChangelogEntry[];
+  readonly entriesNotListed: number;
+  readonly valuesLeftOut: number;
+}
+export type LocalChangelogTimeline =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
+    readonly recognizer: LocalChangelogRecognizer;
+    readonly timelines: readonly LocalChangelogTimelineFile[];
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** The documents' paths and identifiers this render resolved itself (REQ-polaris-generation-034 version 2.48): recognizer `doc-reference`
@@ -408,6 +494,49 @@ export type LocalDocsAndCode =
     readonly code: LocalDocsPopulation & { readonly read: boolean };
     readonly counts: { readonly resolves: number; readonly documentOnly: number; readonly unknown: number };
     readonly rows: readonly LocalDocRow[];
+    readonly rowsNotListed: number;
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The limits and defaults this render derived itself (REQ-polaris-generation-034 version 2.62): recognizer `limit-default` v1's rows,
+ * the named limit constants of the admitted source files and the entries of the admitted configuration files of the pinned tree. */
+export interface LocalLimitsFile {
+  readonly path: string;
+  readonly source: 'code' | 'config';
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly parseFault: string | null;
+  readonly rows: number | null;
+  readonly valuesLeftOut: number | null;
+}
+export interface LocalLimitRow {
+  readonly id: string;
+  readonly source: 'code' | 'config';
+  readonly kind: string;
+  readonly name: string;
+  readonly value: string | null;
+  readonly valueType: string | null;
+  readonly path: string;
+  readonly line: number;
+  readonly unit: string | null;
+  readonly blob: string;
+  readonly quote: string;
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+}
+export type LocalLimitsAndDefaults =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
+    readonly unitRule: { readonly rule: string; readonly ruleVersion: number };
+    readonly recognizer: {
+      readonly rule: string; readonly ruleVersion: number; readonly candidates: number; readonly secretPathsLeftOut: number; readonly setApart: number;
+      readonly observed: number; readonly unknown: number; readonly valuesLeftOut: number; readonly sequenceItemsNotRead: number; readonly rows: number;
+      readonly files: readonly LocalLimitsFile[]; readonly filesNotListed: number;
+    };
+    readonly units: readonly { readonly unit: string | null; readonly files: number; readonly constants: number; readonly entries: number; readonly valuesUnknown: number }[];
+    readonly unitsNotListed: number;
+    readonly rows: readonly LocalLimitRow[];
     readonly rowsNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
@@ -552,6 +681,15 @@ export interface LocalRenderInput {
   /** The documents' paths and identifiers this render resolved itself (version 2.48), from which the docs-and-code reference page is drawn.
    * The page renders only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly docsAndCode?: LocalDocsAndCode;
+  /** The changelog timeline this render derived itself (version 2.61), from which the timeline reference page is drawn. The page renders
+   * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
+  readonly changelogTimeline?: LocalChangelogTimeline;
+  /** The limits and defaults this render derived itself (version 2.62), from which the cliffs reference page is drawn. The page renders
+   * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
+  readonly limitsAndDefaults?: LocalLimitsAndDefaults;
+  /** The salience ranking this render computed itself (version 2.80), from which the salience reference page is drawn. The page renders
+   * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
+  readonly salience?: LocalSalience;
   /** A schema-v9 draft's graph edges (REQ-polaris-generation-034 version 2.19), by edge id: each edge's relation and the witness state rule
    * `relation-witness` gives it at this render. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly edgeRelations?: ReadonlyMap<string, LocalEdgeRelation>;
@@ -574,6 +712,10 @@ export interface LocalRenderInput {
    * such a draft, with its highlights and notes, so a verified one renders with numbered lines. Absent for every other draft, so its pages
    * and machine view keep their bytes. */
   readonly codeMarks?: ReadonlyMap<string, LocalCodeMarks>;
+  /** A schema-v19 draft's hero regions (REQ-polaris-generation-034 version 2.59): each region's element identity and the index, in
+   * `poles.poles`, of the Pole whose pages explain it. Absent for every other draft and for a hero with no regions, so its pages and machine
+   * view keep their bytes. */
+  readonly heroRegions?: ReadonlyMap<string, number>;
   /** A schema-v6 draft's `thesisBasis` (REQ-polaris-generation-034 version 2.4): what the authoring session says its introduction rests
    * on, and whether the code-reading line renders before it. Absent for every earlier draft, so its pages and machine view keep their
    * bytes. */
@@ -591,6 +733,9 @@ export interface LocalRenderInput {
    * section's own paragraphs, in draft order, and the indexes into `poles` of the Poles that say none of their blocks meets the test.
    * Absent for every earlier draft, so its pages keep their bytes. */
   readonly worthKnowing?: { readonly blockIds: readonly string[]; readonly nonePoles: readonly number[] };
+  /** A schema-v21 draft's reading depth (REQ-polaris-generation-034 version 2.65): each part of a produced section renders in a depth
+   * wrapper, and a page holding one carries the depth switch. Absent for every earlier draft, so its pages and machine view keep their bytes. */
+  readonly readingDepth?: true;
 }
 
 /** One task route: a reader's task as a short label, and the cited steps that answer it. A step may name, in `see`, the section or deep

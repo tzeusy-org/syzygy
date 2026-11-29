@@ -1,0 +1,1103 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.51",
+  "date": "2026-11-29",
+  "ranAt": "cf17b21eb04e974d3843ffdd3403b95bca242d97",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/depth.browser.test.ts": "dfbf346d1a7a36d2b8d2f9211a316274f75c130f9101618ffa05cc9ff6ff50a8",
+    "apps/three-surface-poc/src/polaris-generation/dossier-depth.test.ts": "3a7794b8ad8aa7bdd2632a0a342ca1c8f910e4829415cd2d992375f555ed1fdf",
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts": "4546b2bbc03d68a3c9a79194b4a7ef434b84b9998eeb23c2baada1cc82a62f28",
+    "packages/polaris-dossier/src/brief.test.ts": "e7ce55ae1e56059d04a162d9f111e7a5202f85bfef58467b98a267bfdecafa32",
+    "packages/polaris-dossier/src/brief.ts": "2b1dd98bc029022358b8bba107074ed5bd468324ee921811e186fdca2c407c33",
+    "packages/polaris-dossier/src/draft-schema.test.ts": "b53e60ed6f37dc9d2f3b88010bc24b0377bd8aa7cbfd0465e3dd23c11bff9d2d",
+    "packages/polaris-dossier/src/draft-schema.ts": "4245e1ead58067a5f092d76d8e16739bbdb10704c1b84e8b5769994ce49e039f",
+    "packages/polaris-dossier/src/reading-depth.test.ts": "bd976e9fbe62552f018cec07bb7a424c051066470ca068b4881fce566c45c3ee",
+    "packages/polaris-dossier/src/reading-ledger.test.ts": "793b24164e5183ddd066869d32c64e339213248ac0f4b68c9a950b5a6efcca19",
+    "packages/polaris-dossier/src/reading-ledger.ts": "a224538922915f577813435d98f38fbb8d81d277aa5a642e111546873a6151aa",
+    "packages/polaris-dossier/src/render.ts": "2db0b8409ed6877e745ca806c859494d469c5b19749445ce7ecb34f0a5200a6a"
+  },
+  "command": "SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run apps/three-surface-poc/src/polaris-generation/dossier-depth.test.ts apps/three-surface-poc/src/polaris-generation/depth.browser.test.ts packages/polaris-dossier/src/reading-depth.test.ts packages/polaris-dossier/src/reading-ledger.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/draft-schema.test.ts --reporter=json",
+  "round": 1,
+  "method": "Each mutant replaces old with new once in the named file at ranAt, runs the six test files (the browser test with the Chromium named in command), and restores the file",
+  "mutants": [
+    {
+      "id": "ds-depth-any-version",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const hasDepthForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V21;",
+      "new": "export const hasDepthForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V21 || version === LOCAL_DRAFT_SCHEMA_VERSION_V20;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes no depths for the same draft in schema v20 and is otherwise byte-identical, and the difference reads every number unchanged",
+          "message": "AssertionError: expected '{\"format\":\"polaris-dossier-reading-le…' not to contain 'depths'"
+        },
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        },
+        {
+          "test": "writes no depths for the same draft in schema v20, and is otherwise byte-identical",
+          "message": "AssertionError: expected '{\"format\":\"polaris-dossier-reading-le…' not to contain 'depths'"
+        }
+      ]
+    },
+    {
+      "id": "ds-v21-not-html",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "version === LOCAL_DRAFT_SCHEMA_VERSION_V20 || hasDepthForm(version);",
+      "new": "version === LOCAL_DRAFT_SCHEMA_VERSION_V20;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and the v20 draft reports the same findings",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected 150 to be 486 // Object.is equality"
+        },
+        {
+          "test": "writes no depths for the same draft in schema v20 and is otherwise byte-identical, and the difference reads every number unchanged",
+          "message": "AssertionError: expected '{\"format\":\"polaris-dossier-reading-le…' to be '{\"format\":\"polaris-dossier-reading-le…' // Object.is equality"
+        },
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        },
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "writes no depths for the same draft in schema v20, and is otherwise byte-identical",
+          "message": "AssertionError: expected '{\"format\":\"polaris-dossier-reading-le…' to be '{\"format\":\"polaris-dossier-reading-le…' // Object.is equality"
+        },
+        {
+          "test": "compares a v21 ledger with a v20 one as every number unchanged, and carries no depths into the difference",
+          "message": "AssertionError: expected [ [ 'index.html', 'changed' ], …(1) ] to deeply equal [ [ 'index.html', 'unchanged' ], …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-v21-unlisted",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21] as const);",
+      "new": "LOCAL_DRAFT_SCHEMA_VERSION_V20] as const);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and the v20 draft reports the same findings",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "refuses a draft where the draft names another schema version",
+          "message": "AssertionError: expected [ { path: '$.schemaVersion', …(1) } ] to deep equally contain { path: '$.schemaVersion', …(1) }"
+        },
+        {
+          "test": "names neither v11 nor v12, which no brief issues, so neither reads as v13; it names v14, v15, v16, v17, v18, v19, v20 and v21, the issued schema (versions 2.33, 2.35, 2.40, 2.50, 2.54, 2.59, 2.64 and 2.65)",
+          "message": "AssertionError: expected 'must be one of polaris-dossier-local-…' to be 'must be one of polaris-dossier-local-…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-issues-v20",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V21;",
+      "new": "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V20;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        },
+        {
+          "test": "is a JSON Schema 2020-12 document carrying the version, the revision and closed objects",
+          "message": "AssertionError: expected 'urn:syzygy:polaris-dossier:polaris-do…' to be 'urn:syzygy:polaris-dossier:polaris-do…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-paragraph-dropped",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "    DEPTH_PARAGRAPH,\n    '',\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-version-v28",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const BRIEF_VERSION = 'polaris-dossier-brief-v29';",
+      "new": "export const BRIEF_VERSION = 'polaris-dossier-brief-v28';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rd-flag-dropped",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "...(hasDepthForm(doc['schemaVersion']) ? { readingDepth: true as const } : {}),",
+      "new": "...({}),",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"depth-switch\">Read for: <a …'"
+        }
+      ]
+    },
+    {
+      "id": "site-ungated",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "if (local?.readingDepth !== true || markup === '') return markup;",
+      "new": "if (markup === '') return markup;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        },
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        }
+      ]
+    },
+    {
+      "id": "site-empty-wrapped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "if (local?.readingDepth !== true || markup === '') return markup;",
+      "new": "if (local?.readingDepth !== true) return markup;",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "site-no-promotion",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const depth = notified || markup.includes('data-epistemic=\"unknown\"') ? 1 : place;",
+      "new": "const depth = place;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "AssertionError: expected [ '1 block-p1', '2 block-p2', …(4) ] to deeply equal [ '1 block-p1', '1 block-p2', …(4) ]"
+        },
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected [ '2 notice:f2', '2 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected [ '2 notice:f2', '2 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-unknown-not-promoted",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const depth = notified || markup.includes('data-epistemic=\"unknown\"') ? 1 : place;",
+      "new": "const depth = notified ? 1 : place;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "AssertionError: expected [ '1 block-p1', '2 block-p2', …(4) ] to deeply equal [ '1 block-p1', '1 block-p2', …(4) ]"
+        },
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "Error: CDP: Runtime.evaluate timed out after 30000ms"
+        },
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected [ '1 notice:f2', '2 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected [ '1 notice:f2', '2 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-notice-not-promoted",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const depth = notified || markup.includes('data-epistemic=\"unknown\"') ? 1 : place;",
+      "new": "const depth = markup.includes('data-epistemic=\"unknown\"') ? 1 : place;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected [ '2 notice:f2', '1 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected [ '2 notice:f2', '1 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-notice-unflagged",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('');",
+      "new": "? depthOf('figures', 2, diagram(from, d, i)) : '').join('');",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected [ '2 notice:f2', '1 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected [ '2 notice:f2', '1 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-figures-depth-3",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "? depthOf('figures', 2, diagram(from, d, i)",
+      "new": "? depthOf('figures', 3, diagram(from, d, i)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '3 shown', …(3) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(4) }"
+        },
+        {
+          "test": "wraps p1, p2 and p3 at 1, 2 and 3 and the figure f1 at 2, in their places",
+          "message": "AssertionError: expected [ '3 figure-f1', '1 block-p1', …(2) ] to deeply equal [ '2 figure-f1', '1 block-p1', …(2) ]"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        }
+      ]
+    },
+    {
+      "id": "site-figures-unwrapped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('');",
+      "new": "? diagram(from, d, i) : '').join('');",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '1 shown', …(2) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(4) }"
+        },
+        {
+          "test": "wraps p1, p2 and p3 at 1, 2 and 3 and the figure f1 at 2, in their places",
+          "message": "AssertionError: expected [ '1 block-p1', '2 block-p2', …(1) ] to deeply equal [ '2 figure-f1', '1 block-p1', …(2) ]"
+        },
+        {
+          "test": "wraps no heading, deep-dive link, subsection element, heading or answer, introduction or contents list",
+          "message": "AssertionError: expected [ ' data-depth=\"', …(2) ] to have a length of 4 but got 3"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        },
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected [ '1 block-p1', '1 block-p2', …(5) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected [ '1 block-p1', '1 block-p2', …(5) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-first-at-2",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "depthOf('blocks', k === 0 ? 1 : 2, block(from, b))",
+      "new": "depthOf('blocks', 2, block(from, b))",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '2 shown', …(3) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(4) }"
+        },
+        {
+          "test": "wraps p1, p2 and p3 at 1, 2 and 3 and the figure f1 at 2, in their places",
+          "message": "AssertionError: expected [ '2 figure-f1', '2 block-p1', …(2) ] to deeply equal [ '2 figure-f1', '1 block-p1', …(2) ]"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        },
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected [ '1 notice:f2', '1 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected [ '1 notice:f2', '1 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-others-at-1",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "depthOf('blocks', k === 0 ? 1 : 2, block(from, b))",
+      "new": "depthOf('blocks', 1, block(from, b))",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '2 shown', …(3) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(4) }"
+        },
+        {
+          "test": "wraps p1, p2 and p3 at 1, 2 and 3 and the figure f1 at 2, in their places",
+          "message": "AssertionError: expected [ '2 figure-f1', '1 block-p1', …(2) ] to deeply equal [ '2 figure-f1', '1 block-p1', …(2) ]"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        }
+      ]
+    },
+    {
+      "id": "site-subsection-at-2",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "depthOf('blocks', 3, block(from, b))",
+      "new": "depthOf('blocks', 2, block(from, b))",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '2 shown', …(3) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(4) }"
+        },
+        {
+          "test": "wraps p1, p2 and p3 at 1, 2 and 3 and the figure f1 at 2, in their places",
+          "message": "AssertionError: expected [ '2 figure-f1', '1 block-p1', …(2) ] to deeply equal [ '2 figure-f1', '1 block-p1', …(2) ]"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        },
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected [ '1 notice:f2', '1 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected [ '1 notice:f2', '1 figure-f3', …(7) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-subsection-unwrapped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${sub.paragraphs.map(b => depthOf('blocks', 3, block(from, b))).join('')}",
+      "new": "${sub.paragraphs.map(b => block(from, b)).join('')}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "AssertionError: expected [ '1 block-p1', '1 block-p2', …(2) ] to deeply equal [ '1 block-p1', '1 block-p2', …(4) ]"
+        },
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '2 shown', …(2) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(4) }"
+        },
+        {
+          "test": "wraps p1, p2 and p3 at 1, 2 and 3 and the figure f1 at 2, in their places",
+          "message": "AssertionError: expected [ '2 figure-f1', '1 block-p1', …(1) ] to deeply equal [ '2 figure-f1', '1 block-p1', …(2) ]"
+        },
+        {
+          "test": "wraps no heading, deep-dive link, subsection element, heading or answer, introduction or contents list",
+          "message": "AssertionError: expected [ ' data-depth=\"', …(2) ] to have a length of 4 but got 3"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        },
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected [ '1 notice:f2', '1 figure-f3', …(3) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected [ '1 notice:f2', '1 figure-f3', …(3) ] to deeply equal [ '1 notice:f2', '1 figure-f3', …(7) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-figure-counted-as-block",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "? depthOf('figures', 2,",
+      "new": "? depthOf('blocks', 2,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { Object (wrappers, states, ...) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        }
+      ]
+    },
+    {
+      "id": "site-tally-unplaced",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "      tally[part][depth - 1]! += 1;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { Object (wrappers, states, ...) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        },
+        {
+          "test": "promotes p2, p5, f3, f2's notice, p3 and t1 to 1, and keeps p4 and p6 at 3",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"depth-state\" data-depth-sta…'"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"depth-state\" data-depth-sta…'"
+        }
+      ]
+    },
+    {
+      "id": "site-legend-always",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  if (tally === undefined) return READING_LEGEND;\n",
+      "new": "  if (tally === undefined) return READING_LEGEND.replace('<span id=\"evidence-view\"></span>', '<span id=\"evidence-view\"></span><span id=\"depth-1\"></span>');\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-b1-depth3-only",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "state(1, b[1]! + b[2]!, f[1]! + f[2]!, '30-second')",
+      "new": "state(1, b[2]!, f[1]! + f[2]!, '30-second')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { Object (wrappers, states, ...) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        }
+      ]
+    },
+    {
+      "id": "site-f1-zero",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "state(1, b[1]! + b[2]!, f[1]! + f[2]!, '30-second')",
+      "new": "state(1, b[1]! + b[2]!, f[2]!, '30-second')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { Object (wrappers, states, ...) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        }
+      ]
+    },
+    {
+      "id": "site-b2-depth2",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "state(2, b[2]!, f[2]!, '5-minute')",
+      "new": "state(2, b[1]! + b[2]!, f[2]!, '5-minute')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '2 shown', …(3) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(3) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        }
+      ]
+    },
+    {
+      "id": "site-singular-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const depthCount = (n: number, one: string): string => (n === 1 ? `1 ${one}` : `${n} ${one}s`);",
+      "new": "const depthCount = (n: number, one: string): string => `${n} ${one}s`;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { Object (wrappers, states, ...) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span id=\"evidence-view\"></span><p cl…'"
+        },
+        {
+          "test": "promotes p4 where it renders as a withheld item, and p6 stays at 3",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"depth-state\" data-depth-sta…'"
+        }
+      ]
+    },
+    {
+      "id": "site-switch-after-legend",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "return READING_LEGEND.replace(at, `${at}${switcher}`);",
+      "new": "return READING_LEGEND.replace('<ul>', `${switcher}<ul>`);",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "site-css-unflagged",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${depthPages.has(path) ? DEPTH_CSS : ''}",
+      "new": "${''}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'main:has(#depth-1:target) [data-depth…'"
+        },
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '2 shown', …(3) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(4) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected [ Array(1) ] to have a length of 2 but got 1"
+        }
+      ]
+    },
+    {
+      "id": "site-css-everywhere",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${depthPages.has(path) ? DEPTH_CSS : ''}",
+      "new": "${DEPTH_CSS}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a v21 draft with the depth switch on its section page alone, and the v20 draft with none",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        },
+        {
+          "test": "puts no depth on the deep dive's page or any page that renders no section",
+          "message": "AssertionError: find-by-task.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        },
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'data-depth'"
+        }
+      ]
+    },
+    {
+      "id": "css-state-shown",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "export const DEPTH_CSS = '.depth-state{display:none}main:has",
+      "new": "export const DEPTH_CSS = 'main:has",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '2 shown', …(3) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(4) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected [ Array(1) ] to have a length of 2 but got 1"
+        },
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "css-depth1-keeps-3",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "main:has(#depth-1:target) [data-depth=\"2\"],main:has(#depth-1:target) [data-depth=\"3\"],",
+      "new": "main:has(#depth-1:target) [data-depth=\"2\"],",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { Object (wrappers, states, ...) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected [ Array(1) ] to have a length of 2 but got 1"
+        },
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "css-depth2-hides-2",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ",main:has(#depth-2:target) [data-depth=\"3\"]{display:none}",
+      "new": ",main:has(#depth-2:target) [data-depth=\"2\"],main:has(#depth-2:target) [data-depth=\"3\"]{display:none}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { wrappers: [ '2 shown', …(3) ], …(3) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected [ Array(1) ] to have a length of 2 but got 1"
+        },
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "css-no-outline",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "{outline:${tokens.line.focus} solid currentColor;outline-offset:${tokens.line.focus}}`",
+      "new": "{}`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { Object (wrappers, states, ...) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected [ Array(1) ] to have a length of 2 but got 1"
+        },
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "css-print-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  + '@media print{.depth{display:block!important}.depth-state{display:none!important}}';",
+      "new": "  + '';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { Object (wrappers, states, ...) } to match object { wrappers: [ '2 shown', …(3) ], …(1) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected [ Array(1) ] to have a length of 2 but got 1"
+        },
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "css-print-state-shown",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "@media print{.depth{display:block!important}.depth-state{display:none!important}}",
+      "new": "@media print{.depth{display:block!important}}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "switches depth by :target alone, counts what it hides, and shows everything after any followed link and in print",
+          "message": "AssertionError: 1440: expected { wrappers: [ '2 shown', …(3) ], …(6) } to match object { wrappers: [ '2 shown', …(3) ], …(1) }"
+        },
+        {
+          "test": "carries the switch and its counted state sentences right after the evidence-view target, and the rules once",
+          "message": "AssertionError: expected [ Array(1) ] to have a length of 2 but got 1"
+        },
+        {
+          "test": "renders the plain draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the promoted draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders the withheld draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rl-depths-always",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "  const withDepths = hasDepthForm(doc['schemaVersion']);",
+      "new": "  const withDepths = true;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes no depths for the same draft in schema v20 and is otherwise byte-identical, and the difference reads every number unchanged",
+          "message": "AssertionError: expected '{\"format\":\"polaris-dossier-reading-le…' not to contain 'depths'"
+        },
+        {
+          "test": "counts every page by the stated rules, and the draft once",
+          "message": "AssertionError: expected { …(4) } to deeply equal { …(4) }"
+        },
+        {
+          "test": "counts nothing in a part that is not of the expected form, and holds only the landing page for a draft that is not an object",
+          "message": "AssertionError: expected { …(4) } to deeply equal { …(4) }"
+        },
+        {
+          "test": "counts both figures on their section's page",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) } ] to deeply equal [ { page: 'index.html', …(6) } ]"
+        },
+        {
+          "test": "writes no depths for the same draft in schema v20, and is otherwise byte-identical",
+          "message": "AssertionError: expected '{\"format\":\"polaris-dossier-reading-le…' not to contain 'depths'"
+        }
+      ]
+    },
+    {
+      "id": "rl-depths-never",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "  const withDepths = hasDepthForm(doc['schemaVersion']);",
+      "new": "  const withDepths = false;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected undefined to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(6) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        },
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected undefined to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-not-cumulative",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "[one, one + two, one + two + three]",
+      "new": "[one, two, three]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        },
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-depths-after-figures",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "readingMinutes: minutes(this.proseWords), ...(withDepths ? { depths } : {}), figures: this.figures,",
+      "new": "readingMinutes: minutes(this.proseWords), figures: this.figures, ...(withDepths ? { depths } : {}),",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ 'page', 'units', 'proseWords', …(5) ] to deeply equal [ 'page', 'units', 'proseWords', …(5) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ 'page', 'units', 'proseWords', …(5) ] to deeply equal [ 'page', 'units', 'proseWords', …(5) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-first-not-lifted",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "const lifted = k === 0 || holdsUnknown(entry)",
+      "new": "const lifted = holdsUnknown(entry)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        },
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-unknown-not-lifted",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "const lifted = k === 0 || holdsUnknown(entry) || ",
+      "new": "const lifted = k === 0 || ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        },
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-worth-not-lifted",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": " || (isRecord(entry) && entry[WORTH_KNOWING_FIELD] === true);",
+      "new": ";",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        },
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-child-unread",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "\n  || list(entry['children']).some((child) => isRecord(child) && child['label'] === 'unknown'));",
+      "new": ");",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-answer-at-3",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "    out[0] += proseWords(subsection['answer']);",
+      "new": "    out[2] += proseWords(subsection['answer']);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        },
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-subsection-unknown-at-3",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "out[holdsUnknown(entry) ? 0 : 2] += proseWords(entry);",
+      "new": "out[2] += proseWords(entry);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-subsection-at-2",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "out[holdsUnknown(entry) ? 0 : 2] += proseWords(entry);",
+      "new": "out[holdsUnknown(entry) ? 0 : 1] += proseWords(entry);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-dive-at-3",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "const words: [number, number, number] = [containerProseWords(doc, dive, 'deepDives'), 0, 0];",
+      "new": "const words: [number, number, number] = [0, 0, containerProseWords(doc, dive, 'deepDives')];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-overview-at-2",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "const words: [number, number, number] = [proseWords(block), 0, 0];",
+      "new": "const words: [number, number, number] = [0, proseWords(block), 0];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes depths immediately after readingMinutes on each page and the draft, cumulative, in the unchanged format",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        },
+        {
+          "test": "places each unit's words at its depth, cumulative, immediately after readingMinutes",
+          "message": "AssertionError: expected [ { page: 'index.html', …(7) }, …(1) ] to deeply equal [ { page: 'index.html', …(7) }, …(1) ]"
+        },
+        {
+          "test": "places a subsection block holding an Unknown child at depth 1",
+          "message": "AssertionError: expected [ { depth: 1, …(2) }, …(2) ] to deeply equal [ { depth: 1, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "rl-compare-keeps-depths",
+      "file": "packages/polaris-dossier/src/reading-ledger.ts",
+      "old": "before: { ...numbers(before.draft), unplacedUnits: before.draft.unplacedUnits }, after: { ...numbers(after.draft), unplacedUnits: after.draft.unplacedUnits },",
+      "new": "before: before.draft, after: after.draft,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes no depths for the same draft in schema v20 and is otherwise byte-identical, and the difference reads every number unchanged",
+          "message": "AssertionError: expected '{\"pages\":[{\"page\":\"index.html\",\"chang…' not to contain 'depths'"
+        },
+        {
+          "test": "compares a v21 ledger with a v20 one as every number unchanged, and carries no depths into the difference",
+          "message": "AssertionError: expected '{\"pages\":[{\"page\":\"index.html\",\"chang…' not to contain 'depths'"
+        }
+      ]
+    }
+  ],
+  "killed": 47,
+  "killedByAssertion": 47,
+  "total": 49,
+  "equivalent": 0,
+  "survivedNotEquivalent": [
+    "site-empty-wrapped",
+    "site-switch-after-legend"
+  ]
+}

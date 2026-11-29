@@ -22,9 +22,12 @@ import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './c
 import { deriveStructure, deriveTreeFacts, secretOrUnder, structureUnknown, type StructureRecord, type TreeFacts } from './derive.js';
 import { inventoryCoverageAdvice, type InventoryCoverageAdvice } from './inventory-coverage.js';
 import { questionKindAdvice, type QuestionKindAdvice } from './question-kinds.js';
+import { deriveSalience, salienceUnknown, type Salience, type SalienceImports } from './salience.js';
+import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
+import { topUnitAdvice, type TopUnitAdvice } from './top-unit-coverage.js';
 import { derivedRecordFile, encodeDerivedRecord, secretPathOf } from './derived-record.js';
 import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './check-record-read.js';
-import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsUnknown, type ImportFacts } from './import-facts.js';
+import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsDigest, importFactsUnknown, type ImportFacts } from './import-facts.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
 import { type Derived, type SubjectRules, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
@@ -34,14 +37,21 @@ import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFi
 import { hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
+import { heroRegionFindings, withoutHeroRegions } from './hero-regions.js';
+import { htmlFigureFindings } from './html-figures.js';
 import { walkFindings, withoutWalks } from './walk.js';
 import { walkAdvice as computeWalkAdvice, type WalkAdvice } from './walk-advice.js';
+import { walkCoverage as computeWalkCoverage, type WalkCoverage } from './walk-coverage.js';
 import { figureAdvice as computeFigureAdvice, figurePlanFindings, plansFigures, withoutFigurePlan, type FigureAdvice } from './figure-plan.js';
 import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
+import { screenFindingDetails } from './finding-names.js';
+import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
 export type { BoundedCheckRecord, BoundedRecordOmits, RecordMeasure, MechanismAdvice, CheckFindingKind, CheckFinding, VerifiedQuotation, ExcludedQuotation, ReviewVisibility, CitedBlob, BlobRedaction, CheckStage, CheckCommand, CheckRefusal, CheckRecord, CheckReport, CheckResult, CheckRequest, CheckDeps } from './check-model.js';
 export { deriveFindings, draftRules, collectBlocks, collectCitations } from './check-derive.js';
+export { claimLedger, claimLedgerDifferences, compareClaimLedgers } from './claim-ledger.js';
+export type { ClaimLedger, ClaimLedgerDifference, ClaimLedgerField } from './claim-ledger.js';
 export type { Derived, DeriveInputs, SubjectBlock, SubjectRules, Citation } from './check-derive.js';
 
 /** `syzygy dossier check <run> [--draft <file>]` (REQ-polaris-generation-033, 034, 036).
@@ -111,7 +121,7 @@ export interface SubjectPlan<R extends object, G> {
 /** `screenCensus` (`census.ts`), `structureRecord` (`derive.ts`), `readerAdvice` (`reader-advice.ts`), `reviewReach` (`review-reach.ts`) and `inventoryCoverageAdvice` (`inventory-coverage.ts`) and `questionKindAdvice` (`question-kinds.ts`) are on `check`'s report only: advice to the author, never written
  * to the check record and never a finding. */
 /** The record part is the record written: the full record, or its bounded form (version 2.10), whose report adds `findingsLeftOut`. */
-export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly readerAdvice?: ReaderAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice };
+export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly readerAdvice?: ReaderAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly topUnitAdvice?: TopUnitAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
 export type SubjectResult<R extends object> = Outcome<SubjectReport<R>, CheckRefusal>;
 
 const DRAFT_PLAN: SubjectPlan<CheckRecord, null> = {
@@ -211,6 +221,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   } catch {
     parseFault = `the ${noun} is not one bounded UTF-8 JSON document`;
   }
+  // The document as submitted, every member of it, for the identity screen below (syzygy-3efd.95).
+  const submitted = doc;
   // A v14 draft's figure plan is read by check alone (version 2.33): its findings come last, below, and every other reader is handed the
   // draft without it. The frozen bytes keep it.
   const planned = plan.command === 'check' && parseFault === null && plansFigures(doc) ? doc : undefined;
@@ -218,8 +230,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // A v16 draft's walks (version 2.40) are read by their own findings alone; every other reader is handed the draft without them.
   // A v17 draft's view levels (version 2.50) likewise.
   const walked = doc;
-  // A v18 draft's code excerpts' highlights and notes (version 2.54) likewise.
-  doc = withoutCodeMarks(withoutLevels(withoutWalks(doc)));
+  // A v18 draft's code excerpts' highlights and notes (version 2.54) likewise, and a v19 draft's hero regions (version 2.59).
+  doc = withoutHeroRegions(withoutCodeMarks(withoutLevels(withoutWalks(doc))));
 
   const gate = plan.gate(run, parseFault === null ? doc : undefined);
   if (!gate.ok) return refuse(gate.stage, gate.reason);
@@ -258,6 +270,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // record (`manifestFacts`), never in an inventory check record, and derived whether or not the draft parses.
   let screenCensus: ScreenCensusReport | undefined, structureRecord: StructureRecord | undefined, derivedRecord: string | undefined;
   let manifestFacts: ManifestFacts | undefined, importFacts: ImportFacts | undefined, treeFacts: TreeFacts | undefined;
+  // The declared test names (version 2.84), read as the render reads them, for the salience ranking check advises from.
+  let testNames: TestNames | undefined;
   let listedEntries: Awaited<ReturnType<typeof reader.listTree>> | undefined;
   if (plan.command === 'check') {
     // `capturedAt` is the instant this check listed the tree: taken once the listing returns, or once it is refused.
@@ -278,6 +292,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       derivedRecord = encodeDerivedRecord(source(), { why: `the pinned tree could not be listed (${cause.reason})` });
       manifestFacts = manifestFactsUnknown(cause.reason);
       importFacts = importFactsUnknown(cause.reason);
+      testNames = testNamesUnknown(cause.reason);
     }
     listedEntries = entries;
     if (entries !== undefined) {
@@ -293,6 +308,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
         entries, screen, consented: checked.contentClasses, manifestFacts,
         read: async (filePath) => (await importReader.readBlobs([filePath]))[0]!,
       });
+      // The test names (version 2.84, syzygy-5dhm.78): each candidate test file through a fourth reader on the same clone whose object
+      // bound is 1 MiB, one call per file, as the render derives its own; they feed the salience ranking of the top-unit advice alone.
+      const testReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+      testNames = await deriveTestNames({ entries, screen, consented: checked.contentClasses, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });
     }
   }
   if (credential.required && !credential.passed) {
@@ -377,6 +396,17 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...levelFindings(walked, findings, checkBaseMaps(treeFacts, manifestFacts)));
   // Version 2.54: after every finding version 2.53 reports, a v18 draft's code excerpts' highlight and note findings, which read no blob.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...codeMarkFindings(walked, findings));
+  // Version 2.59: after every other finding but 2.57's identity screening, which stays last, a v19 draft's hero region findings, which read
+  // no blob.
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...heroRegionFindings(walked));
+  // Version 2.64: after every finding version 2.59 reports but 2.57's identity screening, which stays last, a v20 draft's figure-matrix
+  // findings, where its lists are schema-clean.
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
+  // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
+  // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
+  // passes check and never renders.
+  const identities = parseFault === null ? withheldIdentityFindings(submitted, admitOf(screen)) : { findings: [], values: new Map<string, WithheldReason>() };
+  for (const finding of identities.findings) findings.push(finding);
 
   const frozen = path.join(frozenDir, `rev-${revision}.json`), checkFile = path.join(checksDir, `rev-${revision}.json`);
   // A derived record already in place for this revision (planted, or left by a crash) is never overwritten or adopted: refused here,
@@ -390,6 +420,11 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   } catch (cause) {
     return refuse('freeze', `the ${noun} could not be frozen as ${path.relative(run, frozen)} (${errno(cause)})`);
   }
+  // Every finding's detail screened as it is reported and recorded (syzygy-3efd.93): a detail a secret detector matches, or a word of which
+  // names a secret path, is withheld, whatever builder made it and whatever draft value it names. The finding keeps its kind and location.
+  // One element at a time: a spread of every finding into one call is bounded by the stack (AGENTS.md), and a draft may draw many.
+  const screenedFindings = screenFindingDetails(findings, admitOf(screen), (word) => screen.screenPath(word) === 'denied-path');
+  for (let k = 0; k < screenedFindings.length; k++) findings[k] = screenedFindings[k]!;
   const outcome = findings.length === 0 ? 'passed' : 'findings';
   const record = plan.record({
     runId,
@@ -432,10 +467,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     // A relationship two views share is advised once, at its one path.
     : { ...expandedReaderAdvice, advisories: [...new Map(expandedReaderAdvice.advisories.map((advisory) => ({ ...advisory, at: viewed.move(advisory.at) }))
       .map((advisory) => [JSON.stringify(advisory), advisory] as const)).values()] };
-  const stored = {
+  const stored = withoutWithheldIdentities({
     ...record, ...(fit === undefined ? {} : { figureFit: fit }), ...(ledger === undefined ? {} : { readingLedger: ledger }),
     ...(importFacts === undefined ? {} : { importFacts }), ...(manifestFacts === undefined ? {} : { manifestFacts }),
-  };
+  }, identities.values);
   // Version 2.10 (syzygy-3efd.73 (a)): every check record written lies within the read bound. The record is measured as a reader measures
   // it before it is written; past any bound, its bounded form is written in its place, with one repair finding, and the full findings go
   // to the report alone. A record within the bound is written exactly as before.
@@ -485,6 +520,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // The kinds of newcomer question no block answers per major unit (syzygy-5dhm.135), from the draft's own declarations and the units of
   // the tree this check listed.
   const kinds = plan.command === 'check' && parseFault === null ? questionKindAdvice(doc, treeFacts, secretPathOf(screen)) : undefined;
+  // The top units no reading content cites (version 2.84, syzygy-5dhm.78), ranked by rule `salience-rank` from the facts this check
+  // derived: the tree's units, its import facts and its test names.
+  const topUnits = plan.command === 'check' && parseFault === null ? topUnitAdvice(figureDoc, checkSalience(treeFacts, importFacts, testNames)) : undefined;
   const sourceExample = full && plan.command === 'check' && shapeValid && isRecord(doc)
     ? sourceExampleAdvice(doc) : undefined;
   // Version 2.33: a v14 draft with no schema finding has figure advice; a failure to compute it leaves the member out, never fails check.
@@ -503,23 +541,31 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
         deniesBelow: screen.deniesBelow });
     } catch { walks = undefined; }
   }
-  return { ok: true, report: {
+  // Version 2.58: a v16 to v18 draft with no schema finding has walk coverage, its base views counted against the maps this check derived;
+  // a failure to compute it leaves the member out, never fails check.
+  let coverageOfWalks: WalkCoverage | undefined;
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) {
+    try { coverageOfWalks = computeWalkCoverage(walked, findings, checkBaseMaps(treeFacts, manifestFacts)); } catch { coverageOfWalks = undefined; }
+  }
+  return { ok: true, report: withoutWithheldIdentities({
     command: plan.command, run, checkFile, ...written, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
     ...(structureRecord === undefined ? {} : { structureRecord }),
     ...(advice === undefined ? {} : { readerAdvice: advice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),
     ...(visibility === null ? {} : { reviewVisibility: visibility }),
     ...(coverage === undefined ? {} : { inventoryCoverageAdvice: coverage }),
     ...(kinds === undefined ? {} : { questionKindAdvice: kinds }),
+    ...(topUnits === undefined ? {} : { topUnitAdvice: topUnits }),
     ...(sourceExample === undefined ? {} : { sourceExampleAdvice: sourceExample }),
     ...(figures === undefined ? {} : { figureAdvice: figures }),
     ...(walks === undefined ? {} : { walkAdvice: walks }),
-  } };
+    ...(coverageOfWalks === undefined ? {} : { walkCoverage: coverageOfWalks }),
+  }, identities.values) };
 }
 
 /** The existing shape check has established the eligible lists before we look for a selection. */
 function sourceExampleAdvice(doc: Readonly<Record<string, unknown>>): SourceExampleAdvice | undefined {
   const version = doc['schemaVersion'];
-  if (version !== 'polaris-dossier-local-draft-v13' && version !== 'polaris-dossier-local-draft-v14' && version !== 'polaris-dossier-local-draft-v15' && version !== 'polaris-dossier-local-draft-v16' && version !== 'polaris-dossier-local-draft-v17' && version !== 'polaris-dossier-local-draft-v18') return;
+  if (version !== 'polaris-dossier-local-draft-v13' && version !== 'polaris-dossier-local-draft-v14' && version !== 'polaris-dossier-local-draft-v15' && version !== 'polaris-dossier-local-draft-v16' && version !== 'polaris-dossier-local-draft-v17' && version !== 'polaris-dossier-local-draft-v18' && version !== 'polaris-dossier-local-draft-v19') return;
   const isCode = (item: unknown): boolean => isRecord(item) && item['kind'] === 'code';
   const selectsCode = (part: unknown): boolean => isRecord(part) && list(part['paragraphs']).some(item =>
     isCode(item) || (isRecord(item) && item['kind'] === 'details' && list(item['elements']).some(isCode)));
@@ -613,4 +659,18 @@ function readSubject(file: string, noun: string): Uint8Array | string {
     if (cause instanceof BoundedJsonError && cause.code === 'byte-limit') return `${file} is larger than the ${DRAFT_MAX_BYTES}-byte ${noun} bound`;
     return `the ${noun} ${file} cannot be read (${errno(cause)})`;
   }
+}
+
+/** The salience ranking from what a check derives itself (version 2.84): every unit fact Observed at this check, which listed the tree. */
+export function checkSalience(treeFacts: Pick<TreeFacts, 'facts' | 'unitsNotListed'> | undefined,
+  importFacts: Pick<Extract<SalienceImports, { state: 'derived' }>, 'state' | 'facts' | 'scanned'> | { readonly state: 'unknown' } | undefined,
+  testNames: TestNames | undefined): Salience {
+  if (treeFacts === undefined || testNames === undefined) return salienceUnknown('the pinned tree could not be listed at this check');
+  return deriveSalience({
+    structure: { state: 'derived', unitsNotListed: treeFacts.unitsNotListed,
+      facts: treeFacts.facts.flatMap((fact) => (fact.fact === 'top-level-unit' ? [{ fact: fact.fact, path: fact.path, count: fact.files, epistemic: 'observed' as const }] : [])) },
+    imports: importFacts === undefined || importFacts.state !== 'derived' ? { state: 'unknown' }
+      : { state: 'derived', facts: importFacts.facts, scanned: importFacts.scanned, sha256: importFactsDigest(importFacts) },
+    testNames,
+  });
 }

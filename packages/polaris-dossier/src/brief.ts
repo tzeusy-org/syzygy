@@ -41,7 +41,13 @@ import { issuedBriefStatement } from './launch-statements.js';
  * step guard compares at every later step (R-POLARIS-DOSSIER-S3-GATES-2 finding 6), and the reader standards' version and digest. It lies within the agent sessions' write reach, so read back it is
  * Inferred. */
 
-/** v26 (REQ-polaris-generation-034 version 2.54, syzygy-3efd.33): brief v25 with draft schema v18 and the one excerpt paragraph
+/** v29 (REQ-polaris-generation-034 version 2.65, syzygy-3efd.51): brief v28 with draft schema v21 and the one reading-depth paragraph
+ * (`DEPTH_PARAGRAPH`) immediately after the HTML figure kinds paragraph, and this line changed.
+ * v28 (REQ-polaris-generation-034 version 2.64, syzygy-3efd.62): brief v27 with draft schema v20 and the one HTML figure kinds paragraph
+ * (`HTML_FIGURE_KINDS_PARAGRAPH`) immediately after the regions paragraph, and this line changed.
+ * v27 (REQ-polaris-generation-034 version 2.59, syzygy-3efd.61): brief v26 with draft schema v19 and the one regions paragraph
+ * (`REGIONS_PARAGRAPH`) immediately after the excerpt paragraph, and this line changed.
+ * v26 (REQ-polaris-generation-034 version 2.54, syzygy-3efd.33): brief v25 with draft schema v18 and the one excerpt paragraph
  * (`EXCERPT_PARAGRAPH`) immediately after the level paragraph, and this line changed.
  * v25 (REQ-polaris-generation-034 version 2.50, syzygy-3efd.39): brief v24 with draft schema v17 and the one level paragraph
  * (`LEVEL_PARAGRAPH`) immediately after the walk paragraph, and this line changed.
@@ -64,7 +70,7 @@ import { issuedBriefStatement } from './launch-statements.js';
  * (`SUBSECTIONS_PARAGRAPH`) immediately after the figure-kinds paragraph, and this line changed. v13 (the index-and-task-routes change): brief v12 with the task-routes section (`TASK_ROUTES_RULE`) added after the Poles and this line
  * changed, and nothing else. v12 (REQ-polaris-generation-034 version 2.5): brief v11 with draft schema v7 and the one figure-kinds paragraph
  * (`FIGURE_KINDS_PARAGRAPH`) immediately after the thesis-basis paragraph. v11 (version 2.4) added schema v6 and `THESIS_BASIS_PARAGRAPH`. */
-export const BRIEF_VERSION = 'polaris-dossier-brief-v26';
+export const BRIEF_VERSION = 'polaris-dossier-brief-v29';
 const HERO_PARAGRAPH = 'Name the dossier\'s hero in `hero`: `{"figure": "<diagram id>"}` for one diagram whose `home` is `{"kind": "overview"}` and whose `kind` is `flow`, `lifecycle`, `state-machine`, `boundary`, `dependency` or `placement`, showing the project\'s main parts and what surrounds them. Syzygy draws it first on the overview, after the introduction and any open questions. Where no such figure would be true, write `{"omitted": <block>}` instead, one inferred or unknown block saying why; the overview shows that reason where the figure would stand. A draft that does neither is refused.';
 
 /** The containment paragraph brief v17 places immediately after the hero paragraph (REQ-polaris-generation-034 version 2.23). Brief v17
@@ -87,6 +93,13 @@ export const WALK_PARAGRAPH = 'Where a section or deep dive explains a graph fig
 
 /** The paragraph brief v25 adds immediately after the walk paragraph, in the requirement's words (version 2.50). */
 export const LEVEL_PARAGRAPH = 'A graph or containment `view` may say which level it shows and what it is about: a `level`, `context`, `container` or `component`, with a `scope`, the id of one element. A context view is about a `system` and shows it with the people and other systems around it (types system, external and person); a container view is about a `system` and shows its parts (directory, package, service, job and store), with the systems, people and externals they deal with; a component view is about one of those parts and shows the modules inside it, with parts, people and externals but no system. Every part a container view shows, and every module a component view shows, has the view\'s scope among its parents. Every other figure that draws a container view\'s system, or a component view\'s part, as a box then links that box, and its list item, to the first such view, so a reader can zoom in; a context view is never the view a box zooms to. Show a container or component view\'s scope only as the outer box of a containment or with `contains` arrows to what it holds, or leave it out. A scope is an element of the model, never a base element, so a context view over a base map also selects the system it is about.';
+
+/** The paragraph brief v29 adds immediately after the HTML figure kinds paragraph, in the requirement's words (version 2.65). */
+export const DEPTH_PARAGRAPH = 'A reader can read each page for 30 seconds, for 5 minutes or for everything. At 30 seconds they read the introduction, each section\'s heading and first paragraph, and each subsection\'s heading and answer; at 5 minutes, also each section\'s other paragraphs and its figures; and everything adds each subsection\'s paragraphs. A paragraph, table or figure that holds anything Unknown shows at 30 seconds wherever it stands, and so does anything Syzygy withholds or finds unsupported. Only Unknowns move, so state a limit on a section\'s point in its first paragraph or in the answer itself. Make each section\'s first paragraph state its point, and make each answer stand on its own. Following a link shows everything.';
+/** The paragraph brief v28 adds immediately after the regions paragraph, in the requirement's words (version 2.64). */
+export const HTML_FIGURE_KINDS_PARAGRAPH = 'A diagram\'s `kind` may also be `record`, `stack`, `timeline` or `matrix`. Syzygy renders these as page text, not as a drawing, so they reflow on a narrow screen. Each takes its own members in place of `nodes` and `edges`, and each of its elements has `id`, `label`, `epistemic` and `citations` as a node has. Use a `record` for the layout of one record, message, header or row: 1 to 32 `fields`, first to last, with any size or offset in the field\'s label. Use a `stack` for layers that each rest on or serve the one below: 2 to 12 `layers`, top first. Use a `timeline` for events in the order they happen: 2 to 30 `events`, first to last, each also with `when`, such as `2024-03` or `v2.0`, which is part of the event\'s claim, so its citations must support it as they support its label. Use a `matrix` to compare two to five things on one to twenty criteria: the things in `columns`, left to right, and the criteria in `rows`, top to bottom, each row with `cells`, one for each column in column order, each a claim with its own citations. The order of every list is a claim its elements\' citations must support. None of these kinds can be the hero or a walk\'s figure.';
+/** The paragraph brief v27 adds immediately after the excerpt paragraph, in the requirement's words (version 2.59). */
+export const REGIONS_PARAGRAPH = 'Where your Poles explain the parts the hero draws, add `regions` to the figure form of `hero`: `[{"element": <the id of a node the hero draws>, "pole": <the label of the Pole whose pages explain that part, written exactly as that Pole\'s label>}, ...]`, 1 to 50 regions, one to a node. The overview then links that node\'s box in the hero, and its entry in the figure\'s list, to the Pole\'s page, and marks the box with the Pole\'s name and colour. A region states nothing itself: leave out a node no Pole explains.';
 
 /** The paragraph brief v26 adds immediately after the level paragraph, in the requirement's words (version 2.54). */
 export const EXCERPT_PARAGRAPH = 'Where a section or deep dive explains how a mechanism works, show the code that does the work in a code excerpt beside the paragraph that explains it: a `code` element whose `citation` names the 1 to 60 lines, which Syzygy reads and numbers itself. To point the reader at the lines that matter, give it `highlights`, 1 to 12 `{"startLine", "endLine"}` ranges inside the cited lines, in the file\'s own line numbers, in order and not overlapping. To tie a line to the paragraph that explains it, give it `notes`, 1 to 12 `{"line", "block"}` in order of `line`, one note to a line, each naming a cited paragraph of the same section or deep dive, never a block inside an element; Syzygy marks the line and links the paragraph. An excerpt carries no words of yours: say what the lines do in the paragraphs.';
@@ -247,6 +260,12 @@ export function renderBrief(input: BriefInput): string {
     LEVEL_PARAGRAPH,
     '',
     EXCERPT_PARAGRAPH,
+    '',
+    REGIONS_PARAGRAPH,
+    '',
+    HTML_FIGURE_KINDS_PARAGRAPH,
+    '',
+    DEPTH_PARAGRAPH,
     '',
     '## Poles',
     '',

@@ -36,6 +36,8 @@ export interface BrowserPage {
   /** Dispatches a real key press (down + up) through the browser's input pipeline. */
   press(key: KeyName, modifiers?: { readonly shift?: boolean }): Promise<void>;
   mouseMove(x: number, y: number): Promise<void>;
+  /** Emulates a CSS media type, `print` or `screen`, for the page's style rules; an empty string restores the page's own. */
+  emulateMedia(media: '' | 'print' | 'screen'): Promise<void>;
   axTree(): Promise<readonly AxNode[]>;
   /** The browser-computed accessible name of each element of the array
    * `expression` evaluates to, in order (PWB-REQ-016 distinct names). The
@@ -215,6 +217,10 @@ class CdpPage implements BrowserPage {
 
   async mouseMove(x: number, y: number): Promise<void> {
     await this.connection.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, this.sessionId);
+  }
+
+  async emulateMedia(media: '' | 'print' | 'screen'): Promise<void> {
+    await this.connection.send('Emulation.setEmulatedMedia', { media }, this.sessionId);
   }
 
   async axTree(): Promise<readonly AxNode[]> {

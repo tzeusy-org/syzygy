@@ -19,6 +19,8 @@ import type { ImportFacts } from './import-facts.js';
 import type { ManifestFacts } from './manifest-facts.js';
 import type { InventoryCoverageAdvice, InventoryOfRecordReader } from './inventory-coverage.js';
 import type { QuestionKindAdvice } from './question-kinds.js';
+import type { TopUnitAdvice } from './top-unit-coverage.js';
+import type { WalkCoverage } from './walk-coverage.js';
 import type { FigureAdvice } from './figure-plan.js';
 
 /** The check's record formats, finding and result types, and the small shared readers; split out of `check.ts` unchanged. */
@@ -47,7 +49,7 @@ export type CheckFindingKind =
   | 'thesis-basis'
   | 'hero'
   // Version 2.5 (schema v7): members that do not fit a diagram's kind, and a participant or lane nothing names.
-  | 'figure-kind' | 'figure-unused'
+  | 'figure-kind' | 'figure-unused' | 'figure-matrix'
   // A v11 containment (REQ-polaris-generation-034 version 2.23).
   | 'containment-depth' | 'containment-size' | 'containment-flat'
   // Version 2.24's system model (v12).
@@ -260,11 +262,16 @@ export interface CheckReportMembers {
   /** The kinds of newcomer question no declared block answers per major unit (`question-kinds.ts`, syzygy-5dhm.135, version 2.32); on
    * the report, never the record, and never a finding. */
   readonly questionKindAdvice?: QuestionKindAdvice;
+  /** The top units no reading content cites (`top-unit-coverage.ts`, version 2.84): advice, never in the check record. */
+  readonly topUnitAdvice?: TopUnitAdvice;
   /** The advice for a supported draft with an available structure and no selected code example. */
   readonly sourceExampleAdvice?: SourceExampleAdvice;
   /** A v14 draft's figure advice (`figure-plan.ts`, version 2.33): on the report alone, never a record, and never a finding; absent for any
    * other draft, for a v14 draft with a schema finding, and where computing it failed. */
   readonly figureAdvice?: FigureAdvice;
+  /** A v16 to v18 draft's walk coverage (`walk-coverage.ts`, version 2.58): on the report alone, never a record, and never a finding;
+   * absent for any other draft, for such a draft with a schema finding, and where computing it failed. */
+  readonly walkCoverage?: WalkCoverage;
 }
 
 /** `file` is null where the run file could not be written, `inRun` then the count this check computed for it. */
