@@ -1,0 +1,529 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.34",
+  "date": "2026-11-29",
+  "ranAt": "cb81de1f8b826b5246c6aeaa2060b5b3e188843e",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts": "6cec9166d8d31ec933e334dc38bac80f0d4955204a6af4dc03b0048be4c07482",
+    "apps/three-surface-poc/src/polaris-generation/dossier-render-provider-golden.test.ts": "ed4578ea5b1c804a7bf4e4b1700eb30e009fcc3b280312bd1c248739fded4104",
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts": "8752506feb21b791a3abb8b21dba61a8222071f9e36bd76a155dc31a1bebdeec",
+    "apps/three-surface-poc/src/polaris-generation/dossier-walk.test.ts": "17dd01446b914d0414753c94223ea5e1ac4e583fb6053774eee5e9acf6681884",
+    "apps/three-surface-poc/src/polaris-generation/dossier-walk.ts": "e3914cdd6e6f574a632f1358fae3cb7b16e2c318dd7b04f0b511f3b05a1b5c61",
+    "apps/three-surface-poc/src/polaris-generation/walk.browser.test.ts": "ec00eee5610fc3d0acf47458d69a3250de53fa7e98121d3475bd711a39351f51",
+    "packages/polaris-dossier/src/check.ts": "5196be3a0f1aecbc512ad2a6869b93be8ae801b801ae872ac1f1957d144f120f",
+    "packages/polaris-dossier/src/walk-coverage.test.ts": "9f1aeb57ddd378d8b25294e6448eae381ab49815b65affd9c18084c843cc7b54",
+    "packages/polaris-dossier/src/walk-coverage.ts": "74605a7aec9d7141748996f61969a43de080e58f92bff2b1cb9accbcc59412c0",
+    "packages/polaris-dossier/src/walk.test.ts": "6f3261392bf084851db3624c50a999ca8f089ab81fb6c90b4ece7dc1cecaf766"
+  },
+  "command": "SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run packages/polaris-dossier/src/walk-coverage.test.ts packages/polaris-dossier/src/walk.test.ts apps/three-surface-poc/src/polaris-generation/dossier-walk.test.ts apps/three-surface-poc/src/polaris-generation/walk.browser.test.ts apps/three-surface-poc/src/polaris-generation/dossier-render-provider-golden.test.ts --reporter=json",
+  "round": 2,
+  "method": "round 2 runs after two tests were added for round 1 survivors (site-held-edge-boxed, chk-findings-unpassed); each mutant replaces old with new exactly once in file, runs the five test files (the browser tier among them) and restores the file; killed means the run exited non-zero",
+  "notes": {
+    "chk-failure-propagates": "not argued equivalent: walk coverage is pure over the parsed draft and the base maps, and no fixture was found that makes it throw, so the catch is unexercised; it guards a failure the requirement says never fails check"
+  },
+  "mutants": [
+    {
+      "id": "cov-form-ignored",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": "!hasWalkForm(doc['schemaVersion']) || ",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Check reports walk coverage on its report alone (version 2.58): steps over the elements the figure may name, and no record carries it",
+          "message": "AssertionError: expected true to be false // Object.is equality"
+        },
+        {
+          "test": "carries no member for a draft with a schema finding or of a schema before v16, and an empty one for a draft with no walk",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to be undefined"
+        }
+      ]
+    },
+    {
+      "id": "cov-schema-finding-ignored",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": " || findings.some((finding) => finding.kind === 'schema')",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries no member for a draft with a schema finding or of a schema before v16, and an empty one for a draft with no walk",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to be undefined"
+        }
+      ]
+    },
+    {
+      "id": "cov-walk-finding-ignored",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": "    if (findings.some((finding) => under(finding.at, at))) continue;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Check reports walk coverage on its report alone (version 2.58): steps over the elements the figure may name, and no record carries it",
+          "message": "AssertionError: expected { figures: [ { …(4) } ] } to deeply equal { figures: [] }"
+        },
+        {
+          "test": "reads no walk with a finding at or below its path, and a walk whose figure is missing or of no graph kind",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to deeply equal { figures: [ { …(4) } ] }"
+        }
+      ]
+    },
+    {
+      "id": "cov-under-bare-prefix",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": "at === walkAt || at.startsWith(`${walkAt}.`)",
+      "new": "at.startsWith(walkAt) || at.startsWith(`${walkAt}.`)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads no walk with a finding at or below its path, and a walk whose figure is missing or of no graph kind",
+          "message": "AssertionError: expected [ { at: '$.deepDives[0].walk', …(3) } ] to have a length of 2 but got 1"
+        }
+      ]
+    },
+    {
+      "id": "cov-under-dot-dropped",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": " || at.startsWith(`${walkAt}.`)",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Check reports walk coverage on its report alone (version 2.58): steps over the elements the figure may name, and no record carries it",
+          "message": "AssertionError: expected { figures: [ { …(4) } ] } to deeply equal { figures: [] }"
+        },
+        {
+          "test": "reads no walk with a finding at or below its path, and a walk whose figure is missing or of no graph kind",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to deeply equal { figures: [ { …(4) } ] }"
+        }
+      ]
+    },
+    {
+      "id": "cov-graph-kind-ignored",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": " || !GRAPH_KINDS.has(diagram['kind'])",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads no walk with a finding at or below its path, and a walk whose figure is missing or of no graph kind",
+          "message": "AssertionError: expected { figures: [ { …(4) } ] } to deeply equal { figures: [] }"
+        }
+      ],
+      "equivalent": "a walk whose figure is not of a graph kind always carries a walk finding at its figure (REQ-034 2.40), so check skips it first; called directly, the unit test covers it only through the missing-figure branch, recorded here if it survives"
+    },
+    {
+      "id": "cov-steps-off-by-one",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": "steps: read.steps.length,",
+      "new": "steps: read.steps.length + 1,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Check reports walk coverage on its report alone (version 2.58): steps over the elements the figure may name, and no record carries it",
+          "message": "AssertionError: expected { figures: [ { …(4) } ] } to deeply equal { figures: [ { …(4) } ] }"
+        },
+        {
+          "test": "Check reports the share of each figure its walk reaches, the sections' walk first",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to deeply equal { figures: [ { …(4) }, { …(4) } ] }"
+        },
+        {
+          "test": "counts a view's elements of the model it selects, and adds the base elements it shows where its map is established",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to deeply equal { figures: [ { …(4) }, { …(4) } ] }"
+        },
+        {
+          "test": "reads no walk with a finding at or below its path, and a walk whose figure is missing or of no graph kind",
+          "message": "AssertionError: expected { figures: [ { …(4) } ] } to deeply equal { figures: [ { …(4) } ] }"
+        }
+      ]
+    },
+    {
+      "id": "cov-base-not-added",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": "drawn + shownOf(base, map).length",
+      "new": "drawn",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts a view's elements of the model it selects, and adds the base elements it shows where its map is established",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to deeply equal { figures: [ { …(4) }, { …(4) } ] }"
+        }
+      ]
+    },
+    {
+      "id": "cov-base-all-elements",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": "shownOf(base, map).length",
+      "new": "map.elements.length",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts a view's elements of the model it selects, and adds the base elements it shows where its map is established",
+          "message": "AssertionError: expected { at: '$.sections[1].walk', …(3) } to deeply equal { at: '$.sections[1].walk', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "cov-unknown-as-zero",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": "map === undefined ? null :",
+      "new": "map === undefined ? 0 :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts a view's elements of the model it selects, and adds the base elements it shows where its map is established",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to deeply equal { figures: [ { …(4) }, { …(4) } ] }"
+        }
+      ]
+    },
+    {
+      "id": "cov-unknown-as-drawn",
+      "file": "packages/polaris-dossier/src/walk-coverage.ts",
+      "old": "map === undefined ? null :",
+      "new": "map === undefined ? drawn :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts a view's elements of the model it selects, and adds the base elements it shows where its map is established",
+          "message": "AssertionError: expected { figures: [ { …(4) }, { …(4) } ] } to deeply equal { figures: [ { …(4) }, { …(4) } ] }"
+        }
+      ]
+    },
+    {
+      "id": "chk-member-dropped",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "    ...(coverageOfWalks === undefined ? {} : { walkCoverage: coverageOfWalks }),\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Check reports walk coverage on its report alone (version 2.58): steps over the elements the figure may name, and no record carries it",
+          "message": "AssertionError: expected undefined to deeply equal { figures: [ { …(4) } ] }"
+        }
+      ]
+    },
+    {
+      "id": "chk-failure-propagates",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "} catch { coverageOfWalks = undefined; }",
+      "new": "} catch (error) { throw error; }",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "chk-findings-unpassed",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "computeWalkCoverage(walked, findings,",
+      "new": "computeWalkCoverage(walked, [],",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Check reports walk coverage on its report alone (version 2.58): steps over the elements the figure may name, and no record carries it",
+          "message": "AssertionError: expected { figures: [ { …(4) } ] } to deeply equal { figures: [] }"
+        }
+      ]
+    },
+    {
+      "id": "css-forward-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-walk.ts",
+      "old": "{outline:${tokens.line.emphasis} dashed var(--ink);outline-offset:${tokens.line.focus}}`\n  + 'figure:has(.walk-node",
+      "new": "{outline:none}`\n  + 'figure:has(.walk-node",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ [ 'none', 'none' ], …(2) ] to deeply equal [ [ 'dashed', 'none' ], …(2) ]"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "carries the walk style rules on the page holding a walk and on no other page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.walk-figure{position:relative;width:…'"
+        }
+      ]
+    },
+    {
+      "id": "css-reverse-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-walk.ts",
+      "old": "{outline:${tokens.line.emphasis} dashed var(--ink);outline-offset:${tokens.line.focus}}`;",
+      "new": "{outline:none}`;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "A walk moves only its figure's page: no paragraph, drawing, machine form, check record or advice moves",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ [ 'none', 'none' ], …(2) ] to deeply equal [ [ 'none', 'dashed' ], …(2) ]"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "carries the walk style rules on the page holding a walk and on no other page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.walk-figure{position:relative;width:…'"
+        }
+      ]
+    },
+    {
+      "id": "css-focus-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-walk.ts",
+      "old": "figure:has(.figure-walk>li:nth-child(1):is(:hover,:focus-within))",
+      "new": "figure:has(.figure-walk>li:nth-child(1):is(:hover))",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ [ 'none', 'none' ], …(2) ] to deeply equal [ [ 'dashed', 'none' ], …(2) ]"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "carries the walk style rules on the page holding a walk and on no other page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.walk-figure{position:relative;width:…'"
+        }
+      ]
+    },
+    {
+      "id": "css-pairing-shifted",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-walk.ts",
+      "old": ".walk-node[id$=\"-2\"],",
+      "new": ".walk-node[id$=\"-3\"],",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ [ 'none', 'none' ], …(2) ] to deeply equal [ [ 'none', 'none' ], …(2) ]"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "carries the walk style rules on the page holding a walk and on no other page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.walk-figure{position:relative;width:…'"
+        }
+      ]
+    },
+    {
+      "id": "css-edge-hover-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-walk.ts",
+      "old": "  + `.walk-edge:hover,.walk-edge:focus-within{outline:${tokens.line.emphasis} solid var(--accent)}`\n",
+      "new": "\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ true, 'none', …(2) ] to deeply equal [ true, 'solid', …(2) ]"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "carries the walk style rules on the page holding a walk and on no other page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.walk-figure{position:relative;width:…'"
+        }
+      ]
+    },
+    {
+      "id": "css-edge-pointer-none",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-walk.ts",
+      "old": ".walk-edge{position:absolute;box-sizing:border-box;pointer-events:auto;",
+      "new": ".walk-edge{position:absolute;box-sizing:border-box;pointer-events:none;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ false, 'none', …(2) ] to deeply equal [ true, 'solid', …(2) ]"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "carries the walk style rules on the page holding a walk and on no other page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.walk-figure{position:relative;width:…'"
+        }
+      ]
+    },
+    {
+      "id": "site-edges-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<div class=\"walk-layer\">${boxes}${edgeBoxes}</div>",
+      "new": "<div class=\"walk-layer\">${boxes}</div>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Each box links to the lines its first citation cites; a withheld node's box holds no link",
+          "message": "AssertionError: expected [] to deeply equal [ …(3) ]"
+        },
+        {
+          "test": "highlights a step's box by :target with no script, and the next Tab reaches its source link",
+          "message": "AssertionError: expected [ …(10) ] to deeply equal [ …(14) ]"
+        },
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "Error: page script failed: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')"
+        },
+        {
+          "test": "wraps the drawing, byte for byte, with a layer of one box per node in node order, and lists the steps after it",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<div class=\"diagram-scroll\"><div clas…'"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "gives a withheld edge no edge box, and keeps the others in edge order (version 2.58)",
+          "message": "AssertionError: expected [] to have a length of 4 but got +0"
+        }
+      ]
+    },
+    {
+      "id": "site-edges-first",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<div class=\"walk-layer\">${boxes}${edgeBoxes}</div>",
+      "new": "<div class=\"walk-layer\">${edgeBoxes}${boxes}</div>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "highlights a step's box by :target with no script, and the next Tab reaches its source link",
+          "message": "AssertionError: expected [ …(14) ] to deeply equal [ …(14) ]"
+        },
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ 'edge:', 'edge:', 'edge:', …(11) ] to deeply equal [ 'node:', 'walk-flow-1:item1', …(12) ]"
+        },
+        {
+          "test": "wraps the drawing, byte for byte, with a layer of one box per node in node order, and lists the steps after it",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<div class=\"diagram-scroll\"><div clas…'"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-held-edge-boxed",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": " || held(e.id) !== undefined || first === undefined",
+      "new": " || first === undefined",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "gives a withheld edge no edge box, and keeps the others in edge order (version 2.58)",
+          "message": "AssertionError: expected [ …(4) ] to have a length of 3 but got 4"
+        }
+      ]
+    },
+    {
+      "id": "site-base-edge-boxed",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "if (isBase(e.id) || held(e.id)",
+      "new": "if (held(e.id)",
+      "killed": false,
+      "failedTests": [],
+      "equivalent": "a base edge is a `contains` fact's edge, which the view expansion builds with `citations: []` (system-model.ts, BASE_BASIS), so its first citation is undefined and the next guard gives it no box; a base element is no edge"
+    },
+    {
+      "id": "site-edge-line-fragment-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "href(from, target, lineFragment(first, local?.citationLines?.get(e.id)?.get(first)))",
+      "new": "href(from, target, lineFragment(first, undefined))",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Each box links to the lines its first citation cites; a withheld node's box holds no link",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-edge-label-ends-swapped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${nodes.get(e.from)!.label} → ${nodes.get(e.to)!.label}",
+      "new": "${nodes.get(e.to)!.label} → ${nodes.get(e.from)!.label}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Each box links to the lines its first citation cites; a withheld node's box holds no link",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]"
+        },
+        {
+          "test": "wraps the drawing, byte for byte, with a layer of one box per node in node order, and lists the steps after it",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<div class=\"diagram-scroll\"><div clas…'"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "lay-box-centre-not-corner",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "x: num(x - width / 2), y: num(y - height / 2)",
+      "new": "x: num(x), y: num(y)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Each box links to the lines its first citation cites; a withheld node's box holds no link",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]"
+        },
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ false, false, true, true ] to deeply equal [ true, true, true, true ]"
+        },
+        {
+          "test": "wraps the drawing, byte for byte, with a layer of one box per node in node order, and lists the steps after it",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<div class=\"diagram-scroll\"><div clas…'"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "lay-box-spacing-default",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "diagramEdgeLabelBoxes(d, READABLE_SPACING, decorate)",
+      "new": "diagramEdgeLabelBoxes(d, undefined, decorate)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Each box links to the lines its first citation cites; a withheld node's box holds no link",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]"
+        },
+        {
+          "test": "ties each step and its box both ways under focus and pointer, and links edge labels, with no script",
+          "message": "AssertionError: expected [ false, false, false, false ] to deeply equal [ true, true, true, true ]"
+        },
+        {
+          "test": "wraps the drawing, byte for byte, with a layer of one box per node in node order, and lists the steps after it",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<div class=\"diagram-scroll\"><div clas…'"
+        },
+        {
+          "test": "moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    }
+  ],
+  "killed": 26,
+  "killedByAssertion": 26,
+  "total": 28,
+  "equivalent": 2,
+  "survivedNotEquivalent": [
+    "chk-failure-propagates"
+  ]
+}

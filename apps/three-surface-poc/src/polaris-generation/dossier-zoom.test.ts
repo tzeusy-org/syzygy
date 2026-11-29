@@ -84,7 +84,9 @@ describe('zoom links (version 2.50)', () => {
     // The layer's links come before the walk's list and the list of every component and relationship.
     expect(fig.indexOf(LINK)).toBeLessThan(fig.indexOf('<ol class="figure-walk"'));
     expect(fig.indexOf('<ol class="figure-walk"')).toBeLessThan(fig.indexOf(TEXT));
-    expect(page).toContain(`${WALK_STYLE}${ZOOM}${PASS}`);
+    // Version 2.58's pairing and edge-box rules (pinned in dossier-walk.test.ts) sit between the walk rules and the zoom rules.
+    expect(page).toContain(`${WALK_STYLE}.walk-edge{position:absolute;box-sizing:border-box;pointer-events:auto;border-radius:6px}.walk-edge:hover,.walk-edge:focus-within{outline:3px solid var(--accent)}figure:has(`);
+    expect(page).toContain(`.figure-walk>li:nth-child(12){outline:3px dashed var(--ink);outline-offset:2px}${ZOOM}${PASS}`);
     expect(page).not.toContain(POSITIONING);
   });
 
