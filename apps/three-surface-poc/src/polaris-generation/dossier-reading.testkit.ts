@@ -243,6 +243,24 @@ export function poleHueInput(): ReturnType<typeof readingInput> {
   } as unknown as LocalRenderInput['draft'] } };
 }
 
+/** The hero's regions (version 2.59, syzygy-3efd.61): `poleHueInput`'s overview figure as the hero, its node p a region of the Pole `Words`
+ * (index 1, its own page `poles/2.html`) and its node q a region of `Why it exists` (index 0, the why section's Pole, with no page). */
+export function heroPolesInput(): ReturnType<typeof readingInput> {
+  const { local, sources } = poleHueInput();
+  return { sources, local: { ...local, hero: { form: 'figure', diagram: 'overview-figure' },
+    heroRegions: new Map([['overview-figure-p', 1], ['overview-figure-q', 0]]) } };
+}
+
+/** A hero box with both a Pole link and a zoom link (version 2.59, review R-HEROPOLES-SPEC-1 finding 4): `heroPolesInput` with the deep
+ * dive's figure a container view of node p, so p's box also holds a zoom link, and Pole 2 renamed to a label far wider than p's box. */
+export function heroPolesZoomInput(): ReturnType<typeof readingInput> {
+  const { local, sources } = heroPolesInput();
+  const poles = local.poles!;
+  return { sources, local: { ...local,
+    poles: { ...poles, poles: poles.poles.map((pole, i) => (i === 1 ? { ...pole, label: 'Words, names and the long vocabulary of every layer' } : pole)) },
+    viewLevels: new Map([['dive-figure', { level: 'container', scope: 'overview-figure-p' }]]) } };
+}
+
 function lineCitationFixture(body: string, introduction: readonly { start: number; end: number }[], forms: readonly { start: number; end: number }[]) {
   const input = readingInput();
   const { repositoryId, revision, evaluationId } = READING_SOURCE;

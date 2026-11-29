@@ -444,6 +444,27 @@ It replaces REQ-polaris-generation-034 from version 2.61, the changelog timeline
 render reads the limits and defaults its code and configuration declare and publishes them on `reference/cliffs.html`.
 
 With the cliffs version effective, Polaris has 39 requirements and 693 scenarios.
+
+[Hero Poles amendment 2.59](openspec/changes/dossier-hero-poles) is agent-adopted in A-353.
+It replaces REQ-polaris-generation-034 from version 2.62, the cliffs (369 to 378 scenarios): draft schema v19
+lets the hero's regions name the Poles that explain them, check refuses a region naming a missing Pole, and the hero's
+boxes link to their Poles' pages with each Pole's colour and name, with no script.
+
+With the hero Poles version effective, Polaris has 39 requirements and 702 scenarios.
+
+[HTML figure kinds amendment 2.64](openspec/changes/dossier-html-figure-kinds) is agent-adopted in A-357.
+It replaces REQ-polaris-generation-034 from version 2.59, the hero Poles (378 to 386 scenarios): draft schema v20
+lets a figure be a record layout, a stack, a timeline or a comparison matrix, rendered as page text with no script,
+three ordered lists and a table with scoped header cells that reflow so no figure scrolls sideways.
+
+With the HTML figure kinds version effective, Polaris has 39 requirements and 710 scenarios.
+
+[Reading depth amendment 2.65](openspec/changes/dossier-reading-depth) is agent-adopted in A-358.
+It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (386 to 392 scenarios): draft schema
+v21 gives each block of a section a reading depth by its place, 30 seconds, 5 minutes or everything, promotes an
+Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
+
+With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

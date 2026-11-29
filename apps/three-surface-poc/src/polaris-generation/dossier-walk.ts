@@ -45,7 +45,26 @@ export const ZOOM_LINK_CSS = `.zoom-link{position:absolute;right:${tokens.length
 export const ZOOM_PASS_THROUGH_CSS = '.zoom-only .walk-layer,.zoom-only .walk-node{pointer-events:none}'
   + '.zoom-only .walk-node:hover,.zoom-only .walk-node:target{outline:none}.zoom-only .zoom-link{pointer-events:auto}';
 
-/** A page's layer rules: version 2.40's walk rules byte for byte where it holds a walk, then version 2.58's pairing and edge-box rules, else the positioning rules where it holds a zoom link;
- * then, where it holds a zoom link, the zoom and pass-through rules. */
-export const figureLayerCss = (walk: boolean, zoom: boolean): string =>
-  `${walk ? `${WALK_FIGURE_CSS}${WALK_PAIRING_CSS}` : zoom ? LAYER_POSITIONING_CSS : ''}${zoom ? `${ZOOM_LINK_CSS}${ZOOM_PASS_THROUGH_CSS}` : ''}`;
+/** The hero region rules (REQ-polaris-generation-034 version 2.59, syzygy-3efd.61): a region's Pole link fills its box, takes the pointer
+ * through the pass-through rules, and draws a 2 px border in its Pole's line colour (the neutral line colour for a Pole with no hue); the
+ * Pole's name sits at the box's top left in the figure's 13 px text on the panel colour, so it stays legible over the drawing in both
+ * schemes, on one line no wider than the box (short of the zoom link, which keeps the top right, where the box holds one), cut with an
+ * ellipsis while the link's text keeps the whole name; and the box is outlined, dashed and offset, while its link
+ * is under the pointer or holds the focus, a shape and never a colour alone. The link paints no interior, so the drawing shows through. */
+export const HERO_POLE_CSS = `.hero-pole{position:absolute;left:${tokens.length.none};top:${tokens.length.none};width:${tokens.length.full};`
+  + `height:${tokens.length.full};box-sizing:border-box;border:${tokens.line.focus} solid var(--line);border-radius:${tokens.radius.hint};`
+  + `cursor:pointer;text-decoration:none;color:var(--ink)}[data-hue]>.hero-pole{border-color:var(--accent)}.zoom-only .hero-pole{pointer-events:auto}`
+  + `.hero-pole:hover,.hero-pole:focus-visible{outline:${tokens.line.emphasis} dashed var(--ink);outline-offset:${tokens.line.focus}}`
+  + `.hero-pole-name{position:absolute;left:${tokens.length.none};top:${tokens.length.none};max-width:${tokens.length.full};box-sizing:border-box;`
+  + `white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:${tokens.type.walkBadge};`
+  + `font-weight:${tokens.type.strongWeight};line-height:${tokens.type.compactLeading};padding:${tokens.spacing.none} ${tokens.spacing.labelInset};`
+  + `background:var(--panel);color:var(--ink);border:${tokens.line.hairline} solid var(--line)}`
+  + `.hero-pole:has(~.zoom-link) .hero-pole-name{max-width:${tokens.length.heroPoleNameBesideZoom}}`;
+
+/** A page's layer rules: version 2.40's walk rules byte for byte where it holds a walk, then version 2.58's pairing and edge-box rules, else
+ * the positioning rules where it holds a zoom link or a hero Pole link; then, where it holds a zoom link, the zoom and pass-through rules,
+ * and where it holds a hero Pole link and no zoom link, the pass-through rules; then, where it holds a hero Pole link, the region rules
+ * (version 2.59). */
+export const figureLayerCss = (walk: boolean, zoom: boolean, heroPole = false): string =>
+  `${walk ? `${WALK_FIGURE_CSS}${WALK_PAIRING_CSS}` : zoom || heroPole ? LAYER_POSITIONING_CSS : ''}${zoom ? `${ZOOM_LINK_CSS}${ZOOM_PASS_THROUGH_CSS}` : heroPole ? ZOOM_PASS_THROUGH_CSS : ''}`
+  + `${heroPole ? HERO_POLE_CSS : ''}`;
