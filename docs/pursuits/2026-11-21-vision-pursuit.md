@@ -408,3 +408,54 @@ as 2.62 with row A-354, and moved when main took 2.62 for the cliffs change):
   is claim text; the lists carry their role and the table its name; `figure-matrix` stays before
   2.57's identity screening; the finding order is explicit. One more scenario detail was
   corrected while aligning the code: the members scenario now uses the rule's own words.
+
+## Delivery: syzygy-3efd.54, the running example and the analogy
+
+`[Observed]` Code on `agent/syzygy-3efd.54`, stated by REQ-polaris-generation-034 version 2.66
+(row A-359, rebuilt over salience ranking 2.80), and based on the reading-depth code of
+`agent/syzygy-3efd.51`:
+
+- Draft schema v22 and brief v30: a draft may name one running example, `example`, with a short
+  `title`, 2 to 12 `steps` (each the identity of a cited Inferred paragraph a section or a
+  subsection holds directly) and, optional, `passesBy` (1 to 20 entries naming a section whose
+  page the example does not pass through, with a reason). A section, deep dive, subsection or
+  collapsible section may hold an `analogy` element: a non-normative `likeness` and an Inferred
+  `limit` that cites where the comparison stops holding. Every v21 rule holds for v22, reading
+  depth among them.
+- Check reports `analogy` findings, then `example` findings (a step naming no step's paragraph
+  is an `unresolved-reference`; a repeated, uncited or undrawn step; steps against the pages'
+  order; a passed-by section on no page, on a stepped page or a second entry for one page; and,
+  when nothing else is wrong, each page holding a section with neither a step nor an entry),
+  after every finding of 2.80 and before 2.57's identity screening, which now screens `steps`.
+  Render re-derives both. The example title is a short label, screened as one.
+- The site draws the ribbon immediately after the reading legend on each page that draws a
+  step's paragraph or holds a passed-by section: the title, one link per step (the steps on this
+  page by weight and underline, the others relative to the page), and on a page passed by a
+  sentence saying so on the authoring session's report. No reason reaches a page or
+  `machine.json`. The ribbon renders nowhere when a step's paragraph is drawn on no page or on
+  another page, or when the draft layer is withheld; it adds no `id`, no script and no claim.
+  The analogy renders as an aside framed in Syzygy's words, its likeness a framing block and its
+  limit an Inferred claim with its source; reading depth wraps it as one block, so an Unknown
+  limit promotes it. Each page carries the ribbon and analogy rules only where it holds one.
+- The fidelity packet's support criterion for a v22 draft judges an analogy's limit with its
+  likeness, right after its table-cell sentence, and where the draft names `passesBy` says each
+  reason is the author's unverified statement. A v21 or earlier packet is unchanged.
+- Tests: an integration file through check and render with the scenarios' literal findings,
+  ribbons and the v21-equals-v22 render; a renderer-input file for the reviewed markings, the
+  withheld step, the Unknown draft layer, a step drawn off its page, the passed-by page, the
+  analogy markup, its depth and its rules; a fidelity-packet test; and a browser test at 1440 and
+  390 px with no script: no sideways scroll for page or ribbon, the step items' weight and
+  underline, `Step 3` landing on `e3` across pages, and `Step 3` on `poles/1.html#depth-1`
+  showing `e3`'s depth-3 wrapper. The provider golden is unchanged.
+- Mutation run: round 1 (record `docs/evidence/syzygy-3efd-54/running-example-mutation-r1-2026-11-29.json`), 62 of
+  74 killed; nine survivors closed by tests (analogy claims checked as blocks, the title read as a
+  short label, a step resting on sources, analogies in subsections and collapsible sections, the
+  likeness before the limit, no element as a step, the limit drawn, the ribbon wrapping at twelve
+  steps); round 2 at the merged reading-depth head (record
+  `docs/evidence/syzygy-3efd-54/running-example-mutation-r2-2026-11-29.json`), 71 of 74, the three
+  survivors argued equivalent in the record (a version guard behind a schema finding, a draft-layer
+  guard behind the narrative test, and folded blocks no step can name). The driver ran from the
+  session's scratch directory; each record stores every mutant's fragments and its commit.
+- Decided where the spec is open: the claim list names "an analogy's likeness and limit" after
+  a card's body; a passed-by sentence sits inside the ribbon's `nav`, after its list, as the
+  stated form gives it.
