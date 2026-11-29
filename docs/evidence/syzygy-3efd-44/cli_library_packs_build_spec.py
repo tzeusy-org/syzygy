@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build, over top-unit coverage 2.84 (first drafted over claim-ledger equality 2.83, rebuilt when 2.84 landed first), the MODIFIED REQ-polaris-generation-034 in which two more shape packs, for command-line
+"""Build, over state figure errata 2.68 (first drafted over claim-ledger equality 2.83, rebuilt when top-unit coverage 2.84 landed first and again when errata 2.68 landed over it), the MODIFIED REQ-polaris-generation-034 in which two more shape packs, for command-line
 tools and for libraries, each carry a page plan, selected by two new trait rules (syzygy-3efd.44, pursuit 2026-11-21 Q9 S2).
 
 Built from the predecessor's bytes by anchored edits; every edit asserts its anchor occurs exactly once.
@@ -19,10 +19,10 @@ V = '2.69'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
 # The predecessor: its path, the start of its title line, its version and the name the preamble gives it.
-PREDECESSOR = 'openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier top-unit coverage'
-PRED_VERSION = '2.84'
-PRED_NAME = 'top-unit coverage'
+PREDECESSOR = 'openspec/changes/dossier-state-figures-errata/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier state figure errata'
+PRED_VERSION = '2.68'
+PRED_NAME = 'state figure errata'
 ANCHOR = "The brief SHALL carry the reader standards with RS-11's dimension bullets"
 SCENARIO_ANCHOR = '#### Scenario: Pack selection recorded and deterministic'
 NEXT_SCENARIO = '#### Scenario: Code-read thesis marked'

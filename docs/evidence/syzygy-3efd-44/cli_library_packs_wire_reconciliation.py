@@ -4,10 +4,11 @@ predecessor P, by replaying the commit that wired P after its own predecessor PP
 docs/evidence/syzygy-5dhm-35/claim_ledger_wire_reconciliation.py).
 
 Usage: cli_library_packs_wire_reconciliation.py <worktree> <subject sha256> <F0 dir>
-<F0 dir> holds `<name>.F0` and `<name>.F1`: each script as it stood before and after main's merge that wired P (d67ec1b0d^1 and
-d67ec1b0d, #1085), which must equal the worktree's current script. P = top-unit coverage 2.84, PP = claim-ledger equality 2.83.
+<F0 dir> holds `<name>.F0` and `<name>.F1`: each script as it stood before and after main's merge that wired P (f858204df^1 and
+f858204df, #1088), which must equal the worktree's current script. P = state figure errata 2.68, PP = top-unit coverage 2.84.
 History: first replayed from #1081 (9eb6d8b13) with P = claim-ledger equality 2.83 and PP = state figures 2.67; top-unit coverage 2.84
-then landed first, also over 2.83, so this version is rewired over it. Each
+then landed first, also over 2.83, so this version was rewired over it from #1085 (d67ec1b0d); state figure errata 2.68 then landed
+over 2.84, so this version is rewired over that. Each
 line that merge amended gains the new version's item after P's; each block it inserted is inserted again, moved one version on
 (P to the CLI and library packs, PP to P). The one fix-up the replay cannot derive, the selftest's bound-subject mutant, which must
 name a sentence of this version's own, is applied after, anchored once.
@@ -20,10 +21,10 @@ import sys
 root, subject, base = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
 assert re.fullmatch(r'[0-9a-f]{64}', subject)
 # P: its constant prefix, words, change slug, version, bead and bound spec digest; PP likewise.
-P = dict(up='TUC', low='tuc', words='top-unit coverage', Words='Top-unit coverage', slug='dossier-top-unit-coverage',
-         version='2.84', bead='syzygy-5dhm.78', sha='ae5dd4dc1846aa9ff8c0bb1595eacc32bf5e9b074bec5ca0da9b6f07bb9cbebe')
-PP = dict(up='CLEQ', low='cleq', words='claim-ledger equality', Words='Claim-ledger equality', slug='dossier-claim-ledger-equality',
-          version='2.83', bead='syzygy-5dhm.35', sha='4096b72f8e793bbb5e85151a0f2ccce3187af7489acc3c10c05668044b35b2f1')
+P = dict(up='STFERR', low='stferr', words='state figure errata', Words='State figure errata', slug='dossier-state-figures-errata',
+         version='2.68', bead='syzygy-3efd.63', sha='85c377d851c1588e6c9ece9c815d32c5d231c2921f935c389ec40f45f6a7faa6')
+PP = dict(up='TUC', low='tuc', words='top-unit coverage', Words='Top-unit coverage', slug='dossier-top-unit-coverage',
+          version='2.84', bead='syzygy-5dhm.78', sha='ae5dd4dc1846aa9ff8c0bb1595eacc32bf5e9b074bec5ca0da9b6f07bb9cbebe')
 NEW = dict(up='CLIP', low='clip', words='CLI and library packs', Words='CLI and library packs', slug='dossier-cli-library-packs',
            version='2.69', bead='syzygy-3efd.44', sha=subject)
 
@@ -105,14 +106,14 @@ def amend(o: str, n: str) -> str:
 
 
 FIXUPS = {'check_spec_reconciliation': (
-    ('    current_bound = "The top units are the first 10 units of the ranking in rank order"\n    changed = "The top units are the first 11 units of the ranking in rank order"\n'
+    ('    current_bound = "`lifecycle` and `state-machine` are still accepted and draw as a graph, as before."\n    changed = "`lifecycle` and `state-machine` are still accepted and draw as a graph of nodes, as before."\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = clip_binding(tree)',
      '    current_bound = "a file named `__main__.py`;"\n    changed = "a file named `main.py`;"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = clip_binding(tree)'),
 )}
 
 # P's selftest names its mutants by a word the moves do not reach; the copy for this version, the second, takes its slug.
-MUTANT_NAME = '        mutant = f"top-unit-coverage-{name}"\n'
+MUTANT_NAME = '        mutant = f"state-figures-errata-{name}"\n'
 
 
 def rename_mutants(text: str) -> str:
