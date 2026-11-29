@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Rule-6 mutants for syzygy-3efd.98, round 2 (after review R98-CODE-REVIEW): each reintroduces a leak or drops a guard; the guard
+must fail, and the failure must be the guard's own. Each mutant's failing tests (Vitest's JSON report) or the selftest's
+assertion line are stored, and the run asserts that they name the expected test file or message. Usage: mut98b.py <out.json>."""
+import json, os, re, subprocess, sys, tempfile, time
+
+TREE = "/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-3efd.98"
+OUT = "/home/orca/.tmp/code84"
+GUARD_FILE = "apps/three-surface-poc/src/run-tmpdir.test.ts"
+SWEEP_FILE = "apps/three-surface-poc/src/fixture-directories.test.ts"
+BROWSER_FILE = "apps/three-surface-poc/src/cdp-browser.browser.test.ts"
+RT = "vitest.run-tmpdir.ts"
+GS = "vitest.run-tmpdir.global-setup.ts"
+FD = "apps/three-surface-poc/src/fixture-directories.ts"
+BAT = "scripts/run_status_battery.py"
+KIT = "apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts"
+
+# (id, file, old, new, kind, expect): kind names the command; expect is a regex the stored failure must match.
+MUTANTS = [
+    ("no-tmpdir-assignment", RT, "  for (const key of TEMP_KEYS) process.env[key] = root;\n", "", "guard", r"one temp root per Vitest run"),
+    ("no-exit-removal", RT, "  process.prependOnceListener('exit', () => removeRunRoot(root));\n", "", "guard", r"one temp root per Vitest run"),
+    ("exit-removal-appended", RT, "process.prependOnceListener('exit'", "process.once('exit'", "guard", r"one temp root per Vitest run"),
+    ("no-sighup", RT, "  if (process.listenerCount('SIGHUP') === 0) process.once('SIGHUP', () => process.exit(129));\n", "", "guard", r"stopped by SIGHUP"),
+    ("no-dead-root-sweep", RT, "  removeFixturesOfDeadProcesses(parent, runRootOwner);\n", "", "guard", r"killed outright"),
+    ("no-census", GS, "if (leftovers.length > 0) {", "if (leftovers.length < 0) {", "guard", r"leaves an entry"),
+    ("census-by-shape", RT, "!BY_DESIGN_NAMES.includes(name) && !exempt.includes(name)",
+     "!BY_DESIGN_NAMES.includes(name) && !/^[A-Za-z0-9_-]{21}$/.test(name)", "guard", r"leaves an entry \(leak15\)"),
+    ("no-budget-check", GS, "    if (refusal !== undefined) throw new Error(refusal);\n", "", "guard", r"refuses to start a tier"),
+    ("budget-off-by-one", RT, "if (length <= SOCKET_PATH_LIMIT) return undefined;", "if (length < SOCKET_PATH_LIMIT) return undefined;", "guard", r"refuses a tier whose longest known socket"),
+    ("name-decimal", FD, "`${RUN_ROOT_PREFIX}${pid.toString(36)}-", "`${RUN_ROOT_PREFIX}${pid}-", "guard", r"names a root by its pid"),
+    ("sweep-the-root-not-its-parent", KIT, "process.env['SYZYGY_VITEST_RUN_PARENT'] ?? tmpdir()", "tmpdir()", "sweep", r"sweeps the directory that holds the run root"),
+    ("battery-no-census", BAT, "        if left:\n", "        if False:\n", "battery", r"AssertionError"),
+    ("battery-no-removal", BAT, "        shutil.rmtree(scratch, ignore_errors=True)", "        pass", "battery", r"AssertionError"),
+    ("battery-shared-tmpdir", BAT, "**{key: scratch for key in TEMP_KEYS}", "**{}", "battery", r"AssertionError"),
+    ("battery-stale-exemption-silent", BAT, "            if not left and done.returncode == 0:", "            if False:", "battery", r"AssertionError: \('true', 0"),
+    ("battery-counts-compile-cache", BAT, "if name not in BY_DESIGN)", "if True)", "battery", r"AssertionError"),
+    ("browser-no-scenario-cleanup", "apps/three-surface-poc/src/cdp-browser.browser.test.ts",
+     "      for (const name of browserTemp().filter((entry) => !before.has(entry))) rmSync(join(tmpdir(), name), { recursive: true, force: true });\n",
+     "", "browser", r"the run left \d+ temp entries behind, removed at exit: .*(org\.chromium\.Chromium|syzygy-poc-browser-)"),
+]
+ENV = {**os.environ, "TMPDIR": OUT, "SYZYGY_POC_BROWSER": "/home/orca/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome"}
+
+
+def vitest(project, path):
+    fd, report = tempfile.mkstemp(suffix=".json", dir=OUT)
+    os.close(fd)
+    try:
+        done = subprocess.run(["npx", "vitest", "run", "--project", project, path, "--reporter=json", f"--outputFile={report}"],
+                              cwd=TREE, env=ENV, capture_output=True, text=True, timeout=900)
+        failed = []
+        try:
+            for suite in json.load(open(report)).get("testResults", []):
+                for test in suite.get("assertionResults", []):
+                    if test.get("status") == "failed":
+                        failed.append(test.get("fullName") + " :: " + (test.get("failureMessages") or [""])[0].split("\n")[0][:240])
+        except (OSError, ValueError) as error:
+            failed.append(f"(no report: {error})")
+        errors = re.findall(r"Error: the run left [^\n]*", done.stdout + done.stderr)
+        return done.returncode, failed + [e[:400] for e in errors]
+    finally:
+        os.unlink(report)
+
+
+def battery():
+    done = subprocess.run(["python3", BAT, "--selftest"], cwd=TREE, env=ENV, capture_output=True, text=True, timeout=300)
+    lines = [l for l in (done.stdout + done.stderr).splitlines() if "Error" in l][:3]
+    return done.returncode, [l[:400] for l in lines]
+
+
+RUN = {"guard": lambda: vitest("integration", GUARD_FILE), "sweep": lambda: vitest("integration", SWEEP_FILE),
+       "battery": battery, "browser": lambda: vitest("e2e", BROWSER_FILE)}
+
+commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=TREE, capture_output=True, text=True).stdout.strip()
+assert subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=TREE, capture_output=True, text=True).stdout == ""
+for mid, rel, old, new, kind, expect in MUTANTS:
+    count = open(os.path.join(TREE, rel), encoding="utf-8").read().count(old)
+    assert count == 1, (mid, count)
+controls = {}
+for kind, go in RUN.items():
+    code, failures = go()
+    controls[kind] = {"exit": code, "failures": failures}
+    print("control", kind, code, flush=True)
+    assert code == 0, (kind, failures)
+records = []
+for mid, rel, old, new, kind, expect in MUTANTS:
+    path = os.path.join(TREE, rel)
+    original = open(path, encoding="utf-8").read()
+    started = time.time()
+    try:
+        open(path, "w", encoding="utf-8").write(original.replace(old, new, 1))
+        code, failures = RUN[kind]()
+    finally:
+        open(path, "w", encoding="utf-8").write(original)
+    named = any(re.search(expect, failure) for failure in failures)
+    outcome = "killed" if code != 0 and named else ("killed-unexplained" if code != 0 else "survived")
+    print(mid, outcome, code, flush=True)
+    records.append({"id": mid, "file": rel, "old": old, "new": new, "command": kind, "expect": expect, "exit": code,
+                    "outcome": outcome, "failures": failures, "seconds": round(time.time() - started, 1)})
+clean = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=TREE, capture_output=True, text=True).stdout == ""
+json.dump({"format": "mutation-run/1", "bead": "syzygy-3efd.98", "round": 2, "date": time.strftime("%Y-%m-%d"), "ranAt": commit,
+           "tmpdir": OUT, "commands": {"guard": f"npx vitest run --project integration {GUARD_FILE}",
+                                        "sweep": f"npx vitest run --project integration {SWEEP_FILE}",
+                                        "battery": f"python3 {BAT} --selftest", "browser": f"npx vitest run --project e2e {BROWSER_FILE}"},
+           "method": "Each mutant replaces old with new once in its file at ranAt, runs its command, and restores the file; killed means a "
+                     "nonzero exit whose stored failures match expect, the guard's own test or message",
+           "controls": controls, "mutants": records, "killed": sum(r["outcome"] == "killed" for r in records), "total": len(records),
+           "treeCleanAfter": clean}, open(sys.argv[1], "w"), indent=2)
