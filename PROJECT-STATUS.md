@@ -440,11 +440,13 @@ render reads the version headings of changelog and release-notes files and publi
 With the changelog timeline version effective, Polaris has 39 requirements and 685 scenarios.
 
 [Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
-It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 50 scenarios): review-check screens
-every string and member name of a fidelity or design verdict with the run's secret detectors; a match, or a case
-screening cannot decide, refuses the verdict, which is frozen as a fixed document carrying none of its bytes.
+It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 52 scenarios), in force only while
+2.28 is: review-check screens every string and member name of a fidelity or design verdict, or its whole text where it
+is not one bounded JSON object, with the run's secret detectors; a match, or a case screening cannot decide, refuses
+the verdict, which is frozen as a fixed document carrying none of its bytes. Await screens a verdict it writes from
+standard input the same way.
 
-With the verdict screening version effective, Polaris has 39 requirements and 681 scenarios.
+With the verdict screening version effective, Polaris has 39 requirements and 691 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

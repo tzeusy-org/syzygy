@@ -3903,8 +3903,8 @@ CHLOG_SUBJECTS = {
 CHLOG_BOUND_PARTS = len(CHLOG_SUBJECTS)
 
 # The v2.63 verdict screening (syzygy-3efd.96): one MODIFIED REQ-polaris-generation-035 over the
-# v2.28 coverage-hold text, placed after the v2.56 code excerpts errata, adopted by an agent row and
-# its version tag.
+# v2.28 coverage-hold text, in force only while v2.28 is, composed after the REQ-034 chain for
+# ordering alone, adopted by an agent row and its version tag.
 VSCREEN_CHANGE = "dossier-verdict-screening"
 VSCREEN_HOME = f"{CHANGES}/{VSCREEN_CHANGE}"
 VSCREEN_SPEC = f"{VSCREEN_HOME}/proposed/polaris-generation/spec.md"
@@ -3916,7 +3916,7 @@ VSCREEN_REPLACES = (POLARIS_ID + "035",)
 VSCREEN_COUNT_SCOPE = "With the verdict screening"
 VSCREEN_COUNT_PREFIX = "With the verdict screening version effective, Polaris has "
 VSCREEN_SUBJECTS = {
-    VSCREEN_SPEC: "c2dbe04e9a159a9c851816b78de296196bf70912c62ba48b4d32c022479a77f4",
+    VSCREEN_SPEC: "238b5db13a3416057bbacecbe2b503ac804562e54c6a2b9898eaf3d637b4d96f",
 }
 VSCREEN_BOUND_PARTS = len(VSCREEN_SUBJECTS)
 
@@ -4981,11 +4981,15 @@ def vscreen_disposition(root, rows):
 
 
 def vscreen_binding(root):
-    """Apply the verdict screening only over the effective v2.56 code excerpts errata; it replaces REQ-035."""
+    """Apply the verdict screening only over the effective v2.28 coverage hold, the REQ-035 text it replaces.
+
+    The census composes it after the REQ-034 chain for ordering alone; its predecessor is the requirement
+    it replaces, so a veto of v2.28 leaves it pending rather than reinstating the vetoed text through it.
+    """
     return _reviewed_version_binding(
         root, vscreen_rows(root), vscreen_disposition,
         version_tag=VSCREEN_TAG, subjects_map=VSCREEN_SUBJECTS, spec=VSCREEN_SPEC,
-        predecessor=cxerr_binding, predecessor_label="v2.56 code excerpts errata", version="v2.63",
+        predecessor=covhold_binding, predecessor_label="v2.28 coverage hold", version="v2.63",
         label="verdict screening",
     )
 
@@ -7731,8 +7735,8 @@ def census(root):
         vscreen_amendment, vscreen_records, vscreen_subjects = vscreen_binding(root)
         findings += vscreen_records + vscreen_subjects
         if vscreen_amendment is not None:
-            if cxerr_amendment is None:
-                findings.append("POLARIS: verdict screening require effective code excerpts errata v2.56")
+            if covhold_amendment is None:
+                findings.append("POLARIS: verdict screening require effective coverage hold v2.28")
             else:
                 a, extra_a = compose_figure_by_id(a, vscreen_amendment, VSCREEN_REPLACES)
                 b, extra_b = compose_figure_by_name(b, vscreen_amendment, VSCREEN_REPLACES)
@@ -9997,14 +10001,6 @@ def check_routes(root, pop, report):
             declarations.append(match.groups() if match else None)
         selected = 1 if screening_state == "effective" else 0
         advice_state, _advice, _records, _subjects = p5_advice_binding(root)
-        if chlog_binding(root)[0] is not None:
-            # The changelog timeline's own sentence states the current total; the earlier sentences state theirs.
-            if scoped_route_lines(status, (CHLOG_COUNT_SCOPE,)) != [
-                    f"{CHLOG_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
-                findings.append(f"`{STATUS}` does not declare the exact changelog timeline census")
-            want = (want[0], str(int(want[1]) - chlog_delta(root, findings)))
-        elif scoped_route_lines(status, (CHLOG_COUNT_SCOPE,)):
-            findings.append(f"`{STATUS}` declares a changelog timeline census while it is not in force")
         if vscreen_binding(root)[0] is not None:
             # The verdict screening's own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (VSCREEN_COUNT_SCOPE,)) != [
@@ -10013,6 +10009,14 @@ def check_routes(root, pop, report):
             want = (want[0], str(int(want[1]) - vscreen_delta(root, findings)))
         elif scoped_route_lines(status, (VSCREEN_COUNT_SCOPE,)):
             findings.append(f"`{STATUS}` declares a verdict screening census while it is not in force")
+        if chlog_binding(root)[0] is not None:
+            # The changelog timeline's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CHLOG_COUNT_SCOPE,)) != [
+                    f"{CHLOG_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact changelog timeline census")
+            want = (want[0], str(int(want[1]) - chlog_delta(root, findings)))
+        elif scoped_route_lines(status, (CHLOG_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a changelog timeline census while it is not in force")
         if wcov_binding(root)[0] is not None:
             # The walk coverage's own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (WCOV_COUNT_SCOPE,)) != [
@@ -15730,9 +15734,8 @@ def idscr_cases(tmp, base, witnesses, failures):
 def vscreen_cases(tmp, base, witnesses, failures):
     """Guard the verdict screening's row, its predecessor, its checked spec bytes and its retirement.
 
-    The selftest base is projected onto the history before the v2.36 source-example advice, so the
-    v2.56 code excerpts errata this version stands on is not effective there either, and the verdict screening
-    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    The selftest base is projected onto the history before the v2.36 source-example advice, where the
+    v2.28 coverage hold this version stands on is in force; a tree without that row witnesses the refusal.
     """
     original = read_text(base, VSCREEN_SPEC)
     if original is None or VSCREEN_TAG is None:
@@ -15750,7 +15753,7 @@ def vscreen_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_vscreen_row(line) and not is_vscreen_row(line))
+                      if not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15774,13 +15777,25 @@ def vscreen_cases(tmp, base, witnesses, failures):
                "an unrelated row does not claim this adoption", r1 + r2,
                text is None and not r1 and not r2, baseline=True)
 
-    # The row without an effective v2.56 predecessor is refused, and the census keeps the predecessor.
-    ledger.write_text(pending + row)
+    # The row without an effective v2.28 predecessor (its row removed, as a veto leaves it) is refused, names
+    # the predecessor, and the census composes no 2.63 text.
+    no_covhold = "".join(line for line in pending.splitlines(keepends=True) if not is_covhold_row(line))
+    assert no_covhold != pending and covhold_binding(tree)[0] is not None
+    ledger.write_text(no_covhold + row)
     text, r1, r2 = vscreen_binding(tree)
     after, after_findings = census(tree)
-    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.56", r1 + r2,
-           text is None and not r2 and any("prior v2.56 code excerpts errata" in finding for finding in r1)
-           and after["POLARIS"] == prior)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<v2.28 row>", "<no v2.28 row>", "R1 requires effective v2.28", r1 + r2,
+           text is None and not r2 and "verdict screening: prior v2.28 coverage hold adoption is unavailable" in r1
+           and not any("verdict screening require" in finding for finding in after_findings))
+
+    # With v2.28 in force the row binds, and the census composes 035 with the six added scenarios.
+    ledger.write_text(pending + row)
+    text, r1, r2 = vscreen_binding(tree)
+    bound, bound_findings = census(tree)
+    record("effective", AGENT_ADOPTIONS, "<no row>", row, "the 2.63 text composes over v2.28", r1 + r2 + bound_findings,
+           text == original and not r1 and not r2 and bound["POLARIS"].keys() == prior.keys()
+           and len(bound["POLARIS"][VSCREEN_REPLACES[0]]["scenarios"]) == len(prior[VSCREEN_REPLACES[0]]["scenarios"]) + 6
+           and all(bound["POLARIS"][ident] == prior[ident] for ident in prior if ident != VSCREEN_REPLACES[0]), baseline=True)
 
     for name, old, new, detail in (
         ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
@@ -15810,7 +15825,7 @@ def vscreen_cases(tmp, base, witnesses, failures):
     retired, found = census(tree)
     held = (vscreen_disposition(tree, vscreen_rows(tree)) == "A-1000"
             and vscreen_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
-    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 035", found, held, baseline=True)
 
 
 def cxerr_cases(tmp, base, witnesses, failures):
