@@ -17,6 +17,7 @@ import { ROUGH_EDGES_LEGEND, ROUGH_EDGES_PAGE, roughEdgesMachine, roughEdgesPage
 import { CHANGELOG_TIMELINE_LEGEND, CHANGELOG_TIMELINE_PAGE, changelogTimelineMachine, changelogTimelinePage } from './dossier-changelog-timeline.js';
 import { DOCS_AND_CODE_LEGEND, DOCS_AND_CODE_PAGE, docsAndCodeMachine, docsAndCodePage } from './dossier-docs-and-code.js';
 import { CLIFFS_LEGEND, CLIFFS_PAGE, cliffsMachine, cliffsPage } from './dossier-cliffs.js';
+import { SALIENCE_LEGEND, SALIENCE_PAGE, salienceMachine, saliencePage } from './dossier-salience.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
@@ -1285,7 +1286,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const releaseTimeline = local?.derivedStructure !== undefined && local.changelogTimeline !== undefined ? { derived: local.derivedStructure, member: local.changelogTimeline } : undefined;
   // Version 2.62: the cliffs reference page, after the release timeline page, under the same condition on its own member.
   const cliffs = local?.derivedStructure !== undefined && local.limitsAndDefaults !== undefined ? { derived: local.derivedStructure, member: local.limitsAndDefaults } : undefined;
-  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE])];
+  // Version 2.80: the salience reference page, after the cliffs page, under the same condition on its own member.
+  const salience = local?.derivedStructure !== undefined && local.salience !== undefined ? { derived: local.derivedStructure, member: local.salience } : undefined;
+  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [
     ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [], hue: null })),
@@ -1357,6 +1360,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     : docsAndCode !== undefined && path === DOCS_AND_CODE_PAGE.path ? `${DOCS_AND_CODE_LEGEND}${main}`
     : releaseTimeline !== undefined && path === CHANGELOG_TIMELINE_PAGE.path ? `${CHANGELOG_TIMELINE_LEGEND}${main}`
     : cliffs !== undefined && path === CLIFFS_PAGE.path ? `${CLIFFS_LEGEND}${main}`
+    : salience !== undefined && path === SALIENCE_PAGE.path ? `${SALIENCE_LEGEND}${main}`
     : local !== undefined && main.includes('class="redaction-mark"')
     ? `${main}<p class="redaction-legend"><span aria-hidden="true">†N</span> on a citation: N lines of that file are withheld by screening. Its source page marks where.</p>` : main;
   const deferredSourceLeaves = new Map<string, () => string>();
@@ -1698,6 +1702,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (releaseTimeline !== undefined) add(CHANGELOG_TIMELINE_PAGE.path, 1, CHANGELOG_TIMELINE_PAGE.title, changelogTimelinePage(releaseTimeline.member, releaseTimeline.derived.revision));
   // --- the cliffs reference page (version 2.62), after the release timeline page.
   if (cliffs !== undefined) add(CLIFFS_PAGE.path, 1, CLIFFS_PAGE.title, cliffsPage(cliffs.member, cliffs.derived.revision));
+  // --- the salience reference page (version 2.80), after the cliffs page.
+  if (salience !== undefined) add(SALIENCE_PAGE.path, 1, SALIENCE_PAGE.title, saliencePage(salience.member, salience.derived.revision));
 
   // --- the operator-agent run's own pages: understanding, discovery, clarifications, executions, review
   for (const localPage of localPages) {
@@ -1773,6 +1779,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ...(docsAndCode === undefined ? {} : { docsAndCode: docsAndCodeMachine(docsAndCode.member) }),
       ...(releaseTimeline === undefined ? {} : { changelogTimeline: changelogTimelineMachine(releaseTimeline.member) }),
       ...(cliffs === undefined ? {} : { limitsAndDefaults: cliffsMachine(cliffs.member) }),
+      ...(salience === undefined ? {} : { salience: salienceMachine(salience.member) }),
       // Present only for a render holding a sequence or swimlane figure (version 2.5), so every other machine view keeps its bytes.
       ...(figureStructures.length === 0 ? {} : { figureStructures: [...figureStructures].sort((a, b) => a.index - b.index).map(({ entry }) => entry) }),
       // Present only for a schema-v9 draft (version 2.19): each graph edge as drawn, with its relation and witness state. A witnessed edge is

@@ -243,6 +243,11 @@ describe('imports corroboration: an import statement corroborates an imports arr
     for (const named of ['web/src/a.ts', '../../core/src/b.js', 'checks/', 'rev-']) expect(text).not.toContain(named);
     expect(machine['edges']).toEqual([{ diagram: 'f1', page: 'index.html', id: 'i1', from: 'web', to: 'core', epistemic: 'inferred', text: 'loads the core', relation: 'imports', witness: corroborated('_import-3') }]);
     expect((machine['claims'] as Doc[]).filter((claim) => claim['id'] === 'i1').map((claim) => claim['epistemic'])).toEqual(['inferred']);
+    // Version 2.80 (syzygy-5dhm.77): the salience ranking reads the same stored member; web's fact into core counts one inbound unit, a
+    // floor, bound to the member's digest.
+    const salience = machine['salience'] as Doc;
+    expect(salience['terms']).toMatchObject({ inbound: { state: 'partial', importFactsSha256: sha(memberBytes(record)) } });
+    expect((salience['units'] as Doc[]).map((unit) => [unit['unit'], unit['inbound']])).toEqual([['core', 1], ['web', 0]]);
   });
 
   it('leaves the draft\'s counts, tally and legend equal to those of the same draft whose i1 is unknown', async () => {
@@ -382,8 +387,13 @@ describe('imports corroboration: a tampered record never reaches the page (syzyg
     expect(importFactsOfRecord(run, 0)).toEqual({ state: 'unknown' });
     write(JSON.stringify({ format: 'polaris-dossier-check/1', revision: 0, importFacts: member }, null, 2));
     const memberText = JSON.stringify(member, null, 2).split('\n').join('\n  ');
-    expect(importFactsOfRecord(run, 0)).toEqual({ state: 'derived', sha256: sha(memberText),
+    expect(importFactsOfRecord(run, 0)).toEqual({ state: 'derived', sha256: sha(memberText), scanned: 0,
       facts: [{ id: '_import-3', rule: 'typescript-relative-import', ruleVersion: 1, form: 'import', outcome: 'edge', from: 'web/package.json', to: 'core/package.json' }] });
+    // Version 2.80: how many candidate files the rules scanned, read from the member; anything but a count is read as none.
+    for (const [scanned, want] of [[4, 4], [-1, 0], [1.5, 0], ['4', 0]] as const) {
+      write(JSON.stringify({ format: 'polaris-dossier-check/1', revision: 0, importFacts: { ...member, scanned } }, null, 2));
+      expect(importFactsOfRecord(run, 0)).toMatchObject({ state: 'derived', scanned: want });
+    }
   });
 });
 
