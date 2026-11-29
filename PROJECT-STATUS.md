@@ -510,6 +510,14 @@ advises, by rule `top-unit-coverage`, each of the ten top-ranked units no readin
 declined, and each operator-agent render states the top-ten coverage as a count on `review.html`.
 
 With the top-unit coverage version effective, Polaris has 39 requirements and 762 scenarios.
+
+[House style amendment 2.85](openspec/changes/dossier-house-style) is agent-adopted in A-365.
+It replaces REQ-polaris-generation-034 from version 2.84, the top-unit coverage (432 to 435 scenarios): brief v32
+carries a versioned house style, twelve weak-and-strong pairs over a made-up project, in place of the voice rules and
+the readability rules they overlap, and is shorter than brief v31. Brief v32 is specified and not yet issued: the
+brief code issues v29 until the v30 and v31 code lands, and nothing imports the house style record yet.
+
+With the house style version effective, Polaris has 39 requirements and 765 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
