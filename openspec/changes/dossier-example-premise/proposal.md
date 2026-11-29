@@ -13,7 +13,7 @@
 [Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`:
 
 - one paragraph after 2.66's example-findings paragraph;
-- two scenarios after "A page the example does not pass through is declared passed by";
+- three scenarios after "A page the example does not pass through is declared passed by";
 - five carried lines amended in place: 2.66's deferral sentence, the first running-example scenario's WHEN line, and the Case, Oracle and Falsifier lines.
 
 ## Non-goals

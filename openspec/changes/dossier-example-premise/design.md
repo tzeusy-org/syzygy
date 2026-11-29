@@ -18,11 +18,11 @@
   - the ends of the Case, Oracle and Falsifier lines.
 
   2.70 would have to change one of them to break the build.
-- [Observed] REQ-034 goes from 438 to 440 scenarios.
+- [Observed] REQ-034 goes from 438 to 441 scenarios (two added at first, a third by D6).
 
 ## D2. What a premise file is
 
-- [Inferred] A premise file is judged from the cited path alone, under rules the structure record (version 2.3) already names: `vendored-path`, `generated-path`, `tests-path`, `docs-tree` and `language-by-extension`, plus the example segments rule `server-entry` excludes (`example`, `examples`, `sample`, `samples`, `demo`, `demos`). Reusing them means a reader can check any citation's class against the record's own rules, and no rule's bytes or version moves. The record's `rules` list is unchanged.
+- [Inferred] A premise file's class is read from the cited path alone, under rules the structure record (version 2.3) already names, each at version 1, and only for a path the record holds (D6): `vendored-path`, `generated-path`, `tests-path`, `docs-tree` and `language-by-extension`, plus the example segments rule `server-entry` excludes (`example`, `examples`, `sample`, `samples`, `demo`, `demos`). Reusing them means a reader can check any citation's class against the record's own rules, and no rule's bytes or version moves. The record's `rules` list is unchanged.
 - [Inferred] Vendored and generated paths are set apart first, as the record sets them apart first. A test under `vendor/` belongs to someone else's project, and a file under `build/` was made by a tool, so neither is the project's own.
 - [Inferred] Documentation covers two cases:
   - a path under a `docs-tree` top-level directory;
@@ -47,7 +47,7 @@
   - the render of a stored draft that passed check under 2.69 with such a premise is unchanged, page and `machine.json` byte for byte, while a new check of the same draft reports the finding: "A stored draft whose premise cites ordinary source still renders".
 - [Observed] The render re-checks a draft that passed check and renders nothing if that re-check finds any finding (`render.ts`, refusal stage `rederive`). It re-derives 2.66's example findings there.
 - [Inferred] If the render re-checked the premise too, a stored v22 or v23 draft that passed check under 2.66 to 2.69 with an ordinary-source premise would stop rendering. So the finding is check's alone. [Observed] Version 2.67's sentence "every stored draft, of any schema, that passed check before still passes it and renders the same bytes" speaks of its own change, the state kinds, and is carried unchanged. [Inferred] This version keeps the rendering half of that for its own change, and states the exception to the checking half: a new check reports the finding.
-- [Inferred] Leaving the finding out of the render loses no protection. The rule reads the draft alone, so a draft checked under 2.71 cannot gain it between its check and its render.
+- [Inferred] Leaving the finding out of the render loses no protection. The rule reads only the draft and the screening outcomes of its cited blobs at the pinned revision, so a draft checked under 2.71 cannot gain it between its check and its render.
 - [Inferred] A new check of a stored draft does report the finding. That is the intended tightening: 2.66 deferred the rule to this version by name, and brief v30 has asked for this premise since 2.66.
 - [Observed] Nothing else moves:
   - no draft schema, brief, check record member, `machine.json`, `dossier.json`, `derived-structure.json` or page byte;
@@ -56,6 +56,34 @@
 ## D5. Scenarios
 
 - [Observed] The first running-example scenario now says that `e1` and `e2` cite `README.md`, a documentation file. Its draft and the drafts built from it still pass. Without that, its third scenario, whose steps are `["e2", "e1"]`, would gain the new finding. The code's fixtures already cite `README.md`.
-- [Inferred] Two scenarios are added:
+- [Inferred] Three scenarios are added:
   - "The premise cites a test, an example or a documentation file" covers a refused ordinary-source premise, each premise class, each set-apart ground, a premise citing both kinds, and an unresolved first step;
-  - "A stored draft whose premise cites ordinary source still renders" states D4.
+  - "A premise whose path the structure record leaves out" states D6;
+  - "A stored draft whose premise cites ordinary source still renders" states D4. Its test compares every rendered file's SHA-256 with literals written from a render of the same stored draft by the code at merge base `2f469ec2f`, version 2.69.
+
+## D6. A path the record leaves out (the lead's agent ruling, review finding 2)
+
+- [Observed] Review 1 (`docs/reviews/syzygy-3efd-55/R-EXPREM-1-RAW.md`, finding 2) found that the text classed a cited path by its name even where the structure record never classes it: a path a secret detector matches, which the record counts and leaves out first, or a path screening excludes.
+- [Inferred] Ruling of the team lead, an agent decision under VIS-4 and not the owner's: fail closed. A premise counts only where the structure record holds the cited path and its rules class it a test, an example or a documentation file. A path the record leaves out never names a premise file on its name alone:
+  - a path that names no file at the pinned revision (check's `path-absent` finding already reports it);
+  - a path screening excludes, by a denied path, its content class or its content;
+  - a path a secret detector matches, at the path or at a directory above it.
+
+  A citation with no string `path` names none either; its `schema` finding stands outside `$.example`, so the premise finding is still reported beside it.
+- [Inferred] The record holds a blob screening admitted with some lines withheld: the path itself is admitted and named, and a premise may well be a test with one redacted line. The ruling names the exclusions, and a redaction is not one of them.
+- [Inferred] The class still reads no body. The rule takes each cited path's outcome from the citation check (`citedBlobs`: `admitted` or the screening exclusion, its name null where a secret detector matched it), so it adds no read.
+- [Observed] Code: `premiseHeldPaths` in `derive.ts` builds the held set; `isPremisePath(path, held)` is false for any path outside it; `check.ts` passes it to `premiseFindings`.
+- [Inferred] A third scenario states it: "A premise whose path the structure record leaves out".
+
+## Review
+
+[Observed] One fresh-context review, R-EXPREM-1, at `4becf7e82`, recorded `REVISE`: findings 1 and 2 blocking, 3 to 8 notes. The raw is byte-identical in `docs/reviews/syzygy-3efd-55/R-EXPREM-1-RAW.md`. Each disposition:
+
+1. Repaired. Row A-369 now cites the mutation evidence by a commit-pinned link. Its revert names a command that applies at the branch head: every specification and code commit, newest first. The withdrawal was trial-run with `check_governance.py` at 0 FAIL.
+2. Repaired by the lead's agent ruling (D6): fail closed. The specification states it in the 2.71 paragraph and in the scenario "A premise whose path the structure record leaves out". `isPremisePath` reads the held set `premiseHeldPaths` builds from check's cited blobs.
+3. Repaired. The paragraph states that a path naming no file at the pinned revision is not held, which check's `path-absent` finding already reports, and the premise finding is reported beside it. The new scenario and a literal test pin both findings.
+4. Repaired. A test whose `e1` citation carries no `path` expects the `schema` finding and the premise finding. The re-run mutation round kills the reviewer's M4.
+5. Repaired. Every rule is named at version 1, and the documentation extensions are listed (`.md`, `.markdown`, `.rst`, `.adoc`).
+6. Repaired. The stored-draft render test compares each of the 30 rendered files' SHA-256, `machine.json` among them, with literals. The literals were written from a render of the same stored draft by the code at merge base `2f469ec2f` (version 2.69), run in a separate worktree.
+7. Repaired. `isPremisePath` calls `vendoredOrGeneratedPath`.
+8. Left as written, at the lead's direction. The package's "Candidate … No adoption is claimed" head sentence is the house template that version 2.69's package carries too. The adoption is read from row A-369, never from a package banner.

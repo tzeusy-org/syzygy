@@ -4120,7 +4120,7 @@ EXPREM_REPLACES = (POLARIS_ID + "034",)
 EXPREM_COUNT_SCOPE = "With the example premise"
 EXPREM_COUNT_PREFIX = "With the example premise version effective, Polaris has "
 EXPREM_SUBJECTS = {
-    EXPREM_SPEC: "2dd969ec40bfce75afb3adf216b5c2da69f92c41e766e200e1aa81aac359d496",
+    EXPREM_SPEC: "7ca9ee65e9e30ad6fe96fcc2baf47b8d6e3a26717c6fe1490e6b0be8e7662e7d",
 }
 EXPREM_BOUND_PARTS = len(EXPREM_SUBJECTS)
 

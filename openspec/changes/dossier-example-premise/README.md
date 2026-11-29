@@ -11,7 +11,7 @@
 - No body is read. Whether the file shows the case the premise states is for the fidelity review to judge.
 - The finding is check's alone. The render's re-check does not report it, so a stored v22 or v23 draft that passed check still renders the same bytes. No draft schema, brief, record, page, `machine.json` or provider-mode byte moves.
 
-REQ-034 gains two scenarios. One carried scenario now names the file its first two steps cite.
+REQ-034 gains three scenarios. One carried scenario now names the file its first two steps cite.
 
 | File | What it holds |
 |---|---|
