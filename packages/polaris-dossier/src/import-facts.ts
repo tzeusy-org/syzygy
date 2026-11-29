@@ -1,3 +1,4 @@
+import { sha256 } from '@syzygy/support';
 import { unconsentedClass } from './class-gate.js';
 import { shownPath } from './census.js';
 import { secretOrUnder, setApartPath } from './derive.js';
@@ -356,3 +357,7 @@ export function listWithinBudget(lists: readonly (readonly unknown[])[], budget 
 export const importFactsUnknown = (reason: string): ImportFacts => ({
   format: IMPORT_FACTS_FORMAT, state: 'unknown', why: `the pinned tree could not be listed (${reason})`,
 });
+
+/** The SHA-256 of an `importFacts` member's bytes as a check record holds it: its two-space JSON, every line after the first indented two
+ * more spaces, since the member lies one level under the record's root. */
+export const importFactsDigest = (member: unknown): string => sha256(new TextEncoder().encode(JSON.stringify(member, null, 2).replace(/\n/gu, '\n  ')));

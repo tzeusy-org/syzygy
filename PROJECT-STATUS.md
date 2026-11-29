@@ -503,6 +503,13 @@ and reporting every change to a citation, marking, quotation, figure, excerpt, r
 analogy's likeness and limit read as claims; no command runs it yet.
 
 With the claim-ledger equality version effective, Polaris has 39 requirements and 755 scenarios.
+
+[Top-unit coverage amendment 2.84](openspec/changes/dossier-top-unit-coverage) is agent-adopted in A-363.
+It replaces REQ-polaris-generation-034 from version 2.83, the claim-ledger equality (425 to 432 scenarios): check
+advises, by rule `top-unit-coverage`, each of the ten top-ranked units no reading content cites and the author has not
+declined, and each operator-agent render states the top-ten coverage as a count on `review.html`.
+
+With the top-unit coverage version effective, Polaris has 39 requirements and 762 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
