@@ -466,6 +466,13 @@ Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
 
 With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
 
+[Salience ranking amendment 2.80](openspec/changes/dossier-salience) is agent-adopted in A-360.
+It replaces REQ-polaris-generation-034 from version 2.65, the reading depth (392 to 399 scenarios): each
+operator-agent render ranks the top-level units by rule `salience-rank` (4 × units importing it + bits(files) +
+2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
+
+With the salience ranking version effective, Polaris has 39 requirements and 723 scenarios.
+
 [Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
 It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 52 scenarios), in force only while
 2.28 is: review-check screens every string and member name of a fidelity or design verdict, or its whole text where it
@@ -473,7 +480,7 @@ is not one bounded JSON object, with the run's secret detectors; a match, or a c
 the verdict, which is frozen as a fixed document carrying none of its bytes. Await screens a verdict it writes from
 standard input the same way.
 
-With the verdict screening version effective, Polaris has 39 requirements and 722 scenarios.
+With the verdict screening version effective, Polaris has 39 requirements and 729 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

@@ -115,6 +115,8 @@ export const DOSSIER_STYLE = {
     sourceLineNumber: '6ch',
     sourceLineLabelInset: '.35ch',
     visuallyHidden: '1px',
+    // Below this width of its box a matrix shows one block per row (version 2.64).
+    matrixBlocks: '480px',
     poleMarker: '.6em',
     stepMarker: '1.8rem',
     termPopupMeasure: '22rem',
