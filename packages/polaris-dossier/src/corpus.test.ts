@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { corpusRefusals, mechanismVersion, type MechanismTree } from './corpus.js';
+import { SHIPPED_PACKS, TRAIT_OF } from './shape-packs.js';
 
 // Pursuit 2026-11-21b R16 slice 1 (syzygy-5dhm.74): the corpus file parses, every entry has a 40-hex commit and a shape no other entry
 // has, every stratum, tier and trait is held, the seal holds, the cost baseline is the stored runs' medians, and each predicate fails
@@ -112,6 +113,8 @@ describe('dossier corpus: each predicate refuses a mutated copy', () => {
     ['no server trait', (v) => { for (const e of v['entries'] as Json[]) if (e['survey']) e['survey']['serverEntry'] = false; }, 'no surveyed entry holds the server-entry trait (the server shape pack)'],
     ['no default-only entry', (v) => { for (const e of v['entries'] as Json[]) if (e['survey']) e['survey']['serverEntry'] = true; }, 'no surveyed entry lacks the server-entry trait (a pass without the server shape pack)'],
     ['public entry with no survey', (v) => { v['entries'][0]['survey'] = null; }, 'entry 1: only a synthetic fixture has no survey'],
+    ['server stratum dropped', (v) => { v['entries'][0]['strata'] = (v['entries'][0]['strata'] as string[]).filter((s) => s !== 'trait:server-entry'); }, 'entry 1: lacks the stratum trait:server-entry, but its survey\'s serverEntry is true'],
+    ['server stratum without the trait', (v) => { v['entries'][1]['strata'].push('trait:server-entry'); }, 'entry 2: carries the stratum trait:server-entry, but its survey\'s serverEntry is false'],
     ['survey field', (v) => { v['entries'][0]['survey']['packages'] = 'monorepo'; }, 'entry 1: survey needs packages as one of no-package-manifest, single-package, workspace'],
     ['tiers out of order', (v) => { v['tiers']['S'] = 1; }, 'tiers holds increasing positive byte bounds XS, S, M and L'],
     ['too few shapes', (v) => { v['entries'] = (v['entries'] as Json[]).slice(0, 5); }, 'the corpus names at least 6 shapes, not 5'],
@@ -163,6 +166,12 @@ describe('dossier corpus v2: the file', () => {
     for (const member of ['entries', 'tiers', 'mechanismVersion', 'passBudget', 'passRule']) expect(strip(corpusV2)[member], member).toEqual(corpus[member]);
   });
 
+  it('takes each survey key from the shape packs\' trait map, which holds a key for every trait a shipped pack names', () => {
+    expect(TRAIT_OF).toEqual({ 'server-entry': 'serverEntry', 'cli-entry': 'cliEntry', 'library-entry': 'libraryEntry' });
+    const named = [...SHIPPED_PACKS.values()].flatMap((pack) => (pack.selectedBy === null ? [] : [pack.selectedBy.trait])).sort();
+    expect(named).toEqual(['cli-entry', 'library-entry', 'server-entry']);
+  });
+
   it('carries a trait stratum exactly where its trait holds', () => {
     for (const entry of surveyed()) {
       for (const [key, stratum] of [['serverEntry', 'trait:server-entry'], ['cliEntry', 'trait:cli-entry'], ['libraryEntry', 'trait:library-entry']] as const) {
@@ -181,9 +190,13 @@ describe('dossier corpus v2: each trait predicate refuses a mutated copy', () =>
     ['no library trait', (v) => each(v, 'libraryEntry', false), 'no surveyed entry holds the library-entry trait (the library shape pack)'],
     ['no entry without the library trait', (v) => each(v, 'libraryEntry', true), 'no surveyed entry lacks the library-entry trait (a pass without the library shape pack)'],
     ['no server trait', (v) => each(v, 'serverEntry', false), 'no surveyed entry holds the server-entry trait (the server shape pack)'],
+    ['cli stratum dropped', (v) => { v['entries'][3]['strata'] = (v['entries'][3]['strata'] as string[]).filter((s) => s !== 'trait:cli-entry'); }, 'entry 4: lacks the stratum trait:cli-entry, but its survey\'s cliEntry is true'],
+    ['library stratum without the trait', (v) => { v['entries'][0]['strata'].push('trait:library-entry'); }, 'entry 1: carries the stratum trait:library-entry, but its survey\'s libraryEntry is false'],
+    ['cli survey flipped, stratum kept', (v) => { v['entries'][11]['survey']['cliEntry'] = false; }, 'entry 12: carries the stratum trait:cli-entry, but its survey\'s cliEntry is false'],
+    ['trait stratum with no survey', (v) => { v['entries'][13]['strata'].push('trait:library-entry'); }, 'entry 14: carries the stratum trait:library-entry with no survey'],
     ['cli trait missing', (v) => { delete v['entries'][0]['survey']['cliEntry']; }, 'entry 1: survey needs cliEntry as a boolean'],
     ['library trait not a boolean', (v) => { v['entries'][1]['survey']['libraryEntry'] = 'yes'; }, 'entry 2: survey needs libraryEntry as a boolean'],
-    ['survey edited', (v) => { v['entries'][2]['survey']['cliEntry'] = true; }, 'seal.sha256 is not the digest of the sealed members: a sealed member was edited, which needs a new corpus version'],
+    ['survey edited', (v) => { v['entries'][2]['survey']['cliEntry'] = true; v['entries'][2]['strata'].push('trait:cli-entry'); }, 'seal.sha256 is not the digest of the sealed members: a sealed member was edited, which needs a new corpus version'],
   ];
   it.each(cases)('%s', (_name, mutate, refusal) => {
     expect(refusalsAfter(mutate)).toContain(refusal);

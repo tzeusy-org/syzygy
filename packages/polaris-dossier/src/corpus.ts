@@ -1,6 +1,6 @@
 import { encodeCanonicalJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
-import { SHIPPED_PACKS } from './shape-packs.js';
+import { SHIPPED_PACKS, TRAIT_OF } from './shape-packs.js';
 
 /** The dossier corpus (pursuit 2026-11-21b R16 slice 1, syzygy-5dhm.74): a versioned list of repositories, each pinned to a commit and
  * placed in the strata it fills, with the mechanism-version definition, the pass budget and the generality pass rule, all written before
@@ -92,13 +92,17 @@ export const corpusSeal = (corpus: Pick<Corpus, (typeof SEALED_MEMBERS)[number]>
 
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
-/** A pack trait a survey records: the trait id, the survey key (the id in camel case) and the pack it selects. */
+/** A pack trait a survey records: the trait id, the survey key (the trait's PackTraits key, from `TRAIT_OF`) and the pack it selects. */
 interface SurveyedTrait { readonly trait: string; readonly key: string; readonly pack: string }
-const camel = (id: string): string => id.replace(/-([a-z])/gu, (_match, letter: string) => letter.toUpperCase());
+const surveyKey = (trait: string): string => {
+  const key = TRAIT_OF[trait];
+  if (key === undefined) throw new Error(`shape pack trait ${trait} has no PackTraits key`);
+  return key;
+};
 /** Format 1: `server-entry` alone. Format 2: every trait a shipped pack is selected by, in pack-identity code-unit order. */
 const surveyedTraits = (format: unknown): readonly SurveyedTrait[] => (format === CORPUS_FORMAT_V2
   ? [...SHIPPED_PACKS.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).flatMap(([, pack]) =>
-    (pack.selectedBy === null ? [] : [{ trait: pack.selectedBy.trait, key: camel(pack.selectedBy.trait), pack: pack.id }]))
+    (pack.selectedBy === null ? [] : [{ trait: pack.selectedBy.trait, key: surveyKey(pack.selectedBy.trait), pack: pack.id }]))
   : [{ trait: 'server-entry', key: 'serverEntry', pack: 'server' }]);
 
 function surveyRefusal(value: unknown, traits: readonly SurveyedTrait[]): string | undefined {
@@ -145,17 +149,27 @@ export function corpusRefusals(value: unknown): string[] {
     const strata = entry['strata'];
     if (!Array.isArray(strata) || !strata.every((stratum) => typeof stratum === 'string')) out.push(`${at}: strata is a list of names`);
     else for (const stratum of strata) held.add(stratum as string);
+    const strataOk = Array.isArray(strata) && strata.every((stratum) => typeof stratum === 'string');
     const tier = entry['tier'];
     if (!(TIERS as readonly unknown[]).includes(tier)) out.push(`${at}: tier is one of ${TIERS.join(', ')}`);
     const survey = entry['survey'];
     if (survey === null) {
       if (visibility !== 'synthetic') out.push(`${at}: only a synthetic fixture has no survey`);
+      // An entry with no survey holds no trait, so it carries no trait stratum.
+      if (strataOk) for (const { trait } of traits) if ((strata as string[]).includes(`trait:${trait}`)) out.push(`${at}: carries the stratum trait:${trait} with no survey`);
     } else {
       const why = surveyRefusal(survey, traits);
       if (why !== undefined) out.push(`${at}: survey ${why}`);
       else {
         const record = survey as unknown as CorpusSurvey;
-        for (const trait of traits) traitValues.get(trait.key)!.add((survey as Record<string, unknown>)[trait.key] as boolean);
+        for (const { trait, key } of traits) {
+          const holds = (survey as Record<string, unknown>)[key] as boolean;
+          traitValues.get(key)!.add(holds);
+          // A trait stratum is carried exactly where its surveyed trait holds.
+          if (strataOk && (strata as string[]).includes(`trait:${trait}`) !== holds) {
+            out.push(`${at}: ${holds ? 'lacks' : 'carries'} the stratum trait:${trait}, but its survey's ${key} is ${String(holds)}`);
+          }
+        }
         if (tiersOk && tier !== tierOf(record.bytes, tiers as unknown as Corpus['tiers'])) out.push(`${at}: tier ${String(tier)} is not the tier of ${record.bytes} bytes`);
         else tiersHeld.add(tier as string);
       }

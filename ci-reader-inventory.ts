@@ -15,8 +15,8 @@ const MECHANISM_MEMBER = /^(?:[A-Za-z0-9._-]+\/)*[A-Za-z0-9._-]*\*?[A-Za-z0-9._-
 // Review both files' filesystem reads and path interpretation before refreshing either digest. They bind the
 // exact tracked source bytes, including comments and layout. With unreviewed bytes the selector runs in full.
 const REVIEWED_SOURCES = [
-  [DOSSIER_CORPUS_READER, '5ef4fb4fe311ff1566d66a9e0e99d9a6d29e6f886264f37de2f3e598a5e93568'],
-  [DOSSIER_CORPUS_IMPLEMENTATION, '79122a259bb7f2da99d8b15c4d4a842d1c69ab4a59d1ed2f8608063b4197d613'],
+  [DOSSIER_CORPUS_READER, '586170931886e587b8e818a60381a59a3e4b22dcf9974ee3c83d778b71bf480f'],
+  [DOSSIER_CORPUS_IMPLEMENTATION, '95ef8b960659fe9cf589cfe7664899cf251e52ea770d399c8833f9c800b729ac'],
 ] as const;
 
 export type ReaderInventory =

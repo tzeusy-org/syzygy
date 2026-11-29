@@ -157,7 +157,9 @@ export const SHIPPED_PACKS: ReadonlyMap<string, ShapePack> = new Map([DEFAULT_PA
 /** The trait profile packs are selected by: the traits the packs name, `server-entry` (version 2.4), `cli-entry` and `library-entry`
  * (version 2.69). */
 export interface PackTraits { readonly serverEntry: boolean; readonly cliEntry: boolean; readonly libraryEntry: boolean }
-const TRAIT_OF: Readonly<Record<string, keyof PackTraits>> = { 'server-entry': 'serverEntry', 'cli-entry': 'cliEntry', 'library-entry': 'libraryEntry' };
+/** The PackTraits key of each trait a pack names: the one map from trait id to the structure record's key, which the corpus survey
+ * also reads. */
+export const TRAIT_OF: Readonly<Record<string, keyof PackTraits>> = { 'server-entry': 'serverEntry', 'cli-entry': 'cliEntry', 'library-entry': 'libraryEntry' };
 
 /** The selection: the default pack, then every pack whose trait holds, in identity code-unit order. Deterministic: the same traits give
  * the same packs. A trait profile that could not be derived (null) selects the default pack alone. */
