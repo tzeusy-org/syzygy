@@ -2,7 +2,7 @@
 
 [Inferred] This is version 2.65 of REQ-polaris-generation-034, for syzygy-3efd.51.
 
-- It is drafted on `agent/syzygy-3efd.51-spec` over HTML figure kinds 2.64 (`dossier-html-figure-kinds`, row A-357, tag `polaris-dossier-html-figure-kinds-v2.64`), which is unlanded on `agent/syzygy-3efd.62-spec`. This branch starts there at `acc164877`.
+- It is drafted on `agent/syzygy-3efd.51-spec` over HTML figure kinds 2.64 (`dossier-html-figure-kinds`, row A-357, tag `polaris-dossier-html-figure-kinds-v2.64`), which is unlanded on `agent/syzygy-3efd.62-spec`. This branch started there at `acc164877` and merged the 2.64 rebuilt over main's 2.59 at `4b7bc0c6d` (PR #1074), over which this version is rebuilt.
 - Its code goes on `agent/syzygy-3efd.51`, based on `agent/syzygy-3efd.62` (the 2.64 code), and lands after it.
 
 ## D1. The version label, the predecessor and the numbers
@@ -11,7 +11,7 @@
   - So this change takes 2.65, row A-358 and tag `polaris-dossier-reading-depth-v2.65`, draft schema v21 and brief v29.
 - [Observed] 2.63 is the REQ-035 side version (row A-355, `agent/syzygy-3efd.96-spec`); it names no draft schema or brief and touches no sentence this version reads.
 - [Observed] The 2.64 code uses `polaris-dossier-local-draft-v21` as its unsupported-schema value in tests (it moved them there from v20). Once v21 is defined those tests no longer test an unknown schema, so this version's code moves each to v22.
-- [Observed] The predecessor, at `1eb36ff9d`, hashes to `d1b0cc69213266fdf6c705a5ed540809b9dbb76343ea9286c4273393ab798381`. If 2.64 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's subjects digest, binding and delta, and the counter's chain.
+- [Observed] The predecessor, as rebuilt at `097ecacab`, hashes to `1d0d59b21a8b20772f4ba7d31ff764ca3d7c2967a1a913a81fc8e753ea9b46e8` (it was `d1b0cc69213266fdf6c705a5ed540809b9dbb76343ea9286c4273393ab798381` at `1eb36ff9d` when this version was drafted). If 2.64 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's subjects digest, binding and delta, and the counter's chain.
 - [Inferred] Placement: the six paragraphs follow 2.64's earlier-schemas paragraph, the last paragraph of the latest draft schema, so each schema's paragraphs stay in schema order.
 
 ## D2. A schema with no new member
