@@ -2211,16 +2211,34 @@ describe('render: derived structure (version 2.3)', () => {
     expect(files.get('reference/cliffs.html')).not.toMatch(/(?:^|[^A-Za-z])conf\//u);
     expect(JSON.parse(record)).toMatchObject({ files: 9, secretPathsLeftOut: 2, facts: FACTS });
     for (const fact of JSON.parse(record).facts as Record<string, unknown>[]) expect(Object.keys(fact).filter((key) => /size|bytes|object|blob|sha|id$/iu.test(key) && key !== 'id')).toEqual([]);
-    // Version 2.70: a private repository sizes its deep-read files alone; the derived-only and withheld bands count files, never bytes.
+    // Version 2.70: a private repository reads no size; every band counts files, and the total and the tier are Unknown.
     const sizeMap = (machine as Record<string, unknown>)['sizeMap'] as Record<string, any>;
-    // Deep-read: src/kestrel.c alone (README.md, also inspected, is withheld under this policy), sized as its 192-byte fixture body.
-    expect(Buffer.byteLength(KESTREL)).toBe(192);
+    const none = { bytes: null, state: 'unknown' };
     expect({ page: sizeMap['page'], visibility: sizeMap['visibility'], bands: sizeMap['bands'], total: sizeMap['total'], tier: sizeMap['tier'] }).toEqual({
       page: 'reference/coverage.html', visibility: 'private',
-      bands: { 'deep-read': { files: 1, bytes: 192, state: 'complete' }, 'derived-only': { files: 2, bytes: null, state: 'unknown' }, withheld: { files: 6, bytes: null, state: 'unknown' } },
-      total: { bytes: 192, state: 'partial' }, tier: { tier: 'whole', floor: true, units: 2 },
+      bands: { 'deep-read': { files: 1, ...none }, 'derived-only': { files: 2, ...none }, withheld: { files: 6, ...none } },
+      total: none, tier: { tier: null, floor: false, units: 2 },
     });
-    expect(files.get('reference/coverage.html')).toContain('<p class="size-tier" data-epistemic="inferred">Tier: at least whole</p>');
+    expect((sizeMap['parts'] as { bytes: unknown }[]).every((part) => part.bytes === null)).toBe(true);
+    expect(files.get('reference/coverage.html')).toContain('Tier: Unknown</p>');
+  });
+
+  // Version 2.70 (syzygy-3efd.47): a public repository's sizes, read from object headers through the real reader.
+  it('measures a public repository in first-party bytes from the object store', async () => {
+    const run = await prepared(draft(), false);
+    const { machine } = await rendered(run);
+    const sizeMap = (machine as Record<string, unknown>)['sizeMap'] as Record<string, any>;
+    // Oracle: the fixture's nine files are all first-party, so the total is the sum of their bodies' lengths, and src/kestrel.c alone is
+    // deep-read (README.md, also inspected, is outside this policy's classes and so withheld).
+    expect(Object.values(FILES).reduce((sum, body) => sum + Buffer.byteLength(body), 0)).toBe(371);
+    expect(Buffer.byteLength(KESTREL)).toBe(192);
+    expect({ visibility: sizeMap['visibility'], bands: sizeMap['bands'], total: sizeMap['total'], tier: sizeMap['tier'] }).toEqual({
+      visibility: 'public',
+      bands: { 'deep-read': { files: 1, bytes: 192, state: 'complete' }, 'derived-only': { files: 3, bytes: 145, state: 'complete' }, withheld: { files: 5, bytes: 34, state: 'complete' } },
+      total: { bytes: 371, state: 'complete' }, tier: { tier: 'whole', floor: false, units: 2 },
+    });
+    // No part's bytes hold a withheld size: the root part's files are all withheld, so its bytes are null.
+    expect((sizeMap['parts'] as { part: string; bytes: unknown }[]).map((part) => [part.part, part.bytes])).toEqual([['(root files)', null], ['docs/', 49], ['src/', 288]]);
   });
 
   // Version 2.9 (syzygy-3efd.36): the directory map counts what the render re-derives from the tree: FILES holds 9 blob entries, 2 at the

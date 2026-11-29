@@ -717,7 +717,7 @@ async function renderSizeMap(structure: Parameters<typeof deriveSizeMap>[0]['str
   const sizeScreen = { screenPath: screen.screenPath, isSecretPath: secretPathOf(screen), visibility: screen.visibility };
   const sizes = new Map<string, number | null>();
   if (entries !== null && reader.blobSizes !== undefined) {
-    const sized = sizedPaths(entries, sizeScreen, inspected);
+    const sized = sizedPaths(entries, sizeScreen);
     try {
       const read = await reader.blobSizes(sized.map((entry) => entry.id));
       sized.forEach((entry, i) => sizes.set(entry.path, read[i] ?? null));

@@ -26,7 +26,7 @@ const MEMBER: LocalSizeMap = {
   bands: { 'deep-read': { files: 1, bytes: 4000, state: 'complete' }, 'derived-only': { files: 1, bytes: 6000, state: 'complete' }, withheld: { files: 1, bytes: 50, state: 'complete' } },
   tier: { tier: 'whole', floor: false, units: 1 },
   partBound: 1000000,
-  parts: [{ part: '(root files)', files: 1, bytes: 50, state: 'complete', over: false }, { part: 'src/', files: 2, bytes: 10000, state: 'complete', over: false }],
+  parts: [{ part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false }, { part: 'src/', files: 2, bytes: 10000, state: 'complete', over: false }],
   partsNotListed: 0,
 };
 const SALIENCE: LocalSalience = { format: 'polaris-dossier-salience/1', state: 'unknown', why: 'w' };
@@ -51,32 +51,37 @@ describe('the size and coverage reference page (version 2.70)', () => {
     expect(page).toContain('<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td><td>10050</td><td>100.0%</td></tr>');
     expect(page).toContain('<p class="size-set-apart">Set apart, in no band: 1 vendored, 0 generated, 0 symbolic link(s) and 0 submodule(s).</p>');
     expect(page).toContain('<caption>2 parts listed</caption>');
-    expect(page).toContain('<tr><th scope="row">(root files)</th><td>1</td><td>50</td></tr><tr><th scope="row">src/</th><td>2</td><td>10000</td></tr>');
+    expect(page).toContain(`<tr><th scope="row">(root files)</th><td>1</td>${UNKNOWN_CELL}</tr><tr><th scope="row">src/</th><td>2</td><td>10000</td></tr>`);
     expect(page).toContain('Show the evidence view');
     expect(page).not.toContain('<script');
     expect(page).not.toContain('private');
   });
 
-  it('shows a private repository\'s unsized bands as Unknown and the tier as a floor (Scenario: A private repository sizes the deep-read files alone)', () => {
-    const member: LocalSizeMap = { ...MEMBER, visibility: 'private', total: { bytes: 4000, state: 'partial' }, tier: { tier: 'whole', floor: true, units: 1 },
-      bands: { 'deep-read': { files: 1, bytes: 4000, state: 'complete' }, 'derived-only': { files: 1, bytes: null, state: 'unknown' }, withheld: { files: 1, bytes: null, state: 'unknown' } },
-      parts: [{ part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false }, { part: 'src/', files: 2, bytes: 4000, state: 'partial', over: false }] };
-    const page = site(member).get(PAGE)!;
-    expect(page).toContain('<p class="size-tier" data-epistemic="inferred">Tier: at least whole</p>');
-    expect(page).toContain(`<tr data-size-band="deep-read"><th scope="row">Deep-read</th><td>1</td><td>4000</td>${UNKNOWN_CELL}</tr>`);
-    expect(page).toContain(`<tr data-size-band="derived-only"><th scope="row">Derived-only</th><td>1</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
-    expect(page).toContain(`<tr data-size-band="withheld"><th scope="row">Withheld</th><td>1</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
-    expect(page).toContain(`<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td><td>at least 4000</td>${UNKNOWN_CELL}</tr>`);
-    expect(page).toContain(`<tr><th scope="row">(root files)</th><td>1</td>${UNKNOWN_CELL}</tr><tr><th scope="row">src/</th><td>2</td><td>at least 4000</td></tr>`);
-    expect(page).toContain('This repository is private, so only the deep-read files are sized');
-  });
-
-  it('shows a tier of Unknown, never a tier of 0 (Scenario: A private repository with nothing deep-read has no tier)', () => {
-    const member: LocalSizeMap = { ...MEMBER, visibility: 'private', total: { bytes: null, state: 'unknown' }, tier: { tier: null, floor: false, units: 1 },
-      bands: { 'deep-read': { files: 0, bytes: 0, state: 'complete' }, 'derived-only': { files: 2, bytes: null, state: 'unknown' }, withheld: { files: 1, bytes: null, state: 'unknown' } } };
+  it('shows a private repository\'s figures as counts of files, with the tier Unknown (Scenario: A private repository reads no size)', () => {
+    const none = { bytes: null, state: 'unknown' } as const;
+    const member: LocalSizeMap = { ...MEMBER, visibility: 'private', total: none, tier: { tier: null, floor: false, units: 1 },
+      bands: { 'deep-read': { files: 1, ...none }, 'derived-only': { files: 1, ...none }, withheld: { files: 1, ...none } },
+      parts: [{ part: '(root files)', files: 1, ...none, over: false }, { part: 'src/', files: 2, ...none, over: false }] };
     const page = site(member).get(PAGE)!;
     expect(page).toContain('<p class="size-tier" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable">Tier: Unknown</p>');
+    for (const [key, name] of [['deep-read', 'Deep-read'], ['derived-only', 'Derived-only'], ['withheld', 'Withheld']]) {
+      expect(page).toContain(`<tr data-size-band="${key}"><th scope="row">${name}</th><td>1</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
+    }
     expect(page).toContain(`<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
+    expect(page).toContain(`<tr><th scope="row">(root files)</th><td>1</td>${UNKNOWN_CELL}</tr><tr><th scope="row">src/</th><td>2</td>${UNKNOWN_CELL}</tr>`);
+    expect(page).toContain('This repository is private, so no size is read or shown');
+  });
+
+  it('rounds a share half up at an exact tie (1 of 8 is 12.5%; 1 of 16 is 6.25%, shown 6.3%; 1 of 2000 is 0.05%, shown 0.1%)', () => {
+    const shareOf = (band: number, total: number): string => {
+      const member: LocalSizeMap = { ...MEMBER, total: { bytes: total, state: 'complete' },
+        bands: { 'deep-read': { files: 1, bytes: band, state: 'complete' }, 'derived-only': { files: 1, bytes: total - band, state: 'complete' }, withheld: { files: 0, bytes: 0, state: 'complete' } } };
+      return /<tr data-size-band="deep-read">.*?<td>([^<]*)<\/td><\/tr>/u.exec(site(member).get(PAGE)!)![1]!;
+    };
+    expect(shareOf(1, 8)).toBe('12.5%');
+    expect(shareOf(1, 16)).toBe('6.3%');
+    expect(shareOf(1, 2000)).toBe('0.1%');
+    expect(shareOf(1, 2001)).toBe('0.0%');
   });
 
   it('marks an over part and counts the parts not listed', () => {
@@ -89,6 +94,7 @@ describe('the size and coverage reference page (version 2.70)', () => {
     const files = site(MEMBER);
     expect(files.get('contents.html')).toContain('<li><a href="reference/salience.html">Salience ranking</a></li><li><a href="reference/coverage.html">Size and coverage</a></li>');
     expect(JSON.parse(files.get('machine.json')!)['sizeMap']).toEqual({ page: PAGE, ...MEMBER });
+    expect(JSON.parse(files.get('machine.json')!)['pages']).toContain(PAGE);
     expect(site(MEMBER, derived, null).get('contents.html')).toContain('<li><a href="sources/index.html">Sources</a></li><li><a href="reference/coverage.html">Size and coverage</a></li>');
   });
 

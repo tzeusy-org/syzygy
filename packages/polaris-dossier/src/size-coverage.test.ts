@@ -80,10 +80,10 @@ describe('rule size-partition version 1', () => {
   });
   it('never names a directory a secret detector matches (Scenario: A part never names a directory a secret detector matches)', () => {
     const map = derived(deriveSizeMap(inputs({
-      entries: [blob('src/a.ts'), blob('src/keys/b.ts')], sizes: new Map([['src/a.ts', 700000], ['src/keys/b.ts', 400000]]), screen: screenOf([], 'public', ['src/keys']),
+      entries: [blob('src/a.ts'), blob('src/keys/b.ts')], sizes: new Map([['src/a.ts', 1100000], ['src/keys/b.ts', 400]]), screen: screenOf(['src/keys/b.ts'], 'public', ['src/keys']),
     })));
-    expect(map.parts).toEqual([{ part: 'src/', files: 2, bytes: 1100000, state: 'complete', over: true }]);
-    expect(JSON.stringify(map)).not.toContain('keys');
+    expect(map.parts).toEqual([{ part: 'src/', files: 2, bytes: 1100000, state: 'partial', over: true }]);
+    expect(JSON.stringify(map)).not.toContain('src/keys');
   });
   it('never names a directory whose only files a secret detector matches (the conf/ case)', () => {
     const map = derived(deriveSizeMap(inputs({
@@ -91,8 +91,8 @@ describe('rule size-partition version 1', () => {
       sizes: new Map([['conf/token=abcdefghijk.txt', 3], ['a.ts', 4], ['src/x.ts', 5]]),
       screen: screenOf(['conf/token=abcdefghijk.txt'], 'public', ['conf/token=abcdefghijk.txt']),
     })));
-    expect(map.parts).toEqual([{ part: '(root files)', files: 2, bytes: 7, state: 'complete', over: false }, { part: 'src/', files: 1, bytes: 5, state: 'complete', over: false }]);
-    expect(JSON.stringify(map)).not.toContain('conf');
+    expect(map.parts).toEqual([{ part: '(root files)', files: 2, bytes: 4, state: 'partial', over: false }, { part: 'src/', files: 1, bytes: 5, state: 'complete', over: false }]);
+    expect(JSON.stringify(map)).not.toContain('conf/');
   });
   it('folds a subdirectory whose only files a secret detector matches into its parent\'s own files', () => {
     const map = derived(deriveSizeMap(inputs({
@@ -102,6 +102,18 @@ describe('rule size-partition version 1', () => {
     })));
     expect(map.parts).toEqual([{ part: 'src/ (own files)', files: 1, bytes: 1, state: 'complete', over: false }, { part: 'src/a/', files: 1, bytes: 1000000, state: 'complete', over: false }]);
     expect(JSON.stringify(map)).not.toContain('src/k');
+  });
+  it('makes a (root files) part where a file folds into it and none sits at the root', () => {
+    const map = derived(deriveSizeMap(inputs({
+      entries: [blob('conf/token=abcdefghijk.txt'), blob('src/x.ts')], sizes: new Map([['conf/token=abcdefghijk.txt', 3], ['src/x.ts', 5]]),
+      screen: screenOf(['conf/token=abcdefghijk.txt'], 'public', ['conf/token=abcdefghijk.txt']),
+    })));
+    expect(map.parts).toEqual([{ part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false }, { part: 'src/', files: 1, bytes: 5, state: 'complete', over: false }]);
+  });
+  it('orders parts by full name before shortening, so names that collide once shortened keep that order', () => {
+    const long = 'd'.repeat(600);
+    const map = derived(deriveSizeMap(inputs({ entries: [blob(`${long}b/f.ts`), blob(`${long}a/f.ts`)], sizes: new Map([[`${long}a/f.ts`, 1], [`${long}b/f.ts`, 2]]) })));
+    expect(map.parts.map((part) => [part.part, part.bytes])).toEqual([[`${'d'.repeat(512)} (90 more code units)`, 1], [`${'d'.repeat(512)} (90 more code units)`, 2]]);
   });
   it('puts a top-level directory a secret detector matches under the root files', () => {
     const map = derived(deriveSizeMap(inputs({ entries: [blob('secrets/k.ts'), blob('a.ts')], sizes: new Map([['secrets/k.ts', 3], ['a.ts', 4]]), screen: screenOf([], 'public', ['secrets']) })));
@@ -130,40 +142,44 @@ describe('rule first-party-bytes version 1', () => {
     expect(map.total).toEqual({ bytes: 10050, state: 'complete' });
     expect(map.setApart).toEqual({ vendored: 1, generated: 0, links: 0, submodules: 0 });
     expect(map.tier).toEqual({ tier: 'whole', floor: false, units: 1 });
+    expect(map.parts).toEqual([
+      { part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false },
+      { part: 'src/', files: 2, bytes: 10000, state: 'complete', over: false },
+    ]);
     expect(map.visibility).toBe('public');
     expect(map.label).toBe('inferred');
     expect(map.rules).toEqual([{ rule: 'first-party-bytes', ruleVersion: 1 }, { rule: 'size-tier', ruleVersion: 1 }, { rule: 'size-partition', ruleVersion: 1 }]);
   });
-  it('sizes the deep-read files alone in a private repository (Scenario: A private repository sizes the deep-read files alone)', () => {
+  it('reads no size in a private repository (Scenario: A private repository reads no size)', () => {
     const screen = screenOf(['.env'], 'private');
-    expect(sizedPaths(VENDORED_TREE, screen, ['src/a.ts', '.env', 'vendor/lib.js']).map((e) => e.path)).toEqual(['src/a.ts']);
-    expect(sizedPaths(VENDORED_TREE, screen, null)).toEqual([]);
-    expect(sizedPaths(VENDORED_TREE, screenOf(['.env']), null).map((e) => e.path)).toEqual(['src/a.ts', 'src/b.ts', '.env']);
+    expect(sizedPaths(VENDORED_TREE, screen)).toEqual([]);
+    expect(sizedPaths(VENDORED_TREE, screenOf(['.env'])).map((e) => e.path)).toEqual(['src/a.ts', 'src/b.ts', '.env']);
+    // Every size is in the map, as a defective caller might pass it: none is used.
     const map = derived(deriveSizeMap(inputs({ entries: VENDORED_TREE, sizes: VENDORED_SIZES, screen, inspected: ['src/a.ts'] })));
     expect(map.bands).toEqual({
-      'deep-read': { files: 1, bytes: 4000, state: 'complete' },
+      'deep-read': { files: 1, bytes: null, state: 'unknown' },
       'derived-only': { files: 1, bytes: null, state: 'unknown' },
-      withheld: { files: 1, bytes: null, state: 'unknown' },
-    });
-    expect(map.total).toEqual({ bytes: 4000, state: 'partial' });
-    expect(map.tier).toEqual({ tier: 'whole', floor: true, units: 1 });
-    expect(map.parts).toEqual([
-      { part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false },
-      { part: 'src/', files: 2, bytes: 4000, state: 'partial', over: false },
-    ]);
-    // The unread sizes (6000, 50) and every figure they would make (10000, 10050) appear nowhere, even with every size in the map.
-    const text = JSON.stringify(map);
-    for (const figure of [/\b6000\b/u, /\b50\b/u, /\b10000\b/u, /\b10050\b/u, /\b6050\b/u, /\b4050\b/u]) expect(text).not.toMatch(figure);
-  });
-  it('gives a private repository with nothing deep-read no total and no tier (Scenario: A private repository with nothing deep-read has no tier)', () => {
-    const map = derived(deriveSizeMap(inputs({ entries: VENDORED_TREE, sizes: VENDORED_SIZES, screen: screenOf(['.env'], 'private'), inspected: [] })));
-    expect(map.bands).toEqual({
-      'deep-read': { files: 0, bytes: 0, state: 'complete' },
-      'derived-only': { files: 2, bytes: null, state: 'unknown' },
       withheld: { files: 1, bytes: null, state: 'unknown' },
     });
     expect(map.total).toEqual({ bytes: null, state: 'unknown' });
     expect(map.tier).toEqual({ tier: null, floor: false, units: 1 });
+    expect(map.parts).toEqual([
+      { part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false },
+      { part: 'src/', files: 2, bytes: null, state: 'unknown', over: false },
+    ]);
+    const text = JSON.stringify(map);
+    for (const figure of [/\b4000\b/u, /\b6000\b/u, /\b50\b/u, /\b10000\b/u, /\b10050\b/u, /\b4050\b/u]) expect(text).not.toMatch(figure);
+  });
+  it('shows no size of a private inspected file (Scenario: A private inspected file whose body would be withheld shows no size)', () => {
+    const map = derived(deriveSizeMap(inputs({ entries: [blob('src/a.ts')], sizes: new Map([['src/a.ts', 777]]), screen: screenOf([], 'private'), inspected: ['src/a.ts'] })));
+    expect(map.bands['deep-read']).toEqual({ files: 1, bytes: null, state: 'unknown' });
+    expect(JSON.stringify(map)).not.toContain('777');
+  });
+  it('keeps an empty private band at 0 files and 0 bytes, which is evidence of none', () => {
+    const map = derived(deriveSizeMap(inputs({ entries: [blob('src/a.ts')], sizes: new Map(), screen: screenOf([], 'private'), inspected: [] })));
+    expect(map.bands['deep-read']).toEqual({ files: 0, bytes: 0, state: 'complete' });
+    expect(map.bands.withheld).toEqual({ files: 0, bytes: 0, state: 'complete' });
+    expect(map.total).toEqual({ bytes: null, state: 'unknown' });
   });
   it('keeps a public tree with no first-party file complete at 0', () => {
     expect(derived(deriveSizeMap(inputs({ entries: [], sizes: new Map() }))).total).toEqual({ bytes: 0, state: 'complete' });

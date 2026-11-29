@@ -4,7 +4,7 @@ import { escapeHtml as escape } from './draft-preview.js';
 /** The size and coverage reference page (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47): the pinned tree in first-party bytes,
  * its three coverage bands, the size tier and the parts, so a reader can see how much of the first-party code the authoring session reports
  * reading. Vendored and generated files, symbolic links and submodules are counted apart and in no band. A figure with no evidence is shown
- * as Unknown, never as zero; a private repository sizes its deep-read files alone. Pure; no script. */
+ * as Unknown, never as zero; a private repository reads no size. Pure; no script. */
 
 export const SIZE_COVERAGE_PAGE = { path: 'reference/coverage.html', title: 'Size and coverage' } as const;
 
@@ -20,10 +20,12 @@ function bytesCell(bytes: number | null, state: LocalSizeState, over = false): s
   return `<td>${over ? `${value}, over the bound` : value}</td>`;
 }
 
-/** A band's share of the total, to one decimal place, where both are complete and the total is not 0; otherwise Unknown. */
+/** A band's share of the total as a percentage rounded half up to one decimal place, in integers so no binary fraction moves a tie, where
+ * both are complete and the total is not 0; otherwise Unknown. */
 function shareCell(band: { readonly bytes: number | null; readonly state: LocalSizeState }, total: Derived['total']): string {
   if (band.state !== 'complete' || total.state !== 'complete' || band.bytes === null || total.bytes === null || total.bytes === 0) return unknownCell();
-  return `<td>${((band.bytes / total.bytes) * 100).toFixed(1)}%</td>`;
+  const tenths = Math.floor((band.bytes * 2000 + total.bytes) / (2 * total.bytes));
+  return `<td>${Math.floor(tenths / 10)}.${tenths % 10}%</td>`;
 }
 
 const BANDS: readonly { readonly key: keyof Derived['bands']; readonly name: string }[] = [
@@ -54,7 +56,7 @@ export function sizeCoveragePage(member: LocalSizeMap, revision: string): string
     + 'Vendored and generated files, symbolic links and submodules are counted apart and are in no band, so they cannot flatter the coverage. '
     + 'The deep-read band is what the authoring session reports it inspected, and is Inferred; the derived-only band is every other first-party file the screen admits; the withheld band is what the run\'s screen excludes by path. '
     + 'The tier chooses nothing yet: no session, scout, brief or page depends on it.'
-    + (member.visibility === 'private' ? ' This repository is private, so only the deep-read files are sized: no other file\'s size is read or shown, and the derived-only and withheld bands count files alone.' : ''))}</p>`;
+    + (member.visibility === 'private' ? ' This repository is private, so no size is read or shown: every figure here is a count of files, and the total and the tier are Unknown.' : ''))}</p>`;
   const { tier, floor } = member.tier;
   const tierLine = tier === null
     ? `<p class="size-tier" data-epistemic="unknown" data-unknown-reason="${UNKNOWN_REASON}">Tier: Unknown</p>`

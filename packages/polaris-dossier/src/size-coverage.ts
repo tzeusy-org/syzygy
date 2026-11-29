@@ -9,10 +9,9 @@ import type { SalienceStructure } from './salience.js';
  * by rule `size-partition` version 1. Pure: the caller lists the tree and reads the sizes this module asks for (`sizedPaths`), from the
  * object store's headers, no body read; nothing here reads a blob, calls a model or fetches anything.
  *
- * A blob's size is not secret-bearing (it is code structure and holds no body byte), but a private repository fails closed: only a
- * deep-read file, one the screen admits by path and the authoring session reports reading, is sized. `sizedPaths` leaves every other file
- * out, so its size is never read, and the member holds no figure from which one could be subtracted out (the total is the sum of the
- * bands, never a store-wide figure).
+ * A private repository reads no size of any blob (design D4, an agent decision of the team lead): `sizedPaths` gives none, and every
+ * band and part counts its files with null bytes, so the total and the tier are Unknown. A part's bytes never include a withheld file's
+ * size, in either visibility, so no part shows one.
  */
 
 export const SIZE_MAP_FORMAT = 'polaris-dossier-size-map/1';
@@ -74,14 +73,9 @@ export const sizeMapUnknown = (why: string): SizeMap => ({ format: SIZE_MAP_FORM
 const firstParty = (entry: Pick<SizeEntry, 'path' | 'mode'>): boolean =>
   REGULAR_MODES.has(entry.mode) && !vendoredPath(entry.path) && !generatedPath(entry.path);
 
-/** Whether the rules may use a first-party file's size: always in a public repository; in a private one only for a deep-read file. */
-const sizable = (path: string, screen: SizeScreen, read: ReadonlySet<string> | null): boolean =>
-  screen.visibility === 'public' || (read !== null && read.has(path) && screen.screenPath(path) === undefined);
-
-/** The entries whose sizes the rules use: every first-party file in a public repository; in a private one, the deep-read files alone. */
-export function sizedPaths(entries: readonly SizeEntry[], screen: SizeScreen, inspected: readonly string[] | null): readonly SizeEntry[] {
-  const read = inspected === null ? null : new Set(inspected);
-  return entries.filter((entry) => firstParty(entry) && sizable(entry.path, screen, read));
+/** The entries whose sizes the rules use: every first-party file in a public repository, and none in a private one. */
+export function sizedPaths(entries: readonly SizeEntry[], screen: Pick<SizeScreen, 'visibility'>): readonly SizeEntry[] {
+  return screen.visibility === 'public' ? entries.filter(firstParty) : [];
 }
 
 /** A count of files and the sum of their known sizes, with its state: no file is complete with 0 bytes; no known size is Unknown, never 0. */
@@ -100,10 +94,18 @@ const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0
 const shortened = (path: string): string =>
   path.length <= CENSUS_PATH_LIMIT ? path : `${path.slice(0, CENSUS_PATH_LIMIT)} (${path.length - CENSUS_PATH_LIMIT} more code units)`;
 
-interface File { readonly segments: readonly string[]; readonly size: number | null; readonly secret: boolean }
+interface File { readonly segments: readonly string[]; readonly size: number | null; readonly secret: boolean; readonly withheld: boolean }
 interface Candidate { readonly name: string; readonly dir: readonly string[] | null; readonly files: readonly File[] }
 
-const knownBytes = (files: readonly File[]): number => files.reduce((sum, file) => sum + (file.size ?? 0), 0);
+/** A part's bytes: the known sizes of its files that are not withheld, so no part's bytes show a withheld size. */
+const partBytes = (files: readonly File[]): number => files.reduce((sum, file) => sum + (file.withheld ? 0 : file.size ?? 0), 0);
+
+/** A part's figure: `complete` where it holds no withheld file and every size is known; `unknown`, null, where no size in it counts. */
+function partFigure(files: readonly File[]): { readonly bytes: number | null; readonly state: SizeState } {
+  const counted = files.filter((file) => !file.withheld && file.size !== null);
+  if (counted.length === 0) return { bytes: null, state: 'unknown' };
+  return { bytes: partBytes(files), state: counted.length === files.length ? 'complete' : 'partial' };
+}
 
 /** Groups files by the directory at depth `depth` (its leading segments), keeping a group only where the derived structure would name
  * that directory: no secret detector matches it or a leading directory, and it holds a file whose own path no detector matches. Every other
@@ -128,18 +130,16 @@ function partition(files: readonly File[], isSecretPath: (path: string) => boole
   while (queue.length > 0) {
     const candidate = queue.pop()!;
     const dir = candidate.dir;
-    if (dir === null || knownBytes(candidate.files) <= SIZE_PARTITION.bound) { done.push(candidate); continue; }
+    if (dir === null || partBytes(candidate.files) <= SIZE_PARTITION.bound) { done.push(candidate); continue; }
     const { groups: subs, rest: own } = groupNamed(candidate.files, dir.length, isSecretPath);
     if (subs.size === 0) { done.push(candidate); continue; }
     for (const [sub, held] of subs) queue.push({ name: `${sub}/`, dir: sub.split('/'), files: held });
     if (own.length > 0) done.push({ name: `${dir.join('/')}/ (own files)`, dir: null, files: own });
   }
-  return done
-    .map((candidate) => {
-      const { bytes, state } = figure(candidate.files.map((file) => file.size));
-      return { part: shortened(candidate.name), files: candidate.files.length, bytes, state, over: knownBytes(candidate.files) > SIZE_PARTITION.bound };
-    })
-    .sort((a, b) => byCodeUnit(a.part, b.part));
+  // Ordered by full name before shortening, so two names that collide once shortened keep a defined order.
+  return [...done]
+    .sort((a, b) => byCodeUnit(a.name, b.name))
+    .map((candidate) => ({ part: shortened(candidate.name), files: candidate.files.length, ...partFigure(candidate.files), over: partBytes(candidate.files) > SIZE_PARTITION.bound }));
 }
 
 /** Rule `size-tier` version 1 over a total and a unit count: the first tier both of whose bounds hold; null over a null total. */
@@ -163,16 +163,15 @@ export function deriveSizeMap({ structure, entries, sizes, screen, inspected }: 
     if (vendoredPath(entry.path)) { setApart.vendored += 1; continue; }
     if (generatedPath(entry.path)) { setApart.generated += 1; continue; }
     const withheld = screen.screenPath(entry.path) !== undefined;
-    // A private repository sizes a deep-read file alone: any other file's size is never looked up, whatever the map holds.
-    const size = sizable(entry.path, screen, read) ? sizes.get(entry.path) ?? null : null;
+    // A private repository reads no size: none is looked up, whatever the map holds.
+    const size = screen.visibility === 'public' ? sizes.get(entry.path) ?? null : null;
     bands[withheld ? 'withheld' : read?.has(entry.path) ? 'deep-read' : 'derived-only'].push(size);
     const segments = entry.path.split('/');
-    files.push({ segments, size, secret: secretOrUnder(segments, screen.isSecretPath) });
+    files.push({ segments, size, secret: secretOrUnder(segments, screen.isSecretPath), withheld });
   }
   const band = (name: SizeBand): BandFigure => {
     if (name !== 'withheld' && read === null) return { files: null, bytes: null, state: 'unknown' };
     const sized = bands[name];
-    if (name !== 'deep-read' && screen.visibility === 'private') return sized.length === 0 ? { files: 0, bytes: 0, state: 'complete' } : { files: sized.length, bytes: null, state: 'unknown' };
     return { files: sized.length, ...figure(sized) };
   };
   const figures = { 'deep-read': band('deep-read'), 'derived-only': band('derived-only'), withheld: band('withheld') };
