@@ -1,0 +1,154 @@
+{
+  "subject": {
+    "tree": "syzygy (this repository)",
+    "commit": "d5386d6227ede79acc349f1c5387d809f0b4a43a",
+    "policy": "polaris-butlers-project-shape-secrets dossier-declared-source/2.0.0",
+    "consented": [
+      "code-content",
+      "project-documentation"
+    ],
+    "renderMembers": [
+      "changelogTimeline",
+      "docsAndCode",
+      "manifestFacts",
+      "roughEdges",
+      "testNames"
+    ],
+    "checkMembers": [
+      "importFacts",
+      "manifestFacts",
+      "testNames"
+    ],
+    "measuredOn": "tzeusy, the main checkout's .git as the clone, warm page cache"
+  },
+  "basis": "docs/evidence/syzygy-5dhm-141/body_reads_measure.mts, run with npx tsx --conditions=source against the clone path and the subject commit, three runs each; each member digest is sha256 of JSON.stringify of the member",
+  "command": "npx tsx --conditions=source docs/evidence/syzygy-5dhm-141/body_reads_measure.mts /home/orca/orca/projects/syzygy d5386d6227ede79acc349f1c5387d809f0b4a43a <label> 3",
+  "before": {
+    "codeAt": "d5386d6227ede79acc349f1c5387d809f0b4a43a",
+    "reads": "render: manifest facts, test names and the changelog timeline one readBlobs([path]) call per file, rough edges and docs and code through the syzygy-5dhm.138 session; check: three readers, one readBlobs([path]) call per file",
+    "render": {
+      "digests": {
+        "changelogTimeline": "6ce806e717cae7c57c822a39e4e2e1601941e971a4262472c5a958ca3ea5d668",
+        "docsAndCode": "b16bd31cecfd75573c03a992aaa6f348102dc1f78c8528946d47fe4c29df972a",
+        "manifestFacts": "53d6edfae95283fd00552087e821bbfe7aaf5c754001a0a384b980c0f73de8e7",
+        "roughEdges": "30b275de11782c5220c4379ecfe6315a78d2164eb99600708b8737b1d1dc66f1",
+        "testNames": "f828fcea17461fac3e887367a2bbfb4dccd93f80205a767229c57a2cece831e3"
+      },
+      "samples": [
+        {
+          "elapsedMs": 29287,
+          "readersOpened": 4,
+          "readBlobsCalls": 281,
+          "sessionsOpened": 1
+        },
+        {
+          "elapsedMs": 28937,
+          "readersOpened": 4,
+          "readBlobsCalls": 281,
+          "sessionsOpened": 1
+        },
+        {
+          "elapsedMs": 29400,
+          "readersOpened": 4,
+          "readBlobsCalls": 281,
+          "sessionsOpened": 1
+        }
+      ],
+      "medianMs": 29287
+    },
+    "check": {
+      "digests": {
+        "importFacts": "a2cc15b11ea8970e25e73398d925d8c5c5c6b47f0790e8192286222509c271f9",
+        "manifestFacts": "53d6edfae95283fd00552087e821bbfe7aaf5c754001a0a384b980c0f73de8e7",
+        "testNames": "f828fcea17461fac3e887367a2bbfb4dccd93f80205a767229c57a2cece831e3"
+      },
+      "samples": [
+        {
+          "elapsedMs": 16506,
+          "readersOpened": 3,
+          "readBlobsCalls": 728,
+          "sessionsOpened": 0
+        },
+        {
+          "elapsedMs": 16288,
+          "readersOpened": 3,
+          "readBlobsCalls": 728,
+          "sessionsOpened": 0
+        },
+        {
+          "elapsedMs": 16407,
+          "readersOpened": 3,
+          "readBlobsCalls": 728,
+          "sessionsOpened": 0
+        }
+      ],
+      "medianMs": 16407
+    }
+  },
+  "after": {
+    "codeAt": "83d1f01cbd0ea6b1e335b28481b13fd59db23080",
+    "reads": "render: one session for manifest facts, one shared by the four members after the maps; check: one 1 MiB session for manifests and tests, one 256 KiB session for imports",
+    "render": {
+      "digests": {
+        "changelogTimeline": "6ce806e717cae7c57c822a39e4e2e1601941e971a4262472c5a958ca3ea5d668",
+        "docsAndCode": "b16bd31cecfd75573c03a992aaa6f348102dc1f78c8528946d47fe4c29df972a",
+        "manifestFacts": "53d6edfae95283fd00552087e821bbfe7aaf5c754001a0a384b980c0f73de8e7",
+        "roughEdges": "30b275de11782c5220c4379ecfe6315a78d2164eb99600708b8737b1d1dc66f1",
+        "testNames": "f828fcea17461fac3e887367a2bbfb4dccd93f80205a767229c57a2cece831e3"
+      },
+      "samples": [
+        {
+          "elapsedMs": 25027,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        },
+        {
+          "elapsedMs": 24710,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        },
+        {
+          "elapsedMs": 24468,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        }
+      ],
+      "medianMs": 24710
+    },
+    "check": {
+      "digests": {
+        "importFacts": "a2cc15b11ea8970e25e73398d925d8c5c5c6b47f0790e8192286222509c271f9",
+        "manifestFacts": "53d6edfae95283fd00552087e821bbfe7aaf5c754001a0a384b980c0f73de8e7",
+        "testNames": "f828fcea17461fac3e887367a2bbfb4dccd93f80205a767229c57a2cece831e3"
+      },
+      "samples": [
+        {
+          "elapsedMs": 4788,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        },
+        {
+          "elapsedMs": 4975,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        },
+        {
+          "elapsedMs": 4570,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        }
+      ],
+      "medianMs": 4788
+    }
+  },
+  "membersIdentical": true,
+  "notes": [
+    "The render figure is dominated by derivation in rough edges and docs and code, which already read through a session before this change; the 281 readBlobs calls it removes cost about 4.6 s."
+  ]
+}
