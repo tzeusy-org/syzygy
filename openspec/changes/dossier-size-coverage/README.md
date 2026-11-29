@@ -3,7 +3,7 @@
 [Inferred] Version 2.70 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.47 (pursuit 2026-11-21, Q10 slice 1). Each operator-agent render measures the pinned tree in first-party bytes and from them picks a size tier, divides the files into parts, and maps their coverage in three bands:
 
 - first-party bytes are the sizes the clone's object store records for the blobs that rules `vendored-path` and `generated-path` do not set apart, read with no file body; vendored and generated files, symbolic links and submodules are counted apart and never flatter a band;
-- the bands are deep-read (what the authoring session reports it inspected), derived-only (the rest) and withheld (what the run's screen excludes by path); a private repository never reads or shows a withheld file's size;
+- the bands are deep-read (what the authoring session reports it inspected), derived-only (the rest) and withheld (what the run's screen excludes by path); a private repository fails closed: only deep-read files are sized, and the derived-only and withheld bands count files alone, so no size of a file screening might withhold is read or shown;
 - a band with no evidence is Unknown, never 0 (VIS-2);
 - one reference page, `reference/coverage.html`, and one machine member, `sizeMap`, state the result; the tier chooses nothing yet (no scouts, no atlas pages).
 

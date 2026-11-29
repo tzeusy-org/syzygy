@@ -6,7 +6,7 @@
 
 - [Observed] A sweep of main and all 499 `origin` branches on 2026-11-29 found REQ-034 versions up to 2.84 on main, 2.69 claimed by the CLI and library packs change (`dossier-cli-library-packs`, syzygy-3efd.44, rows up to A-365 on `agent/syzygy-3efd.44-spec`), and 2.81 and 2.82 given to other lanes (row A-361's note). No ref names 2.70. So this change takes 2.70, row A-366 and tag `polaris-dossier-size-coverage-v2.70`.
 - [Observed] Built over 2.68, the effective text on main. If 2.69 lands first, this version is rebuilt over it by the build script's four predecessor constants; its one anchor is the first sentence of 2.84's review-page paragraph, which 2.69 would have to change to break.
-- [Observed] REQ-034 goes from 432 to 441 scenarios. No draft schema or brief version is taken.
+- [Observed] REQ-034 goes from 432 to 442 scenarios. No draft schema or brief version is taken.
 
 ## D2. First-party bytes: what is counted, and how a size is read
 
@@ -21,11 +21,13 @@
 - [Inferred] `deep-read` is the draft's discovery account's `inspected` list, matched exactly. It is the authoring session's own report and is labelled Inferred, as the Discovery page already labels it ("Self-reported; Inferred."). Citations, excerpts and quotations were considered as further evidence and left for a later version: they show a file was cited, not that it was read.
 - [Inferred] A band with no files is `complete` with 0 bytes, which is evidence of none. A band whose sizes are all Unknown, a private repository's withheld band, and the two reading bands where the draft has no readable `inspected` list, are `unknown` with null bytes, never 0 (VIS-2). The bands' bytes sum to the first-party total by construction; where any band is not `complete` the total is a floor.
 
-## D4. A private repository
+## D4. A private repository: fail closed
 
-- [Observed] The policy's code-structure rule (`POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json`, its `contentClassification` code-structure rule) withholds, for a private repository, "the object id and size of a blob that is excluded or withheld on any ground"; the bead repeats it: count such paths, not their bytes.
-- [Inferred] So the size of a withheld file is never read, not only never shown. Its band counts files and has null bytes. A part holding it counts it in its files and not in its bytes. No field holds a figure from which its size could be subtracted out: the total is the sum of the known bands, never a store-wide figure.
-- [Inferred] Residual, stated for the review: a private file whose path the screen admits, but whose body would be withheld if a step read it, has its size counted, since the rule reads no body and the band places it by path. The policy withholds the size of a blob "excluded or withheld on any ground", and such a blob has not been excluded at this render. The alternative, using no size at all for a private repository, would make every private tier and band Unknown. A later step that reads the body and withholds it does not move the earlier count.
+- [Observed] The policy's code-structure rule (`POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json`, its `contentClassification` code-structure rule) counts the paths, object ids and sizes of admitted snapshot entries as code structure, and for a private repository withholds "the object id and size of a blob that is excluded or withheld on any ground". The bead repeats it: count such paths, not their bytes.
+- [Inferred] A blob's size is not secret-bearing: it is one number from the object header and carries no byte of the body. The spec says so, and says no size is ever shown for a withheld path except as the withheld band's sum in a public repository.
+- [Inferred] Even so, a private repository fails closed (decided by the lead, 2026-11-29). A path-only rule cannot know whether screening would withhold a body it never read, and anything near SEC-5 is treated as owner-class when unsure. So there a size is read only for a deep-read file: its path is admitted, and the authoring session reports reading its body. Derived-only and withheld files count files only, with null bytes. The total is the deep-read bytes, a floor, so the tier reads `at least <tier>`. Where no file is deep-read, the total and the tier are Unknown, never a tier of 0. No field holds a figure from which an unread size could be subtracted out.
+- [Inferred] The alternative was rejected. The first draft sized every admitted path in a private repository, so a file whose body screening would withhold if read still had its size counted.
+- [Inferred] A public repository keeps the path rule: every first-party file is sized, the withheld band included.
 
 ## D5. The tiers
 
@@ -35,7 +37,7 @@
 
 ## D6. The partition
 
-- [Inferred] Parts follow the tree: one per top-level unit, plus the root files. A part over 1,000,000 known bytes is split into its immediate subdirectories and its own files, recursively. A directory that cannot be split further stays one part and is marked over. A directory a secret detector matches, or one under such a directory, is never a candidate and so never names a part: its files stay in the part above it, as the derived structure never names such a path. Part names are shortened as the census shortens a path. The bound equals the `whole` tier's byte bound, so each part is a size a session could read whole. Parts are named by path so a reader can find each one. Every first-party file lies in exactly one part.
+- [Inferred] Parts follow the tree: one per top-level unit, plus the root files. A part over 1,000,000 known bytes is split into its immediate subdirectories and its own files, recursively. A directory that cannot be split further stays one part and is marked over. A directory is a candidate only where the derived structure would name it: no secret detector matches it or a leading directory, and it holds at least one file whose path no detector matches. Otherwise its files stay in the part above it. The second condition came from check:all: a directory holding only a secret-path file (`conf/` in the render fixture) would otherwise have named a part. Part names are shortened as the census shortens a path. The bound equals the `whole` tier's byte bound, so each part is a size a session could read whole. Parts are named by path so a reader can find each one. Every first-party file lies in exactly one part.
 - [Inferred] At most 500 parts are listed, with a count of the rest, so the member stays bounded.
 
 ## D7. The member, the page and the bytes

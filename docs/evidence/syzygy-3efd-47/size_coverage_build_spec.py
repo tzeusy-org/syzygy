@@ -8,7 +8,7 @@ Usage: size_coverage_build_spec.py <worktree> <out>.
 1. Three paragraphs immediately after the top-unit coverage review-page paragraph (design D2 to D5): rules `first-party-bytes`,
    `size-tier` and `size-partition` version 1, the bands and their states; the tier and the partition; the member `sizeMap`, the
    reference page `reference/coverage.html` and the machine member.
-2. Nine scenarios, last in the requirement (design D6).
+2. Ten scenarios, last in the requirement (design D6).
 """
 import pathlib
 import sys
@@ -31,8 +31,8 @@ lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row 
             "sizes the clone's object store records for the blobs that rules `vendored-path` and `generated-path` do not set apart, "
             "read with no file body, and from them and the unit count picks a size tier, divides the files into parts of at most "
             "1,000,000 bytes and maps their coverage in three bands: deep-read, what the authoring session reports it inspected; "
-            "derived-only, the rest; and withheld, what the run's screen excludes, whose sizes a private repository never reads or "
-            "shows. A band with no evidence is Unknown, never 0. One reference page and one machine member state the result; the "
+            "derived-only, the rest; and withheld, what the run's screen excludes. A private repository sizes the deep-read files "
+            "alone and counts the rest by file, so the size of a file screening might withhold is never read or shown. A band with no evidence is Unknown, never 0. One reference page and one machine member state the result; the "
             "tier chooses nothing yet. Every other sentence and scenario of the predecessor is carried unchanged; the exact changes "
             "are in SEMANTIC-DELTA.md. Unmentioned effective requirements are unchanged.")
 
@@ -55,15 +55,22 @@ RULES = (
     '`withheld`, where the run\'s screen excludes its path on any ground before any read (a denied path, a path a secret '
     'detector matches, a path no content class admits); `deep-read`, where the draft\'s discovery account lists the path, '
     'exactly, among its `inspected` paths; and `derived-only` otherwise, a file the dossier knows only by what the derived '
-    'structure and Syzygy\'s other rules derive from the tree. For a repository whose visibility is private, the size of a '
-    '`withheld` file is never read, used, recorded or shown, as the policy\'s code-structure rule withholds the object id and '
-    'size of a blob excluded or withheld on any ground: the band counts its files and its bytes are null. A band\'s bytes are the '
+    'structure and Syzygy\'s other rules derive from the tree. A blob\'s size is not secret-bearing: it is code structure under '
+    'the policy\'s code-structure rule and carries no byte of the body. Even so, the rule fails closed for a repository whose '
+    'visibility is private, since that rule withholds the object id and size of a blob excluded or withheld on any ground, and a '
+    'file this rule does not read may be one screening would withhold: there a size is read, used, recorded or shown only for a '
+    '`deep-read` file, whose path the screen admits and whose body the authoring session reports it read, and the size of a '
+    '`derived-only` or `withheld` file is never read, used, recorded or shown; each of those two bands counts its files and its '
+    'bytes are null. No size is ever shown for a withheld path, in either visibility, but as the withheld band\'s sum in a public '
+    'repository. A band\'s bytes are the '
     'sum of its files\' sizes, with a state: `complete` where every size in it is known, `partial` where some are Unknown, so '
-    'the sum is a floor, and `unknown`, the bytes null, never 0 (VIS-2), where none is known, where the band is `withheld` in a '
-    'private repository, or, for `deep-read` and `derived-only`, where the draft holds no discovery account whose `inspected` '
+    'the sum is a floor, and `unknown`, the bytes null, never 0 (VIS-2), where none is known, where the band holds a file and '
+    'is `withheld` or `derived-only` in a private repository, or, for `deep-read` and `derived-only`, where the draft holds no discovery account whose `inspected` '
     'list can be read; a band with no files is `complete` with 0 bytes, which is evidence of none, not an absence of evidence. '
     'The first-party total is the sum of the three bands\' bytes, so the bands sum to it exactly; its state is `complete` where '
-    'every band is, `unknown` where every band\'s bytes are null, and `partial` otherwise, the known bytes being a floor. The '
+    'every band is; `unknown`, the bytes null, where every band\'s bytes are null, or where some band holds a file and no band '
+    'that holds a file has a known byte, as in a private repository whose deep-read band holds no file; and `partial` '
+    'otherwise, the known bytes being a floor. The '
     'split between `deep-read` and `derived-only` is Inferred, since it rests on the authoring session\'s own report of what it '
     'inspected; the first-party set, each band\'s file count and the sizes are derived by rule. A path the discovery account '
     'lists that is not a first-party file adds to no band. A body this rule does not read may still be withheld later, when a '
@@ -87,13 +94,15 @@ TIER = (
     'subdirectory, named by its path and `/`, and, where it holds first-party files directly, one candidate for those named '
     '`<path>/ (own files)`; this repeats until no candidate can be replaced, and every candidate left is a part, one that still '
     'exceeds 1,000,000 known bytes being marked over. Parts are listed in code-unit order of name, each with its file count, its '
-    'known bytes and its bytes\' state as a band states them; in a private repository a withheld file counts in its part\'s '
-    'files and never in its bytes, which are then `partial`, or `unknown` where it holds no other file. Each first-party file '
+    'known bytes and its bytes\' state as a band states them; in a private repository a derived-only or withheld file counts in its '
+    'part\'s files and never in its bytes, which are then `partial`, or `unknown` where the part holds no deep-read file. Each first-party file '
     'lies in exactly one part, so the parts\' file counts sum to the first-party file count, and their known bytes to the total\'s. '
-    'A part is never named by a directory whose path, or any of whose leading directories, a secret detector of the run\'s screen '
-    'matches: such a directory is never made a candidate, and its files stay in the candidate that would otherwise have been '
-    'replaced, its own files or, at the top level, `(root files)`, so a part\'s name never names what the derived structure leaves '
-    'out. A name longer than the census\'s path bound is shortened as the census shortens one.'
+    'A part is never named by a directory the derived structure would not name: a directory is made a candidate only where no '
+    'secret detector of the run\'s screen matches its path or any of its leading directories, and it holds at least one '
+    'first-party file whose path, and each of whose leading directories, no secret detector matches. A file under a directory '
+    'that is not made a candidate stays in the candidate that would otherwise have been replaced, its own files or, at the top '
+    'level, `(root files)`, so a part\'s name never names what the derived structure leaves out, a directory whose only files '
+    'are left out included. A name longer than the census\'s path bound is shortened as the census shortens one.'
 )
 
 MEMBER = (
@@ -108,7 +117,7 @@ MEMBER = (
     '`tier.units` U, and `parts` one row `{"part", "files", "bytes", "state", "over"}` per part in order, at most 500 rows, '
     '`partsNotListed` counting the parts beyond them; or `{"format", "state": "unknown", "why"}` where the derived structure is '
     'not `derived` at this render or the pinned tree\'s entries cannot be listed. A private repository\'s member holds no size '
-    'of a withheld file, and no figure from which one could be subtracted out, in any field. The render derives the member '
+    'of a derived-only or withheld file, and no figure from which one could be subtracted out, in any field. The render derives the member '
     'itself, from the clone it already reads; check does not write it, and no reader takes it from a stored record.'
 )
 
@@ -119,8 +128,8 @@ PAGE = (
     '`<section id="size-coverage" data-reading-level="1" data-topics="">` holds: a note naming the revision, the three rules and '
     'their versions, that each size is the one the object store records and no file body was read, that vendored and generated '
     'files, symbolic links and submodules are counted apart and in no band, that the deep-read band is what the authoring '
-    'session reports it inspected and is Inferred, that the tier chooses nothing yet, and, for a private repository, that a '
-    'withheld file\'s size is never read or shown; the line `Tier: ` followed by the tier, `at least ` and the tier, or `Unknown` '
+    'session reports it inspected and is Inferred, that the tier chooses nothing yet, and, for a private repository, that only the '
+    'deep-read files are sized and no other file\'s size is read or shown; the line `Tier: ` followed by the tier, `at least ` and the tier, or `Unknown` '
     'marked `data-epistemic="unknown"`, and the line `Bounds: <code>` the bounds `</code>`; under `<h2>Coverage</h2>` a table '
     'with one row per band in the order deep-read, derived-only, withheld, then a row `First-party total`, with the column '
     'headers `Band`, `Files`, `Bytes` and `Share`, the bytes written with no separator, a share being the band\'s bytes over the '
@@ -163,11 +172,16 @@ SCENARIOS = '''
 - **THEN** the bands are deep-read 1 file and 4000 bytes, derived-only 1 file and 6000 bytes, withheld 1 file and 50 bytes, each `complete`, the first-party total is 3 files and 10050 bytes, `setApart.vendored` is 1, and `vendor/lib.js` adds to no band
 - **AND** the page's coverage table shows the shares `39.8%`, `59.7%` and `0.5%`, and the tier `whole`
 
-#### Scenario: A private repository counts a withheld file and never its size
+#### Scenario: A private repository sizes the deep-read files alone
 
 - **WHEN** the tree of the vendored-code scenario is rendered for a repository whose visibility is private
-- **THEN** the withheld band is 1 file with `bytes` null and state `unknown`, the total is `{"bytes": 10000, "state": "partial"}`, the tier is `whole` with `floor` true and the page reads `Tier: at least whole`
-- **AND** the `.env` blob's size is not read, and no rendered page, `machine.json` or member field holds it or a figure from which it could be subtracted out; the withheld row's bytes and share cells read `Unknown`
+- **THEN** the bands are deep-read 1 file and 4000 bytes, `complete`; derived-only 1 file with `bytes` null and state `unknown`; and withheld 1 file with `bytes` null and state `unknown`; the total is `{"bytes": 4000, "state": "partial"}`, the tier is `whole` with `floor` true and the page reads `Tier: at least whole`
+- **AND** the sizes of `src/b.ts` and `.env` are not read, the parts are `(root files)` with 1 file and `bytes` null, and `src/` with 2 files and 4000 bytes, `partial`, and no rendered page, `machine.json` or member field holds either size or a figure from which one could be subtracted out
+
+#### Scenario: A private repository with nothing deep-read has no tier
+
+- **WHEN** the same private tree is rendered from a draft whose discovery account lists no path among its `inspected` paths
+- **THEN** the deep-read band is 0 files and 0 bytes, `complete`, the derived-only band 2 files and the withheld band 1 file, each with `bytes` null, the total is `{"bytes": null, "state": "unknown"}`, `tier.tier` is null and the page reads `Tier: Unknown`, never a tier of a total of 0
 
 #### Scenario: A size the store cannot give is a floor, never zero
 
@@ -179,6 +193,7 @@ SCENARIOS = '''
 - **WHEN** a tree's only top-level unit `src/` holds `src/a.ts` of 700000 bytes and `src/keys/b.ts` of 400000 bytes, and a secret detector of the run's screen matches the path `src/keys`
 - **THEN** `src/` is not replaced, since its one subdirectory with a first-party file may not be a candidate, and `parts` is one row `src/` with 2 files, marked over
 - **AND** no part's name, nor any other field of the member, page or `machine.json`, holds `src/keys`
+- **AND** where instead the tree's top-level directory `conf/` holds only `conf/token=abcdefghijk.txt`, whose path a secret detector matches, no part is named `conf/`: the file counts in `(root files)`, and no field of the member, page or `machine.json` holds `conf`
 
 #### Scenario: The size and coverage page
 
