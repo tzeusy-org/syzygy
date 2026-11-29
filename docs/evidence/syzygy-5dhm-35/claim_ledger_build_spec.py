@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build, over salience ranking 2.80 (rebuilt from reading depth 2.65 once 2.80 landed first), the MODIFIED REQ-polaris-generation-034 in which check can compare the claim ledgers of two revisions of a draft, so a
+"""Build the MODIFIED REQ-polaris-generation-034 in which check can compare the claim ledgers of two revisions of a draft, so a
 separate editor may change how claims read and never what they claim (syzygy-5dhm.35, R6 S1).
 
 Built from the predecessor's bytes by anchored edits; every edit asserts its anchor occurs exactly once.
@@ -16,10 +16,10 @@ V = '2.83'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
 # The predecessor: its path, the start of its title line, its version, the name the preamble gives it, and its last paragraph.
-PREDECESSOR = 'openspec/changes/dossier-salience/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier salience ranking'
-PRED_VERSION = '2.80'
-PRED_NAME = 'salience ranking'
+PREDECESSOR = 'openspec/changes/dossier-reading-depth/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier reading depth'
+PRED_VERSION = '2.65'
+PRED_NAME = 'reading depth'
 ANCHOR = 'A draft in schema v20 or earlier SHALL be checked and rendered exactly as version 2.64 checks and renders it'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 

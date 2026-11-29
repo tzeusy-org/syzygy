@@ -3987,6 +3987,23 @@ SAL_SUBJECTS = {
 }
 SAL_BOUND_PARTS = len(SAL_SUBJECTS)
 
+# The v2.66 running example (syzygy-3efd.54): one MODIFIED REQ-polaris-generation-034 after
+# the v2.80 salience ranking, adopted by an agent row and its version tag.
+REX_CHANGE = "dossier-running-example"
+REX_HOME = f"{CHANGES}/{REX_CHANGE}"
+REX_SPEC = f"{REX_HOME}/proposed/polaris-generation/spec.md"
+REX_UNION = f"{REX_HOME}/GOVERNING-DEPENDENCIES.json"
+REX_TAG = "polaris-dossier-running-example-v2.66"
+REX_STATUS_PREFIX = f"[Running example amendment 2.66]({REX_HOME})"
+REX_INDEX_PREFIX = f"| [`{REX_CHANGE}`]("
+REX_REPLACES = (POLARIS_ID + "034",)
+REX_COUNT_SCOPE = "With the running example"
+REX_COUNT_PREFIX = "With the running example version effective, Polaris has "
+REX_SUBJECTS = {
+    REX_SPEC: "f4f5a281856155e70aeb003afec687a1f0d310fa4a6d4e6166a79a7f7b074251",
+}
+REX_BOUND_PARTS = len(REX_SUBJECTS)
+
 # The v2.63 verdict screening (syzygy-3efd.96): one MODIFIED REQ-polaris-generation-035 over the
 # v2.28 coverage-hold text, in force only while v2.28 is, composed after the REQ-034 chain for
 # ordering alone, adopted by an agent row and its version tag.
@@ -4004,23 +4021,6 @@ VSCREEN_SUBJECTS = {
     VSCREEN_SPEC: "238b5db13a3416057bbacecbe2b503ac804562e54c6a2b9898eaf3d637b4d96f",
 }
 VSCREEN_BOUND_PARTS = len(VSCREEN_SUBJECTS)
-
-# The v2.83 claim-ledger equality (syzygy-5dhm.35): one MODIFIED REQ-polaris-generation-034 after
-# the v2.80 salience ranking, adopted by an agent row and its version tag.
-CLEQ_CHANGE = "dossier-claim-ledger-equality"
-CLEQ_HOME = f"{CHANGES}/{CLEQ_CHANGE}"
-CLEQ_SPEC = f"{CLEQ_HOME}/proposed/polaris-generation/spec.md"
-CLEQ_UNION = f"{CLEQ_HOME}/GOVERNING-DEPENDENCIES.json"
-CLEQ_TAG = "polaris-dossier-claim-ledger-equality-v2.83"
-CLEQ_STATUS_PREFIX = f"[Claim-ledger equality amendment 2.83]({CLEQ_HOME})"
-CLEQ_INDEX_PREFIX = f"| [`{CLEQ_CHANGE}`]("
-CLEQ_REPLACES = (POLARIS_ID + "034",)
-CLEQ_COUNT_SCOPE = "With the claim-ledger equality"
-CLEQ_COUNT_PREFIX = "With the claim-ledger equality version effective, Polaris has "
-CLEQ_SUBJECTS = {
-    CLEQ_SPEC: "7724f119ab9ca28df0c16277649fb943a4faa4f305d007d79ee926fc314fba00",
-}
-CLEQ_BOUND_PARTS = len(CLEQ_SUBJECTS)
 
 # The v2.46 URL lean run (syzygy-k54o.3.2): MODIFIED REQ-polaris-generation-025 and 047 over the
 # effective v2.1 URL declared-source run, adopted by an agent row and its version tag.
@@ -5190,25 +5190,12 @@ def rdep_disposition(root, rows):
     return None
 
 
-def is_cleq_row(line):
-    return _is_reviewed_version_row(line, CLEQ_TAG, CLEQ_SUBJECTS)
-
-
-def cleq_rows(root):
-    return [[cell.strip() for cell in line.split("|")[1:-1]]
-            for line in adoption_table_rows(root) if is_cleq_row(line)]
-
-
-def cleq_disposition(root, rows):
-    if CLEQ_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
-        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
-        return recorded_disposition(root, identity, commit.strip("`"), CLEQ_TAG,
-                                    CLEQ_SUBJECTS, plain_revert=True)
-    return None
-
-
 def is_sal_row(line):
     return _is_reviewed_version_row(line, SAL_TAG, SAL_SUBJECTS)
+
+
+def is_rex_row(line):
+    return _is_reviewed_version_row(line, REX_TAG, REX_SUBJECTS)
 
 
 def sal_rows(root):
@@ -5216,11 +5203,21 @@ def sal_rows(root):
             for line in adoption_table_rows(root) if is_sal_row(line)]
 
 
+def rex_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_rex_row(line)]
+
+
 def sal_disposition(root, rows):
     if SAL_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
         identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
         return recorded_disposition(root, identity, commit.strip("`"), SAL_TAG,
                                     SAL_SUBJECTS, plain_revert=True)
+def rex_disposition(root, rows):
+    if REX_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), REX_TAG,
+                                    REX_SUBJECTS, plain_revert=True)
     return None
 
 
@@ -5258,6 +5255,25 @@ def sal_delta(root, findings):
     added = p5_advice_member_delta(read_text(root, RDEP_SPEC) or "", read_text(root, SAL_SPEC) or "")
     if added is None:
         findings.append("POLARIS salience ranking: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def rex_binding(root):
+    """Apply the running example only over the effective v2.80 salience ranking REQ-034."""
+    return _reviewed_version_binding(
+        root, rex_rows(root), rex_disposition,
+        version_tag=REX_TAG, subjects_map=REX_SUBJECTS, spec=REX_SPEC,
+        predecessor=sal_binding, predecessor_label="v2.80 salience ranking", version="v2.66",
+        label="running example",
+    )
+
+
+def rex_delta(root, findings):
+    """Scenarios the running example adds to REQ-034 over the salience ranking, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, SAL_SPEC) or "", read_text(root, REX_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS running example: cannot count predecessor and successor for 034")
         return 0
     return added
 
@@ -5304,25 +5320,6 @@ def vscreen_delta(root, findings):
             return 0
         counts.append(members[0])
     return counts[1] - counts[0]
-
-
-def cleq_binding(root):
-    """Apply the claim-ledger equality only over the effective v2.80 salience ranking REQ-034."""
-    return _reviewed_version_binding(
-        root, cleq_rows(root), cleq_disposition,
-        version_tag=CLEQ_TAG, subjects_map=CLEQ_SUBJECTS, spec=CLEQ_SPEC,
-        predecessor=sal_binding, predecessor_label="v2.80 salience ranking", version="v2.83",
-        label="claim-ledger equality",
-    )
-
-
-def cleq_delta(root, findings):
-    """Scenarios the claim-ledger equality adds to REQ-034 over the salience ranking, counted from both texts."""
-    added = p5_advice_member_delta(read_text(root, SAL_SPEC) or "", read_text(root, CLEQ_SPEC) or "")
-    if added is None:
-        findings.append("POLARIS claim-ledger equality: cannot count predecessor and successor for 034")
-        return 0
-    return added
 
 
 def is_leanrun_row(line):
@@ -6440,6 +6437,15 @@ def check_outcomes(root, report):
         subjects_seen += SAL_BOUND_PARTS
     r1 += sal_records
     r2 += sal_subjects
+    rex_retired_by = rex_disposition(root, rex_rows(root))
+    rex_amendment, rex_records, rex_subjects = rex_binding(root)
+    if rex_retired_by:
+        records += 2
+    elif rex_amendment is not None or rex_records or rex_subjects:
+        records += 1
+        subjects_seen += REX_BOUND_PARTS
+    r1 += rex_records
+    r2 += rex_subjects
     vscreen_retired_by = vscreen_disposition(root, vscreen_rows(root))
     vscreen_amendment, vscreen_records, vscreen_subjects = vscreen_binding(root)
     if vscreen_retired_by:
@@ -6449,15 +6455,6 @@ def check_outcomes(root, report):
         subjects_seen += VSCREEN_BOUND_PARTS
     r1 += vscreen_records
     r2 += vscreen_subjects
-    cleq_retired_by = cleq_disposition(root, cleq_rows(root))
-    cleq_amendment, cleq_records, cleq_subjects = cleq_binding(root)
-    if cleq_retired_by:
-        records += 2
-    elif cleq_amendment is not None or cleq_records or cleq_subjects:
-        records += 1
-        subjects_seen += CLEQ_BOUND_PARTS
-    r1 += cleq_records
-    r2 += cleq_subjects
     leanrun_retired_by = leanrun_disposition(root, leanrun_rows(root))
     leanrun_amendment, leanrun_records, leanrun_subjects = leanrun_binding(root)
     if leanrun_retired_by:
@@ -6568,10 +6565,10 @@ def check_outcomes(root, report):
         retirement += f"; v2.65 inactive by {rdep_retired_by}"
     if sal_retired_by:
         retirement += f"; v2.80 inactive by {sal_retired_by}"
+    if rex_retired_by:
+        retirement += f"; v2.66 inactive by {rex_retired_by}"
     if vscreen_retired_by:
         retirement += f"; v2.63 inactive by {vscreen_retired_by}"
-    if cleq_retired_by:
-        retirement += f"; v2.83 inactive by {cleq_retired_by}"
     if leanrun_retired_by:
         retirement += f"; v2.46 inactive by {leanrun_retired_by}"
     if vbase_retired_by:
@@ -8166,6 +8163,16 @@ def census(root):
                 b, extra_b = compose_figure_by_name(b, sal_amendment, SAL_REPLACES)
                 pa += extra_a
                 pb += extra_b
+        rex_amendment, rex_records, rex_subjects = rex_binding(root)
+        findings += rex_records + rex_subjects
+        if rex_amendment is not None:
+            if sal_amendment is None:
+                findings.append("POLARIS: running example requires effective salience ranking v2.80")
+            else:
+                a, extra_a = compose_figure_by_id(a, rex_amendment, REX_REPLACES)
+                b, extra_b = compose_figure_by_name(b, rex_amendment, REX_REPLACES)
+                pa += extra_a
+                pb += extra_b
         vscreen_amendment, vscreen_records, vscreen_subjects = vscreen_binding(root)
         findings += vscreen_records + vscreen_subjects
         if vscreen_amendment is not None:
@@ -8174,16 +8181,6 @@ def census(root):
             else:
                 a, extra_a = compose_figure_by_id(a, vscreen_amendment, VSCREEN_REPLACES)
                 b, extra_b = compose_figure_by_name(b, vscreen_amendment, VSCREEN_REPLACES)
-                pa += extra_a
-                pb += extra_b
-        cleq_amendment, cleq_records, cleq_subjects = cleq_binding(root)
-        findings += cleq_records + cleq_subjects
-        if cleq_amendment is not None:
-            if sal_amendment is None:
-                findings.append("POLARIS: claim-ledger equality requires effective salience ranking v2.80")
-            else:
-                a, extra_a = compose_figure_by_id(a, cleq_amendment, CLEQ_REPLACES)
-                b, extra_b = compose_figure_by_name(b, cleq_amendment, CLEQ_REPLACES)
                 pa += extra_a
                 pb += extra_b
         leanrun_amendment, leanrun_records, leanrun_subjects = leanrun_binding(root)
@@ -8452,13 +8449,13 @@ def vbase_screening_projects(root, pop, findings):
                                                                                                 if errors_a or errors_b or by_id != by_name:
                                                                                                     findings.append("POLARIS salience ranking: selected census projections disagree")
                                                                                                 selected_population = by_id
-                                                                                            cleq_amendment, _records, _subjects = cleq_binding(root)
-                                                                                            if cleq_amendment is not None:
-                                                                                                by_id, errors_a = compose_figure_by_id(selected_population, cleq_amendment, CLEQ_REPLACES)
-                                                                                                by_name, errors_b = compose_figure_by_name(selected_population, cleq_amendment, CLEQ_REPLACES)
-                                                                                                if errors_a or errors_b or by_id != by_name:
-                                                                                                    findings.append("POLARIS claim-ledger equality: selected census projections disagree")
-                                                                                                selected_population = by_id
+                                                                                                rex_amendment, _records, _subjects = rex_binding(root)
+                                                                                                if rex_amendment is not None:
+                                                                                                    by_id, errors_a = compose_figure_by_id(selected_population, rex_amendment, REX_REPLACES)
+                                                                                                    by_name, errors_b = compose_figure_by_name(selected_population, rex_amendment, REX_REPLACES)
+                                                                                                    if errors_a or errors_b or by_id != by_name:
+                                                                                                        findings.append("POLARIS running example: selected census projections disagree")
+                                                                                                    selected_population = by_id
                                                                     vscreen_amendment, _records, _subjects = vscreen_binding(root)
                                                                     if vscreen_amendment is not None:
                                                                         by_id, errors_a = compose_figure_by_id(selected_population, vscreen_amendment, VSCREEN_REPLACES)
@@ -8919,10 +8916,10 @@ def polaris_expected(root, findings):
         n_scen += rdep_delta(root, findings)
     if sal_binding(root)[0] is not None:
         n_scen += sal_delta(root, findings)
+    if rex_binding(root)[0] is not None:
+        n_scen += rex_delta(root, findings)
     if vscreen_binding(root)[0] is not None:
         n_scen += vscreen_delta(root, findings)
-    if cleq_binding(root)[0] is not None:
-        n_scen += cleq_delta(root, findings)
     if leanrun_binding(root)[0] is not None:
         n_scen += leanrun_delta(root, findings)
     return n_req, n_scen, ids
@@ -9249,12 +9246,12 @@ def check_generated(root, pop, report):
     sal_amendment, _records, _subjects = sal_binding(root)
     if sal_amendment is not None:
         files += tracked(root, SAL_HOME)
+    rex_amendment, _records, _subjects = rex_binding(root)
+    if rex_amendment is not None:
+        files += tracked(root, REX_HOME)
     vscreen_amendment, _records, _subjects = vscreen_binding(root)
     if vscreen_amendment is not None:
         files += tracked(root, VSCREEN_HOME)
-    cleq_amendment, _records, _subjects = cleq_binding(root)
-    if cleq_amendment is not None:
-        files += tracked(root, CLEQ_HOME)
     leanrun_amendment, _records, _subjects = leanrun_binding(root)
     if leanrun_amendment is not None:
         files += tracked(root, LEANRUN_HOME)
@@ -9352,8 +9349,8 @@ def check_generated(root, pop, report):
                         (hfig_amendment, HFIG_UNION),
                         (rdep_amendment, RDEP_UNION),
                         (sal_amendment, SAL_UNION),
+                        (rex_amendment, REX_UNION),
                         (vscreen_amendment, VSCREEN_UNION),
-                        (cleq_amendment, CLEQ_UNION),
                         (leanrun_amendment, LEANRUN_UNION)):
         if delta is None:
             continue
@@ -10380,6 +10377,24 @@ def check_routes(root, pop, report):
             findings.append(f"`{STATUS}` calls salience ranking v2.80 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(SAL_CHANGE, [])):
             findings.append(f"`{OPENSPEC_README}` calls salience ranking v2.80 adopted while it is not in force")
+    rex_amendment, _records, _subjects = rex_binding(root)
+    rex_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(REX_STATUS_PREFIX)]
+    if rex_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and REX_TAG in line
+                   for line in rows.get(REX_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route running example v2.66 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = rex_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or rex_fields != [f"{REX_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route running example v2.66 and its adoption {identity}")
+    elif REX_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in rex_fields):
+            findings.append(f"`{STATUS}` calls running example v2.66 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(REX_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls running example v2.66 adopted while it is not in force")
     vscreen_amendment, _records, _subjects = vscreen_binding(root)
     vscreen_fields = [line.strip() for line in visible_route_lines(status)
                        if line.strip().startswith(VSCREEN_STATUS_PREFIX)]
@@ -10398,24 +10413,6 @@ def check_routes(root, pop, report):
             findings.append(f"`{STATUS}` calls verdict screening v2.63 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(VSCREEN_CHANGE, [])):
             findings.append(f"`{OPENSPEC_README}` calls verdict screening v2.63 adopted while it is not in force")
-    cleq_amendment, _records, _subjects = cleq_binding(root)
-    cleq_fields = [line.strip() for line in visible_route_lines(status)
-                       if line.strip().startswith(CLEQ_STATUS_PREFIX)]
-    if cleq_amendment is not None:
-        examined += 2
-        if not any(Path(AGENT_ADOPTIONS).name in line and CLEQ_TAG in line
-                   for line in rows.get(CLEQ_CHANGE, [])):
-            findings.append(f"`{OPENSPEC_README}` does not route claim-ledger equality v2.83 "
-                            f"to `{AGENT_ADOPTIONS}` and its version tag")
-        identity = cleq_rows(root)[0][0]
-        if AGENT_ADOPTIONS not in status or cleq_fields != [f"{CLEQ_STATUS_PREFIX} is agent-adopted in {identity}."]:
-            findings.append(f"`{STATUS}` does not route claim-ledger equality v2.83 and its adoption {identity}")
-    elif CLEQ_CHANGE in changes:
-        examined += 2
-        if any("is agent-adopted" in field for field in cleq_fields):
-            findings.append(f"`{STATUS}` calls claim-ledger equality v2.83 adopted while it is not in force")
-        if any("Agent adoption" in line for line in rows.get(CLEQ_CHANGE, [])):
-            findings.append(f"`{OPENSPEC_README}` calls claim-ledger equality v2.83 adopted while it is not in force")
     leanrun_amendment, _records, _subjects = leanrun_binding(root)
     leanrun_fields = [line.strip() for line in visible_route_lines(status)
                       if line.strip().startswith(LEANRUN_STATUS_PREFIX)]
@@ -10631,14 +10628,14 @@ def check_routes(root, pop, report):
             declarations.append(match.groups() if match else None)
         selected = 1 if screening_state == "effective" else 0
         advice_state, _advice, _records, _subjects = p5_advice_binding(root)
-        if cleq_binding(root)[0] is not None:
-            # The claim-ledger equality's own sentence states the current total; the earlier sentences state theirs.
-            if scoped_route_lines(status, (CLEQ_COUNT_SCOPE,)) != [
-                    f"{CLEQ_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
-                findings.append(f"`{STATUS}` does not declare the exact claim-ledger equality census")
-            want = (want[0], str(int(want[1]) - cleq_delta(root, findings)))
-        elif scoped_route_lines(status, (CLEQ_COUNT_SCOPE,)):
-            findings.append(f"`{STATUS}` declares a claim-ledger equality census while it is not in force")
+        if rex_binding(root)[0] is not None:
+            # The running example's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (REX_COUNT_SCOPE,)) != [
+                    f"{REX_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact running example census")
+            want = (want[0], str(int(want[1]) - rex_delta(root, findings)))
+        elif scoped_route_lines(status, (REX_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a running example census while it is not in force")
         if vscreen_binding(root)[0] is not None:
             # The verdict screening's own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (VSCREEN_COUNT_SCOPE,)) != [
@@ -11164,8 +11161,8 @@ def inputs(root):
     paths |= {HFIG_UNION, *HFIG_SUBJECTS}
     paths |= {RDEP_UNION, *RDEP_SUBJECTS}
     paths |= {SAL_UNION, *SAL_SUBJECTS}
+    paths |= {REX_UNION, *REX_SUBJECTS}
     paths |= {VSCREEN_UNION, *VSCREEN_SUBJECTS}
-    paths |= {CLEQ_UNION, *CLEQ_SUBJECTS}
     paths |= {LEANRUN_UNION, *LEANRUN_SUBJECTS}
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -11663,14 +11660,14 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
     sal_retired = sal_disposition(tree, sal_rows_now)
     sal_records = 2 if sal_retired else int(bool(sal_rows_now))
     sal_subjects = SAL_BOUND_PARTS if sal_rows_now and not sal_retired else 0
+    rex_rows_now = rex_rows(tree)
+    rex_retired = rex_disposition(tree, rex_rows_now)
+    rex_records = 2 if rex_retired else int(bool(rex_rows_now))
+    rex_subjects = REX_BOUND_PARTS if rex_rows_now and not rex_retired else 0
     vscreen_rows_now = vscreen_rows(tree)
     vscreen_retired = vscreen_disposition(tree, vscreen_rows_now)
     vscreen_records = 2 if vscreen_retired else int(bool(vscreen_rows_now))
     vscreen_subjects = VSCREEN_BOUND_PARTS if vscreen_rows_now and not vscreen_retired else 0
-    cleq_rows_now = cleq_rows(tree)
-    cleq_retired = cleq_disposition(tree, cleq_rows_now)
-    cleq_records = 2 if cleq_retired else int(bool(cleq_rows_now))
-    cleq_subjects = CLEQ_BOUND_PARTS if cleq_rows_now and not cleq_retired else 0
     leanrun_rows_now = leanrun_rows(tree)
     leanrun_retired = leanrun_disposition(tree, leanrun_rows_now)
     leanrun_records = 2 if leanrun_retired else int(bool(leanrun_rows_now))
@@ -11691,7 +11688,7 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
                             and not is_bounds_row(line)
                       and not is_corr_row(line) and not is_coverage_row(line)
                       and not is_readmit_row(line) and not is_raw_read_row(line) and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line)
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line)
                       and not is_infra_row(line)
                       and not is_findpages_row(line) and not is_subsec_row(line) and not is_reltype_row(line) and not is_hero_row(line) and not is_readers_row(line) and not is_cont_row(line) and not is_model_row(line) and not is_worth_row(line)
                       and not is_edit_account_row(line))
@@ -11707,8 +11704,8 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
             and declared_source_binding(tree) == (None, [], [])
             and not report.failed
             and examined(report, "R1") == examined(clean, "R1") - 1 - had_url_source - had_figure - had_derived - had_ledger - had_kinds - had_manifests
-            - had_reach - had_repairs - had_maps - had_bounds - had_corr - had_coverage - had_readmit - had_infra - had_findpages - had_subsec - had_reltype - had_hero - had_readers - had_cont - had_model - had_worth - had_raw_read - had_treeread - had_verify - had_qfile - had_scripted_grade - had_covhold - had_term_brief - edit_records - step_records - usage_records - qkind_records - figplan_records - vbase_records - choice_records - migpar_records - impfacts_records - walk_records - tnames_records - migbound_records - rough_records - doccode_records - impwit_records - viewlvl_records - walkadv_records - walkerr_records - codeex_records - vlerr_records - cxerr_records - idscr_records - wcov_records - chlog_records - cliffs_records - hpole_records - hfig_records - rdep_records - sal_records - vscreen_records - cleq_records - leanrun_records
-            and examined(report, "R2") == examined(clean, "R2") - 3 - edit_subjects - step_subjects - usage_subjects - qkind_subjects - figplan_subjects - vbase_subjects - choice_subjects - migpar_subjects - impfacts_subjects - walk_subjects - tnames_subjects - migbound_subjects - rough_subjects - doccode_subjects - impwit_subjects - viewlvl_subjects - walkadv_subjects - walkerr_subjects - codeex_subjects - vlerr_subjects - cxerr_subjects - idscr_subjects - wcov_subjects - chlog_subjects - cliffs_subjects - hpole_subjects - hfig_subjects - rdep_subjects - sal_subjects - vscreen_subjects - cleq_subjects - leanrun_subjects
+            - had_reach - had_repairs - had_maps - had_bounds - had_corr - had_coverage - had_readmit - had_infra - had_findpages - had_subsec - had_reltype - had_hero - had_readers - had_cont - had_model - had_worth - had_raw_read - had_treeread - had_verify - had_qfile - had_scripted_grade - had_covhold - had_term_brief - edit_records - step_records - usage_records - qkind_records - figplan_records - vbase_records - choice_records - migpar_records - impfacts_records - walk_records - tnames_records - migbound_records - rough_records - doccode_records - impwit_records - viewlvl_records - walkadv_records - walkerr_records - codeex_records - vlerr_records - cxerr_records - idscr_records - wcov_records - chlog_records - cliffs_records - hpole_records - hfig_records - rdep_records - sal_records - rex_records - vscreen_records - leanrun_records
+            and examined(report, "R2") == examined(clean, "R2") - 3 - edit_subjects - step_subjects - usage_subjects - qkind_subjects - figplan_subjects - vbase_subjects - choice_subjects - migpar_subjects - impfacts_subjects - walk_subjects - tnames_subjects - migbound_subjects - rough_subjects - doccode_subjects - impwit_subjects - viewlvl_subjects - walkadv_subjects - walkerr_subjects - codeex_subjects - vlerr_subjects - cxerr_subjects - idscr_subjects - wcov_subjects - chlog_subjects - cliffs_subjects - hpole_subjects - hfig_subjects - rdep_subjects - sal_subjects - rex_subjects - vscreen_subjects - leanrun_subjects
             - (URL_SOURCE_BOUND_PARTS if had_url_source else 0)
             - (FIGURE_BOUND_PARTS if had_figure else 0)
             - (DERIVED_BOUND_PARTS if had_derived else 0)
@@ -11866,7 +11863,7 @@ def url_source_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_url_source_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -14847,7 +14844,7 @@ def reach_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_reach_row(line) and not is_readmit_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -14967,7 +14964,7 @@ def raw_read_cases(tmp, base, witnesses, failures):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_raw_read_row(line) and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, findings = census(tree)
     oid = "0123456789abcdef" * 2 + "01234567"
@@ -15039,7 +15036,7 @@ def treeread_cases(tmp, base, witnesses, failures):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, findings = census(tree)
     oid = "0123456789abcdef" * 2 + "89abcdef"
@@ -15668,7 +15665,7 @@ def qkind_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15761,7 +15758,7 @@ def figplan_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15860,7 +15857,7 @@ def walk_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15946,7 +15943,7 @@ def migbound_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16032,7 +16029,7 @@ def rough_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16118,7 +16115,7 @@ def walkadv_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16204,7 +16201,7 @@ def hpole_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_cleq_row(line))
+                      if not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16290,7 +16287,7 @@ def hfig_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_cleq_row(line))
+                      if not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16376,7 +16373,7 @@ def rdep_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_rdep_row(line) and not is_sal_row(line) and not is_cleq_row(line))
+                      if not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16522,59 +16519,56 @@ def sal_cases(tmp, base, witnesses, failures):
     retired, found = census(tree)
     held = (sal_disposition(tree, sal_rows(tree)) == "A-1000"
             and sal_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
-    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
-
-
-def cleq_cases(tmp, base, witnesses, failures):
-    """Guard the claim-ledger equality's row, its predecessor, its checked spec bytes and its retirement.
+def rex_cases(tmp, base, witnesses, failures):
+    """Guard the running example's row, its predecessor, its checked spec bytes and its retirement.
 
     The selftest base is projected onto the history before the v2.36 source-example advice, so the
-    v2.80 salience ranking this version stands on is not effective there either, and the claim-ledger equality
+    v2.80 salience ranking this version stands on is not effective there either, and the running example
     can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
     """
-    original = read_text(base, CLEQ_SPEC)
-    if original is None or CLEQ_TAG is None:
+    original = read_text(base, REX_SPEC)
+    if original is None or REX_TAG is None:
         return
 
     def record(name, rel, old, new, expected, found, held, baseline=False):
-        mutant = f"claim-ledger-equality-{name}"
+        mutant = f"running-example-{name}"
         witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
                           "expected": expected, "failed": found,
                           "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
         if not held:
             failures.append(mutant)
 
-    tree = Path(tmp) / "dossier-claim-ledger-equality"
+    tree = Path(tmp) / "dossier-running-example"
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_cleq_row(line))
+                      if not is_rex_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
-    held = cleq_binding(tree) == (None, [], []) and not before_findings
-    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no claim-ledger equality binding and a clean census",
+    held = rex_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no running example binding and a clean census",
            before_findings, held, baseline=True)
 
     oid = "0123456789abcdef0123456789abcdef01234567"
-    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CLEQ_SPEC}"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{REX_SPEC}"
     row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
-           f"`git revert -m 1 {oid}` | `{CLEQ_TAG}` |\n")
+           f"`git revert -m 1 {oid}` | `{REX_TAG}` |\n")
     later = "f" * 40
     unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
     for name, citation in (
         ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
-        ("tag-in-reason", unrelated + f"Other work | `{CLEQ_TAG}` | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{REX_TAG}` | `git revert {later}` | — |\n"),
     ):
         ledger.write_text(pending + citation)
-        text, r1, r2 = cleq_binding(tree)
+        text, r1, r2 = rex_binding(tree)
         record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
                "an unrelated row does not claim this adoption", r1 + r2,
                text is None and not r1 and not r2, baseline=True)
 
     # The row without an effective v2.80 predecessor is refused, and the census keeps the predecessor.
     ledger.write_text(pending + row)
-    text, r1, r2 = cleq_binding(tree)
+    text, r1, r2 = rex_binding(tree)
     after, after_findings = census(tree)
     record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.80", r1 + r2,
            text is None and not r2 and any("prior v2.80 salience ranking" in finding for finding in r1)
@@ -16582,32 +16576,32 @@ def cleq_cases(tmp, base, witnesses, failures):
 
     for name, old, new, detail in (
         ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
-        ("wrong-tag", CLEQ_TAG, CLEQ_TAG + "-wrong", "malformed"),
+        ("wrong-tag", REX_TAG, REX_TAG + "-wrong", "malformed"),
         ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
         ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
     ):
         assert row.count(old) == 1 and old != new
         ledger.write_text(pending + row.replace(old, new, 1))
-        text, r1, r2 = cleq_binding(tree)
+        text, r1, r2 = rex_binding(tree)
         record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
                text is None and not r2 and any(detail in finding for finding in r1))
 
     ledger.write_text(pending + row)
-    spec = tree / CLEQ_SPEC
-    current_bound = "nothing gives one claim atom with no citation"
-    changed = "nothing gives no claim atom"
+    spec = tree / REX_SPEC
+    current_bound = "a value that is null sorts below every count"
+    changed = "a value that is null sorts above every count"
     assert original.count(current_bound) == 1
     spec.write_text(original.replace(current_bound, changed, 1))
-    text, r1, r2 = cleq_binding(tree)
-    record("modified-withheld", CLEQ_SPEC, current_bound, changed, "R2 bound-subject refusal",
-           r1 + r2, text is None and len(r2) == 1 and CLEQ_SPEC in r2[0])
+    text, r1, r2 = rex_binding(tree)
+    record("modified-withheld", REX_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and REX_SPEC in r2[0])
     spec.write_text(original)
 
     veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
     ledger.write_text(pending + row + veto)
     retired, found = census(tree)
-    held = (cleq_disposition(tree, cleq_rows(tree)) == "A-1000"
-            and cleq_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    held = (rex_disposition(tree, rex_rows(tree)) == "A-1000"
+            and rex_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
     record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
 
 
@@ -16634,7 +16628,7 @@ def wcov_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_wcov_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_cleq_row(line))
+                      if not is_wcov_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16892,7 +16886,7 @@ def idscr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_cleq_row(line))
+                      if not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17075,7 +17069,7 @@ def cxerr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17161,7 +17155,7 @@ def vlerr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17247,7 +17241,7 @@ def codeex_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17333,7 +17327,7 @@ def walkerr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17419,7 +17413,7 @@ def viewlvl_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17505,7 +17499,7 @@ def impwit_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17591,7 +17585,7 @@ def doccode_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line))
+                      if not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17774,7 +17768,7 @@ def tnames_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17860,7 +17854,7 @@ def impfacts_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17946,7 +17940,7 @@ def migpar_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18032,7 +18026,7 @@ def choice_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18113,7 +18107,7 @@ def vbase_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18332,7 +18326,7 @@ def term_brief_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      if not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before_pop, before_findings = census(tree)
     before = before_pop["POLARIS"]
@@ -18536,7 +18530,7 @@ def readmit_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_readmit_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -19177,7 +19171,7 @@ def project_source_example_history(root):
                               and not is_choice_row(line.rstrip("\n"))
                               and not is_migpar_row(line.rstrip("\n"))
                               and not is_impfacts_row(line.rstrip("\n"))
-                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -19191,14 +19185,14 @@ def project_source_example_history(root):
     prefixes = (P5_ADVICE_STATUS_PREFIX, P5_ADVICE_COUNT_SCOPE, CHOICE_STATUS_PREFIX, CHOICE_COUNT_SCOPE,
                 MIGPAR_STATUS_PREFIX, MIGPAR_COUNT_SCOPE, IMPFACTS_STATUS_PREFIX, IMPFACTS_COUNT_SCOPE,
                 WALK_STATUS_PREFIX, WALK_COUNT_SCOPE, TNAMES_STATUS_PREFIX, TNAMES_COUNT_SCOPE,
-                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, SAL_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE)
+                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
     lines = index.read_text(encoding="utf-8").splitlines(keepends=True)
     index.write_text("".join(
         P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
-        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX)) else line
+        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, VSCREEN_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -19748,7 +19742,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         ledger = figure_base / AGENT_ADOPTIONS
         rows = ledger.read_text().splitlines(keepends=True)
         ledger.write_text("".join(line for line in rows
-                                  if not is_edit_account_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_leanrun_row(line)))
+                                  if not is_edit_account_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_vscreen_row(line) and not is_leanrun_row(line)))
     # The families below run side by side, each in its own fresh fork, and
     # their witnesses, failures and printed lines are merged in this order
     # (syzygy-7rkx). A family added here must keep three rules, or a
@@ -19810,8 +19804,8 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: hfig_cases(tmp, base, w, f),
         lambda w, f: rdep_cases(tmp, base, w, f),
         lambda w, f: sal_cases(tmp, base, w, f),
+        lambda w, f: rex_cases(tmp, base, w, f),
         lambda w, f: vscreen_cases(tmp, base, w, f),
-        lambda w, f: cleq_cases(tmp, base, w, f),
         lambda w, f: leanrun_cases(tmp, base, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]

@@ -1,6 +1,6 @@
 # Dossier claim-ledger equality — version 2.83
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over salience ranking 2.80 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over reading depth 2.65 (design D1).
 
 ## Why
 
@@ -15,7 +15,7 @@
 - the claim ledger of a revision: its containers, claim atoms, uncited Unknown and judgement counts, quotation atoms, and its counted figure elements, code excerpts, dispositions, unresolved entries and clarifications (design D2, D3);
 - the comparison of two ledgers, what it reports and in what order, what compares equal, what it cannot see, and that nothing runs it yet (D4, D5).
 
-Four scenarios are added (D6). REQ-034 goes from 399 to 403 scenarios, and Polaris from 723 to 727.
+Four scenarios are added (D6). REQ-034 goes from 392 to 396 scenarios, and Polaris from 716 to 720.
 
 ## Non-goals
 

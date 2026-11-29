@@ -482,12 +482,12 @@ standard input the same way.
 
 With the verdict screening version effective, Polaris has 39 requirements and 729 scenarios.
 
-[Claim-ledger equality amendment 2.83](openspec/changes/dossier-claim-ledger-equality) is agent-adopted in A-361.
-It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 403 scenarios): check can
-compare the claim ledgers of two revisions of a draft, equal across a rewording, a reordering, a merge and a split,
-and reporting every change to a citation, marking, quotation, figure, excerpt or Unknown; no command runs it yet.
+[Running example amendment 2.66](openspec/changes/dossier-running-example) is agent-adopted in A-359.
+It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 409 scenarios): draft schema
+v22 names one running example told in cited steps across the pages, linked by a slim ribbon with no script, and an
+analogy element pairing a non-normative comparison with a cited limit saying where it stops holding.
 
-With the claim-ledger equality version effective, Polaris has 39 requirements and 733 scenarios.
+With the running example version effective, Polaris has 39 requirements and 739 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
