@@ -521,7 +521,8 @@ With the state figure errata version effective, Polaris has 39 requirements and 
 [Size and coverage amendment 2.70](openspec/changes/dossier-size-coverage) is agent-adopted in A-366.
 It replaces REQ-polaris-generation-034 from version 2.68, the state figure errata (432 to 442 scenarios): each
 operator-agent render measures the pinned tree in first-party bytes, vendored and generated code set apart, picks a
-size tier, partitions the files and maps their coverage as deep-read, derived-only and withheld, Unknown never 0.
+size tier, partitions the files and maps their coverage as deep-read, derived-only and withheld, Unknown never 0;
+a private repository reads no size, so its bands count files and its tier is Unknown.
 
 With the size and coverage version effective, Polaris has 39 requirements and 772 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
