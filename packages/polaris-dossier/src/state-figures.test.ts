@@ -260,6 +260,21 @@ describe('state figure: lanes, badges and a key (version 2.67)', () => {
     const reach = (result.report as { reviewReach?: { elements: Doc[] } }).reviewReach!;
     expect(reach.elements.map(({ at, kind, id }) => ({ at, kind, id }))).toEqual([{ at: '$.diagrams[0].states[2]', kind: 'diagram-node', id: 'done' }]);
   });
+
+  it('names a withheld transition among the review\'s unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld', async () => {
+    const env = (id: string) => ({ citations: [{ id, path: '.env', startLine: 1, endLine: 1 }] });
+    const run = RUN();
+    run['transitions'][3] = { ...run['transitions'][3], ...env('c-env-t4') };
+    const { result } = await checked(B, draftOf([run]));
+    if (!result.ok) throw new Error('check refused');
+    const reach = (result.report as { reviewReach?: { elements: Doc[] } }).reviewReach!;
+    expect(reach.elements.map(({ at, kind, id }) => ({ at, kind, id }))).toEqual([{ at: '$.diagrams[0].transitions[3]', kind: 'diagram-edge', id: 't4' }]);
+    const hidden = kinded('hidden', 'state', { states: [part('h-a', 'secret a', env('c-env-1')), part('h-b', 'secret b', env('c-env-2'))],
+      transitions: [move('h-t', 'h-a', 'h-b', 'secret move', env('c-env-3'))] });
+    const held = (await rendered(B, draftOf([hidden]))).files.get('index.html')!;
+    expect(figureOf(held, 'hidden')).toContain('<figcaption id="diagram-title-0">Withheld item</figcaption>');
+    expect(held).not.toContain('Figure hidden');
+  });
 });
 
 describe('state figure: check (version 2.67)', () => {
