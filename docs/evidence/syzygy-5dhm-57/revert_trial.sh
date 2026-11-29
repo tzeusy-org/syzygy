@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# syzygy-5dhm.57: try A-364's withdrawal recipe in a scratch clone. Usage: revert_trial.sh <repo> <branch head> <scratch dir>
+# syzygy-5dhm.57: try A-365's withdrawal recipe in a scratch clone. Usage: revert_trial.sh <repo> <branch head> <scratch dir>
 # Points the clone's origin/main at the shared repository's fetched origin/main (the checker reads it as protected main), merges the
 # branch head into it with a merge commit (as the merge queue lands it), then reverts that merge with -m 1 while keeping the adoption
 # ledger as it stands (it is append-only), and runs the reconciler and the scenario counter after each step.

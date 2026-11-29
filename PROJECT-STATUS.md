@@ -510,6 +510,12 @@ advises, by rule `top-unit-coverage`, each of the ten top-ranked units no readin
 declined, and each operator-agent render states the top-ten coverage as a count on `review.html`.
 
 With the top-unit coverage version effective, Polaris has 39 requirements and 762 scenarios.
+
+[Shape vocabulary amendment 2.86](openspec/changes/dossier-shape-vocabulary) is agent-adopted in A-365.
+It replaces REQ-polaris-generation-034 from version 2.84, the top-unit coverage (432 to 436 scenarios): every figure kind
+draws a model element in its type's one shape, and each figure legends exactly the shapes it draws.
+
+With the shape vocabulary version effective, Polaris has 39 requirements and 766 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

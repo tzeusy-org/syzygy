@@ -26,7 +26,7 @@ MUTANTS = [
      CHECK_RUN, 'does not declare the exact shape vocabulary census'),
     ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 766 scenarios.', 'Polaris has 39 requirements and 765 scenarios.',
      COUNT_RUN, 'shape vocabulary count differs'),
-    ('status-route-old-id', STATUS, 'is agent-adopted in A-364.', 'is agent-adopted in A-363.',
+    ('status-route-old-id', STATUS, 'is agent-adopted in A-365.', 'is agent-adopted in A-363.',
      CHECK_RUN, 'does not route shape vocabulary v2.86'),
     ('index-old-tag', README, '`polaris-dossier-shape-vocabulary-v2.86`', '`polaris-dossier-shape-vocabulary-v2.40`',
      CHECK_RUN, 'does not route shape vocabulary v2.86'),

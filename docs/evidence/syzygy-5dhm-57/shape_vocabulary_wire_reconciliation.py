@@ -238,4 +238,9 @@ for needle in ('    shpv_amendment(root)\n', '(adoption.SHPV_SPEC, shpv_amendmen
                f'(adoption.{up}_COUNT_SCOPE, adoption.SHPV_COUNT_SCOPE)) for line in lines', 'return int(shpv[1]), int(shpv[2])'):
     assert needle in c, needle
 count.write_text(c, encoding='utf-8')
+# The counter's selftest requires one label row per amendment reader; this version's follows SRC's.
+text = count.read_text(encoding='utf-8')
+anchor = f'    ("{SRC["low"]}", "{SRC["low"]}", "{SRC["name"]}"),\n'
+assert text.count(anchor) == 1, anchor
+count.write_text(text.replace(anchor, anchor + '    ("shpv", "shpv", "shape vocabulary"),\n', 1), encoding='utf-8')
 print('wired')
