@@ -262,6 +262,19 @@ describe('hero regions: check (version 2.59)', () => {
     expect(ours(both)).toEqual([{ kind: 'hero', at: '$.hero', detail: '`hero` is exactly one of {"figure": <diagram id>} and {"omitted": <claim block>}' }]);
   });
 
+  // The order against 2.57 (review R-HEROPOLES-SPEC-1 finding 3): the region findings come before the identity screening's, which stay
+  // last, and the screening reads a region's `element` as an identity member. The token is built from parts here, never written whole.
+  it('reports the region findings before the identity screening findings', async () => {
+    const token = `${['gh', 'p_'].join('')}0001${'k'.repeat(32)}`;
+    const out = await findingsOf(A, heroDraft([{ element: token, pole: 'Compute' }]));
+    expect(ours(out.findings)).toEqual([
+      { kind: 'unresolved-reference', at: '$.hero.regions[0].element', detail: '`hero.regions[0].element` names no element drawn in system' },
+      { kind: 'unresolved-reference', at: '$.hero.regions[0].pole', detail: '`hero.regions[0].pole` names no Pole of this draft' },
+      { kind: 'schema', at: '$.hero.regions[0].element', detail: 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another' }]);
+    expect(out.findings.at(-1)).toEqual(ours(out.findings).at(-1));
+    expect(JSON.stringify(out)).not.toContain(token.slice(0, 12));
+  });
+
   it('Hero regions in an earlier schema', async () => {
     for (const version of [V18, V10]) {
       const out = await findingsOf(A, heroDraft(REGIONS, version));
