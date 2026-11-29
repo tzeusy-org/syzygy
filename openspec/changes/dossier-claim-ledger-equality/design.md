@@ -1,13 +1,13 @@
 # Design — claim-ledger equality (version 2.83)
 
-[Inferred] This is version 2.83 of REQ-polaris-generation-034, for syzygy-5dhm.35 (pursuit 2026-11-21b, R6 slice 1). It is drafted on `agent/syzygy-5dhm.35` over main's newest REQ-034, reading depth 2.65, and its code lands in the same commit.
+[Inferred] This is version 2.83 of REQ-polaris-generation-034, for syzygy-5dhm.35 (pursuit 2026-11-21b, R6 slice 1). It is drafted on `agent/syzygy-5dhm.35` over main's newest REQ-034, state figures 2.67 (first over reading depth 2.65; rebuilt over salience ranking 2.80, running example 2.66 and state figures 2.67 as each landed first), and its code lands in the same commit.
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] The lane that dispatched this bead holds the block 2.80 to 2.89 and has given 2.80 to 2.82 to syzygy-5dhm.77, .57 and .66; this change takes 2.83 and tag `polaris-dossier-claim-ledger-equality-v2.83`.
-- [Observed] On 2026-11-29 a sweep of every origin ref's `AGENT-ADOPTIONS.md` found A-358 as the highest row on main and A-359 on `agent/syzygy-3efd.54-spec` (running example 2.66); this change takes A-360.
-- [Observed] Main's newest REQ-034 is reading depth 2.65 (row A-358, `dossier-reading-depth`); this version is built over it. It names no draft schema or brief: the comparison is a function of check, not a draft member.
-- [Observed] REQ-034 goes from 392 to 396 scenarios, and Polaris from 716 to 720, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
+- [Observed] On 2026-11-29 a sweep of every origin ref's `AGENT-ADOPTIONS.md` found A-358 as the highest row on main and A-359 on `agent/syzygy-3efd.54-spec` (running example 2.66), so this change first took A-360. The salience ranking 2.80 (syzygy-5dhm.77, #1080) then landed as A-360; a second sweep of main and every origin ref found no A-361, so this change takes A-361. The running example 2.66 then landed as A-359 (#1079); A-361 stays free and this change keeps it; the state figures 2.67 then landed as A-362 (#1084), leaving A-361 free still.
+- [Observed] Main's newest REQ-034 is the state figures 2.67 (row A-362, `dossier-state-figures`), itself over the running example 2.66; this version is rebuilt over it by the same anchored script, its two paragraphs still after the earlier-schemas paragraph and its scenarios last. It names no draft schema or brief: the comparison is a function of check, not a draft member.
+- [Observed] REQ-034 goes from 420 to 425 scenarios, and Polaris from 750 to 755, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
 
 ## D2. One block reader
 
@@ -24,7 +24,7 @@
 
 ## D4. What the comparison reports
 
-- [Inferred] Differences come in a stable order so a later check outcome can render them and a test can pin them: containers in code-unit order of their names; within one, the claim atoms by citation (the uncited first), then the uncited counts, then the quotations, then the counted fields in the order figure, excerpt, disposition, unresolved, clarification (review finding 6).
+- [Inferred] Differences come in a stable order so a later check outcome can render them and a test can pin them: containers in code-unit order of their names; within one, the claim atoms by citation (the uncited first), then the uncited counts, then the quotations, then the counted fields in the order figure, excerpt, disposition, unresolved, clarification, example (review finding 6; the last from D8).
 - [Inferred] A citation present on one side only is `citation` added or removed; a citation whose markings differ is named by each member whose set of values differs (`label`, `basis`, `judgement`, `unknown`), and as `marking` where two blocks trade a member so that no one member's set differs. An uncited marking both sides carry in a different number of blocks is `unknown` or `judgement`. Quotation atoms that differ are one `quotation` difference per container; counted values that differ in count are one difference per field per container.
 - [Inferred] A changed path or line range is reported as one citation removed and one added: the citation is the evidence, and there is no identity that survives a change to it.
 
@@ -37,16 +37,23 @@
 
 ## D6. Scenarios
 
-- [Inferred] Four scenarios: a change of how claims read (rewording, renamed identities, swap, merge, split) compares equal; each field's single change is reported in its own field, including a disposition, a deleted unresolved question and one of two alike uncited Unknowns, and a moved claim as removed and added; the comparison reads only the two drafts and is deterministic; and nothing runs it yet, so every output byte is 2.65's and the provider golden is unchanged.
+- [Inferred] Five scenarios: a change of how claims read (rewording, renamed identities, swap, merge, split) compares equal; each field's single change is reported in its own field, including a disposition, a deleted unresolved question and one of two alike uncited Unknowns, and a moved claim as removed and added; the comparison reads only the two drafts and is deterministic; the ledger reads an analogy and the running example (D8); and nothing runs it yet, so every output byte is 2.67's and the provider golden is unchanged.
 
 ## D7. Composition, bytes and code
 
-- [Observed] `docs/evidence/syzygy-5dhm-35/claim_ledger_build_spec.py` builds the spec from 2.65's bytes by anchored insertion; `claim_ledger_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte.
+- [Observed] `docs/evidence/syzygy-5dhm-35/claim_ledger_build_spec.py` builds the spec from 2.67's bytes by anchored insertion; `claim_ledger_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte.
 - [Observed] The code is `packages/polaris-dossier/src/claim-ledger.ts`, re-exported from `check.ts` (`claimLedger`, `compareClaimLedgers`, `claimLedgerDifferences`), with `claim-ledger.test.ts`. No other module imports it, so no finding, record, page, `machine.json` or brief byte moves, and `dossier-render-provider-golden.test.ts` is unchanged.
+
+## D8. The running example and the analogy (version 2.66)
+
+- [Observed] Version 2.66 adds draft schema v22: a top-level `example` (a `title`, 2 to 12 `steps`, each the identity of a cited Inferred paragraph of a section, and `passesBy` entries naming a section and a reason), and an element of kind `analogy` whose `likeness` and `limit` are claim blocks for every rule, the limit a cited Inferred claim. Its code is not on main yet: `collectBlocks` does not read an analogy today.
+- [Inferred] The ledger reads every analogy's `likeness` and `limit` itself, wherever an analogy stands (a section's or deep dive's paragraphs, a subsection's, a collapsible section's `elements`), as blocks of the container the analogy stands in, and skips any path `collectBlocks` already gave, so it reads each once both before and after 2.66's code teaches `collectBlocks` the element. Changing the limit's citation or marking is then a claim-atom difference like any other.
+- [Inferred] The running example claims nothing of its own: its steps are claims the sections already hold. What it adds is which evidence the reader follows, and in which order. So it is counted whole, in the container `example`, as its steps in order, each the claim atoms (marking and citations without `id`) of the one block it names, with the set of sections `passesBy` names. A renamed step block compares equal, as a renamed block does elsewhere; a reordered step, a step naming another block, a step whose block's evidence or marking changes (reported in the section and in `example`) and a further section passed by are each reported as `example`. The title and the reasons are prose and are left out; a step naming no block, or more than one, is kept as unresolved by its name, which check refuses.
+- [Inferred] Version 2.67's state figure (schema v23) is a diagram of kind `state` whose `states` and `transitions` carry `epistemic` and citations as nodes and edges do. It needs nothing new: every figure of `diagrams` is counted whole, its states and transitions with it, so a changed transition citation, label or epistemic mark is reported as `figure`, as for any other figure; a test pins it.
 
 ## Review
 
-[Observed] One fresh-context review, `R-CLEQ-SPEC-1` (raw byte-identical at `docs/reviews/syzygy-5dhm-35/R-CLEQ-SPEC-1-RAW.md`), read the package at `f685d14a0` (spec sha256 `abbc58c2876fe656d342cf92f66e1883bbce4effc6a0209928b4107136121edf`) and recorded `REVISE` (raw line 2): one blocking finding (1) and six notes (2 to 7); its section 8 records what it found correct. Each is repaired or answered below; the repaired spec is the one the adoption row binds, and no confirmation round is run (one non-gating review under D10).
+[Observed] One fresh-context review, `R-CLEQ-SPEC-1` (raw byte-identical at `docs/reviews/syzygy-5dhm-35/R-CLEQ-SPEC-1-RAW.md`), read the package at `f685d14a0` (spec sha256 `abbc58c2876fe656d342cf92f66e1883bbce4effc6a0209928b4107136121edf`) and recorded `REVISE` (raw line 2): one blocking finding (1) and six notes (2 to 7); its section 8 records what it found correct. Each is repaired or answered below; the repaired spec is the one the adoption row binds, and no confirmation round is run (one non-gating review under D10). The rebuilds over 2.80, 2.66 and 2.67, and D8 with its paragraph sentences and fifth scenario, post-date the reviewed bytes and were not reviewed (rule 10).
 
 | # | Kind | Finding | Disposition |
 |---|---|---|---|

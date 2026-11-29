@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the claim-ledger equality version (over reading depth 2.65) from the bytes of the predecessor and the new text. Usage: claim_ledger_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the claim-ledger equality version (over state figures 2.67) from the bytes of the predecessor and the new text. Usage: claim_ledger_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.83'
-PRED = 'openspec/changes/dossier-reading-depth/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-state-figures/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -61,11 +61,11 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and four scenarios added after the reading depth of version 2.65: the claim ledger of a draft revision (its containers, claim atoms, uncited Unknown and judgement counts, quotation atoms, and its counted figure elements, code excerpts, dispositions, unresolved entries and clarifications), and the comparison of two revisions' ledgers with what it reports and what it cannot see, and that no command runs it in this version. This changes what the text requires where it was silent: check gains a pure comparison; no draft schema, brief, finding, record, page or `machine.json` byte changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and five scenarios added after the earlier-schemas paragraph of the state figures, version 2.67: the claim ledger of a draft revision (its containers, claim atoms, uncited Unknown and judgement counts, quotation atoms, and its counted figure elements, code excerpts, dispositions, unresolved entries, clarifications and running example, an analogy's likeness and limit read as claim blocks), and the comparison of two revisions' ledgers with what it reports and what it cannot see, and that no command runs it in this version. This changes what the text requires where it was silent: check gains a pure comparison; no draft schema, brief, finding, record, page or `machine.json` byte changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier reading depth version 2.65, row A-358, tag `polaris-dossier-reading-depth-v2.65`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.65. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.65's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier state figures version 2.67, row A-362, tag `polaris-dossier-state-figures-v2.67`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.67. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.67's, byte for byte.
 
 ## Carried unchanged
 
@@ -91,7 +91,7 @@ Every other new sentence is appended to or set inside an existing line and appea
 
 ## Effect on bytes
 
-[Inferred] As `design.md` D6 states: the code of syzygy-5dhm.35, in the same commit, adds `claim-ledger.ts` to `packages/polaris-dossier` and re-exports it from `check.ts`. No command, step or record calls it, so against 2.65's code no finding, check record, page, `machine.json` or brief byte moves, and no provider-mode byte moves.
+[Inferred] As `design.md` D7 states: the code of syzygy-5dhm.35, in the same commit, adds `claim-ledger.ts` to `packages/polaris-dossier` and re-exports it from `check.ts`. No command, step or record calls it, so against 2.67's code no finding, check record, page, `machine.json` or brief byte moves, and no provider-mode byte moves.
 '''
 (W / 'openspec/changes/dossier-claim-ledger-equality/SEMANTIC-DELTA.md').write_text(out, encoding='utf-8')
 assert not removed, removed

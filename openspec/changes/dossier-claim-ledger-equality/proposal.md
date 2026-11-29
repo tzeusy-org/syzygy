@@ -1,6 +1,6 @@
 # Dossier claim-ledger equality — version 2.83
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over reading depth 2.65 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over state figures 2.67 (design D1).
 
 ## Why
 
@@ -10,12 +10,12 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs after the earlier-schemas paragraph of 2.65:
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs after the earlier-schemas paragraph of 2.67:
 
-- the claim ledger of a revision: its containers, claim atoms, uncited Unknown and judgement counts, quotation atoms, and its counted figure elements, code excerpts, dispositions, unresolved entries and clarifications (design D2, D3);
+- the claim ledger of a revision: its containers, claim atoms, uncited Unknown and judgement counts, quotation atoms, and its counted figure elements, code excerpts, dispositions, unresolved entries, clarifications and running example, with an analogy's likeness and limit read as claim blocks (design D2, D3, D8);
 - the comparison of two ledgers, what it reports and in what order, what compares equal, what it cannot see, and that nothing runs it yet (D4, D5).
 
-Four scenarios are added (D6). REQ-034 goes from 392 to 396 scenarios, and Polaris from 716 to 720.
+Five scenarios are added (D6). REQ-034 goes from 420 to 425 scenarios, and Polaris from 750 to 755.
 
 ## Non-goals
 
