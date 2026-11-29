@@ -465,6 +465,13 @@ v21 gives each block of a section a reading depth by its place, 30 seconds, 5 mi
 Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
 
 With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
+
+[Running example amendment 2.66](openspec/changes/dossier-running-example) is agent-adopted in A-359.
+It replaces REQ-polaris-generation-034 from version 2.65, the reading depth (392 to 401 scenarios): draft schema
+v22 names one running example told in cited steps across the pages, linked by a slim ribbon with no script, and an
+analogy element whose non-normative comparison cites where it stops holding.
+
+With the running example version effective, Polaris has 39 requirements and 725 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
