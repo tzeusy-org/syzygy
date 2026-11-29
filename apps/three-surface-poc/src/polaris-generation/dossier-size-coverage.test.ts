@@ -57,17 +57,26 @@ describe('the size and coverage reference page (version 2.70)', () => {
     expect(page).not.toContain('private');
   });
 
-  it('shows a private withheld band as Unknown and the tier as a floor (Scenario: A private repository counts a withheld file)', () => {
-    const member: LocalSizeMap = { ...MEMBER, visibility: 'private', total: { bytes: 10000, state: 'partial' }, tier: { tier: 'whole', floor: true, units: 1 },
-      bands: { ...MEMBER.bands, withheld: { files: 1, bytes: null, state: 'unknown' } },
-      parts: [{ part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false }, { part: 'src/', files: 2, bytes: 10000, state: 'complete', over: false }] };
+  it('shows a private repository\'s unsized bands as Unknown and the tier as a floor (Scenario: A private repository sizes the deep-read files alone)', () => {
+    const member: LocalSizeMap = { ...MEMBER, visibility: 'private', total: { bytes: 4000, state: 'partial' }, tier: { tier: 'whole', floor: true, units: 1 },
+      bands: { 'deep-read': { files: 1, bytes: 4000, state: 'complete' }, 'derived-only': { files: 1, bytes: null, state: 'unknown' }, withheld: { files: 1, bytes: null, state: 'unknown' } },
+      parts: [{ part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false }, { part: 'src/', files: 2, bytes: 4000, state: 'partial', over: false }] };
     const page = site(member).get(PAGE)!;
     expect(page).toContain('<p class="size-tier" data-epistemic="inferred">Tier: at least whole</p>');
-    expect(page).toContain(`<tr data-size-band="withheld"><th scope="row">Withheld</th><td>1</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
     expect(page).toContain(`<tr data-size-band="deep-read"><th scope="row">Deep-read</th><td>1</td><td>4000</td>${UNKNOWN_CELL}</tr>`);
-    expect(page).toContain(`<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td><td>at least 10000</td>${UNKNOWN_CELL}</tr>`);
-    expect(page).toContain('This repository is private, so a withheld file');
-    expect(page).not.toMatch(/>50</u);
+    expect(page).toContain(`<tr data-size-band="derived-only"><th scope="row">Derived-only</th><td>1</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
+    expect(page).toContain(`<tr data-size-band="withheld"><th scope="row">Withheld</th><td>1</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
+    expect(page).toContain(`<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td><td>at least 4000</td>${UNKNOWN_CELL}</tr>`);
+    expect(page).toContain(`<tr><th scope="row">(root files)</th><td>1</td>${UNKNOWN_CELL}</tr><tr><th scope="row">src/</th><td>2</td><td>at least 4000</td></tr>`);
+    expect(page).toContain('This repository is private, so only the deep-read files are sized');
+  });
+
+  it('shows a tier of Unknown, never a tier of 0 (Scenario: A private repository with nothing deep-read has no tier)', () => {
+    const member: LocalSizeMap = { ...MEMBER, visibility: 'private', total: { bytes: null, state: 'unknown' }, tier: { tier: null, floor: false, units: 1 },
+      bands: { 'deep-read': { files: 0, bytes: 0, state: 'complete' }, 'derived-only': { files: 2, bytes: null, state: 'unknown' }, withheld: { files: 1, bytes: null, state: 'unknown' } } };
+    const page = site(member).get(PAGE)!;
+    expect(page).toContain('<p class="size-tier" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable">Tier: Unknown</p>');
+    expect(page).toContain(`<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
   });
 
   it('marks an over part and counts the parts not listed', () => {

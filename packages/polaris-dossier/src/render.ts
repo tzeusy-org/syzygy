@@ -711,18 +711,19 @@ export const redactedExtent = ({ withheld, lines }: { readonly withheld: number;
 async function renderSizeMap(structure: Parameters<typeof deriveSizeMap>[0]['structure'], reader: Pick<PinnedObjectReader, 'listTree' | 'blobSizes'>, screen: DossierScreen, doc: Readonly<Record<string, unknown>>): Promise<SizeMap> {
   let entries: readonly SizeEntry[] | null = null;
   try { entries = await reader.listTree(); } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
+  const discovery = isRecord(doc['discovery']) ? doc['discovery'] : undefined;
+  const listed = discovery?.['inspected'];
+  const inspected = Array.isArray(listed) && listed.every((p) => typeof p === 'string') ? listed as string[] : null;
+  const sizeScreen = { screenPath: screen.screenPath, isSecretPath: secretPathOf(screen), visibility: screen.visibility };
   const sizes = new Map<string, number | null>();
   if (entries !== null && reader.blobSizes !== undefined) {
-    const sized = sizedPaths(entries, { screenPath: screen.screenPath, isSecretPath: secretPathOf(screen), visibility: screen.visibility });
+    const sized = sizedPaths(entries, sizeScreen, inspected);
     try {
       const read = await reader.blobSizes(sized.map((entry) => entry.id));
       sized.forEach((entry, i) => sizes.set(entry.path, read[i] ?? null));
     } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
   }
-  const discovery = isRecord(doc['discovery']) ? doc['discovery'] : undefined;
-  const listed = discovery?.['inspected'];
-  const inspected = Array.isArray(listed) && listed.every((p) => typeof p === 'string') ? listed as string[] : null;
-  return deriveSizeMap({ structure, entries, sizes, screen: { screenPath: screen.screenPath, isSecretPath: secretPathOf(screen), visibility: screen.visibility }, inspected });
+  return deriveSizeMap({ structure, entries, sizes, screen: sizeScreen, inspected });
 }
 
 /** A redacted body's provenance as the discovery row states it: the detectors that matched and the withheld line ranges, never the

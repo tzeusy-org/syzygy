@@ -4,7 +4,7 @@ import { escapeHtml as escape } from './draft-preview.js';
 /** The size and coverage reference page (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47): the pinned tree in first-party bytes,
  * its three coverage bands, the size tier and the parts, so a reader can see how much of the first-party code the authoring session reports
  * reading. Vendored and generated files, symbolic links and submodules are counted apart and in no band. A figure with no evidence is shown
- * as Unknown, never as zero; a private repository's withheld file is counted and never sized. Pure; no script. */
+ * as Unknown, never as zero; a private repository sizes its deep-read files alone. Pure; no script. */
 
 export const SIZE_COVERAGE_PAGE = { path: 'reference/coverage.html', title: 'Size and coverage' } as const;
 
@@ -54,7 +54,7 @@ export function sizeCoveragePage(member: LocalSizeMap, revision: string): string
     + 'Vendored and generated files, symbolic links and submodules are counted apart and are in no band, so they cannot flatter the coverage. '
     + 'The deep-read band is what the authoring session reports it inspected, and is Inferred; the derived-only band is every other first-party file the screen admits; the withheld band is what the run\'s screen excludes by path. '
     + 'The tier chooses nothing yet: no session, scout, brief or page depends on it.'
-    + (member.visibility === 'private' ? ' This repository is private, so a withheld file\'s size is never read or shown: the withheld band counts files alone.' : ''))}</p>`;
+    + (member.visibility === 'private' ? ' This repository is private, so only the deep-read files are sized: no other file\'s size is read or shown, and the derived-only and withheld bands count files alone.' : ''))}</p>`;
   const { tier, floor } = member.tier;
   const tierLine = tier === null
     ? `<p class="size-tier" data-epistemic="unknown" data-unknown-reason="${UNKNOWN_REASON}">Tier: Unknown</p>`

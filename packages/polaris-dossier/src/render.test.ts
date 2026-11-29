@@ -1676,8 +1676,8 @@ describe('rendered-design review (S9b)', () => {
     };
     const sites = ['$.packetSha256', '$.sessionId', ...v.pageReview.map((_row: Doc, i: number) => `$.pageReview[${i}].page`), '$.findings[0].page'];
     // The denominator: every name the fixture design verdict carries (27 since main added reference/timeline.html and reference/cliffs.html;
-    // 28 with reference/salience.html, version 2.80).
-    expect(sites).toHaveLength(28);
+    // 28 with reference/salience.html, version 2.80; 29 with reference/coverage.html, version 2.70).
+    expect(sites).toHaveLength(29);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
     if (!checked.ok) throw new Error(checked.refusal.reason);
@@ -2211,6 +2211,16 @@ describe('render: derived structure (version 2.3)', () => {
     expect(files.get('reference/cliffs.html')).not.toMatch(/(?:^|[^A-Za-z])conf\//u);
     expect(JSON.parse(record)).toMatchObject({ files: 9, secretPathsLeftOut: 2, facts: FACTS });
     for (const fact of JSON.parse(record).facts as Record<string, unknown>[]) expect(Object.keys(fact).filter((key) => /size|bytes|object|blob|sha|id$/iu.test(key) && key !== 'id')).toEqual([]);
+    // Version 2.70: a private repository sizes its deep-read files alone; the derived-only and withheld bands count files, never bytes.
+    const sizeMap = (machine as Record<string, unknown>)['sizeMap'] as Record<string, any>;
+    // Deep-read: src/kestrel.c alone (README.md, also inspected, is withheld under this policy), sized as its 192-byte fixture body.
+    expect(Buffer.byteLength(KESTREL)).toBe(192);
+    expect({ page: sizeMap['page'], visibility: sizeMap['visibility'], bands: sizeMap['bands'], total: sizeMap['total'], tier: sizeMap['tier'] }).toEqual({
+      page: 'reference/coverage.html', visibility: 'private',
+      bands: { 'deep-read': { files: 1, bytes: 192, state: 'complete' }, 'derived-only': { files: 2, bytes: null, state: 'unknown' }, withheld: { files: 6, bytes: null, state: 'unknown' } },
+      total: { bytes: 192, state: 'partial' }, tier: { tier: 'whole', floor: true, units: 2 },
+    });
+    expect(files.get('reference/coverage.html')).toContain('<p class="size-tier" data-epistemic="inferred">Tier: at least whole</p>');
   });
 
   // Version 2.9 (syzygy-3efd.36): the directory map counts what the render re-derives from the tree: FILES holds 9 blob entries, 2 at the
