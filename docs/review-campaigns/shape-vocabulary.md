@@ -1,4 +1,4 @@
-# Dossier shape vocabulary 2.64
+# Dossier shape vocabulary 2.81
 
 ## Patterns
 
@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034 version 2.64 in `openspec/changes/dossier-shape-vocabulary/` (one shape vocabulary keyed by model element type and a shape legend generated from the shapes each figure draws; bead syzygy-5dhm.57), its implementation and evidence scripts, bound by the commit in the raw's head. The reconciler wiring and the adoption row did not exist at the reviewed commit. The review establishes no adoption.
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.81 (numbered 2.64 and built over the v2.61 changelog timeline when reviewed; renumbered 2.81 and rebuilt over the v2.64 HTML figure kinds after review) in `openspec/changes/dossier-shape-vocabulary/` (one shape vocabulary keyed by model element type and a shape legend generated from the shapes each figure draws; bead syzygy-5dhm.57), its implementation and evidence scripts, bound by the commit in the raw's head. The reconciler wiring and the adoption row A-358 did not exist at the reviewed commit. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 

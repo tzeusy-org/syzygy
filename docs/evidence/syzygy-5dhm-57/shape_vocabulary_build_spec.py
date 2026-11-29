@@ -11,7 +11,7 @@ and restoring the title and banner recovers it. Rebuilding as another version is
 import pathlib
 import sys
 
-VERSION = '2.64'
+VERSION = '2.81'
 TAG = f'polaris-dossier-shape-vocabulary-v{VERSION}'
 
 NEW_TITLE = '# Dossier shape vocabulary'
@@ -50,7 +50,8 @@ PARAGRAPHS = [
     '`<path class="shape-frame">` drawn dash-dot whatever the marking, followed by the rounded box inside it, 5 px within each edge, in the '
     'marking\'s line style. A base element keeps its double-bordered rounded box (version 2.35). Every box of a figure that draws no model '
     'element (a sequence, a swimlane, the derived-structure figure, a computed map, a figure of a draft of schema v11 or earlier) and '
-    'every provider-mode box is the rounded box, byte for byte as before; an element type outside the table would draw it too. An '
+    'every provider-mode box is the rounded box, byte for byte as before; an element type outside the table would draw it too. A record, '
+    'stack, timeline or matrix figure (version 2.64) is page text with no drawing, so it draws no box and carries no shape legend. An '
     'element\'s type is drawn and legended, not written: no page text names it, its `<title>` and list item keep their words, and '
     '`machine.json`\'s `model` member keeps each element\'s `type`.',
     # The legend.
