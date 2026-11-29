@@ -3,10 +3,10 @@
 links into a tour across the pages, and an analogy element that is framed as non-normative and cites where it stops
 holding (syzygy-3efd.54).
 
-Built from the reading depth 2.65 bytes by anchored edits; every edit asserts its anchor occurs exactly once.
+Built from the salience ranking 2.80 bytes by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: running_example_build_spec.py <worktree> <out>.
 
-1. Eight paragraphs after the last paragraph of version 2.65's reading depth, its earlier-schemas paragraph (design.md
+1. Eight paragraphs after the last paragraph of version 2.65's reading depth, its earlier-schemas paragraph, carried by 2.80 (design.md
    D2 to D8): schema v22; the analogy's two blocks; the analogy findings; the example findings; the ribbon; the
    analogy's render; brief v30; and the earlier schemas.
 2. Ten scenarios, last in the requirement (design.md D9).
@@ -18,10 +18,10 @@ V = '2.66'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
 # The predecessor: its path, the start of its title line, its version and the name the preamble gives it.
-PREDECESSOR = 'openspec/changes/dossier-reading-depth/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier reading depth'
-PRED_VERSION = '2.65'
-PRED_NAME = 'reading depth'
+PREDECESSOR = 'openspec/changes/dossier-salience/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier salience ranking'
+PRED_VERSION = '2.80'
+PRED_NAME = 'salience ranking'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 
 lines = src.split('\n')

@@ -2,17 +2,17 @@
 
 [Inferred] This is version 2.66 of REQ-polaris-generation-034, for syzygy-3efd.54.
 
-- It is drafted on `agent/syzygy-3efd.54-spec` over reading depth 2.65 (`dossier-reading-depth`, row A-358, tag `polaris-dossier-reading-depth-v2.65`), as landed on main by #1076 at `1f7f1cb43`.
+- It was drafted on `agent/syzygy-3efd.54-spec` over reading depth 2.65 (`dossier-reading-depth`, row A-358), as landed on main by #1076 at `1f7f1cb43`, and rebuilt on 2026-11-29 over salience ranking 2.80 (`dossier-salience`, row A-360, tag `polaris-dossier-salience-v2.80`), which landed on main over 2.65 first. Salience adds no draft schema, brief, finding or draft member, so nothing of this version moves but its predecessor, its preamble and its census.
 - Its code goes on `agent/syzygy-3efd.54`, based on the 2.65 code, and lands after it.
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] On 2026-11-29 a sweep of the 480 origin refs (every `refs/remotes/origin/*` but `HEAD`) for a spec preamble "Candidate version 2.65" or later found 2.65 alone, on main and on the branches carrying it, and none for 2.66 or later. The highest adoption row on any ref was A-358 (2.65's), and no ref's `draft-schema.ts` defined a schema after v20.
   - So this change takes 2.66, row A-359, tag `polaris-dossier-running-example-v2.66`, draft schema v22 and brief v30 (2.65 took v21 and v29, which its code will define).
-- [Observed] The predecessor, as landed at `1f7f1cb43`, hashes to `7ba83873a0867594cae74564b28760e222a946d78a13b77a83d06f4e5789f06f`. If 2.65 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's subjects digest, binding and delta, and the counter's chain.
+- [Observed] The predecessor, salience 2.80 as on main at `b96e0e6f`, hashes to `87274b00d2899055f80499bed94108e85d678612806d2182b3e095c238a572ee`. If 2.80 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's subjects digest, binding and delta, and the counter's chain.
 - [Inferred] The 2.65 code is not on any origin ref yet. Where it, or the 2.64 code, uses `polaris-dossier-local-draft-v22` as an unsupported-schema value in a test, this version's code moves that value to v23 once v22 is defined, as 2.64's and 2.65's did.
-- [Observed] REQ-034 goes from 392 scenarios to 402, and Polaris from 716 to 726.
-- [Inferred] Placement: the eight paragraphs follow 2.65's earlier-schemas paragraph, the last paragraph of the latest draft schema, so each schema's paragraphs stay in schema order.
+- [Observed] REQ-034 goes from 399 scenarios to 409, and Polaris from 729 to 739 (main's total, with salience 2.80 and verdict screening 2.63).
+- [Inferred] Placement: the eight paragraphs follow 2.65's earlier-schemas paragraph, which 2.80 carries unchanged, the last paragraph of the latest draft schema, so each schema's paragraphs stay in schema order.
 
 ## D2. One example, named by the draft, told by existing paragraphs
 
@@ -65,8 +65,8 @@
 ## D9. Brief, earlier schemas and scenarios
 
 - [Inferred] Brief v30 adds one paragraph after 2.65's reading depth paragraph, telling the author to start from a real test or example of the project (the premise .55 will check), to keep the steps in page order, and how to write an analogy's limit.
-- [Inferred] A v21 or earlier draft is checked and rendered as 2.65 does; a v22 draft with neither member is checked and rendered as v21 apart from schema bytes. The provider mode renders neither.
-- [Inferred] The identity screen's reach over `steps` is the one exception to "checked exactly as 2.65": a draft that already fails, with a secret-shaped string in a walk's or route's `steps`, may gain a `schema` finding and a scrubbed value (review note 7). That only strengthens screening (SEC-5 is not weakened), so it is no owner question.
+- [Inferred] A v21 or earlier draft is checked and rendered as 2.80 does; a v22 draft with neither member is checked and rendered as v21 apart from schema bytes. The provider mode renders neither.
+- [Inferred] The identity screen's reach over `steps` is the one exception to "checked exactly as 2.80": a draft that already fails, with a secret-shaped string in a walk's or route's `steps`, may gain a `schema` finding and a scrubbed value (review note 7). That only strengthens screening (SEC-5 is not weakened), so it is no owner question.
 - [Inferred] Ten scenarios: the ribbon's literal bytes on two pages; the per-step findings; order and coverage; a page declared passed by, and the pass-by findings; a withheld step and a withheld draft layer; the browser (reflow at 1440 and 390 px, a link landing, a deep step shown); the analogy's render; the analogy findings; the earlier schemas; brief v30.
 
 ## D10. Composition and bytes
@@ -75,7 +75,7 @@
 
 ## Review
 
-[Observed] One fresh-context review, `R-EXAMPLE-SPEC-1` (raw byte-identical at `docs/reviews/syzygy-3efd-54/R-EXAMPLE-SPEC-1-RAW.md`), read the package at `5d2e1c215` (spec sha256 `9ee27119361e4f11296dd6ef35a0bdde43123776662e86324d76f147e08a75a3`) and said `REVISE`: 3 blocking findings and 9 notes. All twelve are repaired in one round; no confirmation round is run (D10).
+[Observed] One fresh-context review, `R-EXAMPLE-SPEC-1` (raw byte-identical at `docs/reviews/syzygy-3efd-54/R-EXAMPLE-SPEC-1-RAW.md`), read the package at `5d2e1c215` (spec sha256 `9ee27119361e4f11296dd6ef35a0bdde43123776662e86324d76f147e08a75a3`) and said `REVISE`: 3 blocking findings and 9 notes. All twelve are repaired in one round; no confirmation round is run (D10). After the repair, the spec was rebuilt over salience ranking 2.80 when that landed on main (D1); the reviewed text is the one built over 2.65.
 
 | # | Kind | Finding | Disposition |
 |---|---|---|---|

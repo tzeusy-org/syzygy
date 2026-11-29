@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the running example version (over reading depth 2.65) from the bytes of the predecessor and the new text. Usage: running_example_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the running example version (over salience ranking 2.80) from the bytes of the predecessor and the new text. Usage: running_example_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.66'
-PRED = 'openspec/changes/dossier-reading-depth/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-salience/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-running-example/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -61,11 +61,11 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Eight paragraphs and ten scenarios added after the reading depth of version 2.65: draft schema v22, with an optional `example` (a title and 2 to 12 steps naming cited Inferred paragraphs of sections) and a new presentation element, the `analogy` (a non-normative likeness and a cited Inferred limit); the analogy's two blocks; the `analogy` findings; the `example` findings (each step a cited paragraph drawn on a page, the steps forward through the pages, every page holding a section carrying a step or declared passed by in `passesBy`); the fidelity packet's analogy and pass-by sentences; the ribbon that links the steps across pages, with no script and no fragment target inside a collapsible section; the analogy's render; brief v30; and the earlier schemas. This changes what the text requires where it was silent: a new draft schema and brief, new findings, and new bytes on each page of a v22 draft that holds a step or an analogy. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Eight paragraphs and ten scenarios added over the salience ranking of version 2.80, the paragraphs after the reading depth of version 2.65 that it carries: draft schema v22, with an optional `example` (a title and 2 to 12 steps naming cited Inferred paragraphs of sections) and a new presentation element, the `analogy` (a non-normative likeness and a cited Inferred limit); the analogy's two blocks; the `analogy` findings; the `example` findings (each step a cited paragraph drawn on a page, the steps forward through the pages, every page holding a section carrying a step or declared passed by in `passesBy`); the fidelity packet's analogy and pass-by sentences; the ribbon that links the steps across pages, with no script and no fragment target inside a collapsible section; the analogy's render; brief v30; and the earlier schemas. This changes what the text requires where it was silent: a new draft schema and brief, new findings, and new bytes on each page of a v22 draft that holds a step or an analogy. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier reading depth version 2.65, row A-358, tag `polaris-dossier-reading-depth-v2.65`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.65. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.65's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier salience ranking version 2.80, row A-360, tag `polaris-dossier-salience-v2.80`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.80. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.80's, byte for byte.
 
 ## Carried unchanged
 

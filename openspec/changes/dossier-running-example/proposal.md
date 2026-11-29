@@ -1,6 +1,6 @@
 # Dossier running example — version 2.66
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over reading depth 2.65 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over salience ranking 2.80, itself over reading depth 2.65 (design D1).
 
 ## Why
 
@@ -10,7 +10,7 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Eight paragraphs after the reading depth of 2.65:
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Eight paragraphs after the reading depth of 2.65, as salience ranking 2.80 carries it:
 
 - draft schema v22, with `example` and the `analogy` element (design D2, D6);
 - the analogy's two blocks, the likeness non-normative and the limit a cited Inferred claim (D6);
@@ -21,7 +21,7 @@
 - the analogy's render (D8);
 - brief v30, and the earlier schemas (D9).
 
-Ten scenarios are added (D9). REQ-034 goes from 392 to 402 scenarios, and Polaris from 716 to 726.
+Ten scenarios are added (D9). REQ-034 goes from 399 to 409 scenarios, and Polaris from 729 to 739.
 
 ## Non-goals
 

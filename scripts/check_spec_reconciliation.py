@@ -4000,7 +4000,7 @@ REX_REPLACES = (POLARIS_ID + "034",)
 REX_COUNT_SCOPE = "With the running example"
 REX_COUNT_PREFIX = "With the running example version effective, Polaris has "
 REX_SUBJECTS = {
-    REX_SPEC: "87274b00d2899055f80499bed94108e85d678612806d2182b3e095c238a572ee",
+    REX_SPEC: "f4f5a281856155e70aeb003afec687a1f0d310fa4a6d4e6166a79a7f7b074251",
 }
 REX_BOUND_PARTS = len(REX_SUBJECTS)
 
