@@ -20,6 +20,11 @@ import { TASK_ROUTE_FIELD } from './draft-schema.js';
  *   carrying `epistemic` and every diagram (figure), the hero's `figure` (figure), every element of kind `code` without its `id` and
  *   `language` (excerpt), each section's and deep dive's `disposition` (disposition), each `unresolved` entry without its `id` and
  *   `question` (unresolved), and each clarification without its `id` (clarification).
+ * - An analogy's `likeness` and `limit` (schema v22, version 2.66) are claim blocks of the container the analogy stands in, read here
+ *   wherever an analogy stands even before check's own block walk reads them, and never twice.
+ * - The running example (`example`, schema v22) is counted whole in its own container: each step, in order, as the claim atoms of
+ *   the block it names (its marking and its citations without their `id`), and the sections `passesBy` names, sorted. Its title and
+ *   each reason are prose and are left out, and so is a step's block identity, a handle the editor may rename.
  *
  * A rewording, a reordering inside a container, a merge of two blocks and a split of one compare equal wherever each citation keeps its
  * marking and each quotation its text and citation. The ledger cannot see a rewording that changes a claim's meaning while keeping its
@@ -28,7 +33,7 @@ import { TASK_ROUTE_FIELD } from './draft-schema.js';
 
 export type ClaimLedgerField =
   | 'citation' | 'label' | 'basis' | 'judgement' | 'unknown' | 'marking' | 'quotation'
-  | 'figure' | 'excerpt' | 'disposition' | 'unresolved' | 'clarification';
+  | 'figure' | 'excerpt' | 'disposition' | 'unresolved' | 'clarification' | 'example';
 
 export interface ClaimLedgerDifference {
   /** The container the difference is in. */
@@ -43,7 +48,7 @@ export interface ClaimLedgerDifference {
 }
 
 /** The fields counted whole, in the order the comparison reports them within a container. */
-const COUNTED_FIELDS = ['figure', 'excerpt', 'disposition', 'unresolved', 'clarification'] as const;
+const COUNTED_FIELDS = ['figure', 'excerpt', 'disposition', 'unresolved', 'clarification', 'example'] as const;
 type CountedField = (typeof COUNTED_FIELDS)[number];
 
 export interface ClaimLedger {
@@ -121,8 +126,47 @@ function slot<K, V>(map: Map<K, V>, key: K, make: () => V): V {
   return made;
 }
 
+/** A claim block as the ledger reads it: its JSON path, its record and the member holding its prose. */
+interface LedgerBlock { readonly at: string; readonly value: Readonly<Record<string, unknown>>; readonly textKey: string }
+
+/** The blocks check reads, then each analogy's `likeness` and `limit` that check's walk has not already given, in document order. */
+function ledgerBlocks(doc: Readonly<Record<string, unknown>>): LedgerBlock[] {
+  const out: LedgerBlock[] = [...collectBlocks(doc)];
+  const seen = new Set(out.map((block) => block.at));
+  const walk = (value: unknown, at: string): void => {
+    if (Array.isArray(value)) { value.forEach((child, index) => walk(child, `${at}[${index}]`)); return; }
+    if (!isRecord(value)) return;
+    if (value['kind'] === 'analogy') {
+      for (const member of ['likeness', 'limit'] as const) {
+        const inner = value[member];
+        if (isRecord(inner) && !seen.has(`${at}.${member}`)) out.push({ at: `${at}.${member}`, value: inner, textKey: 'text' });
+      }
+    }
+    for (const [key, child] of Object.entries(value)) walk(child, `${at}.${key}`);
+  };
+  walk(doc, '$');
+  return out;
+}
+
+/** The claim atoms of one block: its marking and its citations without their `id`, sorted (as `cited`, so the count's own
+ * stripping of citation identities leaves them as they are). */
+const atomsOf = (value: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+  ({ marking: markingOf(value), cited: list(value['citations']).filter(isRecord).map(evidenceOf).sort() });
+
+/** The running example as the ledger counts it: each step as the atoms of the one block it names, and the sections it passes by. */
+function exampleOf(example: Readonly<Record<string, unknown>>, blocks: readonly LedgerBlock[]): Record<string, unknown> {
+  const steps = list(example['steps']).map((step) => {
+    const named = typeof step === 'string' ? blocks.filter((block) => block.value['id'] === step) : [];
+    const [only] = named;
+    return named.length === 1 && only !== undefined ? atomsOf(only.value) : { unresolved: step ?? null };
+  });
+  const passesBy = list(example['passesBy']).map((entry) => (isRecord(entry) ? entry['sectionId'] ?? null : entry))
+    .map((sectionId) => (typeof sectionId === 'string' ? sectionId : canonical(sectionId))).sort();
+  return { steps, passesBy };
+}
+
 /** Every value counted whole, each in the container it stands in. */
-function countedOf(doc: Readonly<Record<string, unknown>>): Map<string, Map<CountedField, Map<string, number>>> {
+function countedOf(doc: Readonly<Record<string, unknown>>, blocks: readonly LedgerBlock[]): Map<string, Map<CountedField, Map<string, number>>> {
   const counted = new Map<string, Map<CountedField, Map<string, number>>>();
   const add = (container: string, field: CountedField, value: unknown): void =>
     bump(slot(slot(counted, container, () => new Map()), field, () => new Map()), canonical(withoutCitationIds(value)));
@@ -136,6 +180,7 @@ function countedOf(doc: Readonly<Record<string, unknown>>): Map<string, Map<Coun
   }
   list(doc['unresolved']).forEach((entry) => add('unresolved', 'unresolved', isRecord(entry) ? omit(entry, ['id', 'question']) : entry));
   list(doc['clarifications']).forEach((entry) => add('clarifications', 'clarification', isRecord(entry) ? omit(entry, ['id']) : entry));
+  if (isRecord(doc['example'])) add('example', 'example', exampleOf(doc['example'], blocks));
   const walk = (value: unknown, at: string): void => {
     if (Array.isArray(value)) { value.forEach((child, index) => walk(child, `${at}[${index}]`)); return; }
     if (!isRecord(value)) return;
@@ -152,7 +197,8 @@ export function claimLedger(doc: Readonly<Record<string, unknown>>): ClaimLedger
   const claims = new Map<string, Map<string, Set<string>>>();
   const uncited = new Map<string, Map<string, number>>();
   const quotations = new Map<string, Set<string>>();
-  for (const block of collectBlocks(doc)) {
+  const blocks = ledgerBlocks(doc);
+  for (const block of blocks) {
     const { value, at } = block;
     const container = containerOf(doc, at);
     const held = slot(claims, container, () => new Map<string, Set<string>>());
@@ -173,7 +219,7 @@ export function claimLedger(doc: Readonly<Record<string, unknown>>): ClaimLedger
       quoted.add(canonical([span.terminated ? span.inner : { unterminated: index }, source]));
     });
   }
-  return { claims, uncited, quotations, counted: countedOf(doc) };
+  return { claims, uncited, quotations, counted: countedOf(doc, blocks) };
 }
 
 const sorted = (values: Iterable<string>): string[] => [...values].sort();
