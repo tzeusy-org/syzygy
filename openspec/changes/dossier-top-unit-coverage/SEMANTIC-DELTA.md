@@ -2,7 +2,7 @@
 
 ## Predecessor
 
-[Observed] REQ-polaris-generation-034 v2.80, the salience ranking (syzygy-5dhm.77, A-360), at `f34ecedaafaa65a548e4a91ad99115222435ae30`, `openspec/changes/dossier-salience/proposed/polaris-generation/spec.md`, SHA-256 `87274b00d2899055f80499bed94108e85d678612806d2182b3e095c238a572ee`, 399 scenario headings. It is the effective REQ-034 on `origin/main` at `733a6bccc`.
+[Observed] REQ-polaris-generation-034 v2.66, the running example (syzygy-3efd.54, A-359), at `7a1ffaff8844d43c557ebdd5d48a8963040d9533`, `openspec/changes/dossier-running-example/proposed/polaris-generation/spec.md`, SHA-256 `f4f5a281856155e70aeb003afec687a1f0d310fa4a6d4e6166a79a7f7b074251`, 409 scenario headings. It is the effective REQ-034 on `origin/main` at `6eac01a65`. This change was first built and reviewed over v2.80, the salience ranking; main took v2.66 over v2.80 first, so it was rebuilt by its script over the running example, its additions unchanged.
 
 ## Amended in place
 
@@ -12,7 +12,7 @@
 ## Added
 
 - Two paragraphs immediately after the salience page paragraph: rule `top-unit-coverage` version 1, its four states and their order, the reading parts that cover a unit, the decline through discovery's excluded or deferred paths, and check's `topUnitAdvice` member over a ranking check computes from what it derived; and the review page's `review-top-units` group, its count sentence, its details and its Unknown form.
-- Seven scenarios immediately after the last scenario: an uncovered unit named in the advice; a declined unit not advised again; an unmeasured unit Unknown, never covered; only the first ten units and only the reading content; the count on the review page; the coverage Unknown with the ranking; and no other byte changing. The proposed requirement has 406 scenarios; the 399 predecessor scenarios are byte-identical.
+- Seven scenarios immediately after the last scenario: an uncovered unit named in the advice; a declined unit not advised again; an unmeasured unit Unknown, never covered; only the first ten units and only the reading content; the count on the review page; the coverage Unknown with the ranking; and no other byte changing. The proposed requirement has 416 scenarios; the 409 predecessor scenarios are byte-identical.
 
 ## Carried and reversed
 

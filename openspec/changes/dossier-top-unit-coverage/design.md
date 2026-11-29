@@ -6,7 +6,7 @@
 
 ## What covers a unit
 
-[Inferred] A unit is covered where the reading content, what a reader is shown, cites a file under it: the introduction, the sections (a Pole covers what its sections cite; a Pole carries no citation of its own), the diagrams, the deep dives and the task routes. These are the parts version 2.12's inventory coverage reads, less the open questions: an open question about a unit is not coverage of it. The understanding record, the discovery account, the clarifications and the omission record are the author's ledger. [Observed] The draft schema at this version has no member called an atlas card, so R19's third place is read as nothing; a later schema that adds one adds it to the reading parts in a new rule version.
+[Inferred] A unit is covered where the reading content, what a reader is shown, cites a file under it: the introduction, the sections (a Pole covers what its sections cite; a Pole carries no citation of its own), the diagrams, the deep dives and the task routes. These are the parts version 2.12's inventory coverage reads, less the open questions: an open question about a unit is not coverage of it. [Observed] Version 2.66's running example names its steps by the identities of section paragraphs, and its analogies sit in section and deep-dive paragraphs, so their citations are read where those paragraphs are; the `example` member itself cites nothing. The understanding record, the discovery account, the clarifications and the omission record are the author's ledger. [Observed] The draft schema at this version has no member called an atlas card, so R19's third place is read as nothing; a later schema that adds one adds it to the reading parts in a new rule version.
 
 ## How the author declines
 
