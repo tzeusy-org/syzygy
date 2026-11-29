@@ -1,13 +1,13 @@
 # Design — claim-ledger equality (version 2.83)
 
-[Inferred] This is version 2.83 of REQ-polaris-generation-034, for syzygy-5dhm.35 (pursuit 2026-11-21b, R6 slice 1). It is drafted on `agent/syzygy-5dhm.35` over main's newest REQ-034, reading depth 2.65, and its code lands in the same commit.
+[Inferred] This is version 2.83 of REQ-polaris-generation-034, for syzygy-5dhm.35 (pursuit 2026-11-21b, R6 slice 1). It is drafted on `agent/syzygy-5dhm.35` over main's newest REQ-034, salience ranking 2.80 (first over reading depth 2.65; rebuilt when 2.80 landed first), and its code lands in the same commit.
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] The lane that dispatched this bead holds the block 2.80 to 2.89 and has given 2.80 to 2.82 to syzygy-5dhm.77, .57 and .66; this change takes 2.83 and tag `polaris-dossier-claim-ledger-equality-v2.83`.
-- [Observed] On 2026-11-29 a sweep of every origin ref's `AGENT-ADOPTIONS.md` found A-358 as the highest row on main and A-359 on `agent/syzygy-3efd.54-spec` (running example 2.66); this change takes A-360.
-- [Observed] Main's newest REQ-034 is reading depth 2.65 (row A-358, `dossier-reading-depth`); this version is built over it. It names no draft schema or brief: the comparison is a function of check, not a draft member.
-- [Observed] REQ-034 goes from 392 to 396 scenarios, and Polaris from 716 to 720, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
+- [Observed] On 2026-11-29 a sweep of every origin ref's `AGENT-ADOPTIONS.md` found A-358 as the highest row on main and A-359 on `agent/syzygy-3efd.54-spec` (running example 2.66), so this change first took A-360. The salience ranking 2.80 (syzygy-5dhm.77, #1080) then landed as A-360; a second sweep of main and every origin ref found no A-361, so this change takes A-361.
+- [Observed] Main's newest REQ-034 is the salience ranking 2.80 (row A-360, `dossier-salience`), itself over reading depth 2.65; this version is rebuilt over it by the same anchored script, its two paragraphs still after the earlier-schemas paragraph and its scenarios last. It names no draft schema or brief: the comparison is a function of check, not a draft member.
+- [Observed] REQ-034 goes from 399 to 403 scenarios, and Polaris from 723 to 727, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
 
 ## D2. One block reader
 
@@ -37,11 +37,11 @@
 
 ## D6. Scenarios
 
-- [Inferred] Four scenarios: a change of how claims read (rewording, renamed identities, swap, merge, split) compares equal; each field's single change is reported in its own field, including a disposition, a deleted unresolved question and one of two alike uncited Unknowns, and a moved claim as removed and added; the comparison reads only the two drafts and is deterministic; and nothing runs it yet, so every output byte is 2.65's and the provider golden is unchanged.
+- [Inferred] Four scenarios: a change of how claims read (rewording, renamed identities, swap, merge, split) compares equal; each field's single change is reported in its own field, including a disposition, a deleted unresolved question and one of two alike uncited Unknowns, and a moved claim as removed and added; the comparison reads only the two drafts and is deterministic; and nothing runs it yet, so every output byte is 2.80's and the provider golden is unchanged.
 
 ## D7. Composition, bytes and code
 
-- [Observed] `docs/evidence/syzygy-5dhm-35/claim_ledger_build_spec.py` builds the spec from 2.65's bytes by anchored insertion; `claim_ledger_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte.
+- [Observed] `docs/evidence/syzygy-5dhm-35/claim_ledger_build_spec.py` builds the spec from 2.80's bytes by anchored insertion; `claim_ledger_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte.
 - [Observed] The code is `packages/polaris-dossier/src/claim-ledger.ts`, re-exported from `check.ts` (`claimLedger`, `compareClaimLedgers`, `claimLedgerDifferences`), with `claim-ledger.test.ts`. No other module imports it, so no finding, record, page, `machine.json` or brief byte moves, and `dossier-render-provider-golden.test.ts` is unchanged.
 
 ## Review
