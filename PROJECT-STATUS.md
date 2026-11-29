@@ -458,6 +458,12 @@ lets a figure be a record layout, a stack, a timeline or a comparison matrix, re
 three ordered lists and a table with scoped header cells that reflow so no figure scrolls sideways.
 
 With the HTML figure kinds version effective, Polaris has 39 requirements and 710 scenarios.
+
+[Shape vocabulary amendment 2.81](openspec/changes/dossier-shape-vocabulary) is agent-adopted in A-358.
+It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (386 to 390 scenarios): every figure kind
+draws a model element in its type's one shape, and each figure legends exactly the shapes it draws.
+
+With the shape vocabulary version effective, Polaris has 39 requirements and 714 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

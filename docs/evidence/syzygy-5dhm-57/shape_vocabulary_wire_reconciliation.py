@@ -3,9 +3,9 @@
 
 Usage: shape_vocabulary_wire_reconciliation.py <worktree> <subject sha256>
 Edits scripts/check_spec_reconciliation.py and scripts/count_polaris_effective_scenarios.py in place: each place the predecessor version
-(SRC below: the v2.61 changelog timeline, syzygy-5dhm.47) is wired gains the same wiring for this version with SRC as its predecessor,
+(SRC below: the v2.64 HTML figure kinds, syzygy-3efd.62) is wired gains the same wiring for this version with SRC as its predecessor,
 every filter that leaves out SRC's row also leaves out this one (this version stands on SRC, so it leaves with it), and a selftest case
-mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.58 walk coverage) is marked first, then SRC
+mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.59 hero Poles) is marked first, then SRC
 is renamed to this version, then the marks are restored, so no rename collides. Each edit asserts its anchor occurs once, so a run over a
 changed predecessor stops rather than guessing. Run once, over main's two scripts. Adapted from
 docs/evidence/syzygy-5dhm-47/changelog_timeline_wire_reconciliation.py.
@@ -14,16 +14,16 @@ import pathlib
 import re
 import sys
 
-VERSION = '2.64'
+VERSION = '2.81'
 # The predecessor this version is cloned from and composed over, and that predecessor's own predecessor.
-SRC = {'low': 'chlog', 'up': 'CHLOG', 'name': 'changelog timeline', 'cap': 'Changelog timeline', 'change': 'dossier-changelog-timeline',
-       'case': 'changelog-timeline-', 'version': '2.61', 'bead': 'syzygy-5dhm.47'}
-PREV = {'low': 'wcov', 'up': 'WCOV', 'name': 'walk coverage', 'cap': 'Walk coverage', 'version': '2.58', 'bead': 'syzygy-3efd.34'}
+SRC = {'low': 'hfig', 'up': 'HFIG', 'name': 'HTML figure kinds', 'cap': 'HTML figure kinds', 'change': 'dossier-html-figure-kinds',
+       'case': 'html-figure-kinds-', 'version': '2.64', 'bead': 'syzygy-3efd.62'}
+PREV = {'low': 'hpole', 'up': 'HPOLE', 'name': 'hero Poles', 'cap': 'Hero Poles', 'version': '2.59', 'bead': 'syzygy-3efd.61'}
 # How deep SRC's selected census projection sits (it nests inside its predecessor's).
-SEL = ' ' * 76
+SEL = ' ' * 88
 # SRC's own selftest mutates one clause of its spec; this version's case mutates one of its own.
-SRC_BOUND = ('    current_bound = "the recognizer reads and lists at most 200 files"\n'
-             '    changed = "the recognizer reads and lists at most 201 files"\n')
+SRC_BOUND = ('    current_bound = "computes it only for a matrix whose"\n'
+             '    changed = "computes it only for a matrix with"\n')
 MY_BOUND = ('    current_bound = "the rounded box inside it, 5 px within each edge"\n'
             '    changed = "the rounded box inside it, 6 px within each edge"\n')
 
@@ -70,7 +70,7 @@ def rename(text: str) -> str:
         text = text.replace(old, new)
     for old, new in (("shape vocabulary' own", "shape vocabulary's own"), ('shape vocabulary require ', 'shape vocabulary requires '),
                      ('shape vocabulary add to', 'shape vocabulary adds to'),
-                     ('an shape vocabulary', 'a shape vocabulary')):
+                     ('an shape vocabulary', 'a shape vocabulary'), ('[shape vocabulary amendment', '[Shape vocabulary amendment')):
         text = text.replace(old, new)
     for old, mark in MARKS:
         text = text.replace(mark, old)
@@ -100,7 +100,7 @@ s = s.replace(f'not is_{lo}_row(line)', f'not is_{lo}_row(line) and not is_shpv_
 m = s.count(f'not is_{lo}_row(line.rstrip("\\n"))')
 s = s.replace(f'not is_{lo}_row(line.rstrip("\\n"))', f'not is_{lo}_row(line.rstrip("\\n")) and not is_shpv_row(line.rstrip("\\n"))')
 s = s.replace('@own@', own)
-assert n == 27 and m == 1, (n, m)
+assert n == 29 and m == 1, (n, m)
 
 # 1. Constants.
 consts = block(s, f'# The v{pv} {nm} ({SRC["bead"]})', f'{up}_BOUND_PARTS = len({up}_SUBJECTS)\n')
@@ -163,7 +163,7 @@ s = after(s, routes, mine)
 
 # 9. The status census: this version's sentence states the current total, then SRC's states its own.
 cen = block(s, f'        if {lo}_binding(root)[0] is not None:\n            # The {nm}',
-            f'declares {"an" if nm[0] in "aeiou" else "a"} {nm} census while it is not in force")\n')
+            f'declares an {nm} census while it is not in force")\n')
 mine = rename(cen)
 assert 'declares a shape vocabulary census' in mine and "shape vocabulary's own sentence" in mine, mine
 s = before(s, cen, mine)
@@ -183,9 +183,9 @@ s = after(s, f' - {PREV["low"]}_subjects - {lo}_subjects', ' - shpv_subjects')
 # 12. The earlier-history projection: this version stands on SRC, so its routes leave with it.
 s = after(s, f'{up}_STATUS_PREFIX, {up}_COUNT_SCOPE', ', SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE')
 s = after(s, f'{PREV["up"]}_INDEX_PREFIX, {up}_INDEX_PREFIX', ', SHPV_INDEX_PREFIX')
-old_comment = '    # so their routes leave with it. The v2.46 URL lean run stands on v2.1,\n'
+old_comment = '    # that leave too.\n    # The v2.46 URL lean run stands on v2.1,\n'
 assert s.count(old_comment) == 1
-s = s.replace(old_comment, f'    # so their routes leave with it; the v{pv} {nm} and the v{VERSION} shape vocabulary on it leave too.\n'
+s = s.replace(old_comment, f'    # that leave too, and the v{pv} {nm} and the v{VERSION} shape vocabulary on it with them.\n'
                            '    # The v2.46 URL lean run stands on v2.1,\n', 1)
 
 # 13. The selftest case, mirroring SRC's.
@@ -209,7 +209,8 @@ c = after(c, fn, '\n\n' + fn.replace(f'{lo}_amendment', 'shpv_amendment').replac
 c = after(c, f'                        (adoption.{up}_SPEC, {lo}_amendment(root))', ',\n                        (adoption.SHPV_SPEC, shpv_amendment(root))')
 c = after(c, f'    {lo}_amendment(root)\n', '    shpv_amendment(root)\n')
 # The counter's input set may omit SRC's subjects (main's v2.58 lists IDSCR's last); this version follows the last one listed.
-c = after(c, f'*adoption.{up}_SUBJECTS' if f'*adoption.{up}_SUBJECTS' in c else f'*adoption.{PREV["up"]}_SUBJECTS', ', *adoption.SHPV_SUBJECTS')
+# Main's counter lists neither SRC's nor PREV's subjects; the last one listed is the v2.62 cliffs', and this version follows it.
+c = after(c, next(f'*adoption.{k}_SUBJECTS' for k in (up, PREV['up'], 'CLIFFS') if f'*adoption.{k}_SUBJECTS' in c), ', *adoption.SHPV_SUBJECTS')
 k = c.count(f'adoption.{up}_COUNT_SCOPE))')
 c = c.replace(f'adoption.{up}_COUNT_SCOPE))', f'adoption.{up}_COUNT_SCOPE, adoption.SHPV_COUNT_SCOPE))')
 print('counter guards widened:', k)
