@@ -42,6 +42,9 @@
 
 ## D4. Check's alone: the render's re-check and the bytes
 
+- [Inferred] Decision: a stored draft that passed check keeps rendering byte-identically under this version, and only a new check reports the premise finding. Each case has its scenario:
+  - a check of a fresh draft whose premise cites only ordinary source reports the finding and the draft does not proceed: "The premise cites a test, an example or a documentation file";
+  - the render of a stored draft that passed check under 2.69 with such a premise is unchanged, page and `machine.json` byte for byte, while a new check of the same draft reports the finding: "A stored draft whose premise cites ordinary source still renders".
 - [Observed] The render re-checks a draft that passed check and renders nothing if that re-check finds any finding (`render.ts`, refusal stage `rederive`). It re-derives 2.66's example findings there.
 - [Inferred] If the render re-checked the premise too, a stored v22 or v23 draft that passed check under 2.66 to 2.69 with an ordinary-source premise would stop rendering. So the finding is check's alone. [Observed] Version 2.67's sentence "every stored draft, of any schema, that passed check before still passes it and renders the same bytes" speaks of its own change, the state kinds, and is carried unchanged. [Inferred] This version keeps the rendering half of that for its own change, and states the exception to the checking half: a new check reports the finding.
 - [Inferred] Leaving the finding out of the render loses no protection. The rule reads the draft alone, so a draft checked under 2.71 cannot gain it between its check and its render.

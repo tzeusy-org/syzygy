@@ -27,6 +27,16 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 - After "…count; or a provider-mode byte changes.": inserted "For the running example's premise: a premise citing only ordinary source, vendored or generated paths passes check; a premise citing a test, an example or a documentation file is refused; a body is read; or the render refuses a draft that passed check under version 2.69 for its premise.".
 - After "…resting on sources and citing one": displaced "file;"; now "file, `README.md` for `e1` and `e2`;".
 
+### Version 2.66's deferral, amended
+
+[Observed] Version 2.66 deferred the premise rule to this version by name. Its sentence is amended in place, not removed; the four word changes above that follow "…example's premise, the case it follows;" are this one sentence. Before (version 2.69's text, as written by 2.66):
+
+> The first step states the example's premise, the case it follows; whether its citations name a test or an example file of the project is not checked by this version.
+
+After (this version):
+
+> The first step states the example's premise, the case it follows; from version 2.71 check tests, by the cited path alone, that it cites a test, an example or a documentation file of the project (below).
+
 ## Added
 
 [Observed] 1 paragraph and 2 scenarios are inserted: "The premise cites a test, an example or a documentation file", "A stored draft whose premise cites ordinary source still renders". Its lines, as inserted:

@@ -51,6 +51,20 @@ for i, j in changed:
         else:
             amend.append(f'- After "…{lead}": displaced "{" ".join(a[a1:a2])}"; now "{" ".join(b[b1:b2])}".')
 
+# Version 2.66's deferral sentence, quoted whole before and after: the one sentence this version amends rather than adds to.
+MARK = 'is not checked by this version'
+hits = [line for line in ob if MARK in line]
+assert len(hits) == 1, hits
+_k = hits[0].index(MARK)
+_s = hits[0].rfind('. ', 0, _k) + 2
+deferral_before = hits[0][_s:hits[0].index('.', _k) + 1]
+_head = deferral_before[:40]
+_after = [line for line in nb if _head in line]
+assert len(_after) == 1, _after
+_s2 = _after[0].index(_head)
+deferral_after = _after[0][_s2:_after[0].index('(below).', _s2) + len('(below).')]
+assert MARK not in deferral_after
+
 added_paras = [nb[j] for j in inserted if nb[j].strip() and not nb[j].startswith('#### Scenario:') and not nb[j].startswith('- **')]
 scen = [nb[j][len('#### Scenario: '):] for j in inserted if nb[j].startswith('#### Scenario:')]
 sha = lambda b: hashlib.sha256(b).hexdigest()
@@ -76,6 +90,16 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 [Observed] The title and preamble (file head, not requirement text) name version {V}. In the requirement, each changed line, with the displaced words and the words that replace them:
 
 {chr(10).join(amend) or '- None.'}
+
+### Version 2.66's deferral, amended
+
+[Observed] Version 2.66 deferred the premise rule to this version by name. Its sentence is amended in place, not removed; the four word changes above that follow "…example's premise, the case it follows;" are this one sentence. Before (version 2.69's text, as written by 2.66):
+
+> {deferral_before}
+
+After (this version):
+
+> {deferral_after}
 
 ## Added
 
