@@ -22,9 +22,12 @@ import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './c
 import { deriveStructure, deriveTreeFacts, secretOrUnder, structureUnknown, type StructureRecord, type TreeFacts } from './derive.js';
 import { inventoryCoverageAdvice, type InventoryCoverageAdvice } from './inventory-coverage.js';
 import { questionKindAdvice, type QuestionKindAdvice } from './question-kinds.js';
+import { deriveSalience, salienceUnknown, type Salience, type SalienceImports } from './salience.js';
+import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
+import { topUnitAdvice, type TopUnitAdvice } from './top-unit-coverage.js';
 import { derivedRecordFile, encodeDerivedRecord, secretPathOf } from './derived-record.js';
 import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './check-record-read.js';
-import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsUnknown, type ImportFacts } from './import-facts.js';
+import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsDigest, importFactsUnknown, type ImportFacts } from './import-facts.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
 import { type Derived, type SubjectRules, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
@@ -118,7 +121,7 @@ export interface SubjectPlan<R extends object, G> {
 /** `screenCensus` (`census.ts`), `structureRecord` (`derive.ts`), `readerAdvice` (`reader-advice.ts`), `reviewReach` (`review-reach.ts`) and `inventoryCoverageAdvice` (`inventory-coverage.ts`) and `questionKindAdvice` (`question-kinds.ts`) are on `check`'s report only: advice to the author, never written
  * to the check record and never a finding. */
 /** The record part is the record written: the full record, or its bounded form (version 2.10), whose report adds `findingsLeftOut`. */
-export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly readerAdvice?: ReaderAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
+export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly readerAdvice?: ReaderAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly topUnitAdvice?: TopUnitAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
 export type SubjectResult<R extends object> = Outcome<SubjectReport<R>, CheckRefusal>;
 
 const DRAFT_PLAN: SubjectPlan<CheckRecord, null> = {
@@ -267,6 +270,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // record (`manifestFacts`), never in an inventory check record, and derived whether or not the draft parses.
   let screenCensus: ScreenCensusReport | undefined, structureRecord: StructureRecord | undefined, derivedRecord: string | undefined;
   let manifestFacts: ManifestFacts | undefined, importFacts: ImportFacts | undefined, treeFacts: TreeFacts | undefined;
+  // The declared test names (version 2.84), read as the render reads them, for the salience ranking check advises from.
+  let testNames: TestNames | undefined;
   let listedEntries: Awaited<ReturnType<typeof reader.listTree>> | undefined;
   if (plan.command === 'check') {
     // `capturedAt` is the instant this check listed the tree: taken once the listing returns, or once it is refused.
@@ -287,6 +292,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       derivedRecord = encodeDerivedRecord(source(), { why: `the pinned tree could not be listed (${cause.reason})` });
       manifestFacts = manifestFactsUnknown(cause.reason);
       importFacts = importFactsUnknown(cause.reason);
+      testNames = testNamesUnknown(cause.reason);
     }
     listedEntries = entries;
     if (entries !== undefined) {
@@ -302,6 +308,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
         entries, screen, consented: checked.contentClasses, manifestFacts,
         read: async (filePath) => (await importReader.readBlobs([filePath]))[0]!,
       });
+      // The test names (version 2.84, syzygy-5dhm.78): each candidate test file through a fourth reader on the same clone whose object
+      // bound is 1 MiB, one call per file, as the render derives its own; they feed the salience ranking of the top-unit advice alone.
+      const testReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+      testNames = await deriveTestNames({ entries, screen, consented: checked.contentClasses, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });
     }
   }
   if (credential.required && !credential.passed) {
@@ -510,6 +520,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // The kinds of newcomer question no block answers per major unit (syzygy-5dhm.135), from the draft's own declarations and the units of
   // the tree this check listed.
   const kinds = plan.command === 'check' && parseFault === null ? questionKindAdvice(doc, treeFacts, secretPathOf(screen)) : undefined;
+  // The top units no reading content cites (version 2.84, syzygy-5dhm.78), ranked by rule `salience-rank` from the facts this check
+  // derived: the tree's units, its import facts and its test names.
+  const topUnits = plan.command === 'check' && parseFault === null ? topUnitAdvice(figureDoc, checkSalience(treeFacts, importFacts, testNames)) : undefined;
   const sourceExample = full && plan.command === 'check' && shapeValid && isRecord(doc)
     ? sourceExampleAdvice(doc) : undefined;
   // Version 2.33: a v14 draft with no schema finding has figure advice; a failure to compute it leaves the member out, never fails check.
@@ -541,6 +554,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     ...(visibility === null ? {} : { reviewVisibility: visibility }),
     ...(coverage === undefined ? {} : { inventoryCoverageAdvice: coverage }),
     ...(kinds === undefined ? {} : { questionKindAdvice: kinds }),
+    ...(topUnits === undefined ? {} : { topUnitAdvice: topUnits }),
     ...(sourceExample === undefined ? {} : { sourceExampleAdvice: sourceExample }),
     ...(figures === undefined ? {} : { figureAdvice: figures }),
     ...(walks === undefined ? {} : { walkAdvice: walks }),
@@ -645,4 +659,18 @@ function readSubject(file: string, noun: string): Uint8Array | string {
     if (cause instanceof BoundedJsonError && cause.code === 'byte-limit') return `${file} is larger than the ${DRAFT_MAX_BYTES}-byte ${noun} bound`;
     return `the ${noun} ${file} cannot be read (${errno(cause)})`;
   }
+}
+
+/** The salience ranking from what a check derives itself (version 2.84): every unit fact Observed at this check, which listed the tree. */
+export function checkSalience(treeFacts: Pick<TreeFacts, 'facts' | 'unitsNotListed'> | undefined,
+  importFacts: Pick<Extract<SalienceImports, { state: 'derived' }>, 'state' | 'facts' | 'scanned'> | { readonly state: 'unknown' } | undefined,
+  testNames: TestNames | undefined): Salience {
+  if (treeFacts === undefined || testNames === undefined) return salienceUnknown('the pinned tree could not be listed at this check');
+  return deriveSalience({
+    structure: { state: 'derived', unitsNotListed: treeFacts.unitsNotListed,
+      facts: treeFacts.facts.flatMap((fact) => (fact.fact === 'top-level-unit' ? [{ fact: fact.fact, path: fact.path, count: fact.files, epistemic: 'observed' as const }] : [])) },
+    imports: importFacts === undefined || importFacts.state !== 'derived' ? { state: 'unknown' }
+      : { state: 'derived', facts: importFacts.facts, scanned: importFacts.scanned, sha256: importFactsDigest(importFacts) },
+    testNames,
+  });
 }
