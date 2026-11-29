@@ -99,14 +99,14 @@ describe('brief: issued', () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v29', schemaVersion: 'polaris-dossier-local-draft-v21',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v31', schemaVersion: 'polaris-dossier-local-draft-v23',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
     expect(brief).toContain('Repository role: observed-source (Inferred); governance-root material keeps this same repository identity.');
     expect(brief).toContain(`- Run: \`${RUN_ID}\``);
     expect(brief).toContain(`- Pinned revision: \`${REV}\` (label-in-run-json)`);
-    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v21\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
+    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v23\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
     expect(brief).toContain('Your draft names that revision in `pinnedRevision`');
     expect(brief).toContain('Write it to `drafts/next.json` in the run directory and run `syzygy dossier check <run>`;');
     // The one quotation form, with an example, and what quoted text without it is: the brief and the schema say the same.
@@ -129,8 +129,8 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v29', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
-      schemaVersion: 'polaris-dossier-local-draft-v21', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v31', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      schemaVersion: 'polaris-dossier-local-draft-v23', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
       deadline: { declared: 'PT1H', seconds: 3600, endsAt: '2026-10-07T13:00:00.000Z' },
       files: { brief: { name: 'brief.md', sha256: sha(brief) }, draftSchema: { name: 'draft.schema.json', sha256: sha(schema) } },
@@ -310,7 +310,7 @@ describe('brief: issued', () => {
     if (!sec3.ok) throw new Error(sec3.reason);
     const rule = await decideExecutionRule({ role: 'authoring', runDir: '/r', runId: RUN_ID, pinnedRevision: REV, operatorIsOwner: true, sec3: sec3.sec3, now: NOW, d9: async () => OK, launched: () => 'absent', permitting: { enabled: false } });
     const text = renderBrief({ runId: RUN_ID, subject: SUBJECT, declared: configOf(), issuedAt: NOW, schemaSha256: '0'.repeat(64), executionRule: rule, revisionLabel: '8.10.2', copy: null });
-    const heading = '## Readability (`polaris-dossier-readability-v5`)';
+    const heading = '## Readability (`polaris-dossier-readability-v6`)';
     expect(text).toContain(`${heading}\n\nThese rules shape how the dossier reads; every claim, citation and quotation rule above still holds.\n\n${READABILITY_GUIDANCE}\n`);
     expect(text.indexOf(heading)).toBeGreaterThan(text.indexOf(DOSSIER_GUIDANCE));
   });
@@ -371,6 +371,10 @@ const EXCERPT_PARAGRAPH = 'Where a section or deep dive explains how a mechanism
 const HTML_FIGURE_KINDS_PARAGRAPH = 'A diagram\'s `kind` may also be `record`, `stack`, `timeline` or `matrix`. Syzygy renders these as page text, not as a drawing, so they reflow on a narrow screen. Each takes its own members in place of `nodes` and `edges`, and each of its elements has `id`, `label`, `epistemic` and `citations` as a node has. Use a `record` for the layout of one record, message, header or row: 1 to 32 `fields`, first to last, with any size or offset in the field\'s label. Use a `stack` for layers that each rest on or serve the one below: 2 to 12 `layers`, top first. Use a `timeline` for events in the order they happen: 2 to 30 `events`, first to last, each also with `when`, such as `2024-03` or `v2.0`, which is part of the event\'s claim, so its citations must support it as they support its label. Use a `matrix` to compare two to five things on one to twenty criteria: the things in `columns`, left to right, and the criteria in `rows`, top to bottom, each row with `cells`, one for each column in column order, each a claim with its own citations. The order of every list is a claim its elements\' citations must support. None of these kinds can be the hero or a walk\'s figure.';
 // The reading-depth paragraph of brief v29 (version 2.65), copied from the requirement.
 const DEPTH_PARAGRAPH = 'A reader can read each page for 30 seconds, for 5 minutes or for everything. At 30 seconds they read the introduction, each section\'s heading and first paragraph, and each subsection\'s heading and answer; at 5 minutes, also each section\'s other paragraphs and its figures; and everything adds each subsection\'s paragraphs. A paragraph, table or figure that holds anything Unknown shows at 30 seconds wherever it stands, and so does anything Syzygy withholds or finds unsupported. Only Unknowns move, so state a limit on a section\'s point in its first paragraph or in the answer itself. Make each section\'s first paragraph state its point, and make each answer stand on its own. Following a link shows everything.';
+// The running-example paragraph of brief v30 (version 2.66), copied from the requirement.
+const EXAMPLE_PARAGRAPH = 'Follow one running example through the dossier. In `example` give it a `title`, the case it follows, and 2 to 12 `steps`, each the `id` of one cited Inferred paragraph of a section or a subsection that tells the example at that point. Start from a real test or example of the project, keep the steps in the order of the pages, and give every page that holds a section at least one step, or, where the example does not honestly pass through a page, name one of its sections in `passesBy` with a short reason; never write a paragraph only to give a page a step. Syzygy links the steps in a ribbon at the top of each page that holds one. To explain a part by comparing it with something familiar, use an `analogy` element: `likeness`, the comparison, marked `non-normative`, and `limit`, an Inferred paragraph that cites the code showing where the comparison stops holding. An analogy helps a reader; it never says what the code does.';
+// The state-figure paragraph of brief v31 (version 2.67), copied from the requirement.
+const STATE_PARAGRAPH = 'Draw the states something can be in, and the transitions between them, as a diagram whose `kind` is `state`. List 2 to 12 `states`, top to bottom in the order a reader should meet them, each with `id`, `label`, `epistemic` and `citations` as a node has, and 1 to 30 `transitions`, each with `id`, `label`, `epistemic` and `citations` as an edge has, naming in `from` the state it leaves and in `to` the state it enters, the same state for one that stays where it is. The order is only the drawing\'s: say which state comes first in a label, with its citations. Syzygy draws a transition to the next state as a short arrow and every other one, a loop, one going back or one skipping ahead, on its own lane, numbered beside its label; on a narrow screen it lists the transitions. Every state is left or entered by a transition. A `state` figure cannot be the hero, a walk\'s figure or a view; `lifecycle` and `state-machine` are still accepted and draw as a graph, as before.';
 // The regions paragraph of brief v27 (version 2.59), copied from the requirement.
 const REGIONS_PARAGRAPH = 'Where your Poles explain the parts the hero draws, add `regions` to the figure form of `hero`: `[{"element": <the id of a node the hero draws>, "pole": <the label of the Pole whose pages explain that part, written exactly as that Pole\'s label>}, ...]`, 1 to 50 regions, one to a node. The overview then links that node\'s box in the hero, and its entry in the figure\'s list, to the Pole\'s page, and marks the box with the Pole\'s name and colour. A region states nothing itself: leave out a node no Pole explains.';
 const FIGURE_PLAN_PARAGRAPH = 'Plan the figures before you write the prose, in `figurePlan`: one entry for the overview, each section and each deep dive, its `home` written as a diagram\'s `home` is. For each place, write the one question a picture there answers better than text in `question`, the figure kind it needs in `kind`, and the diagram that answers it in `figure`, homed there and of that kind; for a graph or containment, that is the diagram whose `view` draws it. Where no picture would answer better than text, or the planned figure cannot be drawn, write `{"home": <place>, "omitted": "<why>"}` instead. The plan is not published. A draft whose plan misses a place, names one twice or names a figure that is not the one drawn there is refused; check only advises where a figure is a chain of three or fewer, draws nothing another figure does not, or draws a part beside a part of it, by `unit` or `parent`, without showing that one holds the other.';
@@ -384,15 +388,20 @@ const briefOf = async (paths: readonly string[], name = RUN_ID): Promise<{ reado
 };
 
 describe('brief: shape packs (version 2.4)', () => {
-  it('a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph', async () => {
+  it('a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph', async () => {
     const { run, brief, record } = await briefOf(['src/server.c', 'README.md']);
     const golden: string = JSON.parse(fs.readFileSync(BRIEF_V10_GOLDEN, 'utf8')).brief;
     const schemaSha = sha(read(run, 'draft.schema.json'));
     const lines = golden.split('\n');
     const swap = (from: string, to: string): void => { const at = lines.indexOf(from); expect(at).toBeGreaterThan(-1); lines[at] = to; };
-    swap('- Brief version: `polaris-dossier-brief-v10`', '- Brief version: `polaris-dossier-brief-v29`');
+    swap('- Brief version: `polaris-dossier-brief-v10`', '- Brief version: `polaris-dossier-brief-v31`');
+    // Brief v31 (version 2.67) names readability guidance v6, whose rule that diagrams lead names the `state` figure.
+    swap('## Readability (`polaris-dossier-readability-v5`)', '## Readability (`polaris-dossier-readability-v6`)');
+    const lead = lines.findIndex((line) => line.startsWith('2. Diagrams lead, prose follows.'));
+    expect(lines[lead]!.split('a `lifecycle` or `state-machine` for states').length).toBe(2);
+    lines[lead] = lines[lead]!.replace('a `lifecycle` or `state-machine` for states', 'a `state` figure for states and the transitions between them');
     swap('- Draft schema: `polaris-dossier-local-draft-v5`, in `draft.schema.json` beside this brief (sha256 `36320b3ee0ce3a85ef4b9148db5aa5e7c4689a1746a6d6cf21110dfb99538dcc`)',
-      `- Draft schema: \`polaris-dossier-local-draft-v21\`, in \`draft.schema.json\` beside this brief (sha256 \`${schemaSha}\`)`);
+      `- Draft schema: \`polaris-dossier-local-draft-v23\`, in \`draft.schema.json\` beside this brief (sha256 \`${schemaSha}\`)`);
     const sections = lines.findIndex((line) => line.startsWith('Write one section per topic, in this order, each section\'s `id` the topic\'s id'));
     expect(sections).toBeGreaterThan(-1);
     // Brief v11 (version 2.4) added the thesis paragraph; brief v12 (version 2.5) the figure-kinds paragraph immediately after it.
@@ -422,6 +431,10 @@ describe('brief: shape packs (version 2.4)', () => {
     lines.splice(lines.indexOf(REGIONS_PARAGRAPH) + 2, 0, HTML_FIGURE_KINDS_PARAGRAPH, '');
     // Brief v29 (version 2.65) added the reading-depth paragraph immediately after the HTML figure kinds paragraph.
     lines.splice(lines.indexOf(HTML_FIGURE_KINDS_PARAGRAPH) + 2, 0, DEPTH_PARAGRAPH, '');
+    // Brief v30 (version 2.66) added the running-example paragraph immediately after the reading-depth paragraph.
+    lines.splice(lines.indexOf(DEPTH_PARAGRAPH) + 2, 0, EXAMPLE_PARAGRAPH, '');
+    // Brief v31 (version 2.67) added the state-figure paragraph immediately after the running-example paragraph.
+    lines.splice(lines.indexOf(EXAMPLE_PARAGRAPH) + 2, 0, STATE_PARAGRAPH, '');
     expect(lines[lines.indexOf(CONTAINMENT_PARAGRAPH) - 2]!.startsWith('Name the dossier\'s hero in `hero`')).toBe(true);
     // Brief v21 (version 2.32) added the question-kinds paragraph immediately after the worth-knowing paragraph.
     lines.splice(lines.indexOf('## Task routes'), 0, QUESTION_KINDS_PARAGRAPH, '');

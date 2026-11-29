@@ -72,7 +72,7 @@ describe('local-agent draft schema', () => {
     ['a non-normative block carries a citation', (d) => { d.sections[0].paragraphs[0].children[1].citations = [cite('x')]; }, { path: '$.sections[0].paragraphs[0].children[1].citations', detail: 'is not a field of this form' }],
     ['an execution-based claim names no execution', (d) => { d.sections[0].paragraphs[0].children[2].executionIds = []; }, { path: '$.sections[0].paragraphs[0].children[2].executionIds', detail: 'must hold 1 to 20 items; holds 0' }],
     ['the draft names another revision', (d) => { d.pinnedRevision = 'a'.repeat(40); }, { path: '$.pinnedRevision', detail: `must be one of ${REV}` }],
-    ['the draft names another schema version', (d) => { d.schemaVersion = 'polaris-dossier-local-draft-v0'; }, { path: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21' }],
+    ['the draft names another schema version', (d) => { d.schemaVersion = 'polaris-dossier-local-draft-v0'; }, { path: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21, polaris-dossier-local-draft-v22, polaris-dossier-local-draft-v23' }],
     ['the understanding record omits an item', (d) => { delete d.understanding.tradeOffs; }, { path: '$.understanding.tradeOffs', detail: 'is required' }],
     ['an understanding item is left empty rather than Unknown', (d) => { d.understanding.limits = []; }, { path: '$.understanding.limits', detail: 'must hold 1 to 100 items; holds 0' }],
     ['the draft has no understanding record', (d) => { delete d.understanding; }, { path: '$.understanding', detail: 'is required' }],
@@ -178,7 +178,7 @@ describe('draft.schema.json', () => {
 
   it('is a JSON Schema 2020-12 document carrying the version, the revision and closed objects', () => {
     expect(document['$schema']).toBe('https://json-schema.org/draft/2020-12/schema');
-    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v21');
+    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v23');
     // Version 2.54: the code element admits `highlights` and `notes`, optional, each a list of 1 to 12 closed entries.
     const code = (document as any).$defs.code; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(code.required).toEqual(['kind', 'id', 'citation']);
@@ -217,7 +217,7 @@ describe('draft.schema.json', () => {
     const defs = Object.keys(document['$defs'] as object).sort();
     const used = [...new Set(refs(document).map((ref) => ref.replace('#/$defs/', '')))].sort();
     expect(used).toEqual(defs);
-    expect(defs).toEqual(['block', 'callout', 'cards', 'citation', 'code', 'content', 'definitions', 'detailContent', 'details', 'disposition', 'paragraph', 'pathReason', 'routeStep', 'steps', 'subsection', 'table', 'taskRoute', 'understandingItem', 'unit', 'unknownReason']);
+    expect(defs).toEqual(['analogy', 'block', 'callout', 'cards', 'citation', 'code', 'content', 'definitions', 'detailContent', 'details', 'disposition', 'paragraph', 'pathReason', 'routeStep', 'steps', 'subsection', 'table', 'taskRoute', 'understandingItem', 'unit', 'unknownReason']);
   });
 
   it('requires exactly one of a graph reference and a reason paragraph for the published hero, the reference admitting any value at `regions` (version 2.59)', () => {
@@ -272,7 +272,7 @@ describe('local-agent draft schema: the worth-knowing mark (v13)', () => {
     for (const version of ['polaris-dossier-local-draft-v11', 'polaris-dossier-local-draft-v12']) {
       const errors = checkDraftShape(SCHEMA, mutate((d) => { d.schemaVersion = version; }));
       expect(errors.map(({ path }) => path), version).toEqual(['$.schemaVersion']);
-      expect(errors[0]!.detail).toBe('must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21');
+      expect(errors[0]!.detail).toBe('must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21, polaris-dossier-local-draft-v22, polaris-dossier-local-draft-v23');
     }
   });
 

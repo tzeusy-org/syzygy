@@ -372,7 +372,7 @@ describe('HTML figure kinds: check (version 2.64)', () => {
       { kind: 'field-version', at: '$.diagrams[0].events', detail: 'history: `events` needs draft schema polaris-dossier-local-draft-v20' }]);
     expect(findings.filter((f) => f.kind === 'schema' && (f.at === '$.diagrams[0].kind' || f.at === '$.diagrams[0].events'))).toEqual([]);
     // A draft of an unknown version takes no field-version finding at the kind or its member: its schema finding names the version.
-    expect((await findingsOf(A, draftOf([HISTORY()], 'polaris-dossier-local-draft-v22'))).findings.filter((f) => f.kind === 'field-version' && /^\$\.diagrams\[0\]\.(?:kind|events)$/u.test(f.at))).toEqual([]);
+    expect((await findingsOf(A, draftOf([HISTORY()], 'polaris-dossier-local-draft-v23'))).findings.filter((f) => f.kind === 'field-version' && /^\$\.diagrams\[0\]\.(?:kind|events)$/u.test(f.at))).toEqual([]);
     // A v19 matrix whose row misses the column count takes field-version, never figure-matrix: that finding is v20's alone.
     const short = kinded('stores', 'matrix', { columns: [part('k-a', 'A'), part('k-b', 'B'), part('k-c', 'C')], rows: [row('r-1', 'First', [part('x-1a', 'one'), part('x-1b', 'two')])] });
     expect((await findingsOf(A, draftOf([short], V19))).findings.filter((f) => f.kind === 'figure-matrix')).toEqual([]);

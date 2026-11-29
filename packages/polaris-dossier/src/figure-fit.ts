@@ -1,5 +1,5 @@
 import { isRecord } from '@syzygy/support';
-import { CONTAINMENT_BOUNDS, CONTAINMENT_KIND, FIGURE_BOUNDS, HTML_FIGURE_BOUNDS, figureMembersOf, hasContainmentForm, hasFigureKindForm, hasHtmlFigureForm, isHtmlFigureKind, membersOfKind } from './draft-schema.js';
+import { CONTAINMENT_BOUNDS, CONTAINMENT_KIND, FIGURE_BOUNDS, HTML_FIGURE_BOUNDS, STATE_KIND, figureMembersOf, hasContainmentForm, hasFigureKindForm, hasHtmlFigureForm, hasStateForm, isHtmlFigureKind, membersOfKind } from './draft-schema.js';
 
 /**
  * Figure fit (REQ-polaris-generation-034, dossier figure homes and fit 2.2; syzygy-3efd.20): whether each produced figure of a draft
@@ -27,7 +27,9 @@ export type FigureShape =
   | { readonly kind?: undefined; readonly nodes: readonly ShapeElement[]; readonly edges: readonly (ShapeElement & { readonly from: string; readonly to: string })[] }
   | { readonly kind: 'sequence'; readonly participants: readonly ShapeElement[]; readonly messages: readonly (ShapeElement & { readonly from: string; readonly to: string })[] }
   | { readonly kind: 'swimlane'; readonly lanes: readonly ShapeElement[]; readonly steps: readonly (ShapeElement & { readonly lane: string })[] }
-  | { readonly kind: typeof CONTAINMENT_KIND; readonly groups: readonly ShapeGroup[] };
+  | { readonly kind: typeof CONTAINMENT_KIND; readonly groups: readonly ShapeGroup[] }
+  // A v23 state figure's states and transitions (version 2.67).
+  | { readonly kind: typeof STATE_KIND; readonly states: readonly ShapeElement[]; readonly transitions: readonly (ShapeElement & { readonly from: string; readonly to: string })[] };
 /** A v11 containment's group (version 2.23): an element with the groups drawn inside it. */
 export interface ShapeGroup extends ShapeElement { readonly children: readonly ShapeGroup[] }
 /** The laid-out width of a figure, in CSS pixels, as the renderer would draw it; throws when the layout cannot be computed. A sequence's or
@@ -67,6 +69,11 @@ function figureShape(diagram: Readonly<Record<string, unknown>>, version: unknow
     const [least, most] = FIGURE_BOUNDS[member];
     return Array.isArray(value) && value.length >= least && value.length <= most && value.every(isRecord) ? value : undefined;
   };
+  if (diagram['kind'] === STATE_KIND) {
+    const states = records('states'), transitions = records('transitions');
+    if (states === undefined || transitions === undefined) return undefined;
+    return { kind: STATE_KIND, states: states.map(element), transitions: transitions.map((move) => ({ ...element(move), from: str(move['from']), to: str(move['to']) })) };
+  }
   if (diagram['kind'] === 'sequence') {
     const participants = records('participants'), messages = records('messages');
     if (participants === undefined || messages === undefined) return undefined;
@@ -135,8 +142,10 @@ export function figureFit(doc: unknown, layout: FigureLayout | undefined): Figur
       if (!htmlFormComputable(diagram, version)) entries.push({ diagram: id, unknown: LAYOUT_FAILED });
       continue;
     }
-    // A v11 containment (version 2.23) is examined as a sequence or swimlane is: its drawing or its phone form.
-    const kinded = v7 && (diagram['kind'] === 'sequence' || diagram['kind'] === 'swimlane' || (hasContainmentForm(version) && diagram['kind'] === CONTAINMENT_KIND));
+    // A v11 containment (version 2.23) and a v23 state figure (version 2.67) are examined as a sequence or swimlane is: the drawing or the
+    // stepper.
+    const kinded = v7 && (diagram['kind'] === 'sequence' || diagram['kind'] === 'swimlane' || (hasContainmentForm(version) && diagram['kind'] === CONTAINMENT_KIND)
+      || (hasStateForm(version) && diagram['kind'] === STATE_KIND));
     const shape: FigureShape | undefined = kinded ? figureShape(diagram, version) : {
       nodes: list(diagram['nodes']).filter(isRecord).map((node) => ({ id: str(node['id']), label: str(node['label']), epistemic: marking(node['epistemic']) })),
       edges: list(diagram['edges']).filter(isRecord).map((edge) => ({ id: str(edge['id']), from: str(edge['from']), to: str(edge['to']), label: str(edge['label']), epistemic: marking(edge['epistemic']) })),
