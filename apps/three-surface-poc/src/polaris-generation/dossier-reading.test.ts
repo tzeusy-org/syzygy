@@ -369,8 +369,10 @@ describe('colour: a hue names a Pole and nothing else, never a position (syzygy-
       'apps/three-surface-poc/src/polaris-accessibility.ts',
       'apps/three-surface-poc/src/polaris-generation/dossier-site.ts',
       'apps/three-surface-poc/src/polaris-generation/dossier-source-lines.ts',
+      // Version 2.58's pairing rules name a walk step's list position; they outline in the ink, never a hue.
+      'apps/three-surface-poc/src/polaris-generation/dossier-walk.ts',
     ]);
-    // The accessibility audit builds a selector to name an element, not a style; the two stylesheet rules set no hue.
+    // The accessibility audit builds a selector to name an element, not a style; the stylesheet rules set no hue.
     const hueBearing = /--accent(?:-tint)?:|var\(--h\d|var\(--cyan\)|#[0-9a-f]{3,8}\b/u;
     for (const hit of hits.filter(hit => !hit.file.endsWith('polaris-accessibility.ts'))) expect(hueBearing.test(hit.block), `${hit.file} ${hit.block}`).toBe(false);
   });

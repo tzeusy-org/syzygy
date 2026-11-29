@@ -438,6 +438,12 @@ It replaces REQ-polaris-generation-034 from version 2.58, the walk coverage (353
 render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
 
 With the changelog timeline version effective, Polaris has 39 requirements and 685 scenarios.
+
+[Cliffs amendment 2.62](openspec/changes/dossier-cliffs) is agent-adopted in A-343.
+It replaces REQ-polaris-generation-034 from version 2.61, the changelog timeline (361 to 369 scenarios): each operator-agent
+render reads the limits and defaults its code and configuration declare and publishes them on `reference/cliffs.html`.
+
+With the cliffs version effective, Polaris has 39 requirements and 693 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
