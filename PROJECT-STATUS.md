@@ -472,6 +472,13 @@ operator-agent render ranks the top-level units by rule `salience-rank` (4 × un
 2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
 
 With the salience ranking version effective, Polaris has 39 requirements and 723 scenarios.
+
+[Claim-ledger equality amendment 2.83](openspec/changes/dossier-claim-ledger-equality) is agent-adopted in A-361.
+It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 403 scenarios): check can
+compare the claim ledgers of two revisions of a draft, equal across a rewording, a reordering, a merge and a split,
+and reporting every change to a citation, marking, quotation, figure, excerpt or Unknown; no command runs it yet.
+
+With the claim-ledger equality version effective, Polaris has 39 requirements and 727 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
