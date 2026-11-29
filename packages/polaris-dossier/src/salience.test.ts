@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { LocalDerivedFact, LocalDerivedStructure } from '@syzygy/polaris-generation-core/live';
 import { bits, deriveSalience, type SalienceImports } from './salience.js';
 import type { TestNames } from './test-names.js';
+import { checkSalience } from './check.js';
 
 // syzygy-5dhm.77 (REQ-polaris-generation-034 version 2.80): the salience ranking. Inputs are built here; every expected rank, score and
 // count is a literal computed by hand from the formula's words, score = 4 × inbound + 1 × bits(files) + 2 × bits(tests), before the code ran.
@@ -120,5 +121,28 @@ describe('salience-rank v1 (version 2.80)', () => {
     expect(deriveSalience({ structure: { state: 'missing', revision: REV, unknownReason: 'missing-evidence' }, imports: IMPORTS, testNames: TESTS }))
       .toEqual({ format: 'polaris-dossier-salience/1', state: 'unknown', why: 'the derived structure is missing at this render' });
     expect(ranked(deriveSalience({ structure: structureOf([]), imports: IMPORTS, testNames: TESTS }))).toEqual([]);
+  });
+});
+
+// syzygy-5dhm.78 (version 2.84, R-TOPUNIT-1 F1): check ranks over the facts it derived itself, every unit count Observed at that check,
+// with the same rule. The expected values are the literals of the workspace above.
+describe('salience-rank v1 over what check derived (version 2.84)', () => {
+  const treeFacts = { unitsNotListed: 0, facts: [
+    { id: '_tree-root' as const, fact: 'tree-root' as const, rule: 'top-level-unit', ruleVersion: 1, path: '.' as const, rootFiles: 3 },
+    ...([['cli', 3], ['core', 40], ['docs', 9], ['web', 20]] as const).map(([path, files]) => ({ id: `_tree-unit-${path}`, fact: 'top-level-unit' as const, rule: 'top-level-unit', ruleVersion: 1, path, files })),
+  ] };
+
+  it('reads its import facts and test names, so each changes the order', () => {
+    const imports = { state: 'derived' as const, facts: FACTS, scanned: 5 };
+    expect(ranked(checkSalience(treeFacts, imports, TESTS))).toEqual([[1, 'core', 22, 2, 40, 12], [2, 'web', 11, 1, 20, 1], [3, 'docs', 4, 0, 9, 0], [4, 'cli', 2, 0, 3, 0]]);
+    // Without the import facts inbound is Unknown and adds nothing: core 6 + 8 = 14, web 5 + 2 = 7.
+    expect(ranked(checkSalience(treeFacts, { state: 'unknown' }, TESTS))).toEqual([[1, 'core', 14, null, 40, 12], [2, 'web', 7, null, 20, 1], [3, 'docs', 4, null, 9, 0], [4, 'cli', 2, null, 3, 0]]);
+    // Without the test names: core 8 + 6 = 14, web 4 + 5 = 9.
+    expect(ranked(checkSalience(treeFacts, imports, { format: 'polaris-dossier-test-names/1', state: 'unknown', why: 'w' })))
+      .toEqual([[1, 'core', 14, 2, 40, null], [2, 'web', 9, 1, 20, null], [3, 'docs', 4, 0, 9, null], [4, 'cli', 2, 0, 3, null]]);
+  });
+
+  it('is Unknown where check could not list the tree', () => {
+    expect(checkSalience(undefined, undefined, undefined)).toEqual({ format: 'polaris-dossier-salience/1', state: 'unknown', why: 'the pinned tree could not be listed at this check' });
   });
 });

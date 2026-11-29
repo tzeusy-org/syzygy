@@ -1,4 +1,4 @@
-import type { LocalDerivedStructure } from '@syzygy/polaris-generation-core/live';
+import type { LocalDerivedFact, LocalDerivedStructure } from '@syzygy/polaris-generation-core/live';
 import { SALIENCE_RANK, TOP_LEVEL_UNIT } from './derive-rules.js';
 import type { TestNames } from './test-names.js';
 
@@ -70,8 +70,13 @@ export type SalienceImports =
   | { readonly state: 'derived'; readonly facts: readonly { readonly outcome: string; readonly from: string | null; readonly to: string | null }[]; readonly scanned: number; readonly sha256: string }
   | { readonly state: 'unknown' };
 
+/** The derived structure as the ranking reads it: a render's `LocalDerivedStructure`, or the facts check derives itself (version 2.84). */
+export type SalienceStructure =
+  | { readonly state: 'derived'; readonly facts: readonly Pick<LocalDerivedFact, 'fact' | 'path' | 'count' | 'epistemic'>[]; readonly unitsNotListed: number }
+  | Exclude<LocalDerivedStructure, { readonly state: 'derived' }>;
+
 export interface SalienceInputs {
-  readonly structure: LocalDerivedStructure;
+  readonly structure: SalienceStructure;
   readonly imports: SalienceImports;
   readonly testNames: TestNames;
 }

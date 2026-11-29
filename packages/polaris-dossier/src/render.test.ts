@@ -501,6 +501,13 @@ describe('render', () => {
       expect(salience).toMatchObject({ page: 'reference/salience.html', state: 'derived',
         terms: { inbound: { state: 'unknown', importFactsSha256: null }, files: { state: 'complete' }, tests: { state: 'complete' } },
         units: [{ rank: 1, unit: 'src', score: 2, inbound: null, files: 3, tests: 0 }, { rank: 2, unit: 'docs', score: 2, inbound: null, files: 2, tests: 0 }] });
+      // Version 2.84 (syzygy-5dhm.78): the review page states the top-unit coverage as a count. The fixture draft cites src/kestrel.c and
+      // docs/notes.txt, so both ranked units are covered; inbound is Unknown, so the caution is stated.
+      const review = visible(files.get('review.html')!).replace(/<[^>]*>/gu, '');
+      expect(review).toContain('Coverage of the top-ranked units');
+      expect(review).toContain('2 of the 2 ranked units, fewer than 10, are cited by the dossier&#39;s reading content; 0 declined by the author, 0 cited nowhere, 0 Unknown.');
+      expect(review).toContain('1. src: cited by the reading content');
+      expect(review).toContain('A term of the ranking is partial or Unknown here');
       const legend = files.get('index.html')!;
       expect(legend).toContain('<a href="#evidence-view">Show the evidence view</a>');
       expect(legend).toContain('text with such a mark is the agent\'s reading of that source.');

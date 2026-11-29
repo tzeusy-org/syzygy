@@ -2336,6 +2336,43 @@ describe('check: the worth-knowing mark (schema v13)', () => {
   });
 });
 
+// REQ-polaris-generation-034 version 2.84 (syzygy-5dhm.78): the top-unit advice on check's report. Expected values are literals written
+// from the specification. The fixture tree's units are `src` and `docs` (two files, so its score is 1 × bits(2) = 2 and no import or test
+// name adds to it); `p1` cites `src/kestrel.c` and `p2` cites `docs/notes.txt`.
+describe('check: top-unit advice (version 2.84)', () => {
+  const withoutP2 = (d: Draft): void => {
+    for (const section of d.sections) section.paragraphs = section.paragraphs.filter((block: { id: string }) => block.id !== 'p2');
+  };
+  const checked = async (draft: Draft) => {
+    const run = await briefedRun();
+    writeDraft(run, draft);
+    return { run, result: report(await checkDraft(run, {}, deps())) };
+  };
+
+  it('names a top unit no reading content cites, sets no outcome and stays out of the check record', async () => {
+    const { run, result } = await checked(mutate(withoutP2));
+    expect(result.topUnitAdvice).toMatchObject({ state: 'derived', rule: { id: 'top-unit-coverage', version: 1 },
+      counts: { top: 2, covered: 1, declined: 0, uncovered: 1, unknown: 0 }, unknownUnits: [] });
+    // R-TOPUNIT-1 F1: check ranks over the test names it derived itself: the test-name rules read every candidate and find none, so tests
+    // is `complete`, and the input cut to Unknown makes it `unknown`. The fixture holds no `package.json`, so the import rules scan no file
+    // and inbound is Unknown; `salience.test.ts` pins that check's ranking reads its import facts.
+    expect(result.topUnitAdvice).toMatchObject({ terms: { inbound: 'unknown', files: 'complete', tests: 'complete' } });
+    expect((result.topUnitAdvice as { advisories: unknown }).advisories).toEqual([{ unit: 'docs', rank: 2,
+      detail: 'the unit `docs`, rank 2 of the salience ranking (score 2), is cited nowhere in the dossier\'s reading content: where the dossier should explain it, cite a file under it; where it should not, list `docs` among discovery\'s excluded paths with the reason' }]);
+    for (const file of ['checks/rev-0.json', 'steps.jsonl']) expect(read(run, file)).not.toContain('topUnitAdvice');
+  });
+
+  it('does not advise again a unit discovery excludes with a reason', async () => {
+    const { result } = await checked(mutate((d) => { withoutP2(d); d.discovery.excluded = [{ path: 'docs', reason: 'Notes for maintainers only.' }]; }));
+    expect(result.topUnitAdvice).toMatchObject({ state: 'derived', counts: { top: 2, covered: 1, declined: 1, uncovered: 0, unknown: 0 }, advisories: [] });
+  });
+
+  it('advises nothing for a draft that cites every top unit', async () => {
+    const { result } = await checked(mutate(() => {}));
+    expect(result.topUnitAdvice).toMatchObject({ state: 'derived', counts: { top: 2, covered: 2, declined: 0, uncovered: 0, unknown: 0 }, advisories: [] });
+  });
+});
+
 // REQ-polaris-generation-034 version 2.32 (syzygy-5dhm.135): the per-kind floor on check's report. Expected values are literals written
 // from the specification. The fixture tree's major units are the whole repository, `src` and `docs`; the introduction and `p1` cite
 // `src/kestrel.c` and `p2` cites `docs/notes.txt`.
