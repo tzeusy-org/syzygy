@@ -1,4 +1,5 @@
 import { declaredSubjectFixture, policyFixture } from './full-run.testkit.js';
+import { outlineBox } from './figure-outline.testkit.js';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -256,10 +257,11 @@ const citeHref = (figureHtml: string, claim: string): string => {
   if (at < 0) throw new Error(`no claim ${claim}`);
   return /<a class="cite" href="([^"]*)"/u.exec(figureHtml.slice(at))![1]!;
 };
-/** A node's rect in the drawing, written as a walk box's style. */
+/** A node's outline in the drawing, written as a walk box's style. */
 const rectStyle = (figureHtml: string, title: string): string => {
-  const match = new RegExp(`<title>${title} \\((?:inferred|observed|unknown)\\)</title><rect x="([^"]*)" y="([^"]*)" width="([^"]*)" height="([^"]*)"`, 'u').exec(figureHtml)!;
-  return `left:${match[1]}px;top:${match[2]}px;width:${match[3]}px;height:${match[4]}px`;
+  const match = new RegExp(`<title>${title} \\((?:inferred|observed|unknown)\\)</title>(<(?:rect|path) [^>]*/>)`, 'u').exec(figureHtml)!;
+  const [x, y, width, height] = outlineBox(match[1]!);
+  return `left:${x}px;top:${y}px;width:${width}px;height:${height}px`;
 };
 const checkRecordOf = async (tree: Pinned, doc: Doc): Promise<Doc> => {
   const { run, result } = await checked(tree, doc);
@@ -284,7 +286,7 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
     for (const [title, k] of [['Client', 0], ['Server', 1], ['Log', 2], ['Replica', 3]] as const) expect(boxesOf(fig)[k]!.split('|')[0]).toBe(rectStyle(fig, title));
     expect(boxesOf(fig).map((box) => /walk-badge[^>]*>(\d+)</u.exec(box)?.[1] ?? null)).toEqual(['1', null, '2', '3']);
     expect(fig).toContain('</div></div></div><ol class="figure-walk" aria-label="Walk through this figure"><li><a href="#walk-f-1">Client</a> <a class="walk-text" href="#block-p1">Read step 1</a></li>'
-      + '<li><a href="#walk-f-2">Log</a> <a class="walk-text" href="#block-p2">Read step 2</a></li><li><a href="#walk-f-3">Replica</a> <a class="walk-text" href="#block-p3">Read step 3</a></li></ol><ul class="diagram-legend"');
+      + '<li><a href="#walk-f-2">Log</a> <a class="walk-text" href="#block-p2">Read step 2</a></li><li><a href="#walk-f-3">Replica</a> <a class="walk-text" href="#block-p3">Read step 3</a></li></ol><ul class="diagram-legend shape-legend"');
     for (const id of ['p1', 'p2', 'p3']) expect(page).toContain(` id="block-${id}"`);
   });
 

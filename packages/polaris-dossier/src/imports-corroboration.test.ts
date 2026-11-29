@@ -1,4 +1,5 @@
 import { declaredSubjectFixture, policyFixture } from './full-run.testkit.js';
+import { unshaped } from './figure-outline.testkit.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -272,7 +273,10 @@ describe('imports corroboration: an import statement corroborates an imports arr
     expect(await findingsOf(WEB_CORE, migrated)).toEqual(PASSED);
     const v12 = await rendered(WEB_CORE, migrated);
     expect(sha(memberBytes(v12.record))).toBe(sha(memberBytes(v9.record)));
-    expect(figureOf(v12.files.get('index.html')!, 'f1')).toEqual(figureOf(v9.files.get('index.html')!, 'f1'));
+    // Both packages take the banded box (version 2.64), at the plain box's bounds: with each outline read as its bounds and the shape
+    // legend left out, the figure keeps its bytes.
+    expect(figureOf(v12.files.get('index.html')!, 'f1')).toContain('<path class="shape-banded"');
+    expect(unshaped(figureOf(v12.files.get('index.html')!, 'f1'))).toEqual(unshaped(figureOf(v9.files.get('index.html')!, 'f1')));
     expect((v12.machine['model'] as Doc)['relationships']).toEqual([{ id: 'i1', from: 'web', to: 'core', relation: 'imports', basis: 'cited', views: ['f1'], witness: corroborated('_import-3') }]);
   });
 });

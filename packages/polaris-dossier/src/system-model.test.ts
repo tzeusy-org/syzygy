@@ -1,4 +1,5 @@
 import { declaredSubjectFixture, policyFixture } from './full-run.testkit.js';
+import { unshaped } from './figure-outline.testkit.js';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -400,7 +401,11 @@ describe('system model: migration', () => {
 
   // Each member is compared as the bytes it serializes to (R37 finding 7): a figure is its HTML string, a record member its JSON text.
   const bytes = (value: unknown): string => JSON.stringify(value);
-  async function keepsParity(original: Doc): Promise<void> {
+  // Version 2.64: a migrated element is drawn in its type's shape, at the bounds of the plain box the original drew, and a figure drawing a
+  // shape other than that box legends its shapes; read with every outline as its bounds and no shape legend, every figure keeps its bytes.
+  const unshapedFigures = (files: ReadonlyMap<string, string>): Record<string, string[]> =>
+    Object.fromEntries(Object.entries(figuresOf(files)).map(([file, figures]) => [file, figures.map(unshaped)]));
+  async function keepsParity(original: Doc): Promise<string> {
     const migrated = migrateDraft(original)!;
     const [before, after] = [await checked(A, original), await checked(A, migrated)];
     const record = (r: { run: string }): Doc => {
@@ -419,7 +424,8 @@ describe('system model: migration', () => {
       expect(bytes(report(after)[member]), member).toBe(bytes(report(before)[member]));
     }
     const [old, v12] = [await rendered(A, original), await rendered(A, migrated)];
-    expect(bytes(figuresOf(v12.files))).toBe(bytes(figuresOf(old.files)));
+    expect(bytes(figuresOf(old.files))).not.toContain('shape-');
+    expect(bytes(unshapedFigures(v12.files))).toBe(bytes(unshapedFigures(old.files)));
     for (const member of ['edges', 'figureStructures']) {
       if (member === 'figureStructures' && old.machine[member] === undefined) { expect(v12.machine[member], member).toBeUndefined(); continue; }
       expect(old.machine[member], member).toBeDefined();
@@ -427,6 +433,7 @@ describe('system model: migration', () => {
     }
     expect(Object.keys(figuresOf(old.files)).length).toBeGreaterThan(0);
     expect(old.machine['model']).toBeUndefined();
+    return bytes(figuresOf(v12.files));
   }
 
   it('keeps check and every figure byte for byte', async () => {
@@ -442,7 +449,9 @@ describe('system model: migration', () => {
       { id: 'src', label: 'Source', type: 'directory', epistemic: 'inferred', citations: [cite('c-src')], unit: tld('src') },
       { id: 'api', label: 'API', type: 'module', epistemic: 'inferred', citations: [cite('c-api')] },
     ], { elements: ['repo', 'src', 'api'], relationships: ['repo-src', 'src-api'] }]);
-    await keepsParity(v10);
+    // The system and the directory take their shapes; the module keeps the plain box (version 2.64).
+    const drawn = await keepsParity(v10);
+    expect(['shape-cut-corner', 'shape-folder', 'Cut-corner box: a system', 'Tabbed folder: a directory'].map(text => drawn.includes(text))).toEqual([true, true, true, true]);
   });
 
   // Version 2.41 (syzygy-3efd.87, design D5): parity holds for a v10 or v11 draft whose nodes and groups number at most 200 and whose edges
@@ -867,5 +876,43 @@ describe('schema v14: the model joined to the worth-knowing mark (version 2.33)'
       for (const words of ['What does the server hold', 'reads better as prose here', 'A different question', 'Another reason', 'figurePlan']) expect(text, file).not.toContain(words);
       expect(text, file).toBe(two.files.get(file));
     }
+  });
+});
+
+// Version 2.64 (R11 S4, syzygy-5dhm.57): one shape per element type, in a graph view and a containment alike, and each figure's shape
+// legend names exactly the shapes it draws, in table order. Literals, never the table: a store is a cylinder, an external system a frame.
+describe('system model: the shape vocabulary (version 2.64)', () => {
+  const TYPED = (): Doc[] => [el('sys', 'Sys', 'system'), el('dir', 'Dir', 'directory', { parent: 'sys' }), el('pkg', 'Pkg', 'package', { parent: 'sys' }),
+    el('mod', 'Mod', 'module'), el('svc', 'Svc', 'service'), el('job', 'Job', 'job'), el('db', 'Db', 'store'), el('ext', 'Ext', 'external'), el('who', 'Who', 'person')];
+  const SHAPE_OF: Record<string, string> = { Sys: '<path class="shape-cut-corner"', Dir: '<path class="shape-folder"', Pkg: '<path class="shape-banded"',
+    Mod: '<rect x=', Svc: '<rect class="shape-pill"', Job: '<path class="shape-hexagon"', Db: '<path class="shape-cylinder"', Ext: '<path class="shape-frame"', Who: '<path class="shape-shouldered"' };
+  const outlineAfter = (drawing: string, label: string): string => {
+    const at = drawing.indexOf(`<title>${label} (inferred)</title>`);
+    return at < 0 ? '' : drawing.slice(at + `<title>${label} (inferred)</title>`.length);
+  };
+  const legendOf = (figure: string): string[] => [...figure.matchAll(/<li data-shape="([a-z-]+)">/gu)].map(match => match[1]!);
+
+  it('draws each type in its one shape in both figure kinds, and legends exactly the shapes each figure draws', async () => {
+    const doc = modelDraft(TYPED(), [rel('r1', 'svc', 'db', 'reads', 'reads'), rel('r2', 'who', 'ext', 'calls', 'uses')],
+      [graphView('all', ['sys', 'dir', 'pkg', 'mod', 'svc', 'job', 'db', 'ext', 'who'], ['r1', 'r2']), containView('nest', ['sys', 'dir', 'pkg'])]);
+    expect(await findingsOf(A, doc)).toEqual(PASSED);
+    const page = (await rendered(A, doc)).files.get('index.html')!;
+    const all = figureOf(page, 'all'), nest = figureOf(page, 'nest');
+    for (const [label, shape] of Object.entries(SHAPE_OF)) expect(outlineAfter(drawingOf(all), label).startsWith(shape), `${label} in the graph`).toBe(true);
+    for (const label of ['Sys', 'Dir', 'Pkg']) expect(outlineAfter(drawingOf(nest), label).startsWith(SHAPE_OF[label]!), `${label} in the containment`).toBe(true);
+    expect(legendOf(all)).toEqual(['cut-corner', 'folder', 'banded', 'box', 'pill', 'hexagon', 'cylinder', 'frame', 'shouldered']);
+    expect(legendOf(nest)).toEqual(['cut-corner', 'folder', 'banded']);
+    expect(all).toContain('<ul class="diagram-legend shape-legend" aria-label="Shapes"><li data-shape="cut-corner"><span class="shape-sample" aria-hidden="true"><svg');
+    expect(nest).toContain('</span>Cut-corner box: a system</li><li data-shape="folder">');
+    expect(all).toContain('</span>Cylinder: a store</li><li data-shape="frame">');
+    expect(all).toContain('</span>Box in a dash-dot frame: an external system</li>');
+    expect(page).toContain('stroke-dasharray:10 3 2 3');
+  });
+
+  it('legends no shape in a figure that draws only the plain box, and carries no shape rule on a page with no shape', async () => {
+    const doc = modelDraft([el('a', 'A1', 'module'), el('b', 'B1', 'module')], [rel('r1', 'a', 'b', 'calls', 'calls')], [graphView('plain', ['a', 'b'], ['r1'])]);
+    expect(await findingsOf(A, doc)).toEqual(PASSED);
+    const page = (await rendered(A, doc)).files.get('index.html')!;
+    expect([figureOf(page, 'plain').includes('shape-'), page.includes('shape-legend'), page.includes('10 3 2 3')]).toEqual([false, false, false]);
   });
 });

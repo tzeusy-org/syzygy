@@ -169,6 +169,7 @@ export const DOSSIER_STYLE = {
     svgHairline: '1',
     svgLabel: '1.5',
     svgEmphasis: '3',
+    svgFrameDash: '10 3 2 3',
     sourceLineMarker: '2px',
   },
   radius: {

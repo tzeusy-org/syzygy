@@ -1,4 +1,5 @@
 import { declaredSubjectFixture, policyFixture } from './full-run.testkit.js';
+import { outlineBox, outlinesOf } from './figure-outline.testkit.js';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -310,6 +311,7 @@ const zoomDraft = (): Doc => levelDraft(ZOOM_MODEL(), [ctxView(), partsView()], 
 /** Every 64-hex digest written `D`, and the schema version named, so two runs of drafts differing in those alone compare equal. */
 const plain = (text: string): string => text.replace(/[0-9a-f]{64}/gu, 'D').replaceAll('local-draft-v16', 'local-draft-v17');
 
+
 describe('schema v17: a view\'s level and scope (version 2.50)', () => {
   it('A view\'s level refuses an element of another level', async () => {
     const doc = levelDraft(MODEL(), [graphView('all', ['app', 'api', 'router', 'user'], []),
@@ -592,7 +594,9 @@ describe('schema v17: zoom links (version 2.50)', () => {
       'left:24px;top:24px;width:176px;height:156px||',
       `left:36px;top:64px;width:152px;height:48px||${linkTo('deep-dives/runtime.html#figure-inside-api', 'Api', 'Inside the api')}`,
       'left:36px;top:120px;width:152px;height:48px||']);
-    for (const rect of ['x="24" y="24" width="176" height="156"', 'x="36" y="64" width="152" height="48"', 'x="36" y="120" width="152" height="48"']) expect(svg).toContain(`<rect ${rect}`);
+    // Each group's outline, whatever its shape (version 2.64), has the bounds the layer's box takes.
+    const outlines = outlinesOf(svg).map(outline => outlineBox(outline).join(' '));
+    expect(outlines).toEqual(['24 24 176 156', '36 64 152 48', '36 120 152 48']);
   });
 
   it('No zoom target, no zoom link; and a v17 draft with no level or scope renders as the same draft in schema v16', async () => {
