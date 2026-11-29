@@ -16,7 +16,7 @@ import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-rec
 import { buildDossierScreen } from './screen.js';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
 
-// The HTML figure kinds (REQ-polaris-generation-034 version 2.62, schema v20, syzygy-3efd.62): a record, a stack, a timeline and a matrix,
+// The HTML figure kinds (REQ-polaris-generation-034 version 2.64, schema v20, syzygy-3efd.62): a record, a stack, a timeline and a matrix,
 // each scenario over a pinned tree built here with the git CLI. Every expected finding, attribute and text is a literal written from the
 // requirement's text and the fixture before the checker or renderer ran, never imported from the modules under test. The harness is
 // containment-figure.test.ts's.
@@ -181,7 +181,7 @@ const STORES = (): Doc => kinded('stores', 'matrix', { columns: [part('k-sqlite'
 const formOf = (fig: string): string => fig.slice(fig.indexOf('<div class="figure-html">'), fig.indexOf('</div>', fig.indexOf('<div class="figure-html">')) + '</div>'.length);
 const itemTexts = (fig: string): string[] => [...fig.matchAll(/<li data-claim-id="[^"]+" data-epistemic="[a-z]+"[^>]*>([^<]*)/gu)].map((m) => m[1]!.trim());
 
-describe('HTML figure kinds: a record, a stack and a timeline (version 2.62)', () => {
+describe('HTML figure kinds: a record, a stack and a timeline (version 2.64)', () => {
   it('passes check with no finding', async () => {
     expect(await findingsOf(A, draftOf([HEADER(), LAYERS(), HISTORY()]))).toEqual(PASSED);
   });
@@ -254,7 +254,7 @@ describe('HTML figure kinds: a record, a stack and a timeline (version 2.62)', (
   });
 });
 
-describe('HTML figure kinds: a comparison matrix (version 2.62)', () => {
+describe('HTML figure kinds: a comparison matrix (version 2.64)', () => {
   it('passes check and renders a table whose header cells carry their scope and role', async () => {
     expect(await findingsOf(A, draftOf([STORES()]))).toEqual(PASSED);
     const { files, machine } = await rendered(A, draftOf([STORES()]));
@@ -274,7 +274,7 @@ describe('HTML figure kinds: a comparison matrix (version 2.62)', () => {
   });
 });
 
-describe('HTML figure kinds: check (version 2.62)', () => {
+describe('HTML figure kinds: check (version 2.64)', () => {
   const three = (): Doc => kinded('stores', 'matrix', { columns: [part('k-a', 'A'), part('k-b', 'B'), part('k-c', 'C')],
     rows: [row('r-1', 'First', [part('x-1a', 'one'), part('x-1b', 'two'), part('x-1c', 'three')]), row('r-2', 'Second', [part('x-2a', 'one'), part('x-2b', 'two')])] });
 
@@ -291,7 +291,7 @@ describe('HTML figure kinds: check (version 2.62)', () => {
       { kind: 'figure-matrix', at: '$.diagrams[0].rows[0].cells', detail: 'stores: a row holds one cell for each column; this row holds 3 cells and the matrix 2 columns' }]);
   });
 
-  // Version 2.62: figure-matrix follows every finding 2.59 reports but 2.57's identity screening, which stays last.
+  // Version 2.64: figure-matrix follows every finding 2.59 reports but 2.57's identity screening, which stays last.
   it('reports figure-matrix before the identity screening\'s findings, which stay last', async () => {
     const TOKEN = `${['gh', 'p_'].join('')}${'k'.repeat(36)}`;
     const matrix = three();
@@ -325,9 +325,9 @@ describe('HTML figure kinds: check (version 2.62)', () => {
     expect((await findingsOf(A, draftOf([rowless]))).findings).toEqual([{ kind: 'figure-kind', at: '$.diagrams[0]', detail: 'the diagram "stores": a matrix takes `columns` and `rows`; it lacks `rows`' }]);
   });
 
-  // Version 2.62 (review finding 2): `when` is claim text held to its event's label's rules, never a short label's, so a 120-letter
+  // Version 2.64 (review finding 2): `when` is claim text held to its event's label's rules, never a short label's, so a 120-letter
   // unbroken value, or one with an angle bracket, draws no short-label finding, as the label draws none; an empty one is a schema finding.
-  // The scenario "An HTML figure kind with another kind's members is refused" (version 2.62), its details as literals.
+  // The scenario "An HTML figure kind with another kind's members is refused" (version 2.64), its details as literals.
   it('refuses a record carrying a graph\'s members and a flow carrying events, and keeps the four from the hero and a walk', async () => {
     const { fields: _fields, ...bare } = HEADER();
     const graphy = { ...bare, nodes: [part('n1', 'One')], edges: [] };
@@ -348,7 +348,7 @@ describe('HTML figure kinds: check (version 2.62)', () => {
     expect(walked.filter((f) => f.kind === 'walk')).toEqual([{ kind: 'walk', at: '$.sections[0].walk.figure', detail: 'layers: a walk\'s figure is of a graph kind' }]);
   });
 
-  // The scenario "HTML figure kinds in an earlier schema" (version 2.62): these field-version findings come immediately after 2.24's, so
+  // The scenario "HTML figure kinds in an earlier schema" (version 2.64): these field-version findings come immediately after 2.24's, so
   // before a v15 draft's walk's, which version 2.40 reports.
   it('orders an earlier draft\'s field-version findings immediately before a walk\'s', async () => {
     const doc = draftOf([HISTORY()], 'polaris-dossier-local-draft-v15');
@@ -391,7 +391,7 @@ describe('HTML figure kinds: check (version 2.62)', () => {
   }, 120_000);
 });
 
-describe('HTML figure kinds: the published schema (version 2.62)', () => {
+describe('HTML figure kinds: the published schema (version 2.64)', () => {
   it('admits each of the four kinds with its own members, and none carries nodes, edges or view', () => {
     const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
     const arms = (document['properties']['diagrams']['items']['oneOf'] as Doc[]).filter((arm) => ['record', 'stack', 'timeline', 'matrix'].includes(arm['properties']?.['kind']?.['enum']?.[0]));
@@ -402,7 +402,7 @@ describe('HTML figure kinds: the published schema (version 2.62)', () => {
   });
 });
 
-describe('HTML figure kinds: figure fit and advice (version 2.62)', () => {
+describe('HTML figure kinds: figure fit and advice (version 2.64)', () => {
   const layout = (): number => { throw new Error('an HTML figure is never laid out'); };
   it('examines each and lists none that fits by construction, and Unknown for one whose form cannot be computed', () => {
     const doc = draftOf([HEADER(), LAYERS(), HISTORY(), STORES()]);

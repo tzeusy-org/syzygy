@@ -93,7 +93,7 @@ function containmentShape(groups: unknown): FigureShape | undefined {
   return fault || !nested || total > CONTAINMENT_BOUNDS.total ? undefined : { kind: CONTAINMENT_KIND, groups: top };
 }
 
-/** Whether an HTML figure's form can be computed (version 2.62): it carries exactly its kind's members, each a list of records within its
+/** Whether an HTML figure's form can be computed (version 2.64): it carries exactly its kind's members, each a list of records within its
  * bounds, and, for a matrix, every row's cells a list within its bounds holding one cell for each column. Otherwise the draft holds a
  * `figure-kind`, `schema` or `figure-matrix` finding for it. */
 function htmlFormComputable(diagram: Readonly<Record<string, unknown>>, version: unknown): boolean {
@@ -129,7 +129,7 @@ export function figureFit(doc: unknown, layout: FigureLayout | undefined): Figur
     examined += 1;
     const id = str(diagram['id']);
     if (layout === undefined) { entries.push({ diagram: id, unknown: NO_LAYOUT }); continue; }
-    // A v20 record, stack, timeline or matrix (version 2.62) shows its HTML form, which fills its box (D = C) and wraps, its text the 13 px the
+    // A v20 record, stack, timeline or matrix (version 2.64) shows its HTML form, which fills its box (D = C) and wraps, its text the 13 px the
     // stylesheet sets: it fits at every viewport and has no entry, unless its form cannot be computed.
     if (hasHtmlFigureForm(version) && isHtmlFigureKind(diagram['kind'])) {
       if (!htmlFormComputable(diagram, version)) entries.push({ diagram: id, unknown: LAYOUT_FAILED });
