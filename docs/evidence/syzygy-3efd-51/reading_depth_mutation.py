@@ -23,8 +23,7 @@ MUTANTS = [
     ('br-paragraph-dropped', BR, "    DEPTH_PARAGRAPH,\n    '',\n", ""),
     ('br-version-v28', BR, "export const BRIEF_VERSION = 'polaris-dossier-brief-v29';", "export const BRIEF_VERSION = 'polaris-dossier-brief-v28';"),
     ('rd-flag-dropped', RD, "...(hasDepthForm(doc['schemaVersion']) ? { readingDepth: true as const } : {}),", "...({}),"),
-    ('site-ungated', SITE, "if (local?.readingDepth !== true || markup === '') return markup;", "if (markup === '') return markup;"),
-    ('site-empty-wrapped', SITE, "if (local?.readingDepth !== true || markup === '') return markup;", "if (local?.readingDepth !== true) return markup;"),
+    ('site-ungated', SITE, "      if (local?.readingDepth !== true) return markup;\n", ""),
     ('site-no-promotion', SITE, "const depth = notified || markup.includes('data-epistemic=\"unknown\"') ? 1 : place;", "const depth = place;"),
     ('site-unknown-not-promoted', SITE, "const depth = notified || markup.includes('data-epistemic=\"unknown\"') ? 1 : place;", "const depth = notified ? 1 : place;"),
     ('site-notice-not-promoted', SITE, "const depth = notified || markup.includes('data-epistemic=\"unknown\"') ? 1 : place;", "const depth = markup.includes('data-epistemic=\"unknown\"') ? 1 : place;"),
@@ -67,7 +66,9 @@ MUTANTS = [
     ('rl-compare-keeps-depths', RL, "before: { ...numbers(before.draft), unplacedUnits: before.draft.unplacedUnits }, after: { ...numbers(after.draft), unplacedUnits: after.draft.unplacedUnits },", "before: before.draft, after: after.draft,"),
 ]
 
-EQUIVALENT = {}
+EQUIVALENT = {
+    'site-switch-after-legend': 'the reading legend holds its evidence-view span immediately before its first <ul>, so the switch inserted after the span and the switch inserted before that <ul> are the same bytes on every page',
+}
 
 def run_tests():
     with tempfile.NamedTemporaryFile('r', suffix='.json', dir='/home/orca/.tmp/spec86', delete=False) as f:

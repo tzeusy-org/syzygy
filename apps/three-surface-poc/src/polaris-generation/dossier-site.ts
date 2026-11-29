@@ -1388,7 +1388,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // A v21 draft's reading depth (version 2.65): each part wrapped at its place's depth, promoted to 1 where what it renders holds an
     // Unknown or is a figure's notice. Its inner bytes are the v20 render's.
     const depthOf = (part: 'blocks' | 'figures', place: 1 | 2 | 3, markup: string, notified = false): string => {
-      if (local?.readingDepth !== true || markup === '') return markup;
+      if (local?.readingDepth !== true) return markup;
       const depth = notified || markup.includes('data-epistemic="unknown"') ? 1 : place;
       const tally = depthPages.get(from) ?? { blocks: [0, 0, 0], figures: [0, 0, 0] };
       tally[part][depth - 1]! += 1;
