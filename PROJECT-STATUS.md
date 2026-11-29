@@ -472,6 +472,13 @@ operator-agent render ranks the top-level units by rule `salience-rank` (4 × un
 2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
 
 With the salience ranking version effective, Polaris has 39 requirements and 723 scenarios.
+
+[Top-unit coverage amendment 2.84](openspec/changes/dossier-top-unit-coverage) is agent-adopted in A-362.
+It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 406 scenarios): check advises,
+by rule `top-unit-coverage`, each of the ten top-ranked units no reading content cites and the author has not declined,
+and each operator-agent render states the top-ten coverage as a count on `review.html`.
+
+With the top-unit coverage version effective, Polaris has 39 requirements and 730 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
