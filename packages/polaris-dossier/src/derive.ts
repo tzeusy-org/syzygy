@@ -8,7 +8,7 @@
  * but its own, and never named: a path counts
  * as one when the predicate matches it or any of its directory prefixes. */
 import { CENSUS_LISTED_LIMIT, shownPath } from './census.js';
-import { DERIVE_RULES, DOCS_TREE, GENERATED_PATH, LANGUAGE_BY_EXTENSION, ENTRY_POINT, MANIFEST_NAMES, SERVER_ENTRY, TESTS_PATH, TOP_LEVEL_UNIT, VENDORED_PATH, type DeriveRuleId } from './derive-rules.js';
+import { CLI_ENTRY, DERIVE_RULES, DOCS_TREE, LIBRARY_ENTRY, GENERATED_PATH, LANGUAGE_BY_EXTENSION, ENTRY_POINT, MANIFEST_NAMES, SERVER_ENTRY, TESTS_PATH, TOP_LEVEL_UNIT, VENDORED_PATH, type DeriveRuleId } from './derive-rules.js';
 import { BLOB_MODES, type TreeEntry } from './git-object-reader.js';
 
 /** A submodule's tree-entry mode: a commit of another repository, listed and never followed. */
@@ -45,6 +45,9 @@ export type StructureRecord =
         readonly packages: { readonly rule: string; readonly shape: 'no-package-manifest' | 'single-package' | 'workspace' } & ListedPaths;
         /** Version 2.4: the paths rule `server-entry` matched, which select the server shape pack at brief time. */
         readonly serverEntry: { readonly rule: string; readonly holds: boolean } & ListedPaths;
+        /** Version 2.69: the paths rules `cli-entry` and `library-entry` matched, which select the command-line and library packs. */
+        readonly cliEntry: { readonly rule: string; readonly holds: boolean } & ListedPaths;
+        readonly libraryEntry: { readonly rule: string; readonly holds: boolean } & ListedPaths;
       };
       readonly note: string;
     }
@@ -72,10 +75,29 @@ const isTest = (segments: readonly string[], basename: string): boolean =>
   || TESTS_PATH.prefixes.some((prefix) => basename.startsWith(prefix))
   || TESTS_PATH.suffixes.some((suffix) => basename.endsWith(suffix));
 
+/** Whether a path has a directory segment naming an example, sample or demo (the exclusion `server-entry`, `cli-entry` and `library-entry`
+ * share). */
+const underExample = (segments: readonly string[]): boolean =>
+  segments.slice(0, -1).some((segment) => (SERVER_ENTRY.exampleSegments as readonly string[]).includes(segment));
+
 /** Rule `server-entry` v1 over a path outside vendored and generated trees: not a test path, no example segment, a listed basename. */
 const isServerEntry = (segments: readonly string[], basename: string): boolean =>
-  !segments.slice(0, -1).some((segment) => (SERVER_ENTRY.exampleSegments as readonly string[]).includes(segment))
-  && (SERVER_ENTRY.basenames as readonly string[]).includes(basename);
+  !underExample(segments) && (SERVER_ENTRY.basenames as readonly string[]).includes(basename);
+
+/** Rule `cli-entry` v1 (version 2.69), over the same paths: `src/main.rs` at any depth, a `.rs` file in `src/bin/`, or a `__main__.py`. */
+const isCliEntry = (segments: readonly string[], basename: string): boolean => {
+  if (underExample(segments)) return false;
+  const parent = segments[segments.length - 2], grandparent = segments[segments.length - 3];
+  return (basename === 'main.rs' && parent === 'src') || (basename.endsWith('.rs') && parent === 'bin' && grandparent === 'src') || basename === '__main__.py';
+};
+
+/** Rule `library-entry` v1 (version 2.69), over the same paths: `src/lib.rs` at any depth, or an `__init__.py` of a top-level package (its
+ * parent a top-level directory, or a directory directly in a top-level `src`). */
+const isLibraryEntry = (segments: readonly string[], basename: string): boolean => {
+  if (underExample(segments)) return false;
+  if (basename === 'lib.rs') return segments[segments.length - 2] === 'src';
+  return basename === '__init__.py' && (segments.length === 2 || (segments.length === 3 && segments[0] === 'src'));
+};
 
 /** Whether a cited path is an entry point (`ENTRY_POINT`): its language by extension is code, and no vendored, generated, test, docs-tree
  * or example rule matches it. From the path alone: no body is read. */
@@ -119,7 +141,7 @@ export function vendoredOrGeneratedPath(path: string): boolean {
 export function deriveStructure(entries: readonly Pick<TreeEntry, 'path' | 'mode'>[], isSecretPath: (path: string) => boolean): StructureRecord {
   let files = 0, secretPathsLeftOut = 0, submodules = 0, rootFiles = 0, unrecognized = 0, tests = 0;
   const units = new Map<string, number>(), languages = new Map<string, number>();
-  const vendoredRoots: string[] = [], generatedMatches: string[] = [], docsRoots: string[] = [], manifestDirectories: string[] = [], serverEntries: string[] = [];
+  const vendoredRoots: string[] = [], generatedMatches: string[] = [], docsRoots: string[] = [], manifestDirectories: string[] = [], serverEntries: string[] = [], cliEntries: string[] = [], libraryEntries: string[] = [];
   let vendored = 0, generated = 0;
   for (const entry of entries) {
     if (entry.mode === SUBMODULE_MODE) { submodules++; continue; }
@@ -144,6 +166,8 @@ export function deriveStructure(entries: readonly Pick<TreeEntry, 'path' | 'mode
     if (segments.length > 1 && (DOCS_TREE.topLevel as readonly string[]).includes(segments[0]!)) docsRoots.push(segments[0]!);
     const test = isTest(segments, basename);
     if (!test && isServerEntry(segments, basename)) serverEntries.push(entry.path);
+    if (!test && isCliEntry(segments, basename)) cliEntries.push(entry.path);
+    if (!test && isLibraryEntry(segments, basename)) libraryEntries.push(entry.path);
     if (test) tests++;
     else if ((MANIFEST_NAMES.basenames as readonly string[]).includes(basename)) manifestDirectories.push(segments.length === 1 ? '.' : segments.slice(0, -1).join('/'));
   }
@@ -169,6 +193,8 @@ export function deriveStructure(entries: readonly Pick<TreeEntry, 'path' | 'mode
       tests: { rule: ruleOf(TESTS_PATH), files: tests },
       packages: { rule: ruleOf(MANIFEST_NAMES), shape: manifestCount === 0 ? 'no-package-manifest' : manifestCount === 1 ? 'single-package' : 'workspace', ...manifests },
       serverEntry: { rule: ruleOf(SERVER_ENTRY), holds: serverEntries.length > 0, ...listOf(serverEntries) },
+      cliEntry: { rule: ruleOf(CLI_ENTRY), holds: cliEntries.length > 0, ...listOf(cliEntries) },
+      libraryEntry: { rule: ruleOf(LIBRARY_ENTRY), holds: libraryEntries.length > 0, ...listOf(libraryEntries) },
     },
     note: NOTE,
   };

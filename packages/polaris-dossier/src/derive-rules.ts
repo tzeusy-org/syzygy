@@ -78,6 +78,16 @@ export const SERVER_ENTRY = {
   exampleSegments: ['example', 'examples', 'sample', 'samples', 'demo', 'demos'],
 } as const;
 
+/** A command-line entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads: a `main.rs` whose
+ * parent directory is `src`, a `.rs` file directly in a `bin` directory directly in a `src` directory, or a `__main__.py`, every name
+ * compared exactly. It selects the command-line shape pack, and states what matched, never that the project is a command-line tool. */
+export const CLI_ENTRY = { id: 'cli-entry', version: 1 } as const;
+
+/** A library entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads: a `lib.rs` whose parent
+ * directory is `src`, or an `__init__.py` whose parent directory is a top-level directory or lies directly in a top-level `src`. It
+ * selects the library shape pack, and states what matched, never that the project is a library. */
+export const LIBRARY_ENTRY = { id: 'library-entry', version: 1 } as const;
+
 /** An entry point, as check can test one for a `code-reading` thesis (REQ-polaris-generation-034 version 2.4, syzygy-3efd.56): a cited path
  * whose language by extension is none of these, outside vendored, generated, test and docs-tree paths, with no example, sample or demo
  * directory segment. A heuristic over the path alone: it never says the file is where a user or a program enters the project. */
@@ -205,5 +215,5 @@ export const CHANGELOG_HEADING = {
   },
 } as const;
 
-export const DERIVE_RULES: readonly DeriveRuleId[] = [VENDORED_PATH, GENERATED_PATH, LANGUAGE_BY_EXTENSION, DOCS_TREE, TESTS_PATH, MANIFEST_NAMES, TOP_LEVEL_UNIT, SERVER_ENTRY]
+export const DERIVE_RULES: readonly DeriveRuleId[] = [VENDORED_PATH, GENERATED_PATH, LANGUAGE_BY_EXTENSION, DOCS_TREE, TESTS_PATH, MANIFEST_NAMES, TOP_LEVEL_UNIT, SERVER_ENTRY, CLI_ENTRY, LIBRARY_ENTRY]
   .map(({ id, version }) => ({ id, version }));

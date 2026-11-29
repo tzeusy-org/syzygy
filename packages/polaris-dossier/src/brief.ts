@@ -15,7 +15,7 @@ import { reverifyPinnedRevision, type ReverifyOptions, type ReverifyRefusal, typ
 import { poleLimitOf, type RunConfig } from './run-config.js';
 import { sourceBindingSha256, type RunSubject } from './run-record.js';
 import { READER_STANDARDS_VERSION, composeReaderStandards, readerStandardsSection, V1_SELECTION, type ComposedStandards } from './reader-standards.js';
-import { SERVER_ENTRY } from './derive-rules.js';
+import { CLI_ENTRY, LIBRARY_ENTRY, SERVER_ENTRY } from './derive-rules.js';
 import { deriveStructure } from './derive.js';
 import { secretPathOf } from './derived-record.js';
 import { GitObjectReadRefusal, openPinnedObjectReader } from './git-object-reader.js';
@@ -400,10 +400,13 @@ export interface BriefDeps {
   readonly loadScreen?: ScreenLoader;
 }
 
+/** One trait of the brief record's profile: its rule, whether it holds and the paths it matched (at most `SHAPE_PACK_PATHS_LISTED`). */
+export interface TraitRecord<Rule extends string> { readonly rule: Rule; readonly ruleVersion: 1; readonly holds: boolean; readonly paths: readonly string[]; readonly pathsNotListed: number }
+
 /** The brief record's `shapePacks`: the trait profile the packs were selected by, and each selected pack with its digest and reason. */
 export interface ShapePackSelection {
   readonly traits:
-    | { readonly state: 'derived'; readonly serverEntry: { readonly rule: typeof SERVER_ENTRY.id; readonly ruleVersion: typeof SERVER_ENTRY.version; readonly holds: boolean; readonly paths: readonly string[]; readonly pathsNotListed: number } }
+    | { readonly state: 'derived'; readonly serverEntry: TraitRecord<typeof SERVER_ENTRY.id>; readonly cliEntry: TraitRecord<typeof CLI_ENTRY.id>; readonly libraryEntry: TraitRecord<typeof LIBRARY_ENTRY.id> }
     | { readonly state: 'unknown'; readonly why: string };
   readonly selected: readonly { readonly id: string; readonly version: number; readonly sha256: string; readonly because: string }[];
 }
@@ -425,16 +428,19 @@ async function shapePackTraits(subject: RunSubject, deps: BriefDeps, now: number
     return { state: 'unknown', why: `the pinned tree could not be listed (${cause.reason})` };
   }
   if (structure.state !== 'derived') return { state: 'unknown', why: structure.why };
-  const { holds, listed, notListed } = structure.traits.serverEntry;
-  return { state: 'derived', serverEntry: {
-    rule: SERVER_ENTRY.id, ruleVersion: SERVER_ENTRY.version, holds,
-    paths: listed.slice(0, SHAPE_PACK_PATHS_LISTED), pathsNotListed: Math.max(0, listed.length - SHAPE_PACK_PATHS_LISTED) + notListed,
-  } };
+  const traitOf = <Rule extends string>(rule: { readonly id: Rule; readonly version: 1 }, matched: { readonly holds: boolean; readonly listed: readonly string[]; readonly notListed: number }): TraitRecord<Rule> => ({
+    rule: rule.id, ruleVersion: rule.version, holds: matched.holds,
+    paths: matched.listed.slice(0, SHAPE_PACK_PATHS_LISTED), pathsNotListed: Math.max(0, matched.listed.length - SHAPE_PACK_PATHS_LISTED) + matched.notListed,
+  });
+  // Version 2.69: the two traits that select the command-line and library packs follow `serverEntry`, in its form.
+  return { state: 'derived', serverEntry: traitOf(SERVER_ENTRY, structure.traits.serverEntry), cliEntry: traitOf(CLI_ENTRY, structure.traits.cliEntry),
+    libraryEntry: traitOf(LIBRARY_ENTRY, structure.traits.libraryEntry) };
 }
 
 /** The packs a trait profile selects, as the brief record names them. */
 export function shapePackSelection(traits: ShapePackSelection['traits']): { readonly packs: readonly ShapePack[]; readonly record: ShapePackSelection } {
-  const packs = selectShapePacks(traits.state === 'derived' ? { serverEntry: traits.serverEntry.holds } : null);
+  const packs = selectShapePacks(traits.state === 'derived'
+    ? { serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds } : null);
   return { packs, record: { traits, selected: packs.map((pack) => ({
     id: pack.id, version: pack.version, sha256: shapePackSha256(pack), because: pack.selectedBy === null ? 'always selected' : `trait ${pack.selectedBy.trait} holds`,
   })) } };
