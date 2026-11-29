@@ -105,3 +105,7 @@ The delta now inserts eight scenarios and the five paragraphs over 2.58. No 2.58
 The merge `fa007f25d` resets both scripts to 2.58's bytes, and `a652ef3a8` re-adds the wiring. After the review, `84363d04f` adds one paragraph and its scenario, outside the findings above: the hero's graph-kind finding of 2.20 reads the diagram's `kind` alone (design D8). The code branch found that check read the members, so every v12 or later graph hero was refused. REQ-034 goes to 362 and Polaris to 686.
 
 So the revert is `git revert 84363d04f`, then `git revert 63c6c8343`, then `git revert a652ef3a8`, then the `git rm -r` of the package and evidence.
+
+## Rebuild over cliffs 2.62 (2026-11-29, after the review)
+
+[Observed] Main landed changelog timeline 2.61 (A-341) and cliffs 2.62 (A-343), both over walk coverage 2.58 in the REQ-034 chain. The branch merged main, and `15f51abb7` rebuilds this version over cliffs 2.62. Neither adds a check finding, schema or brief, so the four sentences that named version 2.58's findings now name 2.62's, which are the same set; no other sentence changed. REQ-034 goes from 369 to 378 scenarios, and Polaris from 693 to 702. The figures and the revert in the sections above describe the text as reviewed. Row A-353 now names `15f51abb7`, and its revert is `git revert 15f51abb7`, followed by `git revert -m 1` of the landing merge once this branch is on main; the older reverts no longer apply over the main merges.

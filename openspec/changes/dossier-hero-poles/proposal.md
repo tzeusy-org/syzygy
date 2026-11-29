@@ -1,6 +1,6 @@
 # Dossier hero Poles — version 2.59
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over walk coverage 2.58 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over cliffs 2.62, the current end of the REQ-034 chain (design D1); it was first built over walk coverage 2.58.
 
 ## Why
 
@@ -18,7 +18,7 @@
 - the earlier schemas' `field-version` finding (D5);
 - the hero's graph-kind finding read from the diagram's `kind` alone, a correction of the check that refused every v12 or later graph hero (D8).
 
-Nine scenarios are added (D6). REQ-034 goes from 353 to 362 scenarios.
+Nine scenarios are added (D6). REQ-034 goes from 369 to 378 scenarios.
 
 ## Non-goals
 

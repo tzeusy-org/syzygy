@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the hero Poles version (over walk coverage 2.58) from the bytes of the predecessor and the new text. Usage: hero_poles_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the hero Poles version (over cliffs 2.62) from the bytes of the predecessor and the new text. Usage: hero_poles_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.59'
-PRED = 'openspec/changes/dossier-walk-coverage/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-cliffs/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -65,7 +65,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier walk coverage version 2.58, row A-351, tag `polaris-dossier-walk-coverage-v2.58`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.58. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.58's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier cliffs version 2.62, row A-343, tag `polaris-dossier-cliffs-v2.62`, which carries walk coverage 2.58's text of 034 with changelog timeline 2.61 and cliffs 2.62 added; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.62. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.62's, byte for byte.
 
 ## Carried unchanged
 
