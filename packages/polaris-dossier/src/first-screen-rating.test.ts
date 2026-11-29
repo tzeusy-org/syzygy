@@ -111,6 +111,17 @@ describe('first-screen score', () => {
     expect(score.subjects[0].model.recall).toEqual({ state: 'unknown', reason: 'no model reader answered the recall questions' });
   });
 
+  it('calls a model group uncalibrated while either check is not run on any response', () => {
+    const one = { ownerSpecimen: 'agrees', humanPanel: 'not-run' };
+    const score = scoreRatings(record([response('m1', 'model', 4, 4, null, one), response('m2', 'model', 4, 4, null, one)])) as Json;
+    expect(score.subjects[0].model.calibration).toBe('uncalibrated');
+  });
+
+  it('gives parts on the key as null, not zero, when no reader named a part', () => {
+    const score = scoreRatings(record([response('m1', 'model', 4, 4, { ...MODEL_RECALL, parts: [] })])) as Json;
+    expect(score.subjects[0].model.recall).toEqual({ answered: 1, thesis: 1, poles: 0, partsOnKey: null });
+  });
+
   it('takes the median of an even count as the mean of the middle two', () => {
     const score = scoreRatings(record([response('m1', 'model', 1, 2, null), response('m2', 'model', 4, 2, null)])) as Json;
     expect(score.subjects[0].model.trust).toEqual({ counts: [1, 0, 0, 1, 0], median: 2.5, mean: 2.5 });
@@ -183,6 +194,7 @@ describe('first-screen record: refusals', () => {
   it("holds a human reader's recall to ten seconds of the first screen and a model's to a single view", () => {
     expect(refusals((v) => { v.responses[1].recall.exposure.milliseconds = 30000; })).toEqual(["response 2: recall a human reader's exposure is timed at 10000 milliseconds"]);
     expect(refusals((v) => { v.responses[0].recall.exposure = { kind: 'timed', milliseconds: 10000 }; })).toEqual(["response 1: recall a model reader's exposure is a single view"]);
+    expect(refusals((v) => { v.responses[0].recall.exposure = { kind: 'timed' }; })).toEqual(["response 1: recall a model reader's exposure is a single view"]);
     expect(refusals((v) => { v.responses[0].recall.parts = 'daemon'; })).toEqual(['response 1: recall parts is a list of text']);
   });
 
