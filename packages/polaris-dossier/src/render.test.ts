@@ -1668,8 +1668,9 @@ describe('rendered-design review (S9b)', () => {
       findings: v.findings.map((row: Doc) => ({ ...row, page: tokenFor(row.page) })),
     };
     const sites = ['$.packetSha256', '$.sessionId', ...v.pageReview.map((_row: Doc, i: number) => `$.pageReview[${i}].page`), '$.findings[0].page'];
-    // The denominator: every name the fixture design verdict carries (27 since main added reference/timeline.html and reference/cliffs.html).
-    expect(sites).toHaveLength(27);
+    // The denominator: every name the fixture design verdict carries (27 since main added reference/timeline.html and reference/cliffs.html;
+    // 28 with reference/salience.html, version 2.80).
+    expect(sites).toHaveLength(28);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
     if (!checked.ok) throw new Error(checked.refusal.reason);
