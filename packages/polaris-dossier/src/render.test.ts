@@ -481,7 +481,7 @@ describe('render', () => {
       for (const [file, page] of html(files)) {
         // Version 2.9: each computed map page carries its own legend with the same switch and target; version 2.42: so does the
         // test-names reference page, version 2.43 the rough-edges reference page, version 2.48 the docs-and-code page, version 2.61 the release
-        // timeline page and version 2.62 the cliffs page.
+        // timeline page, version 2.62 the cliffs page and version 2.80 the salience page.
         const legended = file === 'index.html' || file.startsWith('deep-dives/') || file.startsWith('maps/') || file.startsWith('reference/');
         expect(page.split('class="reading-legend"').length - 1, file).toBe(legended ? 1 : 0);
         expect(page.split('id="evidence-view"').length - 1, file).toBe(legended ? 1 : 0);
@@ -492,6 +492,15 @@ describe('render', () => {
       expect(files.has('reference/docs-and-code.html')).toBe(true);
       expect(files.has('reference/timeline.html')).toBe(true);
       expect(files.has('reference/cliffs.html')).toBe(true);
+      // Version 2.80: the salience ranking is computed from what the render holds, so its page is always published here too.
+      expect(files.has('reference/salience.html')).toBe(true);
+      // R-SALIENCE-1 F8: the member reaches the machine view from what the render held, every listed unit ranked once.
+      const salience = JSON.parse(files.get('machine.json')!).salience;
+      // The fixture's check record holds no import facts, so inbound is Unknown and null; src (3 files) and docs (2) tie at bits 2 and the
+      // larger file count goes first.
+      expect(salience).toMatchObject({ page: 'reference/salience.html', state: 'derived',
+        terms: { inbound: { state: 'unknown', importFactsSha256: null }, files: { state: 'complete' }, tests: { state: 'complete' } },
+        units: [{ rank: 1, unit: 'src', score: 2, inbound: null, files: 3, tests: 0 }, { rank: 2, unit: 'docs', score: 2, inbound: null, files: 2, tests: 0 }] });
       const legend = files.get('index.html')!;
       expect(legend).toContain('<a href="#evidence-view">Show the evidence view</a>');
       expect(legend).toContain('text with such a mark is the agent\'s reading of that source.');
@@ -1659,8 +1668,9 @@ describe('rendered-design review (S9b)', () => {
       findings: v.findings.map((row: Doc) => ({ ...row, page: tokenFor(row.page) })),
     };
     const sites = ['$.packetSha256', '$.sessionId', ...v.pageReview.map((_row: Doc, i: number) => `$.pageReview[${i}].page`), '$.findings[0].page'];
-    // The denominator: every name the fixture design verdict carries (27 since main added reference/timeline.html and reference/cliffs.html).
-    expect(sites).toHaveLength(27);
+    // The denominator: every name the fixture design verdict carries (27 since main added reference/timeline.html and reference/cliffs.html;
+    // 28 with reference/salience.html, version 2.80).
+    expect(sites).toHaveLength(28);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
     if (!checked.ok) throw new Error(checked.refusal.reason);
