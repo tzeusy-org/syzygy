@@ -2,7 +2,7 @@
 
 ## Predecessor
 
-[Observed] REQ-polaris-generation-034 v2.64, the HTML figure kinds (syzygy-3efd.62, A-357), at `097ecacab9b66bafe59fb8071b8767adf9f5535d`, `openspec/changes/dossier-html-figure-kinds/proposed/polaris-generation/spec.md`, SHA-256 `1d0d59b21a8b20772f4ba7d31ff764ca3d7c2967a1a913a81fc8e753ea9b46e8`, 386 scenario headings. It is the effective REQ-034 on `origin/main` at `1588cbdac`. This change was first built and reviewed as 2.63 over the v2.56 code excerpts errata; main took versions 2.57 to 2.64 first, and 2.63 went to REQ-polaris-generation-035, so it was rebuilt by its script as 2.80 over the HTML figure kinds, its additions unchanged but for the page's place after the release timeline and cliffs pages.
+[Observed] REQ-polaris-generation-034 v2.65, the reading depth (syzygy-3efd.51, A-358), at `5c1d0e8c16ebee8a1562673f5c6285b441cc22a4`, `openspec/changes/dossier-reading-depth/proposed/polaris-generation/spec.md`, SHA-256 `7ba83873a0867594cae74564b28760e222a946d78a13b77a83d06f4e5789f06f`, 392 scenario headings. It is the effective REQ-034 on `origin/main` at `550940f89`. This change was first built and reviewed as 2.63 over the v2.56 code excerpts errata; main took versions 2.57 to 2.65 first, and 2.63 went to REQ-polaris-generation-035, so it was rebuilt by its script as 2.80 over the reading depth, its additions unchanged but for the page's place after the release timeline and cliffs pages.
 
 ## Amended in place
 
@@ -12,7 +12,7 @@
 ## Added
 
 - Three paragraphs immediately after the release timeline page paragraph: rule `salience-rank` version 1, its three signals, the formula in words, each term's `complete`, `partial` and `unknown` states, the tie-break and the Inferred label; the render's `salience` member; and the reference page `reference/salience.html`, its formula line, its `Not established.` sentences for terms that are not complete, its ranking table with each row's sum as evidence, and the machine view's `salience` member.
-- Seven scenarios immediately after the last scenario: a literal ranking; one edge changing the order; ties; an Unknown term never counted as 0; the page rendered; the member Unknown; and no page without the member. The proposed requirement has 393 scenarios; the 386 predecessor scenarios are byte-identical.
+- Seven scenarios immediately after the last scenario: a literal ranking; one edge changing the order; ties; an Unknown term never counted as 0; the page rendered; the member Unknown; and no page without the member. The proposed requirement has 399 scenarios; the 392 predecessor scenarios are byte-identical.
 
 ## Carried and reversed
 
