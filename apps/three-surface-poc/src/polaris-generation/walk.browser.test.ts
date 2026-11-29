@@ -9,6 +9,34 @@ import { renderLocalDossier } from './dossier-site.js';
 
 const executable = findBrowserExecutable();
 
+type Page = Awaited<ReturnType<Browser['newPage']>>;
+
+/**
+ * Puts the pointer over an element and returns where (syzygy-3efd.101). Scrolling the element into view moves it at once for the page's
+ * script, but a pointer event is hit-tested against the frame the compositor last presented: under load, a move sent before a frame with
+ * the new scroll was presented landed on the next item and hovered it instead (1 of 54 runs, the second item's move hovering the third).
+ * So this waits on state, never on time: two animation frames after scrolling, a rect that no longer moves, and then, after the move, the
+ * element itself matching `:hover`. Each attempt that finds the element still moving, or not hovered, starts again; twenty fail the test,
+ * naming the element under the point.
+ */
+async function hover(page: Page, selector: string, left?: number): Promise<number[]> {
+  const point = `(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return [r.left + ${left === undefined ? 'r.width / 2' : left}, r.top + r.height / 2]; })()`;
+  let under = '';
+  for (let attempt = 0; attempt < 20; attempt++) {
+    await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: "center", behavior: "instant" })`);
+    await page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    const at = await page.evaluate<number[]>(point);
+    await page.evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
+    const still = await page.evaluate<number[]>(point);
+    if (at[0] !== still[0] || at[1] !== still[1]) continue;
+    await page.mouseMove(at[0]!, at[1]!);
+    if (await page.evaluate<boolean>(`document.querySelector(${JSON.stringify(selector)}).matches(":hover")`)) return at;
+    under = await page.evaluate<string>(`(() => { const e = document.elementFromPoint(${at[0]}, ${at[1]}); return e ? e.outerHTML.slice(0, 120) : "nothing"; })()`);
+  }
+  throw new Error(`the pointer never hovered ${selector}; under its centre: ${under}`);
+}
+
 // syzygy-3efd.88 (REQ-polaris-generation-034 version 2.40): the walked reading flow opened from disk with the pages' own CSP, which admits
 // no script, as a reader opens a dossier. Following a step's link makes that step's box, and no other, the page's target, outlined by the
 // stylesheet's `:target` rule in a dashed line (a shape, not a colour alone); the next Tab reaches that box's own source link.
@@ -90,19 +118,14 @@ it.skipIf(executable === undefined)('ties each step and its box both ways under 
       expect(await page.evaluate(outlines)).toEqual([['none', 'dashed'], ['none', 'none'], ['none', 'none']]);
       await page.evaluate('document.activeElement.blur()');
       // The pointer over the second item outlines the second box; over the second box it outlines the second item.
-      const centre = (selector: string) => page.evaluate<number[]>(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); e.scrollIntoView({ block: "center", behavior: "instant" });
-        const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-      let at = await centre('#figure-flow .figure-walk>li:nth-child(2)');
-      await page.mouseMove(at[0]!, at[1]!);
+      await hover(page, '#figure-flow .figure-walk>li:nth-child(2)');
       expect(await page.evaluate(outlines)).toEqual([['none', 'none'], ['dashed', 'none'], ['none', 'none']]);
-      at = await centre('#walk-flow-2');
-      await page.mouseMove(at[0]!, at[1]!);
+      await hover(page, '#walk-flow-2');
       expect((await page.evaluate<string[][]>(outlines)).map((pair) => pair[1])).toEqual(['none', 'dashed', 'none']);
       // The first edge box lies over the first edge label the drawing draws, takes the pointer, is outlined, and links the cited lines.
       expect(await page.evaluate(`(() => { const box = document.querySelector("#figure-flow .walk-edge").getBoundingClientRect(), rect = document.querySelector("#figure-flow svg rect.edge-label").getBoundingClientRect();
         return [Math.abs(box.left - rect.left) < 0.5, Math.abs(box.top - rect.top) < 0.5, Math.abs(box.width - rect.width) < 0.5, Math.abs(box.height - rect.height) < 0.5]; })()`)).toEqual([true, true, true, true]);
-      at = await centre('#figure-flow .walk-edge');
-      await page.mouseMove(at[0]!, at[1]!);
+      const at = await hover(page, '#figure-flow .walk-edge');
       expect(await page.evaluate(`(() => { const e = document.querySelector("#figure-flow .walk-edge"), s = getComputedStyle(e);
         return [document.elementFromPoint(${at[0]}, ${at[1]}).closest(".walk-edge") === e, s.outlineStyle, s.backgroundColor, e.querySelector("a").getAttribute("href")]; })()`))
         .toEqual([true, 'solid', 'rgba(0, 0, 0, 0)', 'sources/6e042a3d943e7663eb4d591e.html#exact-text']);
@@ -160,9 +183,7 @@ it.skipIf(executable === undefined)('outlines a step\'s item from its box\'s sou
       expect(await page.evaluate(item)).toBe('dashed');
       await page.evaluate('document.activeElement.blur()');
       expect(await page.evaluate(item)).toBe('none');
-      const at = await page.evaluate<number[]>(`(() => { const e = document.querySelector("#walk-flow-1"); e.scrollIntoView({ block: "center", behavior: "instant" });
-        const r = e.getBoundingClientRect(); return [r.left + 8, r.top + r.height / 2]; })()`);
-      await page.mouseMove(at[0]!, at[1]!);
+      await hover(page, '#walk-flow-1', 8);
       expect(await page.evaluate(item)).toBe('dashed');
     } finally {
       await page.close();
