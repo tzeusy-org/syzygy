@@ -452,49 +452,24 @@ export function placeEdgeLabels(wanted: readonly WantedLabel[], nodes: readonly 
 interface RenderableNode extends LayoutNodeInput { readonly label: string; readonly epistemic: EpistemicMarking }
 interface RenderableEdge extends LayoutEdgeInput { readonly label: string; readonly epistemic: EpistemicMarking }
 
-/**
- * Renders a laid-out diagram as static SVG. Every piece of text passes through
- * `escape`; every attribute value is a number, a path, or an id/class built here.
- * The caller must still pass the result through `assertInertSvg`.
- */
-export function renderDiagramSvg(
+/** A label's lines as a drawing shows them: wrapped, an Unknown label ending in ` ?`. */
+function shownLabel(label: string, marking: EpistemicMarking, maxChars: number, maxLines: number): string[] {
+  const lines = wrapLabel(label, maxChars, maxLines);
+  if (marking === 'unknown') lines[lines.length - 1] = `${lines[lines.length - 1]} ?`;
+  return lines;
+}
+
+/** Each edge label's wrapped lines, its wanted size and its placed centre, and the leader run of a label the placement moved, as the
+ * drawing places them (REQ-polaris-generation-034 version 2.11): one placement that `renderDiagramSvg` draws and `diagramEdgeLabelBoxes`
+ * reads (version 2.58), so the two never disagree. */
+function edgeLabelPlacement(
   diagram: { readonly nodes: readonly RenderableNode[]; readonly edges: readonly RenderableEdge[] },
-  index: number | string,
-  escape: (value: string) => string,
-  spacing: DiagramSpacing = DEFAULT_SPACING,
-  /** Attributes Syzygy adds to each drawn element's group, by element id (built by the caller from Syzygy's own values, escaped). */
-  elementAttributes: (id: string) => string = () => '',
-  /** A base element's double border and its display-name line (version 2.35), by node id; none for every other node. */
-  decorate: (id: string) => BoxDecoration | undefined = () => undefined,
-): string {
-  const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
-  const markerId = `arrow-${index}`;
+  layout: DiagramLayout, spacing: DiagramSpacing, decorate: (id: string) => BoxDecoration | undefined,
+): { readonly edgeLines: readonly string[][]; readonly wanted: readonly { readonly x: number; readonly y: number; readonly back: boolean; readonly width: number; readonly height: number }[];
+  readonly placed: readonly { readonly x: number; readonly y: number }[]; readonly runs: readonly ({ readonly from: Point; readonly to: Point } | undefined)[] } {
+  const nodeWidth = layout.nodeWidth;
   const connected = new Set(diagram.edges.flatMap(edge => [edge.from, edge.to]));
-  const shown = (label: string, marking: EpistemicMarking, maxChars: number, maxLines: number): string[] => {
-    const lines = wrapLabel(label, maxChars, maxLines);
-    if (marking === 'unknown') lines[lines.length - 1] = `${lines[lines.length - 1]} ?`;
-    return lines;
-  };
-  const textLines = (lines: readonly string[], x: number, firstBaseline: number, lineHeight: number): string =>
-    `<text x="${num(x)}" y="${num(firstBaseline)}" text-anchor="middle">${lines.map((line, i) => `<tspan x="${num(x)}" dy="${i === 0 ? 0 : lineHeight}">${escape(line)}</tspan>`).join('')}</text>`;
-  // A node's label wraps to 22 characters at the full width, fewer in a narrowed stacked node (8 px a character, 12 px padding a side).
-  const nodeWidth = layout.nodeWidth, nodeChars = Math.min(22, Math.floor((nodeWidth - 24) / 8));
-  const nodes = diagram.nodes.map((node, i) => {
-    const at = layout.nodes[i]!;
-    const lines = shown(node.label, node.epistemic, nodeChars, 2);
-    const baseline = at.y + NODE_HEIGHT / 2 + 5 - (lines.length - 1) * 8;
-    const noteX = num(at.x + nodeWidth / 2);
-    const decoration = decorate(node.id);
-    // A display name's line sits directly under the box, above any note, which moves down by its height (version 2.35).
-    const called = decoration?.called === undefined ? '' : calledLine(decoration.called, at.x + nodeWidth / 2, at.y + NODE_HEIGHT + 16, escape);
-    const noteTop = at.y + NODE_HEIGHT + (decoration?.called === undefined ? 0 : CALLED_HEIGHT);
-    const note = connected.has(node.id) ? '' : nodeWidth < NOTE_ONE_LINE
-      ? `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle"><tspan x="${noteX}" dy="0">No relationship</tspan><tspan x="${noteX}" dy="16">supplied</tspan></text>`
-      : `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle">No relationship supplied</text>`;
-    const inner = decoration?.double === true ? doubleRect(at.x, at.y, nodeWidth, NODE_HEIGHT) : '';
-    return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title>${shapeOutline(decoration?.shape, at.x, at.y, nodeWidth, NODE_HEIGHT)}${inner}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
-  }).join('');
-  const edgeLines = diagram.edges.map(edge => shown(edge.label, edge.epistemic, spacing.edgeChars, spacing.edgeLines));
+  const edgeLines = diagram.edges.map(edge => shownLabel(edge.label, edge.epistemic, spacing.edgeChars, spacing.edgeLines));
   const wanted = edgeLines.map((lines, i) => ({
     x: layout.edges[i]!.labelX, y: layout.edges[i]!.labelY, back: layout.edges[i]!.back,
     width: Math.max(...lines.map(line => [...line].length)) * spacing.charWidth + 12, height: lines.length * 15 + 6,
@@ -549,6 +524,48 @@ export function renderDiagramSvg(
     return false;
   };
   layout.edges.forEach(slide);
+  return { edgeLines, wanted, placed, runs };
+}
+
+/**
+ * Renders a laid-out diagram as static SVG. Every piece of text passes through
+ * `escape`; every attribute value is a number, a path, or an id/class built here.
+ * The caller must still pass the result through `assertInertSvg`.
+ */
+export function renderDiagramSvg(
+  diagram: { readonly nodes: readonly RenderableNode[]; readonly edges: readonly RenderableEdge[] },
+  index: number | string,
+  escape: (value: string) => string,
+  spacing: DiagramSpacing = DEFAULT_SPACING,
+  /** Attributes Syzygy adds to each drawn element's group, by element id (built by the caller from Syzygy's own values, escaped). */
+  elementAttributes: (id: string) => string = () => '',
+  /** A base element's double border and its display-name line (version 2.35), by node id; none for every other node. */
+  decorate: (id: string) => BoxDecoration | undefined = () => undefined,
+): string {
+  const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
+  const markerId = `arrow-${index}`;
+  const connected = new Set(diagram.edges.flatMap(edge => [edge.from, edge.to]));
+  const shown = shownLabel;
+  const textLines = (lines: readonly string[], x: number, firstBaseline: number, lineHeight: number): string =>
+    `<text x="${num(x)}" y="${num(firstBaseline)}" text-anchor="middle">${lines.map((line, i) => `<tspan x="${num(x)}" dy="${i === 0 ? 0 : lineHeight}">${escape(line)}</tspan>`).join('')}</text>`;
+  // A node's label wraps to 22 characters at the full width, fewer in a narrowed stacked node (8 px a character, 12 px padding a side).
+  const nodeWidth = layout.nodeWidth, nodeChars = Math.min(22, Math.floor((nodeWidth - 24) / 8));
+  const nodes = diagram.nodes.map((node, i) => {
+    const at = layout.nodes[i]!;
+    const lines = shown(node.label, node.epistemic, nodeChars, 2);
+    const baseline = at.y + NODE_HEIGHT / 2 + 5 - (lines.length - 1) * 8;
+    const noteX = num(at.x + nodeWidth / 2);
+    const decoration = decorate(node.id);
+    // A display name's line sits directly under the box, above any note, which moves down by its height (version 2.35).
+    const called = decoration?.called === undefined ? '' : calledLine(decoration.called, at.x + nodeWidth / 2, at.y + NODE_HEIGHT + 16, escape);
+    const noteTop = at.y + NODE_HEIGHT + (decoration?.called === undefined ? 0 : CALLED_HEIGHT);
+    const note = connected.has(node.id) ? '' : nodeWidth < NOTE_ONE_LINE
+      ? `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle"><tspan x="${noteX}" dy="0">No relationship</tspan><tspan x="${noteX}" dy="16">supplied</tspan></text>`
+      : `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle">No relationship supplied</text>`;
+    const inner = decoration?.double === true ? doubleRect(at.x, at.y, nodeWidth, NODE_HEIGHT) : '';
+    return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title>${shapeOutline(decoration?.shape, at.x, at.y, nodeWidth, NODE_HEIGHT)}${inner}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
+  }).join('');
+  const { edgeLines, wanted, placed, runs } = edgeLabelPlacement(diagram, layout, spacing, decorate);
   const edges = diagram.edges.map((edge, i) => {
     const at = layout.edges[i]!, lines = edgeLines[i]!, { x, y, width, height } = { ...wanted[i]!, ...placed[i]! };
     const top = y - height / 2;
@@ -574,6 +591,21 @@ export function diagramNodeBoxes(
 ): { readonly width: number; readonly boxes: readonly { readonly id: string; readonly x: string; readonly y: string; readonly width: string; readonly height: string }[] } {
   const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
   return { width: layout.width, boxes: diagram.nodes.map((node, i) => ({ id: node.id, x: num(layout.nodes[i]!.x), y: num(layout.nodes[i]!.y), width: num(layout.nodeWidth), height: num(NODE_HEIGHT) })) };
+}
+/** The box each edge's label is drawn in, in the drawing's edge order and its own coordinates (REQ-polaris-generation-034 version 2.58):
+ * from the same layout and label placement `renderDiagramSvg` draws with the same inputs, each box the label's `rect`. Each number is
+ * written as the drawing writes it. */
+export function diagramEdgeLabelBoxes(
+  diagram: { readonly nodes: readonly RenderableNode[]; readonly edges: readonly RenderableEdge[] },
+  spacing: DiagramSpacing = DEFAULT_SPACING,
+  decorate: (id: string) => BoxDecoration | undefined = () => undefined,
+): readonly { readonly id: string; readonly x: string; readonly y: string; readonly width: string; readonly height: string }[] {
+  const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
+  const { wanted, placed } = edgeLabelPlacement(diagram, layout, spacing, decorate);
+  return diagram.edges.map((edge, i) => {
+    const { width, height } = wanted[i]!, { x, y } = placed[i]!;
+    return { id: edge.id, x: num(x - width / 2), y: num(y - height / 2), width: num(width), height: num(height) };
+  });
 }
 /** Whether a walk renders over a drawing this wide (version 2.40): every width but 1048 px, the one width version 2.2 lets shrink to its
  * column, where the layer's CSS pixels would no longer be the drawing's. */
