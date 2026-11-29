@@ -99,11 +99,16 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V19 = 'polaris-dossier-local-draft-v19';
  * rendered as page text (html-figures.ts). Brief v28 issues it. A v19 or earlier draft still checks and renders as before, and in one each
  * such kind and member is field-version. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V20 = 'polaris-dossier-local-draft-v20';
-/** The schema the brief issues: v20. */
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V20;
+/** v21 (REQ-polaris-generation-034 version 2.65, syzygy-3efd.51): a schema-v20 draft in every respect. It adds no member; it opts a draft
+ * into reading depth, each part of a produced section rendering at the depth its place and its rendered markings give it (dossier-site.ts),
+ * and its check record's reading ledger carries `depths` (reading-ledger.ts). Brief v29 issues it. A v20 or earlier draft still checks and
+ * renders as before. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V21 = 'polaris-dossier-local-draft-v21';
+/** The schema the brief issues: v21. */
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V21;
 export { CONTAINMENT_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
 const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
@@ -143,8 +148,11 @@ export const hasLevelForm = (version: unknown): boolean => version === LOCAL_DRA
 export const hasExcerptMarkForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V18 || hasHeroRegionForm(version);
 /** Whether the figure form of `hero` may carry `regions`: v19 (version 2.59). */
 export const hasHeroRegionForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V19 || hasHtmlFigureForm(version);
-/** Whether a draft's diagrams may be of the four HTML figure kinds: v20 (version 2.64). */
-export const hasHtmlFigureForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V20;
+/** Whether a draft's diagrams may be of the four HTML figure kinds: v20 (version 2.64), and v21 (version 2.65, which reads every rule
+ * naming schema v20 as naming v21 too). */
+export const hasHtmlFigureForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V20 || hasDepthForm(version);
+/** Whether a draft takes reading depth: v21 (version 2.65). */
+export const hasDepthForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V21;
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
 /** Whether a draft is of a known version that has no system model and is not v13, so `model` or a diagram's `view` in it is field-version
