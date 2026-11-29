@@ -481,6 +481,13 @@ the verdict, which is frozen as a fixed document carrying none of its bytes. Awa
 standard input the same way.
 
 With the verdict screening version effective, Polaris has 39 requirements and 729 scenarios.
+
+[Running example amendment 2.66](openspec/changes/dossier-running-example) is agent-adopted in A-359.
+It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 409 scenarios): draft schema
+v22 names one running example told in cited steps across the pages, linked by a slim ribbon with no script, and an
+analogy element pairing a non-normative comparison with a cited limit saying where it stops holding.
+
+With the running example version effective, Polaris has 39 requirements and 739 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
