@@ -506,7 +506,7 @@ With the claim-ledger equality version effective, Polaris has 39 requirements an
 
 [State figure errata amendment 2.68](openspec/changes/dossier-state-figures-errata) is agent-adopted in A-364.
 It replaces REQ-polaris-generation-034 from version 2.83, the claim-ledger equality (425 scenarios, unchanged):
-errata over state figures 2.67 and running example 2.66, naming the graph record as a `view`, the three files in
+errata over state figures 2.67 and running example 2.66, naming the graph record as a `view` where a draft takes the 2.24 model, the three files in
 which a v23 copy of a v20 draft differs by reading depth, and the analogy's halves in a v22 draft's packet.
 
 With the state figure errata version effective, Polaris has 39 requirements and 755 scenarios.
