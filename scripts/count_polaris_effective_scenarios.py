@@ -1019,7 +1019,7 @@ def rdep_amendment(root: Path) -> str | None:
 
     text, records, subjects = adoption.rdep_binding(root)
     if records or subjects:
-        raise ScenarioCountError("Reading depth adoption findings:\n" + "\n".join(records + subjects))
+        raise ScenarioCountError("reading depth adoption findings:\n" + "\n".join(records + subjects))
     return text
 
 
@@ -1029,7 +1029,7 @@ def sal_amendment(root: Path) -> str | None:
 
     text, records, subjects = adoption.sal_binding(root)
     if records or subjects:
-        raise ScenarioCountError("Reading depth adoption findings:\n" + "\n".join(records + subjects))
+        raise ScenarioCountError("salience ranking adoption findings:\n" + "\n".join(records + subjects))
     return text
 
 
@@ -1050,16 +1050,6 @@ def vscreen_amendment(root: Path) -> str | None:
     text, records, subjects = adoption.vscreen_binding(root)
     if records or subjects:
         raise ScenarioCountError("verdict screening adoption findings:\n" + "\n".join(records + subjects))
-    return text
-
-
-def cleq_amendment(root: Path) -> str | None:
-    """Verified text, a pending or retired amendment, or a counting refusal."""
-    import check_spec_reconciliation as adoption
-
-    text, records, subjects = adoption.cleq_binding(root)
-    if records or subjects:
-        raise ScenarioCountError("Salience ranking adoption findings:\n" + "\n".join(records + subjects))
     return text
 
 
@@ -1177,7 +1167,6 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.SAL_SPEC, sal_amendment(root)),
                         (adoption.REX_SPEC, rex_amendment(root)),
                         (adoption.VSCREEN_SPEC, vscreen_amendment(root)),
-                        (adoption.CLEQ_SPEC, cleq_amendment(root)),
                         (adoption.LEANRUN_SPEC, leanrun_amendment(root))):
         if text is not None:
             sources.append((label, text))
@@ -1275,7 +1264,6 @@ def composition_inputs(root: Path) -> list[Path]:
     sal_amendment(root)
     rex_amendment(root)
     vscreen_amendment(root)
-    cleq_amendment(root)
     leanrun_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -1285,7 +1273,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.COVERAGE_SUBJECTS, *adoption.INFRA_SUBJECTS, *adoption.FINDPAGES_SUBJECTS, *adoption.SUBSEC_SUBJECTS, *adoption.RELTYPE_SUBJECTS, *adoption.HERO_SUBJECTS, *adoption.READERS_SUBJECTS, *adoption.CONT_SUBJECTS, *adoption.MODEL_SUBJECTS, *adoption.WORTH_SUBJECTS,
         *adoption.REACH_SUBJECTS, *adoption.READMIT_SUBJECTS, *adoption.RAW_READ_SUBJECTS, *adoption.TREEREAD_SUBJECTS,
         *adoption.VERIFY_SUBJECTS, *adoption.QFILE_SUBJECTS, *adoption.SCRIPTED_GRADE_SUBJECTS, *adoption.STEP_MEASURES_SUBJECTS, *adoption.SESSION_USAGE_SUBJECTS, *adoption.COVHOLD_SUBJECTS, *adoption.EDIT_ACCOUNT_SUBJECTS,
-        *adoption.TERM_BRIEF_SUBJECTS, *adoption.QKIND_SUBJECTS, *adoption.FIGPLAN_SUBJECTS, *screening_inputs(), *adoption.CHOICE_SUBJECTS, *adoption.MIGPAR_SUBJECTS, *adoption.IMPFACTS_SUBJECTS, *adoption.WALK_SUBJECTS, *adoption.TNAMES_SUBJECTS, *adoption.MIGBOUND_SUBJECTS, *adoption.ROUGH_SUBJECTS, *adoption.DOCCODE_SUBJECTS, *adoption.IMPWIT_SUBJECTS, *adoption.VIEWLVL_SUBJECTS, *adoption.WALKADV_SUBJECTS, *adoption.WALKERR_SUBJECTS, *adoption.CODEEX_SUBJECTS, *adoption.VLERR_SUBJECTS, *adoption.CXERR_SUBJECTS, *adoption.IDSCR_SUBJECTS, *adoption.CHLOG_SUBJECTS, *adoption.CLIFFS_SUBJECTS, *adoption.SAL_SUBJECTS, *adoption.REX_SUBJECTS, *adoption.VSCREEN_SUBJECTS, *adoption.CLEQ_SUBJECTS, *adoption.LEANRUN_SUBJECTS,
+        *adoption.TERM_BRIEF_SUBJECTS, *adoption.QKIND_SUBJECTS, *adoption.FIGPLAN_SUBJECTS, *screening_inputs(), *adoption.CHOICE_SUBJECTS, *adoption.MIGPAR_SUBJECTS, *adoption.IMPFACTS_SUBJECTS, *adoption.WALK_SUBJECTS, *adoption.TNAMES_SUBJECTS, *adoption.MIGBOUND_SUBJECTS, *adoption.ROUGH_SUBJECTS, *adoption.DOCCODE_SUBJECTS, *adoption.IMPWIT_SUBJECTS, *adoption.VIEWLVL_SUBJECTS, *adoption.WALKADV_SUBJECTS, *adoption.WALKERR_SUBJECTS, *adoption.CODEEX_SUBJECTS, *adoption.VLERR_SUBJECTS, *adoption.CXERR_SUBJECTS, *adoption.IDSCR_SUBJECTS, *adoption.CHLOG_SUBJECTS, *adoption.CLIFFS_SUBJECTS, *adoption.SAL_SUBJECTS, *adoption.REX_SUBJECTS, *adoption.VSCREEN_SUBJECTS, *adoption.LEANRUN_SUBJECTS,
     }
     files = discover_composition_files(root)
     files += [root / rel for rel in sorted(paths) if (root / rel).is_file()]
@@ -1332,7 +1320,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} source-example advice count differs from its two source members")
         if source_example_state != "effective" or choice_amendment(root) is None:
             if any(line.startswith((adoption.CHOICE_COUNT_SCOPE, adoption.MIGPAR_COUNT_SCOPE, adoption.IMPFACTS_COUNT_SCOPE,
-                                    adoption.WALK_COUNT_SCOPE, adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE))
+                                    adoption.WALK_COUNT_SCOPE, adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE))
                    for line in lines):
                 raise ScenarioCountError(f"{path} declares a choice floor, migration parity, import facts or figure walks count "
                                          "while it is not in force")
@@ -1347,7 +1335,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} choice floor count differs from its two source members")
         choice_figure = int(choice[1]), int(choice[2])
         if migpar_amendment(root) is None:
-            if any(line.startswith((adoption.MIGPAR_COUNT_SCOPE, adoption.IMPFACTS_COUNT_SCOPE, adoption.WALK_COUNT_SCOPE, adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE))
+            if any(line.startswith((adoption.MIGPAR_COUNT_SCOPE, adoption.IMPFACTS_COUNT_SCOPE, adoption.WALK_COUNT_SCOPE, adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE))
                    for line in lines):
                 raise ScenarioCountError(f"{path} declares a migration parity, import facts or figure walks count while it is not in force")
             return choice_figure
@@ -1360,7 +1348,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} migration parity count differs from its two source members")
         migpar_figure = int(migpar[1]), int(migpar[2])
         if impfacts_amendment(root) is None:
-            if any(line.startswith((adoption.IMPFACTS_COUNT_SCOPE, adoption.WALK_COUNT_SCOPE, adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.IMPFACTS_COUNT_SCOPE, adoption.WALK_COUNT_SCOPE, adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares an import facts or figure walks count while it is not in force")
             return migpar_figure
         impfacts_lines = [line for line in lines if line.startswith(adoption.IMPFACTS_COUNT_SCOPE)]
@@ -1372,7 +1360,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} import facts count differs from its two source members")
         impfacts_figure = int(impfacts[1]), int(impfacts[2])
         if walk_amendment(root) is None:
-            if any(line.startswith((adoption.WALK_COUNT_SCOPE, adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.WALK_COUNT_SCOPE, adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a figure walks count while it is not in force")
             return impfacts_figure
         walk_lines = [line for line in lines if line.startswith(adoption.WALK_COUNT_SCOPE)]
@@ -1384,7 +1372,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} figure walks count differs from its two source members")
         walk_figure = int(walk[1]), int(walk[2])
         if tnames_amendment(root) is None:
-            if any(line.startswith((adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.TNAMES_COUNT_SCOPE, adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a test-name recognizers or migration bounds count while it is not in force")
             return walk_figure
         tnames = [line for line in lines if line.startswith(adoption.TNAMES_COUNT_SCOPE)]
@@ -1396,7 +1384,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} test-name recognizers count differs from its two source members")
         tnames_figure = int(tname[1]), int(tname[2])
         if migbound_amendment(root) is None:
-            if any(line.startswith((adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.MIGBOUND_COUNT_SCOPE, adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a migration bounds count while it is not in force")
             return tnames_figure
         migbound_lines = [line for line in lines if line.startswith(adoption.MIGBOUND_COUNT_SCOPE)]
@@ -1409,7 +1397,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} migration bounds count differs from its two source members")
         migbound_figure = int(migbound[1]), int(migbound[2])
         if rough_amendment(root) is None:
-            if any(line.startswith((adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.ROUGH_COUNT_SCOPE, adoption.LEANRUN_COUNT_SCOPE, adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a rough-edge markers or URL lean run count while it is not in force")
             return migbound_figure
         roughs = [line for line in lines if line.startswith(adoption.ROUGH_COUNT_SCOPE)]
@@ -1435,7 +1423,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
                 raise ScenarioCountError(f"{path} URL lean run count differs from its two source members")
             base_figure = int(leanrun[1]), int(leanrun[2])
         if doccode_amendment(root) is None:
-            if any(line.startswith((adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.DOCCODE_COUNT_SCOPE, adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a docs and code count while it is not in force")
             return base_figure
         doccodes = [line for line in lines if line.startswith(adoption.DOCCODE_COUNT_SCOPE)]
@@ -1447,7 +1435,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} docs and code count differs from its two source members")
         impwit_pred_figure = int(doccode[1]), int(doccode[2])
         if impwit_amendment(root) is None:
-            if any(line.startswith((adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.IMPWIT_COUNT_SCOPE, adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a imports corroboration count while it is not in force")
             return impwit_pred_figure
         impwit_lines = [line for line in lines if line.startswith(adoption.IMPWIT_COUNT_SCOPE)]
@@ -1460,7 +1448,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} imports corroboration count differs from its two source members")
         viewlvl_pred_figure = int(impwit[1]), int(impwit[2])
         if viewlvl_amendment(root) is None:
-            if any(line.startswith((adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.VIEWLVL_COUNT_SCOPE, adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a view levels count while it is not in force")
             return viewlvl_pred_figure
         viewlvl_lines = [line for line in lines if line.startswith(adoption.VIEWLVL_COUNT_SCOPE)]
@@ -1473,7 +1461,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} view levels count differs from its two source members")
         walkadv_pred_figure = int(viewlvl[1]), int(viewlvl[2])
         if walkadv_amendment(root) is None:
-            if any(line.startswith((adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.WALKADV_COUNT_SCOPE, adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a walk advice count while it is not in force")
             return walkadv_pred_figure
         walkadv_lines = [line for line in lines if line.startswith(adoption.WALKADV_COUNT_SCOPE)]
@@ -1486,7 +1474,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} walk advice count differs from its two source members")
         walkerr_pred_figure = int(walkadv[1]), int(walkadv[2])
         if walkerr_amendment(root) is None:
-            if any(line.startswith((adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.WALKERR_COUNT_SCOPE, adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a walk errata count while it is not in force")
             return walkerr_pred_figure
         walkerr_lines = [line for line in lines if line.startswith(adoption.WALKERR_COUNT_SCOPE)]
@@ -1499,7 +1487,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} walk errata count differs from its two source members")
         codeex_pred_figure = int(walkerr[1]), int(walkerr[2])
         if codeex_amendment(root) is None:
-            if any(line.startswith((adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.CODEEX_COUNT_SCOPE, adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a code excerpts count while it is not in force")
             return codeex_pred_figure
         codeex_lines = [line for line in lines if line.startswith(adoption.CODEEX_COUNT_SCOPE)]
@@ -1512,7 +1500,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} code excerpts count differs from its two source members")
         vlerr_pred_figure = int(codeex[1]), int(codeex[2])
         if vlerr_amendment(root) is None:
-            if any(line.startswith((adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.VLERR_COUNT_SCOPE, adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a view levels errata count while it is not in force")
             return vlerr_pred_figure
         vlerr_lines = [line for line in lines if line.startswith(adoption.VLERR_COUNT_SCOPE)]
@@ -1525,7 +1513,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} view levels errata count differs from its two source members")
         cxerr_pred_figure = int(vlerr[1]), int(vlerr[2])
         if cxerr_amendment(root) is None:
-            if any(line.startswith((adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.CXERR_COUNT_SCOPE, adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a code excerpts errata count while it is not in force")
             return cxerr_pred_figure
         cxerr_lines = [line for line in lines if line.startswith(adoption.CXERR_COUNT_SCOPE)]
@@ -1538,7 +1526,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} code excerpts errata count differs from its two source members")
         idscr_pred_figure = int(cxerr[1]), int(cxerr[2])
         if idscr_amendment(root) is None:
-            if any(line.startswith((adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.IDSCR_COUNT_SCOPE, adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares an identity screening count while it is not in force")
             return idscr_pred_figure
         idscr_lines = [line for line in lines if line.startswith(adoption.IDSCR_COUNT_SCOPE)]
@@ -1551,7 +1539,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} identity screening count differs from its two source members")
         wcov_pred_figure = int(idscr[1]), int(idscr[2])
         if wcov_amendment(root) is None:
-            if any(line.startswith((adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.WCOV_COUNT_SCOPE, adoption.CHLOG_COUNT_SCOPE, adoption.CLIFFS_COUNT_SCOPE, adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a walk coverage count while it is not in force")
             return wcov_pred_figure
         wcov_lines = [line for line in lines if line.startswith(adoption.WCOV_COUNT_SCOPE)]
@@ -1589,7 +1577,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} cliffs count differs from its two source members")
         hpole_pred_figure = int(cliffs[1]), int(cliffs[2])
         if hpole_amendment(root) is None:
-            if any(line.startswith((adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.HPOLE_COUNT_SCOPE, adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a hero Poles count while it is not in force")
             return hpole_pred_figure
         hpole_lines = [line for line in lines if line.startswith(adoption.HPOLE_COUNT_SCOPE)]
@@ -1602,7 +1590,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} hero Poles count differs from its two source members")
         hfig_pred_figure = int(hpole[1]), int(hpole[2])
         if hfig_amendment(root) is None:
-            if any(line.startswith((adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.HFIG_COUNT_SCOPE, adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares an HTML figure kinds count while it is not in force")
             return hfig_pred_figure
         hfig_lines = [line for line in lines if line.startswith(adoption.HFIG_COUNT_SCOPE)]
@@ -1615,7 +1603,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} HTML figure kinds count differs from its two source members")
         rdep_pred_figure = int(hfig[1]), int(hfig[2])
         if rdep_amendment(root) is None:
-            if any(line.startswith((adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.RDEP_COUNT_SCOPE, adoption.SAL_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a reading depth count while it is not in force")
             return rdep_pred_figure
         rdep_lines = [line for line in lines if line.startswith(adoption.RDEP_COUNT_SCOPE)]
@@ -1628,7 +1616,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} reading depth count differs from its two source members")
         sal_pred_figure = int(rdep[1]), int(rdep[2])
         if sal_amendment(root) is None:
-            if any(line.startswith((adoption.SAL_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.SAL_COUNT_SCOPE, adoption.VSCREEN_COUNT_SCOPE, adoption.REX_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a salience ranking count while it is not in force")
             return sal_pred_figure
         sal_lines = [line for line in lines if line.startswith(adoption.SAL_COUNT_SCOPE)]
@@ -1641,7 +1629,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} salience ranking count differs from its two source members")
         vscreen_pred_figure = int(sal[1]), int(sal[2])
         if vscreen_amendment(root) is None:
-            if any(line.startswith((adoption.VSCREEN_COUNT_SCOPE, adoption.REX_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.VSCREEN_COUNT_SCOPE, adoption.REX_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a verdict screening count while it is not in force")
             return vscreen_pred_figure
         vscreen_lines = [line for line in lines if line.startswith(adoption.VSCREEN_COUNT_SCOPE)]
@@ -1654,7 +1642,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} verdict screening count differs from its two source members")
         rex_pred_figure = int(vscreen[1]), int(vscreen[2])
         if rex_amendment(root) is None:
-            if any(line.startswith((adoption.REX_COUNT_SCOPE, adoption.CLEQ_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith(adoption.REX_COUNT_SCOPE) for line in lines):
                 raise ScenarioCountError(f"{path} declares a running example count while it is not in force")
             return rex_pred_figure
         rex_lines = [line for line in lines if line.startswith(adoption.REX_COUNT_SCOPE)]
@@ -1665,20 +1653,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
         added = adoption.rex_delta(root, findings)
         if findings or (int(rex[1]), int(rex[2])) != (rex_pred_figure[0], rex_pred_figure[1] + added):
             raise ScenarioCountError(f"{path} running example count differs from its two source members")
-        cleq_pred_figure = int(rex[1]), int(rex[2])
-        if cleq_amendment(root) is None:
-            if any(line.startswith(adoption.CLEQ_COUNT_SCOPE) for line in lines):
-                raise ScenarioCountError(f"{path} declares a claim-ledger equality count while it is not in force")
-            return cleq_pred_figure
-        cleq_lines = [line for line in lines if line.startswith(adoption.CLEQ_COUNT_SCOPE)]
-        cleq = (CHOICE_COUNT.fullmatch(cleq_lines[0].removeprefix(adoption.CLEQ_COUNT_PREFIX))
-               if len(cleq_lines) == 1 else None)
-        if cleq is None:
-            raise ScenarioCountError(f"{path} needs one complete claim-ledger equality count")
-        added = adoption.cleq_delta(root, findings)
-        if findings or (int(cleq[1]), int(cleq[2])) != (cleq_pred_figure[0], cleq_pred_figure[1] + added):
-            raise ScenarioCountError(f"{path} claim-ledger equality count differs from its two source members")
-        return int(cleq[1]), int(cleq[2])
+        return int(rex[1]), int(rex[2])
 
     if len(legacy) != 1:
         raise ScenarioCountError(f"{path} needs exactly one historical effective composition count")
@@ -2106,6 +2081,106 @@ def _screening_status_selftest(base: Path) -> None:
                  lambda: _project_ledger(ledger, [("broken_predicate", lambda _line: False, tag)]))
 
 
+# Each counter amendment reader's refusal names its own change (syzygy-3efd.97): the label is a
+# literal here, never read from the module, so a reader copied from its predecessor with the old
+# label fails. Two readers carry no label and are listed apart; the denominator is every reader.
+AMENDMENT_LABELS = (
+    ("declared_source", "declared_source", "declared-source"),
+    ("url_source", "url_source", "URL declared-source"),
+    ("figure", "figure", "figure homes and fit"),
+    ("derived", "derived", "derived observed facts"),
+    ("ledger", "ledger", "ledger packs thesis"),
+    ("kinds", "kinds", "figure kinds"),
+    ("manifests", "manifests", "manifest recognizers"),
+    ("repairs", "repairs", "spec repairs"),
+    ("maps", "maps", "computed maps"),
+    ("bounds", "bounds", "record bounds"),
+    ("corr", "corr", "spec corrections"),
+    ("coverage", "coverage", "coverage precheck"),
+    ("infra", "infra", "infrastructure recognizers"),
+    ("findpages", "findpages", "index and task routes"),
+    ("subsec", "subsec", "page subsections"),
+    ("hero", "hero", "hero figure"),
+    ("model", "model", "system model"),
+    ("edit_account", "edit_account", "edit and repair accounting"),
+    ("cont", "cont", "containment figure"),
+    ("worth", "worth", "worth-knowing"),
+    ("readers", "readers", "reader's edition"),
+    ("reltype", "reltype", "relation types"),
+    ("readmit", "readmit", "declared-source re-admission"),
+    ("reach", "reach", "declared-source reach"),
+    ("verify", "verify", "verify text"),
+    ("qfile", "qfile", "question file"),
+    ("scripted_grade", "scripted_grade", "scripted benchmark grading"),
+    ("step_measures", "step_measures", "dossier close measures"),
+    ("session_usage", "session_usage", "session usage"),
+    ("qkind", "qkind", "question-kind floor"),
+    ("figplan", "figplan", "figure plan"),
+    ("screening", "vbase_screening", "derived-base screening"),
+    ("source_example", "p5_advice", "source-example advice"),
+    ("choice", "choice", "choice floor"),
+    ("migpar", "migpar", "migration parity"),
+    ("impfacts", "impfacts", "import facts"),
+    ("walk", "walk", "figure walks"),
+    ("tnames", "tnames", "test-name recognizers"),
+    ("migbound", "migbound", "migration bounds"),
+    ("rough", "rough", "rough-edge markers"),
+    ("doccode", "doccode", "docs and code"),
+    ("impwit", "impwit", "imports corroboration"),
+    ("viewlvl", "viewlvl", "view levels"),
+    ("walkadv", "walkadv", "walk advice"),
+    ("walkerr", "walkerr", "walk errata"),
+    ("codeex", "codeex", "code excerpts"),
+    ("vlerr", "vlerr", "view levels errata"),
+    ("cxerr", "cxerr", "code excerpts errata"),
+    ("idscr", "idscr", "identity screening"),
+    ("wcov", "wcov", "walk coverage"),
+    ("chlog", "chlog", "changelog timeline"),
+    ("cliffs", "cliffs", "cliffs"),
+    ("hpole", "hpole", "hero Poles"),
+    ("hfig", "hfig", "HTML figure kinds"),
+    ("rdep", "rdep", "reading depth"),
+    ("sal", "sal", "salience ranking"),
+    ("rex", "rex", "running example"),
+    ("vscreen", "vscreen", "verdict screening"),
+    ("leanrun", "leanrun", "URL lean run"),
+    ("covhold", "covhold", "coverage hold"),
+    ("term_brief", "term_brief", "terminology brief"),
+)
+UNLABELLED_AMENDMENTS = ("raw_read", "treeread")
+STATEFUL_BINDINGS = ("vbase_screening", "p5_advice")
+
+
+def _amendment_label_selftest() -> None:
+    import check_spec_reconciliation as adoption
+
+    module = sys.modules[__name__]
+    readers = sorted(name.removesuffix("_amendment") for name in dir(module)
+                     if name.endswith("_amendment") and callable(getattr(module, name)))
+    listed = sorted([reader for reader, _binding, _label in AMENDMENT_LABELS] + list(UNLABELLED_AMENDMENTS))
+    if readers != listed:
+        raise ScenarioCountError(f"amendment label table does not list every reader: "
+                                 f"unlisted {sorted(set(readers) - set(listed))}, stale {sorted(set(listed) - set(readers))}")
+    for reader, binding, label in AMENDMENT_LABELS:
+        original = getattr(adoption, f"{binding}_binding")
+        # Two bindings also return their phase state first; every other returns text, records, subjects.
+        stub = (("candidate", None, ["probe finding"], []) if binding in STATEFUL_BINDINGS
+                else (None, ["probe finding"], []))
+        setattr(adoption, f"{binding}_binding", lambda _root, stub=stub: stub)
+        try:
+            getattr(module, f"{reader}_amendment")(Path("."))
+        except ScenarioCountError as error:
+            if str(error) != f"{label} adoption findings:\nprobe finding":
+                raise ScenarioCountError(f"{reader}_amendment refuses as {str(error).split(chr(10))[0]!r}, "
+                                         f"expected {label!r}") from None
+        else:
+            raise ScenarioCountError(f"{reader}_amendment did not refuse a binding with findings")
+        finally:
+            setattr(adoption, f"{binding}_binding", original)
+    print(f"  [ok] amendment labels: {len(AMENDMENT_LABELS)} readers refuse under their own change's label, "
+          f"{len(UNLABELLED_AMENDMENTS)} carry none; {len(readers)} readers in all")
+
+
 def selftest() -> None:
     print("Running rule-6 mutation fixtures (each must make the check fail closed)...")
 
@@ -2114,6 +2189,7 @@ def selftest() -> None:
         _declared_source_selftest(base)
         _url_source_selftest(base)
         _screening_status_selftest(base)
+        _amendment_label_selftest()
 
         # Sanity: the good fixture itself must pass, with the exact literal
         # totals hard-coded above (never imported from the module).
