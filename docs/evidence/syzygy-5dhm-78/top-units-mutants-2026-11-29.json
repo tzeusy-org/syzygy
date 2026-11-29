@@ -1,0 +1,462 @@
+{
+  "subject": "REQ-polaris-generation-034 version 2.84 top-unit coverage (syzygy-5dhm.78)",
+  "rule": "AGENTS.md verification rule 6",
+  "commit": "4bfbd38561d851a9ef6f67950bd6046b923027ad",
+  "files": [
+    "packages/polaris-dossier/src/top-unit-coverage.ts",
+    "packages/polaris-dossier/src/check.ts",
+    "packages/polaris-dossier/src/render.ts"
+  ],
+  "tests": [
+    "packages/polaris-dossier/src/top-unit-coverage.test.ts",
+    "packages/polaris-dossier/src/salience.test.ts",
+    "packages/polaris-dossier/src/check.test.ts",
+    "packages/polaris-dossier/src/render.test.ts"
+  ],
+  "command": "npx vitest run packages/polaris-dossier/src/top-unit-coverage.test.ts packages/polaris-dossier/src/salience.test.ts packages/polaris-dossier/src/check.test.ts packages/polaris-dossier/src/render.test.ts",
+  "baseline": {
+    "exit": 0,
+    "failed": 0,
+    "passed": 498,
+    "fileFailures": 0
+  },
+  "restored": {
+    "exit": 0,
+    "failed": 0,
+    "passed": 498,
+    "fileFailures": 0
+  },
+  "mutants": 33,
+  "killed": 31,
+  "survived": [
+    "root-path-names-unit"
+  ],
+  "notApplied": [
+    "check-imports-cut"
+  ],
+  "byLayer": {
+    "top": {
+      "mutants": 2,
+      "killed": 2
+    },
+    "cover": {
+      "mutants": 4,
+      "killed": 3
+    },
+    "decline": {
+      "mutants": 4,
+      "killed": 4
+    },
+    "state": {
+      "mutants": 6,
+      "killed": 6
+    },
+    "advice": {
+      "mutants": 4,
+      "killed": 4
+    },
+    "check": {
+      "mutants": 5,
+      "killed": 4
+    },
+    "page": {
+      "mutants": 8,
+      "killed": 8
+    }
+  },
+  "results": [
+    {
+      "id": "limit-eleven",
+      "layer": "top",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "export const TOP_UNIT_LIMIT = 10;",
+      "new": "export const TOP_UNIT_LIMIT = 11;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 4,
+      "passed": 494,
+      "fileFailures": 2
+    },
+    {
+      "id": "limit-ignored",
+      "layer": "top",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "salience.units.slice(0, TOP_UNIT_LIMIT)",
+      "new": "salience.units",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 1
+    },
+    {
+      "id": "parts-ledger-covers",
+      "layer": "cover",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "if (!COVERING_PARTS.test(citation.at)) continue;",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "parts-no-deep-dives",
+      "layer": "cover",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "introduction|sections|diagrams|deepDives|taskRoutes",
+      "new": "introduction|sections|diagrams|taskRoutes",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "parts-unresolved-covers",
+      "layer": "cover",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "introduction|sections|diagrams|deepDives|taskRoutes",
+      "new": "introduction|sections|diagrams|deepDives|taskRoutes|unresolved",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "root-path-names-unit",
+      "layer": "cover",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "return slash <= 0 ? null : path.slice(0, slash); };",
+      "new": "return slash <= 0 ? path : path.slice(0, slash); };",
+      "outcome": "survived",
+      "exit": 0,
+      "failed": 0,
+      "passed": 498,
+      "fileFailures": 0
+    },
+    {
+      "id": "decline-blank-reason",
+      "layer": "decline",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": " || reason.trim() === ''",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "decline-no-deferred",
+      "layer": "decline",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "const DECLINING_LISTS = ['excluded', 'deferred'] as const;",
+      "new": "const DECLINING_LISTS = ['excluded'] as const;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 1
+    },
+    {
+      "id": "decline-slash-kept",
+      "layer": "decline",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "const unit = path.endsWith('/') ? path.slice(0, -1) : path;",
+      "new": "const unit = path;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "decline-last-list-wins",
+      "layer": "decline",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "if (!declined.has(unit)) declined.set(unit, name);",
+      "new": "declined.set(unit, name);",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "unmeasured-covered",
+      "layer": "state",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "const state: TopUnitState = !measured ? 'unknown' : cited.has(row.unit)",
+      "new": "const state: TopUnitState = cited.has(row.unit) ? 'covered' : !measured ? 'unknown' : cited.has(row.unit)",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "measured-any-null",
+      "layer": "state",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "const measured = row.inbound !== null || row.files !== null || row.tests !== null;",
+      "new": "const measured = row.inbound !== null && row.files !== null && row.tests !== null;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 4,
+      "passed": 494,
+      "fileFailures": 2
+    },
+    {
+      "id": "declined-beats-covered",
+      "layer": "state",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "cited.has(row.unit) ? 'covered' : declined.has(row.unit) ? 'declined' : 'uncovered'",
+      "new": "declined.has(row.unit) ? 'declined' : cited.has(row.unit) ? 'covered' : 'uncovered'",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "unknown-ranking-zero",
+      "layer": "state",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "if (salience.state !== 'derived') return { state: 'unknown', why: `the salience ranking is Unknown (${salience.why})` };",
+      "new": "if (salience.state !== 'derived') return { state: 'derived', rule: TOP_UNIT_COVERAGE, ranking: { rule: SALIENCE_RANK.id, ruleVersion: SALIENCE_RANK.version }, limit: TOP_UNIT_LIMIT, units: [], counts: { top: 0, covered: 0, declined: 0, uncovered: 0, unknown: 0 }, unitsNotListed: 0, terms: { inbound: 'unknown', files: 'unknown', tests: 'unknown' }, termsIncomplete: true };",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 3,
+      "passed": 495,
+      "fileFailures": 1
+    },
+    {
+      "id": "throw-escapes",
+      "layer": "state",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "  try { return decide(draft, salience); } catch (cause) {",
+      "new": "  try { return decide(draft, salience); } finally { /* mutant */ } {\n    const cause: unknown = undefined;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "terms-incomplete-false",
+      "layer": "state",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": ".some((state) => state !== 'complete')",
+      "new": ".some((state) => state === 'unknown')",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "advice-declined-advised",
+      "layer": "advice",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "advisories: coverage.units.filter((unit) => unit.state === 'uncovered')",
+      "new": "advisories: coverage.units.filter((unit) => unit.state === 'uncovered' || unit.state === 'declined')",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 2
+    },
+    {
+      "id": "advice-unknown-advised",
+      "layer": "advice",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "advisories: coverage.units.filter((unit) => unit.state === 'uncovered')",
+      "new": "advisories: coverage.units.filter((unit) => unit.state !== 'covered' && unit.state !== 'declined')",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "advice-detail-words",
+      "layer": "advice",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "is cited nowhere in the dossier's reading content: where",
+      "new": "is cited nowhere in the dossier: where",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 2
+    },
+    {
+      "id": "advice-terms-dropped",
+      "layer": "advice",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "    terms: coverage.terms,\n",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 2
+    },
+    {
+      "id": "check-advice-dropped",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "    ...(topUnits === undefined ? {} : { topUnitAdvice: topUnits }),\n",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 3,
+      "passed": 495,
+      "fileFailures": 1
+    },
+    {
+      "id": "check-imports-cut",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "    imports: importFacts === undefined || importFacts.state !== 'derived' ? { state: 'unknown' }",
+      "new": "    imports: true ? { state: 'unknown' }",
+      "outcome": "not-applied",
+      "occurrences": 3
+    },
+    {
+      "id": "check-tests-cut",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "    testNames,\n  });\n}",
+      "new": "    testNames: { format: 'polaris-dossier-test-names/1', state: 'unknown', why: 'mutant' },\n  });\n}",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 2
+    },
+    {
+      "id": "check-reader-skipped",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "      testNames = await deriveTestNames({ entries, screen, consented: checked.contentClasses, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });",
+      "new": "      testNames = testNamesUnknown('mutant');",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "check-files-unknown",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "count: fact.files, epistemic: 'observed' as const",
+      "new": "count: fact.files, epistemic: 'unknown' as const",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 2
+    },
+    {
+      "id": "page-count-dropped",
+      "layer": "page",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "pages: withTopUnitCoverage(input.local.pages, topUnits), ",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-group-first",
+      "layer": "page",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "(group.id === 'review-fidelity' ? [group, topUnitCoverageGroup(coverage)] : [group])",
+      "new": "(group.id === 'review-fidelity' ? [topUnitCoverageGroup(coverage), group] : [group])",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-is-are",
+      "layer": "page",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "${counts.covered === 1 ? 'is' : 'are'}",
+      "new": "are",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-fewer-comma",
+      "layer": "page",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "fewer than ${coverage.limit},`",
+      "new": "fewer than ${coverage.limit}`",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 2
+    },
+    {
+      "id": "page-unknown-marked-inferred",
+      "layer": "page",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "items: [{ id: 'review/top-units/unknown', marking: 'unknown',",
+      "new": "items: [{ id: 'review/top-units/unknown', marking: 'inferred',",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-unlisted-dropped",
+      "layer": "page",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "...(coverage.unitsNotListed > 0 ?",
+      "new": "...(false ?",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-caution-dropped",
+      "layer": "page",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "...(coverage.termsIncomplete ?",
+      "new": "...(false ?",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 496,
+      "fileFailures": 2
+    },
+    {
+      "id": "page-declined-list-dropped",
+      "layer": "page",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "${unit.declinedIn === null ? '' : `, among discovery's ${unit.declinedIn} paths`}",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    }
+  ]
+}
