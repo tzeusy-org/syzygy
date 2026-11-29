@@ -57,6 +57,12 @@ describe('first-screen recall: set overlap', () => {
     expect(score.partsOnKey).toEqual({ matched: 2, of: 3 });
   });
 
+  it('reads a Pole part by part: words split across two parts name no Pole', () => {
+    const key = { ...KEY, poles: [{ name: 'control plane', aliases: [] }] };
+    expect(scoreRecall({ ...MODEL_RECALL, parts: ['control', 'plane'] } as never, key).poles).toEqual({ recalled: 0, of: 1 });
+    expect(scoreRecall({ ...MODEL_RECALL, parts: ['the plane of control'] } as never, key).poles).toEqual({ recalled: 1, of: 1 });
+  });
+
   it('gives 0 of 0 parts on the key when the reader gave no part', () => {
     expect(scoreRecall({ ...MODEL_RECALL, parts: [] } as never, KEY).partsOnKey).toEqual({ matched: 0, of: 0 });
   });
@@ -82,12 +88,14 @@ describe('first-screen score', () => {
     const [dossier, reference] = score.subjects as Json[];
     expect(dossier!.model).toEqual({
       state: 'measured', epistemic: 'Inferred', responses: 3, sessions: ['m1', 'm2', 'm3'], calibration: 'uncalibrated',
+      checks: { ownerSpecimen: { agrees: 1, disagrees: 0, notRun: 2 }, humanPanel: { agrees: 0, disagrees: 0, notRun: 3 } },
       trust: { counts: [0, 1, 0, 1, 1], median: 4, mean: 3.667 },
       clarity: { counts: [0, 0, 2, 0, 1], median: 3, mean: 3.667 },
       recall: { answered: 2, thesis: 1, poles: 0.5, partsOnKey: 0.667 },
     });
     expect(dossier!.human).toEqual({
       state: 'measured', epistemic: 'Observed', responses: 1, sessions: ['h1'], calibration: 'not-applicable',
+      checks: { ownerSpecimen: { agrees: 0, disagrees: 0, notRun: 1 }, humanPanel: { agrees: 0, disagrees: 0, notRun: 1 } },
       trust: { counts: [0, 0, 1, 0, 0], median: 3, mean: 3 },
       clarity: { counts: [0, 1, 0, 0, 0], median: 2, mean: 2 },
       recall: { answered: 1, thesis: 0.333, poles: 0.25, partsOnKey: 1 },
@@ -99,6 +107,7 @@ describe('first-screen score', () => {
     const both = { ownerSpecimen: 'agrees', humanPanel: 'disagrees' };
     const score = scoreRatings(record([response('m1', 'model', 4, 4, null, both), response('m2', 'model', 4, 4, null, both)])) as Json;
     expect(score.subjects[0].model.calibration).toBe('calibrated');
+    expect(score.subjects[0].model.checks).toEqual({ ownerSpecimen: { agrees: 2, disagrees: 0, notRun: 0 }, humanPanel: { agrees: 0, disagrees: 2, notRun: 0 } });
     expect(score.subjects[0].model.recall).toEqual({ state: 'unknown', reason: 'no model reader answered the recall questions' });
   });
 
@@ -144,9 +153,12 @@ describe('first-screen record: refusals', () => {
   });
 
   it('refuses an answer key without thesis terms or Poles', () => {
-    expect(refusals((v) => { v.answerKeys[0].thesis = []; })).toEqual(['answer key 1: thesis is a non-empty list of terms']);
+    expect(refusals((v) => { v.answerKeys[0].thesis = []; })).toEqual(['answer key 1: thesis is a non-empty list of terms, each with a letter or digit']);
     expect(refusals((v) => { v.answerKeys[0].poles = []; })).toEqual(['answer key 1: poles is a non-empty list']);
-    expect(refusals((v) => { v.answerKeys[0].poles[1].aliases = 'polaris'; })).toEqual(['answer key 1: pole 2 is an object of a name and a list of aliases']);
+    expect(refusals((v) => { v.answerKeys[0].poles[1].aliases = 'polaris'; })).toEqual(['answer key 1: pole 2 is an object of a name and a list of aliases, each with a letter or digit']);
+    expect(refusals((v) => { v.answerKeys[0].poles[1].aliases = ['\u2014']; })).toEqual(['answer key 1: pole 2 is an object of a name and a list of aliases, each with a letter or digit']);
+    expect(refusals((v) => { v.answerKeys[0].thesis = ['evidence', '--']; })).toEqual(['answer key 1: thesis is a non-empty list of terms, each with a letter or digit']);
+    expect(refusals((v) => { v.answerKeys[0].poles[3].name = 'Daemon'; })).toEqual(['answer key 1: pole 4 repeats the Pole Daemon']);
   });
 
   it('needs a fresh session per subject', () => {
@@ -163,9 +175,9 @@ describe('first-screen record: refusals', () => {
     expect(refusals((v) => { v.responses[0].ratings.trust.score = 0; })).toEqual(['response 1: trust score is an integer from 1 to 5']);
     expect(refusals((v) => { v.responses[0].ratings.clarity.score = 6; })).toEqual(['response 1: clarity score is an integer from 1 to 5']);
     expect(refusals((v) => { v.responses[0].ratings.trust.score = 3.5; })).toEqual(['response 1: trust score is an integer from 1 to 5']);
-    expect(refusals((v) => { v.responses[0].ratings.trust.reason = 'One.\nTwo.'; })).toEqual(['response 1: trust reason is one sentence on one line, at most 300 characters']);
-    expect(refusals((v) => { v.responses[0].ratings.trust.reason = 'x'.repeat(301); })).toEqual(['response 1: trust reason is one sentence on one line, at most 300 characters']);
-    expect(refusals((v) => { v.responses[0].ratings.trust.reason = ' '; })).toEqual(['response 1: trust reason is one sentence on one line, at most 300 characters']);
+    expect(refusals((v) => { v.responses[0].ratings.trust.reason = 'One.\nTwo.'; })).toEqual(['response 1: trust reason is one line of at most 300 characters']);
+    expect(refusals((v) => { v.responses[0].ratings.trust.reason = 'x'.repeat(301); })).toEqual(['response 1: trust reason is one line of at most 300 characters']);
+    expect(refusals((v) => { v.responses[0].ratings.trust.reason = ' '; })).toEqual(['response 1: trust reason is one line of at most 300 characters']);
   });
 
   it("holds a human reader's recall to ten seconds of the first screen and a model's to a single view", () => {

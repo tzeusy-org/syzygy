@@ -25,7 +25,7 @@ export const HUMAN_EXPOSURE_MS = 10_000;
 /** The five-point scale; a rating outside it is refused. */
 export const SCALE_MIN = 1;
 export const SCALE_MAX = 5;
-/** A reason is one sentence: one line, at most this many characters. */
+/** A reason is asked for as one sentence and recorded as one line of at most this many characters; the sentence count is not checked. */
 export const REASON_MAX = 300;
 
 export type Arm = (typeof ARMS)[number];
@@ -69,6 +69,8 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 const ID = /^[a-z0-9][a-z0-9._-]{0,63}$/u;
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
+/** A key term must hold a word, or it could never be recalled and would only lower a score. */
+const isTermList = (value: unknown): value is string[] => isTextList(value) && value.every((term) => words(term).size > 0);
 const keysAre = (value: Record<string, unknown>, keys: readonly string[]): boolean => {
   const own = Object.keys(value);
   return own.length === keys.length && keys.every((key) => Object.hasOwn(value, key));
@@ -80,7 +82,7 @@ function ratingRefusal(value: unknown): string | undefined {
   const score = value['score'];
   if (typeof score !== 'number' || !Number.isInteger(score) || score < SCALE_MIN || score > SCALE_MAX) return `score is an integer from ${SCALE_MIN} to ${SCALE_MAX}`;
   const reason = value['reason'];
-  if (!isText(reason) || reason.length > REASON_MAX || /[\r\n]/u.test(reason)) return `reason is one sentence on one line, at most ${REASON_MAX} characters`;
+  if (!isText(reason) || reason.length > REASON_MAX || /[\r\n]/u.test(reason)) return `reason is one line of at most ${REASON_MAX} characters`;
   return undefined;
 }
 
@@ -113,12 +115,21 @@ export function ratingRecordRefusals(value: unknown): string[] {
     if (typeof key['id'] !== 'string' || !ID.test(key['id'])) out.push(`${at}: id is a lower-case name`);
     else if (keyIds.has(key['id'])) out.push(`${at}: id ${key['id']} is already used`);
     else keyIds.add(key['id']);
-    if (!isTextList(key['thesis']) || key['thesis'].length === 0) out.push(`${at}: thesis is a non-empty list of terms`);
+    if (!isTermList(key['thesis']) || key['thesis'].length === 0) out.push(`${at}: thesis is a non-empty list of terms, each with a letter or digit`);
     const poles = key['poles'];
     if (!Array.isArray(poles) || poles.length === 0) out.push(`${at}: poles is a non-empty list`);
-    else poles.forEach((pole: unknown, poleIndex) => {
-      if (!isRecord(pole) || !keysAre(pole, ['name', 'aliases']) || !isText(pole['name']) || !isTextList(pole['aliases'])) out.push(`${at}: pole ${poleIndex + 1} is an object of a name and a list of aliases`);
-    });
+    else {
+      const names = new Set<string>();
+      poles.forEach((pole: unknown, poleIndex) => {
+        if (!isRecord(pole) || !keysAre(pole, ['name', 'aliases']) || !isTermList([pole['name']]) || !isTermList(pole['aliases'])) {
+          out.push(`${at}: pole ${poleIndex + 1} is an object of a name and a list of aliases, each with a letter or digit`);
+          return;
+        }
+        const name = [...words(pole['name'] as string)].join(' ');
+        if (names.has(name)) out.push(`${at}: pole ${poleIndex + 1} repeats the Pole ${String(pole['name'])}`);
+        names.add(name);
+      });
+    }
   });
   const subjects = value['subjects'];
   const subjectIds = new Map<string, boolean>();
@@ -197,7 +208,7 @@ const poleIn = (pole: PoleKey, answer: ReadonlySet<string>): boolean => [pole.na
 export interface RecallScore {
   /** Thesis terms recalled in the what-is-it answer, of all thesis terms. */
   readonly thesis: { readonly recalled: number; readonly of: number };
-  /** Poles named in the parts answer, of all Poles. */
+  /** Poles named by at least one part, read part by part, of all Poles. */
   readonly poles: { readonly recalled: number; readonly of: number };
   /** Parts that name at least one Pole, of all parts the reader gave (0 of 0 when the reader gave none). */
   readonly partsOnKey: { readonly matched: number; readonly of: number };
@@ -206,10 +217,9 @@ export interface RecallScore {
 export function scoreRecall(recall: RecallAnswer, key: AnswerKey): RecallScore {
   const what = words(recall.whatIsIt);
   const parts = recall.parts.map(words);
-  const allParts = new Set(parts.flatMap((part) => [...part]));
   return {
     thesis: { recalled: key.thesis.filter((term) => termIn(term, what)).length, of: key.thesis.length },
-    poles: { recalled: key.poles.filter((pole) => poleIn(pole, allParts)).length, of: key.poles.length },
+    poles: { recalled: key.poles.filter((pole) => parts.some((part) => poleIn(pole, part))).length, of: key.poles.length },
     partsOnKey: { matched: parts.filter((part) => key.poles.some((pole) => poleIn(pole, part))).length, of: parts.length },
   };
 }
@@ -237,6 +247,7 @@ export interface RecallSummary {
   readonly poles: number;
   readonly partsOnKey: number | null;
 }
+export interface CheckCounts { readonly agrees: number; readonly disagrees: number; readonly notRun: number }
 export type ReaderGroupScore = Unknown | {
   readonly state: 'measured';
   readonly epistemic: 'Inferred' | 'Observed';
@@ -244,6 +255,8 @@ export type ReaderGroupScore = Unknown | {
   readonly sessions: readonly string[];
   /** For a model group: `calibrated` only when every response has both checks run; a human group is the panel and is not calibrated. */
   readonly calibration: 'calibrated' | 'uncalibrated' | 'not-applicable';
+  /** Each check's outcome counted over the group's responses, so a calibrated group the panel contradicted reads as such. */
+  readonly checks: { readonly ownerSpecimen: CheckCounts; readonly humanPanel: CheckCounts };
   readonly trust: RatingSummary;
   readonly clarity: RatingSummary;
   readonly recall: RecallSummary | Unknown;
@@ -269,6 +282,12 @@ function summarize(scores: readonly number[]): RatingSummary {
   return { counts, median: median(sorted), mean: round3(scores.reduce((sum, score) => sum + score, 0) / scores.length) };
 }
 
+const checkCounts = (responses: readonly RatingResponse[], check: 'ownerSpecimen' | 'humanPanel'): CheckCounts => ({
+  agrees: responses.filter((response) => response.calibration[check] === 'agrees').length,
+  disagrees: responses.filter((response) => response.calibration[check] === 'disagrees').length,
+  notRun: responses.filter((response) => response.calibration[check] === 'not-run').length,
+});
+
 function groupScore(reader: Reader, responses: readonly RatingResponse[], key: AnswerKey): ReaderGroupScore {
   if (responses.length === 0) return { state: 'unknown', reason: `no ${reader} reader has rated this subject` };
   const recalls = responses.flatMap((response) => (response.recall === null ? [] : [scoreRecall(response.recall, key)]));
@@ -289,6 +308,7 @@ function groupScore(reader: Reader, responses: readonly RatingResponse[], key: A
     responses: responses.length,
     sessions: responses.map((response) => response.session.id),
     calibration: reader === 'human' ? 'not-applicable' : calibrated ? 'calibrated' : 'uncalibrated',
+    checks: { ownerSpecimen: checkCounts(responses, 'ownerSpecimen'), humanPanel: checkCounts(responses, 'humanPanel') },
     trust: summarize(responses.map((response) => response.ratings.trust.score)),
     clarity: summarize(responses.map((response) => response.ratings.clarity.score)),
     recall,

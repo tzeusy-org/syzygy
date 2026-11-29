@@ -17,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCORER = path.join(ROOT, 'packages/polaris-dossier/dist/first-screen-rating.js');
+const DECODER = path.join(ROOT, 'packages/support/dist/decode-utf8.js');
 const MAX_RECORD_BYTES = 4 * 1024 * 1024;
 
 const usage = () => {
@@ -33,9 +34,10 @@ async function main(argv) {
   if (mode !== '--score' || rest.length !== 1) usage();
   if (!fs.existsSync(SCORER)) throw new Error(`${path.relative(ROOT, SCORER)} is missing: run \`npm run build\` first`);
   const { scoreRatings } = await import(pathToFileURL(SCORER).href);
+  const { decodeUtf8 } = await import(pathToFileURL(DECODER).href);
   const bytes = fs.readFileSync(rest[0]);
   if (bytes.length > MAX_RECORD_BYTES) throw new Error(`the record is over ${MAX_RECORD_BYTES} bytes`);
-  const score = scoreRatings(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+  const score = scoreRatings(JSON.parse(decodeUtf8(bytes)));
   process.stdout.write(`${JSON.stringify(score, null, 2)}\n`);
   return score.state === 'refused' ? 1 : 0;
 }

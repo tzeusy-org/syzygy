@@ -42,7 +42,10 @@ depends on who gave them:
   - `reference`: a hand-made reference site the owner names as the bar.
 
   Slice 1 runs on stored screenshots of the dossier alone. Slice 2 adds the
-  other two arms.
+  other two arms, and with them the measure the move asks for: the dossier
+  scored relative to the reference arm, not on an absolute scale. The
+  per-subject figures this slice prints are the inputs to that comparison, not
+  a verdict on the dossier.
 - **Screenshot geometry.** A first screen is the viewport at 1280 by 800 CSS
   pixels, scrolled to the top. A full page is the whole document at the same
   width. Both are PNG.
@@ -54,9 +57,10 @@ depends on who gave them:
   node scripts/score_first_screen_ratings.mjs --digest <screenshot>...
   ```
 
-  A path, a title or a project name never enters the record, because a record
-  is read beside the responses and a label there could leak into a later
-  session's prompt.
+  The record itself is never shown to a reader: it holds the arm, the answer
+  key and every other session's answers. Blinding rests on what the
+  administrator presents, which is the renamed file and the questions below,
+  never on the record's identifiers.
 - **Provider.** A rendered page is content from a run. Send its screenshot only
   to the provider that run declared, and only with the questions below.
 - **Answer key.** The administrator writes the answer key from the stored site's
@@ -64,10 +68,16 @@ depends on who gave them:
   - `thesis`: the thesis's key terms;
   - `poles`: each Pole's name and any aliases.
 
-  A key edited after responses are read is a new key with a new identity. The
-  old responses are not re-scored against it.
+  Every term, name and alias holds at least one letter or digit, and no two
+  Poles share a name; the record refuses a key that breaks either rule. A key
+  edited after responses are read is a new key with a new identity. The old
+  responses are not re-scored against it.
 
 ## A session, in order
+
+Recall comes before the ratings, although the move names the ratings first.
+The ratings show the full page, and a reader who has seen it could recall parts
+the first screen never showed; recall first keeps it a first-screen measure.
 
 1. **First screen.** Show the first-screen screenshot alone.
    - A human reader sees it for ten seconds, timed, and then it is hidden.
@@ -92,8 +102,9 @@ depends on who gave them:
      (not at all clear) to 5 (completely clear), then give one sentence of
      reason."
 
-   A rating is an integer from 1 to 5. A reason is one sentence on one line, at
-   most 300 characters.
+   A rating is an integer from 1 to 5. A reason is asked for as one sentence
+   and recorded as one line of at most 300 characters; the record does not
+   count sentences.
 4. **Record.** Write the response into the record. A model session is recorded
    with its model identifier; a human session with none.
 
@@ -112,7 +123,8 @@ that is not a letter or a digit.
 - **Thesis.** A thesis term is recalled when every one of its words appears in
   the what-is-it answer. Order does not matter.
 - **Poles.** A Pole is recalled when every word of its name, or of one of its
-  aliases, appears in the parts answer.
+  aliases, appears in one part the reader named. Words spread over two parts
+  name no Pole.
 - **Parts on the key.** A part the reader names is on the key when it names at
   least one Pole.
 
@@ -139,7 +151,10 @@ each response:
 
 Each check is `not-run`, `agrees` or `disagrees`. A model group is shown as
 `calibrated` only when every one of its responses has both checks run;
-otherwise it is shown as `uncalibrated`. Slice 1 records the checks; it does not
+otherwise it is shown as `uncalibrated`. Calibrated means checked, not
+confirmed: the score also counts each check's `agrees`, `disagrees` and
+`not-run` over the group, so a group the human panel contradicted reads as
+such. Slice 1 records the checks; it does not
 run them.
 
 ## The record and the score
@@ -187,6 +202,9 @@ slice has no model grading.
 
 ## Limits
 
+- A human reader's exposure is recorded as the protocol's ten seconds, not as
+  a measured time: a record with another figure is refused, so a session whose
+  timing went wrong is re-run rather than recorded.
 - A model reader's single view is not ten seconds: the model sees the screenshot
   once and answers in the same turn. That is the closest analogue, and it is
   disclosed by the exposure kind rather than hidden.
