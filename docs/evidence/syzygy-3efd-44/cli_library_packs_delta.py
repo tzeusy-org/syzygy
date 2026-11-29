@@ -61,7 +61,7 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Three paragraphs added after the shape-pack paragraph that places RS-11's composed dimensions, and four scenarios after the scenario "Pack selection recorded and deterministic": a second shape-pack format with a page plan, the packs `cli@1` and `library@1`, the trait rules `cli-entry` and `library-entry` version 1, the page plan's composition into the composed reader standards, and the members the brief record and check's structure record gain. This changes what the text requires: a brief for a tree where either trait holds carries composed standards with those packs' dimensions and page plan, and every brief record and check structure record names the two traits; the selection `default@1`, `server@1` keeps version 1's standards bytes, and no draft schema, brief version, page, `machine.json` or provider-mode byte changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Three paragraphs added after the shape-pack paragraph that places RS-11's composed dimensions, and six scenarios after the scenario "Pack selection recorded and deterministic", with seven carried lines amended in place (two 2.4 sentences name their version, version 1's equality names the page plan, and the Case, Observable, Oracle and Falsifier lines cover the new behaviour): a second shape-pack format with a page plan, the packs `cli@1` and `library@1`, the trait rules `cli-entry` and `library-entry` version 1, the page plan's composition into the composed reader standards, and the members the brief record and check's structure record gain. This changes what the text requires: a brief for a tree where either trait holds carries composed standards with those packs' dimensions and page plan, and every brief record and check structure record names the two traits; the selection `default@1`, `server@1` keeps version 1's standards bytes, and no draft schema, brief version, page, `machine.json` or provider-mode byte changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
@@ -75,7 +75,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 [Observed] The title and preamble (file head, not requirement text) name version {V}. In the requirement, each changed line, with the displaced words and the words that replace them:
 
-{chr(10).join(amend) or '- None: no line of the requirement is amended; the three paragraphs and four scenarios are new lines.'}
+{chr(10).join(amend) or '- None: no line of the requirement is amended; the three paragraphs and six scenarios are new lines.'}
 
 ## Added
 

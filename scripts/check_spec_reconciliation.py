@@ -4086,7 +4086,7 @@ CLIP_REPLACES = (POLARIS_ID + "034",)
 CLIP_COUNT_SCOPE = "With the CLI and library packs"
 CLIP_COUNT_PREFIX = "With the CLI and library packs version effective, Polaris has "
 CLIP_SUBJECTS = {
-    CLIP_SPEC: "877f210e6823bd79a2aba2449e46f0450163b25165101269d9c7ccb8143723f3",
+    CLIP_SPEC: "aa15ba9b7e22c08b8cdc15f984ae722815d0cd1a06cebbc89b179f3a12e49ac6",
 }
 CLIP_BOUND_PARTS = len(CLIP_SUBJECTS)
 
@@ -17404,8 +17404,8 @@ def clip_cases(tmp, base, witnesses, failures):
 
     ledger.write_text(pending + row)
     spec = tree / CLIP_SPEC
-    current_bound = "a file named `__main__.py`, every name compared exactly"
-    changed = "a file named `main.py`, every name compared exactly"
+    current_bound = "a file named `__main__.py`;"
+    changed = "a file named `main.py`;"
     assert original.count(current_bound) == 1
     spec.write_text(original.replace(current_bound, changed, 1))
     text, r1, r2 = clip_binding(tree)

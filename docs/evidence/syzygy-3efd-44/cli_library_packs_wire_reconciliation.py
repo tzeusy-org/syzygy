@@ -107,7 +107,7 @@ def amend(o: str, n: str) -> str:
 FIXUPS = {'check_spec_reconciliation': (
     ('    current_bound = "The top units are the first 10 units of the ranking in rank order"\n    changed = "The top units are the first 11 units of the ranking in rank order"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = clip_binding(tree)',
-     '    current_bound = "a file named `__main__.py`, every name compared exactly"\n    changed = "a file named `main.py`, every name compared exactly"\n'
+     '    current_bound = "a file named `__main__.py`;"\n    changed = "a file named `main.py`;"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = clip_binding(tree)'),
 )}
 
