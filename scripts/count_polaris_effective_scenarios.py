@@ -1019,7 +1019,7 @@ def rdep_amendment(root: Path) -> str | None:
 
     text, records, subjects = adoption.rdep_binding(root)
     if records or subjects:
-        raise ScenarioCountError("Reading depth adoption findings:\n" + "\n".join(records + subjects))
+        raise ScenarioCountError("reading depth adoption findings:\n" + "\n".join(records + subjects))
     return text
 
 
@@ -1029,7 +1029,7 @@ def sal_amendment(root: Path) -> str | None:
 
     text, records, subjects = adoption.sal_binding(root)
     if records or subjects:
-        raise ScenarioCountError("Reading depth adoption findings:\n" + "\n".join(records + subjects))
+        raise ScenarioCountError("salience ranking adoption findings:\n" + "\n".join(records + subjects))
     return text
 
 
@@ -2081,6 +2081,106 @@ def _screening_status_selftest(base: Path) -> None:
                  lambda: _project_ledger(ledger, [("broken_predicate", lambda _line: False, tag)]))
 
 
+# Each counter amendment reader's refusal names its own change (syzygy-3efd.97): the label is a
+# literal here, never read from the module, so a reader copied from its predecessor with the old
+# label fails. Two readers carry no label and are listed apart; the denominator is every reader.
+AMENDMENT_LABELS = (
+    ("declared_source", "declared_source", "declared-source"),
+    ("url_source", "url_source", "URL declared-source"),
+    ("figure", "figure", "figure homes and fit"),
+    ("derived", "derived", "derived observed facts"),
+    ("ledger", "ledger", "ledger packs thesis"),
+    ("kinds", "kinds", "figure kinds"),
+    ("manifests", "manifests", "manifest recognizers"),
+    ("repairs", "repairs", "spec repairs"),
+    ("maps", "maps", "computed maps"),
+    ("bounds", "bounds", "record bounds"),
+    ("corr", "corr", "spec corrections"),
+    ("coverage", "coverage", "coverage precheck"),
+    ("infra", "infra", "infrastructure recognizers"),
+    ("findpages", "findpages", "index and task routes"),
+    ("subsec", "subsec", "page subsections"),
+    ("hero", "hero", "hero figure"),
+    ("model", "model", "system model"),
+    ("edit_account", "edit_account", "edit and repair accounting"),
+    ("cont", "cont", "containment figure"),
+    ("worth", "worth", "worth-knowing"),
+    ("readers", "readers", "reader's edition"),
+    ("reltype", "reltype", "relation types"),
+    ("readmit", "readmit", "declared-source re-admission"),
+    ("reach", "reach", "declared-source reach"),
+    ("verify", "verify", "verify text"),
+    ("qfile", "qfile", "question file"),
+    ("scripted_grade", "scripted_grade", "scripted benchmark grading"),
+    ("step_measures", "step_measures", "dossier close measures"),
+    ("session_usage", "session_usage", "session usage"),
+    ("qkind", "qkind", "question-kind floor"),
+    ("figplan", "figplan", "figure plan"),
+    ("screening", "vbase_screening", "derived-base screening"),
+    ("source_example", "p5_advice", "source-example advice"),
+    ("choice", "choice", "choice floor"),
+    ("migpar", "migpar", "migration parity"),
+    ("impfacts", "impfacts", "import facts"),
+    ("walk", "walk", "figure walks"),
+    ("tnames", "tnames", "test-name recognizers"),
+    ("migbound", "migbound", "migration bounds"),
+    ("rough", "rough", "rough-edge markers"),
+    ("doccode", "doccode", "docs and code"),
+    ("impwit", "impwit", "imports corroboration"),
+    ("viewlvl", "viewlvl", "view levels"),
+    ("walkadv", "walkadv", "walk advice"),
+    ("walkerr", "walkerr", "walk errata"),
+    ("codeex", "codeex", "code excerpts"),
+    ("vlerr", "vlerr", "view levels errata"),
+    ("cxerr", "cxerr", "code excerpts errata"),
+    ("idscr", "idscr", "identity screening"),
+    ("wcov", "wcov", "walk coverage"),
+    ("chlog", "chlog", "changelog timeline"),
+    ("cliffs", "cliffs", "cliffs"),
+    ("hpole", "hpole", "hero Poles"),
+    ("hfig", "hfig", "HTML figure kinds"),
+    ("rdep", "rdep", "reading depth"),
+    ("sal", "sal", "salience ranking"),
+    ("rex", "rex", "running example"),
+    ("vscreen", "vscreen", "verdict screening"),
+    ("leanrun", "leanrun", "URL lean run"),
+    ("covhold", "covhold", "coverage hold"),
+    ("term_brief", "term_brief", "terminology brief"),
+)
+UNLABELLED_AMENDMENTS = ("raw_read", "treeread")
+STATEFUL_BINDINGS = ("vbase_screening", "p5_advice")
+
+
+def _amendment_label_selftest() -> None:
+    import check_spec_reconciliation as adoption
+
+    module = sys.modules[__name__]
+    readers = sorted(name.removesuffix("_amendment") for name in dir(module)
+                     if name.endswith("_amendment") and callable(getattr(module, name)))
+    listed = sorted([reader for reader, _binding, _label in AMENDMENT_LABELS] + list(UNLABELLED_AMENDMENTS))
+    if readers != listed:
+        raise ScenarioCountError(f"amendment label table does not list every reader: "
+                                 f"unlisted {sorted(set(readers) - set(listed))}, stale {sorted(set(listed) - set(readers))}")
+    for reader, binding, label in AMENDMENT_LABELS:
+        original = getattr(adoption, f"{binding}_binding")
+        # Two bindings also return their phase state first; every other returns text, records, subjects.
+        stub = (("candidate", None, ["probe finding"], []) if binding in STATEFUL_BINDINGS
+                else (None, ["probe finding"], []))
+        setattr(adoption, f"{binding}_binding", lambda _root, stub=stub: stub)
+        try:
+            getattr(module, f"{reader}_amendment")(Path("."))
+        except ScenarioCountError as error:
+            if str(error) != f"{label} adoption findings:\nprobe finding":
+                raise ScenarioCountError(f"{reader}_amendment refuses as {str(error).split(chr(10))[0]!r}, "
+                                         f"expected {label!r}") from None
+        else:
+            raise ScenarioCountError(f"{reader}_amendment did not refuse a binding with findings")
+        finally:
+            setattr(adoption, f"{binding}_binding", original)
+    print(f"  [ok] amendment labels: {len(AMENDMENT_LABELS)} readers refuse under their own change's label, "
+          f"{len(UNLABELLED_AMENDMENTS)} carry none; {len(readers)} readers in all")
+
+
 def selftest() -> None:
     print("Running rule-6 mutation fixtures (each must make the check fail closed)...")
 
@@ -2089,6 +2189,7 @@ def selftest() -> None:
         _declared_source_selftest(base)
         _url_source_selftest(base)
         _screening_status_selftest(base)
+        _amendment_label_selftest()
 
         # Sanity: the good fixture itself must pass, with the exact literal
         # totals hard-coded above (never imported from the module).
