@@ -6,7 +6,7 @@ import pathlib
 import sys
 
 W = pathlib.Path(sys.argv[1])
-V = '2.62'
+V = '2.64'
 PRED = 'openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-html-figure-kinds/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
@@ -61,7 +61,7 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Five paragraphs and seven scenarios added after the hero Poles of version 2.59: draft schema v20 lets a diagram be one of four HTML figure kinds, `record`, `stack`, `timeline` and `matrix`, each with its own elements, every one a claim as a node is; check reads the four in the `figure-kind` rule and refuses a matrix row whose cell count differs from its column count (`figure-matrix`); Syzygy renders each as page text, three ordered lists and a table whose header cells carry their scope, reflowing with no script and no sideways scroll; brief v28 issues schema v20; and an earlier schema's kind or member is a `field-version` finding. This changes what the text requires where it was silent: a new draft schema and brief, new findings, and new bytes on any page that homes such a figure and in `machine.json`'s `figureStructures`. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Five paragraphs and eight scenarios added after the hero Poles of version 2.59: draft schema v20 lets a diagram be one of four HTML figure kinds, `record`, `stack`, `timeline` and `matrix`, each with its own elements, every one a claim as a node is; check reads the four in the `figure-kind` rule and refuses a matrix row whose cell count differs from its column count (`figure-matrix`); Syzygy renders each as page text, three ordered lists and a table whose header cells carry their scope, reflowing with no script and no sideways scroll; brief v28 issues schema v20; and an earlier schema's kind or member is a `field-version` finding. This changes what the text requires where it was silent: a new draft schema and brief, new findings, and new bytes on any page that homes such a figure and in `machine.json`'s `figureStructures`. Classified before review so a reviewer can contradict it.
 
 ## Composition
 

@@ -1,12 +1,12 @@
 # dossier-html-figure-kinds
 
-[Inferred] Version 2.62 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.62. A figure may be one of four HTML kinds, rendered as page text rather than a drawing, with seven added scenarios:
+[Inferred] Version 2.64 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.62. A figure may be one of four HTML kinds, rendered as page text rather than a drawing, with eight added scenarios:
 
 - draft schema v20 lets a diagram's `kind` be `record` (`fields`), `stack` (`layers`), `timeline` (`events`, each with `when`) or `matrix` (`columns`, and `rows` whose `cells` give one claim per column), every element a claim as a node is;
 - check reads the four kinds in the `figure-kind` rule and refuses a matrix row whose cell count differs from the column count (`figure-matrix`);
 - Syzygy renders a record, a stack and a timeline as ordered lists and a matrix as a table whose header cells carry their scope, with no script; the forms wrap in their box, and a matrix turns into one block per row below 480 px, so no figure scrolls sideways at 1440 or 390 px.
 
-Brief v28 issues schema v20. REQ-034 gains seven scenarios.
+Brief v28 issues schema v20. REQ-034 gains eight scenarios.
 
 | File | What it holds |
 |---|---|

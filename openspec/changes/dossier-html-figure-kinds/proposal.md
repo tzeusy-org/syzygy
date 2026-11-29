@@ -1,4 +1,4 @@
-# Dossier HTML figure kinds — version 2.62
+# Dossier HTML figure kinds — version 2.64
 
 [Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over hero Poles 2.59 (design D1).
 
@@ -17,7 +17,7 @@
 - brief v28 (D7);
 - the earlier schemas (D7).
 
-Seven scenarios are added (D7). REQ-034 goes from 357 to 364 scenarios.
+Eight scenarios are added (D7). REQ-034 goes from 362 to 370 scenarios.
 
 ## Non-goals
 
