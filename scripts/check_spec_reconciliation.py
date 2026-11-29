@@ -3949,7 +3949,7 @@ HFIG_REPLACES = (POLARIS_ID + "034",)
 HFIG_COUNT_SCOPE = "With the HTML figure kinds"
 HFIG_COUNT_PREFIX = "With the HTML figure kinds version effective, Polaris has "
 HFIG_SUBJECTS = {
-    HFIG_SPEC: "d1b0cc69213266fdf6c705a5ed540809b9dbb76343ea9286c4273393ab798381",
+    HFIG_SPEC: "1d0d59b21a8b20772f4ba7d31ff764ca3d7c2967a1a913a81fc8e753ea9b46e8",
 }
 HFIG_BOUND_PARTS = len(HFIG_SUBJECTS)
 

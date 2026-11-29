@@ -8,11 +8,11 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md` (dossier hero Poles version 2.59, row A-353, tag `polaris-dossier-hero-poles-v2.59`; sha256 `a0ca75e07c533dcf7d858772995e0673dec22569ec1f56951fba5e415abb336d`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-html-figure-kinds/proposed/polaris-generation/spec.md`, sha256 `d1b0cc69213266fdf6c705a5ed540809b9dbb76343ea9286c4273393ab798381`) replaces that text, composed after version 2.59. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.59's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md` (dossier hero Poles version 2.59, row A-353, tag `polaris-dossier-hero-poles-v2.59`; sha256 `df7fb68325e3f0dc37af2717e5464cbc1068002697c76d6506fc5f02aedb0d9a`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-html-figure-kinds/proposed/polaris-generation/spec.md`, sha256 `1d0d59b21a8b20772f4ba7d31ff764ca3d7c2967a1a913a81fc8e753ea9b46e8`) replaces that text, composed after version 2.59. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.59's, byte for byte.
 
 ## Carried unchanged
 
-[Observed] Of the predecessor requirement's 2502 lines, 2502 appear byte for byte and in order in the new text; 0 lines are amended in place, 0 removed and 58 inserted. Below, each edit is one item, so a line edited in several places gives several items (0 items over 0 lines). All 362 predecessor scenarios are carried unchanged. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-62/html_figure_kinds_build_spec.py`, which reproduces the spec byte for byte).
+[Observed] Of the predecessor requirement's 2605 lines, 2605 appear byte for byte and in order in the new text; 0 lines are amended in place, 0 removed and 58 inserted. Below, each edit is one item, so a line edited in several places gives several items (0 items over 0 lines). All 378 predecessor scenarios are carried unchanged. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-62/html_figure_kinds_build_spec.py`, which reproduces the spec byte for byte).
 
 ## Amended in place
 

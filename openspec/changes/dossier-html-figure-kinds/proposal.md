@@ -17,7 +17,7 @@
 - brief v28 (D7);
 - the earlier schemas (D7).
 
-Eight scenarios are added (D7). REQ-034 goes from 362 to 370 scenarios.
+Eight scenarios are added (D7). REQ-034 goes from 378 to 386 scenarios.
 
 ## Non-goals
 
