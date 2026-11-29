@@ -39,6 +39,7 @@ import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
 import { heroRegionFindings, withoutHeroRegions } from './hero-regions.js';
 import { htmlFigureFindings } from './html-figures.js';
+import { analogyFindings, exampleFindings } from './running-example.js';
 import { walkFindings, withoutWalks } from './walk.js';
 import { walkAdvice as computeWalkAdvice, type WalkAdvice } from './walk-advice.js';
 import { walkCoverage as computeWalkCoverage, type WalkCoverage } from './walk-coverage.js';
@@ -402,6 +403,12 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // Version 2.64: after every finding version 2.59 reports but 2.57's identity screening, which stays last, a v20 draft's figure-matrix
   // findings, where its lists are schema-clean.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
+  // Version 2.66: after every finding version 2.80 reports but 2.57's identity screening, a v22 draft's analogy findings and then its running
+  // example's, each skipping a part a schema finding stands at or below.
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) {
+    const schemaPaths = new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at));
+    findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));
+  }
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.

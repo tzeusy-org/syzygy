@@ -1,0 +1,1575 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.54",
+  "date": "2026-11-29",
+  "ranAt": "93be3e199087b8fcaa1a8a50543ffad550895ab9",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/dossier-example.test.ts": "4908d3785ca7223a2a2e97d426f2fb35429e9c701ae3e970fe4b824b2ac6564d",
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts": "931c636f6c5afadb5504a8241e1244a4b1d8d9825c9533406c58607751efad10",
+    "apps/three-surface-poc/src/polaris-generation/example.browser.test.ts": "df5c4266e5620e727345ca516a7d20209144109517b5761a092c88d487b29a59",
+    "packages/polaris-dossier/src/brief.test.ts": "fb806df228932fc4ce3ec10c2a9dcc961a1afb04244bc21d7d5ce838d0c2a011",
+    "packages/polaris-dossier/src/brief.ts": "4c993dc75cca7114f789d0600b73d6780893263fbc86ff3536dc0593ee0f703f",
+    "packages/polaris-dossier/src/check-derive.ts": "e84f01666ad2a8e46117ca6d3212ebb848edac13def133aad0341a5dc1694ae1",
+    "packages/polaris-dossier/src/check.ts": "e1df42e55de86586e59f7a22dacaeea7a7d28411c981d80026d47ad7ad90b158",
+    "packages/polaris-dossier/src/draft-schema.test.ts": "cfea2164b6ffe6dfbb3607aecd8de84eea4598ad25d2deeb89983b805710cc9b",
+    "packages/polaris-dossier/src/draft-schema.ts": "75f7a7c9122d4a495e7c98fa94d5ea9429731e2a42a8574a80e672b02187b369",
+    "packages/polaris-dossier/src/identity-screen.ts": "ae54013b337f7f2762802a2cba1959ba965f55736ad3ef9aea52de14baeff641",
+    "packages/polaris-dossier/src/render.ts": "8c8d46d442d215c28dad1a9ef77d01728c6bbbb924a728df4b7f84edf6c3d844",
+    "packages/polaris-dossier/src/review-packet.ts": "1501ebfd31e764b140e27c10f843cd374b15719824823ebd6afb8a2e29791b47",
+    "packages/polaris-dossier/src/review.test.ts": "31a10cfeaf0f6fc5655d66b75e93e417ce872e7740c70c364f952cb497122ce0",
+    "packages/polaris-dossier/src/running-example.test.ts": "04c478f20e67cb11cdef25cdca142eebe13591ad9b250c1ffd1dffc4ee5347f6",
+    "packages/polaris-dossier/src/running-example.ts": "180ab689b9b0ff3df99c579079885995805a75590d44b69f017bd2ff4493848f"
+  },
+  "command": "SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run packages/polaris-dossier/src/running-example.test.ts apps/three-surface-poc/src/polaris-generation/dossier-example.test.ts apps/three-surface-poc/src/polaris-generation/example.browser.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/draft-schema.test.ts packages/polaris-dossier/src/review.test.ts --reporter=json",
+  "round": 2,
+  "method": "Each mutant replaces old with new once in the named file at ranAt, runs the six test files (the browser test with the Chromium named in command), and restores the file",
+  "mutants": [
+    {
+      "id": "ds-example-in-v21",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const hasExampleForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V22;",
+      "new": "export const hasExampleForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V22 || version === LOCAL_DRAFT_SCHEMA_VERSION_V21;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads a malformed example as schema findings alone, and an example in schema v21 as a schema finding",
+          "message": "AssertionError: expected [] to deeply equal [ '$.example' ]"
+        },
+        {
+          "test": "passes a framed analogy with a cited limit in a section, a subsection and a collapsible section, and refuses one in schema v21",
+          "message": "AssertionError: expected [ 'analogy' ] to deeply equal [ 'schema' ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-v22-no-depth",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "version === LOCAL_DRAFT_SCHEMA_VERSION_V21 || hasExampleForm(version);",
+      "new": "version === LOCAL_DRAFT_SCHEMA_VERSION_V21;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "Error: draft revision 0, the latest checked, has open findings; only a passed revision is reviewed"
+        },
+        {
+          "test": "passes the first scenario's draft, and it and the same draft without `example` report the same findings",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { …(3) }, …(4) ]"
+        },
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "reads the title as a short label: markup in it is refused at its path",
+          "message": "AssertionError: expected [ 'field-version $.hero', …(8) ] to deeply equal [ 'label-markup $.example.title' ]"
+        },
+        {
+          "test": "withholds a step a secret detector matches, at its own path, and no finding or record carries it (version 2.57)",
+          "message": "AssertionError: expected [ 'schema' ] to deeply equal [ 'unresolved-reference', 'schema' ]"
+        },
+        {
+          "test": "reads a malformed example as schema findings alone, and an example in schema v21 as a schema finding",
+          "message": "AssertionError: expected [ …(7) ] to deeply equal []"
+        },
+        {
+          "test": "refuses a likeness that is not framing and a limit that does not cite, after every other finding, and skips the malformed one",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "passes a framed analogy with a cited limit in a section, a subsection and a collapsible section, and refuses one in schema v21",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [ { kind: 'analogy', …(2) }, …(1) ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        },
+        {
+          "test": "checks an analogy's limit as a claim block: a path absent at the pinned revision is refused there",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]"
+        },
+        {
+          "test": "refuses an analogy inside a callout as a schema finding",
+          "message": "AssertionError: expected [ 'field-version', 'schema', …(6) ] to deeply equal [ 'schema' ]"
+        },
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.example\",\"detail\":\"is not a field of this form\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.example\",\"detail\":\"is not a field of this form\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris"
+        },
+        {
+          "test": "renders an analogy's likeness and limit, each its own block",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.sections[1].paragraphs[1]\",\"detail\":\"matches none of the permitted forms (unnamed; kind table; kind callout; kind steps; kind definitions; kind "
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.example\",\"detail\":\"is not a field of this form\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.example\",\"detail\":\"is not a field of this form\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris"
+        },
+        {
+          "test": "renders a v21 draft without `example` as the v22 one, apart from the bytes naming the schema or the digest, with no ribbon or analogy",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        }
+      ]
+    },
+    {
+      "id": "ds-v22-unlisted",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22] as const);",
+      "new": "LOCAL_DRAFT_SCHEMA_VERSION_V21] as const);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "Error: draft revision 0, the latest checked, has open findings; only a passed revision is reviewed"
+        },
+        {
+          "test": "passes the first scenario's draft, and it and the same draft without `example` report the same findings",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reads the title as a short label: markup in it is refused at its path",
+          "message": "AssertionError: expected [ 'schema $.schemaVersion', …(1) ] to deeply equal [ 'label-markup $.example.title' ]"
+        },
+        {
+          "test": "reads a malformed example as schema findings alone, and an example in schema v21 as a schema finding",
+          "message": "AssertionError: expected [ '$.schemaVersion', …(2) ] to deeply equal [ '$.example.steps', …(1) ]"
+        },
+        {
+          "test": "passes a framed analogy with a cited limit in a section, a subsection and a collapsible section, and refuses one in schema v21",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses an analogy inside a callout as a schema finding",
+          "message": "AssertionError: expected [ 'schema', 'schema' ] to deeply equal [ 'schema' ]"
+        },
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "renders an analogy's likeness and limit, each its own block",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "renders a v21 draft without `example` as the v22 one, apart from the bytes naming the schema or the digest, with no ribbon or analogy",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "refuses a draft where the draft names another schema version",
+          "message": "AssertionError: expected [ { path: '$.schemaVersion', …(1) } ] to deep equally contain { path: '$.schemaVersion', …(1) }"
+        },
+        {
+          "test": "names neither v11 nor v12, which no brief issues, so neither reads as v13; it names v14, v15, v16, v17, v18, v19, v20 and v21, the issued schema (versions 2.33, 2.35, 2.40, 2.50, 2.54, 2.59, 2.64 and 2.65)",
+          "message": "AssertionError: expected 'must be one of polaris-dossier-local-…' to be 'must be one of polaris-dossier-local-…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-issues-v21",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V22;",
+      "new": "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V21;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        },
+        {
+          "test": "is a JSON Schema 2020-12 document carrying the version, the revision and closed objects",
+          "message": "AssertionError: expected 'urn:syzygy:polaris-dossier:polaris-do…' to be 'urn:syzygy:polaris-dossier:polaris-do…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-analogy-not-content",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "content: { oneOf: [...arms('content'), ref(ANALOGY_KIND)] }",
+      "new": "content: { oneOf: [...arms('content')] }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "Error: draft revision 0, the latest checked, has open findings; only a passed revision is reviewed"
+        },
+        {
+          "test": "refuses a likeness that is not framing and a limit that does not cite, after every other finding, and skips the malformed one",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "passes a framed analogy with a cited limit in a section, a subsection and a collapsible section, and refuses one in schema v21",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [ { kind: 'analogy', …(2) } ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        },
+        {
+          "test": "checks an analogy's limit as a claim block: a path absent at the pinned revision is refused there",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]"
+        },
+        {
+          "test": "renders an analogy's likeness and limit, each its own block",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.sections[1].paragraphs[1]\",\"detail\":\"matches none of the permitted forms (unnamed; kind table; kind callout; kind steps; kind definitions; kind cards; kind code; kind details)\"}]"
+        }
+      ]
+    },
+    {
+      "id": "ds-analogy-not-in-details",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "detailContent: { oneOf: [...arms('detailContent'), ref(ANALOGY_KIND)] }",
+      "new": "detailContent: { oneOf: [...arms('detailContent')] }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes a framed analogy with a cited limit in a section, a subsection and a collapsible section, and refuses one in schema v21",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [ { kind: 'analogy', …(2) }, …(1) ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-one-step",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "steps: [2, 12] as const",
+      "new": "steps: [1, 12] as const",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads a malformed example as schema findings alone, and an example in schema v21 as a schema finding",
+          "message": "AssertionError: expected [ '$.example.passesBy[0].reason' ] to deeply equal [ '$.example.steps', …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-passes-by-required",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "passesBy: list(object({ sectionId: handle, reason: baseReason }), ...EXAMPLE_BOUNDS.passesBy),\n}, ['passesBy']);",
+      "new": "passesBy: list(object({ sectionId: handle, reason: baseReason }), ...EXAMPLE_BOUNDS.passesBy),\n}, []);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "Error: draft revision 0, the latest checked, has open findings; only a passed revision is reviewed"
+        },
+        {
+          "test": "passes the first scenario's draft, and it and the same draft without `example` report the same findings",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { …(3) }, …(4) ]"
+        },
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "reads the title as a short label: markup in it is refused at its path",
+          "message": "AssertionError: expected [ 'schema $.example.passesBy', …(1) ] to deeply equal [ 'label-markup $.example.title' ]"
+        },
+        {
+          "test": "withholds a step a secret detector matches, at its own path, and no finding or record carries it (version 2.57)",
+          "message": "AssertionError: expected [ 'schema' ] to deeply equal [ 'unresolved-reference', 'schema' ]"
+        },
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.example.passesBy\",\"detail\":\"is required\"}]"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.example.passesBy\",\"detail\":\"is required\"}]"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.example.passesBy\",\"detail\":\"is required\"}]"
+        }
+      ]
+    },
+    {
+      "id": "ds-reason-any-text",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "passesBy: list(object({ sectionId: handle, reason: baseReason })",
+      "new": "passesBy: list(object({ sectionId: handle, reason: text })",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads a malformed example as schema findings alone, and an example in schema v21 as a schema finding",
+          "message": "AssertionError: expected [ '$.example.steps' ] to deeply equal [ '$.example.steps', …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-document-without-example",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "withExample({ root: withHeroRegions(html), defs: withExcerptMarks(defs) }, true)",
+      "new": "{ root: withHeroRegions(html), defs: withExcerptMarks(defs) }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "resolves every $ref to a definition it carries, and uses them all",
+          "message": "AssertionError: expected [ 'block', 'callout', 'cards', …(17) ] to deeply equal [ Array(21) ]"
+        }
+      ]
+    },
+    {
+      "id": "cd-v22-reads-v21-schema",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "const schema = hasExampleForm(version) ? example : ",
+      "new": "const schema = ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "Error: draft revision 0, the latest checked, has open findings; only a passed revision is reviewed"
+        },
+        {
+          "test": "passes the first scenario's draft, and it and the same draft without `example` report the same findings",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { …(3) }, …(4) ]"
+        },
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "reads the title as a short label: markup in it is refused at its path",
+          "message": "AssertionError: expected [ 'schema $.example', …(1) ] to deeply equal [ 'label-markup $.example.title' ]"
+        },
+        {
+          "test": "withholds a step a secret detector matches, at its own path, and no finding or record carries it (version 2.57)",
+          "message": "AssertionError: expected [ 'schema' ] to deeply equal [ 'unresolved-reference', 'schema' ]"
+        },
+        {
+          "test": "reads a malformed example as schema findings alone, and an example in schema v21 as a schema finding",
+          "message": "AssertionError: expected [ '$.example' ] to deeply equal [ '$.example.steps', …(1) ]"
+        },
+        {
+          "test": "refuses a likeness that is not framing and a limit that does not cite, after every other finding, and skips the malformed one",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "passes a framed analogy with a cited limit in a section, a subsection and a collapsible section, and refuses one in schema v21",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        },
+        {
+          "test": "checks an analogy's limit as a claim block: a path absent at the pinned revision is refused there",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ Array(1) ]"
+        },
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.example\",\"detail\":\"is not a field of this form\"}]"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.example\",\"detail\":\"is not a field of this form\"}]"
+        },
+        {
+          "test": "renders an analogy's likeness and limit, each its own block",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.sections[1].paragraphs[1]\",\"detail\":\"matches none of the permitted forms (unnamed; kind table; kind callout; kind steps; kind definitions; kind cards; kind code; kind details)\"}]"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.example\",\"detail\":\"is not a field of this form\"}]"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.example\",\"detail\":\"is not a field of this form\"}]"
+        }
+      ]
+    },
+    {
+      "id": "cd-analogy-no-claims",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "    case 'analogy': for (const key of ['likeness', 'limit'] as const) if (isRecord(entry[key])) visit(`${at}.${key}`, entry[key]); return;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders an analogy's likeness and limit, each its own block",
+          "message": "Error: render refused at render: the renderer refused the run: Dossier render refused: unknown-block"
+        }
+      ]
+    },
+    {
+      "id": "cd-title-unlabelled",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "out.push({ at: `$.${EXAMPLE_FIELD}.title`, value: example['title'] });",
+      "new": "void 0;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads the title as a short label: markup in it is refused at its path",
+          "message": "AssertionError: expected [] to deeply equal [ 'label-markup $.example.title' ]"
+        }
+      ]
+    },
+    {
+      "id": "is-steps-unscreened",
+      "file": "packages/polaris-dossier/src/identity-screen.ts",
+      "old": "'sessionId', 'steps', 'target'",
+      "new": "'sessionId', 'target'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a step a secret detector matches, at its own path, and no finding or record carries it (version 2.57)",
+          "message": "AssertionError: expected [ 'unresolved-reference' ] to deeply equal [ 'unresolved-reference', 'schema' ]"
+        }
+      ]
+    },
+    {
+      "id": "re-analogy-any-version",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "  if (!hasExampleForm(doc['schemaVersion'])) return [];\n  const out: CheckFinding[] = [];\n  for (const { at, analogy }",
+      "new": "  const out: CheckFinding[] = [];\n  for (const { at, analogy }",
+      "killed": false,
+      "failedTests": [],
+      "equivalent": "an analogy in a v21 or earlier draft is a schema finding at its own path (no earlier schema names the kind), and the next line skips every analogy with a schema finding at or below its path, so the version guard removes nothing a draft can reach"
+    },
+    {
+      "id": "re-analogy-schema-not-skipped",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (schemaAtOrBelow(schemaPaths, at)) continue;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a likeness that is not framing and a limit that does not cite, after every other finding, and skips the malformed one",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "re-likeness-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (!isRecord(analogy['likeness']) || analogy['likeness']['label'] !== 'non-normative') out.push(",
+      "new": "    if (false) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a likeness that is not framing and a limit that does not cite, after every other finding, and skips the malformed one",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(2) ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        },
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [ { kind: 'analogy', …(2) }, …(1) ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-limit-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (!citedInferred(analogy['limit'])) out.push(",
+      "new": "    if (false) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a likeness that is not framing and a limit that does not cite, after every other finding, and skips the malformed one",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        },
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [ { kind: 'analogy', …(2) } ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-cited-no-citation-needed",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "block['basis'] === 'source' && list(block['citations']).length > 0;",
+      "new": "block['basis'] === 'source';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [ { …(3) }, …(3) ] to deeply equal [ { …(3) }, …(4) ]"
+        },
+        {
+          "test": "refuses a likeness that is not framing and a limit that does not cite, after every other finding, and skips the malformed one",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(2) ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-cited-any-basis",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "block['label'] === 'inferred' && block['basis'] === 'source' && list",
+      "new": "block['label'] === 'inferred' && list",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [ { …(3) } ] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "re-details-analogies-missed",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    else if (entry['kind'] === 'details') list(entry['elements'])",
+      "new": "    else if (entry['kind'] === 'none') list(entry['elements'])",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [ { kind: 'analogy', …(2) }, …(1) ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-subsection-analogies-missed",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "list(section['subsections']).forEach((subsection, s) => { if (isRecord(subsection)) place(",
+      "new": "list(section['subsections']).forEach((subsection, s) => { if (isRecord(subsection) && s < 0) place(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [ { kind: 'analogy', …(2) } ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-limit-before-likeness",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (!isRecord(analogy['likeness']) || analogy['likeness']['label'] !== 'non-normative') out.push({ kind: 'analogy', at: `${at}.likeness`, detail: ANALOGY_DETAIL.likeness(id) });\n    if (!citedInferred(analogy['limit'])) out.push({ kind: 'analogy', at: `${at}.limit`, detail: ANALOGY_DETAIL.limit(id) });",
+      "new": "    if (!citedInferred(analogy['limit'])) out.push({ kind: 'analogy', at: `${at}.limit`, detail: ANALOGY_DETAIL.limit(id) });\n    if (!isRecord(analogy['likeness']) || analogy['likeness']['label'] !== 'non-normative') out.push({ kind: 'analogy', at: `${at}.likeness`, detail: ANALOGY_DETAIL.likeness(id) });",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [ { kind: 'analogy', …(2) }, …(2) ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-element-is-step",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "      if (!isRecord(entry) || entry['kind'] !== undefined) continue;",
+      "new": "      if (!isRecord(entry)) continue;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) }, …(1) ] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "re-subsection-not-steppable",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    for (const subsection of list(section['subsections'])) if (isRecord(subsection)) take(subsection['paragraphs'], i);\n  });\n  return out;",
+      "new": "  });\n  return out;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes the first scenario's draft, and it and the same draft without `example` report the same findings",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reads the title as a short label: markup in it is refused at its path",
+          "message": "AssertionError: expected [ Array(2) ] to deeply equal [ 'label-markup $.example.title' ]"
+        },
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "Error: fixture draft: [{\"kind\":\"unresolved-reference\",\"at\":\"$.example.steps[2]\",\"detail\":\"`example.steps[2]` names no paragraph of a section\"}]"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "Error: fixture draft: [{\"kind\":\"unresolved-reference\",\"at\":\"$.example.steps[2]\",\"detail\":\"`example.steps[2]` names no paragraph of a section\"}]"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "Error: fixture draft: [{\"kind\":\"unresolved-reference\",\"at\":\"$.example.steps[2]\",\"detail\":\"`example.steps[2]` names no paragraph of a section\"}]"
+        }
+      ]
+    },
+    {
+      "id": "re-repeat-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (steps.slice(0, k).includes(step)) out.push(",
+      "new": "    if (false) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [ { …(3) }, …(3) ] to deeply equal [ { …(3) }, …(4) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-uncited-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (!citedInferred(found.block)) out.push(",
+      "new": "    if (false) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [ { …(3) }, …(3) ] to deeply equal [ { …(3) }, …(4) ]"
+        },
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [ { …(3) } ] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "re-undrawn-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (page === null) out.push({ kind: 'example', at, detail: EXAMPLE_DETAIL.undrawn(block) });",
+      "new": "    if (false) out.push({ kind: 'example', at, detail: EXAMPLE_DETAIL.undrawn(block) });",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [ { …(3) }, …(3) ] to deeply equal [ { …(3) }, …(4) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-order-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (pageRank(clean[n]!.page) < pageRank(clean[n - 1]!.page)) out.push(",
+      "new": "    if (false) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) } ] to deeply equal [ { kind: 'example', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "re-order-reversed",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (pageRank(clean[n]!.page) < pageRank(clean[n - 1]!.page)) out.push(",
+      "new": "    if (pageRank(clean[n]!.page) > pageRank(clean[n - 1]!.page)) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes the first scenario's draft, and it and the same draft without `example` report the same findings",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) } ] to deeply equal [ { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reads the title as a short label: markup in it is refused at its path",
+          "message": "AssertionError: expected [ Array(2) ] to deeply equal [ 'label-markup $.example.title' ]"
+        },
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "Error: fixture draft: [{\"kind\":\"example\",\"at\":\"$.example.steps[1]\",\"detail\":\"`example.steps[1]`: the steps follow the pages' reading order\"}]"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "Error: fixture draft: [{\"kind\":\"example\",\"at\":\"$.example.steps[1]\",\"detail\":\"`example.steps[1]`: the steps follow the pages' reading order\"}]"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "Error: fixture draft: [{\"kind\":\"example\",\"at\":\"$.example.steps[1]\",\"detail\":\"`example.steps[1]`: the steps follow the pages' reading order\"}]"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "Error: fixture draft: [{\"kind\":\"example\",\"at\":\"$.example.steps[1]\",\"detail\":\"`example.steps[1]`: the steps follow the pages' reading order\"}]"
+        }
+      ]
+    },
+    {
+      "id": "re-unresolved-step-is-example",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "{ out.push({ kind: 'unresolved-reference', at, detail: EXAMPLE_DETAIL.unresolvedStep(k) }); return; }",
+      "new": "{ out.push({ kind: 'example', at, detail: EXAMPLE_DETAIL.unresolvedStep(k) }); return; }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) }, …(4) ] to deeply equal [ { …(3) }, …(4) ]"
+        },
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) }, …(1) ] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "withholds a step a secret detector matches, at its own path, and no finding or record carries it (version 2.57)",
+          "message": "AssertionError: expected [ 'example', 'schema' ] to deeply equal [ 'unresolved-reference', 'schema' ]"
+        }
+      ]
+    },
+    {
+      "id": "re-passed-unresolved-dropped",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "    if (i < 0) { out.push({ kind: 'unresolved-reference', at, detail: EXAMPLE_DETAIL.unresolvedSection(p) }); return; }",
+      "new": "    if (i < 0) return;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) }, …(1) ] to deeply equal [ { kind: 'example', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-passed-stepped-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "      if (steppedPages.has(page)) out.push(",
+      "new": "      if (false) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) }, { …(3) } ] to deeply equal [ { kind: 'example', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-passed-twice-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "      if (passedPages.has(page)) out.push(",
+      "new": "      if (false) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) }, { …(3) } ] to deeply equal [ { kind: 'example', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "re-coverage-beside-findings",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "  if (out.length > 0) return out;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected [ { kind: 'example', …(2) }, …(1) ] to deeply equal [ { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [ { …(3) }, …(2) ] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "re-coverage-unchecked",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "  for (const page of holding) if (!steppedPages.has(page) && !passedPages.has(page)) out.push(",
+      "new": "  for (const page of holding) if (false) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected 'passed' to be 'findings' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "re-coverage-ignores-passed",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": "if (!steppedPages.has(page) && !passedPages.has(page)) out.push(",
+      "new": "if (!steppedPages.has(page)) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "Error: fixture draft: [{\"kind\":\"example\",\"at\":\"$.example.steps\",\"detail\":\"poles/3.html: every page that holds a section carries a step of the running example or is declared passed by\"}]"
+        }
+      ]
+    },
+    {
+      "id": "re-schema-not-skipped",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "old": " || schemaAtOrBelow(schemaPaths, `$.${EXAMPLE_FIELD}`)) return [];",
+      "new": ") return [];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads a malformed example as schema findings alone, and an example in schema v21 as a schema finding",
+          "message": "AssertionError: expected [ { …(3) } ] to deeply equal []"
+        }
+      ]
+    },
+    {
+      "id": "ck-example-unwired",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));",
+      "new": "findings.push(...analogyFindings(walked, schemaPaths));",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a step that is not a cited paragraph of a drawn section, each at its own step and in step order",
+          "message": "AssertionError: expected [] to deeply equal [ { …(3) }, …(4) ]"
+        },
+        {
+          "test": "refuses steps out of the pages' order, and a page that holds a section with no step",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "passes a page declared passed by, and refuses an entry on a stepped page, a second for one page and one naming no section",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'example', …(2) }, …(2) ]"
+        },
+        {
+          "test": "names no element as a step, and refuses a step resting on executions rather than sources",
+          "message": "AssertionError: expected [] to deeply equal [ { …(3) }, { kind: 'example', …(2) } ]"
+        },
+        {
+          "test": "withholds a step a secret detector matches, at its own path, and no finding or record carries it (version 2.57)",
+          "message": "AssertionError: expected [ 'schema' ] to deeply equal [ 'unresolved-reference', 'schema' ]"
+        }
+      ]
+    },
+    {
+      "id": "ck-analogy-unwired",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));",
+      "new": "findings.push(...exampleFindings(walked, schemaPaths));",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a likeness that is not framing and a limit that does not cite, after every other finding, and skips the malformed one",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        },
+        {
+          "test": "reports a subsection's and a collapsible section's analogies in draft order, the likeness before the limit",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'analogy', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "br-paragraph-dropped",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "    EXAMPLE_PARAGRAPH,\n    '',\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-version-v29",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const BRIEF_VERSION = 'polaris-dossier-brief-v30';",
+      "new": "export const BRIEF_VERSION = 'polaris-dossier-brief-v29';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rp-analogy-sentence-dropped",
+      "file": "packages/polaris-dossier/src/review-packet.ts",
+      "old": "const exampleSentences = example === null ? '' : ` ${ANALOGY_SUPPORT_SENTENCE}${",
+      "new": "const exampleSentences = example === null ? '' : `${",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to contain 'is not supported. Judge an analogy\\'s…'"
+        },
+        {
+          "test": "carries the analogy sentence immediately after the table cells for a v22 draft, then the passed-by sentence where it names one",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to contain 'Judge a table cell as it reads with i…'"
+        }
+      ]
+    },
+    {
+      "id": "rp-passes-by-always",
+      "file": "packages/polaris-dossier/src/review-packet.ts",
+      "old": "${example.passesBy ? ` ${PASSES_BY_SENTENCE}` : ''}",
+      "new": " ${PASSES_BY_SENTENCE}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' not to contain 'example.passesBy'"
+        },
+        {
+          "test": "carries the analogy sentence immediately after the table cells for a v22 draft, then the passed-by sentence where it names one",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to contain 'Judge a table cell as it reads with i…'"
+        }
+      ]
+    },
+    {
+      "id": "rp-claim-list-unchanged",
+      "file": "packages/polaris-dossier/src/review-packet.ts",
+      "old": "const elementClaims = example === null ? 'a step, a definition or a card\\'s body' :",
+      "new": "const elementClaims = true ? 'a step, a definition or a card\\'s body' :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to contain 'a card\\'s body, or an analogy\\'s like…'"
+        },
+        {
+          "test": "carries the analogy sentence immediately after the table cells for a v22 draft, then the passed-by sentence where it names one",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to contain 'a block in a callout or a collapsible…'"
+        }
+      ]
+    },
+    {
+      "id": "rp-wiring-dropped",
+      "file": "packages/polaris-dossier/src/review-packet.ts",
+      "old": "    criteria: fidelityCriteria(run, hasHeroForm(draftView['schemaVersion']), hasExampleForm(draftView['schemaVersion'])",
+      "new": "    criteria: fidelityCriteria(run, hasHeroForm(draftView['schemaVersion']), false",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a v22 draft's analogy after its table cells, and a v14 draft's criteria carry no such sentence (version 2.66)",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to contain 'is not supported. Judge an analogy\\'s…'"
+        }
+      ]
+    },
+    {
+      "id": "rd-no-running-example",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "      ...runningExampleOf(doc, screen),\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "AssertionError: expected '<section id=\"pole\" data-reading-level…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rd-title-unscreened",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "const title = screen.screenBody(example['title']) === 'secret-detector-match' ? WITHHELD_LABEL : example['title'];",
+      "new": "const title = example['title'];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rd-analogy-limit-as-likeness",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "likeness: paragraph(record['likeness']), limit: paragraph(record['limit'])",
+      "new": "likeness: paragraph(record['likeness']), limit: paragraph(record['likeness'])",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders an analogy's likeness and limit, each its own block",
+          "message": "AssertionError: expected '<aside class=\"analogy\" id=\"element-a1…' to match /…/p><p [^>]*data-claim-id=\"m1\"[^>]* id=\"block-m1\">[^]*?The server keeps keys \\(m1\\)\\."
+        }
+      ]
+    },
+    {
+      "id": "site-ribbon-with-withheld-layer",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    if (!ribbonsReady || example === undefined || withheld) return '';",
+      "new": "    if (!ribbonsReady || example === undefined) return '';",
+      "killed": false,
+      "failedTests": [],
+      "equivalent": "the ribbon is reached only through legended for a narrative page, and narrative(path) is false whenever the draft layer is withheld, so the guard repeats a condition already holding"
+    },
+    {
+      "id": "site-ribbon-unvalidated",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    if (!example.steps.every(step => { const at = drawnAt.get(step.block) ?? []; return at.length > 0 && at.every(page => page === step.page); })) return '';\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders nowhere, moving no byte, where a step's paragraph is drawn on a page other than its own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-ribbon-any-drawn-page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "return at.length > 0 && at.every(page => page === step.page); })) return '';",
+      "new": "return at.length > 0; })) return '';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders nowhere, moving no byte, where a step's paragraph is drawn on a page other than its own",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-ribbon-every-narrative-page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    if (!passed && !example.steps.some(step => step.page === path)) return '';\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: sources/5fca1f3b8db960c97170434f.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'example-ribbon'"
+        },
+        {
+          "test": "draws no ribbon and carries no ribbon rule on any other page, and the two pages carry the rules",
+          "message": "AssertionError: sources/6e042a3d943e7663eb4d591e.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'example-ribbon'"
+        }
+      ]
+    },
+    {
+      "id": "site-ribbon-passed-page-skipped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    if (!passed && !example.steps.some(step => step.page === path)) return '';",
+      "new": "    if (!example.steps.some(step => step.page === path)) return '';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "AssertionError: expected '<section id=\"pole\" data-reading-level…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "Error: page script failed: TypeError: Cannot read properties of null (reading 'scrollWidth')"
+        },
+        {
+          "test": "writes the passed-by sentence on a page passed by, with no item of its own, and links relative to that page",
+          "message": "AssertionError: expected '<section id=\"pole\" data-reading-level…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-here-unclassed",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "? `<li class=\"example-here\"><a href=\"#block-${escape(step.block)}\">",
+      "new": "? `<li><a href=\"#block-${escape(step.block)}\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "AssertionError: 1440: expected { sideways: false, …(5) } to match object { sideways: false, …(3) }"
+        },
+        {
+          "test": "links the steps across the two pages, immediately after each page's reading legend",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item, its link landing on the withheld block",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-here-unannounced",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "Step ${k + 1}<span class=\"visually-hidden\"> (on this page)</span></a></li>`",
+      "new": "Step ${k + 1}</a></li>`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "links the steps across the two pages, immediately after each page's reading legend",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item, its link landing on the withheld block",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-other-absolute",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ": `<li><a href=\"${escape(relativePath(path, step.page))}#block-",
+      "new": ": `<li><a href=\"${escape(step.page)}#block-",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "links the steps across the two pages, immediately after each page's reading legend",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item, its link landing on the withheld block",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "writes the passed-by sentence on a page passed by, with no item of its own, and links relative to that page",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-relative-no-shared-dir",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  while (shared < dir.length && shared < parts.length - 1 && dir[shared] === parts[shared]) shared += 1;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "writes the passed-by sentence on a page passed by, with no item of its own, and links relative to that page",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-passes-by-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "      + `${passed ? '<p class=\"example-passes-by\">The running example does not pass through this page, by the authoring session\\'s report.</p>' : ''}</nav>`;",
+      "new": "      + '</nav>';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "AssertionError: 1440: expected { sideways: false, …(5) } to match object { sideways: false, …(3) }"
+        },
+        {
+          "test": "writes the passed-by sentence on a page passed by, with no item of its own, and links relative to that page",
+          "message": "AssertionError: expected '<nav class=\"example-ribbon\" aria-labe…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-title-unescaped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<span class=\"example-ribbon-label\">Running example:</span> ${escape(example.title)}</p>",
+      "new": "<span class=\"example-ribbon-label\">Running example:</span> ${example.title}</p>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "escapes the title as HTML text",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span class=\"example-ribbon-label\">Ru…'"
+        }
+      ]
+    },
+    {
+      "id": "site-ribbon-before-legend",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "`${depthLegend(depthPages.get(path))}${ribbon(path)}${main}`",
+      "new": "`${ribbon(path)}${depthLegend(depthPages.get(path))}${main}`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "AssertionError: expected '<section id=\"pole\" data-reading-level…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "links the steps across the two pages, immediately after each page's reading legend",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item, its link landing on the withheld block",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "writes the passed-by sentence on a page passed by, with no item of its own, and links relative to that page",
+          "message": "AssertionError: expected '<section id=\"pole\" data-reading-level…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-ribbon-drawn-early",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }\n    else if",
+      "new": "    if",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "draws the passed-by sentence on the page passed by, and no page or machine view carries the reason",
+          "message": "AssertionError: expected '<section id=\"pole\" data-reading-level…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "keeps a withheld step's item and its target",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "shows `Withheld item` for a title a secret detector matches, as a short label is withheld, and no page carries it",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "Error: page script failed: TypeError: Cannot read properties of null (reading 'scrollWidth')"
+        },
+        {
+          "test": "links the steps across the two pages, immediately after each page's reading legend",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "draws no ribbon and carries no ribbon rule on any other page, and the two pages carry the rules",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        },
+        {
+          "test": "keeps a withheld step's item, its link landing on the withheld block",
+          "message": "AssertionError: expected '<header data-reading-level=\"0\"><span …' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "writes the passed-by sentence on a page passed by, with no item of its own, and links relative to that page",
+          "message": "AssertionError: expected '<section id=\"pole\" data-reading-level…' to be '<nav class=\"example-ribbon\" aria-labe…' // Object.is equality"
+        },
+        {
+          "test": "escapes the title as HTML text",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span class=\"example-ribbon-label\">Ru…'"
+        }
+      ]
+    },
+    {
+      "id": "site-target-in-fold-counted",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    if (fold !== null) return '';\n    drawnAt.set(p.id, [...(drawnAt.get(p.id) ?? []), from]);",
+      "new": "    drawnAt.set(p.id, [...(drawnAt.get(p.id) ?? []), from]);\n    if (fold !== null) return '';",
+      "killed": false,
+      "failedTests": [],
+      "equivalent": "a step names a paragraph directly in a section or subsection, which renders outside every fold (a block in a collapsible section or a repeated list is an element's content, never a step), so recording folded blocks adds no page to any step's list"
+    },
+    {
+      "id": "site-ribbon-css-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${ribbon(path) === '' ? '' : RIBBON_CSS}",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        },
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "AssertionError: 1440: expected { sideways: false, …(5) } to match object { sideways: false, …(3) }"
+        },
+        {
+          "test": "draws no ribbon and carries no ribbon rule on any other page, and the two pages carry the rules",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        }
+      ]
+    },
+    {
+      "id": "site-ribbon-css-everywhere",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${ribbon(path) === '' ? '' : RIBBON_CSS}",
+      "new": "${RIBBON_CSS}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: appendix.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'example-ribbon'"
+        },
+        {
+          "test": "renders a v21 draft without `example` as the v22 one, apart from the bytes naming the schema or the digest, with no ribbon or analogy",
+          "message": "AssertionError: appendix.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'example-ribbon'"
+        },
+        {
+          "test": "draws no ribbon and carries no ribbon rule on any other page, and the two pages carry the rules",
+          "message": "AssertionError: find-by-task.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'example-ribbon'"
+        },
+        {
+          "test": "moves no other byte of any page: each step renders as it does without the example",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to be '<!doctype html><html lang=\"en\"><head>…' // Object.is equality"
+        },
+        {
+          "test": "renders nowhere where the draft layer is Unknown",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'example-ribbon'"
+        }
+      ]
+    },
+    {
+      "id": "css-links-underlined",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ".example-ribbon a{text-decoration:none}",
+      "new": ".example-ribbon a{text-decoration:underline}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        },
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "AssertionError: 1440: expected { sideways: false, …(5) } to match object { sideways: false, …(3) }"
+        },
+        {
+          "test": "draws no ribbon and carries no ribbon rule on any other page, and the two pages carry the rules",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        }
+      ]
+    },
+    {
+      "id": "css-here-not-underlined",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ".example-ribbon .example-here a{font-weight:${tokens.type.strongWeight};text-decoration:underline}",
+      "new": ".example-ribbon .example-here a{font-weight:${tokens.type.strongWeight}}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        },
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "AssertionError: 1440: expected { sideways: false, …(5) } to match object { sideways: false, …(3) }"
+        },
+        {
+          "test": "draws no ribbon and carries no ribbon rule on any other page, and the two pages carry the rules",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        }
+      ]
+    },
+    {
+      "id": "css-here-not-weighted",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ".example-ribbon .example-here a{font-weight:${tokens.type.strongWeight};text-decoration:underline}",
+      "new": ".example-ribbon .example-here a{text-decoration:underline}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws the ribbon on the two pages that hold steps, after the reading legend, and nowhere else",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        },
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "AssertionError: 1440: expected { sideways: false, …(5) } to match object { sideways: false, …(3) }"
+        },
+        {
+          "test": "draws no ribbon and carries no ribbon rule on any other page, and the two pages carry the rules",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.example-ribbon a{text-decoration:non…'"
+        }
+      ]
+    },
+    {
+      "id": "css-ribbon-no-wrap",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "`.example-ribbon ol{display:flex;flex-wrap:wrap;",
+      "new": "`.example-ribbon ol{display:flex;flex-wrap:nowrap;white-space:nowrap;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reflows the ribbon at both widths and lands its links with no script, through reading depth",
+          "message": "AssertionError: 390: expected { sideways: true, …(5) } to match object { sideways: false, …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "site-analogy-frame-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<p class=\"analogy-frame\">Analogy: a comparison to help explain, not a description of this project.</p>`",
+      "new": "`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "is framed in Syzygy's words, its likeness a framing block and its limit an Inferred claim with its source",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-analogy-head-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<p class=\"analogy-limit-head\">Where the comparison stops holding</p>",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders an analogy's likeness and limit, each its own block",
+          "message": "AssertionError: expected '<aside class=\"analogy\" id=\"element-a1…' to match /…/p><p [^>]*data-claim-id=\"m1\"[^>]* id=\"block-m1\">[^]*?The server keeps keys \\(m1\\)\\."
+        },
+        {
+          "test": "is framed in Syzygy's words, its likeness a framing block and its limit an Inferred claim with its source",
+          "message": "AssertionError: expected '<aside class=\"analogy\" id=\"element-a1…' to match /^[^]*<span class=\"framing-…/span>[^]*<\\"
+        }
+      ]
+    },
+    {
+      "id": "site-analogy-unlabelled",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<aside class=\"analogy\"${attrs} aria-label=\"Analogy\">",
+      "new": "<aside class=\"analogy\"${attrs}>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "is framed in Syzygy's words, its likeness a framing block and its limit an Inferred claim with its source",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-analogy-css-everywhere",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${analogyPages.has(path) ? ANALOGY_CSS : ''}",
+      "new": "${ANALOGY_CSS}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries its rules on its page alone, and counts the limit among the page's claims and the likeness not",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain '.analogy{border:1px solid var(--line);'"
+        }
+      ]
+    },
+    {
+      "id": "site-analogy-css-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${analogyPages.has(path) ? ANALOGY_CSS : ''}",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries its rules on its page alone, and counts the limit among the page's claims and the likeness not",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.analogy{border:1px solid var(--line);'"
+        }
+      ]
+    }
+  ],
+  "killed": 71,
+  "killedByAssertion": 70,
+  "total": 74,
+  "equivalent": 3,
+  "survivedNotEquivalent": []
+}
