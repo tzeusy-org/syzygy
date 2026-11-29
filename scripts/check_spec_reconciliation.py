@@ -3902,20 +3902,20 @@ HPOLE_SUBJECTS = {
 }
 HPOLE_BOUND_PARTS = len(HPOLE_SUBJECTS)
 
-# The v2.64 HTML figure kinds (syzygy-3efd.62): one MODIFIED REQ-polaris-generation-034 after
+# The v2.62 HTML figure kinds (syzygy-3efd.62): one MODIFIED REQ-polaris-generation-034 after
 # the v2.59 hero Poles, adopted by an agent row and its version tag.
 HFIG_CHANGE = "dossier-html-figure-kinds"
 HFIG_HOME = f"{CHANGES}/{HFIG_CHANGE}"
 HFIG_SPEC = f"{HFIG_HOME}/proposed/polaris-generation/spec.md"
 HFIG_UNION = f"{HFIG_HOME}/GOVERNING-DEPENDENCIES.json"
-HFIG_TAG = "polaris-dossier-html-figure-kinds-v2.64"
-HFIG_STATUS_PREFIX = f"[HTML figure kinds amendment 2.64]({HFIG_HOME})"
+HFIG_TAG = "polaris-dossier-html-figure-kinds-v2.62"
+HFIG_STATUS_PREFIX = f"[HTML figure kinds amendment 2.62]({HFIG_HOME})"
 HFIG_INDEX_PREFIX = f"| [`{HFIG_CHANGE}`]("
 HFIG_REPLACES = (POLARIS_ID + "034",)
 HFIG_COUNT_SCOPE = "With the HTML figure kinds"
 HFIG_COUNT_PREFIX = "With the HTML figure kinds version effective, Polaris has "
 HFIG_SUBJECTS = {
-    HFIG_SPEC: "d1b0cc69213266fdf6c705a5ed540809b9dbb76343ea9286c4273393ab798381",
+    HFIG_SPEC: "15b15b6b5614246ddf978949f0ac59178222be3d6d4332e36d38ed8a08e85999",
 }
 HFIG_BOUND_PARTS = len(HFIG_SUBJECTS)
 
@@ -4984,7 +4984,7 @@ def hfig_binding(root):
     return _reviewed_version_binding(
         root, hfig_rows(root), hfig_disposition,
         version_tag=HFIG_TAG, subjects_map=HFIG_SUBJECTS, spec=HFIG_SPEC,
-        predecessor=hpole_binding, predecessor_label="v2.59 hero Poles", version="v2.64",
+        predecessor=hpole_binding, predecessor_label="v2.59 hero Poles", version="v2.62",
         label="HTML figure kinds",
     )
 
@@ -6178,7 +6178,7 @@ def check_outcomes(root, report):
     if hpole_retired_by:
         retirement += f"; v2.59 inactive by {hpole_retired_by}"
     if hfig_retired_by:
-        retirement += f"; v2.64 inactive by {hfig_retired_by}"
+        retirement += f"; v2.62 inactive by {hfig_retired_by}"
     if leanrun_retired_by:
         retirement += f"; v2.46 inactive by {leanrun_retired_by}"
     if vbase_retired_by:
@@ -9745,17 +9745,17 @@ def check_routes(root, pop, report):
         examined += 2
         if not any(Path(AGENT_ADOPTIONS).name in line and HFIG_TAG in line
                    for line in rows.get(HFIG_CHANGE, [])):
-            findings.append(f"`{OPENSPEC_README}` does not route HTML figure kinds v2.64 "
+            findings.append(f"`{OPENSPEC_README}` does not route HTML figure kinds v2.62 "
                             f"to `{AGENT_ADOPTIONS}` and its version tag")
         identity = hfig_rows(root)[0][0]
         if AGENT_ADOPTIONS not in status or hfig_fields != [f"{HFIG_STATUS_PREFIX} is agent-adopted in {identity}."]:
-            findings.append(f"`{STATUS}` does not route HTML figure kinds v2.64 and its adoption {identity}")
+            findings.append(f"`{STATUS}` does not route HTML figure kinds v2.62 and its adoption {identity}")
     elif HFIG_CHANGE in changes:
         examined += 2
         if any("is agent-adopted" in field for field in hfig_fields):
-            findings.append(f"`{STATUS}` calls HTML figure kinds v2.64 adopted while it is not in force")
+            findings.append(f"`{STATUS}` calls HTML figure kinds v2.62 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(HFIG_CHANGE, [])):
-            findings.append(f"`{OPENSPEC_README}` calls HTML figure kinds v2.64 adopted while it is not in force")
+            findings.append(f"`{OPENSPEC_README}` calls HTML figure kinds v2.62 adopted while it is not in force")
     leanrun_amendment, _records, _subjects = leanrun_binding(root)
     leanrun_fields = [line.strip() for line in visible_route_lines(status)
                       if line.strip().startswith(LEANRUN_STATUS_PREFIX)]

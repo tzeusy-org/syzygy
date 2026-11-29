@@ -1,6 +1,6 @@
-# Design — HTML figure kinds (version 2.64)
+# Design — HTML figure kinds (version 2.62)
 
-[Inferred] This is version 2.64 of REQ-polaris-generation-034, for syzygy-3efd.62. It was drafted as 2.62 and moved to 2.64 at its review repair (D1).
+[Inferred] This is version 2.62 of REQ-polaris-generation-034, for syzygy-3efd.62.
 
 - It is drafted on `agent/syzygy-3efd.62-spec` over hero Poles 2.59 (`dossier-hero-poles`, row A-353, tag `polaris-dossier-hero-poles-v2.59`), which is unlanded on `agent/syzygy-3efd.61-spec`. This branch started there at `5d8770921` and merged its rebound head `664fc0c8e` at the review repair.
 - Its code goes on `agent/syzygy-3efd.62`, based on `agent/syzygy-3efd.61` (the 2.59 code), and lands after it.
@@ -9,10 +9,10 @@
 
 - [Observed] On 2026-11-29 a sweep of every origin ref for a spec preamble "Candidate version 2.59" or later found 2.59 on `agent/syzygy-3efd.61-spec`, 2.60 on `agent/syzygy-5dhm.116` and 2.61 on `agent/syzygy-5dhm.47`, and none for 2.62. The highest adoption row on any ref was A-353, and the highest draft schema defined was v19 (on `agent/syzygy-3efd.61`).
   - So this change took 2.62, row A-354, draft schema v20 and brief v28.
-- [Observed] On 2026-11-29, at the review repair, 2.62 was assigned to a REQ-035 side version for syzygy-3efd.96, and a sweep of the 473 origin refs for "Candidate version 2.62" to "2.65" found 2.63 on `agent/syzygy-3efd.96-spec` (row A-355), 2.62 only on this branch, and nothing for 2.64 or 2.65. The highest row on any ref was A-356 (the 2.59 code's graph-kind correction); A-354 appeared on this branch alone.
-  - So this change now takes 2.64 and tag `polaris-dossier-html-figure-kinds-v2.64`, and keeps row A-354, draft schema v20 and brief v28.
+- [Observed] On 2026-11-29, at the review repair, a sweep of the 473 origin refs for "Candidate version 2.62" to "2.65" found 2.62 only on this branch and 2.63 on `agent/syzygy-3efd.96-spec` (row A-355, a REQ-035 side version, which took 2.63 because this change holds 2.62). The highest row on any ref was A-356 (the 2.59 code's graph-kind correction); A-354 appeared on this branch alone.
+  - So this change keeps 2.62, row A-354 and tag `polaris-dossier-html-figure-kinds-v2.62`. For a few commits during the repair it was relabelled 2.64, under a version note since superseded; it is 2.62 again, and no other ref used 2.64.
 - [Observed] `agent/syzygy-3efd.61` uses `polaris-dossier-local-draft-v20` as its unsupported-schema value in five tests (`check.test.ts`, twice; `code-marks.test.ts`; `system-model.test.ts`; `view-level.test.ts`; `walk.test.ts`). Once v20 is defined those tests no longer test an unknown schema, so the code branch moves each to v21 (review note 10).
-- [Observed] 2.61 (`dossier-changelog-timeline`, on `agent/syzygy-5dhm.47`) also uses the word "timeline": a `changelogTimeline` member and a `reference/timeline.html` page, with `release-timeline` classes. The `timeline` figure kind is unrelated to it, and no class, member or page name collides (`figure-timeline` and `timeline-when` against `release-timeline*`). Whichever of the two lands second is rebuilt over the other (review note 13).
+- [Observed] 2.61 (`dossier-changelog-timeline`, row A-341) landed on main by #1065, over 2.58. It also uses the word "timeline": a derived `changelogTimeline` member of `machine.json`, a `reference/timeline.html` page titled `Release timeline`, and the class `release-timeline`. The `timeline` figure kind is unrelated to it: 2.61's added text names no draft member, kind or class of this change (none of `record`, `stack`, `timeline` as a kind, `matrix`, `events`, `when`, `figure-html`, `figure-timeline`, `timeline-when` or `data-figure-kind`), and this change names none of 2.61's (`changelogTimeline`, `reference/timeline.html`, `release-timeline`). This version is rebuilt over 2.59 once 2.59 is rebuilt over 2.61, and so carries 2.61's text unchanged (review note 13).
 - [Observed] The predecessor, as rebound at `84363d04f`, hashes to `a0ca75e07c533dcf7d858772995e0673dec22569ec1f56951fba5e415abb336d` (it was `2b94624f82b6f7b188110d38c55499f98434bc405c93d52288103a808409d0a5` when this version was drafted). If 2.59 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's `HFIG_SUBJECTS` digest, `hfig_binding` and `hfig_delta`, and the counter's chain.
 - [Observed] REQ-034 goes from 362 scenarios to 370, and Polaris from 686 to 694.
 - [Inferred] Placement: the five paragraphs follow the last paragraph of 2.59's hero Poles (since its rebinding, the hero graph-kind paragraph), the paragraphs of the latest draft schema, so each schema's paragraphs stay in schema order.
@@ -64,7 +64,7 @@
 
 ## Review
 
-[Observed] One fresh-context review, `R-FIGKINDS-SPEC-1` (raw byte-identical at `docs/reviews/syzygy-3efd-62/R-FIGKINDS-SPEC-1-RAW.md`), read the package at `4661def65` (spec sha256 `9cb4acd816d9f350b08d826b6091e55c00697be85a6677e87eeb132a5c012908`) and recorded `REVISE` (raw line 2): 4 blocking findings and 9 notes. All thirteen are repaired below in one round, in the build script (`docs/evidence/syzygy-3efd-62/html_figure_kinds_build_spec.py`), from which the spec is rebuilt, and in this package; no confirmation round follows (D10). The version moved from 2.62 to 2.64 in the same repair (D1), which no finding concerned.
+[Observed] One fresh-context review, `R-FIGKINDS-SPEC-1` (raw byte-identical at `docs/reviews/syzygy-3efd-62/R-FIGKINDS-SPEC-1-RAW.md`), read the package at `4661def65` (spec sha256 `9cb4acd816d9f350b08d826b6091e55c00697be85a6677e87eeb132a5c012908`) and recorded `REVISE` (raw line 2): 4 blocking findings and 9 notes. All thirteen are repaired below in one round, in the build script (`docs/evidence/syzygy-3efd-62/html_figure_kinds_build_spec.py`), from which the spec is rebuilt, and in this package; no confirmation round follows (D10).
 
 | # | Kind | Finding | Disposition |
 |---|---|---|---|

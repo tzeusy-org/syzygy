@@ -6,7 +6,7 @@ import pathlib
 import sys
 
 W = pathlib.Path(sys.argv[1])
-V = '2.64'
+V = '2.62'
 PRED = 'openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-html-figure-kinds/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()

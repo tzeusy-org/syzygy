@@ -1,4 +1,4 @@
-# HTML figure kinds 2.64, specification
+# HTML figure kinds 2.62, specification
 
 ## Patterns
 
@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] REQ-polaris-generation-034, HTML figure kinds (`openspec/changes/dossier-html-figure-kinds/`, its package, row A-354 and its wiring; syzygy-3efd.62), drafted as version 2.62 and moved to 2.64 at its repair, on branch `agent/syzygy-3efd.62-spec` at `4661def65`, the spec hashing to `9cb4acd816d9f350b08d826b6091e55c00697be85a6677e87eeb132a5c012908`. The review establishes no adoption.
+[Observed] REQ-polaris-generation-034, HTML figure kinds (`openspec/changes/dossier-html-figure-kinds/`, its package, row A-354 and its wiring; syzygy-3efd.62), version 2.62, on branch `agent/syzygy-3efd.62-spec` at `4661def65`, the spec hashing to `9cb4acd816d9f350b08d826b6091e55c00697be85a6677e87eeb132a5c012908`. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 
