@@ -1,12 +1,12 @@
 # Design — CLI and library packs (version 2.69)
 
-[Inferred] This is version 2.69 of REQ-polaris-generation-034, for syzygy-3efd.44 (pursuit 2026-11-21, Q9 slice 2). It is drafted on `agent/syzygy-3efd.44-spec` over main's newest REQ-034, claim-ledger equality 2.83; its code follows on `agent/syzygy-3efd.44`.
+[Inferred] This is version 2.69 of REQ-polaris-generation-034, for syzygy-3efd.44 (pursuit 2026-11-21, Q9 slice 2). It is drafted on `agent/syzygy-3efd.44-spec` over main's newest REQ-034, top-unit coverage 2.84 (first over claim-ledger equality 2.83, rebuilt when 2.84 landed first); its code follows on `agent/syzygy-3efd.44`.
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] On 2026-11-29 a sweep of every origin ref found these REQ-034 versions in use: 2.66, 2.67, 2.80 and 2.83 tagged on main; 2.68 (state figure errata) on `agent/syzygy-3efd.63-errata-spec`; and 2.84 on `agent/syzygy-5dhm.78`. No ref uses 2.69, so this change takes 2.69 and the tag `polaris-dossier-cli-library-packs-v2.69`.
-- [Observed] Main's newest REQ-034 is claim-ledger equality 2.83 (row A-361, `dossier-claim-ledger-equality`). This version is built over it. If 2.68 or 2.84 lands first, it is rebuilt over that version by the same anchored script.
-- [Observed] REQ-034 goes from 425 to 429 scenarios, and Polaris from 755 to 759, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
+- [Observed] It was first built over claim-ledger equality 2.83 (row A-361). Top-unit coverage 2.84 (row A-363, `dossier-top-unit-coverage`, #1085) then landed first, also over 2.83, so this version is rebuilt over 2.84 by the same anchored script and wired after it. If the errata 2.68 lands first, it is rebuilt over that version the same way.
+- [Observed] REQ-034 goes from 432 to 436 scenarios, and Polaris from 762 to 766, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
 
 ## D2. A second format, not an optional member
 
@@ -42,7 +42,7 @@
 
 ## D7. Composition and bytes
 
-- [Observed] `docs/evidence/syzygy-3efd-44/cli_library_packs_build_spec.py` builds the spec from 2.83's bytes by anchored insertion. `cli_library_packs_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte.
+- [Observed] `docs/evidence/syzygy-3efd-44/cli_library_packs_build_spec.py` builds the spec from 2.84's bytes by anchored insertion. `cli_library_packs_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte.
 - [Inferred] The code, to follow:
   - the two packs in `shape-packs.ts`, with their JSON files;
   - format 2 in `shapePackRefusal`;

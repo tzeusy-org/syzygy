@@ -1,6 +1,6 @@
 # Dossier CLI and library packs — version 2.69
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over claim-ledger equality 2.83 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over top-unit coverage 2.84 (design D1).
 
 ## Why
 
@@ -16,7 +16,7 @@
 - the trait rules `cli-entry` and `library-entry`, version 1 (D4);
 - the page plan's composition, where it goes in the composed standards text, and the members the brief record and check's structure record gain (D5).
 
-Four scenarios are added, after "Pack selection recorded and deterministic" (D6). REQ-034 goes from 425 to 429 scenarios, and Polaris from 755 to 759.
+Four scenarios are added, after "Pack selection recorded and deterministic" (D6). REQ-034 goes from 432 to 436 scenarios, and Polaris from 762 to 766.
 
 ## Non-goals
 
