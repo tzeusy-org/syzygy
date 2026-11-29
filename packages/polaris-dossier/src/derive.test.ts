@@ -200,7 +200,7 @@ describe('deriveStructure: the cli-entry and library-entry traits', () => {
     return { cli: record.traits.cliEntry, library: record.traits.libraryEntry };
   };
   const CANDIDATES = [
-    'src/main.rs', 'crates/seek/src/main.rs', 'src/bin/seek.rs', 'tools/src/bin/other.rs', 'src/bin/seek/main.rs', 'seek/__main__.py', '__main__.py',
+    'src/main.rs', 'crates/seek/src/main.rs', 'src/bin/seek.rs', 'tools/src/bin/other.rs', 'src/bin/seek/main.rs', 'src/bin/main.rs', 'seek/__main__.py', '__main__.py',
     'main.go', 'cmd/seek/main.go', 'tools/cmd/x/main.go', 'src/lib.rs', 'crates/core/src/lib.rs', 'src/routekit/__init__.py',
     'packages/foo/src/foo/__init__.py',
     // Not entries: a main or lib outside a src directory, a binary outside src/bin or two below it, a package outside a src directory,
@@ -212,7 +212,7 @@ describe('deriveStructure: the cli-entry and library-entry traits', () => {
 
   it('matches exactly the stated forms, every name compared exactly, and lists them in code-unit order', () => {
     expect(traits(CANDIDATES)).toEqual({
-      cli: { rule: 'cli-entry@1', holds: true, listed: ['"__main__.py"', '"cmd/seek/main.go"', '"crates/seek/src/main.rs"', '"main.go"', '"seek/__main__.py"', '"src/bin/seek.rs"', '"src/bin/seek/main.rs"', '"src/main.rs"', '"tools/cmd/x/main.go"', '"tools/src/bin/other.rs"'], notListed: 0 },
+      cli: { rule: 'cli-entry@1', holds: true, listed: ['"__main__.py"', '"cmd/seek/main.go"', '"crates/seek/src/main.rs"', '"main.go"', '"seek/__main__.py"', '"src/bin/main.rs"', '"src/bin/seek.rs"', '"src/bin/seek/main.rs"', '"src/main.rs"', '"tools/cmd/x/main.go"', '"tools/src/bin/other.rs"'], notListed: 0 },
       library: { rule: 'library-entry@1', holds: true, listed: ['"crates/core/src/lib.rs"', '"packages/foo/src/foo/__init__.py"', '"src/lib.rs"', '"src/routekit/__init__.py"'], notListed: 0 },
     });
   });

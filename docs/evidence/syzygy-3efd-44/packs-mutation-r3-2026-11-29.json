@@ -1,0 +1,480 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.44",
+  "date": "2026-11-29",
+  "ranAt": "1d1d1d736fde771666c9e745ff0df47fb78aac87",
+  "subject": {
+    "packages/polaris-dossier/src/brief.test.ts": "980d466131fd0d8fef751fc76812a375a3a5a8cbdcce551e91308a8043e5f851",
+    "packages/polaris-dossier/src/derive.test.ts": "a8542dfaf3b1e6f8e3233b4903fdeb34be3b1f058cf3106ca248c73e870b36a7",
+    "packages/polaris-dossier/src/derive.ts": "5110edd32a196a3670b7fdd81947f36ca973c444f6882c5bd3f02fc7d4649735",
+    "packages/polaris-dossier/src/reader-standards.test.ts": "5e5fdc8ec7f418f24b9c609e7ef9d858559045e2236d5f335977fd140e6917f1",
+    "packages/polaris-dossier/src/shape-packs.test.ts": "933316b35212cc84951f128eb5895be4a5d34e7e6f981db5dc55edf69706b15f",
+    "packages/polaris-dossier/src/shape-packs.ts": "d36267f9012641a937155cb6d4a8678d40c8fd7f761583abd9113206a0bdb5f3",
+    "packages/polaris-dossier/src/synthetic-shapes.test.ts": "abbf5b686a04c1e96a5dbf002f108d018e6e209fa254b4cf60e177937faa8cb7"
+  },
+  "command": "npx vitest run packages/polaris-dossier/src/shape-packs.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/derive.test.ts packages/polaris-dossier/src/synthetic-shapes.test.ts packages/polaris-dossier/src/reader-standards.test.ts --reporter=json",
+  "round": 3,
+  "method": "Round 3: each mutant replaces old with new once in the named file at ranAt, runs the five test files, and restores the file",
+  "mutants": [
+    {
+      "id": "sp-cli-replaces-interfaces",
+      "file": "packages/polaris-dossier/src/shape-packs.ts",
+      "old": "    { id: 'command-line', order: 61, lines: ['  - The command line:",
+      "new": "    { id: 'interfaces', order: 61, lines: ['  - The command line:",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a Rust command-line tool selects default@1 then cli@1, and the brief carries its dimensions and its page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a crate with a binary and a library composes both packs into one brief with no repeated topic",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Polaris dossier reader standards (…'"
+        },
+        {
+          "test": "a service with a program entry selects default@1, cli@1 and server@1, and keeps every server dimension and the default interfaces",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Polaris dossier reader standards (…'"
+        },
+        {
+          "test": "ships each as its file byte for byte, of format 2, with the dimensions and page plan the requirement names",
+          "message": "AssertionError: expected '{\\n  \"format\": \"polaris-dossier-shape…' to be '{\\n  \"format\": \"polaris-dossier-shape…' // Object.is equality"
+        },
+        {
+          "test": "composes the command-line pack: the default's interfaces kept, the command line and configuration after it, and its page plan",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]"
+        },
+        {
+          "test": "composes two packs into one plan with no repeated topic: a first run and a first use, each once, in its own pack's words",
+          "message": "AssertionError: expected [ 'language-and-runtime', …(6) ] to deeply equal [ 'language-and-runtime', …(7) ]"
+        },
+        {
+          "test": "keeps every server dimension and the default interfaces when the command-line pack is selected beside the server pack",
+          "message": "AssertionError: expected [ 'language-and-runtime', …(7) ] to deeply equal [ 'language-and-runtime', …(8) ]"
+        },
+        {
+          "test": "recomposes a two-pack text, page plan included, and confirms its digest (version 2.69)",
+          "message": "Error: the reader standards the brief carried cannot be recomposed (the recomposed digest differs from the brief record's)"
+        }
+      ]
+    },
+    {
+      "id": "sp-cli-command-line-order",
+      "file": "packages/polaris-dossier/src/shape-packs.ts",
+      "old": "{ id: 'command-line', order: 61,",
+      "new": "{ id: 'command-line', order: 66,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a Rust command-line tool selects default@1 then cli@1, and the brief carries its dimensions and its page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a crate with a binary and a library composes both packs into one brief with no repeated topic",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Polaris dossier reader standards (…'"
+        },
+        {
+          "test": "a service with a program entry selects default@1, cli@1 and server@1, and keeps every server dimension and the default interfaces",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Polaris dossier reader standards (…'"
+        },
+        {
+          "test": "ships each as its file byte for byte, of format 2, with the dimensions and page plan the requirement names",
+          "message": "AssertionError: expected '{\\n  \"format\": \"polaris-dossier-shape…' to be '{\\n  \"format\": \"polaris-dossier-shape…' // Object.is equality"
+        },
+        {
+          "test": "composes the command-line pack: the default's interfaces kept, the command line and configuration after it, and its page plan",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]"
+        },
+        {
+          "test": "composes two packs into one plan with no repeated topic: a first run and a first use, each once, in its own pack's words",
+          "message": "AssertionError: expected [ 'language-and-runtime', …(7) ] to deeply equal [ 'language-and-runtime', …(7) ]"
+        },
+        {
+          "test": "keeps every server dimension and the default interfaces when the command-line pack is selected beside the server pack",
+          "message": "AssertionError: expected [ 'language-and-runtime', …(8) ] to deeply equal [ 'language-and-runtime', …(8) ]"
+        },
+        {
+          "test": "recomposes a two-pack text, page plan included, and confirms its digest (version 2.69)",
+          "message": "Error: the reader standards the brief carried cannot be recomposed (the recomposed digest differs from the brief record's)"
+        }
+      ]
+    },
+    {
+      "id": "sp-cli-first-run-shared",
+      "file": "packages/polaris-dossier/src/shape-packs.ts",
+      "old": "    { id: 'first-run', order: 10,",
+      "new": "    { id: 'first-use', order: 10,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a Rust command-line tool selects default@1 then cli@1, and the brief carries its dimensions and its page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a crate with a binary and a library composes both packs into one brief with no repeated topic",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Polaris dossier reader standards (…'"
+        },
+        {
+          "test": "ships each as its file byte for byte, of format 2, with the dimensions and page plan the requirement names",
+          "message": "AssertionError: expected '{\\n  \"format\": \"polaris-dossier-shape…' to be '{\\n  \"format\": \"polaris-dossier-shape…' // Object.is equality"
+        },
+        {
+          "test": "composes two packs into one plan with no repeated topic: a first run and a first use, each once, in its own pack's words",
+          "message": "AssertionError: expected [ 'first-use', 'commands', …(3) ] to deeply equal [ 'first-run', 'first-use', …(4) ]"
+        },
+        {
+          "test": "recomposes a two-pack text, page plan included, and confirms its digest (version 2.69)",
+          "message": "Error: the reader standards the brief carried cannot be recomposed (the recomposed digest differs from the brief record's)"
+        }
+      ]
+    },
+    {
+      "id": "sp-library-first-use-order",
+      "file": "packages/polaris-dossier/src/shape-packs.ts",
+      "old": "    { id: 'first-use', order: 15,",
+      "new": "    { id: 'first-use', order: 5,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a Python library selects default@1 then library@1, and the brief carries its dimensions and its page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a crate with a binary and a library composes both packs into one brief with no repeated topic",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Polaris dossier reader standards (…'"
+        },
+        {
+          "test": "ships each as its file byte for byte, of format 2, with the dimensions and page plan the requirement names",
+          "message": "AssertionError: expected '{\\n  \"format\": \"polaris-dossier-shape…' to be '{\\n  \"format\": \"polaris-dossier-shape…' // Object.is equality"
+        },
+        {
+          "test": "composes two packs into one plan with no repeated topic: a first run and a first use, each once, in its own pack's words",
+          "message": "AssertionError: expected [ 'first-use', 'first-run', …(4) ] to deeply equal [ 'first-run', 'first-use', …(4) ]"
+        },
+        {
+          "test": "recomposes a two-pack text, page plan included, and confirms its digest (version 2.69)",
+          "message": "Error: the reader standards the brief carried cannot be recomposed (the recomposed digest differs from the brief record's)"
+        }
+      ]
+    },
+    {
+      "id": "sp-library-concepts-order",
+      "file": "packages/polaris-dossier/src/shape-packs.ts",
+      "old": "    { id: 'concepts', order: 25,",
+      "new": "    { id: 'concepts', order: 31,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a Python library selects default@1 then library@1, and the brief carries its dimensions and its page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a crate with a binary and a library composes both packs into one brief with no repeated topic",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Polaris dossier reader standards (…'"
+        },
+        {
+          "test": "ships each as its file byte for byte, of format 2, with the dimensions and page plan the requirement names",
+          "message": "AssertionError: expected '{\\n  \"format\": \"polaris-dossier-shape…' to be '{\\n  \"format\": \"polaris-dossier-shape…' // Object.is equality"
+        },
+        {
+          "test": "composes two packs into one plan with no repeated topic: a first run and a first use, each once, in its own pack's words",
+          "message": "AssertionError: expected [ 'first-run', 'first-use', …(4) ] to deeply equal [ 'first-run', 'first-use', …(4) ]"
+        },
+        {
+          "test": "recomposes a two-pack text, page plan included, and confirms its digest (version 2.69)",
+          "message": "Error: the reader standards the brief carried cannot be recomposed (the recomposed digest differs from the brief record's)"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-main-anywhere",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "if (basename === 'main.rs') return parent === 'src' || ",
+      "new": "if (basename === 'main.rs') return true || ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "excluded paths and near misses hold no trait, and the default pack alone carries no page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-no-bin-main",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": " || (grandparent === 'bin' && third === 'src');",
+      "new": ";",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-bin-main-any-depth",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "(grandparent === 'bin' && third === 'src')",
+      "new": "(grandparent === 'bin')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-bin-direct-main",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "(parent === 'bin' && grandparent === 'src') || (grandparent",
+      "new": "(grandparent",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "dr-cli-bin-anywhere",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "if (basename.endsWith('.rs')) return parent === 'bin' && grandparent === 'src';",
+      "new": "if (basename.endsWith('.rs')) return parent === 'bin';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-no-go",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "if (basename === 'main.go') return segments.length === 1 || grandparent === 'cmd';",
+      "new": "if (basename === 'main.go') return false;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a Go service with no README: one package, its go.sum set apart as generated, a test beside its code",
+          "message": "AssertionError: expected { state: 'derived', …(11) } to deeply equal { state: 'derived', …(11) }"
+        },
+        {
+          "test": "every other shape selects as its paths say: the Go service cli@1 for its program entry, the rest the default alone, with no plan",
+          "message": "AssertionError: expected { 'rust-cli': 'default@1 cli@1', …(8) } to deeply equal { 'rust-cli': 'default@1 cli@1', …(8) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-go-anywhere",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "if (basename === 'main.go') return segments.length === 1 || grandparent === 'cmd';",
+      "new": "if (basename === 'main.go') return true;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-go-no-top",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "return segments.length === 1 || grandparent === 'cmd';",
+      "new": "return grandparent === 'cmd';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-go-parent-cmd",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "return segments.length === 1 || grandparent === 'cmd';",
+      "new": "return segments.length === 1 || parent === 'cmd';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a Go service with no README: one package, its go.sum set apart as generated, a test beside its code",
+          "message": "AssertionError: expected { state: 'derived', …(11) } to deeply equal { state: 'derived', …(11) }"
+        },
+        {
+          "test": "every other shape selects as its paths say: the Go service cli@1 for its program entry, the rest the default alone, with no plan",
+          "message": "AssertionError: expected { 'rust-cli': 'default@1 cli@1', …(8) } to deeply equal { 'rust-cli': 'default@1 cli@1', …(8) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-no-dunder-main",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "  return basename === '__main__.py';\n};",
+      "new": "  return false;\n};",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-examples-kept",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "const isCliEntry = (segments: readonly string[], basename: string): boolean => {\n  if (underExample(segments)) return false;",
+      "new": "const isCliEntry = (segments: readonly string[], basename: string): boolean => {",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "excluded paths and near misses hold no trait, and the default pack alone carries no page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a server tree whose CLI and library paths are all set apart keeps version 1 and names both traits unheld",
+          "message": "AssertionError: expected { …(3) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "leaves out vendored, generated, test and example paths, and a secret-matching one, so neither holds",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-lib-anywhere",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "  if (basename === 'lib.rs') return segments[segments.length - 2] === 'src';",
+      "new": "  if (basename === 'lib.rs') return true;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-init-any-depth",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "basename === '__init__.py' && segments.length >= 3 && segments[segments.length - 3] === 'src'",
+      "new": "basename === '__init__.py'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "excluded paths and near misses hold no trait, and the default pack alone carries no page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a server tree whose CLI and library paths are all set apart keeps version 1 and names both traits unheld",
+          "message": "AssertionError: expected { …(3) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a notebook pipeline: notebooks are their own language, no package manifest",
+          "message": "AssertionError: expected { state: 'derived', …(11) } to deeply equal { state: 'derived', …(11) }"
+        },
+        {
+          "test": "every other shape selects as its paths say: the Go service cli@1 for its program entry, the rest the default alone, with no plan",
+          "message": "AssertionError: expected { 'rust-cli': 'default@1 cli@1', …(8) } to deeply equal { 'rust-cli': 'default@1 cli@1', …(8) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-init-parent-src",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "segments[segments.length - 3] === 'src'",
+      "new": "segments[segments.length - 2] === 'src'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a Python library selects default@1 then library@1, and the brief carries its dimensions and its page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a Python library with a documentation site: a docs tree, two test files, one package",
+          "message": "AssertionError: expected { state: 'derived', …(11) } to deeply equal { state: 'derived', …(11) }"
+        },
+        {
+          "test": "the Python library selects library@1 and gets its page plan",
+          "message": "AssertionError: expected { packs: [ 'default@1' ], plan: [] } to deeply equal { packs: [ 'default@1', …(1) ], …(1) }"
+        },
+        {
+          "test": "every other shape selects as its paths say: the Go service cli@1 for its program entry, the rest the default alone, with no plan",
+          "message": "AssertionError: expected { 'rust-cli': 'default@1 cli@1', …(8) } to deeply equal { 'rust-cli': 'default@1 cli@1', …(8) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-init-top-level-src",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "segments.length >= 3 && segments[segments.length - 3] === 'src'",
+      "new": "segments.length === 3 && segments[0] === 'src'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-lib-examples-kept",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "const isLibraryEntry = (segments: readonly string[], basename: string): boolean => {\n  if (underExample(segments)) return false;",
+      "new": "const isLibraryEntry = (segments: readonly string[], basename: string): boolean => {",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "leaves out vendored, generated, test and example paths, and a secret-matching one, so neither holds",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dr-cli-tests-kept",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "    if (!test && isCliEntry(segments, basename)) cliEntries.push(entry.path);",
+      "new": "    if (isCliEntry(segments, basename)) cliEntries.push(entry.path);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "excluded paths and near misses hold no trait, and the default pack alone carries no page plan",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "a server tree whose CLI and library paths are all set apart keeps version 1 and names both traits unheld",
+          "message": "AssertionError: expected { …(3) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "leaves out vendored, generated, test and example paths, and a secret-matching one, so neither holds",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    }
+  ],
+  "killed": 21,
+  "killedByAssertion": 21,
+  "total": 22,
+  "equivalent": 0,
+  "survivedNotEquivalent": [
+    "dr-cli-bin-direct-main"
+  ]
+}
