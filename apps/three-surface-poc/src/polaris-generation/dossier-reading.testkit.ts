@@ -121,6 +121,21 @@ export function figureKindsInput(): { readonly local: LocalRenderInput; readonly
   }] } as unknown as LocalRenderInput['draft'] } };
 }
 
+/** The state figure of REQ-polaris-generation-034 version 2.67's first state-figure scenario (syzygy-3efd.63) on the reading dossier's first
+ * section: the states `idle`, `running` and `done`, a step, a self-loop, a back edge and a second step, every element Inferred. */
+export function stateFigureInput(): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
+  const { local, sources } = readingInput();
+  const sourceIds = [READING_SOURCE.sourceId];
+  const el = (id: string, label: string) => ({ id, label, sourceIds, epistemic: 'inferred' });
+  const move = (id: string, from: string, to: string, label: string) => ({ ...el(id, label), from, to });
+  const draft = local.draft as unknown as Record<string, unknown>;
+  return { sources, local: { ...local, draft: { ...draft, diagrams: [{
+    id: 'run', sectionId: 'one', kind: 'state', title: 'Figure run', relationship: 'How a job moves between its states.', disposition: { kind: 'produced', assetIds: [] }, nodes: [], edges: [],
+    figure: { kind: 'state', states: [el('idle', 'Idle'), el('running', 'Running'), el('done', 'Done')],
+      transitions: [move('t1', 'idle', 'running', 'Start pressed'), move('t2', 'running', 'running', 'Tick'), move('t3', 'running', 'idle', 'Reset'), move('t4', 'running', 'done', 'Finished')] },
+  }] } as unknown as LocalRenderInput['draft'] } };
+}
+
 /** The four HTML figure kinds (REQ-polaris-generation-034 version 2.64, syzygy-3efd.62) on the reading dossier's first section: the fixture
  * of the requirement's reflow scenario. The record `header`, stack `layers`, timeline `history` and matrix `stores` of its first two
  * scenarios, then its hard cases: a record `wide` of 32 fields whose first label is 120 unbroken letters, a timeline `eras` whose first

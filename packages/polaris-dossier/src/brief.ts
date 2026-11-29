@@ -41,7 +41,10 @@ import { issuedBriefStatement } from './launch-statements.js';
  * step guard compares at every later step (R-POLARIS-DOSSIER-S3-GATES-2 finding 6), and the reader standards' version and digest. It lies within the agent sessions' write reach, so read back it is
  * Inferred. */
 
-/** v30 (REQ-polaris-generation-034 version 2.66, syzygy-3efd.54): brief v29 with draft schema v22 and the one running-example paragraph
+/** v31 (REQ-polaris-generation-034 version 2.67, syzygy-3efd.63): brief v30 with draft schema v23, readability guidance v6 (its rule that
+ * diagrams lead names the `state` figure) and the one state-figure paragraph (`STATE_PARAGRAPH`) immediately after the running-example
+ * paragraph, and this line changed.
+ * v30 (REQ-polaris-generation-034 version 2.66, syzygy-3efd.54): brief v29 with draft schema v22 and the one running-example paragraph
  * (`EXAMPLE_PARAGRAPH`) immediately after the reading-depth paragraph, and this line changed.
  * v29 (REQ-polaris-generation-034 version 2.65, syzygy-3efd.51): brief v28 with draft schema v21 and the one reading-depth paragraph
  * (`DEPTH_PARAGRAPH`) immediately after the HTML figure kinds paragraph, and this line changed.
@@ -72,7 +75,7 @@ import { issuedBriefStatement } from './launch-statements.js';
  * (`SUBSECTIONS_PARAGRAPH`) immediately after the figure-kinds paragraph, and this line changed. v13 (the index-and-task-routes change): brief v12 with the task-routes section (`TASK_ROUTES_RULE`) added after the Poles and this line
  * changed, and nothing else. v12 (REQ-polaris-generation-034 version 2.5): brief v11 with draft schema v7 and the one figure-kinds paragraph
  * (`FIGURE_KINDS_PARAGRAPH`) immediately after the thesis-basis paragraph. v11 (version 2.4) added schema v6 and `THESIS_BASIS_PARAGRAPH`. */
-export const BRIEF_VERSION = 'polaris-dossier-brief-v30';
+export const BRIEF_VERSION = 'polaris-dossier-brief-v31';
 const HERO_PARAGRAPH = 'Name the dossier\'s hero in `hero`: `{"figure": "<diagram id>"}` for one diagram whose `home` is `{"kind": "overview"}` and whose `kind` is `flow`, `lifecycle`, `state-machine`, `boundary`, `dependency` or `placement`, showing the project\'s main parts and what surrounds them. Syzygy draws it first on the overview, after the introduction and any open questions. Where no such figure would be true, write `{"omitted": <block>}` instead, one inferred or unknown block saying why; the overview shows that reason where the figure would stand. A draft that does neither is refused.';
 
 /** The containment paragraph brief v17 places immediately after the hero paragraph (REQ-polaris-generation-034 version 2.23). Brief v17
@@ -100,6 +103,8 @@ export const LEVEL_PARAGRAPH = 'A graph or containment `view` may say which leve
 export const DEPTH_PARAGRAPH = 'A reader can read each page for 30 seconds, for 5 minutes or for everything. At 30 seconds they read the introduction, each section\'s heading and first paragraph, and each subsection\'s heading and answer; at 5 minutes, also each section\'s other paragraphs and its figures; and everything adds each subsection\'s paragraphs. A paragraph, table or figure that holds anything Unknown shows at 30 seconds wherever it stands, and so does anything Syzygy withholds or finds unsupported. Only Unknowns move, so state a limit on a section\'s point in its first paragraph or in the answer itself. Make each section\'s first paragraph state its point, and make each answer stand on its own. Following a link shows everything.';
 /** The paragraph brief v30 adds immediately after the reading-depth paragraph, in the requirement's words (version 2.66). */
 export const EXAMPLE_PARAGRAPH = 'Follow one running example through the dossier. In `example` give it a `title`, the case it follows, and 2 to 12 `steps`, each the `id` of one cited Inferred paragraph of a section or a subsection that tells the example at that point. Start from a real test or example of the project, keep the steps in the order of the pages, and give every page that holds a section at least one step, or, where the example does not honestly pass through a page, name one of its sections in `passesBy` with a short reason; never write a paragraph only to give a page a step. Syzygy links the steps in a ribbon at the top of each page that holds one. To explain a part by comparing it with something familiar, use an `analogy` element: `likeness`, the comparison, marked `non-normative`, and `limit`, an Inferred paragraph that cites the code showing where the comparison stops holding. An analogy helps a reader; it never says what the code does.';
+/** The paragraph brief v31 adds immediately after the running-example paragraph, in the requirement's words (version 2.67). */
+export const STATE_PARAGRAPH = 'Draw the states something can be in, and the transitions between them, as a diagram whose `kind` is `state`. List 2 to 12 `states`, top to bottom in the order a reader should meet them, each with `id`, `label`, `epistemic` and `citations` as a node has, and 1 to 30 `transitions`, each with `id`, `label`, `epistemic` and `citations` as an edge has, naming in `from` the state it leaves and in `to` the state it enters, the same state for one that stays where it is. The order is only the drawing\'s: say which state comes first in a label, with its citations. Syzygy draws a transition to the next state as a short arrow and every other one, a loop, one going back or one skipping ahead, on its own lane, numbered beside its label; on a narrow screen it lists the transitions. Every state is left or entered by a transition. A `state` figure cannot be the hero, a walk\'s figure or a view; `lifecycle` and `state-machine` are still accepted and draw as a graph, as before.';
 /** The paragraph brief v28 adds immediately after the regions paragraph, in the requirement's words (version 2.64). */
 export const HTML_FIGURE_KINDS_PARAGRAPH = 'A diagram\'s `kind` may also be `record`, `stack`, `timeline` or `matrix`. Syzygy renders these as page text, not as a drawing, so they reflow on a narrow screen. Each takes its own members in place of `nodes` and `edges`, and each of its elements has `id`, `label`, `epistemic` and `citations` as a node has. Use a `record` for the layout of one record, message, header or row: 1 to 32 `fields`, first to last, with any size or offset in the field\'s label. Use a `stack` for layers that each rest on or serve the one below: 2 to 12 `layers`, top first. Use a `timeline` for events in the order they happen: 2 to 30 `events`, first to last, each also with `when`, such as `2024-03` or `v2.0`, which is part of the event\'s claim, so its citations must support it as they support its label. Use a `matrix` to compare two to five things on one to twenty criteria: the things in `columns`, left to right, and the criteria in `rows`, top to bottom, each row with `cells`, one for each column in column order, each a claim with its own citations. The order of every list is a claim its elements\' citations must support. None of these kinds can be the hero or a walk\'s figure.';
 /** The paragraph brief v27 adds immediately after the excerpt paragraph, in the requirement's words (version 2.59). */
@@ -168,8 +173,8 @@ Dossier draft: open with a two- or three-sentence introduction that says what th
 
 /** Readability rules for an operator-agent dossier (syzygy-mea.10.4, owner feedback on the Redis run-3 dossier), after the profile's
  * guidance: they serve DESIGN-ACCEPTANCE's Concision, Composition and Terminology rows and change no claim, citation or quotation rule. */
-export const READABILITY_GUIDANCE_VERSION = 'polaris-dossier-readability-v5';
-export const READABILITY_GUIDANCE = [
+export const READABILITY_GUIDANCE_VERSION_V5 = 'polaris-dossier-readability-v5';
+export const READABILITY_GUIDANCE_V5 = [
   '1. Reader. Write for a software engineer new to this project and its domain, such as a recent graduate. Before any project term, say in everyday words what the project does and why it exists, as its sources state. Define each term at its first use. Keep one idea to a sentence and prefer short sentences; give a concrete example from the sources before an abstraction. A sentence a newcomer would have to reread is too dense: split it.',
   '2. Diagrams lead, prose follows. Draw before you write: every end-to-end workflow, every mechanism and every set of components that talk to each other gets a diagram whose `home` is its section (`{"kind": "section", "target": …}`), and Syzygy draws it at the top of the section. A figure that orients the whole dossier may have the overview as its home (`{"kind": "overview"}`): Syzygy draws it on the first page, after the introduction, so the reader meets a picture first. A figure of a mechanism a deep dive explains may have that deep dive as its home (`{"kind": "deep-dive", "target": …}`). Use a `flow` for an end-to-end workflow or a user\'s path through the project, a `boundary` or `dependency` diagram for the architecture and how components talk to each other, a `lifecycle` or `state-machine` for states. The section\'s blocks then explain what the diagram cannot show (why a step exists, what it costs), never retell it edge by edge. Prefer several small diagrams to one large one; keep node and edge labels to a few words.',
   '3. Lists. An enumeration of three or more items is never a run-on sentence: write a short lead block and give each item its own child block, which renders as a bulleted list. A block holds at most twelve children, so group a longer enumeration under several lead blocks.',
@@ -178,6 +183,12 @@ export const READABILITY_GUIDANCE = [
   '6. Few words. Keep a section\'s own prose short: about 300 words of blocks at most, outside its diagrams and elements. A paragraph that lists three or more things, compares options or walks through steps becomes a table, cards, steps or a diagram; depth a newcomer may skip goes in `details`; anything else past the budget is cut.',
   '7. Few, broad pages. A deep dive is a page of its own, so write one only for a mechanism a reader of the stated audience needs and the section cannot hold: at most three in a dossier. Title a section entry or a deep dive by what it explains to the reader (How a write reaches the replicas), never by a function, type or file name (Inside handleRequest); the identifiers belong in the text, in backticks. Two deep dives that serve the same reader question are one.',
 ].join('\n');
+/** The words of rule 2 (diagrams lead) that readability guidance v6 changes (version 2.67), and what they read in v6. */
+const LEAD_RULE_V5_WORDS = 'a `lifecycle` or `state-machine` for states';
+const LEAD_RULE_V6_WORDS = 'a `state` figure for states and the transitions between them';
+/** v6 (version 2.67, brief v31): v5 changed only in those words of its rule that diagrams lead. */
+export const READABILITY_GUIDANCE_VERSION = 'polaris-dossier-readability-v6';
+export const READABILITY_GUIDANCE = READABILITY_GUIDANCE_V5.split(LEAD_RULE_V5_WORDS).join(LEAD_RULE_V6_WORDS);
 
 /** What a quotation is and how Syzygy compares it, after the form; the authoring and inventory briefs state it alike. */
 export const QUOTATION_RULE = 'A quotation is one contiguous span of one cited file at the pinned revision, inside the cited line range, beginning and ending on word boundaries, without elision, joining or alteration. Syzygy compares it after this normalisation, applied to the quotation and the file alike: comment leaders at line starts and a closing comment marker at a line end are dropped; markdown links and images keep only their text; character entities are decoded; markdown backslash escapes are removed; backticks are dropped; paired emphasis marks at word edges are dropped; curly quotes are straightened; an ellipsis character becomes three full stops; and each whitespace run becomes one space. Nothing else is forgiven: an ellipsis the file does not carry at that spot is an elision and fails. A quotation from a file that classification or screening excludes is not verified or rendered, and its block renders Unknown (`excluded-content`). Syzygy renders every verified quotation from its own read of the file, never from your copy.';
@@ -272,6 +283,8 @@ export function renderBrief(input: BriefInput): string {
     DEPTH_PARAGRAPH,
     '',
     EXAMPLE_PARAGRAPH,
+    '',
+    STATE_PARAGRAPH,
     '',
     '## Poles',
     '',

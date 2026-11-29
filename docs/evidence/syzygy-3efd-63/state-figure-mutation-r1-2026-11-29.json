@@ -1,0 +1,1307 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.63",
+  "date": "2026-11-29",
+  "ranAt": "39790550baea8cd887cc14e8434e1be197a5e846",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts": "0a6691500adc26e360574b61a021b9e0f2967b991b4560c402fed7c6c090ab21",
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts": "0ad04702b775be998f89382a6ee7382196c85dd8a8559512e17320992b540d17",
+    "apps/three-surface-poc/src/polaris-generation/state-layout.test.ts": "cbdccc5e50eb6253a0ba3b05184fe571083623d84fd75a31d43a1ef84adebd66",
+    "apps/three-surface-poc/src/polaris-generation/state.browser.test.ts": "7ca6fbf4d3c8a9e16dfcbfc1d54fbdddc4567a3b693b19a87cfb96820d9b61ba",
+    "apps/three-surface-poc/src/polaris-generation/svg-inert.test.ts": "cf4419fd2b077bcc525fe700ec4580e50e3f7a376539cf4ae9f041a4c1be0bd5",
+    "apps/three-surface-poc/src/polaris-generation/svg-inert.ts": "f3412755aad7dabd4b25e90595933750b3dd4c178515c4d8eecb0e28f383dcca",
+    "packages/polaris-dossier/src/brief.test.ts": "db59a3cdd0402b9653da3ce0bbe8702fb914544e6e0090cbd366cb3c4cff26f8",
+    "packages/polaris-dossier/src/brief.ts": "76a798b469ceae4823931184526d71c3b3902d5f98632f82cd3ab2141ea0e29b",
+    "packages/polaris-dossier/src/check-derive.ts": "1377284669c714de05ab01b4ed898d46eef1a791c3fea67236af94450df09286",
+    "packages/polaris-dossier/src/draft-schema.test.ts": "61d6cf2a66d82c84e0c13dd82c9f48eb7733b657cf104202c2ac3e44d5666794",
+    "packages/polaris-dossier/src/draft-schema.ts": "7106070c7f79cc8118b57d641ee47f863ee05602270ab272ebd3d05f3db2011b",
+    "packages/polaris-dossier/src/figure-fit.ts": "0e6cec1ce0b9a128361846ad54a6afec4a47c155ca0fc0283d2dff91a45183c4",
+    "packages/polaris-dossier/src/figure-plan.ts": "546b005e4ca43eb8b0b06265e4444d44aed58c6c72b17c2db7ec8fc430319cdb",
+    "packages/polaris-dossier/src/render.ts": "79409e7dd1634d3d49fe9cceec6e8a64672f60359ac62a2b112b996d785122ac",
+    "packages/polaris-dossier/src/review-packet.ts": "0a769c2074770ecd9175db827e7f813e6f04f40153e614b361620e2b726ad95b",
+    "packages/polaris-dossier/src/review-reach.ts": "7e229748a6525691f9adf293613a448bbf2b47871d1f7192769b630dafa61f62",
+    "packages/polaris-dossier/src/state-figures.test.ts": "5829778c619972c9fee4ce8494f346f4947c95c96674d0aadd0a5a662a5d26bd",
+    "packages/polaris-dossier/src/state-figures.ts": "bcaf493d51ae54890e0458fe3d25b2039f1f65086238c651416355f4ecf27089",
+    "packages/polaris-generation-core/src/draft-model.ts": "5df93deb5ed06248204077f02ede861d472ca7d823474a314246b4a141a4425a"
+  },
+  "command": "SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run packages/polaris-dossier/src/state-figures.test.ts apps/three-surface-poc/src/polaris-generation/state-layout.test.ts apps/three-surface-poc/src/polaris-generation/state.browser.test.ts apps/three-surface-poc/src/polaris-generation/svg-inert.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/draft-schema.test.ts --reporter=json",
+  "round": 1,
+  "method": "Each mutant replaces old with new once in the named file at ranAt, runs the six test files (the browser test with the Chromium named in command), and restores the file",
+  "mutants": [
+    {
+      "id": "ds-state-form-v22",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const hasStateForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V23;",
+      "new": "export const hasStateForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V22;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].nodes\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diag"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].nodes\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diag"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].nodes\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diag"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "AssertionError: expected [] to deeply equal [ { …(3) } ]"
+        },
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ …(17) ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        },
+        {
+          "test": "refuses one state with a schema finding at `states`",
+          "message": "AssertionError: expected [ { kind: 'field-version', …(2) } ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "in a v22 draft, reports field-version at its kind and both members, and no schema finding there",
+          "message": "AssertionError: expected 'passed' not to be 'passed' // Object.is equality"
+        },
+        {
+          "test": "refuses a `view` on a state figure",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "gives a state hero and a walk through it the findings a sequence takes",
+          "message": "AssertionError: expected 0 to be greater than 0"
+        },
+        {
+          "test": "gives a walk through a state figure the findings a walk through a sequence takes",
+          "message": "AssertionError: expected 0 to be greater than 0"
+        },
+        {
+          "test": "lets a v23 plan entry name `state`",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reads none of them for figure advice",
+          "message": "AssertionError: expected undefined to be +0 // Object.is equality"
+        },
+        {
+          "test": "is Unknown in fit where its layout cannot be computed",
+          "message": "AssertionError: expected [ { diagram: 'run', …(7) } ] to deeply equal [ { diagram: 'run', …(1) } ]"
+        },
+        {
+          "test": "passes check in v20 and v23 with no finding, and names no state structure",
+          "message": "AssertionError: polaris-dossier-local-draft-v23: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "gives a state-machine carrying `states` the figure-kind finding a graph kind takes",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "renders the v23 old-names draft as the v20 one, apart from the bytes naming its schema or digest",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].nodes\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diag"
+        },
+        {
+          "test": "judges a transition with the states it leaves and enters, only for a draft holding a state figure",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to contain 'Judge a state figure\\'s transition as…'"
+        }
+      ]
+    },
+    {
+      "id": "ds-example-not-v23",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "version === LOCAL_DRAFT_SCHEMA_VERSION_V22 || hasStateForm(version);",
+      "new": "version === LOCAL_DRAFT_SCHEMA_VERSION_V22;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].states\",\"detail\":\"is not a field of this form\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].transitions\",\"detail\":\"is not a field of this f"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].states\",\"detail\":\"is not a field of this form\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].transitions\",\"detail\":\"is not a field of this f"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].states\",\"detail\":\"is not a field of this form\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].transitions\",\"detail\":\"is not a field of this f"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].states\",\"detail\":\"is not a field of this form\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].transitions\",\"detail\":\"is not a field of this f"
+        },
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ …(17) ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        },
+        {
+          "test": "refuses one state with a schema finding at `states`",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "refuses a `view` on a state figure",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "gives a state hero and a walk through it the findings a sequence takes",
+          "message": "AssertionError: expected 0 to be greater than 0"
+        },
+        {
+          "test": "gives a walk through a state figure the findings a walk through a sequence takes",
+          "message": "AssertionError: expected 0 to be greater than 0"
+        },
+        {
+          "test": "lets a v23 plan entry name `state`",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reads none of them for figure advice",
+          "message": "AssertionError: expected undefined to be +0 // Object.is equality"
+        },
+        {
+          "test": "is Unknown in fit where its layout cannot be computed",
+          "message": "AssertionError: expected [ { diagram: 'run', …(7) } ] to deeply equal [ { diagram: 'run', …(1) } ]"
+        },
+        {
+          "test": "passes check in v20 and v23 with no finding, and names no state structure",
+          "message": "AssertionError: polaris-dossier-local-draft-v23: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "gives a state-machine carrying `states` the figure-kind finding a graph kind takes",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "renders the v23 old-names draft as the v20 one, apart from the bytes naming its schema or digest",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].nodes\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diag"
+        },
+        {
+          "test": "judges a transition with the states it leaves and enters, only for a draft holding a state figure",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to be 'Support: for every claim block of the…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-v23-unlisted",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23]",
+      "new": "LOCAL_DRAFT_SCHEMA_VERSION_V22]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(3) ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        },
+        {
+          "test": "lets a v23 plan entry name `state`",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "passes check in v20 and v23 with no finding, and names no state structure",
+          "message": "AssertionError: polaris-dossier-local-draft-v23: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "renders the v23 old-names draft as the v20 one, apart from the bytes naming its schema or digest",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "refuses a draft where the draft names another schema version",
+          "message": "AssertionError: expected [ { path: '$.schemaVersion', …(1) } ] to deep equally contain { path: '$.schemaVersion', …(1) }"
+        },
+        {
+          "test": "names neither v11 nor v12, which no brief issues, so neither reads as v13; it names v14, v15, v16, v17, v18, v19, v20 and v21, the issued schema (versions 2.33, 2.35, 2.40, 2.50, 2.54, 2.59, 2.64 and 2.65)",
+          "message": "AssertionError: expected 'must be one of polaris-dossier-local-…' to be 'must be one of polaris-dossier-local-…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-issues-v22",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V23;",
+      "new": "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V22;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        },
+        {
+          "test": "offers the state kind with its two members",
+          "message": "AssertionError: expected 'urn:syzygy:polaris-dossier:polaris-do…' to be 'urn:syzygy:polaris-dossier:polaris-do…' // Object.is equality"
+        },
+        {
+          "test": "is a JSON Schema 2020-12 document carrying the version, the revision and closed objects",
+          "message": "AssertionError: expected 'urn:syzygy:polaris-dossier:polaris-do…' to be 'urn:syzygy:polaris-dossier:polaris-do…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-states-one",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "states: [2, 12], transitions: [1, 30]",
+      "new": "states: [1, 12], transitions: [1, 30]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses one state with a schema finding at `states`",
+          "message": "AssertionError: expected 'passed' not to be 'passed' // Object.is equality"
+        },
+        {
+          "test": "offers the state kind with its two members",
+          "message": "AssertionError: expected { Object (type, items, ...) } to match object { type: 'array', minItems: 2, …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "ds-transitions-31",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "states: [2, 12], transitions: [1, 30]",
+      "new": "states: [2, 12], transitions: [1, 31]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "offers the state kind with its two members",
+          "message": "AssertionError: expected { Object (type, items, ...) } to match object { type: 'array', minItems: 1, …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "ds-members-swapped",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const STATE_MEMBERS = Object.freeze(['states', 'transitions'] as const);",
+      "new": "export const STATE_MEMBERS = Object.freeze(['transitions', 'states'] as const);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "in a v22 draft, reports field-version at its kind and both members, and no schema finding there",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]"
+        },
+        {
+          "test": "refuses a `view` on a state figure",
+          "message": "AssertionError: expected [ { kind: 'figure-kind', …(2) } ] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-kind-takes-nothing",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "(hasStateForm(version) && kind === STATE_KIND ? STATE_MEMBERS",
+      "new": "(false ? STATE_MEMBERS",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "TypeError: Cannot read properties of undefined (reading 'includes')"
+        },
+        {
+          "test": "refuses a `view` on a state figure",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "is Unknown in fit where its layout cannot be computed",
+          "message": "TypeError: Cannot read properties of undefined (reading 'includes')"
+        }
+      ]
+    },
+    {
+      "id": "ds-arm-dropped",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "diagrams: { ...diagrams, items: { oneOf: [...arms, state] } }",
+      "new": "diagrams: { ...diagrams, items: { oneOf: [...arms] } }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment; kind record; kind stack; kind timeline; kind matr"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment; kind record; kind stack; kind timeline; kind matr"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment; kind record; kind stack; kind timeline; kind matr"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment; kind record; kind stack; kind timeline; kind matr"
+        },
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(3) ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        },
+        {
+          "test": "refuses one state with a schema finding at `states`",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "lets a v23 plan entry name `state`",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "offers the state kind with its two members",
+          "message": "AssertionError: expected +0 to be 1 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-document-no-state",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "withStateKind(withExample({ root: withHeroRegions(html)",
+      "new": "(withExample({ root: withHeroRegions(html)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "offers the state kind with its two members",
+          "message": "AssertionError: expected +0 to be 1 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "cd-check-schema-v22",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "const schema = hasStateForm(version) ? state : hasExampleForm(version) ? example :",
+      "new": "const schema = hasExampleForm(version) ? example :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment; kind record; kind stack; kind timeline; kind matr"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment; kind record; kind stack; kind timeline; kind matr"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment; kind record; kind stack; kind timeline; kind matr"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment; kind record; kind stack; kind timeline; kind matr"
+        },
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(3) ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        },
+        {
+          "test": "refuses one state with a schema finding at `states`",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "lets a v23 plan entry name `state`",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        }
+      ]
+    },
+    {
+      "id": "cd-state-unchecked",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": ": diagram['kind'] === STATE_KIND && hasStateForm(doc['schemaVersion']) ? ['states', 'transitions', ['from', 'to'], 'state', 'transition'] as const : [];",
+      "new": ": [];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ { kind: 'figure-kind', …(2) } ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "cd-to-unread",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "['states', 'transitions', ['from', 'to'], 'state'",
+      "new": "['states', 'transitions', ['from'], 'state'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: fixture draft: [{\"kind\":\"figure-unused\",\"at\":\"$.diagrams[0].states[2]\",\"detail\":\"the diagram \\\"run\\\": no transition leaves or enters the state \\\"done\\\"; every state is left or entered by a transition\"}]"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "Error: fixture draft: [{\"kind\":\"figure-unused\",\"at\":\"$.diagrams[0].states[2]\",\"detail\":\"the diagram \\\"run\\\": no transition leaves or enters the state \\\"done\\\"; every state is left or entered by a transition\"}]"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: fixture draft: [{\"kind\":\"figure-unused\",\"at\":\"$.diagrams[0].states[2]\",\"detail\":\"the diagram \\\"run\\\": no transition leaves or enters the state \\\"done\\\"; every state is left or entered by a transition\"}]"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: fixture draft: [{\"kind\":\"figure-unused\",\"at\":\"$.diagrams[0].states[1]\",\"detail\":\"the diagram \\\"hidden\\\": no transition leaves or enters the state \\\"h-b\\\"; every state is left or entered by a transition\"}]"
+        },
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ { kind: 'figure-kind', …(2) }, …(1) ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        },
+        {
+          "test": "lets a v23 plan entry name `state`",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        }
+      ]
+    },
+    {
+      "id": "cd-unused-lane-words",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": ": owner === 'state' ? `${name}: no transition leaves",
+      "new": ": owner === 'states' ? `${name}: no transition leaves",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ { kind: 'figure-kind', …(2) }, …(2) ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "cd-field-version-dropped",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "  for (const finding of stateFieldVersionFindings(doc)) add(finding);\n  const idsOf",
+      "new": "  const idsOf",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "in a v22 draft, reports field-version at its kind and both members, and no schema finding there",
+          "message": "AssertionError: expected [] to deeply equal [ …(3) ]"
+        }
+      ]
+    },
+    {
+      "id": "cd-schema-path-kept",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "      for (const at of stateFieldVersionPaths(doc)) subsectionPaths.add(at);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "in a v22 draft, reports field-version at its kind and both members, and no schema finding there",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(2) ] to deeply equal []"
+        }
+      ]
+    },
+    {
+      "id": "sf-field-version-in-v23",
+      "file": "packages/polaris-dossier/src/state-figures.ts",
+      "old": "if (hasStateForm(version) || !LOCAL_DRAFT_SCHEMA_VERSIONS",
+      "new": "if (!LOCAL_DRAFT_SCHEMA_VERSIONS",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.diagrams[0].kind\",\"detail\":\"the diagram \\\"run\\\": the kind `state` needs draft schema polaris-dossier-local-draft-v23\"},{\"kind\":\"field-version\",\"at\":\"$.diagrams[0].states\",\"detail\":\"the diagram \\\"run\\\": `states` needs draft schema polaris-dossier"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.diagrams[0].kind\",\"detail\":\"the diagram \\\"run\\\": the kind `state` needs draft schema polaris-dossier-local-draft-v23\"},{\"kind\":\"field-version\",\"at\":\"$.diagrams[0].states\",\"detail\":\"the diagram \\\"run\\\": `states` needs draft schema polaris-dossier"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.diagrams[0].kind\",\"detail\":\"the diagram \\\"run\\\": the kind `state` needs draft schema polaris-dossier-local-draft-v23\"},{\"kind\":\"field-version\",\"at\":\"$.diagrams[0].states\",\"detail\":\"the diagram \\\"run\\\": `states` needs draft schema polaris-dossier"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.diagrams[0].kind\",\"detail\":\"the diagram \\\"hidden\\\": the kind `state` needs draft schema polaris-dossier-local-draft-v23\"},{\"kind\":\"field-version\",\"at\":\"$.diagrams[0].states\",\"detail\":\"the diagram \\\"hidden\\\": `states` needs draft schema polaris-d"
+        },
+        {
+          "test": "reports figure-kind, then unresolved-reference, then figure-unused",
+          "message": "AssertionError: expected [ { kind: 'figure-kind', …(2) }, …(6) ] to deeply equal [ { kind: 'figure-kind', …(2) }, …(2) ]"
+        },
+        {
+          "test": "refuses one state with a schema finding at `states`",
+          "message": "AssertionError: expected [ { kind: 'field-version', …(2) } ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "lets a v23 plan entry name `state`",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        }
+      ]
+    },
+    {
+      "id": "sf-kind-unreported",
+      "file": "packages/polaris-dossier/src/state-figures.ts",
+      "old": "...(diagram['kind'] === STATE_KIND ? [{ kind: 'field-version'",
+      "new": "...(false ? [{ kind: 'field-version'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "in a v22 draft, reports field-version at its kind and both members, and no schema finding there",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal []"
+        }
+      ]
+    },
+    {
+      "id": "sf-name-bare",
+      "file": "packages/polaris-dossier/src/state-figures.ts",
+      "old": "? `the diagram ${JSON.stringify(diagram['id'])}`",
+      "new": "? `${diagram['id']}`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "in a v22 draft, reports field-version at its kind and both members, and no schema finding there",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(3) ]"
+        }
+      ]
+    },
+    {
+      "id": "rr-transition-as-node",
+      "file": "packages/polaris-dossier/src/review-reach.ts",
+      "old": "element(at, transition ? 'diagram-edge' : 'diagram-node', value)",
+      "new": "element(at, 'diagram-node', value)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "AssertionError: expected [ { …(3) } ] to deeply equal [ { …(3) } ]"
+        }
+      ]
+    },
+    {
+      "id": "rr-states-unread",
+      "file": "packages/polaris-dossier/src/review-reach.ts",
+      "old": "    for (const { diagram, i } of stateDiagrams(doc)) {",
+      "new": "    for (const { diagram, i } of stateDiagrams({})) {",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "AssertionError: expected [] to deeply equal [ { …(3) } ]"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "AssertionError: expected [] to deeply equal [ { …(3) } ]"
+        }
+      ]
+    },
+    {
+      "id": "rd-state-not-kinded",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "      : hasStateForm(doc['schemaVersion']) && diagram['kind'] === STATE_KIND ? STATE_KIND",
+      "new": "      : false ? STATE_KIND",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: no figure hidden"
+        }
+      ]
+    },
+    {
+      "id": "rd-held-transitions-unread",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": ": kind === STATE_KIND ? [...list(diagram['states']), ...list(diagram['transitions'])]",
+      "new": ": kind === STATE_KIND ? [...list(diagram['states'])]",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "rd-ends-swapped",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "from: text(move['from'])!, to: text(move['to'])!",
+      "new": "from: text(move['to'])!, to: text(move['from'])!",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain 'data-figure-width=\"504\"'"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "AssertionError: expected '<ol class=\"figure-stepper\"><li class=…' to be '<ol class=\"figure-stepper\"><li class=…' // Object.is equality"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<g class=\"key-row unknown\"><title>Tic…'"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "AssertionError: expected '<ol class=\"figure-stepper\"><li class=…' to contain '<li class=\"inferred\"><span class=\"ste…'"
+        }
+      ]
+    },
+    {
+      "id": "ff-state-as-graph",
+      "file": "packages/polaris-dossier/src/figure-fit.ts",
+      "old": "\n      || (hasStateForm(version) && diagram['kind'] === STATE_KIND));",
+      "new": ");",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected [ { diagram: 'run', …(1) } ] to deeply equal []"
+        },
+        {
+          "test": "is Unknown in fit where its layout cannot be computed",
+          "message": "AssertionError: expected [ { diagram: 'run', …(7) } ] to deeply equal [ { diagram: 'run', …(1) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ff-states-unbounded",
+      "file": "packages/polaris-dossier/src/figure-fit.ts",
+      "old": "    if (states === undefined || transitions === undefined) return undefined;",
+      "new": "    if (transitions === undefined) return undefined;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "is Unknown in fit where its layout cannot be computed",
+          "message": "TypeError: Cannot read properties of undefined (reading 'map')"
+        }
+      ]
+    },
+    {
+      "id": "fp-state-not-plannable",
+      "file": "packages/polaris-dossier/src/figure-plan.ts",
+      "old": "hasStateForm(version) ? [...PLAN_FIGURE_KINDS, ...HTML_FIGURE_KINDS, STATE_KIND]",
+      "new": "hasStateForm(version) ? [...PLAN_FIGURE_KINDS, ...HTML_FIGURE_KINDS]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lets a v23 plan entry name `state`",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        }
+      ]
+    },
+    {
+      "id": "fp-state-family",
+      "file": "packages/polaris-dossier/src/figure-plan.ts",
+      "old": ": kind === 'sequence' || kind === 'swimlane' || kind === CONTAINMENT_KIND ? kind : undefined);",
+      "new": ": kind === 'sequence' || kind === 'swimlane' || kind === CONTAINMENT_KIND || kind === 'state' ? kind : undefined);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads none of them for figure advice",
+          "message": "TypeError: undefined is not iterable (cannot read property Symbol(Symbol.iterator))"
+        }
+      ]
+    },
+    {
+      "id": "rp-sentence-always",
+      "file": "packages/polaris-dossier/src/review-packet.ts",
+      "old": "stateDiagrams(draftView).length > 0);",
+      "new": "true);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a transition with the states it leaves and enters, only for a draft holding a state figure",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' not to contain 'Judge a state figure\\'s transition as…'"
+        }
+      ]
+    },
+    {
+      "id": "rp-sentence-never",
+      "file": "packages/polaris-dossier/src/review-packet.ts",
+      "old": "stateDiagrams(draftView).length > 0);",
+      "new": "false);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "judges a transition with the states it leaves and enters, only for a draft holding a state figure",
+          "message": "AssertionError: expected 'Support: for every claim block of the…' to contain 'Judge a state figure\\'s transition as…'"
+        }
+      ]
+    },
+    {
+      "id": "br-version-v30",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const BRIEF_VERSION = 'polaris-dossier-brief-v31';",
+      "new": "export const BRIEF_VERSION = 'polaris-dossier-brief-v30';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-paragraph-dropped",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "    STATE_PARAGRAPH,\n    '',\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-readability-v5-words",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const READABILITY_GUIDANCE = READABILITY_GUIDANCE_V5.split(LEAD_RULE_V5_WORDS).join(LEAD_RULE_V6_WORDS);",
+      "new": "export const READABILITY_GUIDANCE = READABILITY_GUIDANCE_V5;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-readability-heading-v5",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const READABILITY_GUIDANCE_VERSION = 'polaris-dossier-readability-v6';",
+      "new": "export const READABILITY_GUIDANCE_VERSION = 'polaris-dossier-readability-v5';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the readability rules, after the profile guidance (syzygy-mea.10.4)",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Readability (`polaris-dossier-read…'"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds and reading-depth paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-width-rules-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "return stateWidths.length === 0 ? kinds : `${kinds}${stateFigureCss(stateWidths)}`;",
+      "new": "return kinds;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        },
+        {
+          "test": "shows the drawing wide and the transition list narrow, by its own width rule, with no script",
+          "message": "AssertionError: expected { sideways: false, width: '504', …(3) } to deeply equal { sideways: false, width: '504', …(3) }"
+        },
+        {
+          "test": "carries one width rule per drawn width after the stepper rules, in increasing order, only where a state figure renders",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-width-rules-everywhere",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "[...(stateWidths.get(path) ?? [])]",
+      "new": "[504]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: appendix.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'circle.badge'"
+        },
+        {
+          "test": "passes check in v20 and v23 with no finding, and names no state structure",
+          "message": "AssertionError: polaris-dossier-local-draft-v20: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'circle.badge'"
+        },
+        {
+          "test": "renders the v20 old-names draft as version 2.66 does, every file",
+          "message": "AssertionError: expected { …(28) } to deeply equal { …(28) }"
+        },
+        {
+          "test": "renders a v22 sequence draft as version 2.66 does, with no state width rule, badge or key rule",
+          "message": "AssertionError: expected { …(28) } to deeply equal { …(28) }"
+        }
+      ]
+    },
+    {
+      "id": "site-rules-undeduped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "return [...new Set(widths)].sort((a, b) => a - b).map(stateWidthQuery).join('')",
+      "new": "return [...widths].map(stateWidthQuery).join('')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries one width rule per drawn width after the stepper rules, in increasing order, only where a state figure renders",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-badge-unfilled",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ".figure-drawing circle.badge{fill:var(--panel);",
+      "new": ".figure-drawing circle.badge{",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.figure-drawing circle.badge{fill:var…'"
+        },
+        {
+          "test": "carries one width rule per drawn width after the stepper rules, in increasing order, only where a state figure renders",
+          "message": "AssertionError: expected '@container (width < 504px){.figure-fo…' to be '@container (width < 504px){.figure-fo…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-badge-unknown-solid",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ".figure-drawing .unknown>circle.badge{stroke-dasharray:${tokens.dash.unknown}}",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.figure-drawing .inferred>circle.badg…'"
+        },
+        {
+          "test": "carries one width rule per drawn width after the stepper rules, in increasing order, only where a state figure renders",
+          "message": "AssertionError: expected '@container (width < 504px){.figure-fo…' to be '@container (width < 504px){.figure-fo…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-query-keeps-drawing",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "data-figure-width=\"${width}\"]>.figure-drawing{display:none}.figure-forms",
+      "new": "data-figure-width=\"${width}\"]>.figure-drawing{display:block}.figure-forms",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        },
+        {
+          "test": "shows the drawing wide and the transition list narrow, by its own width rule, with no script",
+          "message": "AssertionError: expected { sideways: false, width: '504', …(3) } to deeply equal { sideways: false, width: '504', …(3) }"
+        },
+        {
+          "test": "carries one width rule per drawn width after the stepper rules, in increasing order, only where a state figure renders",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "dl-lane-pitch-24",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "const STATE_LANE_PITCH = 20;",
+      "new": "const STATE_LANE_PITCH = 24;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain 'data-figure-width=\"504\"'"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<g class=\"key-row unknown\"><title>Tic…'"
+        },
+        {
+          "test": "shows the drawing wide and the transition list narrow, by its own width rule, with no script",
+          "message": "AssertionError: expected { sideways: false, width: '512', …(3) } to deeply equal { sideways: false, width: '504', …(3) }"
+        },
+        {
+          "test": "gives the self-loop and the back edge lanes of their own (spec scenario 1)",
+          "message": "AssertionError: expected { width: 512, height: 312, …(4) } to deeply equal { width: 504, height: 312, …(4) }"
+        },
+        {
+          "test": "numbers lanes in draft order, and a second step between the same two states takes one (spec scenario 4)",
+          "message": "AssertionError: expected [ 536, 416, 3, 296 ] to deeply equal [ 524, 416, 3, 284 ]"
+        },
+        {
+          "test": "is as tall as its key where the key is the taller, and as wide as 464 with no lane",
+          "message": "AssertionError: expected [ 280, 584 ] to deeply equal [ 280, 564 ]"
+        },
+        {
+          "test": "draws each transition with its badge in its own marking, then the boxes, then the key",
+          "message": "AssertionError: expected '<svg xmlns=\"http://www.w3.org/2000/sv…' to contain 'viewBox=\"0 0 504 312\" width=\"504\" hei…'"
+        },
+        {
+          "test": "keeps the ` ?` of a 22-character Unknown label on one key line (spec scenario 11)",
+          "message": "AssertionError: expected '<svg xmlns=\"http://www.w3.org/2000/sv…' to contain '<g class=\"key-row unknown\"><title>Tic…'"
+        }
+      ]
+    },
+    {
+      "id": "dl-key-room-200",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "const STATE_KEY_ROOM = 214;",
+      "new": "const STATE_KEY_ROOM = 200;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain 'data-figure-width=\"504\"'"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        },
+        {
+          "test": "shows the drawing wide and the transition list narrow, by its own width rule, with no script",
+          "message": "AssertionError: expected { sideways: false, width: '490', …(3) } to deeply equal { sideways: false, width: '504', …(3) }"
+        },
+        {
+          "test": "gives the self-loop and the back edge lanes of their own (spec scenario 1)",
+          "message": "AssertionError: expected { width: 490, height: 312, …(4) } to deeply equal { width: 504, height: 312, …(4) }"
+        },
+        {
+          "test": "numbers lanes in draft order, and a second step between the same two states takes one (spec scenario 4)",
+          "message": "AssertionError: expected [ 510, 416, 3, 284 ] to deeply equal [ 524, 416, 3, 284 ]"
+        },
+        {
+          "test": "is as tall as its key where the key is the taller, and as wide as 464 with no lane",
+          "message": "AssertionError: expected [ 450, 208, +0 ] to deeply equal [ 464, 208, +0 ]"
+        },
+        {
+          "test": "draws each transition with its badge in its own marking, then the boxes, then the key",
+          "message": "AssertionError: expected '<svg xmlns=\"http://www.w3.org/2000/sv…' to contain 'viewBox=\"0 0 504 312\" width=\"504\" hei…'"
+        }
+      ]
+    },
+    {
+      "id": "dl-second-step-steps",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "if (b === a + 1 && !stepped.has(a)) {",
+      "new": "if (b === a + 1) {",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "numbers lanes in draft order, and a second step between the same two states takes one (spec scenario 4)",
+          "message": "AssertionError: expected [ 504, 416, 2, 264 ] to deeply equal [ 524, 416, 3, 284 ]"
+        },
+        {
+          "test": "is as tall as its key where the key is the taller, and as wide as 464 with no lane",
+          "message": "AssertionError: expected [ 280, 524 ] to deeply equal [ 280, 564 ]"
+        }
+      ]
+    },
+    {
+      "id": "dl-back-edge-steps",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "if (b === a + 1 && !stepped.has(a)) {",
+      "new": "if ((b === a + 1 || b === a - 1) && !stepped.has(a)) {",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain 'd=\"M 200 148 L 244 148 L 244 60 L 200…'"
+        },
+        {
+          "test": "gives the self-loop and the back edge lanes of their own (spec scenario 1)",
+          "message": "AssertionError: expected { width: 504, height: 312, …(4) } to deeply equal { width: 504, height: 312, …(4) }"
+        },
+        {
+          "test": "is as tall as its key where the key is the taller, and as wide as 464 with no lane",
+          "message": "AssertionError: expected [ 280, 544 ] to deeply equal [ 280, 564 ]"
+        }
+      ]
+    },
+    {
+      "id": "dl-unused-allowed",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "  if (states.some((_, i) => !met.has(i))) throw new Error('figure-unused');\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "throws on a count outside its bounds, a repeated identity, an unresolved reference and an unused state",
+          "message": "AssertionError: expected [Function] to throw an error"
+        }
+      ]
+    },
+    {
+      "id": "dl-badge-at-leave",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "badge: { x, y: (leave + enter) / 2 } };",
+      "new": "badge: { x, y: leave } };",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<circle class=\"badge\" cx=\"244\" cy=\"10…'"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<g class=\"edge unknown\"><title>Tick o…'"
+        },
+        {
+          "test": "gives the self-loop and the back edge lanes of their own (spec scenario 1)",
+          "message": "AssertionError: expected { width: 504, height: 312, …(4) } to deeply equal { width: 504, height: 312, …(4) }"
+        },
+        {
+          "test": "numbers lanes in draft order, and a second step between the same two states takes one (spec scenario 4)",
+          "message": "AssertionError: expected [ [ 'u1', null, 112, 104 ], …(4) ] to deeply equal [ [ 'u1', null, 112, 104 ], …(4) ]"
+        },
+        {
+          "test": "draws each transition with its badge in its own marking, then the boxes, then the key",
+          "message": "AssertionError: expected '<svg xmlns=\"http://www.w3.org/2000/sv…' to contain '<g class=\"edge inferred\"><title>Tick …'"
+        }
+      ]
+    },
+    {
+      "id": "dl-height-states-only",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "height: Math.max(STATE_PITCH * states.length, STATE_KEY_PITCH * transitions.length + 40)",
+      "new": "height: STATE_PITCH * states.length",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "is as tall as its key where the key is the taller, and as wide as 464 with no lane",
+          "message": "AssertionError: expected [ 208, 564 ] to deeply equal [ 280, 564 ]"
+        }
+      ]
+    },
+    {
+      "id": "dl-key-unwrapped",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "const baseline = row.badge.y + 5 - (text.length - 1) * 8;",
+      "new": "const baseline = row.badge.y + 5;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "wraps a longer key label to two lines, the second ending in an ellipsis and the mark",
+          "message": "AssertionError: expected '<svg xmlns=\"http://www.w3.org/2000/sv…' to contain '<text x=\"250\" y=\"31\"><tspan x=\"250\" d…'"
+        }
+      ]
+    },
+    {
+      "id": "dl-badge-number-off",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "${stateBadge(at.badge, k + 1)}</g>",
+      "new": "${stateBadge(at.badge, k)}</g>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<g class=\"edge unknown\"><title>Tick o…'"
+        },
+        {
+          "test": "draws each transition with its badge in its own marking, then the boxes, then the key",
+          "message": "AssertionError: expected '<svg xmlns=\"http://www.w3.org/2000/sv…' to contain '<g class=\"edge inferred\"><title>Tick …'"
+        }
+      ]
+    },
+    {
+      "id": "svg-circle-refused",
+      "file": "apps/three-surface-poc/src/polaris-generation/svg-inert.ts",
+      "old": "'tspan', 'title', 'circle']);",
+      "new": "'tspan', 'title']);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: no figure hidden"
+        },
+        {
+          "test": "shows the drawing wide and the transition list narrow, by its own width rule, with no script",
+          "message": "Error: page script failed: TypeError: Cannot read properties of null (reading 'dataset')"
+        },
+        {
+          "test": "admits a state figure's badge circle, its centre and radius numbers, and refuses one with an event handler, a style or a link (version 2.67)",
+          "message": "AssertionError: expected [Function] to not throw an error but 'Error: unsafe-svg' was thrown"
+        }
+      ]
+    },
+    {
+      "id": "svg-r-refused",
+      "file": "apps/three-surface-poc/src/polaris-generation/svg-inert.ts",
+      "old": "  'cx', 'cy', 'r',\n",
+      "new": "  'cx', 'cy',\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "carries its width rule once, after the stepper's rules, and its badge rules, only on its own page",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        },
+        {
+          "test": "keeps an Unknown transition's mark on its key row, its badges and its phone-form item",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "Error: no figure run"
+        },
+        {
+          "test": "names a withheld transition among the review's unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld",
+          "message": "Error: no figure hidden"
+        },
+        {
+          "test": "shows the drawing wide and the transition list narrow, by its own width rule, with no script",
+          "message": "Error: page script failed: TypeError: Cannot read properties of null (reading 'dataset')"
+        },
+        {
+          "test": "admits a state figure's badge circle, its centre and radius numbers, and refuses one with an event handler, a style or a link (version 2.67)",
+          "message": "AssertionError: expected [Function] to not throw an error but 'Error: unsafe-svg' was thrown"
+        }
+      ]
+    },
+    {
+      "id": "dm-self-loop-arrow",
+      "file": "packages/polaris-generation-core/src/draft-model.ts",
+      "old": "lines.push(`  ${from} --> ${to}: ${figureLabel(transition)}`);",
+      "new": "lines.push(`  ${from} --> ${from}: ${figureLabel(transition)}`);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "AssertionError: expected [ 'stateDiagram-v2', …(10) ] to deeply equal [ 'stateDiagram-v2', …(10) ]"
+        },
+        {
+          "test": "writes the declarative source by position, the header alone at level 0 (spec scenario 2)",
+          "message": "AssertionError: expected 'stateDiagram-v2\\n  state \"Idle\" as s0…' to be 'stateDiagram-v2\\n  state \"Idle\" as s0…' // Object.is equality"
+        },
+        {
+          "test": "marks an Unknown label in the source and refuses a reference that names no state",
+          "message": "AssertionError: expected 'stateDiagram-v2\\n  state \"A #40;unkno…' to be 'stateDiagram-v2\\n  state \"A #40;unkno…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "dm-unknown-classes-dropped",
+      "file": "packages/polaris-generation-core/src/draft-model.ts",
+      "old": "  for (const marking of ['inferred', 'unknown'] as const) {\n    const members = states.flatMap",
+      "new": "  for (const marking of ['unknown'] as const) {\n    const members = states.flatMap",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists its transitions in its phone form and its source, and no page holds a script",
+          "message": "AssertionError: expected [ 'stateDiagram-v2', …(9) ] to deeply equal [ 'stateDiagram-v2', …(10) ]"
+        },
+        {
+          "test": "writes the declarative source by position, the header alone at level 0 (spec scenario 2)",
+          "message": "AssertionError: expected 'stateDiagram-v2\\n  state \"Idle\" as s0…' to be 'stateDiagram-v2\\n  state \"Idle\" as s0…' // Object.is equality"
+        }
+      ]
+    }
+  ],
+  "killed": 52,
+  "killedByAssertion": 50,
+  "total": 53,
+  "equivalent": 0,
+  "survivedNotEquivalent": [
+    "rd-held-transitions-unread"
+  ]
+}
