@@ -996,3 +996,42 @@ describe('storedType\'s guards: chain depth and the loose header caps (R-PDJA-30
       reason: 'corrupt-object', objectId: id, path: null, message: `loose object ${id} has a malformed header` });
   });
 });
+
+describe('blobSizes reads each size from its header alone (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47)', () => {
+  const BIG2_ID = '86eba436a1086aacef37e390ddc455d5f7c36d76';
+  const README_ID = 'ce013625030ba8dba906f756967f9e9ca394464a';   // "hello\n"
+  // Literal sizes: "hello\n" is 6 bytes, QUOTED 38 (its two curly quotes are 3 bytes each), BIG(2) 10,701.
+  const SIZES = [6, 38, 10701];
+
+  it('gives each blob\'s size from loose objects and from the offset-delta and reference-delta packs', async () => {
+    expect(Buffer.byteLength(QUOTED)).toBe(38);
+    expect(Buffer.byteLength(BIG(2))).toBe(10701);
+    for (const repo of [L, OFS, REF]) expect(await reader(repo, C2).blobSizes!([README_ID, QUOTED_ID, BIG2_ID]), repo).toEqual(SIZES);
+  });
+
+  it('gives a deltified entry its result size, and reads no body: every chain entry\'s body overwritten, it still answers', async () => {
+    const repo = copy(OFS, 'sizes-garbage');
+    const entries = packEntries(repo);
+    expect(entries.deltas).toBeGreaterThan(0);
+    const delta = git(repo, ['verify-pack', '-v', path.join(repo, '.git/objects/pack', readdirSync(path.join(repo, '.git/objects/pack')).find(n => n.endsWith('.idx'))!)])
+      .split('\n').map(l => /^([0-9a-f]{40}) blob +\d+ \d+ \d+ \d+ ([0-9a-f]{40})$/.exec(l)).find(m => m !== null)!;
+    const [id, base] = [delta[1]!, delta[2]!];
+    const size = Number(git(repo, ['cat-file', '-s', id]));
+    // Overwrite the base's body: the delta's result size sits in its own stream's head, so the base is never read.
+    expect([id, base]).toContain(BIG2_ID);
+    const file = packFile(repo), pack = readFileSync(file);
+    const sorted = [...entries.offsets.values()].sort((a, b) => a - b);
+    const after = (o: number): number => sorted.find(x => x > o) ?? pack.length - 20;
+    const baseAt = entries.offsets.get(base)!;
+    pack.fill(0xff, baseAt + 4, after(baseAt));
+    overwrite(file, pack);
+    expect(await reader(repo, C2).blobSizes!([id])).toEqual([size]);
+    expect(await refusal(reader(repo, C2).readBlobs(['big.txt']))).toMatchObject({ reason: 'corrupt-object' });
+  });
+
+  it('gives null, never 0, for a tree, a missing object and anything past the call\'s budget, and still sizes the rest', async () => {
+    expect(await reader(L, C2).blobSizes!([TREE2, 'f'.repeat(40), README_ID])).toEqual([null, null, 6]);
+    expect(await reader(OFS, C2).blobSizes!([TREE2, README_ID])).toEqual([null, 6]);
+    expect(await reader(L, C2, { maxObjectsPerCall: 2 }).blobSizes!([README_ID, QUOTED_ID, BIG2_ID])).toEqual([6, 38, null]);
+  });
+});
