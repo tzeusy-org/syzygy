@@ -8,7 +8,7 @@ import {
   type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
-import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
+import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
 import { figureLayerCss } from './dossier-walk.js';
 import { CODE_FRAME_CSS, CODE_LINE_BREAK_UNCERTAIN } from './dossier-code-frame.js';
 import { BASE_FIGURE_CSS, baseChip, baseHiddenItems, baseLegendEntry, baseMachine, baseNotice, baseTallyClause } from './dossier-base.js';
@@ -867,9 +867,19 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const badge = number === undefined ? '' : `<span class="walk-badge" aria-hidden="true">${number}</span>`;
       return `<span class="walk-node" style="${walkBoxStyle(box)}"${identity}>${badge}${sourceLink(n)}${zoomAt(box.id)}</span>`;
     }).join('');
+    // Version 2.58: after the node boxes, in the drawing's edge order, a box over each edge label whose edge is not withheld and whose first
+    // citation has a source page, its link landing where that citation's link lands. An edge in Syzygy's words carries no citation here.
+    const edgeBoxes = diagramEdgeLabelBoxes(d, READABLE_SPACING, decorate).map((box, i) => {
+      const e = d.edges[i]!, first = e.sourceIds[0];
+      const target = first === undefined ? undefined : sourcePaths.get(first);
+      if (isBase(e.id) || held(e.id) !== undefined || first === undefined || target === undefined) return '';
+      const at = href(from, target, lineFragment(first, local?.citationLines?.get(e.id)?.get(first)));
+      const label = `${nodes.get(e.from)!.label} → ${nodes.get(e.to)!.label}: ${e.label}`;
+      return `<span class="walk-edge" style="${walkBoxStyle(box)}"><a class="walk-source" href="${escape(at)}"><span class="visually-hidden">${escape(label)}: cited lines</span></a></span>`;
+    }).join('');
     const items = steps.map((step, k) => `<li><a href="#walk-${escape(d.id)}-${k + 1}">${escape(nodes.get(step.node)!.label)}</a> <a class="walk-text" href="#block-${escape(step.block)}">Read step ${k + 1}</a></li>`).join('');
     walkPages.add(from);
-    return { wrapper: '<div class="walk-figure">', layer: `<div class="walk-layer">${boxes}</div>`, list: `<ol class="figure-walk" aria-label="Walk through this figure">${items}</ol>` };
+    return { wrapper: '<div class="walk-figure">', layer: `<div class="walk-layer">${boxes}${edgeBoxes}</div>`, list: `<ol class="figure-walk" aria-label="Walk through this figure">${items}</ol>` };
   };
   const relationOf = (id: string): LocalEdgeRelation | undefined => local?.edgeRelations?.get(id);
   type WitnessedRelation = Extract<LocalEdgeRelation, { readonly evidence: object }>;
