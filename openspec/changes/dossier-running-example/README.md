@@ -1,13 +1,13 @@
 # dossier-running-example
 
-[Inferred] Version 2.66 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.54. A draft names one running example told in cited steps across the pages, and an analogy element says where it stops holding. Nine scenarios are added:
+[Inferred] Version 2.66 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.54. A draft names one running example told in cited steps across the pages, and an analogy element says where it stops holding. Ten scenarios are added:
 
 - draft schema v22 adds an optional `example`, a title and 2 to 12 steps, each naming a cited Inferred paragraph of a section or a subsection;
-- check refuses a step that is no such paragraph, a repeated step, a step whose section is on no page, steps that go back through the pages, and a page holding a section with no step;
-- a slim ribbon on each page that holds a step links every step, with no script, no added `id` and no fragment target inside a collapsible section;
-- a new presentation element, the `analogy`, pairs a `likeness` marked non-normative with a `limit`, a cited Inferred claim saying where the comparison stops holding; check refuses a limit that cites nothing, and no part of an analogy renders as Observed.
+- check refuses a step that is no such paragraph, a repeated step, a step whose section is on no page, steps that go back through the pages, and a page holding a section with no step that `example.passesBy` does not declare passed by with a reason;
+- a slim ribbon on each page that holds a step or is passed by links every step, with no script, no added `id` and no fragment target inside a collapsible section;
+- a new presentation element, the `analogy`, pairs a `likeness` marked non-normative with a `limit`, a cited Inferred claim saying where the comparison stops holding; check refuses a limit that cites nothing, the fidelity packet tells the reviewer to read the limit with its likeness, and no part of an analogy renders as Observed.
 
-Brief v30 issues schema v22. REQ-034 gains nine scenarios.
+Brief v30 issues schema v22. REQ-034 gains ten scenarios.
 
 | File | What it holds |
 |---|---|

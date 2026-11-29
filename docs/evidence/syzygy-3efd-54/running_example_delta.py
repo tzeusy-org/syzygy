@@ -61,7 +61,7 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Eight paragraphs and nine scenarios added after the reading depth of version 2.65: draft schema v22, with an optional `example` (a title and 2 to 12 steps naming cited Inferred paragraphs of sections) and a new presentation element, the `analogy` (a non-normative likeness and a cited Inferred limit); the analogy's two blocks; the `analogy` findings; the `example` findings (each step a cited paragraph drawn on a page, the steps forward through the pages, every page holding a section carrying a step); the ribbon that links the steps across pages, with no script and no fragment target inside a collapsible section; the analogy's render; brief v30; and the earlier schemas. This changes what the text requires where it was silent: a new draft schema and brief, new findings, and new bytes on each page of a v22 draft that holds a step or an analogy. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Eight paragraphs and ten scenarios added after the reading depth of version 2.65: draft schema v22, with an optional `example` (a title and 2 to 12 steps naming cited Inferred paragraphs of sections) and a new presentation element, the `analogy` (a non-normative likeness and a cited Inferred limit); the analogy's two blocks; the `analogy` findings; the `example` findings (each step a cited paragraph drawn on a page, the steps forward through the pages, every page holding a section carrying a step or declared passed by in `passesBy`); the fidelity packet's analogy and pass-by sentences; the ribbon that links the steps across pages, with no script and no fragment target inside a collapsible section; the analogy's render; brief v30; and the earlier schemas. This changes what the text requires where it was silent: a new draft schema and brief, new findings, and new bytes on each page of a v22 draft that holds a step or an analogy. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
@@ -91,7 +91,7 @@ Every other new sentence is appended to or set inside an existing line and appea
 
 ## Effect on bytes
 
-[Inferred] As `design.md` D10 states: the code of syzygy-3efd.54, on its own branch, adds schema v22 and brief v30, the `example` and `analogy` findings in check, and the ribbon and the analogy element in `dossier-site.ts`. Against 2.65's code it moves the pages of a v22 draft that hold a step or an analogy, and that draft's check findings; no page, record or `machine.json` byte of a v21 or earlier draft moves, and no provider-mode byte moves.
+[Inferred] As `design.md` D10 states: the code of syzygy-3efd.54, on its own branch, adds schema v22 and brief v30, the `example` and `analogy` findings in check, the packet sentences in `review-packet.ts`, and the ribbon and the analogy element in `dossier-site.ts`. Against 2.65's code it moves the pages of a v22 draft that hold a step or an analogy, and that draft's check findings and fidelity packet; no page, record or `machine.json` byte of a v21 or earlier draft moves, and no provider-mode byte moves.
 '''
 (W / 'openspec/changes/dossier-running-example/SEMANTIC-DELTA.md').write_text(out, encoding='utf-8')
 assert not removed, removed

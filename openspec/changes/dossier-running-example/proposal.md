@@ -15,12 +15,13 @@
 - draft schema v22, with `example` and the `analogy` element (design D2, D6);
 - the analogy's two blocks, the likeness non-normative and the limit a cited Inferred claim (D6);
 - the `analogy` findings (D7);
-- the `example` findings: each step a cited paragraph drawn on a page, the steps forward through the pages, every page holding a section carrying a step (D3, D4);
+- the `example` findings: each step a cited paragraph drawn on a page, the steps forward through the pages, every page holding a section carrying a step or declared passed by (D3, D4);
+- the fidelity packet's analogy and pass-by sentences (D6);
 - the ribbon (D5);
 - the analogy's render (D8);
 - brief v30, and the earlier schemas (D9).
 
-Nine scenarios are added (D9). REQ-034 goes from 392 to 401 scenarios, and Polaris from 716 to 725.
+Ten scenarios are added (D9). REQ-034 goes from 392 to 402 scenarios, and Polaris from 716 to 726.
 
 ## Non-goals
 
@@ -32,3 +33,8 @@ Nine scenarios are added (D9). REQ-034 goes from 392 to 401 scenarios, and Polar
 - next and previous links beside each step's paragraph: the ribbon is the tour;
 - an analogy labelled Inferred or Unknown as a whole: its comparison is framing, its limit the claim;
 - any provider-mode byte.
+
+Stated residuals (CC-SPEC-5):
+- where one step's section is not drawn at render, a stopped run's deferred section say, every page loses its ribbon and no sentence says why (D5);
+- a step that version 2.26 lifts into the worth-knowing callout is linked there, not in its section (D5);
+- the ribbon sits before the page's header and heading (D5).
