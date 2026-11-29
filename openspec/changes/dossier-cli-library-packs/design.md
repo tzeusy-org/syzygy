@@ -99,10 +99,10 @@ Each rule is an exact list of path forms, never a heuristic over content. Each r
 [Observed] One fresh-context review of the code, R44-CODE-REVIEW, over `75c684a3e` (spec then built over 2.84) recorded `CONFIRM WITH EXCEPTIONS` with no blocking finding and seven notes; the raw is byte-identical at `docs/reviews/syzygy-3efd-44/R44-CODE-REVIEW-RAW.md`. Each note and what was done:
 
 - 1 (format-1 plan): `composePagePlan` took a format-1 pack object's `pagePlan`, which that pack's encoding drops, so its digest could not cover it. No shipped pack reached it. Repaired: a pack of format 1 contributes no entry, as this version states, with a test on the reviewer's fixture (`b7cff7486`); mutant `sp-plan-format-ungated` is killed in mutation round 5.
-- 2 (rule literals as data): not taken. The predicates match the stated lists exactly (the reviewer confirms); declarative recognizers are syzygy-3efd.45's.
-- 3 (probe trees): no change. A committed virtualenv's `__main__.py` holds `cli-entry` because `.venv` is not a vendored-path segment, as for `server-entry`; a vendored-path change is a later version's.
+- 2 (rule literals as data): no change; deferred to syzygy-3efd.45, whose declarative recognizers move every rule's literals into data. The predicates match the stated lists exactly, as the reviewer confirms.
+- 3 (probe trees): a lone `src/bin/.rs`, a name with nothing before its extension, no longer holds `cli-entry`: a `.rs` file must have a name before `.rs`, a one-line fail-safe within "a `.rs` file in `src/bin`", with the path among the near misses in `derive.test.ts`. Residual, stated: a committed virtualenv's `__main__.py` (the reviewer's probe: pip's, under a `.venv` directory's site-packages) still holds `cli-entry`, because no excluded-path rule names `.venv` or `site-packages`, the same population `server-entry` reads; excluding it is a later vendored-path version's change.
 - 4 (misplaced comment): repaired; the version 2.4 comment heads its own block again (`b7cff7486`).
 - 5 (mutation coverage at the repaired tests): repaired by re-running, not by argument. Round 5 (the round-5 packs mutation record beside rounds 1 to 4 under docs/evidence/syzygy-3efd-44, on the code branch, at `b7cff7486`) replays every round 1 and 2 mutant of `reader-standards.ts`, `brief.ts` and `derive-rules.ts` over the repaired tests, plus the format gate: 12 of 12 killed.
 - 6 (PR wording): the PR body now says the notebook pipeline selects `default@1` alone, because its package is not in the `src` layout.
-- 7 (corpus survey): tracked by syzygy-3efd.99, as D7 already leaves it out of scope.
+- 7 (corpus survey): tracked by syzygy-3efd.99 (filed by the lead), as D7 already leaves it out of scope.
 

@@ -90,7 +90,8 @@ const isCliEntry = (segments: readonly string[], basename: string): boolean => {
   if (underExample(segments)) return false;
   const [parent, grandparent, third] = [segments[segments.length - 2], segments[segments.length - 3], segments[segments.length - 4]];
   if (basename === 'main.rs') return parent === 'src' || (parent === 'bin' && grandparent === 'src') || (grandparent === 'bin' && third === 'src');
-  if (basename.endsWith('.rs')) return parent === 'bin' && grandparent === 'src';
+  // A `.rs` file has a name before its extension: a lone `src/bin/.rs` names no binary (R44-CODE-REVIEW note 3).
+  if (basename.endsWith('.rs')) return basename.length > '.rs'.length && parent === 'bin' && grandparent === 'src';
   if (basename === 'main.go') return segments.length === 1 || grandparent === 'cmd';
   return basename === '__main__.py';
 };

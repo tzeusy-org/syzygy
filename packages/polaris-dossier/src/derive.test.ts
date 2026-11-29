@@ -205,7 +205,7 @@ describe('deriveStructure: the cli-entry and library-entry traits', () => {
     'packages/foo/src/foo/__init__.py',
     // Not entries: a main or lib outside a src directory, a binary outside src/bin or two below it, a package outside a src directory,
     // nested or in src itself, a main.go neither top-level nor one below cmd, other names and cases.
-    'main.rs', 'app/main.rs', 'lib.rs', 'src/bin/sub/x.rs', 'bin/x.rs', 'src/bin/x.py', 'src/bin/a/b/main.rs', 'bin/x/main.rs',
+    'main.rs', 'app/main.rs', 'lib.rs', 'src/bin/sub/x.rs', 'bin/x.rs', 'src/bin/x.py', 'src/bin/a/b/main.rs', 'bin/x/main.rs', 'src/bin/.rs',
     'src/routekit/sub/__init__.py', 'a/b/__init__.py', 'routekit/__init__.py', '__init__.py', 'src/__init__.py', 'lib/routekit/__init__.py',
     'src/Main.rs', 'src/main.rs.orig', '__main__.pyc', 'src/__init__.pyi', 'cmd/main.go', 'cmd/a/b/main.go', 'app/main.go', 'src/main.go',
   ];
