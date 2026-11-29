@@ -1,0 +1,57 @@
+# Version 2.71 semantic delta
+
+[Inferred] Candidate agent-decided amendment under VIS-4. No adoption is claimed; this file states exactly what changes so the change is reviewable as one delta (`NORMATIVE-CHANGE-WORKFLOW.md`). Every quoted text and count below was extracted from the bytes by script (a line diff of the requirement block and a word diff of each changed line), not transcribed: `docs/evidence/syzygy-3efd-55/example_premise_delta.py` writes this file.
+
+## Change class
+
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). One paragraph added after version 2.66's example-findings paragraph and two scenarios after the scenario "A page the example does not pass through is declared passed by", with five carried lines amended in place (2.66's sentence that left the premise unchecked, the first running-example scenario naming the file two steps cite, and the Case, Oracle and Falsifier lines): check reports one more repair finding of kind `example`, at `$.example.steps[0]`, for a v22 or later draft whose first step names a step's paragraph that cites no test, example or documentation file, by the cited path alone under the structure record's rules. This changes what the text requires: a new check of a v22 or v23 draft whose premise cites only ordinary source, vendored or generated paths now reports that finding and does not proceed to review. The render's re-check does not report it, so a stored draft that passed check still renders; no draft schema, brief version, record member, page, `machine.json` or provider-mode byte changes. Classified before review so a reviewer can contradict it.
+
+## Composition
+
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-cli-library-packs/proposed/polaris-generation/spec.md` (dossier CLI and library packs version 2.69, row A-365, tag `polaris-dossier-cli-library-packs-v2.69`; sha256 `147963a23d80cb28ff7410f94f5563754ae40e2f8b9f42bfc0c74e7ce043044a`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-example-premise/proposed/polaris-generation/spec.md`, sha256 `2dd969ec40bfce75afb3adf216b5c2da69f92c41e766e200e1aa81aac359d496`) replaces that text, composed after version 2.69. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.69's, byte for byte.
+
+## Carried unchanged
+
+[Observed] Of the predecessor requirement's 3035 lines, 3030 appear byte for byte and in order in the new text; 5 lines are amended in place, 0 removed and 14 inserted. Below, each edit is one item, so a line edited in several places gives several items (8 items over 5 lines). Of the 438 predecessor scenarios, every one is carried, and one, "The running example's ribbon links its steps across pages", has its WHEN line amended to name the file `e1` and `e2` cite. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-55/example_premise_build_spec.py`, which reproduces the spec byte for byte).
+
+## Amended in place
+
+[Observed] The title and preamble (file head, not requirement text) name version 2.71. In the requirement, each changed line, with the displaced words and the words that replace them:
+
+- After "…example's premise, the case it follows;": displaced "whether its citations name"; now "from version 2.71 check tests, by the cited path alone, that it cites".
+- After "…follows; whether its citations name a": displaced "test or"; now "test,".
+- After "…name a test or an example": inserted "or a documentation".
+- After "…an example file of the project": displaced "is not checked by this version."; now "(below).".
+- After "…to v17 and in schema v2.": inserted "For the running example's premise, vary the first step's cited paths over each premise class, each set-apart ground and an ordinary source file, with the first step resolved, unresolved and drawing each finding of version 2.66.".
+- After "…requirement's words, outside the coverage code.": inserted "For the running example's premise, fix each cited path's expected class and each expected finding as literals written from the requirement's words, outside the check code.".
+- After "…count; or a provider-mode byte changes.": inserted "For the running example's premise: a premise citing only ordinary source, vendored or generated paths passes check; a premise citing a test, an example or a documentation file is refused; a body is read; or the render refuses a draft that passed check under version 2.69 for its premise.".
+- After "…resting on sources and citing one": displaced "file;"; now "file, `README.md` for `e1` and `e2`;".
+
+## Added
+
+[Observed] 1 paragraph and 2 scenarios are inserted: "The premise cites a test, an example or a documentation file", "A stored draft whose premise cites ordinary source still renders". Its lines, as inserted:
+
+>
+> From version 2.71, for a v22 draft that carries `example` and whose path takes no `schema` finding at or below `$.example`, where `steps[0]` names a step's paragraph and draws none of the findings the paragraph above reports at `$.example.steps[0]`, Syzygy's check SHALL report one repair finding of kind `example` at `$.example.steps[0]`, with the detail `` <block>: the premise, the running example's first step, cites a test, an example or a documentation file of the project ``, `<block>` being the identity `steps[0]` names, where no citation of that paragraph names a premise file. A citation names a premise file where its `path`, read by the path alone under the rules of the structure record (version 2.3) at their versions, is set apart by neither `vendored-path` nor `generated-path` and either matches `tests-path`; has a directory segment, its basename aside, that is `example`, `examples`, `sample`, `samples`, `demo` or `demos`, the segments rule `server-entry` excludes; has more than one segment and a first segment that rule `docs-tree` names (`docs`, `doc` or `documentation`); or has an extension that rule `language-by-extension` names Markdown, reStructuredText or AsciiDoc. So a premise may cite `tests/save.c`, `src/note_test.go`, `examples/save/main.c`, `doc/saving.html` or `README.md`, and never only `src/note.c`, `vendor/lib/tests/save.c` or `build/examples/save.c`. No body is read, and no rule's bytes or version moves: the structure record's `rules` list is unchanged. That the cited file shows the case the premise states is the authoring session's report and the fidelity review's judgement, never a check; this finding tests the path's class alone. It follows every finding of the paragraph above and precedes the identity-screening findings of version 2.57. It is check's alone: the render's re-check of a draft that passed check reports the findings of version 2.66 and never this one, so a stored v22 or v23 draft that passed check before this version still renders the same bytes, while a new check of that draft reports it. Since the finding reads the draft alone, a draft checked under this version cannot gain it between its check and its render. A draft with this finding does not proceed to review until a resubmitted revision passes. No draft schema, brief, check record member, `machine.json`, `dossier.json`, `derived-structure.json` or page byte moves, and the provider mode renders no example.
+>
+> #### Scenario: The premise cites a test, an example or a documentation file
+>
+> - **WHEN** the draft of the first running-example scenario has `e1` cite the file `src/note.c` and nothing else, and has no other fault
+> - **THEN** check reports, after every finding of version 2.66, exactly one finding of version 2.71, of kind `example` at `$.example.steps[0]`, with the detail `` e1: the premise, the running example's first step, cites a test, an example or a documentation file of the project ``, and the draft does not proceed to review
+> - **AND** with `e1` citing instead any one of `tests/save.c`, `src/note_test.go`, `examples/save/main.c`, `doc/saving.html` and `README.md`, or `src/note.c` and `tests/save.c`, check reports no finding of version 2.71; with `e1` citing only `vendor/lib/tests/save.c` or only `build/examples/save.c` it reports that finding; and with the steps `["x9", "e1"]`, `x9` naming no block, it reports the `unresolved-reference` finding of version 2.66 at `$.example.steps[0]` and no finding of version 2.71
+>
+> #### Scenario: A stored draft whose premise cites ordinary source still renders
+>
+> - **WHEN** the v22 draft of the first running-example scenario, its `e1` citing only `src/note.c`, passed check under version 2.69 and its draft layer is in force
+> - **THEN** the render under this version re-checks it, reports no finding, and writes every page and `machine.json` byte for byte as version 2.69 writes them
+> - **AND** a new check of the same draft under this version reports the finding of version 2.71 at `$.example.steps[0]`, and the provider golden's bytes are unchanged
+
+Every other new sentence is appended to or set inside an existing line and appears above as an amendment.
+
+## Removed
+
+[Observed] 0 lines are removed.
+
+## Effect on bytes
+
+[Inferred] As `design.md` D4 states: once the code of syzygy-3efd.55 lands, check reports the new finding for a v22 or v23 draft whose premise cites no premise file; a draft whose premise cites one is checked exactly as before. The render's re-check, the brief, the draft schemas, every record, page and `machine.json`, and the provider mode are unchanged byte for byte.
