@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the state figure errata version (over claim-ledger equality 2.83) from the bytes of the predecessor and the new text. Usage: state_figure_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the state figure errata version (over top-unit coverage 2.84) from the bytes of the predecessor and the new text. Usage: state_figure_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.68'
-PRED = 'openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-state-figures-errata/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -65,7 +65,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier claim-ledger equality version 2.83, row A-361, tag `polaris-dossier-claim-ledger-equality-v2.83`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.83. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.83's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier top-unit coverage version 2.84, row A-363, tag `polaris-dossier-top-unit-coverage-v2.84`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.84. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.84's, byte for byte.
 
 ## Carried unchanged
 

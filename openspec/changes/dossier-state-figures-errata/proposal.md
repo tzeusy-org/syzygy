@@ -1,6 +1,6 @@
 # Dossier state figure errata — version 2.68
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over claim-ledger equality 2.83 (design D1), and named as errata over the wordings of state figures 2.67 and running example 2.66.
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over top-unit coverage 2.84 (design D1), and named as errata over the wordings of state figures 2.67 and running example 2.66.
 
 ## Why
 

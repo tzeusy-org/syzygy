@@ -12,12 +12,12 @@ No draft schema, brief version, finding, record, page byte or scenario moves; br
 |---|---|
 | `proposal.md` | Why, what changes, non-goals |
 | `design.md` | The label and numbers, each correction with the sentence before and after, composition and bytes |
-| `SEMANTIC-DELTA.md` | Exactly what changes against the version 2.83 text (claim-ledger equality), with displaced text quoted (generated from the bytes) |
+| `SEMANTIC-DELTA.md` | Exactly what changes against the version 2.84 text (top-unit coverage), with displaced text quoted (generated from the bytes) |
 | `proposed/polaris-generation/spec.md` | The complete MODIFIED requirement |
-| `GOVERNING-DEPENDENCIES.json` | The union of its warrants (checked by `scripts/check_spec_reconciliation.py` R4); version 2.83's, unchanged |
+| `GOVERNING-DEPENDENCIES.json` | The union of its warrants (checked by `scripts/check_spec_reconciliation.py` R4); version 2.84's, unchanged |
 | `tasks.md` | Delivery |
 
-[Observed] `scripts/check_spec_reconciliation.py` composes this version after 2.83 only once two conditions hold. First, one seven-column ledger row carries its tag, names the installing commit, links the spec at that commit and gives a revert. Second, the spec still hashes to the bytes the row binds. Until then the version is pending and the effective REQ-034 is version 2.83's.
+[Observed] `scripts/check_spec_reconciliation.py` composes this version after 2.84 only once two conditions hold. First, one seven-column ledger row carries its tag, names the installing commit, links the spec at that commit and gives a revert. Second, the spec still hashes to the bytes the row binds. Until then the version is pending and the effective REQ-034 is version 2.84's.
 
 ## Rollback after a veto
 
@@ -26,4 +26,4 @@ No draft schema, brief version, finding, record, page byte or scenario moves; br
 3. Then revert the commits the row names, with its recorded command.
 4. Append a new row recording the veto. A vetoed change is not adopted again without the owner.
 
-With the veto row in place, the checker reads the version 2.83 text as effective again.
+With the veto row in place, the checker reads the version 2.84 text as effective again.

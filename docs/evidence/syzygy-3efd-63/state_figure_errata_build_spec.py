@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the MODIFIED REQ-polaris-generation-034 of the state figure errata, version 2.68 (syzygy-3efd.63): the claim-ledger
-equality 2.83 text with five wordings of the state figures 2.67 and one of the running example 2.66 corrected to what the code
+"""Build the MODIFIED REQ-polaris-generation-034 of the state figure errata, version 2.68 (syzygy-3efd.63): the top-unit
+coverage 2.84 text with six wordings of the state figures 2.67 and one of the running example 2.66 corrected to what the code
 does and what those versions themselves require elsewhere.
 
-Built from the 2.83 bytes by anchored edits; every edit asserts its anchor occurs exactly once.
+Built from the 2.84 bytes by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: state_figure_errata_build_spec.py <worktree> <out>.
 
 1. 2.67's kind table: in a draft that takes the model of version 2.24 (schema v12, and v14 or later; v13 descends from v10
@@ -25,10 +25,10 @@ import sys
 V = '2.68'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-PREDECESSOR = 'openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier claim-ledger equality'
-PRED_VERSION = '2.83'
-PRED_NAME = 'claim-ledger equality'
+PREDECESSOR = 'openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier top-unit coverage'
+PRED_VERSION = '2.84'
+PRED_NAME = 'top-unit coverage'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 
 lines = src.split('\n')
