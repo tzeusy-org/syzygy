@@ -465,6 +465,13 @@ v21 gives each block of a section a reading depth by its place, 30 seconds, 5 mi
 Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
 
 With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
+
+[Claim-ledger equality amendment 2.83](openspec/changes/dossier-claim-ledger-equality) is agent-adopted in A-360.
+It replaces REQ-polaris-generation-034 from version 2.65, the reading depth (392 to 396 scenarios): check can compare
+the claim ledgers of two revisions of a draft, equal across a rewording, a reordering, a merge and a split, and
+reporting every change to a citation, marking, quotation, figure, excerpt or Unknown; no command runs it yet.
+
+With the claim-ledger equality version effective, Polaris has 39 requirements and 720 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
