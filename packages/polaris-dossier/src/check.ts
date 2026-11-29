@@ -5,13 +5,14 @@ import { isRecord, sha256 } from '@syzygy/support';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialStepResult } from './credential-probe.js';
 import { SESSION_ID_PATTERN } from './draft-schema.js';
 import { executionFlags } from './execution-flags.js';
-import { GitObjectReadRefusal, openPinnedObjectReader } from './git-object-reader.js';
+import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry } from './git-object-reader.js';
+import { openBodyReads } from './body-reads.js';
 import { isoOf } from './iso-of.js';
 import type { Outcome } from './outcome.js';
 import { readRunRecord } from './run-record.js';
 import { reverifyPinnedRevision } from './reverify.js';
 import { poleLimitOf, type RunConfig } from './run-config.js';
-import { placementSubjectOf, screenLoaderOf } from './screen.js';
+import { placementSubjectOf, screenLoaderOf, type DossierScreen } from './screen.js';
 import { REVISION_FILE, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { figureFitClass, readerAdvice, type ReaderAdvice } from './reader-advice.js';
 import { RUN_ADVICE_FILE, computeRunAdvice, mechanismEntries, writeRunAdvice } from './run-advice.js';
@@ -296,22 +297,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     }
     listedEntries = entries;
     if (entries !== undefined) {
-      const manifestReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-      manifestFacts = await deriveManifestFacts({
-        entries, screen, consented: checked.contentClasses,
-        read: async (manifestPath) => (await manifestReader.readBlobs([manifestPath]))[0]!,
-      });
-      // Lexical import facts (version 2.39, syzygy-3efd.89): each admitted TypeScript file through a third reader on the same clone whose
-      // object bound is 256 KiB, one call per file, collapsed to units from the listing and the manifest facts just derived.
-      const importReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: IMPORT_BLOB_LIMIT });
-      importFacts = await deriveImportFacts({
-        entries, screen, consented: checked.contentClasses, manifestFacts,
-        read: async (filePath) => (await importReader.readBlobs([filePath]))[0]!,
-      });
-      // The test names (version 2.84, syzygy-5dhm.78): each candidate test file through a fourth reader on the same clone whose object
-      // bound is 1 MiB, one call per file, as the render derives its own; they feed the salience ranking of the top-unit advice alone.
-      const testReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-      testNames = await deriveTestNames({ entries, screen, consented: checked.contentClasses, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });
+      ({ manifestFacts, importFacts, testNames } = await deriveCheckBodyFacts({
+        clonePath: subject.clone.path, pinned, openReader: deps.openReader, entries, screen, consented: checked.contentClasses,
+      }));
     }
   }
   if (credential.required && !credential.passed) {
@@ -673,4 +661,32 @@ export function checkSalience(treeFacts: Pick<TreeFacts, 'facts' | 'unitsNotList
       : { state: 'derived', facts: importFacts.facts, scanned: importFacts.scanned, sha256: importFactsDigest(importFacts) },
     testNames,
   });
+}
+
+/** The check's single-blob members, from the tree already listed (syzygy-5dhm.141). The declared manifest facts, then the lexical import
+ * facts (version 2.39, syzygy-3efd.89: each admitted TypeScript file, collapsed to units from the listing and the manifest facts just
+ * derived), then the test names (version 2.84, syzygy-5dhm.78: each candidate test file, as the render derives its own; they feed the
+ * salience ranking of the top-unit advice alone). Each file is read alone through a blob session of a reader on the clone bound as before:
+ * the manifests and test files through one session of a reader whose object bound is `MANIFEST_BLOB_LIMIT` (1 MiB), the TypeScript files
+ * through a session of their own reader bound at `IMPORT_BLOB_LIMIT` (256 KiB), so a file over its bound is refused as it was. */
+export async function deriveCheckBodyFacts(inputs: {
+  readonly clonePath: string; readonly pinned: string; readonly openReader: CheckDeps['openReader']; readonly entries: readonly TreeEntry[];
+  readonly screen: DossierScreen; readonly consented: readonly string[] | null;
+}): Promise<{ readonly manifestFacts: ManifestFacts; readonly importFacts: ImportFacts; readonly testNames: TestNames }> {
+  const { clonePath, pinned, openReader, entries, screen, consented } = inputs;
+  const bodies = openBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT);
+  try {
+    const manifestFacts = await deriveManifestFacts({ entries, screen, consented, read: bodies.read });
+    const imports = openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT);
+    let importFacts: ImportFacts;
+    try {
+      importFacts = await deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports.read });
+    } finally {
+      await imports.close();
+    }
+    const testNames = await deriveTestNames({ entries, screen, consented, read: bodies.read });
+    return { manifestFacts, importFacts, testNames };
+  } finally {
+    await bodies.close();
+  }
 }
