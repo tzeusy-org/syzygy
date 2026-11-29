@@ -506,11 +506,11 @@ describe('state figure: byte identity with version 2.66', () => {
     }
   });
 
-  it('renders the v23 old-names draft as the v20 one, apart from the bytes naming its schema or digest', async () => {
+  it('renders the v23 old-names draft as the v20 one but index.html, size-report.html and size-report.json, which reading depth changes', async () => {
     const v20 = (await rendered(A, oldNames(V20))).files, v23 = (await rendered(A, oldNames(V23))).files;
     expect([...v23.keys()].sort()).toEqual([...v20.keys()].sort());
-    // The files naming the draft's schema or digest, and the overview, which reads at depth (a v21 and later draft asks for reading depth by
-    // its schema, version 2.65): each figure itself is the same bytes, both drawn by the graph layout.
+    // Errata 2.68: the overview, which reads at depth (a v21 and later draft asks for reading depth by its schema, version 2.65), and the
+    // size report measuring it; no file names the schema. Each figure itself is the same bytes, both drawn by the graph layout.
     expect([...v23.keys()].filter((name) => v23.get(name) !== v20.get(name)).sort()).toEqual(['index.html', 'size-report.html', 'size-report.json']);
     for (const id of ['cycle', 'machine']) expect(figureOf(v23.get('index.html')!, id), id).toBe(figureOf(v20.get('index.html')!, id));
     expect(v23.get('index.html')).toContain('<div class="depth" data-depth="2"><figure data-visual-provenance="curated" id="figure-machine">');
