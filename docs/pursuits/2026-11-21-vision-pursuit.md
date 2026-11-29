@@ -456,6 +456,12 @@ as 2.62 with row A-354, and moved when main took 2.62 for the cliffs change):
   survivors argued equivalent in the record (a version guard behind a schema finding, a draft-layer
   guard behind the narrative test, and folded blocks no step can name). The driver ran from the
   session's scratch directory; each record stores every mutant's fragments and its commit.
+- Code review 1 (`docs/reviews/syzygy-3efd-54/R54-CODE-REVIEW-RAW.md`) said REVISE, two blocking
+  findings and seven notes, each dispositioned beside it. An analogy's halves are claim blocks only in
+  a v22 draft; the first of round 2's equivalents was wrong (a v7 subsection has no schema finding);
+  a `passesBy` reason is screened into the fidelity packet, failing closed. Round 3 (record
+  `docs/evidence/syzygy-3efd-54/running-example-mutation-r3-2026-11-29.json`) kills 9 of 11, the two
+  survivors the remaining equivalents, one argument restated to cover both callers.
 - Decided where the spec is open: the claim list names "an analogy's likeness and limit" after
   a card's body; a passed-by sentence sits inside the ribbon's `nav`, after its list, as the
   stated form gives it.
