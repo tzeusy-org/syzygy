@@ -8,7 +8,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md` (dossier hero Poles version 2.59, row A-353, tag `polaris-dossier-hero-poles-v2.59`; sha256 `a0ca75e07c533dcf7d858772995e0673dec22569ec1f56951fba5e415abb336d`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-html-figure-kinds/proposed/polaris-generation/spec.md`, sha256 `99d7f931fa99ebc52c533219f865b73ad393dd6778143080bd94260103e4f45e`) replaces that text, composed after version 2.59. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.59's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-hero-poles/proposed/polaris-generation/spec.md` (dossier hero Poles version 2.59, row A-353, tag `polaris-dossier-hero-poles-v2.59`; sha256 `a0ca75e07c533dcf7d858772995e0673dec22569ec1f56951fba5e415abb336d`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-html-figure-kinds/proposed/polaris-generation/spec.md`, sha256 `d1b0cc69213266fdf6c705a5ed540809b9dbb76343ea9286c4273393ab798381`) replaces that text, composed after version 2.59. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.59's, byte for byte.
 
 ## Carried unchanged
 
@@ -67,7 +67,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 > #### Scenario: An HTML figure kind with another kind's members is refused
 >
 > - **WHEN** a v20 draft's diagram `header`, at `$.diagrams[0]`, is a `record` that carries `nodes` and `edges` and no `fields`, and its diagram at `$.diagrams[1]` is a `flow` that carries `events`
-> - **THEN** check reports `figure-kind` findings at `$.diagrams[0].nodes` with the detail `` header: a record takes `fields`, not `nodes` ``, at `$.diagrams[0].edges` with the detail `` header: a record takes `fields`, not `edges` ``, at `$.diagrams[0]` with the detail `` header: a record takes `fields`; it lacks `fields` `` and at `$.diagrams[1].events`, and no `schema` finding at those paths
+> - **THEN** check reports `figure-kind` findings at `$.diagrams[0].nodes` with the detail `` the diagram "header": a record takes `fields`, not `nodes` ``, at `$.diagrams[0].edges` with the detail `` the diagram "header": a record takes `fields`, not `edges` ``, at `$.diagrams[0]` with the detail `` the diagram "header": a record takes `fields`; it lacks `fields` `` and at `$.diagrams[1].events`, and no `schema` finding at those paths
 > - **AND** a draft whose hero names a produced overview `timeline` `history` draws a finding of kind `hero` at `$.hero.figure` with the detail `` history: the hero is a figure of a graph kind ``, and a walk whose `figure` names a `stack` `layers` draws a finding of kind `walk` at the walk's `figure` with the detail `` layers: a walk's figure is of a graph kind ``
 >
 > #### Scenario: HTML figure kinds in an earlier schema

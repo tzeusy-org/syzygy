@@ -81,3 +81,5 @@
 | 11 | Note | "The attributes a graph figure on that page carries" was open-ended | Repaired: the attributes a sequence figure carries, `data-visual-provenance="curated"` and `id="figure-<identity>"` |
 | 12 | Note | Some expected values were not literals | Repaired: the scenarios give fixture ids, literal `figureStructures` entries, literal `figure-kind` details and the walk finding's kind (`walk`) and the hero's (`hero`, at `$.hero.figure`) |
 | 13 | Note | 2.61 also says "timeline" | Answered in D1: unrelated, and no class, member or page name collides |
+
+[Observed] Found while aligning the code, after the repair above: the literal `figure-kind` details that note 12's repair added to the members scenario read `header: a record takes …`, but the rule of version 2.5 names a diagram as `the diagram "header"` in that finding (unlike `figure-matrix` and `field-version`, which name it by its identity alone). The scenario now gives the rule's own words, and the code's test pins them.

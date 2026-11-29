@@ -2549,7 +2549,7 @@ warrants:
 #### Scenario: An HTML figure kind with another kind's members is refused
 
 - **WHEN** a v20 draft's diagram `header`, at `$.diagrams[0]`, is a `record` that carries `nodes` and `edges` and no `fields`, and its diagram at `$.diagrams[1]` is a `flow` that carries `events`
-- **THEN** check reports `figure-kind` findings at `$.diagrams[0].nodes` with the detail `` header: a record takes `fields`, not `nodes` ``, at `$.diagrams[0].edges` with the detail `` header: a record takes `fields`, not `edges` ``, at `$.diagrams[0]` with the detail `` header: a record takes `fields`; it lacks `fields` `` and at `$.diagrams[1].events`, and no `schema` finding at those paths
+- **THEN** check reports `figure-kind` findings at `$.diagrams[0].nodes` with the detail `` the diagram "header": a record takes `fields`, not `nodes` ``, at `$.diagrams[0].edges` with the detail `` the diagram "header": a record takes `fields`, not `edges` ``, at `$.diagrams[0]` with the detail `` the diagram "header": a record takes `fields`; it lacks `fields` `` and at `$.diagrams[1].events`, and no `schema` finding at those paths
 - **AND** a draft whose hero names a produced overview `timeline` `history` draws a finding of kind `hero` at `$.hero.figure` with the detail `` history: the hero is a figure of a graph kind ``, and a walk whose `figure` names a `stack` `layers` draws a finding of kind `walk` at the walk's `figure` with the detail `` layers: a walk's figure is of a graph kind ``
 
 #### Scenario: HTML figure kinds in an earlier schema
