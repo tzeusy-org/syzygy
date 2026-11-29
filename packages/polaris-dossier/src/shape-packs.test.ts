@@ -202,6 +202,15 @@ describe('shape packs: the command-line and library packs (version 2.69)', () =>
     // With no page plan, the server selection is still version 1 itself.
     expect(composePagePlan([DEFAULT_PACK, SERVER_PACK])).toEqual([]);
   });
+
+  it('gives a composed text, never version 1, where the dimensions are version 1\'s but a page plan is composed', () => {
+    // A pack whose one dimension repeats the default's bytes and which adds a plan: the dimensions compose to version 1's own lines.
+    const planOnly = { ...CLI_PACK, id: 'plan-only', selectedBy: null, dimensions: [DEFAULT_PACK.dimensions[0]!] };
+    const composed = composeReaderStandards([DEFAULT_PACK, SERVER_PACK, planOnly]);
+    expect(composed.packs).toEqual(['default@1', 'server@1', 'plan-only@1']);
+    expect(composed.sha256).not.toBe(V1_SHA);
+    expect(composed.text).toContain('- **A page plan for this shape.**');
+  });
 });
 
 describe('the design packet carries the standards the brief carried', () => {
