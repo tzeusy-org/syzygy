@@ -69,6 +69,8 @@ describe('top-unit coverage: rule top-unit-coverage version 1', () => {
     expect(coverage.state === 'derived' && coverage.units.map(({ unit, state }) => [unit, state])).toEqual([['lit', 'covered'], ['dark', 'unknown']]);
   });
 
+  // R-TOPUNIT-1 F4: rule `salience-rank` version 1 never gives inbound the state `complete`, so the `complete` terms below are a synthetic
+  // input that pins the predicate; every ranking a render or check derives today has the caution.
   it('marks the terms incomplete wherever one is partial or Unknown, and carries the units not listed', () => {
     const complete = { inbound: { state: 'complete' as const, importFactsSha256: null }, files: { state: 'complete' as const }, tests: { state: 'complete' as const } };
     expect(topUnitCoverage(draft(), ranking([['a', 1, 0, 1, 0]], { terms: complete }))).toMatchObject({ termsIncomplete: false, unitsNotListed: 0 });
@@ -81,9 +83,16 @@ describe('top-unit coverage: check\'s advice', () => {
   it('advises each uncovered top unit by name, never a declined or an Unknown one', () => {
     const doc = draft({ discovery: { inspected: [], selected: [], unresolved: [], deferred: [], stoppingReason: 'done', excluded: [{ path: 'b', reason: 'Fixtures.' }] } });
     const advice = topUnitAdvice(doc, ranking([['a', 9, 2, 1, 0], ['b', 5, 1, 1, 0], ['c', 0, null, null, null]]));
-    expect(advice).toMatchObject({ state: 'derived', counts: { top: 3, covered: 0, declined: 1, uncovered: 1, unknown: 1 }, unknownUnits: ['c'] });
+    expect(advice).toMatchObject({ state: 'derived', counts: { top: 3, covered: 0, declined: 1, uncovered: 1, unknown: 1 }, unknownUnits: ['c'],
+      terms: { inbound: 'partial', files: 'complete', tests: 'complete' } });
     expect(advice.state === 'derived' && advice.advisories).toEqual([{ unit: 'a', rank: 1,
       detail: 'the unit `a`, rank 1 of the salience ranking (score 9), is cited nowhere in the dossier\'s reading content: where the dossier should explain it, cite a file under it; where it should not, list `a` among discovery\'s excluded paths with the reason' }]);
+  });
+
+  it('is Unknown with the error\'s name, never a throw, where the coverage cannot be computed (R-TOPUNIT-1 F5)', () => {
+    const throwing = { ...ranking([['a', 1, 0, 1, 0]]), get units(): never { throw new RangeError('x'); } } as Salience;
+    expect(topUnitCoverage(draft(), throwing)).toEqual({ state: 'unknown', why: 'the top-unit coverage could not be computed (RangeError)' });
+    expect(topUnitAdvice(draft(), throwing)).toMatchObject({ state: 'unknown', why: 'the top-unit coverage could not be computed (RangeError)' });
   });
 
   it('is Unknown where the ranking is', () => {

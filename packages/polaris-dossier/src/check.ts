@@ -22,7 +22,7 @@ import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './c
 import { deriveStructure, deriveTreeFacts, secretOrUnder, structureUnknown, type StructureRecord, type TreeFacts } from './derive.js';
 import { inventoryCoverageAdvice, type InventoryCoverageAdvice } from './inventory-coverage.js';
 import { questionKindAdvice, type QuestionKindAdvice } from './question-kinds.js';
-import { deriveSalience, salienceUnknown, type Salience } from './salience.js';
+import { deriveSalience, salienceUnknown, type Salience, type SalienceImports } from './salience.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { topUnitAdvice, type TopUnitAdvice } from './top-unit-coverage.js';
 import { derivedRecordFile, encodeDerivedRecord, secretPathOf } from './derived-record.js';
@@ -660,7 +660,9 @@ function readSubject(file: string, noun: string): Uint8Array | string {
 }
 
 /** The salience ranking from what a check derives itself (version 2.84): every unit fact Observed at this check, which listed the tree. */
-export function checkSalience(treeFacts: TreeFacts | undefined, importFacts: ImportFacts | undefined, testNames: TestNames | undefined): Salience {
+export function checkSalience(treeFacts: Pick<TreeFacts, 'facts' | 'unitsNotListed'> | undefined,
+  importFacts: Pick<Extract<SalienceImports, { state: 'derived' }>, 'state' | 'facts' | 'scanned'> | { readonly state: 'unknown' } | undefined,
+  testNames: TestNames | undefined): Salience {
   if (treeFacts === undefined || testNames === undefined) return salienceUnknown('the pinned tree could not be listed at this check');
   return deriveSalience({
     structure: { state: 'derived', unitsNotListed: treeFacts.unitsNotListed,

@@ -2353,6 +2353,10 @@ describe('check: top-unit advice (version 2.84)', () => {
     const { run, result } = await checked(mutate(withoutP2));
     expect(result.topUnitAdvice).toMatchObject({ state: 'derived', rule: { id: 'top-unit-coverage', version: 1 },
       counts: { top: 2, covered: 1, declined: 0, uncovered: 1, unknown: 0 }, unknownUnits: [] });
+    // R-TOPUNIT-1 F1: check ranks over the test names it derived itself: the test-name rules read every candidate and find none, so tests
+    // is `complete`, and the input cut to Unknown makes it `unknown`. The fixture holds no `package.json`, so the import rules scan no file
+    // and inbound is Unknown; `salience.test.ts` pins that check's ranking reads its import facts.
+    expect(result.topUnitAdvice).toMatchObject({ terms: { inbound: 'unknown', files: 'complete', tests: 'complete' } });
     expect((result.topUnitAdvice as { advisories: unknown }).advisories).toEqual([{ unit: 'docs', rank: 2,
       detail: 'the unit `docs`, rank 2 of the salience ranking (score 2), is cited nowhere in the dossier\'s reading content: where the dossier should explain it, cite a file under it; where it should not, list `docs` among discovery\'s excluded paths with the reason' }]);
     for (const file of ['checks/rev-0.json', 'steps.jsonl']) expect(read(run, file)).not.toContain('topUnitAdvice');

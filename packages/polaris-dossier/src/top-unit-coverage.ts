@@ -3,7 +3,7 @@ import type { LocalPage, LocalPageGroup } from '@syzygy/polaris-generation-core/
 import { collectCitations } from './check-derive.js';
 import { list, text } from './check-model.js';
 import { SALIENCE_RANK } from './derive-rules.js';
-import type { Salience } from './salience.js';
+import type { Salience, SalienceTermState } from './salience.js';
 
 /**
  * Top-unit coverage (REQ-polaris-generation-034 version 2.84, syzygy-5dhm.78, pursuit move R19 slice 2): which of the units the salience
@@ -57,6 +57,8 @@ export type TopUnitCoverage =
     readonly counts: { readonly top: number; readonly covered: number; readonly declined: number; readonly uncovered: number; readonly unknown: number };
     /** Top-level directories the structure did not list, so the ranking could not place them. */
     readonly unitsNotListed: number;
+    /** The state of each of the ranking's three terms. */
+    readonly terms: { readonly inbound: SalienceTermState; readonly files: SalienceTermState; readonly tests: SalienceTermState };
     /** Whether any of the ranking's terms is partial or Unknown, so a unit's place may be lower than its measure would give it. */
     readonly termsIncomplete: boolean;
   }
@@ -65,7 +67,14 @@ export type TopUnitCoverage =
 /** The top-level unit a cited repository path lies under: its first segment, or null for a path at the root. */
 const unitOf = (path: string): string | null => { const slash = path.indexOf('/'); return slash <= 0 ? null : path.slice(0, slash); };
 
+/** Never throws: any failure to compute is the Unknown form with the error's name, so the coverage can fail no check and no render. */
 export function topUnitCoverage(draft: unknown, salience: Salience): TopUnitCoverage {
+  try { return decide(draft, salience); } catch (cause) {
+    return { state: 'unknown', why: `the top-unit coverage could not be computed (${cause instanceof Error ? cause.name : 'unknown-error'})` };
+  }
+}
+
+function decide(draft: unknown, salience: Salience): TopUnitCoverage {
   if (salience.state !== 'derived') return { state: 'unknown', why: `the salience ranking is Unknown (${salience.why})` };
   const doc: Readonly<Record<string, unknown>> = isRecord(draft) ? draft : {};
   const cited = new Set<string>();
@@ -98,6 +107,7 @@ export function topUnitCoverage(draft: unknown, salience: Salience): TopUnitCove
     state: 'derived', rule: TOP_UNIT_COVERAGE, ranking: { rule: SALIENCE_RANK.id, ruleVersion: SALIENCE_RANK.version }, limit: TOP_UNIT_LIMIT, units,
     counts: { top: units.length, covered: count('covered'), declined: count('declined'), uncovered: count('uncovered'), unknown: count('unknown') },
     unitsNotListed: salience.unitsNotListed,
+    terms: { inbound: terms.inbound.state, files: terms.files.state, tests: terms.tests.state },
     termsIncomplete: [terms.inbound.state, terms.files.state, terms.tests.state].some((state) => state !== 'complete'),
   };
 }
@@ -109,23 +119,23 @@ export type TopUnitAdvice =
     readonly rule: typeof TOP_UNIT_COVERAGE;
     readonly note: string;
     readonly counts: Extract<TopUnitCoverage, { state: 'derived' }>['counts'];
+    /** The state of each of the ranking's three terms, as check derived them, so the author sees which counts are floors or Unknown. */
+    readonly terms: Extract<TopUnitCoverage, { state: 'derived' }>['terms'];
     readonly advisories: readonly { readonly unit: string; readonly rank: number; readonly detail: string }[];
     /** Top units the ranking measured no term of: neither covered nor advised. */
     readonly unknownUnits: readonly string[];
   }
   | { readonly state: 'unknown'; readonly why: string; readonly note: string };
 
-const NOTE = `Advice: it sets no outcome and is not stored in the check record. The top units are the first ${TOP_UNIT_LIMIT} units of rule \`${SALIENCE_RANK.id}\` version ${SALIENCE_RANK.version}, ranked from what this check derived from the pinned tree; each listed is cited by no citation in the draft's introduction, sections, diagrams, deep dives or task routes, and its path is not among discovery's excluded or deferred paths. The ranking is Inferred: a rank never says a unit matters, only where the formula puts it.`;
+const NOTE = `Advice: it sets no outcome and is not stored in the check record. The top units are the first ${TOP_UNIT_LIMIT} units of rule \`${SALIENCE_RANK.id}\` version ${SALIENCE_RANK.version}, ranked from what this check derived from the pinned tree; each listed is cited by no citation in the draft's introduction, sections, diagrams, deep dives or task routes, and its path is not among discovery's excluded or deferred paths with a reason that is not blank. The ranking is Inferred: a rank never says a unit matters, only where the formula puts it.`;
 const UNKNOWN_NOTE = 'Advice: it sets no outcome and is not stored in the check record. Which top units the draft cites is Unknown at this check, never none.';
 
 export function topUnitAdvice(draft: unknown, salience: Salience): TopUnitAdvice {
-  let coverage: TopUnitCoverage;
-  try { coverage = topUnitCoverage(draft, salience); } catch (cause) {
-    return { state: 'unknown', why: `the top-unit coverage could not be computed (${cause instanceof Error ? cause.name : 'unknown-error'})`, note: UNKNOWN_NOTE };
-  }
+  const coverage = topUnitCoverage(draft, salience);
   if (coverage.state !== 'derived') return { state: 'unknown', why: coverage.why, note: UNKNOWN_NOTE };
   return {
     state: 'derived', rule: TOP_UNIT_COVERAGE, note: NOTE, counts: coverage.counts,
+    terms: coverage.terms,
     advisories: coverage.units.filter((unit) => unit.state === 'uncovered').map((unit) => ({
       unit: unit.unit, rank: unit.rank,
       detail: `the unit \`${unit.unit}\`, rank ${unit.rank} of the salience ranking (score ${unit.score}), is cited nowhere in the dossier's reading content: where the dossier should explain it, cite a file under it; where it should not, list \`${unit.unit}\` among discovery's excluded paths with the reason`,
