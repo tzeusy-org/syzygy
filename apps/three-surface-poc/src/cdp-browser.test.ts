@@ -480,6 +480,13 @@ describe('Chrome singleton directory (syzygy-bpyt.4.11)', () => {
     expect(existsSync(victim)).toBe(false);
   });
 
+  it('launches Chrome without its component updater, which leaves download directories in the temp directory', () => {
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'cdp-browser.ts'), 'utf8');
+    const launch = source.slice(source.indexOf('export async function launchBrowser('));
+    const args = launch.slice(launch.indexOf('const args = ['), launch.indexOf('];'));
+    expect(args.match(/^\s*'--disable-component-update',$/gm)).toHaveLength(1);
+  });
+
   it('has one profile creator, launchBrowser\'s mkdtempSync, and no production caller outside cdp-browser.ts: the reason item 3 refuses no writable profile', () => {
     const dir = dirname(fileURLToPath(import.meta.url));
     const production = readdirSync(dir).filter((name) => name.endsWith('.ts') && !/\.test(?:-support|kit)?\.ts$|\.testkit\.ts$/.test(name));
