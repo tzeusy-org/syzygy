@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The branch `agent/syzygy-3efd.99` at `e09a34f68` (syzygy-3efd.99): `docs/polaris-generation/dossier-corpus-v2.json`, a new sealed corpus whose surveys record the `cli-entry` and `library-entry` traits of REQ-polaris-generation-034 version 2.69 beside `server-entry`, the format-2 reading in `packages/polaris-dossier/src/corpus.ts`, and agent adoption row A-367. The review establishes no adoption.
+[Observed] The branch `agent/syzygy-3efd.99` at `e09a34f68` (syzygy-3efd.99): version 2 of the Polaris dossier corpus (`dossier-corpus-v2.json` under the generation docs), a new sealed corpus whose surveys record the `cli-entry` and `library-entry` traits of REQ-polaris-generation-034 version 2.69 beside `server-entry`, the format-2 reading in `packages/polaris-dossier/src/corpus.ts`, and agent adoption row A-367. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 
