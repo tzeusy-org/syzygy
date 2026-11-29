@@ -446,6 +446,13 @@ lets a figure be a record layout, a stack, a timeline or a comparison matrix, re
 three ordered lists and a table with scoped header cells that reflow so no figure scrolls sideways.
 
 With the HTML figure kinds version effective, Polaris has 39 requirements and 694 scenarios.
+
+[Reading depth amendment 2.65](openspec/changes/dossier-reading-depth) is agent-adopted in A-358.
+It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (694 to 700 scenarios): draft schema
+v21 gives each block of a section a reading depth by its place, 30 seconds, 5 minutes or everything, promotes an
+Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
+
+With the reading depth version effective, Polaris has 39 requirements and 700 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
