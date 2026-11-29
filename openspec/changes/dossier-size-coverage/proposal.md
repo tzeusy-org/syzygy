@@ -10,7 +10,7 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: four paragraphs and nine scenarios (`SEMANTIC-DELTA.md`).
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: four paragraphs and ten scenarios (`SEMANTIC-DELTA.md`).
 
 ## Non-goals
 
@@ -18,4 +18,4 @@
 - any scout session, atlas page, brief change or page plan chosen by the tier: the tier is stated and chooses nothing;
 - reading a file body to measure it, or a line count;
 - deep-read evidence beyond the discovery account's `inspected` list (citations, excerpts): a later version may widen the band's evidence;
-- the size of any blob a private repository's screen withholds.
+- in a private repository, the size of any file but a deep-read one.
