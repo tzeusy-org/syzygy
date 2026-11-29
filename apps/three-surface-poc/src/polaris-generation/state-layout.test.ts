@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { figureToMermaid } from '@syzygy/polaris-generation-core/live';
 import { layoutState, renderStateSvg } from './diagram-layout.js';
+import { FIGURE_KINDS_CSS, figureKindsCss, stateFigureCss } from './dossier-site.js';
 
 // The state figure (REQ-polaris-generation-034 version 2.67, syzygy-3efd.63). Every expected coordinate is worked by hand from the
 // requirement's constants: state i at (24, 24 + 104 i), 176 x 56; a step at x = 112 from 80 + 104 i to 128 + 104 i, its badge at
@@ -85,5 +87,35 @@ describe('state drawing', () => {
     const moves = [move('t', 'a', 'b', 'One two three four five six seven eight nine ten eleven twelve', 'unknown')];
     const svg = renderStateSvg({ states: [state('a', 'A'), state('b', 'B')], transitions: moves }, 0, escape);
     expect(svg).toContain('<text x="250" y="31"><tspan x="250" dy="0">One two three four</tspan><tspan x="250" dy="16">five six seven eight… ?</tspan></text>');
+  });
+});
+
+describe('state source and rules', () => {
+  it('writes the declarative source by position, the header alone at level 0 (spec scenario 2)', () => {
+    const cite = { sourceIds: ['s1'] };
+    expect(figureToMermaid({ kind: 'state', states: RUN.map(st => ({ ...st, ...cite })), transitions: RUN_MOVES.map(t => ({ ...t, ...cite })) })).toBe([
+      'stateDiagram-v2', '  state "Idle" as s0', '  state "Running" as s1', '  state "Done" as s2', '  s0 --> s1: Start pressed', '  s1 --> s1: Tick',
+      '  s1 --> s0: Reset', '  s1 --> s2: Finished', '  class s0,s1,s2 inferred', '  classDef inferred stroke-dasharray:6 4',
+      '  classDef unknown stroke-dasharray:2 4', ''].join('\n'));
+  });
+
+  it('marks an Unknown label in the source and refuses a reference that names no state', () => {
+    const states = [{ id: 'a', label: 'A', sourceIds: [], epistemic: 'unknown' as const }, { id: 'b', label: 'B', sourceIds: [], epistemic: 'observed' as const }];
+    expect(figureToMermaid({ kind: 'state', states, transitions: [{ id: 't', from: 'a', to: 'b', label: 'Go', sourceIds: [], epistemic: 'unknown' }] }))
+      .toBe('stateDiagram-v2\n  state "A #40;unknown#41;" as s0\n  state "B" as s1\n  s0 --> s1: Go #40;unknown#41;\n  class s0 unknown\n  classDef inferred stroke-dasharray:6 4\n  classDef unknown stroke-dasharray:2 4\n');
+    expect(() => figureToMermaid({ kind: 'state', states, transitions: [{ id: 't', from: 'a', to: 'gone', label: 'Go', sourceIds: [], epistemic: 'unknown' }] })).toThrow('unknown-state');
+  });
+
+  it('carries one width rule per drawn width after the stepper rules, in increasing order, only where a state figure renders', () => {
+    const rule = (w: number) => `@container (width < ${w}px){.figure-forms[data-figure-width="${w}"]>.figure-drawing{display:none}.figure-forms[data-figure-width="${w}"]>.figure-stepper{display:block}}`;
+    const css = figureKindsCss(true, false, [524, 504, 524]);
+    expect(css.startsWith(FIGURE_KINDS_CSS)).toBe(true);
+    expect(css.slice(FIGURE_KINDS_CSS.length).startsWith(`${rule(504)}${rule(524)}.figure-drawing circle.badge{`)).toBe(true);
+    expect(css.split(rule(504)).length).toBe(2);
+    expect(figureKindsCss(true, false)).toBe(FIGURE_KINDS_CSS);
+    expect(figureKindsCss(true, true)).not.toContain('circle.badge');
+    expect(FIGURE_KINDS_CSS).not.toContain('data-figure-width="504"');
+    expect(stateFigureCss([504])).toBe(`${rule(504)}.figure-drawing circle.badge{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}`
+      + '.figure-drawing .inferred>circle.badge{stroke-dasharray:6 4}.figure-drawing .unknown>circle.badge{stroke-dasharray:2 4}.figure-drawing text.badge-number{fill:var(--muted)}');
   });
 });
