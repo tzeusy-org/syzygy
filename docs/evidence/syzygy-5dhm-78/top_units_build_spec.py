@@ -39,11 +39,14 @@ PARAGRAPHS = [
     'check derived itself: the units of the tree it listed by rule `top-level-unit` version 1, each count Observed at that check, the '
     'import facts it derived, and test names it derives from the same tree by the render\'s test-name rules, each candidate file read '
     'alone through a pinned reader whose object bound is 1 MiB. The member is `{"state": "derived", "rule": {"id": "top-unit-coverage", '
-    '"version": 1}, "note", "counts": {"top", "covered", "declined", "uncovered", "unknown"}, "advisories", "unknownUnits"}`, `advisories` '
+    '"version": 1}, "note", "counts": {"top", "covered", "declined", "uncovered", "unknown"}, "terms": {"inbound", "files", "tests"}, '
+    '"advisories", "unknownUnits"}`, `terms` holding the state of each of the ranking\'s three terms as that check derived them, so the '
+    'author sees which counts are floors or Unknown, `advisories` '
     'holding, in rank order, one `{"unit", "rank", "detail"}` for each `uncovered` top unit and none for a `declined` or `unknown` one, so '
     f'that a unit the author declines is not advised again, each `detail` being, in these words: `{ADVICE_DETAIL}`; and `unknownUnits` '
     'the names of the `unknown` top units in rank order. Where the ranking is Unknown, or the coverage cannot be computed, the member is '
-    '`{"state": "unknown", "why", "note"}` with the reason, never an empty list or a count of zero. A unit\'s name is a top-level directory '
+    '`{"state": "unknown", "why", "note"}` with the reason, never an empty list or a count of zero; the rule never throws, a failure to '
+    'compute being that form with the reason `the top-unit coverage could not be computed (<error name>)`. A unit\'s name is a top-level directory '
     'that rule `top-level-unit` lists, which names no path a secret detector matches; a decline\'s reason is never reported.',
     # The review page.
     'Each render in the operator-agent mode SHALL state the same coverage, decided over its own `salience` member and the draft as it '
@@ -57,10 +60,12 @@ PARAGRAPHS = [
     'author, among discovery\'s <excluded|deferred> paths`, `cited nowhere in the reading content` or `Unknown: the ranking measured none '
     'of its terms`; then, where the ranking\'s structure does not list some top-level directories, `<n> top-level directory was|directories '
     'were not listed, so the ranking could not place it|them`; then, where any of the ranking\'s three terms is `partial` or `unknown`, '
-    '`A term of the ranking is partial or Unknown here, so a unit may rank lower than its full measure would put it`. A decline\'s reason '
-    'is shown on the Discovery page, not here. Where the member `salience` is `unknown` the group holds instead one item marked Unknown, '
-    'with RFC2-24 reason `missing-evidence`, titled `Top-unit coverage`, whose text is `Which top-ranked units this dossier cites is '
-    'Unknown at this render: the salience ranking is Unknown (<why>).`, never a count of zero. The group adds no page, link, script or '
+    '`A term of the ranking is partial or Unknown here, so a unit may rank lower than its full measure would put it`, which every render '
+    'states while rule `salience-rank` version 1 gives the `inbound` term no `complete` state. A decline\'s reason '
+    'is shown on the Discovery page, not here. Where the coverage is Unknown, because the member `salience` is `unknown` or the coverage '
+    'could not be computed, the group holds instead one item marked Unknown, with RFC2-24 reason `missing-evidence`, titled `Top-unit '
+    'coverage`, whose text is `Which top-ranked units this dossier cites is Unknown at this render: <reason>.`, the reason being `the '
+    'salience ranking is Unknown (<why>)` or the failure\'s, never a count of zero. The group adds no page, link, script or '
     '`machine.json` member; every other group and page keeps its bytes, and a provider-mode render, which has no review page of this '
     'form, changes no byte. Check\'s ranking and the render\'s may differ where the render holds a count as Unknown that check Observed; '
     'each states the coverage over its own ranking.',
@@ -72,7 +77,7 @@ SCENARIOS = '''
 #### Scenario: An uncovered top unit named in check's advice
 
 - **WHEN** check lists a tree whose top-level units are `src` (3 files) and `docs` (2 files, no import into it and no test name), and a draft that parses cites `src/kestrel.c` in its sections and nothing under `docs` in its reading content
-- **THEN** the report's `topUnitAdvice` is `derived`, its counts are `top` 2, `covered` 1, `declined` 0, `uncovered` 1 and `unknown` 0, and its one advisory is `{"unit": "docs", "rank": 2, "detail": "the unit `docs`, rank 2 of the salience ranking (score 2), is cited nowhere in the dossier's reading content: where the dossier should explain it, cite a file under it; where it should not, list `docs` among discovery's excluded paths with the reason"}`
+- **THEN** the report's `topUnitAdvice` is `derived`, its counts are `top` 2, `covered` 1, `declined` 0, `uncovered` 1 and `unknown` 0, its `terms` are `inbound` `unknown` (no `package.json`, so the import rules scan no file), `files` `complete` and `tests` `complete`, and its one advisory is `{"unit": "docs", "rank": 2, "detail": "the unit `docs`, rank 2 of the salience ranking (score 2), is cited nowhere in the dossier's reading content: where the dossier should explain it, cite a file under it; where it should not, list `docs` among discovery's excluded paths with the reason"}`
 - **AND** the check's outcome and findings are those without the advice, and neither the stored check record nor `steps.jsonl` holds `topUnitAdvice`
 
 #### Scenario: A declined unit not advised again
