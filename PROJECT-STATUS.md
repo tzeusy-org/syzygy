@@ -439,6 +439,19 @@ render reads the version headings of changelog and release-notes files and publi
 
 With the changelog timeline version effective, Polaris has 39 requirements and 685 scenarios.
 
+[Cliffs amendment 2.62](openspec/changes/dossier-cliffs) is agent-adopted in A-343.
+It replaces REQ-polaris-generation-034 from version 2.61, the changelog timeline (361 to 369 scenarios): each operator-agent
+render reads the limits and defaults its code and configuration declare and publishes them on `reference/cliffs.html`.
+
+With the cliffs version effective, Polaris has 39 requirements and 693 scenarios.
+
+[Hero Poles amendment 2.59](openspec/changes/dossier-hero-poles) is agent-adopted in A-353.
+It replaces REQ-polaris-generation-034 from version 2.62, the cliffs (369 to 378 scenarios): draft schema v19
+lets the hero's regions name the Poles that explain them, check refuses a region naming a missing Pole, and the hero's
+boxes link to their Poles' pages with each Pole's colour and name, with no script.
+
+With the hero Poles version effective, Polaris has 39 requirements and 702 scenarios.
+
 [Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
 It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 52 scenarios), in force only while
 2.28 is: review-check screens every string and member name of a fidelity or design verdict, or its whole text where it
@@ -446,7 +459,7 @@ is not one bounded JSON object, with the run's secret detectors; a match, or a c
 the verdict, which is frozen as a fixed document carrying none of its bytes. Await screens a verdict it writes from
 standard input the same way.
 
-With the verdict screening version effective, Polaris has 39 requirements and 691 scenarios.
+With the verdict screening version effective, Polaris has 39 requirements and 708 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

@@ -347,3 +347,27 @@ Three review rounds; the raw texts are kept beside the owner packet. Corrected i
 - **Lane structure.** Each lane ran its full unit list in one dispatch, checkpointing per unit.
   No engineering audit lane ran; run 3's engineering findings were not re-verified `[Unknown]`.
 - **No harvest file is committed.** The data file holds every unit's structured output.
+
+## Delivery: syzygy-3efd.34, walk steps and elements tied both ways
+
+`[Observed]` Code on `agent/syzygy-3efd.34`, stated by REQ-polaris-generation-034 version 2.58
+(row A-351, tag `polaris-dossier-walk-coverage-v2.58`, on `agent/syzygy-3efd.34-spec`):
+
+- A page holding a walk outlines a step's box while its list item is under the pointer or holds
+  the focus, and the item while its box does, by `:has()` rules alone; following a step's link
+  still outlines its box by `:target` where `:has()` is not applied. The markup gains no byte.
+- A walked figure's layer holds a box over each cited edge label, linking the cited lines.
+- `syzygy dossier check` reports `walkCoverage` (steps over the elements a step may name,
+  `null` where the base map is not established); it gates nothing and no record carries it.
+- No page holds a script, and the provider golden is unchanged.
+- Tests: a browser test for both directions under focus and pointer, with a keyboard sweep of
+  the figure's 14 links (no navigation, under 200 presses); a coverage unit test with literals;
+  an integration test that no run file carries the member.
+- Mutation run round 2 (record `docs/evidence/syzygy-3efd-34/walk-coverage-code-mutation-2026-11-29.json`):
+  26 of 28 killed. One survivor is argued equivalent (a base edge carries no citation). One is
+  a stated gap: no fixture makes the coverage computation throw, so its catch is unexercised.
+- After the spec review (R-WALKCOV-SPEC-1): a step box outlines its item only from its
+  `walk-source` link, never from a zoom link it also holds; a test seam now makes the coverage
+  computation throw and pins that check is unchanged, closing the gap above.
+- Mutation run round 3 at those repairs (record `docs/evidence/syzygy-3efd-34/walk-coverage-code-mutation-r3-2026-11-29.json`):
+  29 of 30 killed, the one survivor the base-edge mutant argued equivalent above.

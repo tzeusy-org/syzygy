@@ -158,6 +158,28 @@ export const DOC_REFERENCE = {
   outcomes: ['resolves', 'document-only', 'unknown'],
 } as const;
 
+/** The limits-and-defaults recognizer (REQ-polaris-generation-034 version 2.62, syzygy-5dhm.116), version 1: the named limit constants one
+ * admitted source file defines with a literal value, read lexically through the test-name lexer's code text (so a definition in a comment or
+ * a string is never one), and the entries one admitted configuration file sets (`limits-*.ts`). It reads bodies, so it is outside
+ * `DERIVE_RULES`. A change to a candidate, a name pattern, a definition form or a value form is a new version. */
+export const LIMIT_DEFAULT = {
+  id: 'limit-default', version: 1,
+  /** A source candidate: a basename longer than, and ending, one of these extensions. C and C++ are read by the lexer with no option. */
+  languages: {
+    python: ['.py'],
+    javascript: ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'],
+    go: ['.go'],
+    java: ['.java'],
+    c: ['.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh'],
+  },
+  /** A configuration candidate, by basename: an `ini` form ends one of `ini`; a `yaml` form is one of `yamlNames` or starts
+   * `config.example.` and ends one of `yamlExtensions`. */
+  configuration: { ini: ['.conf', '.cfg', '.ini'], yamlNames: ['values.yaml', 'values.yml'], yamlPrefix: 'config.example.', yamlExtensions: ['.yaml', '.yml'] },
+  /** A constant's kind: the first whose name pattern matches, in this order. */
+  kinds: ['timeout', 'threshold', 'limit', 'max', 'default'],
+  valueTypes: ['integer', 'decimal', 'boolean', 'string', 'expression', 'null', 'text'],
+} as const;
+
 /** The changelog heading recognizer (REQ-polaris-generation-034 version 2.61, syzygy-5dhm.47), version 1: the version headings one admitted
  * changelog or release-notes file writes, read by `changelog-*.ts` line by line in the form its extension names, so an entry is a heading
  * whose whole text is a version heading and never a line of an entry's body. It reads bodies, so it is outside `DERIVE_RULES`. A change to
