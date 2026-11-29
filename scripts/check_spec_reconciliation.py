@@ -3817,20 +3817,105 @@ CODEEX_SUBJECTS = {
 }
 CODEEX_BOUND_PARTS = len(CODEEX_SUBJECTS)
 
-# The v2.60 cliffs (syzygy-5dhm.116): one MODIFIED REQ-polaris-generation-034 after
+# The v2.55 view levels errata (syzygy-3efd.91): one MODIFIED REQ-polaris-generation-034 after
 # the v2.54 code excerpts, adopted by an agent row and its version tag.
+VLERR_CHANGE = "dossier-view-levels-errata"
+VLERR_HOME = f"{CHANGES}/{VLERR_CHANGE}"
+VLERR_SPEC = f"{VLERR_HOME}/proposed/polaris-generation/spec.md"
+VLERR_UNION = f"{VLERR_HOME}/GOVERNING-DEPENDENCIES.json"
+VLERR_TAG = "polaris-dossier-view-levels-errata-v2.55"
+VLERR_STATUS_PREFIX = f"[View levels errata amendment 2.55]({VLERR_HOME})"
+VLERR_INDEX_PREFIX = f"| [`{VLERR_CHANGE}`]("
+VLERR_REPLACES = (POLARIS_ID + "034",)
+VLERR_COUNT_SCOPE = "With the levels errata"
+VLERR_COUNT_PREFIX = "With the levels errata version effective, Polaris has "
+VLERR_SUBJECTS = {
+    VLERR_SPEC: "9831c976e1b52bb681fc57f324a5a2758ad0fbb05db13204e112605a68384cde",
+}
+VLERR_BOUND_PARTS = len(VLERR_SUBJECTS)
+
+# The v2.56 code excerpts errata (syzygy-3efd.94): one MODIFIED REQ-polaris-generation-034 after
+# the v2.55 view levels errata, adopted by an agent row and its version tag.
+CXERR_CHANGE = "dossier-code-excerpts-errata"
+CXERR_HOME = f"{CHANGES}/{CXERR_CHANGE}"
+CXERR_SPEC = f"{CXERR_HOME}/proposed/polaris-generation/spec.md"
+CXERR_UNION = f"{CXERR_HOME}/GOVERNING-DEPENDENCIES.json"
+CXERR_TAG = "polaris-dossier-code-excerpts-errata-v2.56"
+CXERR_STATUS_PREFIX = f"[Code excerpts errata amendment 2.56]({CXERR_HOME})"
+CXERR_INDEX_PREFIX = f"| [`{CXERR_CHANGE}`]("
+CXERR_REPLACES = (POLARIS_ID + "034",)
+CXERR_COUNT_SCOPE = "With the excerpts errata"
+CXERR_COUNT_PREFIX = "With the excerpts errata version effective, Polaris has "
+CXERR_SUBJECTS = {
+    CXERR_SPEC: "99dc606ae36ac2dc8f59b364adaaaef597610adf43b3ee03874f7a2828159799",
+}
+CXERR_BOUND_PARTS = len(CXERR_SUBJECTS)
+
+# The v2.57 identity screening (syzygy-3efd.95): one MODIFIED REQ-polaris-generation-034 after
+# the v2.56 code excerpts errata, adopted by an agent row and its version tag.
+IDSCR_CHANGE = "dossier-identity-screening"
+IDSCR_HOME = f"{CHANGES}/{IDSCR_CHANGE}"
+IDSCR_SPEC = f"{IDSCR_HOME}/proposed/polaris-generation/spec.md"
+IDSCR_UNION = f"{IDSCR_HOME}/GOVERNING-DEPENDENCIES.json"
+IDSCR_TAG = "polaris-dossier-identity-screening-v2.57"
+IDSCR_STATUS_PREFIX = f"[Identity screening amendment 2.57]({IDSCR_HOME})"
+IDSCR_INDEX_PREFIX = f"| [`{IDSCR_CHANGE}`]("
+IDSCR_REPLACES = (POLARIS_ID + "034",)
+IDSCR_COUNT_SCOPE = "With the identity screening"
+IDSCR_COUNT_PREFIX = "With the identity screening version effective, Polaris has "
+IDSCR_SUBJECTS = {
+    IDSCR_SPEC: "6417b20cc1e9e640ff6add987c7e1761452f374d1166ed1b7708204ef3dbda4c",
+}
+IDSCR_BOUND_PARTS = len(IDSCR_SUBJECTS)
+
+# The v2.58 walk coverage (syzygy-3efd.34): one MODIFIED REQ-polaris-generation-034 after
+# the v2.57 identity screening, adopted by an agent row and its version tag.
+WCOV_CHANGE = "dossier-walk-coverage"
+WCOV_HOME = f"{CHANGES}/{WCOV_CHANGE}"
+WCOV_SPEC = f"{WCOV_HOME}/proposed/polaris-generation/spec.md"
+WCOV_UNION = f"{WCOV_HOME}/GOVERNING-DEPENDENCIES.json"
+WCOV_TAG = "polaris-dossier-walk-coverage-v2.58"
+WCOV_STATUS_PREFIX = f"[Walk coverage amendment 2.58]({WCOV_HOME})"
+WCOV_INDEX_PREFIX = f"| [`{WCOV_CHANGE}`]("
+WCOV_REPLACES = (POLARIS_ID + "034",)
+WCOV_COUNT_SCOPE = "With the walk coverage"
+WCOV_COUNT_PREFIX = "With the walk coverage version effective, Polaris has "
+WCOV_SUBJECTS = {
+    WCOV_SPEC: "593f3d09fc27399666b4a9bf314b2fb57d2afb6523b0326b32f565e658b6e7a2",
+}
+WCOV_BOUND_PARTS = len(WCOV_SUBJECTS)
+
+# The v2.61 changelog timeline (syzygy-5dhm.47): one MODIFIED REQ-polaris-generation-034 after
+# the v2.58 walk coverage, adopted by an agent row and its version tag.
+CHLOG_CHANGE = "dossier-changelog-timeline"
+CHLOG_HOME = f"{CHANGES}/{CHLOG_CHANGE}"
+CHLOG_SPEC = f"{CHLOG_HOME}/proposed/polaris-generation/spec.md"
+CHLOG_UNION = f"{CHLOG_HOME}/GOVERNING-DEPENDENCIES.json"
+CHLOG_TAG = "polaris-dossier-changelog-timeline-v2.61"
+CHLOG_STATUS_PREFIX = f"[Changelog timeline amendment 2.61]({CHLOG_HOME})"
+CHLOG_INDEX_PREFIX = f"| [`{CHLOG_CHANGE}`]("
+CHLOG_REPLACES = (POLARIS_ID + "034",)
+CHLOG_COUNT_SCOPE = "With the changelog timeline"
+CHLOG_COUNT_PREFIX = "With the changelog timeline version effective, Polaris has "
+CHLOG_SUBJECTS = {
+    CHLOG_SPEC: "966a7b74757a391f347842e24f5a03de4cd0dca3cf675cceb506aab14de8ee3a",
+}
+CHLOG_BOUND_PARTS = len(CHLOG_SUBJECTS)
+
+# The v2.62 cliffs (syzygy-5dhm.116): one MODIFIED REQ-polaris-generation-034 after
+# the v2.61 changelog timeline, adopted by an agent row and its version tag.
 CLIFFS_CHANGE = "dossier-cliffs"
 CLIFFS_HOME = f"{CHANGES}/{CLIFFS_CHANGE}"
 CLIFFS_SPEC = f"{CLIFFS_HOME}/proposed/polaris-generation/spec.md"
 CLIFFS_UNION = f"{CLIFFS_HOME}/GOVERNING-DEPENDENCIES.json"
-CLIFFS_TAG = "polaris-dossier-cliffs-v2.60"
-CLIFFS_STATUS_PREFIX = f"[Cliffs amendment 2.60]({CLIFFS_HOME})"
+CLIFFS_TAG = "polaris-dossier-cliffs-v2.62"
+CLIFFS_STATUS_PREFIX = f"[Cliffs amendment 2.62]({CLIFFS_HOME})"
 CLIFFS_INDEX_PREFIX = f"| [`{CLIFFS_CHANGE}`]("
 CLIFFS_REPLACES = (POLARIS_ID + "034",)
 CLIFFS_COUNT_SCOPE = "With the cliffs"
 CLIFFS_COUNT_PREFIX = "With the cliffs version effective, Polaris has "
 CLIFFS_SUBJECTS = {
-    CLIFFS_SPEC: "018a92a0a7ddb84f43411168ab0367eddf227443155abff86fea698f89954aad",
+    CLIFFS_SPEC: "df9fae7ddbaaea1214f3e2a44986dfe795ed13cc33ad845c6efae5d5d3066319",
 }
 CLIFFS_BOUND_PARTS = len(CLIFFS_SUBJECTS)
 
@@ -4678,23 +4763,6 @@ def codeex_disposition(root, rows):
     return None
 
 
-def is_cliffs_row(line):
-    return _is_reviewed_version_row(line, CLIFFS_TAG, CLIFFS_SUBJECTS)
-
-
-def cliffs_rows(root):
-    return [[cell.strip() for cell in line.split("|")[1:-1]]
-            for line in adoption_table_rows(root) if is_cliffs_row(line)]
-
-
-def cliffs_disposition(root, rows):
-    if CLIFFS_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
-        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
-        return recorded_disposition(root, identity, commit.strip("`"), CLIFFS_TAG,
-                                    CLIFFS_SUBJECTS, plain_revert=True)
-    return None
-
-
 def codeex_binding(root):
     """Apply the code excerpts only over the effective v2.53 walk errata REQ-034."""
     return _reviewed_version_binding(
@@ -4714,19 +4782,216 @@ def codeex_delta(root, findings):
     return added
 
 
+def is_vlerr_row(line):
+    return _is_reviewed_version_row(line, VLERR_TAG, VLERR_SUBJECTS)
+
+
+def vlerr_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_vlerr_row(line)]
+
+
+def vlerr_disposition(root, rows):
+    if VLERR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), VLERR_TAG,
+                                    VLERR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def vlerr_binding(root):
+    """Apply the view levels errata only over the effective v2.54 code excerpts REQ-034."""
+    return _reviewed_version_binding(
+        root, vlerr_rows(root), vlerr_disposition,
+        version_tag=VLERR_TAG, subjects_map=VLERR_SUBJECTS, spec=VLERR_SPEC,
+        predecessor=codeex_binding, predecessor_label="v2.54 code excerpts", version="v2.55",
+        label="view levels errata",
+    )
+
+
+def vlerr_delta(root, findings):
+    """Scenarios the view levels errata add to REQ-034 over the code excerpts, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CODEEX_SPEC) or "", read_text(root, VLERR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS view levels errata: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_cxerr_row(line):
+    return _is_reviewed_version_row(line, CXERR_TAG, CXERR_SUBJECTS)
+
+
+def cxerr_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_cxerr_row(line)]
+
+
+def cxerr_disposition(root, rows):
+    if CXERR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CXERR_TAG,
+                                    CXERR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def cxerr_binding(root):
+    """Apply the code excerpts errata only over the effective v2.55 view levels errata REQ-034."""
+    return _reviewed_version_binding(
+        root, cxerr_rows(root), cxerr_disposition,
+        version_tag=CXERR_TAG, subjects_map=CXERR_SUBJECTS, spec=CXERR_SPEC,
+        predecessor=vlerr_binding, predecessor_label="v2.55 view levels errata", version="v2.56",
+        label="code excerpts errata",
+    )
+
+
+def cxerr_delta(root, findings):
+    """Scenarios the code excerpts errata add to REQ-034 over the view levels errata, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, VLERR_SPEC) or "", read_text(root, CXERR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS code excerpts errata: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_idscr_row(line):
+    return _is_reviewed_version_row(line, IDSCR_TAG, IDSCR_SUBJECTS)
+
+
+def idscr_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_idscr_row(line)]
+
+
+def idscr_disposition(root, rows):
+    if IDSCR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), IDSCR_TAG,
+                                    IDSCR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def idscr_binding(root):
+    """Apply the identity screening only over the effective v2.56 code excerpts errata REQ-034."""
+    return _reviewed_version_binding(
+        root, idscr_rows(root), idscr_disposition,
+        version_tag=IDSCR_TAG, subjects_map=IDSCR_SUBJECTS, spec=IDSCR_SPEC,
+        predecessor=cxerr_binding, predecessor_label="v2.56 code excerpts errata", version="v2.57",
+        label="identity screening",
+    )
+
+
+def idscr_delta(root, findings):
+    """Scenarios the identity screening add to REQ-034 over the code excerpts errata, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CXERR_SPEC) or "", read_text(root, IDSCR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS identity screening: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_wcov_row(line):
+    return _is_reviewed_version_row(line, WCOV_TAG, WCOV_SUBJECTS)
+
+
+def wcov_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_wcov_row(line)]
+
+
+def wcov_disposition(root, rows):
+    if WCOV_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), WCOV_TAG,
+                                    WCOV_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_chlog_row(line):
+    return _is_reviewed_version_row(line, CHLOG_TAG, CHLOG_SUBJECTS)
+
+
+def chlog_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_chlog_row(line)]
+
+
+def chlog_disposition(root, rows):
+    if CHLOG_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CHLOG_TAG,
+                                    CHLOG_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_cliffs_row(line):
+    return _is_reviewed_version_row(line, CLIFFS_TAG, CLIFFS_SUBJECTS)
+
+
+def cliffs_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_cliffs_row(line)]
+
+
+def cliffs_disposition(root, rows):
+    if CLIFFS_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CLIFFS_TAG,
+                                    CLIFFS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def wcov_binding(root):
+    """Apply the walk coverage only over the effective v2.57 identity screening REQ-034."""
+    return _reviewed_version_binding(
+        root, wcov_rows(root), wcov_disposition,
+        version_tag=WCOV_TAG, subjects_map=WCOV_SUBJECTS, spec=WCOV_SPEC,
+        predecessor=idscr_binding, predecessor_label="v2.57 identity screening", version="v2.58",
+        label="walk coverage",
+    )
+
+
+def wcov_delta(root, findings):
+    """Scenarios the walk coverage add to REQ-034 over the identity screening, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, IDSCR_SPEC) or "", read_text(root, WCOV_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS walk coverage: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def chlog_binding(root):
+    """Apply the changelog timeline only over the effective v2.58 walk coverage REQ-034."""
+    return _reviewed_version_binding(
+        root, chlog_rows(root), chlog_disposition,
+        version_tag=CHLOG_TAG, subjects_map=CHLOG_SUBJECTS, spec=CHLOG_SPEC,
+        predecessor=wcov_binding, predecessor_label="v2.58 walk coverage", version="v2.61",
+        label="changelog timeline",
+    )
+
+
+def chlog_delta(root, findings):
+    """Scenarios the changelog timeline adds to REQ-034 over the walk coverage, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, WCOV_SPEC) or "", read_text(root, CHLOG_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS changelog timeline: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
 def cliffs_binding(root):
-    """Apply the cliffs only over the effective v2.54 code excerpts REQ-034."""
+    """Apply the cliffs only over the effective v2.61 changelog timeline REQ-034."""
     return _reviewed_version_binding(
         root, cliffs_rows(root), cliffs_disposition,
         version_tag=CLIFFS_TAG, subjects_map=CLIFFS_SUBJECTS, spec=CLIFFS_SPEC,
-        predecessor=codeex_binding, predecessor_label="v2.54 code excerpts", version="v2.60",
+        predecessor=chlog_binding, predecessor_label="v2.61 changelog timeline", version="v2.62",
         label="cliffs",
     )
 
 
 def cliffs_delta(root, findings):
-    """Scenarios the cliffs add to REQ-034 over the code excerpts, counted from both texts."""
-    added = p5_advice_member_delta(read_text(root, CODEEX_SPEC) or "", read_text(root, CLIFFS_SPEC) or "")
+    """Scenarios the cliffs add to REQ-034 over the changelog timeline, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CHLOG_SPEC) or "", read_text(root, CLIFFS_SPEC) or "")
     if added is None:
         findings.append("POLARIS cliffs: cannot count predecessor and successor for 034")
         return 0
@@ -5758,6 +6023,51 @@ def check_outcomes(root, report):
         subjects_seen += CODEEX_BOUND_PARTS
     r1 += codeex_records
     r2 += codeex_subjects
+    vlerr_retired_by = vlerr_disposition(root, vlerr_rows(root))
+    vlerr_amendment, vlerr_records, vlerr_subjects = vlerr_binding(root)
+    if vlerr_retired_by:
+        records += 2
+    elif vlerr_amendment is not None or vlerr_records or vlerr_subjects:
+        records += 1
+        subjects_seen += VLERR_BOUND_PARTS
+    r1 += vlerr_records
+    r2 += vlerr_subjects
+    cxerr_retired_by = cxerr_disposition(root, cxerr_rows(root))
+    cxerr_amendment, cxerr_records, cxerr_subjects = cxerr_binding(root)
+    if cxerr_retired_by:
+        records += 2
+    elif cxerr_amendment is not None or cxerr_records or cxerr_subjects:
+        records += 1
+        subjects_seen += CXERR_BOUND_PARTS
+    r1 += cxerr_records
+    r2 += cxerr_subjects
+    idscr_retired_by = idscr_disposition(root, idscr_rows(root))
+    idscr_amendment, idscr_records, idscr_subjects = idscr_binding(root)
+    if idscr_retired_by:
+        records += 2
+    elif idscr_amendment is not None or idscr_records or idscr_subjects:
+        records += 1
+        subjects_seen += IDSCR_BOUND_PARTS
+    r1 += idscr_records
+    r2 += idscr_subjects
+    wcov_retired_by = wcov_disposition(root, wcov_rows(root))
+    wcov_amendment, wcov_records, wcov_subjects = wcov_binding(root)
+    if wcov_retired_by:
+        records += 2
+    elif wcov_amendment is not None or wcov_records or wcov_subjects:
+        records += 1
+        subjects_seen += WCOV_BOUND_PARTS
+    r1 += wcov_records
+    r2 += wcov_subjects
+    chlog_retired_by = chlog_disposition(root, chlog_rows(root))
+    chlog_amendment, chlog_records, chlog_subjects = chlog_binding(root)
+    if chlog_retired_by:
+        records += 2
+    elif chlog_amendment is not None or chlog_records or chlog_subjects:
+        records += 1
+        subjects_seen += CHLOG_BOUND_PARTS
+    r1 += chlog_records
+    r2 += chlog_subjects
     cliffs_retired_by = cliffs_disposition(root, cliffs_rows(root))
     cliffs_amendment, cliffs_records, cliffs_subjects = cliffs_binding(root)
     if cliffs_retired_by:
@@ -5857,8 +6167,18 @@ def check_outcomes(root, report):
         retirement += f"; v2.53 inactive by {walkerr_retired_by}"
     if codeex_retired_by:
         retirement += f"; v2.54 inactive by {codeex_retired_by}"
+    if vlerr_retired_by:
+        retirement += f"; v2.55 inactive by {vlerr_retired_by}"
+    if cxerr_retired_by:
+        retirement += f"; v2.56 inactive by {cxerr_retired_by}"
+    if idscr_retired_by:
+        retirement += f"; v2.57 inactive by {idscr_retired_by}"
+    if wcov_retired_by:
+        retirement += f"; v2.58 inactive by {wcov_retired_by}"
+    if chlog_retired_by:
+        retirement += f"; v2.61 inactive by {chlog_retired_by}"
     if cliffs_retired_by:
-        retirement += f"; v2.60 inactive by {cliffs_retired_by}"
+        retirement += f"; v2.62 inactive by {cliffs_retired_by}"
     if leanrun_retired_by:
         retirement += f"; v2.46 inactive by {leanrun_retired_by}"
     if vbase_retired_by:
@@ -7353,11 +7673,61 @@ def census(root):
                 b, extra_b = compose_figure_by_name(b, codeex_amendment, CODEEX_REPLACES)
                 pa += extra_a
                 pb += extra_b
+        vlerr_amendment, vlerr_records, vlerr_subjects = vlerr_binding(root)
+        findings += vlerr_records + vlerr_subjects
+        if vlerr_amendment is not None:
+            if codeex_amendment is None:
+                findings.append("POLARIS: view levels errata require effective code excerpts v2.54")
+            else:
+                a, extra_a = compose_figure_by_id(a, vlerr_amendment, VLERR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, vlerr_amendment, VLERR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        cxerr_amendment, cxerr_records, cxerr_subjects = cxerr_binding(root)
+        findings += cxerr_records + cxerr_subjects
+        if cxerr_amendment is not None:
+            if vlerr_amendment is None:
+                findings.append("POLARIS: code excerpts errata require effective view levels errata v2.55")
+            else:
+                a, extra_a = compose_figure_by_id(a, cxerr_amendment, CXERR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, cxerr_amendment, CXERR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        idscr_amendment, idscr_records, idscr_subjects = idscr_binding(root)
+        findings += idscr_records + idscr_subjects
+        if idscr_amendment is not None:
+            if cxerr_amendment is None:
+                findings.append("POLARIS: identity screening require effective code excerpts errata v2.56")
+            else:
+                a, extra_a = compose_figure_by_id(a, idscr_amendment, IDSCR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, idscr_amendment, IDSCR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        wcov_amendment, wcov_records, wcov_subjects = wcov_binding(root)
+        findings += wcov_records + wcov_subjects
+        if wcov_amendment is not None:
+            if idscr_amendment is None:
+                findings.append("POLARIS: walk coverage require effective identity screening v2.57")
+            else:
+                a, extra_a = compose_figure_by_id(a, wcov_amendment, WCOV_REPLACES)
+                b, extra_b = compose_figure_by_name(b, wcov_amendment, WCOV_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        chlog_amendment, chlog_records, chlog_subjects = chlog_binding(root)
+        findings += chlog_records + chlog_subjects
+        if chlog_amendment is not None:
+            if wcov_amendment is None:
+                findings.append("POLARIS: changelog timeline requires effective walk coverage v2.58")
+            else:
+                a, extra_a = compose_figure_by_id(a, chlog_amendment, CHLOG_REPLACES)
+                b, extra_b = compose_figure_by_name(b, chlog_amendment, CHLOG_REPLACES)
+                pa += extra_a
+                pb += extra_b
         cliffs_amendment, cliffs_records, cliffs_subjects = cliffs_binding(root)
         findings += cliffs_records + cliffs_subjects
         if cliffs_amendment is not None:
-            if codeex_amendment is None:
-                findings.append("POLARIS: cliffs require effective code excerpts v2.54")
+            if chlog_amendment is None:
+                findings.append("POLARIS: cliffs require effective changelog timeline v2.61")
             else:
                 a, extra_a = compose_figure_by_id(a, cliffs_amendment, CLIFFS_REPLACES)
                 b, extra_b = compose_figure_by_name(b, cliffs_amendment, CLIFFS_REPLACES)
@@ -7538,13 +7908,48 @@ def vbase_screening_projects(root, pop, findings):
                                                             if errors_a or errors_b or by_id != by_name:
                                                                 findings.append("POLARIS code excerpts: selected census projections disagree")
                                                             selected_population = by_id
-                                                            cliffs_amendment, _records, _subjects = cliffs_binding(root)
-                                                            if cliffs_amendment is not None:
-                                                                by_id, errors_a = compose_figure_by_id(selected_population, cliffs_amendment, CLIFFS_REPLACES)
-                                                                by_name, errors_b = compose_figure_by_name(selected_population, cliffs_amendment, CLIFFS_REPLACES)
+                                                            vlerr_amendment, _records, _subjects = vlerr_binding(root)
+                                                            if vlerr_amendment is not None:
+                                                                by_id, errors_a = compose_figure_by_id(selected_population, vlerr_amendment, VLERR_REPLACES)
+                                                                by_name, errors_b = compose_figure_by_name(selected_population, vlerr_amendment, VLERR_REPLACES)
                                                                 if errors_a or errors_b or by_id != by_name:
-                                                                    findings.append("POLARIS cliffs: selected census projections disagree")
+                                                                    findings.append("POLARIS view levels errata: selected census projections disagree")
                                                                 selected_population = by_id
+                                                                cxerr_amendment, _records, _subjects = cxerr_binding(root)
+                                                                if cxerr_amendment is not None:
+                                                                    by_id, errors_a = compose_figure_by_id(selected_population, cxerr_amendment, CXERR_REPLACES)
+                                                                    by_name, errors_b = compose_figure_by_name(selected_population, cxerr_amendment, CXERR_REPLACES)
+                                                                    if errors_a or errors_b or by_id != by_name:
+                                                                        findings.append("POLARIS code excerpts errata: selected census projections disagree")
+                                                                    selected_population = by_id
+                                                                    idscr_amendment, _records, _subjects = idscr_binding(root)
+                                                                    if idscr_amendment is not None:
+                                                                        by_id, errors_a = compose_figure_by_id(selected_population, idscr_amendment, IDSCR_REPLACES)
+                                                                        by_name, errors_b = compose_figure_by_name(selected_population, idscr_amendment, IDSCR_REPLACES)
+                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                            findings.append("POLARIS identity screening: selected census projections disagree")
+                                                                        selected_population = by_id
+                                                                        wcov_amendment, _records, _subjects = wcov_binding(root)
+                                                                        if wcov_amendment is not None:
+                                                                            by_id, errors_a = compose_figure_by_id(selected_population, wcov_amendment, WCOV_REPLACES)
+                                                                            by_name, errors_b = compose_figure_by_name(selected_population, wcov_amendment, WCOV_REPLACES)
+                                                                            if errors_a or errors_b or by_id != by_name:
+                                                                                findings.append("POLARIS walk coverage: selected census projections disagree")
+                                                                            selected_population = by_id
+                                                                            chlog_amendment, _records, _subjects = chlog_binding(root)
+                                                                            if chlog_amendment is not None:
+                                                                                by_id, errors_a = compose_figure_by_id(selected_population, chlog_amendment, CHLOG_REPLACES)
+                                                                                by_name, errors_b = compose_figure_by_name(selected_population, chlog_amendment, CHLOG_REPLACES)
+                                                                                if errors_a or errors_b or by_id != by_name:
+                                                                                    findings.append("POLARIS changelog timeline: selected census projections disagree")
+                                                                                selected_population = by_id
+                                                                                cliffs_amendment, _records, _subjects = cliffs_binding(root)
+                                                                                if cliffs_amendment is not None:
+                                                                                    by_id, errors_a = compose_figure_by_id(selected_population, cliffs_amendment, CLIFFS_REPLACES)
+                                                                                    by_name, errors_b = compose_figure_by_name(selected_population, cliffs_amendment, CLIFFS_REPLACES)
+                                                                                    if errors_a or errors_b or by_id != by_name:
+                                                                                        findings.append("POLARIS cliffs: selected census projections disagree")
+                                                                                    selected_population = by_id
     if leanrun_amendment is not None:
         by_id, errors_a = compose_figure_by_id(selected_population, leanrun_amendment, LEANRUN_REPLACES)
         by_name, errors_b = compose_figure_by_name(selected_population, leanrun_amendment, LEANRUN_REPLACES)
@@ -7978,6 +8383,16 @@ def polaris_expected(root, findings):
         n_scen += walkerr_delta(root, findings)
     if codeex_binding(root)[0] is not None:
         n_scen += codeex_delta(root, findings)
+    if vlerr_binding(root)[0] is not None:
+        n_scen += vlerr_delta(root, findings)
+    if cxerr_binding(root)[0] is not None:
+        n_scen += cxerr_delta(root, findings)
+    if idscr_binding(root)[0] is not None:
+        n_scen += idscr_delta(root, findings)
+    if wcov_binding(root)[0] is not None:
+        n_scen += wcov_delta(root, findings)
+    if chlog_binding(root)[0] is not None:
+        n_scen += chlog_delta(root, findings)
     if cliffs_binding(root)[0] is not None:
         n_scen += cliffs_delta(root, findings)
     if leanrun_binding(root)[0] is not None:
@@ -8276,6 +8691,21 @@ def check_generated(root, pop, report):
     codeex_amendment, _records, _subjects = codeex_binding(root)
     if codeex_amendment is not None:
         files += tracked(root, CODEEX_HOME)
+    vlerr_amendment, _records, _subjects = vlerr_binding(root)
+    if vlerr_amendment is not None:
+        files += tracked(root, VLERR_HOME)
+    cxerr_amendment, _records, _subjects = cxerr_binding(root)
+    if cxerr_amendment is not None:
+        files += tracked(root, CXERR_HOME)
+    idscr_amendment, _records, _subjects = idscr_binding(root)
+    if idscr_amendment is not None:
+        files += tracked(root, IDSCR_HOME)
+    wcov_amendment, _records, _subjects = wcov_binding(root)
+    if wcov_amendment is not None:
+        files += tracked(root, WCOV_HOME)
+    chlog_amendment, _records, _subjects = chlog_binding(root)
+    if chlog_amendment is not None:
+        files += tracked(root, CHLOG_HOME)
     cliffs_amendment, _records, _subjects = cliffs_binding(root)
     if cliffs_amendment is not None:
         files += tracked(root, CLIFFS_HOME)
@@ -8366,6 +8796,11 @@ def check_generated(root, pop, report):
                         (walkadv_amendment, WALKADV_UNION),
                         (walkerr_amendment, WALKERR_UNION),
                         (codeex_amendment, CODEEX_UNION),
+                        (vlerr_amendment, VLERR_UNION),
+                        (cxerr_amendment, CXERR_UNION),
+                        (idscr_amendment, IDSCR_UNION),
+                        (wcov_amendment, WCOV_UNION),
+                        (chlog_amendment, CHLOG_UNION),
                         (cliffs_amendment, CLIFFS_UNION),
                         (leanrun_amendment, LEANRUN_UNION)):
         if delta is None:
@@ -9213,6 +9648,96 @@ def check_routes(root, pop, report):
             findings.append(f"`{STATUS}` calls code excerpts v2.54 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(CODEEX_CHANGE, [])):
             findings.append(f"`{OPENSPEC_README}` calls code excerpts v2.54 adopted while it is not in force")
+    vlerr_amendment, _records, _subjects = vlerr_binding(root)
+    vlerr_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(VLERR_STATUS_PREFIX)]
+    if vlerr_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and VLERR_TAG in line
+                   for line in rows.get(VLERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route view levels errata v2.55 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = vlerr_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or vlerr_fields != [f"{VLERR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route view levels errata v2.55 and its adoption {identity}")
+    elif VLERR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in vlerr_fields):
+            findings.append(f"`{STATUS}` calls view levels errata v2.55 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(VLERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls view levels errata v2.55 adopted while it is not in force")
+    cxerr_amendment, _records, _subjects = cxerr_binding(root)
+    cxerr_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(CXERR_STATUS_PREFIX)]
+    if cxerr_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CXERR_TAG in line
+                   for line in rows.get(CXERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route code excerpts errata v2.56 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = cxerr_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or cxerr_fields != [f"{CXERR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route code excerpts errata v2.56 and its adoption {identity}")
+    elif CXERR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in cxerr_fields):
+            findings.append(f"`{STATUS}` calls code excerpts errata v2.56 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CXERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls code excerpts errata v2.56 adopted while it is not in force")
+    idscr_amendment, _records, _subjects = idscr_binding(root)
+    idscr_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(IDSCR_STATUS_PREFIX)]
+    if idscr_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and IDSCR_TAG in line
+                   for line in rows.get(IDSCR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route identity screening v2.57 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = idscr_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or idscr_fields != [f"{IDSCR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route identity screening v2.57 and its adoption {identity}")
+    elif IDSCR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in idscr_fields):
+            findings.append(f"`{STATUS}` calls identity screening v2.57 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(IDSCR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls identity screening v2.57 adopted while it is not in force")
+    wcov_amendment, _records, _subjects = wcov_binding(root)
+    wcov_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(WCOV_STATUS_PREFIX)]
+    if wcov_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and WCOV_TAG in line
+                   for line in rows.get(WCOV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route walk coverage v2.58 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = wcov_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or wcov_fields != [f"{WCOV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route walk coverage v2.58 and its adoption {identity}")
+    elif WCOV_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in wcov_fields):
+            findings.append(f"`{STATUS}` calls walk coverage v2.58 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(WCOV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls walk coverage v2.58 adopted while it is not in force")
+    chlog_amendment, _records, _subjects = chlog_binding(root)
+    chlog_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(CHLOG_STATUS_PREFIX)]
+    if chlog_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CHLOG_TAG in line
+                   for line in rows.get(CHLOG_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route changelog timeline v2.61 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = chlog_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or chlog_fields != [f"{CHLOG_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route changelog timeline v2.61 and its adoption {identity}")
+    elif CHLOG_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in chlog_fields):
+            findings.append(f"`{STATUS}` calls changelog timeline v2.61 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CHLOG_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls changelog timeline v2.61 adopted while it is not in force")
     cliffs_amendment, _records, _subjects = cliffs_binding(root)
     cliffs_fields = [line.strip() for line in visible_route_lines(status)
                        if line.strip().startswith(CLIFFS_STATUS_PREFIX)]
@@ -9220,17 +9745,17 @@ def check_routes(root, pop, report):
         examined += 2
         if not any(Path(AGENT_ADOPTIONS).name in line and CLIFFS_TAG in line
                    for line in rows.get(CLIFFS_CHANGE, [])):
-            findings.append(f"`{OPENSPEC_README}` does not route cliffs v2.60 "
+            findings.append(f"`{OPENSPEC_README}` does not route cliffs v2.62 "
                             f"to `{AGENT_ADOPTIONS}` and its version tag")
         identity = cliffs_rows(root)[0][0]
         if AGENT_ADOPTIONS not in status or cliffs_fields != [f"{CLIFFS_STATUS_PREFIX} is agent-adopted in {identity}."]:
-            findings.append(f"`{STATUS}` does not route cliffs v2.60 and its adoption {identity}")
+            findings.append(f"`{STATUS}` does not route cliffs v2.62 and its adoption {identity}")
     elif CLIFFS_CHANGE in changes:
         examined += 2
         if any("is agent-adopted" in field for field in cliffs_fields):
-            findings.append(f"`{STATUS}` calls cliffs v2.60 adopted while it is not in force")
+            findings.append(f"`{STATUS}` calls cliffs v2.62 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(CLIFFS_CHANGE, [])):
-            findings.append(f"`{OPENSPEC_README}` calls cliffs v2.60 adopted while it is not in force")
+            findings.append(f"`{OPENSPEC_README}` calls cliffs v2.62 adopted while it is not in force")
     leanrun_amendment, _records, _subjects = leanrun_binding(root)
     leanrun_fields = [line.strip() for line in visible_route_lines(status)
                       if line.strip().startswith(LEANRUN_STATUS_PREFIX)]
@@ -9454,6 +9979,46 @@ def check_routes(root, pop, report):
             want = (want[0], str(int(want[1]) - cliffs_delta(root, findings)))
         elif scoped_route_lines(status, (CLIFFS_COUNT_SCOPE,)):
             findings.append(f"`{STATUS}` declares a cliffs census while it is not in force")
+        if chlog_binding(root)[0] is not None:
+            # The changelog timeline's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CHLOG_COUNT_SCOPE,)) != [
+                    f"{CHLOG_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact changelog timeline census")
+            want = (want[0], str(int(want[1]) - chlog_delta(root, findings)))
+        elif scoped_route_lines(status, (CHLOG_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a changelog timeline census while it is not in force")
+        if wcov_binding(root)[0] is not None:
+            # The walk coverage's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (WCOV_COUNT_SCOPE,)) != [
+                    f"{WCOV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact walk coverage census")
+            want = (want[0], str(int(want[1]) - wcov_delta(root, findings)))
+        elif scoped_route_lines(status, (WCOV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a walk coverage census while it is not in force")
+        if idscr_binding(root)[0] is not None:
+            # The identity screening's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (IDSCR_COUNT_SCOPE,)) != [
+                    f"{IDSCR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact identity screening census")
+            want = (want[0], str(int(want[1]) - idscr_delta(root, findings)))
+        elif scoped_route_lines(status, (IDSCR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an identity screening census while it is not in force")
+        if cxerr_binding(root)[0] is not None:
+            # The code excerpts errata's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CXERR_COUNT_SCOPE,)) != [
+                    f"{CXERR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact code excerpts errata census")
+            want = (want[0], str(int(want[1]) - cxerr_delta(root, findings)))
+        elif scoped_route_lines(status, (CXERR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a code excerpts errata census while it is not in force")
+        if vlerr_binding(root)[0] is not None:
+            # The view levels errata's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (VLERR_COUNT_SCOPE,)) != [
+                    f"{VLERR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact view levels errata census")
+            want = (want[0], str(int(want[1]) - vlerr_delta(root, findings)))
+        elif scoped_route_lines(status, (VLERR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a view levels errata census while it is not in force")
         if codeex_binding(root)[0] is not None:
             # The code excerpts's own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (CODEEX_COUNT_SCOPE,)) != [
@@ -9881,6 +10446,11 @@ def inputs(root):
     paths |= {WALKADV_UNION, *WALKADV_SUBJECTS}
     paths |= {WALKERR_UNION, *WALKERR_SUBJECTS}
     paths |= {CODEEX_UNION, *CODEEX_SUBJECTS}
+    paths |= {VLERR_UNION, *VLERR_SUBJECTS}
+    paths |= {CXERR_UNION, *CXERR_SUBJECTS}
+    paths |= {IDSCR_UNION, *IDSCR_SUBJECTS}
+    paths |= {WCOV_UNION, *WCOV_SUBJECTS}
+    paths |= {CHLOG_UNION, *CHLOG_SUBJECTS}
     paths |= {CLIFFS_UNION, *CLIFFS_SUBJECTS}
     paths |= {LEANRUN_UNION, *LEANRUN_SUBJECTS}
     paths |= poc_reference().validation_inputs(root)
@@ -10339,6 +10909,26 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
     codeex_retired = codeex_disposition(tree, codeex_rows_now)
     codeex_records = 2 if codeex_retired else int(bool(codeex_rows_now))
     codeex_subjects = CODEEX_BOUND_PARTS if codeex_rows_now and not codeex_retired else 0
+    vlerr_rows_now = vlerr_rows(tree)
+    vlerr_retired = vlerr_disposition(tree, vlerr_rows_now)
+    vlerr_records = 2 if vlerr_retired else int(bool(vlerr_rows_now))
+    vlerr_subjects = VLERR_BOUND_PARTS if vlerr_rows_now and not vlerr_retired else 0
+    cxerr_rows_now = cxerr_rows(tree)
+    cxerr_retired = cxerr_disposition(tree, cxerr_rows_now)
+    cxerr_records = 2 if cxerr_retired else int(bool(cxerr_rows_now))
+    cxerr_subjects = CXERR_BOUND_PARTS if cxerr_rows_now and not cxerr_retired else 0
+    idscr_rows_now = idscr_rows(tree)
+    idscr_retired = idscr_disposition(tree, idscr_rows_now)
+    idscr_records = 2 if idscr_retired else int(bool(idscr_rows_now))
+    idscr_subjects = IDSCR_BOUND_PARTS if idscr_rows_now and not idscr_retired else 0
+    wcov_rows_now = wcov_rows(tree)
+    wcov_retired = wcov_disposition(tree, wcov_rows_now)
+    wcov_records = 2 if wcov_retired else int(bool(wcov_rows_now))
+    wcov_subjects = WCOV_BOUND_PARTS if wcov_rows_now and not wcov_retired else 0
+    chlog_rows_now = chlog_rows(tree)
+    chlog_retired = chlog_disposition(tree, chlog_rows_now)
+    chlog_records = 2 if chlog_retired else int(bool(chlog_rows_now))
+    chlog_subjects = CHLOG_BOUND_PARTS if chlog_rows_now and not chlog_retired else 0
     cliffs_rows_now = cliffs_rows(tree)
     cliffs_retired = cliffs_disposition(tree, cliffs_rows_now)
     cliffs_records = 2 if cliffs_retired else int(bool(cliffs_rows_now))
@@ -10363,7 +10953,7 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
                             and not is_bounds_row(line)
                       and not is_corr_row(line) and not is_coverage_row(line)
                       and not is_readmit_row(line) and not is_raw_read_row(line) and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line)
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line)
                       and not is_infra_row(line)
                       and not is_findpages_row(line) and not is_subsec_row(line) and not is_reltype_row(line) and not is_hero_row(line) and not is_readers_row(line) and not is_cont_row(line) and not is_model_row(line) and not is_worth_row(line)
                       and not is_edit_account_row(line))
@@ -10379,8 +10969,8 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
             and declared_source_binding(tree) == (None, [], [])
             and not report.failed
             and examined(report, "R1") == examined(clean, "R1") - 1 - had_url_source - had_figure - had_derived - had_ledger - had_kinds - had_manifests
-            - had_reach - had_repairs - had_maps - had_bounds - had_corr - had_coverage - had_readmit - had_infra - had_findpages - had_subsec - had_reltype - had_hero - had_readers - had_cont - had_model - had_worth - had_raw_read - had_treeread - had_verify - had_qfile - had_scripted_grade - had_covhold - had_term_brief - edit_records - step_records - usage_records - qkind_records - figplan_records - vbase_records - choice_records - migpar_records - impfacts_records - walk_records - tnames_records - migbound_records - rough_records - doccode_records - impwit_records - viewlvl_records - walkadv_records - walkerr_records - codeex_records - cliffs_records - leanrun_records
-            and examined(report, "R2") == examined(clean, "R2") - 3 - edit_subjects - step_subjects - usage_subjects - qkind_subjects - figplan_subjects - vbase_subjects - choice_subjects - migpar_subjects - impfacts_subjects - walk_subjects - tnames_subjects - migbound_subjects - rough_subjects - doccode_subjects - impwit_subjects - viewlvl_subjects - walkadv_subjects - walkerr_subjects - codeex_subjects - cliffs_subjects - leanrun_subjects
+            - had_reach - had_repairs - had_maps - had_bounds - had_corr - had_coverage - had_readmit - had_infra - had_findpages - had_subsec - had_reltype - had_hero - had_readers - had_cont - had_model - had_worth - had_raw_read - had_treeread - had_verify - had_qfile - had_scripted_grade - had_covhold - had_term_brief - edit_records - step_records - usage_records - qkind_records - figplan_records - vbase_records - choice_records - migpar_records - impfacts_records - walk_records - tnames_records - migbound_records - rough_records - doccode_records - impwit_records - viewlvl_records - walkadv_records - walkerr_records - codeex_records - vlerr_records - cxerr_records - idscr_records - wcov_records - chlog_records - cliffs_records - leanrun_records
+            and examined(report, "R2") == examined(clean, "R2") - 3 - edit_subjects - step_subjects - usage_subjects - qkind_subjects - figplan_subjects - vbase_subjects - choice_subjects - migpar_subjects - impfacts_subjects - walk_subjects - tnames_subjects - migbound_subjects - rough_subjects - doccode_subjects - impwit_subjects - viewlvl_subjects - walkadv_subjects - walkerr_subjects - codeex_subjects - vlerr_subjects - cxerr_subjects - idscr_subjects - wcov_subjects - chlog_subjects - cliffs_subjects - leanrun_subjects
             - (URL_SOURCE_BOUND_PARTS if had_url_source else 0)
             - (FIGURE_BOUND_PARTS if had_figure else 0)
             - (DERIVED_BOUND_PARTS if had_derived else 0)
@@ -10538,7 +11128,7 @@ def url_source_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_url_source_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -13519,7 +14109,7 @@ def reach_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_reach_row(line) and not is_readmit_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -13639,7 +14229,7 @@ def raw_read_cases(tmp, base, witnesses, failures):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_raw_read_row(line) and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, findings = census(tree)
     oid = "0123456789abcdef" * 2 + "01234567"
@@ -13711,7 +14301,7 @@ def treeread_cases(tmp, base, witnesses, failures):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, findings = census(tree)
     oid = "0123456789abcdef" * 2 + "89abcdef"
@@ -14340,7 +14930,7 @@ def qkind_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -14433,7 +15023,7 @@ def figplan_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -14532,7 +15122,7 @@ def walk_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -14618,7 +15208,7 @@ def migbound_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -14704,7 +15294,7 @@ def rough_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line))
+                      if not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -14790,7 +15380,7 @@ def walkadv_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line))
+                      if not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -14853,6 +15443,522 @@ def walkadv_cases(tmp, base, witnesses, failures):
     record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
 
 
+def wcov_cases(tmp, base, witnesses, failures):
+    """Guard the walk coverage's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.57 identity screening this version stands on is not effective there either, and the walk coverage
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, WCOV_SPEC)
+    if original is None or WCOV_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"walk-coverage-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-walk-coverage"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_wcov_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = wcov_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no walk coverage binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{WCOV_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{WCOV_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{WCOV_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = wcov_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.57 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = wcov_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.57", r1 + r2,
+           text is None and not r2 and any("prior v2.57 identity screening" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", WCOV_TAG, WCOV_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = wcov_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / WCOV_SPEC
+    current_bound = "exit status or readiness, names no threshold"
+    changed = "exit status or readiness, names a threshold"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = wcov_binding(tree)
+    record("modified-withheld", WCOV_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and WCOV_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (wcov_disposition(tree, wcov_rows(tree)) == "A-1000"
+            and wcov_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def chlog_cases(tmp, base, witnesses, failures):
+    """Guard the changelog timeline's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.58 walk coverage this version stands on is not effective there either, and the changelog timeline
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CHLOG_SPEC)
+    if original is None or CHLOG_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"changelog-timeline-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-changelog-timeline"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_chlog_row(line) and not is_cliffs_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = chlog_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no changelog timeline binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CHLOG_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CHLOG_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CHLOG_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = chlog_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.58 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = chlog_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.58", r1 + r2,
+           text is None and not r2 and any("prior v2.58 walk coverage" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CHLOG_TAG, CHLOG_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = chlog_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CHLOG_SPEC
+    current_bound = "the recognizer reads and lists at most 200 files"
+    changed = "the recognizer reads and lists at most 201 files"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = chlog_binding(tree)
+    record("modified-withheld", CHLOG_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CHLOG_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (chlog_disposition(tree, chlog_rows(tree)) == "A-1000"
+            and chlog_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def cliffs_cases(tmp, base, witnesses, failures):
+    """Guard the cliffs' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.58 walk coverage this version stands on is not effective there either, and the cliffs
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CLIFFS_SPEC)
+    if original is None or CLIFFS_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"cliffs-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-cliffs"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_cliffs_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = cliffs_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no cliffs binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CLIFFS_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CLIFFS_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CLIFFS_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = cliffs_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.58 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = cliffs_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.61", r1 + r2,
+           text is None and not r2 and any("prior v2.61 changelog timeline" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CLIFFS_TAG, CLIFFS_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = cliffs_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CLIFFS_SPEC
+    current_bound = "past the read limit of 1000 source files or 250 configuration files"
+    changed = "past the read limit of 1001 source files or 250 configuration files"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = cliffs_binding(tree)
+    record("modified-read-limit", CLIFFS_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CLIFFS_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (cliffs_disposition(tree, cliffs_rows(tree)) == "A-1000"
+            and cliffs_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def idscr_cases(tmp, base, witnesses, failures):
+    """Guard the identity screening's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.56 code excerpts errata this version stands on is not effective there either, and the identity screening
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, IDSCR_SPEC)
+    if original is None or IDSCR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"identity-screening-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-identity-screening"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = idscr_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no identity screening binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{IDSCR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{IDSCR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{IDSCR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = idscr_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.56 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = idscr_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.56", r1 + r2,
+           text is None and not r2 and any("prior v2.56 code excerpts errata" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", IDSCR_TAG, IDSCR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = idscr_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / IDSCR_SPEC
+    current_bound = "or that screening cannot decide, SHALL be left out"
+    changed = "or that screening cannot decide, SHALL be kept"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = idscr_binding(tree)
+    record("modified-withheld", IDSCR_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and IDSCR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (idscr_disposition(tree, idscr_rows(tree)) == "A-1000"
+            and idscr_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def cxerr_cases(tmp, base, witnesses, failures):
+    """Guard the code excerpts errata's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.55 view levels errata this version stands on is not effective there either, and the code excerpts errata
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CXERR_SPEC)
+    if original is None or CXERR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"code-excerpts-errata-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-code-excerpts-errata"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = cxerr_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no code excerpts errata binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CXERR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CXERR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CXERR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = cxerr_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.55 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = cxerr_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.55", r1 + r2,
+           text is None and not r2 and any("prior v2.55 view levels errata" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CXERR_TAG, CXERR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = cxerr_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CXERR_SPEC
+    current_bound = "citation therefore skips none of them"
+    changed = "citation therefore skips them"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = cxerr_binding(tree)
+    record("modified-skip", CXERR_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CXERR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (cxerr_disposition(tree, cxerr_rows(tree)) == "A-1000"
+            and cxerr_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def vlerr_cases(tmp, base, witnesses, failures):
+    """Guard the view levels errata's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.54 code excerpts this version stands on is not effective there either, and the view levels errata
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, VLERR_SPEC)
+    if original is None or VLERR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"view-levels-errata-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-view-levels-errata"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = vlerr_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no view levels errata binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{VLERR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{VLERR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{VLERR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = vlerr_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.54 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = vlerr_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.54", r1 + r2,
+           text is None and not r2 and any("prior v2.54 code excerpts" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", VLERR_TAG, VLERR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = vlerr_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / VLERR_SPEC
+    current_bound = "Syzygy SHALL refuse the render and write no page, rather than pass that view over"
+    changed = "Syzygy SHALL pass that view over"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = vlerr_binding(tree)
+    record("modified-refusal", VLERR_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and VLERR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (vlerr_disposition(tree, vlerr_rows(tree)) == "A-1000"
+            and vlerr_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
 def codeex_cases(tmp, base, witnesses, failures):
     """Guard the code excerpts's row, its predecessor, its checked spec bytes and its retirement.
 
@@ -14876,7 +15982,7 @@ def codeex_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_codeex_row(line) and not is_cliffs_row(line) and not is_codeex_row(line) and not is_cliffs_row(line))
+                      if not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -14939,92 +16045,6 @@ def codeex_cases(tmp, base, witnesses, failures):
     record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
 
 
-def cliffs_cases(tmp, base, witnesses, failures):
-    """Guard the cliffs' row, its predecessor, its checked spec bytes and its retirement.
-
-    The selftest base is projected onto the history before the v2.36 source-example advice, so the
-    v2.53 walk errata this version stands on is not effective there either, and the cliffs
-    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
-    """
-    original = read_text(base, CLIFFS_SPEC)
-    if original is None or CLIFFS_TAG is None:
-        return
-
-    def record(name, rel, old, new, expected, found, held, baseline=False):
-        mutant = f"cliffs-{name}"
-        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
-                          "expected": expected, "failed": found,
-                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
-        if not held:
-            failures.append(mutant)
-
-    tree = Path(tmp) / "dossier-cliffs"
-    shutil.copytree(base, tree)
-    ledger = tree / AGENT_ADOPTIONS
-    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_cliffs_row(line))
-    ledger.write_text(pending)
-    before, before_findings = census(tree)
-    prior = before["POLARIS"]
-    held = cliffs_binding(tree) == (None, [], []) and not before_findings
-    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no cliffs binding and a clean census",
-           before_findings, held, baseline=True)
-
-    oid = "0123456789abcdef0123456789abcdef01234567"
-    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CLIFFS_SPEC}"
-    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
-           f"`git revert -m 1 {oid}` | `{CLIFFS_TAG}` |\n")
-    later = "f" * 40
-    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
-    for name, citation in (
-        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
-        ("tag-in-reason", unrelated + f"Other work | `{CLIFFS_TAG}` | `git revert {later}` | — |\n"),
-    ):
-        ledger.write_text(pending + citation)
-        text, r1, r2 = cliffs_binding(tree)
-        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
-               "an unrelated row does not claim this adoption", r1 + r2,
-               text is None and not r1 and not r2, baseline=True)
-
-    # The row without an effective v2.53 predecessor is refused, and the census keeps the predecessor.
-    ledger.write_text(pending + row)
-    text, r1, r2 = cliffs_binding(tree)
-    after, after_findings = census(tree)
-    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.54", r1 + r2,
-           text is None and not r2 and any("prior v2.54 code excerpts" in finding for finding in r1)
-           and after["POLARIS"] == prior)
-
-    for name, old, new, detail in (
-        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
-        ("wrong-tag", CLIFFS_TAG, CLIFFS_TAG + "-wrong", "malformed"),
-        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
-        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
-    ):
-        assert row.count(old) == 1 and old != new
-        ledger.write_text(pending + row.replace(old, new, 1))
-        text, r1, r2 = cliffs_binding(tree)
-        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
-               text is None and not r2 and any(detail in finding for finding in r1))
-
-    ledger.write_text(pending + row)
-    spec = tree / CLIFFS_SPEC
-    current_bound = "past the read limit of 1000 source files or 250 configuration files"
-    changed = "past the read limit of 1001 source files or 250 configuration files"
-    assert original.count(current_bound) == 1
-    spec.write_text(original.replace(current_bound, changed, 1))
-    text, r1, r2 = cliffs_binding(tree)
-    record("modified-read-limit", CLIFFS_SPEC, current_bound, changed, "R2 bound-subject refusal",
-           r1 + r2, text is None and len(r2) == 1 and CLIFFS_SPEC in r2[0])
-    spec.write_text(original)
-
-    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
-    ledger.write_text(pending + row + veto)
-    retired, found = census(tree)
-    held = (cliffs_disposition(tree, cliffs_rows(tree)) == "A-1000"
-            and cliffs_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
-    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
-
-
 def walkerr_cases(tmp, base, witnesses, failures):
     """Guard the walk errata's row, its predecessor, its checked spec bytes and its retirement.
 
@@ -15048,7 +16068,7 @@ def walkerr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line))
+                      if not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15134,7 +16154,7 @@ def viewlvl_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line))
+                      if not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15220,7 +16240,7 @@ def impwit_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line))
+                      if not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15306,7 +16326,7 @@ def doccode_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line))
+                      if not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15489,7 +16509,7 @@ def tnames_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15575,7 +16595,7 @@ def impfacts_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15661,7 +16681,7 @@ def migpar_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15747,7 +16767,7 @@ def choice_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -15828,7 +16848,7 @@ def vbase_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16047,7 +17067,7 @@ def term_brief_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      if not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before_pop, before_findings = census(tree)
     before = before_pop["POLARIS"]
@@ -16251,7 +17271,7 @@ def readmit_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_readmit_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -16892,28 +17912,28 @@ def project_source_example_history(root):
                               and not is_choice_row(line.rstrip("\n"))
                               and not is_migpar_row(line.rstrip("\n"))
                               and not is_impfacts_row(line.rstrip("\n"))
-                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
     # The v2.37 choice floor stands on v2.36, the v2.38 migration parity on v2.37, the v2.39 import facts
     # on v2.38, the v2.40 figure walks on v2.39, the v2.42 test-name recognizers on v2.40, the v2.43
-    # migration bounds on v2.42, the v2.44 rough-edge markers on v2.43, the v2.48 docs and code on v2.44, the
-    # v2.49 imports corroboration on v2.48, the v2.50 view levels on v2.49, the v2.51 walk advice on v2.50,
-    # the v2.53 walk errata on v2.51, the v2.54 code excerpts on v2.53 and the v2.60 cliffs on v2.54,
-    # so their routes leave with it. The v2.46 URL lean run stands on v2.1,
+    # migration bounds on v2.42, the v2.44 rough-edge markers on v2.43 and the v2.48 docs and code on v2.44,
+    # so their routes leave with it; the v2.58 walk coverage, the v2.61 changelog timeline on it and the v2.62 cliffs on
+    # that leave too.
+    # The v2.46 URL lean run stands on v2.1,
     # but its count sentence follows the rough-edge markers' sentence, so its row and routes leave too.
     prefixes = (P5_ADVICE_STATUS_PREFIX, P5_ADVICE_COUNT_SCOPE, CHOICE_STATUS_PREFIX, CHOICE_COUNT_SCOPE,
                 MIGPAR_STATUS_PREFIX, MIGPAR_COUNT_SCOPE, IMPFACTS_STATUS_PREFIX, IMPFACTS_COUNT_SCOPE,
                 WALK_STATUS_PREFIX, WALK_COUNT_SCOPE, TNAMES_STATUS_PREFIX, TNAMES_COUNT_SCOPE,
-                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE)
+                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
     lines = index.read_text(encoding="utf-8").splitlines(keepends=True)
     index.write_text("".join(
         P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
-        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, CLIFFS_INDEX_PREFIX)) else line
+        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -17463,7 +18483,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         ledger = figure_base / AGENT_ADOPTIONS
         rows = ledger.read_text().splitlines(keepends=True)
         ledger.write_text("".join(line for line in rows
-                                  if not is_edit_account_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line)))
+                                  if not is_edit_account_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_leanrun_row(line)))
     # The families below run side by side, each in its own fresh fork, and
     # their witnesses, failures and printed lines are merged in this order
     # (syzygy-7rkx). A family added here must keep three rules, or a
@@ -17515,6 +18535,11 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: walkadv_cases(tmp, base, w, f),
         lambda w, f: walkerr_cases(tmp, base, w, f),
         lambda w, f: codeex_cases(tmp, base, w, f),
+        lambda w, f: vlerr_cases(tmp, base, w, f),
+        lambda w, f: cxerr_cases(tmp, base, w, f),
+        lambda w, f: idscr_cases(tmp, base, w, f),
+        lambda w, f: wcov_cases(tmp, base, w, f),
+        lambda w, f: chlog_cases(tmp, base, w, f),
         lambda w, f: cliffs_cases(tmp, base, w, f),
         lambda w, f: leanrun_cases(tmp, base, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),

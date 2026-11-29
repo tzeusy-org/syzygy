@@ -395,12 +395,6 @@ lines are numbered, its highlights marked and named, and its notes linked to cit
 (draft schema v18, brief v26).
 
 With the code excerpts version effective, Polaris has 39 requirements and 672 scenarios.
-
-[Cliffs amendment 2.60](openspec/changes/dossier-cliffs) is agent-adopted in A-343.
-It replaces REQ-polaris-generation-034 from version 2.54, the code excerpts (348 to 356 scenarios): each operator-agent
-render reads the limits and defaults its code and configuration declare and publishes them on `reference/cliffs.html`.
-
-With the cliffs version effective, Polaris has 39 requirements and 680 scenarios.
 *(2026-11-28: the predecessor figure of 669 scenarios is superseded by session usage 2.45's three REQ-033 scenarios.)*
 
 [Session usage amendment 2.45](openspec/changes/dossier-session-usage) is agent-adopted in A-339.
@@ -408,6 +402,42 @@ It replaces REQ-polaris-generation-033 from version 2.31, the close measures (25
 per-session token counts, read by Syzygy from each session's own transcripts, with a run total; close, status and the review
 page give one cost line, money Unknown. Every composition state above contains REQ-033, so each figure above counts its three
 added scenarios.
+
+[View levels errata amendment 2.55](openspec/changes/dossier-view-levels-errata) is agent-adopted in A-346.
+It replaces REQ-polaris-generation-034 from version 2.54, the code excerpts (348 to 349 scenarios): the view levels
+text agrees with itself and the code on a deep-dive address, walks on a section, an omitted view, a dropped 1048 px
+clause and a refused render for a zoom target that fails the inertness check, and a denied-path directory stays named.
+
+With the levels errata version effective, Polaris has 39 requirements and 673 scenarios.
+
+[Code excerpts errata amendment 2.56](openspec/changes/dossier-code-excerpts-errata) is agent-adopted in A-348.
+It replaces REQ-polaris-generation-034 from version 2.55, the view levels errata (349 to 350 scenarios): the code
+excerpts text agrees with itself and the code on the skip rule, the order of schema findings, range-beyond-blob, the
+10,000,000 line bound and the line boxes of bands and gutter numbers; and a finding detail names a draft identity only
+where it is a handle and is screened before it is reported (the code of A-347).
+
+With the excerpts errata version effective, Polaris has 39 requirements and 674 scenarios.
+
+[Identity screening amendment 2.57](openspec/changes/dossier-identity-screening) is agent-adopted in A-350.
+It replaces REQ-polaris-generation-034 from version 2.56, the code excerpts errata (350 to 351 scenarios): check screens
+every string at an identity member of a submitted draft with the secret detectors, a match fails check with a finding that
+names no value, and no check record, advice file or report carries it; a finding's location, blockId and citationId are
+screened too (the code of A-349).
+
+With the identity screening version effective, Polaris has 39 requirements and 675 scenarios.
+
+[Walk coverage amendment 2.58](openspec/changes/dossier-walk-coverage) is agent-adopted in A-351.
+It replaces REQ-polaris-generation-034 from version 2.57, the identity screening (351 to 353 scenarios): a walk's steps
+and its figure's boxes outline each other under the pointer and the focus with no script, a walked figure's cited edge
+labels link to their cited lines, and check reports walk coverage as advice that gates nothing.
+
+With the walk coverage version effective, Polaris has 39 requirements and 677 scenarios.
+
+[Changelog timeline amendment 2.61](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
+It replaces REQ-polaris-generation-034 from version 2.58, the walk coverage (353 to 361 scenarios): each operator-agent
+render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+
+With the changelog timeline version effective, Polaris has 39 requirements and 685 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

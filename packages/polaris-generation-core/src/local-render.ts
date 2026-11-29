@@ -360,6 +360,61 @@ export type LocalRoughEdges =
     readonly markersNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The changelog timeline this render derived itself (REQ-polaris-generation-034 version 2.61): recognizer `changelog-heading` v1's version
+ * headings in the admitted changelog and release-notes files of the pinned tree, each Observed with its quoted heading line, one timeline
+ * per file in the file's own order. */
+export interface LocalChangelogFile {
+  readonly path: string;
+  readonly form: 'markdown' | 'rst' | 'text';
+  readonly epistemic: 'observed' | 'unknown';
+  readonly unknownReason: string | null;
+  readonly entries: number | null;
+  readonly valuesLeftOut: number | null;
+}
+export interface LocalChangelogRecognizer {
+  readonly rule: string;
+  readonly ruleVersion: number;
+  readonly label: 'observed';
+  readonly candidates: number;
+  readonly secretPathsLeftOut: number;
+  readonly setApart: number;
+  readonly observed: number;
+  readonly unknown: number;
+  readonly valuesLeftOut: number;
+  readonly entries: number;
+  readonly files: readonly LocalChangelogFile[];
+  readonly filesNotListed: number;
+}
+export interface LocalChangelogEntry {
+  readonly id: string;
+  readonly version: string;
+  readonly writtenDate: string | null;
+  readonly date: string | null;
+  readonly line: number;
+  readonly quote: string;
+  readonly epistemic: 'observed';
+}
+export interface LocalChangelogTimelineFile {
+  readonly path: string;
+  readonly form: 'markdown' | 'rst' | 'text';
+  readonly blob: string;
+  readonly entries: number;
+  readonly dated: number;
+  readonly earliest: string | null;
+  readonly latest: string | null;
+  readonly listed: readonly LocalChangelogEntry[];
+  readonly entriesNotListed: number;
+  readonly valuesLeftOut: number;
+}
+export type LocalChangelogTimeline =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
+    readonly recognizer: LocalChangelogRecognizer;
+    readonly timelines: readonly LocalChangelogTimelineFile[];
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** The documents' paths and identifiers this render resolved itself (REQ-polaris-generation-034 version 2.48): recognizer `doc-reference`
  * v1's rows, each `resolves`, `document-only` or `unknown`, from the admitted Markdown documents of the pinned tree. */
 export interface LocalDocsFile {
@@ -411,7 +466,7 @@ export type LocalDocsAndCode =
     readonly rowsNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
-/** The limits and defaults this render derived itself (REQ-polaris-generation-034 version 2.60): recognizer `limit-default` v1's rows,
+/** The limits and defaults this render derived itself (REQ-polaris-generation-034 version 2.62): recognizer `limit-default` v1's rows,
  * the named limit constants of the admitted source files and the entries of the admitted configuration files of the pinned tree. */
 export interface LocalLimitsFile {
   readonly path: string;
@@ -595,7 +650,10 @@ export interface LocalRenderInput {
   /** The documents' paths and identifiers this render resolved itself (version 2.48), from which the docs-and-code reference page is drawn.
    * The page renders only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly docsAndCode?: LocalDocsAndCode;
-  /** The limits and defaults this render derived itself (version 2.60), from which the cliffs reference page is drawn. The page renders
+  /** The changelog timeline this render derived itself (version 2.61), from which the timeline reference page is drawn. The page renders
+   * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
+  readonly changelogTimeline?: LocalChangelogTimeline;
+  /** The limits and defaults this render derived itself (version 2.62), from which the cliffs reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly limitsAndDefaults?: LocalLimitsAndDefaults;
   /** A schema-v9 draft's graph edges (REQ-polaris-generation-034 version 2.19), by edge id: each edge's relation and the witness state rule

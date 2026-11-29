@@ -11,21 +11,25 @@ occurs the expected number of times, so a run over a changed predecessor stops r
 History: this version was first built as 2.49 over the v2.48 docs and code. The imports corroboration (2.49), the view levels (2.50) and the
 walk advice (2.51) each took their number on main first, so it was rebuilt by its script each time (the dispatch's rebuild recipe); then
 the walk errata (2.53) and code excerpts (2.54) landed, with 2.53 to 2.59 reserved for that lane, so the lead set this version to 2.60
-over the code excerpts. P below names the predecessor it is wired after now. Earlier forms of this script are in git history.
+over the code excerpts; the changelog timeline (2.61, syzygy-5dhm.47) then landed first, so it is 2.62 over that. P below names the
+predecessor it is wired after now. Earlier forms of this script are in git history.
 """
 import pathlib
 import re
 import sys
 
-VERSION = '2.60'
+VERSION = '2.62'
 # The predecessor: its constant and function prefixes, its words in prose, its change slug, version and bead.
-P = dict(UP='CODEEX', low='codeex', words='code excerpts', Words='Code excerpts', slug='code-excerpts', version='2.54', bead='syzygy-3efd.33',
-         projection_indent=56, row_filters=26, count_guards=12,
-         mutant=('    current_bound = "so that every line of the bands, as every line of the gutter, opens with an element"\n'
-                 '    changed = "so that every line of the bands, as every line of the gutter, may open with a line feed"\n', 'modified-bands'))
+P = dict(UP='CHLOG', low='chlog', words='changelog timeline', Words='Changelog timeline', slug='changelog-timeline', version='2.61',
+         bead='syzygy-5dhm.47', projection_indent=76, row_filters=28, count_guards=17,
+         mutant=('    current_bound = "the recognizer reads and lists at most 200 files"\n'
+                 '    changed = "the recognizer reads and lists at most 201 files"\n', 'modified-withheld'))
 # P's predecessor, and the versions before it whose names P's wiring may carry (marked, never renamed).
-PP = dict(UP='WALKERR', low='walkerr', words='walk errata', version='2.53')
-EARLIER = (('WALKERR', 'walkerr', 'walk errata', '2.53'), ('WALKADV', 'walkadv', 'walk advice', '2.51'),
+PP = dict(UP='WCOV', low='wcov', words='walk coverage', version='2.58')
+EARLIER = (('WCOV', 'wcov', 'walk coverage', '2.58'), ('IDSCR', 'idscr', 'identity screening', '2.57'),
+           ('CXERR', 'cxerr', 'code excerpts errata', '2.56'), ('VLERR', 'vlerr', 'view levels errata', '2.55'),
+           ('CODEEX', 'codeex', 'code excerpts', '2.54'),
+           ('WALKERR', 'walkerr', 'walk errata', '2.53'), ('WALKADV', 'walkadv', 'walk advice', '2.51'),
            ('VIEWLVL', 'viewlvl', 'view levels', '2.50'), ('IMPWIT', 'impwit', 'imports corroboration', '2.49'),
            ('DOCCODE', 'doccode', 'docs and code', '2.48'))
 
@@ -67,7 +71,7 @@ def rename(text: str) -> str:
         for old, mark in ((words, f'@W{k}@'), (f'v{version}', f'@V{k}@')):
             text = text.replace(old, mark)
             marks.append((mark, old))
-    for old, new in ((f'dossier-{P["slug"]}', 'dossier-cliffs'), (f'{P["slug"]}-', 'cliffs-'), (f"{W}'s", "cliffs'"),
+    for old, new in ((f'{W} adds', 'cliffs add'), (f'{W} requires', 'cliffs require'), (f'dossier-{P["slug"]}', 'dossier-cliffs'), (f'{P["slug"]}-', 'cliffs-'), (f"{W}'s", "cliffs'"),
                      (f"{W}'", "cliffs'"), (W, 'cliffs'), (P['Words'], 'Cliffs'),
                      (f'v{V}', f'v{VERSION}'), (f'amendment {V}]', f'amendment {VERSION}]'), (P['bead'], 'syzygy-5dhm.116')):
         text = text.replace(old, new)
@@ -179,11 +183,10 @@ s = after(s, f' - {PP["low"]}_subjects - {L}_subjects', ' - cliffs_subjects')
 
 # 12. The earlier-history projection: this version stands on P, so its routes leave with it.
 s = after(s, f'{U}_STATUS_PREFIX, {U}_COUNT_SCOPE', ', CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE')
-old_comment = '    # migration bounds on v2.42, the v2.44 rough-edge markers on v2.43 and the v2.48 docs and code on v2.44,\n'
+old_comment = f'    # so their routes leave with it; the v2.58 walk coverage and the v{V} {W} on it leave too.\n'
 assert s.count(old_comment) == 1
-s = s.replace(old_comment, '    # migration bounds on v2.42, the v2.44 rough-edge markers on v2.43, the v2.48 docs and code on v2.44, the\n'
-                           '    # v2.49 imports corroboration on v2.48, the v2.50 view levels on v2.49, the v2.51 walk advice on v2.50,\n'
-                           f'    # the v2.53 walk errata on v2.51, the v{V} code excerpts on v2.53 and the v{VERSION} cliffs on v{V},\n', 1)
+s = s.replace(old_comment, f'    # so their routes leave with it; the v2.58 walk coverage, the v{V} {W} on it and the v{VERSION} cliffs on\n'
+                           f'    # that leave too.\n', 1)
 s = after(s, f'{PP["UP"]}_INDEX_PREFIX, {U}_INDEX_PREFIX', ', CLIFFS_INDEX_PREFIX')
 
 # 13. The selftest case, mirroring P's.
