@@ -1,6 +1,6 @@
 # Dossier house style — version 2.85
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over claim-ledger equality 2.83 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over top-unit coverage 2.84 (design D1).
 
 ## Why
 
@@ -10,12 +10,12 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs after the comparison paragraph of 2.83:
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs after the comparison paragraph that 2.83 added and 2.84 carries:
 
 - the house style record: its format, version, digest, members, the twelve pairs and what they may not name (design D2, D3);
 - brief v32: the house style in place of the voice section, readability guidance v7, a brief shorter than v31, and no change to any check (D4, D5).
 
-Three scenarios are added (D7). REQ-034 goes from 425 to 428 scenarios, and Polaris from 755 to 758.
+Three scenarios are added (D7). REQ-034 goes from 432 to 435 scenarios, and Polaris from 762 to 765.
 
 ## Non-goals
 

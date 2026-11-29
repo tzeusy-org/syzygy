@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Build, over claim-ledger equality 2.83, the MODIFIED REQ-polaris-generation-034 in which brief v32 teaches house style by twelve
-weak-and-strong pairs in place of the voice rules and the readability rules they overlap (syzygy-5dhm.36, R6 S3).
+"""Build, over top-unit coverage 2.84, the MODIFIED REQ-polaris-generation-034 in which brief v32 teaches house style by twelve
+weak-and-strong pairs in place of the voice rules and the readability rules they overlap (syzygy-5dhm.36, R6 S3). First built over
+claim-ledger equality 2.83; rebuilt over top-unit coverage 2.84, which landed first. Its paragraphs stay after 2.83's comparison
+paragraph, which 2.84 carries unchanged.
 
 Built from the predecessor's bytes by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: house_style_build_spec.py <worktree> <out> <house style sha256>.
@@ -19,10 +21,10 @@ out = pathlib.Path(sys.argv[2])
 SHA = sys.argv[3]
 assert re.fullmatch(r'[0-9a-f]{64}', SHA)
 # The predecessor: its path, the start of its title line, its version, the name the preamble gives it, and its last paragraph.
-PREDECESSOR = 'openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier claim-ledger equality'
-PRED_VERSION = '2.83'
-PRED_NAME = 'claim-ledger equality'
+PREDECESSOR = 'openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier top-unit coverage'
+PRED_VERSION = '2.84'
+PRED_NAME = 'top-unit coverage'
 ANCHOR = 'Two revisions SHALL compare equal exactly when'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 

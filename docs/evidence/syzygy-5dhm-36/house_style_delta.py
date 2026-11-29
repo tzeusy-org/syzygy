@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the house style version (over claim-ledger equality 2.83) from the bytes of the predecessor and the new text. Usage: house_style_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the house style version (over top-unit coverage 2.84) from the bytes of the predecessor and the new text. Usage: house_style_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.85'
-PRED = 'openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-house-style/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -61,11 +61,11 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and three scenarios added after the comparison paragraph of the claim-ledger equality, version 2.83: the house style record (`polaris-dossier-house-style-v1`, twelve weak-and-strong pairs over a made-up project, pinned by digest), and brief v32, which carries the house style in place of the voice section and readability guidance v7, which is v6 less the rules the pairs teach. This changes what the brief must say: the voice rules and three readability rules leave the brief and the pairs take their place; no draft schema, finding, record, page or `machine.json` byte changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and three scenarios added after the comparison paragraph that the claim-ledger equality, version 2.83, added and the top-unit coverage, version 2.84, carries: the house style record (`polaris-dossier-house-style-v1`, twelve weak-and-strong pairs over a made-up project, pinned by digest), and brief v32, which carries the house style in place of the voice section and readability guidance v7, which is v6 less the rules the pairs teach. This changes what the brief must say: the voice rules and three readability rules leave the brief and the pairs take their place; no draft schema, finding, record, page or `machine.json` byte changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier claim-ledger equality version 2.83, row A-361, tag `polaris-dossier-claim-ledger-equality-v2.83`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.83. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.83's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier top-unit coverage version 2.84, row A-363, tag `polaris-dossier-top-unit-coverage-v2.84`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.84. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.84's, byte for byte.
 
 ## Carried unchanged
 

@@ -4,12 +4,16 @@ by replaying the commit that wired P after its own predecessor PP, one version o
 claim_ledger_wire_reconciliation.py.
 
 Usage: house_style_wire_reconciliation.py <worktree> <subject sha256> <F0 dir>
-<F0 dir> holds `<name>.F0` and `<name>.F1`: each script as it stood before and after the commit that wired P (5b40e6c69, claim-ledger
-equality 2.83 over state figures 2.67: F0 its parent's, F1 its own), and F1 must equal the worktree's current script. Each line that
+<F0 dir> holds `<name>.F0` and `<name>.F1`: each script as it stood before and after the commit that wired P (a405a5ba6, top-unit
+coverage 2.84 over claim-ledger equality 2.83: F0 its parent's, F1 its own), and F1 must equal the worktree's current script. Each line that
 commit amended gains, right after each item it added to a list, the house style's item after P's; each block it inserted is inserted
 again after itself (before itself where the chain runs newest first), moved one version on (P to house style, PP to P). Every rename
 asserts what it reads, and the run stops if the current scripts are not that commit's bytes. The one fix-up the replay cannot
 derive, the selftest's bound-subject mutant, which must name a sentence of this version's own, is applied after, anchored once.
+
+History: first replayed from 5b40e6c69 (claim-ledger equality 2.83 over state figures 2.67) with P = claim-ledger equality. The top-unit
+coverage 2.84 (#1085, merge d67ec1b0d) then landed first, also over 2.83, so this version is rebuilt over it: P = top-unit coverage
+2.84, PP = claim-ledger equality 2.83, F0 and F1 the scripts at a405a5ba6^ and a405a5ba6.
 """
 import difflib
 import pathlib
@@ -19,10 +23,10 @@ import sys
 root, subject, base = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
 assert re.fullmatch(r'[0-9a-f]{64}', subject)
 # P: its constant prefix, words, change slug, version, bead and bound spec digest; PP likewise.
-P = dict(up='CLEQ', low='cleq', words='claim-ledger equality', Words='Claim-ledger equality', slug='dossier-claim-ledger-equality',
-         version='2.83', bead='syzygy-5dhm.35', sha='4096b72f8e793bbb5e85151a0f2ccce3187af7489acc3c10c05668044b35b2f1')
-PP = dict(up='STF', low='stf', words='state figures', Words='State figures', slug='dossier-state-figures', version='2.67',
-          bead='syzygy-3efd.63', sha='9dba18619f3709070080be1b7bffc2f9f23dd663acb658c9ba12d9e54e33f57d')
+P = dict(up='TUC', low='tuc', words='top-unit coverage', Words='Top-unit coverage', slug='dossier-top-unit-coverage',
+         version='2.84', bead='syzygy-5dhm.78', sha='ae5dd4dc1846aa9ff8c0bb1595eacc32bf5e9b074bec5ca0da9b6f07bb9cbebe')
+PP = dict(up='CLEQ', low='cleq', words='claim-ledger equality', Words='Claim-ledger equality', slug='dossier-claim-ledger-equality',
+          version='2.83', bead='syzygy-5dhm.35', sha='4096b72f8e793bbb5e85151a0f2ccce3187af7489acc3c10c05668044b35b2f1')
 NEW = dict(up='HSTY', low='hsty', words='house style', Words='House style', slug='dossier-house-style',
            version='2.85', bead='syzygy-5dhm.36', sha=subject)
 
@@ -104,14 +108,14 @@ def amend(o: str, n: str) -> str:
 
 
 FIXUPS = {'check_spec_reconciliation': (
-    ('    current_bound = "nothing gives one claim atom with no citation"\n    changed = "nothing gives no claim atom"\n'
+    ('    current_bound = "The top units are the first 10 units of the ranking in rank order"\n    changed = "The top units are the first 11 units of the ranking in rank order"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = hsty_binding(tree)',
      '    current_bound = "twelve pairs, each with an `id` that tags the habit it fixes"\n    changed = "eleven pairs, each with an `id` that tags the habit it fixes"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = hsty_binding(tree)'),
 )}
 
 # P's selftest names its mutants by a word the moves do not reach; the house style copy, the second, takes this version's slug.
-MUTANT_NAME = '        mutant = f"claim-ledger-equality-{name}"\n'
+MUTANT_NAME = '        mutant = f"top-unit-coverage-{name}"\n'
 
 
 def rename_mutants(text: str) -> str:

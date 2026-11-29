@@ -1,14 +1,14 @@
 # Design — house style (version 2.85)
 
-[Inferred] This is version 2.85 of REQ-polaris-generation-034, for syzygy-5dhm.36 (pursuit 2026-11-21b, R6 slice 3). It is drafted on `agent/syzygy-5dhm.36` over main's newest REQ-034, claim-ledger equality 2.83. Its specification and the house style record land together; the brief code that issues brief v32 follows later (D6).
+[Inferred] This is version 2.85 of REQ-polaris-generation-034, for syzygy-5dhm.36 (pursuit 2026-11-21b, R6 slice 3). It is drafted on `agent/syzygy-5dhm.36` over main's newest REQ-034, top-unit coverage 2.84 (first over claim-ledger equality 2.83; rebuilt when 2.84 landed first). Its specification and the house style record land together; the brief code that issues brief v32 follows later (D6).
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] The lane that dispatched this bead holds the block 2.80 to 2.89 and gave this change 2.85 and the tag `polaris-dossier-house-style-v2.85`.
-- [Observed] On 2026-11-29 a sweep of `AGENT-ADOPTIONS.md` on main and on the 40 most recently updated `origin/agent/*` refs and every open pull request's head found A-362 as the highest row, and no A-363; this change takes A-363.
-- [Observed] Main's newest REQ-034 is claim-ledger equality 2.83 (row A-361, `dossier-claim-ledger-equality`), itself over state figures 2.67. This version is built over it by an anchored script: its two paragraphs come after 2.83's comparison paragraph, and its scenarios come last.
+- [Observed] On 2026-11-29 a sweep of `AGENT-ADOPTIONS.md` on main and on the 40 most recently updated `origin/agent/*` refs and every open pull request's head found A-362 as the highest row, so this change first took A-363. The top-unit coverage 2.84 (syzygy-5dhm.78, #1085) then landed as A-363, and a second sweep found A-364 on `origin/agent/syzygy-3efd.63-errata-spec` (state figure errata 2.68); this change takes A-365.
+- [Observed] Main's newest REQ-034 is top-unit coverage 2.84 (row A-363, `dossier-top-unit-coverage`), itself over claim-ledger equality 2.83. This version is rebuilt over it by the same anchored script: its two paragraphs still come after 2.83's comparison paragraph, which 2.84 carries unchanged, and its scenarios come last.
 - [Observed] The newest brief the specification defines is v31 (state figures 2.67), issuing schema v23; brief v32 changes no schema, so it issues schema v23 too.
-- [Observed] REQ-034 goes from 425 to 428 scenarios, and Polaris from 755 to 758, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
+- [Observed] REQ-034 goes from 432 to 435 scenarios, and Polaris from 762 to 765, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
 
 ## D2. A versioned record, pinned by digest
 
@@ -47,7 +47,7 @@
 
 - [Observed] The brief code on main issues brief v29 (reading depth 2.65). The running example (2.66, brief v30) and state figures (2.67, brief v31) code has not landed: `origin/agent/syzygy-3efd.54` carries the v30 code unmerged. Brief v32 is defined as brief v31 changed, so this change cannot issue v32 without issuing v30 and v31 first.
 - [Inferred] So this change lands the specification, the house style record and its tests, and touches no brief byte. `HOUSE_STYLE_VERSION` exists, but nothing in the product imports `house-style.ts`, and no issued brief claims v32. A follow-up bead, filed by the lane, wires the record into `brief.ts` once v30 and v31 are there. Until then, the gap between the specification and the code is that brief v32 is specified and not issued, which `PROJECT-STATUS.md` states.
-- [Observed] `GOVERNING-DEPENDENCIES.json` is 2.83's, byte for byte. The ID, Source line, Scope line, name and warrants block are unchanged.
+- [Observed] `GOVERNING-DEPENDENCIES.json` is 2.84's (itself 2.83's), byte for byte. The ID, Source line, Scope line, name and warrants block are unchanged.
 
 ## D7. Scenarios
 
@@ -55,7 +55,7 @@
 
 ## Review
 
-[Observed] One independent fresh-context review (CC-REV-4), `docs/reviews/syzygy-5dhm-36/R-HSTY-SPEC-1-RAW.md`, over `3f2fc94d7` with the spec at sha256 `f966ea666794779c0ffc3663561003b10952f93f616e726b383f0795d903b00f`, records `CONFIRM WITH EXCEPTIONS` (line 2): one blocking finding and seven notes. Each is dispositioned below. The repaired spec, at the digest the adoption row binds, is rebuilt by the same script; no confirmation round is run (one non-gating review under D10).
+[Observed] One independent fresh-context review (CC-REV-4), `docs/reviews/syzygy-5dhm-36/R-HSTY-SPEC-1-RAW.md`, over `3f2fc94d7` with the spec at sha256 `f966ea666794779c0ffc3663561003b10952f93f616e726b383f0795d903b00f`, records `CONFIRM WITH EXCEPTIONS` (line 2): one blocking finding and seven notes. Each is dispositioned below. The repaired spec, rebuilt by the same script over 2.84 when that version landed first, is the one the adoption row binds; no confirmation round is run (one non-gating review under D10).
 
 1. Blocking, repaired. The lead said "every rule above holds", but the house style sits before the labelling, citation, quotation and readability rules. It now reads "every other rule here holds". The record is re-encoded, and its new digest is in the spec and the test.
 2. Note, repaired. `tasks.md` ticked the adoption row before it existed; the box is ticked in the commit that adds the row. That commit also adds `PROJECT-STATUS.md`'s statement that brief v32 is specified and not issued (D6).
