@@ -2141,6 +2141,7 @@ AMENDMENT_LABELS = (
     ("hfig", "hfig", "HTML figure kinds"),
     ("rdep", "rdep", "reading depth"),
     ("sal", "sal", "salience ranking"),
+    ("rex", "rex", "running example"),
     ("vscreen", "vscreen", "verdict screening"),
     ("leanrun", "leanrun", "URL lean run"),
     ("covhold", "covhold", "coverage hold"),
