@@ -48,13 +48,14 @@ export function withoutHeroRegions<T>(doc: T): T {
   return hero === undefined ? doc : withoutMember(doc, hero) as T;
 }
 
-/** A v10 to v18 draft whose hero of the figure form carries `regions`: the `field-version` finding at `$.hero.regions`, which stands in
- * place of the `hero` finding at `$.hero` for that member, and the draft without it, which the other hero findings read. A v19 draft, a
- * draft before v10 and one of an unknown version take none. */
+/** A v10 to v18 draft whose hero's members are exactly `figure` and `regions`: the `field-version` finding at `$.hero.regions`, which
+ * stands in place of the `hero` finding at `$.hero` for that member, and the draft without it, which the other hero findings read. A hero
+ * of any other shape keeps the `hero` finding of version 2.20 and takes none (review R-HEROPOLES-SPEC-1 note 11); so do a v19 draft, a
+ * draft before v10 and one of an unknown version. */
 export function heroRegionFieldVersion(doc: Doc): { readonly findings: readonly CheckFinding[]; readonly doc: Doc } {
   const version = doc['schemaVersion'];
   const hero = regionHero(doc);
-  if (hero === undefined || hasHeroRegionForm(version) || !hasHeroForm(version) || !LOCAL_DRAFT_SCHEMA_VERSIONS.some((known) => known === version)) {
+  if (hero === undefined || !exactly(hero, ['figure', HERO_REGIONS_FIELD]) || hasHeroRegionForm(version) || !hasHeroForm(version) || !LOCAL_DRAFT_SCHEMA_VERSIONS.some((known) => known === version)) {
     return { findings: [], doc };
   }
   return { findings: [{ kind: 'field-version', at: `$.hero.${HERO_REGIONS_FIELD}`, detail: HERO_REGION_DETAIL.fieldVersion }], doc: withoutMember(doc, hero) };

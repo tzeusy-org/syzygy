@@ -41,6 +41,8 @@ import { walkAdvice as computeWalkAdvice, type WalkAdvice } from './walk-advice.
 import { figureAdvice as computeFigureAdvice, figurePlanFindings, plansFigures, withoutFigurePlan, type FigureAdvice } from './figure-plan.js';
 import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
+import { screenFindingDetails } from './finding-names.js';
+import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
 export type { BoundedCheckRecord, BoundedRecordOmits, RecordMeasure, MechanismAdvice, CheckFindingKind, CheckFinding, VerifiedQuotation, ExcludedQuotation, ReviewVisibility, CitedBlob, BlobRedaction, CheckStage, CheckCommand, CheckRefusal, CheckRecord, CheckReport, CheckResult, CheckRequest, CheckDeps } from './check-model.js';
 export { deriveFindings, draftRules, collectBlocks, collectCitations } from './check-derive.js';
@@ -213,6 +215,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   } catch {
     parseFault = `the ${noun} is not one bounded UTF-8 JSON document`;
   }
+  // The document as submitted, every member of it, for the identity screen below (syzygy-3efd.95).
+  const submitted = doc;
   // A v14 draft's figure plan is read by check alone (version 2.33): its findings come last, below, and every other reader is handed the
   // draft without it. The frozen bytes keep it.
   const planned = plan.command === 'check' && parseFault === null && plansFigures(doc) ? doc : undefined;
@@ -379,10 +383,17 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...levelFindings(walked, findings, checkBaseMaps(treeFacts, manifestFacts)));
   // Version 2.54: after every finding version 2.53 reports, a v18 draft's code excerpts' highlight and note findings, which read no blob.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...codeMarkFindings(walked, findings));
-  // Version 2.59: after every other finding, a v19 draft's hero region findings, which read no blob.
+  // Version 2.59: after every other finding but 2.57's identity screening, which stays last, a v19 draft's hero region findings, which read
+  // no blob.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...heroRegionFindings(walked));
-  // Version 2.62: after every finding version 2.59 reports, a v20 draft's figure-matrix findings, where its lists are schema-clean.
+  // Version 2.64: after every finding version 2.59 reports but 2.57's identity screening, which stays last, a v20 draft's figure-matrix
+  // findings, where its lists are schema-clean.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
+  // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
+  // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
+  // passes check and never renders.
+  const identities = parseFault === null ? withheldIdentityFindings(submitted, admitOf(screen)) : { findings: [], values: new Map<string, WithheldReason>() };
+  for (const finding of identities.findings) findings.push(finding);
 
   const frozen = path.join(frozenDir, `rev-${revision}.json`), checkFile = path.join(checksDir, `rev-${revision}.json`);
   // A derived record already in place for this revision (planted, or left by a crash) is never overwritten or adopted: refused here,
@@ -396,6 +407,11 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   } catch (cause) {
     return refuse('freeze', `the ${noun} could not be frozen as ${path.relative(run, frozen)} (${errno(cause)})`);
   }
+  // Every finding's detail screened as it is reported and recorded (syzygy-3efd.93): a detail a secret detector matches, or a word of which
+  // names a secret path, is withheld, whatever builder made it and whatever draft value it names. The finding keeps its kind and location.
+  // One element at a time: a spread of every finding into one call is bounded by the stack (AGENTS.md), and a draft may draw many.
+  const screenedFindings = screenFindingDetails(findings, admitOf(screen), (word) => screen.screenPath(word) === 'denied-path');
+  for (let k = 0; k < screenedFindings.length; k++) findings[k] = screenedFindings[k]!;
   const outcome = findings.length === 0 ? 'passed' : 'findings';
   const record = plan.record({
     runId,
@@ -438,10 +454,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     // A relationship two views share is advised once, at its one path.
     : { ...expandedReaderAdvice, advisories: [...new Map(expandedReaderAdvice.advisories.map((advisory) => ({ ...advisory, at: viewed.move(advisory.at) }))
       .map((advisory) => [JSON.stringify(advisory), advisory] as const)).values()] };
-  const stored = {
+  const stored = withoutWithheldIdentities({
     ...record, ...(fit === undefined ? {} : { figureFit: fit }), ...(ledger === undefined ? {} : { readingLedger: ledger }),
     ...(importFacts === undefined ? {} : { importFacts }), ...(manifestFacts === undefined ? {} : { manifestFacts }),
-  };
+  }, identities.values);
   // Version 2.10 (syzygy-3efd.73 (a)): every check record written lies within the read bound. The record is measured as a reader measures
   // it before it is written; past any bound, its bounded form is written in its place, with one repair finding, and the full findings go
   // to the report alone. A record within the bound is written exactly as before.
@@ -509,7 +525,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
         deniesBelow: screen.deniesBelow });
     } catch { walks = undefined; }
   }
-  return { ok: true, report: {
+  return { ok: true, report: withoutWithheldIdentities({
     command: plan.command, run, checkFile, ...written, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
     ...(structureRecord === undefined ? {} : { structureRecord }),
     ...(advice === undefined ? {} : { readerAdvice: advice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),
@@ -519,7 +535,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     ...(sourceExample === undefined ? {} : { sourceExampleAdvice: sourceExample }),
     ...(figures === undefined ? {} : { figureAdvice: figures }),
     ...(walks === undefined ? {} : { walkAdvice: walks }),
-  } };
+  }, identities.values) };
 }
 
 /** The existing shape check has established the eligible lists before we look for a selection. */

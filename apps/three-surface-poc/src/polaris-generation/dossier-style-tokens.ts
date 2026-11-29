@@ -104,6 +104,8 @@ export const DOSSIER_STYLE = {
   length: {
     none: '0',
     full: '100%',
+    /** The widest a hero Pole name may run in a box that also holds a zoom link, which keeps the top right (version 2.59). */
+    heroPoleNameBesideZoom: 'calc(100% - 2em)',
     mobile: '800px',
     definitionBreakpoint: '40rem',
     legacyDiagramLimit: '860px',
