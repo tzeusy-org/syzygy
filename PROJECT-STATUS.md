@@ -418,12 +418,46 @@ where it is a handle and is screened before it is reported (the code of A-347).
 
 With the excerpts errata version effective, Polaris has 39 requirements and 674 scenarios.
 
-[Salience ranking amendment 2.63](openspec/changes/dossier-salience) is agent-adopted in A-354.
-It replaces REQ-polaris-generation-034 from version 2.56, the code excerpts errata (350 to 357 scenarios): each
-operator-agent render ranks the top-level units by rule `salience-rank` (4 × units importing it + bits(files) +
-2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
+[Identity screening amendment 2.57](openspec/changes/dossier-identity-screening) is agent-adopted in A-350.
+It replaces REQ-polaris-generation-034 from version 2.56, the code excerpts errata (350 to 351 scenarios): check screens
+every string at an identity member of a submitted draft with the secret detectors, a match fails check with a finding that
+names no value, and no check record, advice file or report carries it; a finding's location, blockId and citationId are
+screened too (the code of A-349).
 
-With the salience ranking version effective, Polaris has 39 requirements and 681 scenarios.
+With the identity screening version effective, Polaris has 39 requirements and 675 scenarios.
+
+[Walk coverage amendment 2.58](openspec/changes/dossier-walk-coverage) is agent-adopted in A-351.
+It replaces REQ-polaris-generation-034 from version 2.57, the identity screening (351 to 353 scenarios): a walk's steps
+and its figure's boxes outline each other under the pointer and the focus with no script, a walked figure's cited edge
+labels link to their cited lines, and check reports walk coverage as advice that gates nothing.
+
+With the walk coverage version effective, Polaris has 39 requirements and 677 scenarios.
+
+[Changelog timeline amendment 2.61](openspec/changes/dossier-changelog-timeline) is agent-adopted in A-341.
+It replaces REQ-polaris-generation-034 from version 2.58, the walk coverage (353 to 361 scenarios): each operator-agent
+render reads the version headings of changelog and release-notes files and publishes one timeline per file on `reference/timeline.html`.
+
+With the changelog timeline version effective, Polaris has 39 requirements and 685 scenarios.
+
+[Cliffs amendment 2.62](openspec/changes/dossier-cliffs) is agent-adopted in A-343.
+It replaces REQ-polaris-generation-034 from version 2.61, the changelog timeline (361 to 369 scenarios): each operator-agent
+render reads the limits and defaults its code and configuration declare and publishes them on `reference/cliffs.html`.
+
+With the cliffs version effective, Polaris has 39 requirements and 693 scenarios.
+
+[Hero Poles amendment 2.59](openspec/changes/dossier-hero-poles) is agent-adopted in A-353.
+It replaces REQ-polaris-generation-034 from version 2.62, the cliffs (369 to 378 scenarios): draft schema v19
+lets the hero's regions name the Poles that explain them, check refuses a region naming a missing Pole, and the hero's
+boxes link to their Poles' pages with each Pole's colour and name, with no script.
+
+With the hero Poles version effective, Polaris has 39 requirements and 702 scenarios.
+
+[HTML figure kinds amendment 2.64](openspec/changes/dossier-html-figure-kinds) is agent-adopted in A-357.
+It replaces REQ-polaris-generation-034 from version 2.59, the hero Poles (378 to 386 scenarios): draft schema v20
+lets a figure be a record layout, a stack, a timeline or a comparison matrix, rendered as page text with no script,
+three ordered lists and a table with scoped header cells that reflow so no figure scrolls sideways.
+
+With the HTML figure kinds version effective, Polaris has 39 requirements and 710 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

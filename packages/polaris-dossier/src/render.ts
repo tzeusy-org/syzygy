@@ -31,8 +31,10 @@ import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry } from './
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { deriveRoughEdges, roughEdgesUnknown, type RoughEdges } from './rough-edges.js';
+import { changelogTimelineUnknown, deriveChangelogTimeline, type ChangelogTimeline } from './changelog-timeline.js';
 import { deriveSalience } from './salience.js';
 import { deriveDocsAndCode, docsAndCodeUnknown, type DocsAndCode } from './doc-references.js';
+import { deriveLimits, limitsUnknown, type LimitsAndDefaults } from './limits.js';
 import { errno, latestInventorySession, logStep, openRun, promptRecordName, readRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput } from './design-review.js';
 import { derivedStructureAt, readCurrencyPolicy, secretPathOf, type CurrencyPolicy } from './derived-record.js';
@@ -269,7 +271,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const roughEdges = await renderRoughEdges(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.48 (syzygy-5dhm.119): the documents' paths and identifiers, resolved here the same way, for the docs-and-code page.
   const docsAndCode = await renderDocsAndCode(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
-  // Version 2.63 (syzygy-5dhm.77): the salience ranking, computed from the derived structure, the rendered revision's stored import facts
+  // Version 2.61 (syzygy-5dhm.47): the changelog timeline, derived here the same way, for the timeline reference page.
+  const changelogTimeline = await renderChangelogTimeline(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // Version 2.80 (syzygy-5dhm.77): the salience ranking, computed from the derived structure, the rendered revision's stored import facts
   // and the test names above; it reads no blob.
   const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
@@ -278,7 +282,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const viewLevels = viewLevelsAt(walked);
   // Version 2.54: a v18 draft's code excerpts, numbered, with their highlights and notes.
   const codeMarks = codeMarksAt(walked);
-  const built = { ...input, local: { ...input.local, derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, salience, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }) } };
+  // Version 2.62 (syzygy-5dhm.116): the limits and defaults, derived here the same way, for the cliffs page.
+  const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  const built = { ...input, local: { ...input.local, derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -436,7 +442,7 @@ export function importFactsOfRecord(run: string, revision: number): RecordImport
     if (checked === undefined) return { state: 'unknown' };
     facts.push(checked);
   }
-  // How many candidate files the import rules scanned (version 2.63, the salience ranking's inbound term): where none was, no import was
+  // How many candidate files the import rules scanned (version 2.80, the salience ranking's inbound term): where none was, no import was
   // read, and an inbound count of 0 would be a claim with no evidence.
   const scanned = typeof member['scanned'] === 'number' && Number.isSafeInteger(member['scanned']) && member['scanned'] >= 0 ? member['scanned'] : 0;
   return { state: 'derived', facts, sha256: importFactsDigest(member), scanned };
@@ -588,6 +594,37 @@ export async function renderDocsAndCode(clonePath: string, pinned: string, deps:
   }
   const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
   return deriveDocsAndCode({ entries, screen, consented, read: async (blobPath) => (await bodyReader.readBlobs([blobPath]))[0]! });
+}
+
+
+/** The render's own changelog timeline (version 2.61): as `renderRoughEdges`, each changelog file read alone through its own pinned reader
+ * whose object bound is `MANIFEST_BLOB_LIMIT`; `unknown` where the tree cannot be listed. */
+export async function renderChangelogTimeline(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<ChangelogTimeline> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return changelogTimelineUnknown(cause.reason);
+  }
+  const changelogReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  return deriveChangelogTimeline({ entries, screen, consented, read: async (filePath) => (await changelogReader.readBlobs([filePath]))[0]! });
+}
+
+/** The render's own limits-and-defaults member (version 2.62): as `renderDocsAndCode`, through its own pinned reader whose object bound is
+ * `MANIFEST_BLOB_LIMIT`, but `LIMITS_READ_BATCH` files to a call; `unknown` where the tree cannot be listed. */
+export async function renderLimits(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<LimitsAndDefaults> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return limitsUnknown(cause.reason);
+  }
+  const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  return deriveLimits({ entries, screen, consented, readMany: (paths) => bodyReader.readBlobs(paths) });
 }
 
 /** Write the site into a new numbered directory under `site/`, through a staging directory renamed into place only when every file is

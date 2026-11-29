@@ -3,7 +3,7 @@ import type { LocalDerivedStructure, LocalSalience } from '@syzygy/polaris-gener
 import { readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
-// syzygy-5dhm.77 (REQ-polaris-generation-034 version 2.63): the salience reference page and its machine member. Inputs are built here;
+// syzygy-5dhm.77 (REQ-polaris-generation-034 version 2.80): the salience reference page and its machine member. Inputs are built here;
 // every expected string and count is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
@@ -31,7 +31,7 @@ const site = (salience: LocalSalience | undefined, structure: LocalDerivedStruct
   return renderLocalDossier({ ...input, local: { ...input.local, ...(structure === null ? {} : { derivedStructure: structure }), ...(salience === undefined ? {} : { salience }) } }).files;
 };
 
-describe('the salience reference page (version 2.63)', () => {
+describe('the salience reference page (version 2.80)', () => {
   it('renders the formula, each term not complete, and one row per unit with its sum as evidence', () => {
     const page = site(MEMBER).get(PAGE)!;
     expect(page).toContain('<section id="salience" data-reading-level="1" data-topics=""><h1>Salience ranking</h1>');

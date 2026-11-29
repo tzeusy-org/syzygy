@@ -480,8 +480,8 @@ describe('render', () => {
       const files = readSite(result.report.site);
       for (const [file, page] of html(files)) {
         // Version 2.9: each computed map page carries its own legend with the same switch and target; version 2.42: so does the
-        // test-names reference page, version 2.43 the rough-edges reference page, version 2.48 the docs-and-code page and version 2.63 the
-        // salience page.
+        // test-names reference page, version 2.43 the rough-edges reference page, version 2.48 the docs-and-code page, version 2.61 the release
+        // timeline page, version 2.62 the cliffs page and version 2.80 the salience page.
         const legended = file === 'index.html' || file.startsWith('deep-dives/') || file.startsWith('maps/') || file.startsWith('reference/');
         expect(page.split('class="reading-legend"').length - 1, file).toBe(legended ? 1 : 0);
         expect(page.split('id="evidence-view"').length - 1, file).toBe(legended ? 1 : 0);
@@ -490,7 +490,9 @@ describe('render', () => {
       expect(files.has('reference/test-names.html')).toBe(true);
       expect(files.has('reference/rough-edges.html')).toBe(true);
       expect(files.has('reference/docs-and-code.html')).toBe(true);
-      // Version 2.63: the salience ranking is computed from what the render holds, so its page is always published here too.
+      expect(files.has('reference/timeline.html')).toBe(true);
+      expect(files.has('reference/cliffs.html')).toBe(true);
+      // Version 2.80: the salience ranking is computed from what the render holds, so its page is always published here too.
       expect(files.has('reference/salience.html')).toBe(true);
       // R-SALIENCE-1 F8: the member reaches the machine view from what the render held, every listed unit ranked once.
       const salience = JSON.parse(files.get('machine.json')!).salience;
@@ -1126,6 +1128,8 @@ describe('a cited path by kind and body under the two-stage policy: the secret-p
   const HEAD_FINDINGS: Record<string, [string, boolean][]> = {
     ...MAIN_FINDINGS, 'stage-2-text-matched/kept': [], 'stage-2-text-matched/held': [],
     'stage-2-text-matched/gone': [['path-absent', false]], 'denied-and-secret/gone': [['path-absent', false]],
+    // A path the policy denies is no longer named in a finding's detail (syzygy-3efd.93, review R93 finding 4): the detail is withheld.
+    'denied/gone': [['path-absent', false]],
   };
   /** Whether `now` shows, names or sends nothing `before` did not. An admitted source can become secret-withheld. */
   const noLooser = (before: Row, now: Row): boolean => {
@@ -2130,8 +2134,10 @@ describe('render: derived structure (version 2.3)', () => {
     // The denied `.env`, the active-content `src/tagged.c`, the unknown-class `docs/notes.txt` and the secret path: no object id of any.
     for (const [file, id] of Object.entries(objectIds)) expect(derivedText, file).not.toContain(id);
     // The secret path's directory, anywhere: the rule id `terraform-configuration`, which every map page and machine.json name, is taken
-    // out of the text first, so the bare word `conf` is checked everywhere else.
-    for (const name of ['conf', 'token=', 'abcdefghijk']) for (const [file, text] of files) expect(text.replaceAll('terraform-configuration', ''), `${file} ${name}`).not.toContain(name);
+    // out of the text first, and so is the word `configuration` the cliffs page (v2.62) uses for the files it reads, so the bare word
+    // `conf` is checked everywhere else; the cliffs page is also checked for the directory as a path segment.
+    for (const name of ['conf', 'token=', 'abcdefghijk']) for (const [file, text] of files) expect(text.replaceAll('terraform-configuration', '').replace(/[Cc]onfiguration/gu, ''), `${file} ${name}`).not.toContain(name);
+    expect(files.get('reference/cliffs.html')).not.toMatch(/(?:^|[^A-Za-z])conf\//u);
     expect(JSON.parse(record)).toMatchObject({ files: 9, secretPathsLeftOut: 2, facts: FACTS });
     for (const fact of JSON.parse(record).facts as Record<string, unknown>[]) expect(Object.keys(fact).filter((key) => /size|bytes|object|blob|sha|id$/iu.test(key) && key !== 'id')).toEqual([]);
   });

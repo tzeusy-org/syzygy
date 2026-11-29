@@ -8,13 +8,15 @@ import {
   type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
-import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
+import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
 import { figureLayerCss } from './dossier-walk.js';
 import { CODE_FRAME_CSS, CODE_LINE_BREAK_UNCERTAIN } from './dossier-code-frame.js';
 import { BASE_FIGURE_CSS, baseChip, baseHiddenItems, baseLegendEntry, baseMachine, baseNotice, baseTallyClause } from './dossier-base.js';
 import { TEST_NAMES_LEGEND, TEST_NAMES_PAGE, testNamesMachine, testNamesPage } from './dossier-test-names.js';
 import { ROUGH_EDGES_LEGEND, ROUGH_EDGES_PAGE, roughEdgesMachine, roughEdgesPage } from './dossier-rough-edges.js';
+import { CHANGELOG_TIMELINE_LEGEND, CHANGELOG_TIMELINE_PAGE, changelogTimelineMachine, changelogTimelinePage } from './dossier-changelog-timeline.js';
 import { DOCS_AND_CODE_LEGEND, DOCS_AND_CODE_PAGE, docsAndCodeMachine, docsAndCodePage } from './dossier-docs-and-code.js';
+import { CLIFFS_LEGEND, CLIFFS_PAGE, cliffsMachine, cliffsPage } from './dossier-cliffs.js';
 import { SALIENCE_LEGEND, SALIENCE_PAGE, salienceMachine, saliencePage } from './dossier-salience.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
@@ -866,9 +868,19 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const badge = number === undefined ? '' : `<span class="walk-badge" aria-hidden="true">${number}</span>`;
       return `<span class="walk-node" style="${walkBoxStyle(box)}"${identity}>${badge}${sourceLink(n)}${zoomAt(box.id)}</span>`;
     }).join('');
+    // Version 2.58: after the node boxes, in the drawing's edge order, a box over each edge label whose edge is not withheld and whose first
+    // citation has a source page, its link landing where that citation's link lands. An edge in Syzygy's words carries no citation here.
+    const edgeBoxes = diagramEdgeLabelBoxes(d, READABLE_SPACING, decorate).map((box, i) => {
+      const e = d.edges[i]!, first = e.sourceIds[0];
+      const target = first === undefined ? undefined : sourcePaths.get(first);
+      if (isBase(e.id) || held(e.id) !== undefined || first === undefined || target === undefined) return '';
+      const at = href(from, target, lineFragment(first, local?.citationLines?.get(e.id)?.get(first)));
+      const label = `${nodes.get(e.from)!.label} → ${nodes.get(e.to)!.label}: ${e.label}`;
+      return `<span class="walk-edge" style="${walkBoxStyle(box)}"><a class="walk-source" href="${escape(at)}"><span class="visually-hidden">${escape(label)}: cited lines</span></a></span>`;
+    }).join('');
     const items = steps.map((step, k) => `<li><a href="#walk-${escape(d.id)}-${k + 1}">${escape(nodes.get(step.node)!.label)}</a> <a class="walk-text" href="#block-${escape(step.block)}">Read step ${k + 1}</a></li>`).join('');
     walkPages.add(from);
-    return { wrapper: '<div class="walk-figure">', layer: `<div class="walk-layer">${boxes}</div>`, list: `<ol class="figure-walk" aria-label="Walk through this figure">${items}</ol>` };
+    return { wrapper: '<div class="walk-figure">', layer: `<div class="walk-layer">${boxes}${edgeBoxes}</div>`, list: `<ol class="figure-walk" aria-label="Walk through this figure">${items}</ol>` };
   };
   const relationOf = (id: string): LocalEdgeRelation | undefined => local?.edgeRelations?.get(id);
   type WitnessedRelation = Extract<LocalEdgeRelation, { readonly evidence: object }>;
@@ -1195,9 +1207,13 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const roughEdges = local?.derivedStructure !== undefined && local.roughEdges !== undefined ? { derived: local.derivedStructure, member: local.roughEdges } : undefined;
   // Version 2.48: the docs-and-code reference page, after the rough-edges page, under the same condition on its own member.
   const docsAndCode = local?.derivedStructure !== undefined && local.docsAndCode !== undefined ? { derived: local.derivedStructure, member: local.docsAndCode } : undefined;
-  // Version 2.63: the salience reference page, after the docs-and-code page, under the same condition on its own member.
+  // Version 2.61: the release timeline reference page, after the docs-and-code page, under the same condition on its own member.
+  const releaseTimeline = local?.derivedStructure !== undefined && local.changelogTimeline !== undefined ? { derived: local.derivedStructure, member: local.changelogTimeline } : undefined;
+  // Version 2.62: the cliffs reference page, after the release timeline page, under the same condition on its own member.
+  const cliffs = local?.derivedStructure !== undefined && local.limitsAndDefaults !== undefined ? { derived: local.derivedStructure, member: local.limitsAndDefaults } : undefined;
+  // Version 2.80: the salience reference page, after the cliffs page, under the same condition on its own member.
   const salience = local?.derivedStructure !== undefined && local.salience !== undefined ? { derived: local.derivedStructure, member: local.salience } : undefined;
-  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE])];
+  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [
     ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [], hue: null })),
@@ -1267,6 +1283,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     : testNames !== undefined && path === TEST_NAMES_PAGE.path ? `${TEST_NAMES_LEGEND}${main}`
     : roughEdges !== undefined && path === ROUGH_EDGES_PAGE.path ? `${ROUGH_EDGES_LEGEND}${main}`
     : docsAndCode !== undefined && path === DOCS_AND_CODE_PAGE.path ? `${DOCS_AND_CODE_LEGEND}${main}`
+    : releaseTimeline !== undefined && path === CHANGELOG_TIMELINE_PAGE.path ? `${CHANGELOG_TIMELINE_LEGEND}${main}`
+    : cliffs !== undefined && path === CLIFFS_PAGE.path ? `${CLIFFS_LEGEND}${main}`
     : salience !== undefined && path === SALIENCE_PAGE.path ? `${SALIENCE_LEGEND}${main}`
     : local !== undefined && main.includes('class="redaction-mark"')
     ? `${main}<p class="redaction-legend"><span aria-hidden="true">†N</span> on a citation: N lines of that file are withheld by screening. Its source page marks where.</p>` : main;
@@ -1594,7 +1612,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (roughEdges !== undefined) add(ROUGH_EDGES_PAGE.path, 1, ROUGH_EDGES_PAGE.title, roughEdgesPage(roughEdges.member, roughEdges.derived.revision));
   // --- the docs-and-code reference page (version 2.48), after the rough-edges page.
   if (docsAndCode !== undefined) add(DOCS_AND_CODE_PAGE.path, 1, DOCS_AND_CODE_PAGE.title, docsAndCodePage(docsAndCode.member, docsAndCode.derived.revision));
-  // --- the salience reference page (version 2.63), after the docs-and-code page.
+  // --- the release timeline reference page (version 2.61), after the docs-and-code page.
+  if (releaseTimeline !== undefined) add(CHANGELOG_TIMELINE_PAGE.path, 1, CHANGELOG_TIMELINE_PAGE.title, changelogTimelinePage(releaseTimeline.member, releaseTimeline.derived.revision));
+  // --- the cliffs reference page (version 2.62), after the release timeline page.
+  if (cliffs !== undefined) add(CLIFFS_PAGE.path, 1, CLIFFS_PAGE.title, cliffsPage(cliffs.member, cliffs.derived.revision));
+  // --- the salience reference page (version 2.80), after the cliffs page.
   if (salience !== undefined) add(SALIENCE_PAGE.path, 1, SALIENCE_PAGE.title, saliencePage(salience.member, salience.derived.revision));
 
   // --- the operator-agent run's own pages: understanding, discovery, clarifications, executions, review
@@ -1669,6 +1691,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ...(testNames === undefined ? {} : { testNames: testNamesMachine(testNames.member) }),
       ...(roughEdges === undefined ? {} : { roughEdges: roughEdgesMachine(roughEdges.member) }),
       ...(docsAndCode === undefined ? {} : { docsAndCode: docsAndCodeMachine(docsAndCode.member) }),
+      ...(releaseTimeline === undefined ? {} : { changelogTimeline: changelogTimelineMachine(releaseTimeline.member) }),
+      ...(cliffs === undefined ? {} : { limitsAndDefaults: cliffsMachine(cliffs.member) }),
       ...(salience === undefined ? {} : { salience: salienceMachine(salience.member) }),
       // Present only for a render holding a sequence or swimlane figure (version 2.5), so every other machine view keeps its bytes.
       ...(figureStructures.length === 0 ? {} : { figureStructures: [...figureStructures].sort((a, b) => a.index - b.index).map(({ entry }) => entry) }),

@@ -3,7 +3,7 @@ import { SALIENCE_RANK, TOP_LEVEL_UNIT } from './derive-rules.js';
 import type { TestNames } from './test-names.js';
 
 /**
- * The salience ranking (REQ-polaris-generation-034 version 2.63, syzygy-5dhm.77, pursuit move R19 slice 1): each top-level unit of the
+ * The salience ranking (REQ-polaris-generation-034 version 2.80, syzygy-5dhm.77, pursuit move R19 slice 1): each top-level unit of the
  * derived structure the render holds, scored by rule `salience-rank` version 1 over three signals Syzygy computes from the pinned tree alone,
  * and ranked by that score. Pure: no blob read, no model call, no egress. Its inputs are what the render already holds: the derived
  * structure (rule `top-level-unit`'s file count per unit, read from paths alone), the `importFacts` member of the rendered revision's check

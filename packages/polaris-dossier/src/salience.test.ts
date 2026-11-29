@@ -3,7 +3,7 @@ import type { LocalDerivedFact, LocalDerivedStructure } from '@syzygy/polaris-ge
 import { bits, deriveSalience, type SalienceImports } from './salience.js';
 import type { TestNames } from './test-names.js';
 
-// syzygy-5dhm.77 (REQ-polaris-generation-034 version 2.63): the salience ranking. Inputs are built here; every expected rank, score and
+// syzygy-5dhm.77 (REQ-polaris-generation-034 version 2.80): the salience ranking. Inputs are built here; every expected rank, score and
 // count is a literal computed by hand from the formula's words, score = 4 × inbound + 1 × bits(files) + 2 × bits(tests), before the code ran.
 
 const REV = 'c'.repeat(40);
@@ -39,7 +39,7 @@ const TESTS = testNamesOf([{ unit: null, names: 4 }, { unit: 'core', names: 12 }
 
 const ranked = (salience: ReturnType<typeof deriveSalience>) => (salience.state === 'derived' ? salience.units.map((u) => [u.rank, u.unit, u.score, u.inbound, u.files, u.tests]) : salience.why);
 
-describe('salience-rank v1 (version 2.63)', () => {
+describe('salience-rank v1 (version 2.80)', () => {
   it('counts binary digits, 0 for 0', () => {
     expect([0, 1, 2, 3, 4, 7, 8, 1023, 1024].map(bits)).toEqual([0, 1, 2, 2, 3, 3, 4, 10, 11]);
   });

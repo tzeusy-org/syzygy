@@ -1,7 +1,7 @@
 import type { LocalSalience, LocalSalienceTermState, LocalSalienceUnit } from '@syzygy/polaris-generation-core/live';
 import { escapeHtml as escape } from './draft-preview.js';
 
-/** The salience reference page (REQ-polaris-generation-034 version 2.63, syzygy-5dhm.77): every top-level unit of the derived structure
+/** The salience reference page (REQ-polaris-generation-034 version 2.80, syzygy-5dhm.77): every top-level unit of the derived structure
  * ranked by rule `salience-rank` version 1, with the formula's words, each term's state, and each row's inputs and score, so a reader can
  * recompute every score. Every row is Inferred and carries its label and evidence in the DOM text; a value whose term is Unknown is shown
  * as Unknown, never as zero. Pure; no script. */
