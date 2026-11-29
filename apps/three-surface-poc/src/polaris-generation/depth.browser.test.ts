@@ -18,8 +18,8 @@ const STATE = `(() => { const shown = e => getComputedStyle(e).display !== "none
     subsection: [shown(document.querySelector("#subsection-q1 > h3")), shown(document.querySelector("#subsection-q1 > .subsection-answer"))],
     outlined: getComputedStyle(document.querySelector('.depth-switch a[href="#depth-1"]')).outlineStyle !== "none",
     legend: after.map(e => e.id ? e.tagName + "#" + e.id : e.tagName + "." + e.className + (e.dataset.depthState ? e.dataset.depthState : "")),
-    elements: document.getElementsByTagName("*").length, displayed: [...document.querySelectorAll("main *")].filter(shown).length }; })()`;
-type State = { wrappers: string[]; states: string[]; subsection: boolean[]; outlined: boolean; legend: string[]; elements: number; displayed: number };
+    elements: document.getElementsByTagName("*").length, displayed: [...document.querySelectorAll("main *")].flatMap((e, i) => (shown(e) && e.closest(".depth-state") === null ? [i] : [])) }; })()`;
+type State = { wrappers: string[]; states: string[]; subsection: boolean[]; outlined: boolean; legend: string[]; elements: number; displayed: number[] };
 
 const ALL = ['2 shown', '1 shown', '2 shown', '3 shown'];
 const ONE = 'Showing the 30-second read. Hidden at this depth: 2 blocks, 1 figure. Choose everything to show them.';
@@ -70,10 +70,14 @@ it.skipIf(executable === undefined)('switches depth by :target alone, counts wha
         const evidence = await at('#evidence-view');
         expect(evidence, `${width}`).toMatchObject({ wrappers: ALL, states: [] });
 
-        // No state adds or removes an element, and each depth displays more than the one before.
+        // No state adds or removes an element, and the set of elements each depth displays includes the set the one before displays and
+        // holds at least one more: 30 seconds within 5 minutes within everything, by each `main` element's index. A depth's own state
+        // sentence says which depth is chosen and is shown at that depth alone, so it is the one element these sets leave out.
         for (const state of [one, block, two, evidence]) expect(state.elements, `${width}`).toBe(none.elements);
-        expect(one.displayed, `${width}`).toBeLessThan(two.displayed);
-        expect(two.displayed, `${width}`).toBeLessThan(none.displayed);
+        for (const [smaller, larger] of [[one, two], [two, none]] as const) {
+          expect(smaller.displayed.filter(i => !larger.displayed.includes(i)), `${width}`).toEqual([]);
+          expect(larger.displayed.length, `${width}`).toBeGreaterThan(smaller.displayed.length);
+        }
 
         await at('#depth-1');
         await page.emulateMedia('print');
