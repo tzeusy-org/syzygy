@@ -2167,6 +2167,7 @@ AMENDMENT_LABELS = (
     ("rdep", "rdep", "reading depth"),
     ("sal", "sal", "salience ranking"),
     ("rex", "rex", "running example"),
+    ("stf", "stf", "state figures"),
     ("vscreen", "vscreen", "verdict screening"),
     ("leanrun", "leanrun", "URL lean run"),
     ("covhold", "covhold", "coverage hold"),
