@@ -78,13 +78,14 @@ export const SERVER_ENTRY = {
   exampleSegments: ['example', 'examples', 'sample', 'samples', 'demo', 'demos'],
 } as const;
 
-/** A command-line entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads: a `main.rs` whose
- * parent directory is `src`, a `.rs` file directly in a `bin` directory directly in a `src` directory, or a `__main__.py`, every name
- * compared exactly. It selects the command-line shape pack, and states what matched, never that the project is a command-line tool. */
+/** A program entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads, every name compared
+ * exactly: a `main.rs` whose parent directory is `src`; a `.rs` file directly in a `bin` directory directly in a `src` directory; a
+ * `main.rs` one directory below such a `bin`; a `__main__.py`; a top-level `main.go`; or a `main.go` one directory below a `cmd`. It
+ * selects the command-line shape pack, and states what matched, never that the project is a command-line tool. */
 export const CLI_ENTRY = { id: 'cli-entry', version: 1 } as const;
 
 /** A library entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads: a `lib.rs` whose parent
- * directory is `src`, or an `__init__.py` whose parent directory is a top-level directory or lies directly in a top-level `src`. It
+ * directory is `src`, or an `__init__.py` whose parent directory lies directly in a directory named `src` (the `src` layout). It
  * selects the library shape pack, and states what matched, never that the project is a library. */
 export const LIBRARY_ENTRY = { id: 'library-entry', version: 1 } as const;
 

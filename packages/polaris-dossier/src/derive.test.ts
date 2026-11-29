@@ -200,25 +200,29 @@ describe('deriveStructure: the cli-entry and library-entry traits', () => {
     return { cli: record.traits.cliEntry, library: record.traits.libraryEntry };
   };
   const CANDIDATES = [
-    'src/main.rs', 'crates/seek/src/main.rs', 'src/bin/seek.rs', 'tools/src/bin/other.rs', 'seek/__main__.py', '__main__.py',
-    'src/lib.rs', 'crates/core/src/lib.rs', 'routekit/__init__.py', 'src/routekit/__init__.py', '__init__.py',
-    // Not entries: a main or lib outside a src directory, a binary outside src/bin, a nested or deep package, other names and cases.
-    'main.rs', 'app/main.rs', 'lib.rs', 'src/bin/sub/x.rs', 'bin/x.rs', 'src/bin/x.py', 'src/routekit/sub/__init__.py', 'a/b/__init__.py',
-    'lib/routekit/__init__.py', 'src/Main.rs', 'src/main.rs.orig', '__main__.pyc', 'src/__init__.pyi', 'cmd/seek/main.go',
+    'src/main.rs', 'crates/seek/src/main.rs', 'src/bin/seek.rs', 'tools/src/bin/other.rs', 'src/bin/seek/main.rs', 'seek/__main__.py', '__main__.py',
+    'main.go', 'cmd/seek/main.go', 'tools/cmd/x/main.go', 'src/lib.rs', 'crates/core/src/lib.rs', 'src/routekit/__init__.py',
+    'packages/foo/src/foo/__init__.py',
+    // Not entries: a main or lib outside a src directory, a binary outside src/bin or two below it, a package outside a src directory,
+    // nested or in src itself, a main.go neither top-level nor one below cmd, other names and cases.
+    'main.rs', 'app/main.rs', 'lib.rs', 'src/bin/sub/x.rs', 'bin/x.rs', 'src/bin/x.py', 'src/bin/a/b/main.rs', 'bin/x/main.rs',
+    'src/routekit/sub/__init__.py', 'a/b/__init__.py', 'routekit/__init__.py', '__init__.py', 'src/__init__.py', 'lib/routekit/__init__.py',
+    'src/Main.rs', 'src/main.rs.orig', '__main__.pyc', 'src/__init__.pyi', 'cmd/main.go', 'cmd/a/b/main.go', 'app/main.go', 'src/main.go',
   ];
 
   it('matches exactly the stated forms, every name compared exactly, and lists them in code-unit order', () => {
     expect(traits(CANDIDATES)).toEqual({
-      cli: { rule: 'cli-entry@1', holds: true, listed: ['"__main__.py"', '"crates/seek/src/main.rs"', '"seek/__main__.py"', '"src/bin/seek.rs"', '"src/main.rs"', '"tools/src/bin/other.rs"'], notListed: 0 },
-      library: { rule: 'library-entry@1', holds: true, listed: ['"crates/core/src/lib.rs"', '"routekit/__init__.py"', '"src/lib.rs"', '"src/routekit/__init__.py"'], notListed: 0 },
+      cli: { rule: 'cli-entry@1', holds: true, listed: ['"__main__.py"', '"cmd/seek/main.go"', '"crates/seek/src/main.rs"', '"main.go"', '"seek/__main__.py"', '"src/bin/seek.rs"', '"src/bin/seek/main.rs"', '"src/main.rs"', '"tools/cmd/x/main.go"', '"tools/src/bin/other.rs"'], notListed: 0 },
+      library: { rule: 'library-entry@1', holds: true, listed: ['"crates/core/src/lib.rs"', '"packages/foo/src/foo/__init__.py"', '"src/lib.rs"', '"src/routekit/__init__.py"'], notListed: 0 },
     });
   });
 
   it('leaves out vendored, generated, test and example paths, and a secret-matching one, so neither holds', () => {
     const none = { cli: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 }, library: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 } };
     expect(traits(['vendor/lib/src/lib.rs', 'node_modules/x/__main__.py', 'build/src/main.rs', 'tests/fixtures/__main__.py', 'tests/src/lib.rs',
-      'examples/demo/src/main.rs', 'samples/pkg/__init__.py', 'demo/src/lib.rs'])).toEqual(none);
-    expect(traits(['ghp_x/src/main.rs', 'ghp_pkg/__init__.py'], (p) => p.startsWith('ghp_'))).toEqual(none);
+      'examples/demo/src/main.rs', 'samples/src/pkg/__init__.py', 'demo/src/lib.rs', 'target/package/seek-0.1.0/src/main.rs', 'vendor/cmd/x/main.go',
+      'dist/src/pkg/__init__.py'])).toEqual(none);
+    expect(traits(['ghp_x/src/main.rs', 'ghp_x/src/pkg/__init__.py', 'ghp_y/main.go'], (p) => p.startsWith('ghp_'))).toEqual(none);
     expect(traits([])).toEqual(none);
   });
 });

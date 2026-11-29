@@ -84,19 +84,23 @@ const underExample = (segments: readonly string[]): boolean =>
 const isServerEntry = (segments: readonly string[], basename: string): boolean =>
   !underExample(segments) && (SERVER_ENTRY.basenames as readonly string[]).includes(basename);
 
-/** Rule `cli-entry` v1 (version 2.69), over the same paths: `src/main.rs` at any depth, a `.rs` file in `src/bin/`, or a `__main__.py`. */
+/** Rule `cli-entry` v1 (version 2.69), over the same paths: `src/main.rs` at any depth, a `.rs` file in `src/bin/`, a `main.rs` one
+ * directory below `src/bin/`, a `__main__.py`, a top-level `main.go`, or a `main.go` one directory below a `cmd`. */
 const isCliEntry = (segments: readonly string[], basename: string): boolean => {
   if (underExample(segments)) return false;
-  const parent = segments[segments.length - 2], grandparent = segments[segments.length - 3];
-  return (basename === 'main.rs' && parent === 'src') || (basename.endsWith('.rs') && parent === 'bin' && grandparent === 'src') || basename === '__main__.py';
+  const [parent, grandparent, third] = [segments[segments.length - 2], segments[segments.length - 3], segments[segments.length - 4]];
+  if (basename === 'main.rs') return parent === 'src' || (parent === 'bin' && grandparent === 'src') || (grandparent === 'bin' && third === 'src');
+  if (basename.endsWith('.rs')) return parent === 'bin' && grandparent === 'src';
+  if (basename === 'main.go') return segments.length === 1 || grandparent === 'cmd';
+  return basename === '__main__.py';
 };
 
-/** Rule `library-entry` v1 (version 2.69), over the same paths: `src/lib.rs` at any depth, or an `__init__.py` of a top-level package (its
- * parent a top-level directory, or a directory directly in a top-level `src`). */
+/** Rule `library-entry` v1 (version 2.69), over the same paths: `src/lib.rs` at any depth, or the `__init__.py` of a package directly in a
+ * directory named `src`, at any depth (the `src` layout). */
 const isLibraryEntry = (segments: readonly string[], basename: string): boolean => {
   if (underExample(segments)) return false;
   if (basename === 'lib.rs') return segments[segments.length - 2] === 'src';
-  return basename === '__init__.py' && (segments.length === 2 || (segments.length === 3 && segments[0] === 'src'));
+  return basename === '__init__.py' && segments.length >= 3 && segments[segments.length - 3] === 'src';
 };
 
 /** Whether a cited path is an entry point (`ENTRY_POINT`): its language by extension is code, and no vendored, generated, test, docs-tree

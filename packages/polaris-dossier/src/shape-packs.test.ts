@@ -86,12 +86,13 @@ describe('shape packs: selection and composition', () => {
 
 // Version 2.69 (syzygy-3efd.44): the command-line and library packs, their page plans and their composition. The digests were computed
 // outside the module, by a script that composes the skill's reference file from the four pack files.
-const CLI_PACK_SHA = '7df6c34a15c1121a2e1da7d5bc16515b34ea968c75e344c0a040289b715d2718';
-const LIBRARY_PACK_SHA = '77193821487aa506eb328209ed242854cb9936590da129a5da74c9581316cdd5';
-const CLI_COMPOSED_SHA = '59bfdbbefefdf2eaca02e49a4712049a46846d4f98a3ec05dcfd12070cfcf86c';
+const CLI_PACK_SHA = '4f311dcded52f47c39e2a5fd156fa2fae06d06c7bcf68d8d3c1acc57e3dc7d9e';
+const LIBRARY_PACK_SHA = 'e3c06e363a65e25906ebd5d34d633f0daaff937fc3e4d15bba95497100c638bb';
+const CLI_COMPOSED_SHA = '3033d6090e8982256f29c12284665bc9b9443e1b65fba3716ec1467c54d49adf';
+const CLI_SERVER_COMPOSED_SHA = '11c91cd9de056c3e7a2a140aa44e8d9aef47836e9b8aead861b1671f77bb3b99';
 const LIBRARY_COMPOSED_SHA = '535e96be397f12916d83e9e95ee47230d6315636e958e30d92234f3998a5b2ab';
-const BOTH_COMPOSED_SHA = '233da3d2aeb943dd70e5c7e4aea537b9ff0acab777589f9b42d6893254146c81';
-const ALL_COMPOSED_SHA = '743ed2c8155192c8f5af10b1c71a8e7d012578ac17c5300903e74340ae281277';
+const BOTH_COMPOSED_SHA = '9fd5ac566963c6c1ff27f6a8d0aad430a2e4804edc4b359b5bc42ee1d5866ab3';
+const ALL_COMPOSED_SHA = '74c1e04a78d57dfa3cb221bfb67a4b36e067e137e39465cd0f4deec6c48478f9';
 const PLAN_HEAD = [
   '- **A page plan for this shape.** The shape packs suggest these pages or',
   '  sections, in this order, where the sources support them; leave out any the',
@@ -107,9 +108,9 @@ describe('shape packs: the command-line and library packs (version 2.69)', () =>
     const shape = (text: string) => JSON.parse(text) as { format: string; selectedBy: unknown; dimensions: { id: string; order: number }[]; pagePlan: { id: string; order: number }[] };
     const c = shape(packFile('cli')), l = shape(packFile('library'));
     expect([c.format, c.selectedBy, c.dimensions.map((x) => [x.id, x.order]), c.pagePlan.map((x) => [x.id, x.order])]).toEqual(['polaris-dossier-shape-pack/2', { trait: 'cli-entry' },
-      [['interfaces', 60], ['configuration', 65]], [['first-use', 10], ['commands', 20], ['arguments-to-output', 30]]]);
+      [['command-line', 61], ['configuration', 65]], [['first-run', 10], ['commands', 20], ['arguments-to-output', 30]]]);
     expect([l.format, l.selectedBy, l.dimensions.map((x) => [x.id, x.order]), l.pagePlan.map((x) => [x.id, x.order])]).toEqual(['polaris-dossier-shape-pack/2', { trait: 'library-entry' },
-      [['public-api', 62], ['embedding', 66]], [['first-use', 10], ['concepts', 20], ['extension-points', 30]]]);
+      [['public-api', 62], ['embedding', 66]], [['first-use', 15], ['concepts', 25], ['extension-points', 35]]]);
     // The default and server packs keep format 1: no pagePlan member, and their digests are 2.4's.
     expect(Object.keys(JSON.parse(packFile('server')))).toEqual(['format', 'id', 'version', 'selectedBy', 'dimensions']);
   });
@@ -122,7 +123,7 @@ describe('shape packs: the command-line and library packs (version 2.69)', () =>
     expect(mutate((doc) => { doc['format'] = 'polaris-dossier-shape-pack/1'; })).toBe('a shape pack has exactly the members format, id, version, selectedBy, dimensions, in that order');
     expect(mutate((doc) => { doc['pagePlan'] = []; })).toBe('a shape pack holds at least one page-plan entry');
     const plan = (edit: (d: Record<string, unknown>[]) => void) => mutate((doc) => edit(doc['pagePlan'] as Record<string, unknown>[]));
-    expect(plan((d) => { d[2]!['id'] = 'first-use'; })).toBe('page-plan entry 2\'s id is a unique identity of lower-case letters, digits and hyphens');
+    expect(plan((d) => { d[2]!['id'] = 'first-run'; })).toBe('page-plan entry 2\'s id is a unique identity of lower-case letters, digits and hyphens');
     expect(plan((d) => { d[0]!['order'] = 0; })).toBe('page-plan entry 0\'s order is a positive integer');
     expect(plan((d) => { d[1]!['lines'] = ['  - The commands', '  flag.']; })).toBe('page-plan entry 1\'s lines are one RS-11 bullet: a first line opening "  - " and continuation lines indented four spaces');
     expect(mutate((doc) => { (doc['dimensions'] as unknown[]).length = 0; })).toBe('a shape pack holds at least one dimension');
@@ -136,15 +137,17 @@ describe('shape packs: the command-line and library packs (version 2.69)', () =>
     expect(ids(true, true, true)).toEqual(['default@1', 'cli@1', 'library@1', 'server@1']);
   });
 
-  it('composes the command-line pack: its interfaces in place of the default\'s, configuration after it, and its page plan', () => {
+  it('composes the command-line pack: the default\'s interfaces kept, the command line and configuration after it, and its page plan', () => {
     const cli = composeReaderStandards([DEFAULT_PACK, CLI_PACK]);
     expect([cli.sha256, cli.packs, sha(cli.text)]).toEqual([CLI_COMPOSED_SHA, ['default@1', 'cli@1'], CLI_COMPOSED_SHA]);
     expect(cli.text).toContain([
       '  - Architecture: how the product is divided into parts (modules,',
       '    packages, commands or processes), and which part holds what.',
-      '  - Interfaces: the commands and subcommands, their flags and arguments,',
-      '    what each reads and writes (files, standard input and output), its exit',
-      '    codes, and which of these are stable.',
+      '  - Interfaces: how people and programs reach it (CLI, API, SDK, protocol)',
+      '    and which of these are stable.',
+      '  - The command line: the commands and subcommands, their flags and',
+      '    arguments, what each reads and writes (files, standard input and',
+      '    output), its exit codes, and which of these are stable.',
       '  - Configuration: configuration files, environment variables and their',
       '    defaults, and which one overrides which.',
       '  - Platforms and dependencies: supported systems and hardware, and the',
@@ -162,7 +165,7 @@ describe('shape packs: the command-line and library packs (version 2.69)', () =>
       '',
       '## Show, then tell',
     ].join('\n'));
-    for (const absent of [...SERVER_ONLY, 'Public API:', 'A first use:', 'how people and programs reach it']) expect(cli.text).not.toContain(absent);
+    for (const absent of [...SERVER_ONLY, 'Public API:', 'A first use:']) expect(cli.text).not.toContain(absent);
   });
 
   it('composes the library pack: the default\'s interfaces kept, public API and embedding added, and its page plan', () => {
@@ -187,20 +190,31 @@ describe('shape packs: the command-line and library packs (version 2.69)', () =>
       '    one promises.',
       '- Source: REQ-002; REQ-004.',
     ].join('\n'));
-    for (const absent of [...SERVER_ONLY, 'Configuration:', 'A first run:']) expect(library.text).not.toContain(absent);
+    for (const absent of [...SERVER_ONLY, 'Configuration:', 'The command line:', 'A first run:']) expect(library.text).not.toContain(absent);
   });
 
-  it('composes two packs into one plan with no repeated topic: first-use once, in the later pack\'s words', () => {
-    expect(composePagePlan([DEFAULT_PACK, CLI_PACK, LIBRARY_PACK]).map((entry) => entry.id)).toEqual(['first-use', 'commands', 'concepts', 'arguments-to-output', 'extension-points']);
-    expect(composeDimensions([DEFAULT_PACK, CLI_PACK, LIBRARY_PACK]).map((d) => d.id)).toEqual(['language-and-runtime', 'architecture', 'interfaces', 'public-api', 'configuration', 'embedding', 'platforms-and-dependencies']);
+  it('composes two packs into one plan with no repeated topic: a first run and a first use, each once, in its own pack\'s words', () => {
+    expect(composePagePlan([DEFAULT_PACK, CLI_PACK, LIBRARY_PACK]).map((entry) => entry.id)).toEqual(['first-run', 'first-use', 'commands', 'concepts', 'arguments-to-output', 'extension-points']);
+    expect(composeDimensions([DEFAULT_PACK, CLI_PACK, LIBRARY_PACK]).map((d) => d.id)).toEqual(['language-and-runtime', 'architecture', 'interfaces', 'command-line', 'public-api', 'configuration', 'embedding', 'platforms-and-dependencies']);
     const both = composeReaderStandards([DEFAULT_PACK, CLI_PACK, LIBRARY_PACK]);
     expect([both.sha256, both.packs]).toEqual([BOTH_COMPOSED_SHA, ['default@1', 'cli@1', 'library@1']]);
     expect(both.text).toContain('Version: `polaris-reader-standards-v1`, technology dimensions from shape packs `default@1`, `cli@1`, `library@1`\n');
-    for (const once of ['  - Interfaces:', '- **A page plan for this shape.**', '  - A first use:']) expect(both.text.split(once).length - 1, once).toBe(1);
-    for (const absent of ['  - A first run:', 'how people and programs reach it']) expect(both.text).not.toContain(absent);
+    for (const once of ['  - Interfaces: how people and programs reach it', '  - The command line:', '- **A page plan for this shape.**', '  - A first run:', '  - A first use:']) expect(both.text.split(once).length - 1, once).toBe(1);
+    expect(both.text.indexOf('  - A first run:')).toBeLessThan(both.text.indexOf('  - A first use:'));
     expect(composeReaderStandards([DEFAULT_PACK, CLI_PACK, LIBRARY_PACK, SERVER_PACK]).sha256).toBe(ALL_COMPOSED_SHA);
+    // A plan entry of one id from a later pack replaces the earlier one: the mechanism the shipped packs no longer exercise.
+    const echo = { ...LIBRARY_PACK, id: 'echo', pagePlan: [{ ...LIBRARY_PACK.pagePlan![0]!, id: 'first-run' }] };
+    expect(composePagePlan([DEFAULT_PACK, CLI_PACK, echo]).filter((entry) => entry.id === 'first-run').map((entry) => entry.lines[0])).toEqual(['  - A first use: installing the library, then one call from start to']);
     // With no page plan, the server selection is still version 1 itself.
     expect(composePagePlan([DEFAULT_PACK, SERVER_PACK])).toEqual([]);
+  });
+
+  it('keeps every server dimension and the default interfaces when the command-line pack is selected beside the server pack', () => {
+    expect(composeDimensions([DEFAULT_PACK, CLI_PACK, SERVER_PACK]).map((d) => d.id)).toEqual(['language-and-runtime', 'architecture', 'networking', 'state-and-persistence',
+      'concurrency', 'interfaces', 'command-line', 'configuration', 'platforms-and-dependencies']);
+    const service = composeReaderStandards([DEFAULT_PACK, CLI_PACK, SERVER_PACK]);
+    expect([service.sha256, service.packs]).toEqual([CLI_SERVER_COMPOSED_SHA, ['default@1', 'cli@1', 'server@1']]);
+    for (const present of [...SERVER_ONLY, '  - Interfaces: how people and programs reach it', '  - The command line:', '  - A first run:']) expect(service.text).toContain(present);
   });
 
   it('gives a composed text, never version 1, where the dimensions are version 1\'s but a page plan is composed', () => {

@@ -7,12 +7,12 @@
   },
   "dimensions": [
     {
-      "id": "interfaces",
-      "order": 60,
+      "id": "command-line",
+      "order": 61,
       "lines": [
-        "  - Interfaces: the commands and subcommands, their flags and arguments,",
-        "    what each reads and writes (files, standard input and output), its exit",
-        "    codes, and which of these are stable."
+        "  - The command line: the commands and subcommands, their flags and",
+        "    arguments, what each reads and writes (files, standard input and",
+        "    output), its exit codes, and which of these are stable."
       ]
     },
     {
@@ -26,7 +26,7 @@
   ],
   "pagePlan": [
     {
-      "id": "first-use",
+      "id": "first-run",
       "order": 10,
       "lines": [
         "  - A first run: installing the tool, then one command from start to",

@@ -57,19 +57,19 @@ export const SERVER_PACK: ShapePack = {
   ],
 };
 
-/** The command-line pack (version 2.69), selected by the trait `cli-entry`: the command-line form of `interfaces`, a configuration
- * dimension, and a page plan for a tool. */
+/** The command-line pack (version 2.69), selected by the trait `cli-entry`: it keeps the default `interfaces` and adds the command line
+ * and configuration, and a page plan for a tool. It replaces no dimension, so beside `server@1` every server dimension stays. */
 export const CLI_PACK: ShapePack = {
   format: SHAPE_PACK_FORMAT_V2,
   id: 'cli',
   version: 1,
   selectedBy: { trait: 'cli-entry' },
   dimensions: [
-    { id: 'interfaces', order: 60, lines: ['  - Interfaces: the commands and subcommands, their flags and arguments,', '    what each reads and writes (files, standard input and output), its exit', '    codes, and which of these are stable.'] },
+    { id: 'command-line', order: 61, lines: ['  - The command line: the commands and subcommands, their flags and', '    arguments, what each reads and writes (files, standard input and', '    output), its exit codes, and which of these are stable.'] },
     { id: 'configuration', order: 65, lines: ['  - Configuration: configuration files, environment variables and their', '    defaults, and which one overrides which.'] },
   ],
   pagePlan: [
-    { id: 'first-use', order: 10, lines: ['  - A first run: installing the tool, then one command from start to', '    finish, with what it prints.'] },
+    { id: 'first-run', order: 10, lines: ['  - A first run: installing the tool, then one command from start to', '    finish, with what it prints.'] },
     { id: 'commands', order: 20, lines: ['  - The commands, grouped by the task each serves, never one section per', '    flag.'] },
     { id: 'arguments-to-output', order: 30, lines: ['  - From arguments to output: how one command\'s arguments travel through', '    the code to what it writes.'] },
   ],
@@ -87,9 +87,9 @@ export const LIBRARY_PACK: ShapePack = {
     { id: 'embedding', order: 66, lines: ['  - Embedding: what a program using it must set up or provide, and what it', '    does on its own (threads, input and output, global state).'] },
   ],
   pagePlan: [
-    { id: 'first-use', order: 10, lines: ['  - A first use: installing the library, then one call from start to', '    finish, with what it returns.'] },
-    { id: 'concepts', order: 20, lines: ['  - The core concepts: the types a caller works with and how they relate,', '    before any one function.'] },
-    { id: 'extension-points', order: 30, lines: ['  - Extension points: where a caller plugs in its own code, and what each', '    one promises.'] },
+    { id: 'first-use', order: 15, lines: ['  - A first use: installing the library, then one call from start to', '    finish, with what it returns.'] },
+    { id: 'concepts', order: 25, lines: ['  - The core concepts: the types a caller works with and how they relate,', '    before any one function.'] },
+    { id: 'extension-points', order: 35, lines: ['  - Extension points: where a caller plugs in its own code, and what each', '    one promises.'] },
   ],
 };
 

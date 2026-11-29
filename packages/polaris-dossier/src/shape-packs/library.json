@@ -26,7 +26,7 @@
   "pagePlan": [
     {
       "id": "first-use",
-      "order": 10,
+      "order": 15,
       "lines": [
         "  - A first use: installing the library, then one call from start to",
         "    finish, with what it returns."
@@ -34,7 +34,7 @@
     },
     {
       "id": "concepts",
-      "order": 20,
+      "order": 25,
       "lines": [
         "  - The core concepts: the types a caller works with and how they relate,",
         "    before any one function."
@@ -42,7 +42,7 @@
     },
     {
       "id": "extension-points",
-      "order": 30,
+      "order": 35,
       "lines": [
         "  - Extension points: where a caller plugs in its own code, and what each",
         "    one promises."

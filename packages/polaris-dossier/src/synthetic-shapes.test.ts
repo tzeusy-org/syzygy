@@ -137,8 +137,8 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
       units: [{ unit: '"notebooks"', files: 3 }, { unit: '"pipeline"', files: 2 }, { unit: '"tests"', files: 1 }],
       generated: { rule: 'generated-path@1', ...none },
       languages: { rule: 'language-by-extension@1', counts: [{ language: 'Jupyter notebook', files: 3 }, { language: 'Python', files: 3 }, { language: 'Markdown', files: 1 }, { language: 'Plain text', files: 1 }, { language: 'YAML', files: 1 }], unrecognized: 0 },
-      // Version 2.69: the pipeline's top-level package matches library-entry@1, which says only what matched.
-      traits: { ...traits([], 1, 'no-package-manifest', []), libraryEntry: { rule: 'library-entry@1', holds: true, listed: ['"pipeline/__init__.py"'], notListed: 0 } } });
+      // Version 2.69: the pipeline's top-level package is not in the src layout, so library-entry@1 does not match it.
+      traits: traits([], 1, 'no-package-manifest', []) });
   });
 
   it('C firmware: C sources and a header, the Makefile and CMake file unrecognized by extension, no package manifest', () => {
@@ -170,7 +170,8 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
       units: [{ unit: '"cmd"', files: 1 }, { unit: '"internal"', files: 3 }],
       generated: { rule: 'generated-path@1', files: 1, listed: ['"go.sum"'], notListed: 0 },
       languages: { rule: 'language-by-extension@1', counts: [{ language: 'Go', files: 4 }], unrecognized: 1 },
-      traits: traits([], 1, 'single-package', ['"."']) });
+      // Version 2.69: cmd/server/main.go is a program entry by Go's own names, so cli-entry@1 holds.
+      traits: { ...traits([], 1, 'single-package', ['"."']), cliEntry: { rule: 'cli-entry@1', holds: true, listed: ['"cmd/server/main.go"'], notListed: 0 } } });
   });
 
   // The overflow assertion is the figure lint (syzygy-3efd.20): each shape's figure, as the operator-agent site lays it out, fits the
@@ -258,12 +259,13 @@ describe('the shape packs each synthetic shape selects (version 2.69, syzygy-3ef
     ] });
   });
 
-  it('every other shape selects as its paths say: the pipeline package library@1, the rest the default alone, with no plan', () => {
+  it('every other shape selects as its paths say: the Go service cli@1 for its program entry, the rest the default alone, with no plan', () => {
     expect(Object.fromEntries(kit.SHAPES.map((shape) => [shape.name, packsOf(shape).packs.join(' ')]))).toEqual({
       'rust-cli': 'default@1 cli@1', 'python-library': 'default@1 library@1', 'terraform-module': 'default@1', 'ts-workspace': 'default@1',
-      'notebook-pipeline': 'default@1 library@1', 'c-firmware': 'default@1', 'docs-only': 'default@1', 'plugin-host': 'default@1', 'no-readme': 'default@1',
+      'notebook-pipeline': 'default@1', 'c-firmware': 'default@1', 'docs-only': 'default@1', 'plugin-host': 'default@1', 'no-readme': 'default@1 cli@1',
     });
-    expect(packsOf(kit.NO_README).plan).toEqual([]);
+    expect(packsOf(kit.NOTEBOOK_PIPELINE).plan).toEqual([]);
+    expect(packsOf(kit.NO_README).plan[0]).toBe('  - A first run: installing the tool, then one command from start to');
   });
 });
 

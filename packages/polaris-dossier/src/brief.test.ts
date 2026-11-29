@@ -490,8 +490,8 @@ describe('brief: shape packs (version 2.4)', () => {
   });
 
   // Version 2.69 (syzygy-3efd.44): the command-line and library packs, over the synthetic shapes' own paths (syzygy-3efd.23).
-  const CLI_PACK_SHA = '7df6c34a15c1121a2e1da7d5bc16515b34ea968c75e344c0a040289b715d2718';
-  const LIBRARY_PACK_SHA = '77193821487aa506eb328209ed242854cb9936590da129a5da74c9581316cdd5';
+  const CLI_PACK_SHA = '4f311dcded52f47c39e2a5fd156fa2fae06d06c7bcf68d8d3c1acc57e3dc7d9e';
+  const LIBRARY_PACK_SHA = 'e3c06e363a65e25906ebd5d34d633f0daaff937fc3e4d15bba95497100c638bb';
   const heading = (packs: string, digest: string) => `## Polaris dossier reader standards (\`polaris-reader-standards-v1\`, technology dimensions from shape packs ${packs}; sha256 of the composed text: \`${digest}\`)`;
 
   it('a Rust command-line tool selects default@1 then cli@1, and the brief carries its dimensions and its page plan', async () => {
@@ -504,12 +504,14 @@ describe('brief: shape packs (version 2.4)', () => {
         { id: 'cli', version: 1, sha256: CLI_PACK_SHA, because: 'trait cli-entry holds' },
       ],
     });
-    expect(record['readerStandards']).toEqual({ version: 'polaris-reader-standards-v1', sha256: '59bfdbbefefdf2eaca02e49a4712049a46846d4f98a3ec05dcfd12070cfcf86c', packs: ['default@1', 'cli@1'] });
-    expect(brief).toContain(heading('`default@1`, `cli@1`', '59bfdbbefefdf2eaca02e49a4712049a46846d4f98a3ec05dcfd12070cfcf86c'));
+    expect(record['readerStandards']).toEqual({ version: 'polaris-reader-standards-v1', sha256: '3033d6090e8982256f29c12284665bc9b9443e1b65fba3716ec1467c54d49adf', packs: ['default@1', 'cli@1'] });
+    expect(brief).toContain(heading('`default@1`, `cli@1`', '3033d6090e8982256f29c12284665bc9b9443e1b65fba3716ec1467c54d49adf'));
     expect(brief).toContain([
-      '  - Interfaces: the commands and subcommands, their flags and arguments,',
-      '    what each reads and writes (files, standard input and output), its exit',
-      '    codes, and which of these are stable.',
+      '  - Interfaces: how people and programs reach it (CLI, API, SDK, protocol)',
+      '    and which of these are stable.',
+      '  - The command line: the commands and subcommands, their flags and',
+      '    arguments, what each reads and writes (files, standard input and',
+      '    output), its exit codes, and which of these are stable.',
       '  - Configuration: configuration files, environment variables and their',
       '    defaults, and which one overrides which.',
     ].join('\n'));
@@ -555,18 +557,42 @@ describe('brief: shape packs (version 2.4)', () => {
       '  - Extension points: where a caller plugs in its own code, and what each',
       '    one promises.',
     ].join('\n'));
-    for (const absent of [...SERVER_ONLY, 'Configuration:', 'A first run:']) expect(brief).not.toContain(absent);
+    for (const absent of [...SERVER_ONLY, 'Configuration:', 'The command line:', 'A first run:']) expect(brief).not.toContain(absent);
   });
 
   it('a crate with a binary and a library composes both packs into one brief with no repeated topic', async () => {
     const { brief, record } = await briefOf(['Cargo.toml', 'src/main.rs', 'src/lib.rs']);
     expect((record['shapePacks'] as { selected: { id: string; because: string }[] }).selected.map((pack) => [pack.id, pack.because]))
       .toEqual([['default', 'always selected'], ['cli', 'trait cli-entry holds'], ['library', 'trait library-entry holds']]);
-    expect(brief).toContain(heading('`default@1`, `cli@1`, `library@1`', '233da3d2aeb943dd70e5c7e4aea537b9ff0acab777589f9b42d6893254146c81'));
-    for (const once of ['  - Interfaces:', '  - Public API:', '  - Configuration:', '  - Embedding:', '- **A page plan for this shape.**', '  - A first use:', '  - The commands,', '  - The core concepts:']) {
+    expect(brief).toContain(heading('`default@1`, `cli@1`, `library@1`', '9fd5ac566963c6c1ff27f6a8d0aad430a2e4804edc4b359b5bc42ee1d5866ab3'));
+    for (const once of ['  - Interfaces: how people and programs reach it', '  - The command line:', '  - Public API:', '  - Configuration:', '  - Embedding:',
+      '- **A page plan for this shape.**', '  - A first run:', '  - A first use:', '  - The commands,', '  - The core concepts:']) {
       expect(brief.split(once).length - 1, once).toBe(1);
     }
-    expect(brief).not.toContain('  - A first run:');
+    const order = ['  - A first run:', '  - A first use:', '  - The commands,', '  - The core concepts:', '  - From arguments to output:', '  - Extension points:'].map((line) => brief.indexOf(line));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('a service with a program entry selects default@1, cli@1 and server@1, and keeps every server dimension and the default interfaces', async () => {
+    const { brief, record } = await briefOf(['Cargo.toml', 'src/main.rs', 'src/server.rs']);
+    expect((record['shapePacks'] as { selected: { id: string; because: string }[] }).selected.map((pack) => [pack.id, pack.because]))
+      .toEqual([['default', 'always selected'], ['cli', 'trait cli-entry holds'], ['server', 'trait server-entry holds']]);
+    expect(brief).toContain(heading('`default@1`, `cli@1`, `server@1`', '11c91cd9de056c3e7a2a140aa44e8d9aef47836e9b8aead861b1671f77bb3b99'));
+    const order = ['  - Language and runtime:', '  - Architecture: how the product is deployed and divided', '  - Networking:', '  - State and persistence:', '  - Concurrency:',
+      '  - Interfaces: how people and programs reach it', '  - The command line:', '  - Configuration:', '  - Platforms and dependencies:'].map((line) => brief.indexOf(line));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(brief).toContain('  - A first run:');
+  });
+
+  it('excluded paths and near misses hold no trait, and the default pack alone carries no page plan', async () => {
+    const { brief, record } = await briefOf(['examples/demo/src/main.rs', 'vendor/lib/src/lib.rs', 'target/package/seek-0.1.0/src/main.rs', 'tools/main.rs',
+      'tests/fixtures/__main__.py', 'mysite/__init__.py', 'src/__init__.py']);
+    expect(record['shapePacks']).toEqual({
+      traits: { state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 }, cliEntry: NO_CLI, libraryEntry: NO_LIBRARY },
+      selected: [{ id: 'default', version: 1, sha256: DEFAULT_PACK_SHA, because: 'always selected' }],
+    });
+    expect(brief).not.toContain('A page plan for this shape');
   });
 
   it('a server tree whose CLI and library paths are all set apart keeps version 1 and names both traits unheld', async () => {
