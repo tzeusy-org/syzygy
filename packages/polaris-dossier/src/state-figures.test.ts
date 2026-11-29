@@ -261,6 +261,18 @@ describe('state figure: lanes, badges and a key (version 2.67)', () => {
     expect(reach.elements.map(({ at, kind, id }) => ({ at, kind, id }))).toEqual([{ at: '$.diagrams[0].states[2]', kind: 'diagram-node', id: 'done' }]);
   });
 
+  it('withholds a state\'s and a transition\'s label that a secret detector matches, keeping each one\'s marking (R63 note 4)', async () => {
+    const token = 'ghp_SENTINELstateLABEL0123456789abcdefAB';
+    const run = RUN({ done: { label: `Done ${token}` } });
+    run['transitions'][3] = { ...run['transitions'][3], label: `Finished ${token}` };
+    const { files, machine } = await rendered(B, draftOf([run]));
+    for (const [name, body] of files) expect(body, name).not.toContain(token);
+    expect(JSON.stringify(machine)).not.toContain(token);
+    const fig = figureOf(files.get('index.html')!, 'run');
+    expect(fig).toContain('<tspan x="112" dy="0">[withheld: a secret</tspan>');
+    expect(stepperOf(fig)).toContain('<li class="inferred"><span class="stepper-head">Running \u2192 [withheld: a secret detector matches this text]</span> [withheld: a secret detector matches this text]</li>');
+  });
+
   it('names a withheld transition among the review\'s unreachable elements as an edge, and withholds the title of a figure all of whose parts are withheld', async () => {
     const env = (id: string) => ({ citations: [{ id, path: '.env', startLine: 1, endLine: 1 }] });
     const run = RUN();
@@ -312,6 +324,15 @@ describe('state figure: check (version 2.67)', () => {
       { kind: 'field-version', at: '$.diagrams[0].states', detail: 'the diagram "run": `states` needs draft schema polaris-dossier-local-draft-v23' },
       { kind: 'field-version', at: '$.diagrams[0].transitions', detail: 'the diagram "run": `transitions` needs draft schema polaris-dossier-local-draft-v23' },
     ]);
+  });
+
+  it('in a v22 draft, reports field-version at a graph diagram\'s `transitions` too, whatever its kind (R63 note 2)', async () => {
+    const map = { ...kinded('map', 'flow', { view: { elements: ['e-a', 'e-b'], relationships: ['r-ab'] } }), transitions: [move('x1', 'e-a', 'e-b', 'Odd')] };
+    const doc = { ...draftOf([map], V22), model: { elements: [{ ...part('e-a', 'Server'), type: 'module' }, { ...part('e-b', 'Store'), type: 'store' }],
+      relationships: [{ ...move('r-ab', 'e-a', 'e-b', 'Writes keys'), relation: 'writes' }] } };
+    const { findings } = await findingsOf(A, doc);
+    expect(findings.filter((f) => f.at.startsWith('$.diagrams[0].transitions'))).toEqual([
+      { kind: 'field-version', at: '$.diagrams[0].transitions', detail: 'the diagram "map": `transitions` needs draft schema polaris-dossier-local-draft-v23' }]);
   });
 
   it('refuses a `view` on a state figure', async () => {
@@ -427,8 +448,9 @@ describe('state figure: the old names stay graph kinds (version 2.67)', () => {
 });
 
 // The pages version 2.66 renders for the old-names draft in schema v20 and for a v22 draft whose one figure is a produced sequence:
-// sha256 of each file, captured with this file's harness at 0b42150e9 (the 2.66 code, agent/syzygy-3efd.54), twice, the same bytes both
-// times. Nothing rewrites them.
+// sha256 of each file, captured with this file's harness on the 2.66 code as it composes with main: agent/syzygy-3efd.54 at adc29d3a6
+// merged with main at d5386d622 (so top-unit coverage 2.84's pages), twice, the same bytes both times. Nothing rewrites them; a
+// merge of main that moves a page of the 2.66 code moves these and is recaptured the same way (first captured at 0b42150e9).
 const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'appendix.html': '8fd5ab69d26c18d1b2d32dd17c47c7b8797214b934db9bed7b3670f495eec4a8',
   'clarifications.html': '6b9f3cc6b2a3d9e7abf0d3d2abd15d243405810d59d2475d83e120010b6fe8e2',
@@ -440,7 +462,7 @@ const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'find-by-task.html': '5462c43c55495b6ed94c0ded1a4dcc9d493a9cd9aa0dcca439269eddbc1f30af',
   'glossary.html': 'd02feff9816d9a360a3b61d1fb1f9680cea7b3445e89d4d464a0c6c1bfb14720',
   'index.html': 'f982e0e7eeb5212d9addd0d171a622b025871cde8c55aa0f0b1f50b3ff5f4ccb',
-  'machine.json': '07b4d28a7c772c651b457ff16455e3dd41ee856fa1cd87ee262e7306b68efca0',
+  'machine.json': 'cded52162cf8ae78b8d524e4c542d4de0bc774c3e49a491a0defadf005a47fe4',
   'maps/ci.html': '867778078e3eadbdbe7251a76907aa3fd2a9a96f8f44a0b51ed5b8f6706d268f',
   'maps/directories.html': '8610153407c0e9446c811e9f425f17514a22a35cae2e83055bcb279672e6a202',
   'maps/infrastructure.html': 'd17911c9e1fc756440c555e35c8f23c1e6cb4346b0f4b26966f4741f64d2b668',
@@ -452,9 +474,9 @@ const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'reference/salience.html': '5cf252c4e25721ae405f69f99582b700f47a01f872227755e65bc95b1b120cf3',
   'reference/test-names.html': 'b01d33c419f071e2e660b413fed840e80b80f9f51356363d22e39a1ea661af95',
   'reference/timeline.html': 'bc4545db934feac69e56c4866bab4ab84140ad14d0b0583c3fa4742df24cd41e',
-  'review.html': 'a4e7d18d7446ef3e0225f085650aff3f771b901f0350108fd6aff48e2a7ea262',
-  'size-report.html': 'c17e426811105902bd17e36b35518f8422ff3dcb07b35a8c9b6485151846b8ae',
-  'size-report.json': '70b7b8e7163414f840076ad9f797964980adb7fee5a0400688da36f330ea63a9',
+  'review.html': 'dfb9e375e61fb8e13cfdf92171b29101aa6ce9e4f7f2bb5264e05b7d904edca5',
+  'size-report.html': 'fb9656c20fa92717021f74bc5f1d77af0888ae009e55db3086d1af1349a985cf',
+  'size-report.json': 'eeaa1c0be7f9bf7460c63d6a1dd290a2636e3f553e6daea461d3a3fad05d94e5',
   'sources/5fca1f3b8db960c97170434f.html': '2c5e4f91c2d1f5004aed3d85c7c5119ae11156ae74c6c0f7c6ee3fe65aa2c316',
   'sources/index.html': '094436a1a2a069f550b57a0aa74d16d1ad5c7c71726e9ff0b8e354fc5d89c384',
   'understanding.html': '43e2698d413ebd44abef1ba92e3646640997d1791ed7e403baf04db702a70b41',
@@ -470,7 +492,7 @@ const V266_SEQUENCE: Readonly<Record<string, string>> = {
   'find-by-task.html': '5462c43c55495b6ed94c0ded1a4dcc9d493a9cd9aa0dcca439269eddbc1f30af',
   'glossary.html': 'd02feff9816d9a360a3b61d1fb1f9680cea7b3445e89d4d464a0c6c1bfb14720',
   'index.html': '7811025568bd5ef57b772a38caa1d5db435b5880aba83d45f56d1635a6dfbe6e',
-  'machine.json': '3793191f1b0d08bfe56b60d74f3aaf0e390c5c1848b80966c72e35ce3fdad652',
+  'machine.json': '7d4e3b3a72a04e575484ccbfe70475bea568170b2739c7f872ed0e0bfc69481f',
   'maps/ci.html': '867778078e3eadbdbe7251a76907aa3fd2a9a96f8f44a0b51ed5b8f6706d268f',
   'maps/directories.html': '8610153407c0e9446c811e9f425f17514a22a35cae2e83055bcb279672e6a202',
   'maps/infrastructure.html': 'd17911c9e1fc756440c555e35c8f23c1e6cb4346b0f4b26966f4741f64d2b668',
@@ -482,9 +504,9 @@ const V266_SEQUENCE: Readonly<Record<string, string>> = {
   'reference/salience.html': '5cf252c4e25721ae405f69f99582b700f47a01f872227755e65bc95b1b120cf3',
   'reference/test-names.html': 'b01d33c419f071e2e660b413fed840e80b80f9f51356363d22e39a1ea661af95',
   'reference/timeline.html': 'bc4545db934feac69e56c4866bab4ab84140ad14d0b0583c3fa4742df24cd41e',
-  'review.html': 'a4e7d18d7446ef3e0225f085650aff3f771b901f0350108fd6aff48e2a7ea262',
-  'size-report.html': '10d497721a4f14e26be4a9de51bf169be1e1c3866779a5fd076adc4749cf1153',
-  'size-report.json': '3ff7472418b5d69252d3d657bec2c3bc49aae6187a1bd852b28dd04c85e7206c',
+  'review.html': 'dfb9e375e61fb8e13cfdf92171b29101aa6ce9e4f7f2bb5264e05b7d904edca5',
+  'size-report.html': 'ec4e17f998ce576b54d273d47774a1b2089e91d678e9ed4e7f8a0d1f6d667bbf',
+  'size-report.json': '63ec35604a0d548862c2b57015638b921d26954586f78db1297933ae39cbf6e9',
   'sources/5fca1f3b8db960c97170434f.html': '2c5e4f91c2d1f5004aed3d85c7c5119ae11156ae74c6c0f7c6ee3fe65aa2c316',
   'sources/index.html': '1879402e2c6da16826592fd90e6adaf318c7ce99537b6a54d614725c184e9f3c',
   'understanding.html': '43e2698d413ebd44abef1ba92e3646640997d1791ed7e403baf04db702a70b41',
@@ -515,6 +537,13 @@ describe('state figure: byte identity with version 2.66', () => {
     for (const id of ['cycle', 'machine']) expect(figureOf(v23.get('index.html')!, id), id).toBe(figureOf(v20.get('index.html')!, id));
     expect(v23.get('index.html')).toContain('<div class="depth" data-depth="2"><figure data-visual-provenance="curated" id="figure-machine">');
     expect(v20.get('index.html')).not.toContain('<div class="depth"');
+  });
+
+  it('checks and renders a v23 draft with no state figure as the same draft in schema v22, every file (R63 note 3)', async () => {
+    expect((await findingsOf(A, draftOf([SEQ()], V23))).findings).toEqual((await findingsOf(A, draftOf([SEQ()], V22))).findings);
+    const v22 = (await rendered(A, draftOf([SEQ()], V22))).files, v23 = (await rendered(A, draftOf([SEQ()], V23))).files;
+    expect([...v23.keys()].sort()).toEqual([...v22.keys()].sort());
+    expect([...v23.keys()].filter((name) => v23.get(name) !== v22.get(name))).toEqual([]);
   });
 });
 

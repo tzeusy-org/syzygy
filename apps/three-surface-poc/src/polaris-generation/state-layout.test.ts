@@ -43,6 +43,16 @@ describe('state layout', () => {
     expect(layout.transitions[3]!.d).toBe('M 200 356 L 264 356 L 264 60 L 200 60');
   });
 
+  it('gives a skip from a state that has not yet stepped a lane, and leaves that state its step (R63 note 1)', () => {
+    const layout = layoutState([state('a', 'A'), state('b', 'B'), state('c', 'C')], [move('v1', 'a', 'c'), move('v2', 'a', 'b'), move('v3', 'b', 'c')]);
+    expect([layout.width, layout.height, layout.lanes, layout.key.x]).toEqual([484, 312, 1, 244]);
+    expect(layout.transitions).toEqual([
+      { id: 'v1', lane: 0, d: 'M 200 44 L 224 44 L 224 268 L 200 268', badge: { x: 224, y: 156 } },
+      { id: 'v2', lane: null, d: 'M 112 80 L 112 128', badge: { x: 112, y: 104 } },
+      { id: 'v3', lane: null, d: 'M 112 184 L 112 232', badge: { x: 112, y: 208 } },
+    ]);
+  });
+
   it('is as tall as its key where the key is the taller, and as wide as 464 with no lane', () => {
     const moves = Array.from({ length: 6 }, (_, k) => move(`m${k}`, k % 2 === 0 ? 'a' : 'b', k % 2 === 0 ? 'b' : 'a'));
     const layout = layoutState([state('a', 'A'), state('b', 'B')], moves.slice(0, 1));
