@@ -524,6 +524,13 @@ two more shape packs, `cli@1` and `library@1`, of a second pack format with a pa
 `library-entry`; a composed plan reaches the brief at the end of the reader standards' Structure section, and the brief stays v29.
 
 With the CLI and library packs version effective, Polaris has 39 requirements and 768 scenarios.
+
+[Example premise amendment 2.71](openspec/changes/dossier-example-premise) is agent-adopted in A-369.
+It replaces REQ-polaris-generation-034 from version 2.69, the CLI and library packs (438 to 440 scenarios):
+check reports a finding where the running example's first step cites no test, example or documentation file, by the cited path alone under
+the structure record's rules; the render's re-check does not, so a stored draft that passed check still renders.
+
+With the example premise version effective, Polaris has 39 requirements and 770 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
