@@ -1,0 +1,513 @@
+import { declaredSubjectFixture, policyFixture } from './full-run.testkit.js';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { draftSchemaDocument } from './draft-schema.js';
+import { figureFit } from './figure-fit.js';
+import { figureAdvice } from './figure-plan.js';
+import { fidelityCriteria, fidelityCriteriaOf } from './review-packet.js';
+import { issueBrief } from './brief.js';
+import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
+import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
+import { renderRun, type DossierRenderer, type RenderDeps } from './render.js';
+import { parseRunConfig } from './run-config.js';
+import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
+import { buildDossierScreen } from './screen.js';
+import { GIT_ENV, tempDir } from '@syzygy/test-kit';
+
+// The state figure (REQ-polaris-generation-034 version 2.67, schema v23, syzygy-3efd.63), each scenario over a pinned tree built here
+// with the git CLI. Every expected finding, attribute and text is a literal written from the requirement's text and the fixture, never
+// imported from the modules under test. The harness is html-figures.test.ts's.
+
+const REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const RENDERER_MODULE = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts')).href;
+const NOW = Date.UTC(2026, 10, 23, 12, 0, 0);
+const LATER = NOW + 60_000;
+const RUN_ID = `run-${'e'.repeat(32)}`;
+const V20 = 'polaris-dossier-local-draft-v20', V22 = 'polaris-dossier-local-draft-v22', V23 = 'polaris-dossier-local-draft-v23';
+
+const LIVE_POLICY = JSON.parse(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json'), 'utf8'));
+const POLICY = new TextEncoder().encode(JSON.stringify({
+  policyId: 'fixture-public-source', policyVersion: '1', detectors: LIVE_POLICY.detectors, sourceAdmission: LIVE_POLICY.sourceAdmission,
+  publicSourceScope: { contentClassification: { rules: [{ class: 'code-content', sourceExtensions: ['.ts', '.md', '.json', '.txt'] }] } },
+}));
+const SCREEN = buildDossierScreen(POLICY, true, null, 'public');
+
+/** The scenario's tree: three files, whose paths no secret detector matches. */
+const TREE_A: Record<string, string> = { 'README.md': 'Kestrel is a small server.\nIt keeps keys in memory.\n', 'src/a.ts': 'export const a = 1;\n', 'web/package.json': '{\n  "name": "web",\n  "dependencies": { "left-pad": "1.3.0" }\n}\n' };
+
+interface Pinned { readonly origin: string; readonly commit: string }
+function pinnedTree(files: Record<string, string>, gitlinks: readonly string[] = []): Pinned {
+  const origin = tempDir('dossier-statefig-origin-');
+  const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+  git('init', '-q', '-b', 'main');
+  git('config', 'gc.auto', '0');
+  git('config', 'maintenance.auto', 'false');
+  for (const [file, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(origin, file)), { recursive: true });
+    fs.writeFileSync(path.join(origin, file), body);
+  }
+  git('add', '-A');
+  // A submodule is a tree entry of mode 160000 (a gitlink); no `.gitmodules` is needed for the tree to hold one.
+  for (const link of gitlinks) git('update-index', '--add', '--cacheinfo', `160000,${'a'.repeat(40)},${link}`);
+  git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'fixture');
+  return { origin, commit: git('rev-parse', 'HEAD') };
+}
+
+let A: Pinned, B: Pinned;
+let renderLocalDossier: DossierRenderer;
+beforeAll(async () => {
+  renderLocalDossier = ((await import(RENDERER_MODULE)) as { renderLocalDossier: DossierRenderer }).renderLocalDossier;
+  A = pinnedTree(TREE_A);
+  // TREE_A and a `.env`, a denied basename: a group citing only it renders as a withheld item.
+  B = pinnedTree({ ...TREE_A, '.env': 'X=1\n' });
+});
+
+const OK: GateState = { state: 'ok', record: 'FIXTURE-ACT' };
+const subject = (clone: string, commit: string): RunSubject => ({
+  repository: { url: 'github.com/example/kestrel', repositoryId: 'example-kestrel', role: 'observed-source' },
+  clone: { path: clone, declaredBy: 'operator', label: 'Inferred', use: 'read' },
+  pinnedRevision: { commit, label: 'fixture', pinnedAt: '2026-11-23T11:00:00.000Z' },
+  ...declaredSubjectFixture(POLICY),
+  governed: { kind: 'non-governed', because: ['the project input fixture states that no kernel evidence drawer exists'] },
+  workItem: { identity: null, reason: NO_WORK_ITEM_REASON },
+});
+const sources = (commit: string): GateSources => ({
+  recordsRoot: REAL_ROOT,
+  declaredPolicy: async () => policyFixture(POLICY),
+  repositoryIdsFor: async () => ['example-kestrel'],
+  consentedRevisionsFor: async () => [{ label: 'fixture', commitId: commit }],
+  observationConsentFor: async (_id, revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'the consent does not name it' }),
+  observationConsentNaming: async (revision) => (revision === commit ? { satisfied: true, record: 'PUBLIC-OBS-FIXTURE@1' } : { satisfied: false, why: 'the consent does not name it' }),
+  observationRecords: async () => ({ ok: true, records: [] }),
+  registryEntry: async () => OK,
+  screeningPolicy: async () => OK,
+  d9: async () => OK,
+  rfc720Ruling: async () => OK,
+  projectInput: { drawerFor: async () => ({ stated: true, drawer: 'absent', record: 'PROJECT-INPUT-FIXTURE@1' }) },
+  providerStatements: NO_PROVIDER_STATEMENTS,
+});
+const neverProbe = { probe: async () => { throw new Error('the credential probe must not run after a brief that permits no execution'); } };
+const checkDeps = (commit: string): CheckDeps => ({ sources: sources(commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN });
+
+type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const cite = (id: string, startLine = 1, endLine = 1) => ({ id, path: 'README.md', startLine, endLine });
+const UNDERSTANDING = ['purpose', 'beneficiary', 'proposition', 'capabilities', 'components', 'choices', 'tradeOffs', 'limits', 'terminology', 'contradictions', 'openQuestions'];
+const draftOf = (diagrams: Doc[], version = V23): Doc => ({
+  schemaVersion: version,
+  pinnedRevision: '',
+  sessionId: 'authoring-session-1',
+  title: 'Kestrel',
+  introduction: { id: 'intro', label: 'non-normative', text: 'A tour of the tree.' },
+  understanding: Object.fromEntries(UNDERSTANDING.map((key) => [key, [{ id: `u-${key}`, label: 'inferred', statement: 'A statement.', scope: 'The server.', citations: [cite(`u-${key}-c`)] }]])),
+  sections: [{ id: 's1', title: 'Layout', paragraphs: [{ id: 'p1', label: 'inferred', basis: 'source', text: 'The server keeps keys in memory.', citations: [cite('c-p1', 2, 2)], quotations: [], children: [] }], disposition: { kind: 'produced', assetIds: ['s1'] } }],
+  diagrams,
+  deepDives: [],
+  unresolved: [],
+  discovery: { inspected: ['README.md'], selected: [], excluded: [], unresolved: [], deferred: [], stoppingReason: 'Read the readme.' },
+  clarifications: [],
+  executions: [],
+  thesisBasis: 'none',
+  model: { elements: [], relationships: [] },
+  figurePlan: [{ home: { kind: 'overview' }, omitted: 'No picture answers better here.' }, { home: { kind: 'section', target: 's1' }, omitted: 'The figures here are page text.' }],
+  hero: { omitted: { id: 'hero-why', label: 'inferred', basis: 'source', text: 'No one figure leads this tour.', citations: [cite('c-hero')], quotations: [] } },
+});
+
+/** A briefed run over `tree` with `doc` as its draft, checked once. */
+async function checked(tree: Pinned, doc: Doc): Promise<{ run: string; result: CheckResult }> {
+  const clone = path.join(tempDir('dossier-statefig-clone-'), 'kestrel');
+  execFileSync('git', ['clone', '-q', '--no-hardlinks', tree.origin, clone], { env: GIT_ENV });
+  const run = path.join(tempDir('dossier-statefig-state-'), RUN_ID);
+  fs.mkdirSync(run);
+  const parsed = parseRunConfig(JSON.stringify({
+    operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+    deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+  }));
+  if (!parsed.ok) throw new Error('fixture configuration refused');
+  fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone, tree.commit)));
+  const brief = await issueBrief(run, { sources: sources(tree.commit), now: () => NOW, loadScreen: async () => SCREEN });
+  if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
+  fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
+  fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify({ ...doc, pinnedRevision: tree.commit }, null, 2));
+  return { run, result: await checkDraft(run, {}, checkDeps(tree.commit)) };
+}
+const findingsOf = async (tree: Pinned, doc: Doc) => {
+  const { result } = await checked(tree, doc);
+  if (!result.ok) throw new Error(`refused at ${result.refusal.stage}: ${result.refusal.reason}`);
+  if (!('quotations' in result.report)) throw new Error('the bounded form was written');
+  return { outcome: result.report.outcome, findings: result.report.findings.map(({ kind, at, detail }) => ({ kind, at, detail })) };
+};
+const PASSED = { outcome: 'passed', findings: [] };
+
+/** The site of a run whose draft passed check, rendered without a review. */
+async function rendered(tree: Pinned, doc: Doc, over: Partial<RenderDeps> = {}): Promise<{ files: Map<string, string>; machine: Doc }> {
+  const { run, result } = await checked(tree, doc);
+  if (!result.ok || result.report.outcome !== 'passed') throw new Error(`fixture draft: ${JSON.stringify(result.ok ? result.report.findings : result.refusal)}`);
+  const out = await renderRun(run, { sources: sources(tree.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier, ...over });
+  if (!out.ok) throw new Error(`render refused at ${out.refusal.stage}: ${out.refusal.reason}`);
+  const files = new Map<string, string>();
+  const walk = (dir: string): void => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full); else files.set(path.relative(out.report.site, full), fs.readFileSync(full, 'utf8'));
+    }
+  };
+  walk(out.report.site);
+  return { files, machine: JSON.parse(files.get('machine.json')!) };
+}
+/** One draft figure as the page draws it: never the derived region's figure, whose arrows are Syzygy's own. */
+const figureOf = (page: string, id: string): string => {
+  const at = page.search(new RegExp(`<figure[^>]* id="figure-${id}">`, 'u'));
+  if (at < 0) throw new Error(`no figure ${id}`);
+  return page.slice(at, page.indexOf('</figure>', at) + '</figure>'.length);
+};
+
+
+/** A claim as a node is: Inferred unless `over` says otherwise, citing the readme. */
+const part = (id: string, label: string, over: Doc = {}): Doc => ({ id, label, epistemic: 'inferred', citations: [cite(`c-${id}`)], ...over });
+const move = (id: string, from: string, to: string, label: string, over: Doc = {}): Doc => ({ ...part(id, label, over), from, to });
+const kinded = (id: string, kind: string, members: Doc, home: Doc = { kind: 'section', target: 's1' }): Doc => ({ id, title: `Figure ${id}`, home, kind,
+  relationship: `How ${id} reads.`, disposition: { kind: 'produced', assetIds: [id] }, ...members });
+/** The first scenario's figure. */
+const RUN = (over: { readonly t2?: Doc; readonly done?: Doc } = {}): Doc => ({ ...kinded('run', 'state', {
+  states: [part('idle', 'Idle'), part('running', 'Running'), part('done', 'Done', over.done)],
+  transitions: [move('t1', 'idle', 'running', 'Start pressed'), move('t2', 'running', 'running', 'Tick', over.t2), move('t3', 'running', 'idle', 'Reset'),
+    move('t4', 'running', 'done', 'Finished')],
+}), relationship: 'How a job moves between its states.' });
+const stepperOf = (fig: string): string => fig.slice(fig.indexOf('<ol class="figure-stepper">'), fig.indexOf('</ol>', fig.indexOf('<ol class="figure-stepper">')) + '</ol>'.length);
+/** The figure's declarative source, its five entities read back. */
+const sourceOf = (fig: string): string => {
+  const at = fig.indexOf('<pre>', fig.indexOf('<details class="diagram-source">')) + '<pre>'.length;
+  return fig.slice(at, fig.indexOf('</pre>', at)).replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&#39;', "'").replaceAll('&amp;', '&');
+};
+const THEN_STEPPER = '<ol class="figure-stepper"><li class="inferred"><span class="stepper-head">Idle \u2192 Running</span> Start pressed</li><li class="inferred"><span class="stepper-head">Running \u2192 Running</span> Tick</li><li class="inferred"><span class="stepper-head">Running \u2192 Idle</span> Reset</li><li class="inferred"><span class="stepper-head">Running \u2192 Done</span> Finished</li></ol>';
+const WIDTH_RULE = '@container (width < 504px){.figure-forms[data-figure-width="504"]>.figure-drawing{display:none}.figure-forms[data-figure-width="504"]>.figure-stepper{display:block}}';
+
+describe('state figure: lanes, badges and a key (version 2.67)', () => {
+  it('passes check, and renders its kind, width, tally, structure and drawing, fitting at 1440 and 390', async () => {
+    expect(await findingsOf(A, draftOf([RUN()]))).toEqual(PASSED);
+    const { files, machine } = await rendered(A, draftOf([RUN()]));
+    const page = files.get('index.html')!;
+    const fig = figureOf(page, 'run');
+    expect(fig).toMatch(/^<figure[^>]* data-figure-kind="state" id="figure-run">/u);
+    expect(fig).toContain('data-figure-width="504"');
+    expect(fig).toContain('<p class="diagram-tally">3 states and 4 transitions, as marked: 0 observed, 7 inferred, 0 unknown.</p>');
+    expect(fig).toContain('<svg ');
+    expect(fig).toMatch(/<svg [^>]*width="504" height="312"/u);
+    // The boxes at x = 24 and y = 24, 128 and 232; t1 a step at x = 112 from 80 to 128, its badge at (112, 104); t3 on lane 1.
+    for (const y of [24, 128, 232]) expect(fig).toMatch(new RegExp(`<rect [^>]*x="24" y="${y}" width="176" height="56"`, 'u'));
+    expect(fig).toContain('d="M 112 80 L 112 128"');
+    expect(fig).toContain('<circle class="badge" cx="112" cy="104" r="9"/>');
+    expect(fig).toContain('d="M 200 148 L 244 148 L 244 60 L 200 60"');
+    expect(fig).toContain('<circle class="badge" cx="244" cy="104" r="9"/>');
+    expect(fig).toContain('<circle class="badge" cx="273" cy="154" r="9"/>');
+    expect((machine['figureStructures'] as Doc[]).filter((entry) => entry['diagram'] === 'run')).toEqual([{ diagram: 'run', kind: 'state', page: 'index.html', laidOutPx: 504,
+      states: ['idle', 'running', 'done'], transitions: [{ id: 't1', from: 'idle', to: 'running' }, { id: 't2', from: 'running', to: 'running' },
+        { id: 't3', from: 'running', to: 'idle' }, { id: 't4', from: 'running', to: 'done' }] }]);
+    const layoutFigure = ((await import(RENDERER_MODULE)) as { figureLaidOutWidth: Parameters<typeof figureFit>[1] }).figureLaidOutWidth;
+    const fit = figureFit(draftOf([RUN()]), layoutFigure);
+    expect(fit.examined).toBe(1);
+    expect(fit.entries).toEqual([]);
+  });
+
+  it('lists its transitions in its phone form and its source, and no page holds a script', async () => {
+    const { files } = await rendered(A, draftOf([RUN()]));
+    const fig = figureOf(files.get('index.html')!, 'run');
+    expect(stepperOf(fig)).toBe(THEN_STEPPER);
+    expect(sourceOf(fig).split('\n').filter((line) => line !== '')).toEqual(['stateDiagram-v2', '  state "Idle" as s0', '  state "Running" as s1', '  state "Done" as s2',
+      '  s0 --> s1: Start pressed', '  s1 --> s1: Tick', '  s1 --> s0: Reset', '  s1 --> s2: Finished', '  class s0,s1,s2 inferred',
+      '  classDef inferred stroke-dasharray:6 4', '  classDef unknown stroke-dasharray:2 4']);
+    for (const [name, body] of files) if (name.endsWith('.html')) expect(body, name).not.toMatch(/<script/iu);
+  });
+
+  it('carries its width rule once, after the stepper\'s rules, and its badge rules, only on its own page', async () => {
+    const { files } = await rendered(A, draftOf([RUN()]));
+    const page = files.get('index.html')!;
+    expect(page.split(WIDTH_RULE).length).toBe(2);
+    expect(page.indexOf(WIDTH_RULE)).toBeGreaterThan(page.lastIndexOf('>.figure-stepper{display:block}}', page.indexOf(WIDTH_RULE) - 1));
+    expect(page).toContain('.figure-drawing circle.badge{fill:var(--panel);stroke:var(--muted);stroke-width:1.5}');
+    expect(page).toContain('.figure-drawing .inferred>circle.badge{stroke-dasharray:6 4}.figure-drawing .unknown>circle.badge{stroke-dasharray:2 4}');
+    for (const [name, other] of files) if (name.endsWith('.html') && name !== 'index.html') expect(other, name).not.toContain('circle.badge');
+  });
+
+  it('keeps an Unknown transition\'s mark on its key row, its badges and its phone-form item', async () => {
+    const t2 = { label: 'Tick of the clock once', epistemic: 'unknown' };
+    expect(await findingsOf(A, draftOf([RUN({ t2 })]))).toEqual(PASSED);
+    const { files } = await rendered(A, draftOf([RUN({ t2 })]));
+    const fig = figureOf(files.get('index.html')!, 'run');
+    // Its key row: one line at x = 290, its badge `2` in the key; and on its lane the same badge, both in the Unknown line style.
+    expect(fig).toContain('<g class="key-row unknown"><title>Tick of the clock once (unknown)</title><circle class="badge" cx="273" cy="74" r="9"/><text class="badge-number" x="273" y="78" text-anchor="middle">2</text><text x="290" y="79"><tspan x="290" dy="0">Tick of the clock once ?</tspan></text></g>');
+    expect(fig).toContain('<g class="edge unknown"><title>Tick of the clock once (unknown)</title><path d="M 200 148 L 224 148 L 224 164 L 200 164" marker-end="url(#arrow-0)"/><circle class="badge" cx="224" cy="156" r="9"/><text class="badge-number" x="224" y="160" text-anchor="middle">2</text></g>');
+    expect(stepperOf(fig)).toContain('<li class="unknown"><span class="stepper-head">Running \u2192 Running</span> Tick of the clock once ?</li>');
+    expect(fig).toContain('<p class="diagram-tally">3 states and 4 transitions, as marked: 0 observed, 6 inferred, 1 unknown.</p>');
+    // A v23 draft asks for reading depth by its schema (version 2.65): a figure holding an Unknown element reads at 30 seconds.
+    expect(files.get('index.html')).toContain('<div class="depth" data-depth="1"><figure data-visual-provenance="curated" data-figure-kind="state" id="figure-run">');
+  });
+
+  it('withholds a state citing a withheld file: its box and the head of its transition\'s item show the withheld words', async () => {
+    const done = { citations: [{ id: 'c-env', path: '.env', startLine: 1, endLine: 1 }] };
+    const { files, machine } = await rendered(B, draftOf([RUN({ done })]));
+    const fig = figureOf(files.get('index.html')!, 'run');
+    expect(fig).not.toContain('Done');
+    expect(JSON.stringify(machine)).not.toContain('"Done"');
+    expect(stepperOf(fig)).toContain('<li class="inferred"><span class="stepper-head">Running \u2192 Withheld item ?</span> Finished</li>');
+    expect(fig).toContain('<title>Withheld item (unknown)</title><rect x="24" y="232" width="176" height="56" rx="6"/><text x="112" y="265" text-anchor="middle"><tspan x="112" dy="0">Withheld item ?</tspan></text>');
+    const { result } = await checked(B, draftOf([RUN({ done })]));
+    if (!result.ok) throw new Error('check refused');
+    const reach = (result.report as { reviewReach?: { elements: Doc[] } }).reviewReach!;
+    expect(reach.elements.map(({ at, kind, id }) => ({ at, kind, id }))).toEqual([{ at: '$.diagrams[0].states[2]', kind: 'diagram-node', id: 'done' }]);
+  });
+});
+
+describe('state figure: check (version 2.67)', () => {
+  it('reports figure-kind, then unresolved-reference, then figure-unused', async () => {
+    const run = kinded('run', 'state', { states: [part('idle', 'Idle'), part('running', 'Running'), part('lost', 'Lost')],
+      transitions: [move('t1', 'idle', 'running', 'Start'), move('t2', 'running', 'gone', 'Away')] });
+    const map = { ...kinded('map', 'flow', { view: { elements: ['e-a', 'e-b'], relationships: ['r-ab'] } }), transitions: [move('x1', 'e-a', 'e-b', 'Odd')] };
+    const doc = { ...draftOf([run, map]), model: { elements: [{ ...part('e-a', 'Server'), type: 'module' }, { ...part('e-b', 'Store'), type: 'store' }],
+      relationships: [{ ...move('r-ab', 'e-a', 'e-b', 'Writes keys'), relation: 'writes' }] } };
+    expect((await findingsOf(A, doc)).findings).toEqual([
+      { kind: 'figure-kind', at: '$.diagrams[1].transitions', detail: 'the diagram "map": a flow diagram takes `view`, not `transitions`' },
+      { kind: 'unresolved-reference', at: '$.diagrams[0].transitions[1].to', detail: 'the diagram "run": no state of this diagram has the identity "gone"' },
+      { kind: 'figure-unused', at: '$.diagrams[0].states[2]', detail: 'the diagram "run": no transition leaves or enters the state "lost"; every state is left or entered by a transition' },
+    ]);
+  });
+
+  it('refuses one state with a schema finding at `states`', async () => {
+    const one = kinded('run', 'state', { states: [part('idle', 'Idle')], transitions: [move('t1', 'idle', 'idle', 'Wait')] });
+    const { outcome, findings } = await findingsOf(A, draftOf([one]));
+    expect(outcome).not.toBe('passed');
+    expect(findings.filter((f) => f.at === '$.diagrams[0].states')).toEqual([{ kind: 'schema', at: '$.diagrams[0].states', detail: 'must hold 2 to 12 items; holds 1' }]);
+  });
+
+  it('in a v22 draft, reports field-version at its kind and both members, and no schema finding there', async () => {
+    const { outcome, findings } = await findingsOf(A, draftOf([RUN()], V22));
+    expect(outcome).not.toBe('passed');
+    expect(findings.filter((f) => f.kind === 'schema' && ['$.diagrams[0].kind', '$.diagrams[0].states', '$.diagrams[0].transitions'].includes(f.at))).toEqual([]);
+    expect(findings.filter((f) => f.kind === 'field-version')).toEqual([
+      { kind: 'field-version', at: '$.diagrams[0].kind', detail: 'the diagram "run": the kind `state` needs draft schema polaris-dossier-local-draft-v23' },
+      { kind: 'field-version', at: '$.diagrams[0].states', detail: 'the diagram "run": `states` needs draft schema polaris-dossier-local-draft-v23' },
+      { kind: 'field-version', at: '$.diagrams[0].transitions', detail: 'the diagram "run": `transitions` needs draft schema polaris-dossier-local-draft-v23' },
+    ]);
+  });
+
+  it('refuses a `view` on a state figure', async () => {
+    const { findings } = await findingsOf(A, draftOf([{ ...RUN(), view: { elements: [], relationships: [] } }]));
+    expect(findings.filter((f) => f.kind === 'figure-kind')).toEqual([
+      { kind: 'figure-kind', at: '$.diagrams[0].view', detail: 'the diagram "run": a state takes `states` and `transitions`, not `view`' }]);
+  });
+
+  it('gives a state hero and a walk through it the findings a sequence takes', async () => {
+    const asHero = (kind: string, members: Doc): Doc => {
+      const fig = { ...kinded('run', kind, members, { kind: 'overview' }) };
+      const doc = draftOf([fig]);
+      doc['hero'] = { figure: 'run' };
+      doc['figurePlan'] = [{ home: { kind: 'overview' }, omitted: 'No picture answers better here.' }, { home: { kind: 'section', target: 's1' }, omitted: 'No picture.' }];
+      return doc;
+    };
+    const STATE = { states: RUN()['states'], transitions: RUN()['transitions'] };
+    const SEQUENCE = { participants: [part('idle', 'Idle'), part('running', 'Running')], messages: [move('t1', 'idle', 'running', 'Start pressed')] };
+    const heroOf = async (doc: Doc) => (await findingsOf(A, doc)).findings.filter((f) => f.kind === 'hero');
+    const state = await heroOf(asHero('state', STATE));
+    expect(state.length).toBeGreaterThan(0);
+    expect(state).toEqual(await heroOf(asHero('sequence', SEQUENCE)));
+  });
+});
+
+describe('state figure: no walk\'s figure (version 2.67)', () => {
+  it('gives a walk through a state figure the findings a walk through a sequence takes', async () => {
+    const walked = (fig: Doc): Doc => {
+      const doc = draftOf([fig]);
+      const s1 = doc['sections'][0];
+      s1['paragraphs'] = [...s1['paragraphs'], { id: 'p2', label: 'inferred', basis: 'source', text: 'A running job finishes.', citations: [cite('c-p2', 2, 2)], quotations: [], children: [] }];
+      s1['walk'] = { figure: 'run', steps: [{ element: 'idle', block: 'p1' }, { element: 'running', block: 'p2' }] };
+      return doc;
+    };
+    const SEQUENCE = kinded('run', 'sequence', { participants: [part('idle', 'Idle'), part('running', 'Running')], messages: [move('t1', 'idle', 'running', 'Start pressed')] });
+    const walkOf = async (doc: Doc) => (await findingsOf(A, doc)).findings.filter((f) => f.kind === 'walk');
+    const state = await walkOf(walked(RUN()));
+    expect(state.length).toBeGreaterThan(0);
+    expect(state).toEqual(await walkOf(walked(SEQUENCE)));
+  });
+});
+
+describe('state figure: plan, fit and advice (version 2.67)', () => {
+  it('lets a v23 plan entry name `state`', async () => {
+    const planned: Doc = { ...draftOf([RUN()]), figurePlan: [{ home: { kind: 'overview' }, omitted: 'No picture answers better here.' },
+      { home: { kind: 'section', target: 's1' }, question: 'How does a job move between its states?', kind: 'state', figure: 'run' }] };
+    expect(await findingsOf(A, planned)).toEqual(PASSED);
+  });
+
+  it('reads none of them for figure advice', () => {
+    expect(figureAdvice(draftOf([RUN()]))?.examined).toBe(0);
+  });
+
+  it('is Unknown in fit where its layout cannot be computed', () => {
+    const layout = (): number => 504;
+    expect(figureFit(draftOf([{ ...RUN(), states: [] }]), layout).entries).toEqual([{ diagram: 'run', unknown: 'the figure could not be laid out' }]);
+  });
+});
+
+describe('state figure: the schema document (version 2.67)', () => {
+  it('offers the state kind with its two members', () => {
+    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v23');
+    const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
+    const state = arms.filter((arm) => JSON.stringify(arm['properties']['kind']['enum']) === '["state"]');
+    expect(state.length).toBe(1);
+    expect(Object.keys(state[0]!['properties'])).toEqual(['id', 'title', 'home', 'relationship', 'kind', 'states', 'transitions', 'disposition']);
+    expect(state[0]!['properties']['states']).toMatchObject({ type: 'array', minItems: 2, maxItems: 12 });
+    expect(state[0]!['properties']['transitions']).toMatchObject({ type: 'array', minItems: 1, maxItems: 30 });
+    expect(Object.keys(state[0]!['properties']['transitions']['items']['properties'])).toEqual(['id', 'from', 'to', 'label', 'epistemic', 'citations']);
+  });
+});
+
+/** The old-names scenario's draft: a `lifecycle` hero `cycle` on the overview and a `state-machine` `machine` on `s1` with a walk, each a
+ * view of the one model. */
+const oldNames = (version: string): Doc => {
+  const element = (id: string, label: string): Doc => ({ ...part(id, label), type: 'module' });
+  const doc = draftOf([
+    kinded('cycle', 'lifecycle', { view: { elements: ['m-idle', 'm-run'], relationships: ['r-start'] } }, { kind: 'overview' }),
+    kinded('machine', 'state-machine', { view: { elements: ['m-idle', 'm-run', 'm-done'], relationships: ['r-start', 'r-finish'] } }),
+  ], version);
+  doc['model'] = { elements: [element('m-idle', 'Idle'), element('m-run', 'Running'), element('m-done', 'Done')],
+    relationships: [{ ...move('r-start', 'm-idle', 'm-run', 'Start pressed'), relation: 'calls' }, { ...move('r-finish', 'm-run', 'm-done', 'Finished'), relation: 'calls' }] };
+  doc['hero'] = { figure: 'cycle' };
+  const s1 = doc['sections'][0];
+  s1['paragraphs'] = [...s1['paragraphs'], { id: 'p2', label: 'inferred', basis: 'source', text: 'A running job finishes.', citations: [cite('c-p2', 2, 2)], quotations: [], children: [] }];
+  s1['disposition'] = { kind: 'produced', assetIds: ['s1', 'p1', 'p2'] };
+  s1['walk'] = { figure: 'machine', steps: [{ element: 'm-idle', block: 'p1' }, { element: 'm-run', block: 'p2' }] };
+  return doc;
+};
+const digests = (files: ReadonlyMap<string, string>): Record<string, string> =>
+  Object.fromEntries([...files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, body]) => [name, createHash('sha256').update(body, 'utf8').digest('hex')]));
+
+describe('state figure: the old names stay graph kinds (version 2.67)', () => {
+  it('passes check in v20 and v23 with no finding, and names no state structure', async () => {
+    for (const version of [V20, V23]) {
+      expect(await findingsOf(A, oldNames(version)), version).toEqual(PASSED);
+      const { files, machine } = await rendered(A, oldNames(version));
+      expect(((machine['figureStructures'] ?? []) as Doc[]).filter((entry) => entry['kind'] === 'state'), version).toEqual([]);
+      const page = [...files].filter(([name]) => name.endsWith('.html')).map(([, body]) => body).join('');
+      expect(page, version).toContain('<span class="eyebrow">lifecycle</span>');
+      expect(page, version).toContain('<span class="eyebrow">state-machine</span>');
+      expect(page, version).not.toContain('circle.badge');
+    }
+  });
+
+  it('gives a state-machine carrying `states` the figure-kind finding a graph kind takes', async () => {
+    const doc = oldNames(V23);
+    doc['diagrams'][1]['states'] = [part('x-a', 'A'), part('x-b', 'B')];
+    expect((await findingsOf(A, doc)).findings.filter((f) => f.kind === 'figure-kind')).toEqual([
+      { kind: 'figure-kind', at: '$.diagrams[1].states', detail: 'the diagram "machine": a state-machine diagram takes `view`, not `states`' }]);
+  });
+});
+
+// The pages version 2.66 renders for the old-names draft in schema v20 and for a v22 draft whose one figure is a produced sequence:
+// sha256 of each file, captured with this file's harness at 0b42150e9 (the 2.66 code, agent/syzygy-3efd.54), twice, the same bytes both
+// times. Nothing rewrites them.
+const V266_OLD_NAMES: Readonly<Record<string, string>> = {
+  'appendix.html': '8fd5ab69d26c18d1b2d32dd17c47c7b8797214b934db9bed7b3670f495eec4a8',
+  'clarifications.html': '6b9f3cc6b2a3d9e7abf0d3d2abd15d243405810d59d2475d83e120010b6fe8e2',
+  'contents.html': '926d92707531bb05831edfd0b39e67c10d1b8ec0bcd6536375b6a226265b61c5',
+  'derived-structure.json': '4b6a49a60d018dcdbbb8cfda57ce1c5733636b5cc4f550d5f650cb3ce2f98f12',
+  'discovery.html': '80c0f24df10da119337e9641afa709d72ba937262a6a087ca2b0be98f0b9ea23',
+  'dossier.json': '8ee925b2597c2da6ef7b368890d4c36f91f97a1f8e58ba5ede50ecceb35e9aa7',
+  'executions.html': 'f3d9358ae4a482ec79e56e802791b2015698822af476cd3a9c94ab68e5f57ffb',
+  'find-by-task.html': '5462c43c55495b6ed94c0ded1a4dcc9d493a9cd9aa0dcca439269eddbc1f30af',
+  'glossary.html': 'd02feff9816d9a360a3b61d1fb1f9680cea7b3445e89d4d464a0c6c1bfb14720',
+  'index.html': 'f982e0e7eeb5212d9addd0d171a622b025871cde8c55aa0f0b1f50b3ff5f4ccb',
+  'machine.json': '07b4d28a7c772c651b457ff16455e3dd41ee856fa1cd87ee262e7306b68efca0',
+  'maps/ci.html': '867778078e3eadbdbe7251a76907aa3fd2a9a96f8f44a0b51ed5b8f6706d268f',
+  'maps/directories.html': '8610153407c0e9446c811e9f425f17514a22a35cae2e83055bcb279672e6a202',
+  'maps/infrastructure.html': 'd17911c9e1fc756440c555e35c8f23c1e6cb4346b0f4b26966f4741f64d2b668',
+  'maps/units.html': 'aae10bf75172d6d1b26b8c3084a3ad8276d093e37b1693e69fe08d445ee5502b',
+  'name-index.html': '7521f822ad2639a5be6204e4e76ad4fd7f65d403c582676b2b99c98f2eb2c4c3',
+  'reference/cliffs.html': '1446b1876cfc8227bfe0eff824de838ed8039b5f21c86343b55d92ac53f76166',
+  'reference/docs-and-code.html': 'a636073c33e8a90465507c7e811f79dc1a85b39157351b7ae3c1c78b0e7936ba',
+  'reference/rough-edges.html': 'ac41bf3d2b95253603244dac7ba4ed16b950ec0aa0dcd7436978d23f32c458c0',
+  'reference/salience.html': '5cf252c4e25721ae405f69f99582b700f47a01f872227755e65bc95b1b120cf3',
+  'reference/test-names.html': 'b01d33c419f071e2e660b413fed840e80b80f9f51356363d22e39a1ea661af95',
+  'reference/timeline.html': 'bc4545db934feac69e56c4866bab4ab84140ad14d0b0583c3fa4742df24cd41e',
+  'review.html': 'a4e7d18d7446ef3e0225f085650aff3f771b901f0350108fd6aff48e2a7ea262',
+  'size-report.html': 'c17e426811105902bd17e36b35518f8422ff3dcb07b35a8c9b6485151846b8ae',
+  'size-report.json': '70b7b8e7163414f840076ad9f797964980adb7fee5a0400688da36f330ea63a9',
+  'sources/5fca1f3b8db960c97170434f.html': '2c5e4f91c2d1f5004aed3d85c7c5119ae11156ae74c6c0f7c6ee3fe65aa2c316',
+  'sources/index.html': '094436a1a2a069f550b57a0aa74d16d1ad5c7c71726e9ff0b8e354fc5d89c384',
+  'understanding.html': '43e2698d413ebd44abef1ba92e3646640997d1791ed7e403baf04db702a70b41',
+};
+const V266_SEQUENCE: Readonly<Record<string, string>> = {
+  'appendix.html': '8fd5ab69d26c18d1b2d32dd17c47c7b8797214b934db9bed7b3670f495eec4a8',
+  'clarifications.html': '6b9f3cc6b2a3d9e7abf0d3d2abd15d243405810d59d2475d83e120010b6fe8e2',
+  'contents.html': '926d92707531bb05831edfd0b39e67c10d1b8ec0bcd6536375b6a226265b61c5',
+  'derived-structure.json': '4b6a49a60d018dcdbbb8cfda57ce1c5733636b5cc4f550d5f650cb3ce2f98f12',
+  'discovery.html': '80c0f24df10da119337e9641afa709d72ba937262a6a087ca2b0be98f0b9ea23',
+  'dossier.json': '8ee925b2597c2da6ef7b368890d4c36f91f97a1f8e58ba5ede50ecceb35e9aa7',
+  'executions.html': 'f3d9358ae4a482ec79e56e802791b2015698822af476cd3a9c94ab68e5f57ffb',
+  'find-by-task.html': '5462c43c55495b6ed94c0ded1a4dcc9d493a9cd9aa0dcca439269eddbc1f30af',
+  'glossary.html': 'd02feff9816d9a360a3b61d1fb1f9680cea7b3445e89d4d464a0c6c1bfb14720',
+  'index.html': '7811025568bd5ef57b772a38caa1d5db435b5880aba83d45f56d1635a6dfbe6e',
+  'machine.json': '3793191f1b0d08bfe56b60d74f3aaf0e390c5c1848b80966c72e35ce3fdad652',
+  'maps/ci.html': '867778078e3eadbdbe7251a76907aa3fd2a9a96f8f44a0b51ed5b8f6706d268f',
+  'maps/directories.html': '8610153407c0e9446c811e9f425f17514a22a35cae2e83055bcb279672e6a202',
+  'maps/infrastructure.html': 'd17911c9e1fc756440c555e35c8f23c1e6cb4346b0f4b26966f4741f64d2b668',
+  'maps/units.html': 'aae10bf75172d6d1b26b8c3084a3ad8276d093e37b1693e69fe08d445ee5502b',
+  'name-index.html': '5560a0499bc3d51276a683b75d1da58d0ac04efefa0b91ded9247e2401a291a7',
+  'reference/cliffs.html': '1446b1876cfc8227bfe0eff824de838ed8039b5f21c86343b55d92ac53f76166',
+  'reference/docs-and-code.html': 'a636073c33e8a90465507c7e811f79dc1a85b39157351b7ae3c1c78b0e7936ba',
+  'reference/rough-edges.html': 'ac41bf3d2b95253603244dac7ba4ed16b950ec0aa0dcd7436978d23f32c458c0',
+  'reference/salience.html': '5cf252c4e25721ae405f69f99582b700f47a01f872227755e65bc95b1b120cf3',
+  'reference/test-names.html': 'b01d33c419f071e2e660b413fed840e80b80f9f51356363d22e39a1ea661af95',
+  'reference/timeline.html': 'bc4545db934feac69e56c4866bab4ab84140ad14d0b0583c3fa4742df24cd41e',
+  'review.html': 'a4e7d18d7446ef3e0225f085650aff3f771b901f0350108fd6aff48e2a7ea262',
+  'size-report.html': '10d497721a4f14e26be4a9de51bf169be1e1c3866779a5fd076adc4749cf1153',
+  'size-report.json': '3ff7472418b5d69252d3d657bec2c3bc49aae6187a1bd852b28dd04c85e7206c',
+  'sources/5fca1f3b8db960c97170434f.html': '2c5e4f91c2d1f5004aed3d85c7c5119ae11156ae74c6c0f7c6ee3fe65aa2c316',
+  'sources/index.html': '1879402e2c6da16826592fd90e6adaf318c7ce99537b6a54d614725c184e9f3c',
+  'understanding.html': '43e2698d413ebd44abef1ba92e3646640997d1791ed7e403baf04db702a70b41',
+};
+/** The v22 sequence draft of the width-rules scenario. */
+const SEQ = (): Doc => kinded('talk', 'sequence', { participants: [part('client', 'Client'), part('server', 'Server')], messages: [move('m1', 'client', 'server', 'Get a key')] });
+
+describe('state figure: byte identity with version 2.66', () => {
+  it('renders the v20 old-names draft as version 2.66 does, every file', async () => {
+    expect(digests((await rendered(A, oldNames(V20))).files)).toEqual(V266_OLD_NAMES);
+  });
+
+  it('renders a v22 sequence draft as version 2.66 does, with no state width rule, badge or key rule', async () => {
+    const { files } = await rendered(A, draftOf([SEQ()], V22));
+    expect(digests(files)).toEqual(V266_SEQUENCE);
+    for (const [name, body] of files) {
+      expect(body, name).not.toContain('data-figure-width="504"');
+      expect(body, name).not.toContain('circle.badge');
+    }
+  });
+
+  it('renders the v23 old-names draft as the v20 one, apart from the bytes naming its schema or digest', async () => {
+    const v20 = (await rendered(A, oldNames(V20))).files, v23 = (await rendered(A, oldNames(V23))).files;
+    expect([...v23.keys()].sort()).toEqual([...v20.keys()].sort());
+    // The files naming the draft's schema or digest, and the overview, which reads at depth (a v21 and later draft asks for reading depth by
+    // its schema, version 2.65): each figure itself is the same bytes, both drawn by the graph layout.
+    expect([...v23.keys()].filter((name) => v23.get(name) !== v20.get(name)).sort()).toEqual(['index.html', 'size-report.html', 'size-report.json']);
+    for (const id of ['cycle', 'machine']) expect(figureOf(v23.get('index.html')!, id), id).toBe(figureOf(v20.get('index.html')!, id));
+    expect(v23.get('index.html')).toContain('<div class="depth" data-depth="2"><figure data-visual-provenance="curated" id="figure-machine">');
+    expect(v20.get('index.html')).not.toContain('<div class="depth"');
+  });
+});
+
+describe('state figure: the fidelity packet (version 2.67)', () => {
+  const TRANSITION = 'Judge a state figure\'s transition as it reads with the state it leaves and the state it enters: a transition that is true alone but false between those two states is not supported.';
+  const support = (criteria: readonly string[]): string => criteria.find((line) => line.startsWith('Support:'))!;
+  it('judges a transition with the states it leaves and enters, only for a draft holding a state figure', () => {
+    const state = support(fidelityCriteriaOf('/r', draftOf([RUN()])));
+    expect(state).toContain(`${TRANSITION} A code excerpt`);
+    expect(state.split(TRANSITION).length).toBe(2);
+    expect(state.replace(` ${TRANSITION}`, '')).toBe(support(fidelityCriteria('/r', true, { passesBy: false })));
+    expect(support(fidelityCriteriaOf('/r', draftOf([SEQ()])))).not.toContain(TRANSITION);
+    // A v22 draft naming the state kind holds no state figure: its packet is the v22 packet.
+    expect(support(fidelityCriteriaOf('/r', draftOf([RUN()], V22)))).not.toContain(TRANSITION);
+  });
+});

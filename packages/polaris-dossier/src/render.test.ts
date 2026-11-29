@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { evaluateDossier, excludedSourceId, parseDossierManifest, scanDossierPage } from '@syzygy/polaris-generation-core';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core/live';
-import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_VERSION } from './brief.js';
+import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_GUIDANCE_VERSION, READABILITY_GUIDANCE_VERSION_V5 } from './brief.js';
 import { checkDraft, type CheckDeps } from './check.js';
 import { runDossierCli } from './cli.js';
 import { createCredentialProbe } from './credential-probe.js';
@@ -1900,7 +1900,12 @@ describe('readability guidance and diagram-led sections (syzygy-mea.10.4)', () =
   });
 
   it('puts the readability rules in the brief, after the profile guidance, and the newcomer test in the design criteria', () => {
-    expect(READABILITY_GUIDANCE_VERSION).toBe('polaris-dossier-readability-v5');
+    expect(READABILITY_GUIDANCE_VERSION).toBe('polaris-dossier-readability-v6');
+    // v6 (version 2.67) is v5 changed only in the words of rule 2 naming the figure of states; v5 is kept as version 2.66 printed it.
+    expect(READABILITY_GUIDANCE_VERSION_V5).toBe('polaris-dossier-readability-v5');
+    expect(READABILITY_GUIDANCE_V5.split('a `lifecycle` or `state-machine` for states').length).toBe(2);
+    expect(READABILITY_GUIDANCE).toBe(READABILITY_GUIDANCE_V5.replace('a `lifecycle` or `state-machine` for states', 'a `state` figure for states and the transitions between them'));
+    expect(READABILITY_GUIDANCE).not.toContain('`lifecycle`');
     expect(READABILITY_GUIDANCE).toContain('Write for a software engineer new to this project and its domain, such as a recent graduate. Before any project term, say in everyday words what the project does and why it exists, as its sources state. Define each term at its first use.');
     // Owner review of the Redis run, 2026-11-08 (syzygy-pdja.11, syzygy-pdja.12): draw first, few words, few and broad pages.
     expect(READABILITY_GUIDANCE).toContain('2. Diagrams lead, prose follows. Draw before you write: every end-to-end workflow, every mechanism and every set of components that talk to each other gets a diagram whose `home` is its section (`{"kind": "section", "target": …}`), and Syzygy draws it at the top of the section. A figure that orients the whole dossier may have the overview as its home (`{"kind": "overview"}`)');

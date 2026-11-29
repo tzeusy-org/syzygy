@@ -1996,15 +1996,17 @@ export function figureKindsCss(stepper: boolean, containment: boolean, stateWidt
   return stateWidths.length === 0 ? kinds : `${kinds}${stateFigureCss(stateWidths)}`;
 }
 
+/** One state figure width's rule (version 2.67): below its laid-out width W the box shows the stepper in place of the drawing. */
+const stateWidthQuery = (width: number): string => `@container (width < ${width}px){.figure-forms[data-figure-width="${width}"]>.figure-drawing{display:none}.figure-forms[data-figure-width="${width}"]>.figure-stepper{display:block}}`;
+
 /** What a page holding a state figure carries after the stepper's rules (version 2.67): one width rule for each laid-out width W a state
  * figure on it draws, once and in increasing order, the rule the stepper's own widths take; then the badges' and the key's rules. A badge is
  * filled, so it stands over the line it sits on, and drawn in its transition's line style, on its line and in the key alike. No other page
  * carries any of them, so a page with no state figure keeps its bytes. */
 export function stateFigureCss(widths: readonly number[]): string {
-  const query = (w: number): string => `@container (width < ${w}px){.figure-forms[data-figure-width="${w}"]>.figure-drawing{display:none}.figure-forms[data-figure-width="${w}"]>.figure-stepper{display:block}}`;
-  return [...new Set(widths)].sort((a, b) => a - b).map(query).join('')
+  return [...new Set(widths)].sort((a, b) => a - b).map(stateWidthQuery).join('')
     + `.figure-drawing circle.badge{fill:var(--panel);stroke:var(--muted);stroke-width:${tokens.line.svgLabel}}`
-    + '.figure-drawing .inferred>circle.badge{stroke-dasharray:6 4}.figure-drawing .unknown>circle.badge{stroke-dasharray:2 4}'
+    + `.figure-drawing .inferred>circle.badge{stroke-dasharray:${tokens.dash.inferred}}.figure-drawing .unknown>circle.badge{stroke-dasharray:${tokens.dash.unknown}}`
     + '.figure-drawing text.badge-number{fill:var(--muted)}';
 }
 
