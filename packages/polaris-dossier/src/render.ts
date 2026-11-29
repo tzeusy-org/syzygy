@@ -718,10 +718,13 @@ async function renderSizeMap(structure: Parameters<typeof deriveSizeMap>[0]['str
   const sizes = new Map<string, number | null>();
   if (entries !== null && reader.blobSizes !== undefined) {
     const sized = sizedPaths(entries, sizeScreen);
-    try {
-      const read = await reader.blobSizes(sized.map((entry) => entry.id));
-      sized.forEach((entry, i) => sizes.set(entry.path, read[i] ?? null));
-    } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
+    // Nothing to size, as in every private repository: the object store is not opened.
+    if (sized.length > 0) {
+      try {
+        const read = await reader.blobSizes(sized.map((entry) => entry.id));
+        sized.forEach((entry, i) => sizes.set(entry.path, read[i] ?? null));
+      } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
+    }
   }
   return deriveSizeMap({ structure, entries, sizes, screen: sizeScreen, inspected });
 }

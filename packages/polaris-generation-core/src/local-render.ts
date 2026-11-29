@@ -310,12 +310,9 @@ export type LocalTestNames =
     readonly namesNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
-/** The rough-edge markers this render derived itself (REQ-polaris-generation-034 version 2.43): recognizer `rough-edge-marker` v1's
- * TODO, FIXME, HACK, deprecation and issue-reference markers in the admitted source files of the pinned tree, each Observed with its quoted
- * line, mapped to its unit by rule `top-level-unit`. */
 /** The size and coverage this render computed itself (REQ-polaris-generation-034 version 2.70): the pinned tree in first-party bytes by
  * rule `first-party-bytes` version 1, its three coverage bands, the size tier rule `size-tier` version 1 picks and the parts rule
- * `size-partition` version 1 gives. A private repository's withheld file is counted and never sized. Inferred. */
+ * `size-partition` version 1 gives. A private repository's files are counted and none is sized. Inferred. */
 export type LocalSizeState = 'complete' | 'partial' | 'unknown';
 export interface LocalSizeBand { readonly files: number | null; readonly bytes: number | null; readonly state: LocalSizeState }
 export interface LocalSizePart { readonly part: string; readonly files: number; readonly bytes: number | null; readonly state: LocalSizeState; readonly over: boolean }
@@ -402,6 +399,9 @@ export interface LocalRoughEdgeMarker {
   readonly epistemic: 'observed';
   readonly referenceContent: 'unknown' | null;
 }
+/** The rough-edge markers this render derived itself (REQ-polaris-generation-034 version 2.43): recognizer `rough-edge-marker` v1's
+ * TODO, FIXME, HACK, deprecation and issue-reference markers in the admitted source files of the pinned tree, each Observed with its quoted
+ * line, mapped to its unit by rule `top-level-unit`. */
 export type LocalRoughEdges =
   | {
     readonly format: string;

@@ -52,7 +52,7 @@ export function sizeCoveragePage(member: LocalSizeMap, revision: string): string
   }
   const rules = member.rules.map((r) => `${r.rule} version ${r.ruleVersion}`).join(', ');
   const note = `<p class="map-note">${escape(`Computed by Syzygy at this render from the tree at revision ${revision}, by rules ${rules}, with no model and nothing fetched. `
-    + 'Each size is the one the clone\'s object store records for the file\'s blob, read from its header; no file body was read. '
+    + (member.visibility === 'public' ? 'Each size is the one the clone\'s object store records for the file\'s blob, read from its header; no file body was read. ' : 'No file body was read. ')
     + 'Vendored and generated files, symbolic links and submodules are counted apart and are in no band, so they cannot flatter the coverage. '
     + 'The deep-read band is what the authoring session reports it inspected, and is Inferred; the derived-only band is every other first-party file the screen admits; the withheld band is what the run\'s screen excludes by path. '
     + 'The tier chooses nothing yet: no session, scout, brief or page depends on it.'

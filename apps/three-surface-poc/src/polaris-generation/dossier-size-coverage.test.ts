@@ -40,7 +40,7 @@ describe('the size and coverage reference page (version 2.70)', () => {
     const page = site(MEMBER).get(PAGE)!;
     expect(page).toContain('<section id="size-coverage" data-reading-level="1" data-topics=""><h1>Size and coverage</h1>');
     expect(page).toContain(`at revision ${REV}, by rules first-party-bytes version 1, size-tier version 1, size-partition version 1`);
-    expect(page).toContain('no file body was read');
+    expect(page).toContain('Each size is the one the clone&#39;s object store records for the file&#39;s blob, read from its header; no file body was read. ');
     expect(page).toContain('The tier chooses nothing yet');
     expect(page).toContain('<p class="size-tier" data-epistemic="inferred">Tier: whole</p>');
     expect(page).toContain(`<p class="size-bounds">Bounds: <code>${BOUNDS.replaceAll('<', '&lt;')}</code></p>`);
@@ -70,6 +70,9 @@ describe('the size and coverage reference page (version 2.70)', () => {
     expect(page).toContain(`<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td>${UNKNOWN_CELL}${UNKNOWN_CELL}</tr>`);
     expect(page).toContain(`<tr><th scope="row">(root files)</th><td>1</td>${UNKNOWN_CELL}</tr><tr><th scope="row">src/</th><td>2</td>${UNKNOWN_CELL}</tr>`);
     expect(page).toContain('This repository is private, so no size is read or shown');
+    expect(page).toContain(' No file body was read. ');
+    expect(page).not.toContain('Each size is the one');
+    expect(page).not.toContain('read from its header');
   });
 
   it('rounds a share half up at an exact tie (1 of 8 is 12.5%; 1 of 16 is 6.25%, shown 6.3%; 1 of 2000 is 0.05%, shown 0.1%)', () => {
@@ -82,6 +85,19 @@ describe('the size and coverage reference page (version 2.70)', () => {
     expect(shareOf(1, 16)).toBe('6.3%');
     expect(shareOf(1, 2000)).toBe('0.1%');
     expect(shareOf(1, 2001)).toBe('0.0%');
+  });
+
+  it('shows a partial total and band as floors, with no share, and the tier as at least (Scenario: A size the store cannot give is a floor)', () => {
+    const member: LocalSizeMap = { ...MEMBER, total: { bytes: 4050, state: 'partial' }, tier: { tier: 'whole', floor: true, units: 1 },
+      bands: { 'deep-read': { files: 1, bytes: 4000, state: 'complete' }, 'derived-only': { files: 2, bytes: 3000, state: 'partial' }, withheld: { files: 1, bytes: 50, state: 'complete' } },
+      parts: [{ part: 'src/', files: 3, bytes: 7000, state: 'partial', over: false }] };
+    const page = site(member).get(PAGE)!;
+    expect(page).toContain('<p class="size-tier" data-epistemic="inferred">Tier: at least whole</p>');
+    // A complete band over a partial total has no share either: the total is only a floor.
+    expect(page).toContain(`<tr data-size-band="deep-read"><th scope="row">Deep-read</th><td>1</td><td>4000</td>${UNKNOWN_CELL}</tr>`);
+    expect(page).toContain(`<tr data-size-band="derived-only"><th scope="row">Derived-only</th><td>2</td><td>at least 3000</td>${UNKNOWN_CELL}</tr>`);
+    expect(page).toContain(`<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td><td>at least 4050</td>${UNKNOWN_CELL}</tr>`);
+    expect(page).toContain('<tr><th scope="row">src/</th><td>3</td><td>at least 7000</td></tr>');
   });
 
   it('marks an over part and counts the parts not listed', () => {

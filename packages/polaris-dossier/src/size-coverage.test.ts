@@ -154,6 +154,8 @@ describe('rule first-party-bytes version 1', () => {
     const screen = screenOf(['.env'], 'private');
     expect(sizedPaths(VENDORED_TREE, screen)).toEqual([]);
     expect(sizedPaths(VENDORED_TREE, screenOf(['.env'])).map((e) => e.path)).toEqual(['src/a.ts', 'src/b.ts', '.env']);
+    // Mutation round 1: a symbolic link, a submodule, a vendored and a generated file are never sized, in a public repository either.
+    expect(sizedPaths([blob('link', '120000'), blob('mod', '160000'), blob('vendor/x.js'), blob('package-lock.json'), blob('run.sh', '100755')], screenOf([])).map((e) => e.path)).toEqual(['run.sh']);
     // Every size is in the map, as a defective caller might pass it: none is used.
     const map = derived(deriveSizeMap(inputs({ entries: VENDORED_TREE, sizes: VENDORED_SIZES, screen, inspected: ['src/a.ts'] })));
     expect(map.bands).toEqual({
@@ -181,6 +183,18 @@ describe('rule first-party-bytes version 1', () => {
     expect(map.bands.withheld).toEqual({ files: 0, bytes: 0, state: 'complete' });
     expect(map.total).toEqual({ bytes: null, state: 'unknown' });
   });
+  it('gives a private tree with no first-party file an Unknown total and tier, never 0 or whole (R47 code review, note 5)', () => {
+    const map = derived(deriveSizeMap(inputs({ entries: [blob('vendor/lib.js'), blob('link', '120000')], sizes: new Map(), screen: screenOf([], 'private') })));
+    expect(map.files).toBe(0);
+    expect(map.bands).toEqual({
+      'deep-read': { files: 0, bytes: 0, state: 'complete' },
+      'derived-only': { files: 0, bytes: 0, state: 'complete' },
+      withheld: { files: 0, bytes: 0, state: 'complete' },
+    });
+    expect(map.total).toEqual({ bytes: null, state: 'unknown' });
+    expect(map.tier).toEqual({ tier: null, floor: false, units: 1 });
+    expect(map.parts).toEqual([]);
+  });
   it('keeps a public tree with no first-party file complete at 0', () => {
     expect(derived(deriveSizeMap(inputs({ entries: [], sizes: new Map() }))).total).toEqual({ bytes: 0, state: 'complete' });
   });
@@ -190,6 +204,15 @@ describe('rule first-party-bytes version 1', () => {
     expect(map.bands['derived-only']).toEqual({ files: 1, bytes: null, state: 'unknown' });
     expect(map.total).toEqual({ bytes: 4050, state: 'partial' });
     expect(map.tier).toEqual({ tier: 'whole', floor: true, units: 1 });
+  });
+  it('gives a band with some sizes known and one not its known sum as a floor, partial (mutation round 1)', () => {
+    const sizes = new Map(VENDORED_SIZES).set('src/b.ts', null);
+    const map = derived(deriveSizeMap(inputs({ entries: VENDORED_TREE, sizes, screen: screenOf(['.env']), inspected: [] })));
+    expect(map.bands['derived-only']).toEqual({ files: 2, bytes: 4000, state: 'partial' });
+    expect(map.parts).toEqual([
+      { part: '(root files)', files: 1, bytes: null, state: 'unknown', over: false },
+      { part: 'src/', files: 2, bytes: 4000, state: 'partial', over: false },
+    ]);
   });
   it('counts links, submodules and generated files apart, and never in a band', () => {
     const entries = [blob('a.ts'), blob('link', '120000'), blob('mod', '160000'), blob('dist/x.js'), blob('package-lock.json')];

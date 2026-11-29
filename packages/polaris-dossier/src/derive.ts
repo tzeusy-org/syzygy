@@ -107,8 +107,6 @@ export function setApartPath(path: string): boolean {
   return vendoredOrGeneratedPath(path) || isTest(segments, segments[segments.length - 1]!);
 }
 
-/** Whether rule `vendored-path` v1 or `generated-path` v1 names a path: what the test-name recognizers (version 2.42) set apart, since every
- * file they read is a test path. */
 /** Whether rule `vendored-path` v1 names a path: a directory segment it lists (version 2.70, rule `first-party-bytes`). */
 export const vendoredPath = (path: string): boolean => outermostUnder(path.split('/'), VENDORED_PATH.segments) !== undefined;
 
@@ -121,6 +119,8 @@ export function generatedPath(path: string): boolean {
     || (GENERATED_PATH.basenames as readonly string[]).includes(basename) || GENERATED_PATH.suffixes.some((suffix) => basename.endsWith(suffix));
 }
 
+/** Whether rule `vendored-path` v1 or `generated-path` v1 names a path: what the test-name recognizers (version 2.42) set apart, since every
+ * file they read is a test path. */
 export function vendoredOrGeneratedPath(path: string): boolean {
   const segments = path.split('/');
   const basename = segments[segments.length - 1]!;

@@ -113,6 +113,8 @@ function partFigure(files: readonly File[]): { readonly bytes: number | null; re
 function groupNamed(files: readonly File[], depth: number, isSecretPath: (path: string) => boolean): { groups: Map<string, File[]>; rest: File[] } {
   const groups = new Map<string, File[]>(), rest: File[] = [];
   for (const file of files) {
+    // Defence in depth: the all-secret drop below already removes every group under a matched directory, since each file under one is
+    // itself secret; this keeps the directory test explicit rather than implied.
     if (file.segments.length <= depth + 1 || secretOrUnder(file.segments.slice(0, depth + 1), isSecretPath)) { rest.push(file); continue; }
     const key = file.segments.slice(0, depth + 1).join('/');
     groups.set(key, [...(groups.get(key) ?? []), file]);
@@ -176,10 +178,11 @@ export function deriveSizeMap({ structure, entries, sizes, screen, inspected }: 
   };
   const figures = { 'deep-read': band('deep-read'), 'derived-only': band('derived-only'), withheld: band('withheld') };
   const all = Object.values(figures);
-  // Unknown where no band holding a file has a known byte (a private tree with nothing deep-read): never a total of 0.
+  // Unknown where no band holding a file has a known byte, and always in a private repository, even one with no first-party file: a
+  // private member holds no byte figure but a band's or a part's 0 for one holding no file, so never a total of 0.
   const holding = all.filter((f) => f.files !== 0);
-  const totalBytes = all.every((f) => f.bytes === null) || (holding.length > 0 && holding.every((f) => f.bytes === null)) ? null : all.reduce((sum, f) => sum + (f.bytes ?? 0), 0);
-  const totalState: SizeState = all.every((f) => f.state === 'complete') ? 'complete' : totalBytes === null ? 'unknown' : 'partial';
+  const totalBytes = screen.visibility !== 'public' || all.every((f) => f.bytes === null) || (holding.length > 0 && holding.every((f) => f.bytes === null)) ? null : all.reduce((sum, f) => sum + (f.bytes ?? 0), 0);
+  const totalState: SizeState = totalBytes === null ? 'unknown' : all.every((f) => f.state === 'complete') ? 'complete' : 'partial';
   const units = structure.facts.filter((fact) => fact.fact === 'top-level-unit').length + structure.unitsNotListed;
   const parts = partition(files, screen.isSecretPath);
   return {
