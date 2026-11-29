@@ -95,6 +95,28 @@ class Tally {
   }
 }
 
+/** Where a draft's sections lay out, from the draft alone: each Pole's page, `poles/<k>.html`, or none for a Pole that lists only the why
+ * section; and the page of section `i`, none when it is not produced, the landing page without Poles or for the why section, else the
+ * page of the first Pole that lists it, or none (an unplaced unit). The ledger places units by it, and a v22 running example its steps
+ * (version 2.66, running-example.ts). */
+export function sectionPlacement(doc: Readonly<Record<string, unknown>>): { readonly polePages: readonly (string | null)[]; readonly sectionPage: (i: number) => string | null } {
+  const sections = list(doc['sections']);
+  const hasPoles = Array.isArray(doc['poles']);
+  const why = text(doc['whySection']);
+  const poleSections = list(doc['poles']).map((pole) => (isRecord(pole) ? list(pole['sections']).flatMap((id) => (typeof id === 'string' ? [id] : [])) : []));
+  const polePages = poleSections.map((ids, k) => (ids.some((id) => id !== why) ? `poles/${k + 1}.html` : null));
+  const sectionPage = (i: number): string | null => {
+    const section = sections[i];
+    if (!produced(section)) return null;
+    const id = text(section['id']);
+    if (!hasPoles) return 'index.html';
+    if (id !== undefined && id === why) return 'index.html';
+    const k = id === undefined ? -1 : poleSections.findIndex((ids) => ids.includes(id));
+    return k < 0 ? null : polePages[k]!;
+  };
+  return { polePages, sectionPage };
+}
+
 /** The ledger of one parsed draft, with the check's reader advice and figure fit over the same draft. */
 export function readingLedger(subject: unknown, fit: FigureFit, advice: ReaderAdvice): ReadingLedger {
   const doc: Readonly<Record<string, unknown>> = isRecord(subject) ? subject : {};
@@ -112,25 +134,10 @@ export function readingLedger(subject: unknown, fit: FigureFit, advice: ReaderAd
   // Pages: the landing page, then each Pole's, then each produced deep dive's, in that order.
   const sections = list(doc['sections']);
   const dives = list(doc['deepDives']);
-  const hasPoles = Array.isArray(doc['poles']);
-  const why = text(doc['whySection']);
-  const poleSections = list(doc['poles']).map((pole) => (isRecord(pole) ? list(pole['sections']).flatMap((id) => (typeof id === 'string' ? [id] : [])) : []));
-  const polePages = poleSections.map((ids, k) => (ids.some((id) => id !== why) ? `poles/${k + 1}.html` : null));
+  const { polePages, sectionPage } = sectionPlacement(doc);
   for (const name of polePages) if (name !== null) page(name);
   const divePages = dives.map((dive) => (produced(dive) ? deepDivePage(text(dive['id']) ?? '') : null));
   for (const name of divePages) if (name !== null) page(name);
-
-  /** The page of section `i`: none when it is not produced; the landing page without Poles, or for the why section; else the page of the
-   * first Pole that lists it, or none (an unplaced unit). */
-  const sectionPage = (i: number): string | null => {
-    const section = sections[i];
-    if (!produced(section)) return null;
-    const id = text(section['id']);
-    if (!hasPoles) return 'index.html';
-    if (id !== undefined && id === why) return 'index.html';
-    const k = id === undefined ? -1 : poleSections.findIndex((ids) => ids.includes(id));
-    return k < 0 ? null : polePages[k]!;
-  };
   const sectionIndex = (id: string | undefined): number => (id === undefined ? -1 : sections.findIndex((section) => isRecord(section) && section['id'] === id));
   const pageOfSectionId = (id: string | undefined): string | null => { const i = sectionIndex(id); return i < 0 ? null : sectionPage(i); };
   const sectionPages = sections.map((_, i) => sectionPage(i));

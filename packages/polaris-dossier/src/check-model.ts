@@ -58,6 +58,8 @@ export type CheckFindingKind =
   // Version 2.19 (schema v9): a node's unit that names no unit of its kind, and an edge rule `relation-witness` challenges.
   | 'unit-reference'
   | 'relation-challenged'
+  // Version 2.66 (schema v22): an analogy whose likeness or limit has the wrong label, and a running example that does not hold.
+  | 'analogy' | 'example'
   // Version 2.26 (schema v13): a worth-knowing mark off a section's own paragraph, on an uncited block or on a judgement.
   | 'worth-knowing'
   // Version 2.33 (schema v14): the figure plan's form, its places and the figures it names.

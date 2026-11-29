@@ -467,3 +467,46 @@ export function depthInput(variant: 'plain' | 'promoted' | 'withheld' = 'plain',
       deepDives: [{ id: 'dd', title: 'Inside section one', sectionId: 's1', paragraphs: [paragraph('d1')], disposition: { kind: 'produced', assetIds: [] } }],
     } as unknown as LocalRenderInput['draft'] } };
 }
+
+/** The running example (REQ-polaris-generation-034 version 2.66, syzygy-3efd.54) over the reading dossier, its sections replaced by the
+ * first running-example scenario's, as render.ts hands them to the site once a counted review has judged every block supported: Poles
+ * `Storage` (`store`) and `Why` (the why section `why` alone); `why` holds `e1`, `store` holds `e2` and the subsections `q1` (holding `e3`)
+ * and `q2` (none), each answered. `example` is the render input's `runningExample`, absent where undefined. `analogy` adds to `store`, after
+ * `e2`, the analogy `a1` of the non-normative likeness `l1` and the Inferred limit `m1`; `extra` adds the section `find` as a third Pole,
+ * `Search`. `withheld` renders `e2` as a withheld item; `depth` renders under reading depth. */
+export function exampleInput(options: {
+  readonly example?: NonNullable<LocalRenderInput['runningExample']>; readonly analogy?: boolean; readonly extra?: boolean; readonly withheld?: boolean;
+  readonly depth?: boolean; readonly unknownLimit?: boolean;
+} = {}): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
+  const { local, sources } = readingInput();
+  const sourceIds = [READING_SOURCE.sourceId];
+  const paragraph = (id: string) => ({ id, text: 'x', sourceIds, children: [] });
+  const blocks = new Map<string, unknown>([
+    ['introduction', claim('intro')], ['e1', claim('A note is written once.')], ['e2', claim('The store appends the note.')], ['e3', claim('The note lands in the log.')],
+    ['qa1', claim('In the log.')], ['qa2', claim('On save.')], ['f1', claim('Search reads the index.')],
+  ]);
+  if (options.withheld === true) blocks.set('e2', { ...claim('Withheld item'), marking: 'unknown', unknownReason: 'excluded-content', withheld: { sources: 1, named: [] } });
+  const store: unknown[] = [paragraph('e2')];
+  if (options.analogy === true) {
+    blocks.set('l1', { ...claim('Like a ledger kept in ink.'), marking: 'non-normative' });
+    blocks.set('m1', options.unknownLimit === true ? { ...claim('Nothing says where.'), marking: 'unknown', unknownReason: 'missing-evidence' } : claim('Unlike ink, the log is compacted.'));
+    store.push({ id: 'a1', text: '', sourceIds: [], children: [], element: { kind: 'analogy', likeness: { id: 'l1', text: 'x', sourceIds: [] }, limit: { id: 'm1', text: 'x', sourceIds } } });
+  }
+  const answer = (id: string) => ({ id, text: 'x', sourceIds });
+  const sections = [
+    section('why', 'Why it exists', [paragraph('e1')]),
+    { ...section('store', 'Storage', store), subsections: [
+      { id: 'q1', title: 'Where is a note kept?', answer: answer('qa1'), paragraphs: [paragraph('e3')] },
+      { id: 'q2', title: 'When is a note written?', answer: answer('qa2'), paragraphs: [] },
+    ] },
+    ...(options.extra === true ? [section('find', 'Search', [paragraph('f1')])] : []),
+  ];
+  const draft = local.draft as unknown as Record<string, unknown>;
+  return { sources, local: {
+    ...local, blocks: blocks as LocalRenderInput['blocks'], citationLines: new Map(),
+    ...(options.depth === false ? {} : { readingDepth: true as const }),
+    ...(options.example === undefined ? {} : { runningExample: options.example }),
+    poles: { whySection: 'why', poles: [{ label: 'Storage', sections: ['store'] }, { label: 'Why', sections: ['why'] }, ...(options.extra === true ? [{ label: 'Search', sections: ['find'] }] : [])] },
+    draft: { ...draft, unresolved: [], diagrams: [], sections, deepDives: [] } as unknown as LocalRenderInput['draft'],
+  } };
+}

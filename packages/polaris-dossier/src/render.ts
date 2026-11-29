@@ -14,6 +14,7 @@ import { levelFindings, viewLevelsAt, withoutLevels } from './view-level.js';
 import { codeMarkFindings, codeMarksAt, withoutCodeMarks } from './code-marks.js';
 import { heroRegionFindings, heroRegionsAt, withoutHeroRegions } from './hero-regions.js';
 import { htmlElementsOf, htmlFigureFindings } from './html-figures.js';
+import { analogyFindings, exampleFindings, examplePlacement } from './running-example.js';
 import { walkFindings, walksAt, withoutWalks } from './walk.js';
 import { applyHeroFindings, relationDecisions } from './check-derive.js';
 import { applyContainmentFindings, groupsOf } from './containment.js';
@@ -25,7 +26,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { CONTAINMENT_KIND, UNDERSTANDING_ITEMS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { CONTAINMENT_KIND, EXAMPLE_FIELD, UNDERSTANDING_ITEMS, hasExampleForm, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -224,6 +225,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   findings.push(...codeMarkFindings(walked, findings));
   findings.push(...heroRegionFindings(walked));
   findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
+  // A v22 draft's analogies and running example (version 2.66), as check reports them.
+  const schemaPaths = new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at));
+  findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));
   if (findings.length > 0) {
     return refuse('rederive', `draft revision ${draftRev.revision} passed its check, but checking it again at this render from the objects read now finds ${findings.length} finding(s); the stored result is not trusted, so nothing is rendered`,
       { reasons: findings.map((finding) => `${finding.kind} at ${finding.at}`) });
@@ -954,7 +958,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     if (value['kind'] === 'code') return [excerptHeld(value)];
     if (value['kind'] === 'empty') return [];
     const own = typeof value['id'] === 'string' && blocks.has(value['id']) ? [blocks.get(value['id'])!.withheld !== undefined] : [];
-    return [...own, ...['children', 'items', 'entries', 'rows', 'cells', 'elements', 'definition', 'body', 'paragraphs'].flatMap((key) => leaves(value[key]))];
+    return [...own, ...['children', 'items', 'entries', 'rows', 'cells', 'elements', 'definition', 'body', 'paragraphs', 'likeness', 'limit'].flatMap((key) => leaves(value[key]))];
   };
   const heldOver = (value: unknown): boolean => { const all = leaves(value); return all.length > 0 && all.every(Boolean); };
   const over = (content: unknown, value: unknown): string => (heldOver(content) ? WITHHELD_LABEL : label(value));
@@ -972,6 +976,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       case 'steps': return { ...shell, element: { kind: 'steps', items: list(record['items']).map(paragraph), ...repeats(record) } };
       case 'definitions': return { ...shell, element: { kind: 'definitions', entries: records('entries').map((item) => ({ term: over(item['definition'], item['term']), definition: paragraph(item['definition']) })), ...repeats(record) } };
       case 'cards': return { ...shell, element: { kind: 'cards', items: records('items').map((item) => ({ label: over(item['body'], item['label']), body: paragraph(item['body']) })), ...repeats(record) } };
+      case 'analogy': return { ...shell, element: { kind: 'analogy', likeness: paragraph(record['likeness']), limit: paragraph(record['limit']) } };
       case 'details': return { ...shell, element: { kind: 'details', summary: over(record['elements'], record['summary']), elements: list(record['elements']).map(entry) } };
       case 'code': {
         const cited = isRecord(record['citation']) ? record['citation'] : {};
@@ -1271,6 +1276,9 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       // in its section, as it renders there unmarked, so the callout never carries an Unknown or withheld claim under "Worth knowing".
       // A v21 draft takes reading depth (version 2.65): its sections render each part at its depth, with the switch in the legend.
       ...(hasDepthForm(doc['schemaVersion']) ? { readingDepth: true as const } : {}),
+      // A v22 draft's running example (version 2.66): where check placed every step on a page, its title, screened as a short label is,
+      // and its steps' and passed-by sections' pages. The reasons are never read.
+      ...runningExampleOf(doc, screen),
       ...(hasWorthKnowingForm(doc['schemaVersion']) ? { worthKnowing: {
         blockIds: list(doc['sections']).filter(isRecord).flatMap((section) => list(section['paragraphs'])
           .flatMap((entry) => (isRecord(entry) && entry[WORTH_KNOWING_FIELD] === true && typeof entry['id'] === 'string'
@@ -1294,6 +1302,20 @@ const liftable = (block: LocalBlock | undefined): boolean => block !== undefined
 
 /** The Syzygy-written short label over content that is all withheld (dossier spec v1.5). */
 export const WITHHELD_LABEL = 'Withheld item';
+
+/** A v22 draft's running example as the site draws its ribbon (REQ-polaris-generation-034 version 2.66): the title, `Withheld item` where a
+ * secret detector matches it, as a short label is withheld; each step's paragraph and page; and the pages of the sections `passesBy` names.
+ * None for any other draft, or where a step or an entry has no page, which check refuses. No reason is read. */
+function runningExampleOf(doc: Readonly<Record<string, unknown>>, screen: DossierScreen): { readonly runningExample?: NonNullable<LocalRenderInput['runningExample']> } {
+  const example = doc[EXAMPLE_FIELD];
+  if (!hasExampleForm(doc['schemaVersion']) || !isRecord(example) || typeof example['title'] !== 'string') return {};
+  const { steps, passedBy } = examplePlacement(doc);
+  const placed = steps.flatMap(({ block, page }) => (page === null ? [] : [{ block, page }]));
+  const pages = passedBy.flatMap((page) => (page === null ? [] : [page]));
+  if (placed.length !== steps.length || pages.length !== passedBy.length) return {};
+  const title = screen.screenBody(example['title']) === 'secret-detector-match' ? WITHHELD_LABEL : example['title'];
+  return { runningExample: { title, steps: placed, passedBy: [...new Set(pages)] } };
+}
 const WITHHELD_BASIS = 'every source it cites is withheld from this dossier by screening, or it quotes a withheld file, so the agent\'s text for it is not shown';
 const JUDGEMENT_BASIS = 'the agent\'s own judgement, which cites nothing and asserts no project fact; the counted fidelity review found it advisory';
 

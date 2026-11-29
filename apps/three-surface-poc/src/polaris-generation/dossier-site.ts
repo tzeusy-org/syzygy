@@ -638,13 +638,19 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     fold = outer ?? `element-${elementId}`;
     try { return draw(); } finally { fold = outer; }
   };
+  // The pages each block is drawn on with its fragment target, and the pages holding an analogy (version 2.66): the ribbon renders only
+  // where every step's paragraph is drawn, with its `id`, on its page alone, and the analogy rules go only to a page holding one.
+  const drawnAt = new Map<string, string[]>();
+  const analogyPages = new Set<string>();
   const blockTarget = (from: string, p: DraftParagraph, b: LocalBlock): string => {
     // A withheld item, or a block a secret detector matches, shows Syzygy's sentence, never the agent's text, so it names nothing.
     if (b.withheld === undefined && b.secretMatched !== true) {
       const texts = (kind: 'prose' | 'quotation'): string => b.segments.flatMap(part => part.kind === kind ? [part.text] : []).join('\n');
       indexed.push({ id: p.id, page: from, fragment: fold ?? `block-${p.id}`, label: place, prose: texts('prose'), quoted: texts('quotation'), sourceIds: p.sourceIds, rank });
     }
-    return fold === null ? ` id="block-${escape(p.id)}"` : '';
+    if (fold !== null) return '';
+    drawnAt.set(p.id, [...(drawnAt.get(p.id) ?? []), from]);
+    return ` id="block-${escape(p.id)}"`;
   };
   const localParagraph = (from: string, p: DraftParagraph, tag: string, after = ''): string => {
     const b = local!.blocks.get(p.id);
@@ -716,6 +722,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         return repeated(from, id, e.repeatsDiagram, attrs, own => `<dl class="definitions"${own}>${e.entries.map(entry => `<dt>${escape(entry.term)}</dt>${paragraph(from, entry.definition, 'dd')}`).join('')}</dl>`);
       case 'cards':
         return repeated(from, id, e.repeatsDiagram, attrs, own => `<ul class="cards"${own}>${e.items.map(item => `<li class="card"><p class="card-label">${escape(item.label)}</p>${paragraph(from, item.body, 'div')}</li>`).join('')}</ul>`);
+      case 'analogy':
+        // A v22 analogy (version 2.66): framed in Syzygy's words as a comparison, its likeness and its limit each rendered as any block is.
+        analogyPages.add(from);
+        return `<aside class="analogy"${attrs} aria-label="Analogy"><p class="analogy-frame">Analogy: a comparison to help explain, not a description of this project.</p>`
+          + `${paragraph(from, e.likeness, 'p')}<p class="analogy-limit-head">Where the comparison stops holding</p>${paragraph(from, e.limit, 'p')}</aside>`;
       case 'details': {
         // A collapsed section never hides an Unknown silently (v1.3 note 2): its summary counts the Unknown claims inside it.
         const before = pending.length;
@@ -1353,7 +1364,22 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const pages: { path: string; depth: number }[] = [];
   const claimsByPage: { page: string; id: string; epistemic: EpistemicMarking; unknownReason: string | null; v15?: ClaimMarks }[] = [];
   // A page citing a redacted file says once what the mark on its citations means (RFC7-34: a visual encoding is legended).
-  const legended = (path: string, main: string): string => narrative(path) ? `${depthLegend(depthPages.get(path))}${main}`
+  // A v22 draft's running example (version 2.66): the ribbon of a page that draws a step's paragraph or holds a section passed by, or
+  // nothing; and nothing anywhere until every narrative page is drawn, or where any step's paragraph is drawn on no page or another.
+  let ribbonsReady = false;
+  const ribbon = (path: string): string => {
+    const example = local?.runningExample;
+    if (!ribbonsReady || example === undefined || withheld) return '';
+    if (!example.steps.every(step => { const at = drawnAt.get(step.block) ?? []; return at.length > 0 && at.every(page => page === step.page); })) return '';
+    const passed = example.passedBy.includes(path);
+    if (!passed && !example.steps.some(step => step.page === path)) return '';
+    const items = example.steps.map((step, k) => step.page === path
+      ? `<li class="example-here"><a href="#block-${escape(step.block)}">Step ${k + 1}<span class="visually-hidden"> (on this page)</span></a></li>`
+      : `<li><a href="${escape(relativePath(path, step.page))}#block-${escape(step.block)}">Step ${k + 1}</a></li>`).join('');
+    return `<nav class="example-ribbon" aria-label="Running example"><p><span class="example-ribbon-label">Running example:</span> ${escape(example.title)}</p><ol>${items}</ol>`
+      + `${passed ? '<p class="example-passes-by">The running example does not pass through this page, by the authoring session\'s report.</p>' : ''}</nav>`;
+  };
+  const legended = (path: string, main: string): string => narrative(path) ? `${depthLegend(depthPages.get(path))}${ribbon(path)}${main}`
     : MAP_PATHS.has(path) ? `${MAP_READING_LEGEND}${main}`
     : testNames !== undefined && path === TEST_NAMES_PAGE.path ? `${TEST_NAMES_LEGEND}${main}`
     : roughEdges !== undefined && path === ROUGH_EDGES_PAGE.path ? `${ROUGH_EDGES_LEGEND}${main}`
@@ -1364,11 +1390,14 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     : local !== undefined && main.includes('class="redaction-mark"')
     ? `${main}<p class="redaction-legend"><span aria-hidden="true">†N</span> on a citation: N lines of that file are withheld by screening. Its source page marks where.</p>` : main;
   const deferredSourceLeaves = new Map<string, () => string>();
+  // A narrative page of a draft with a running example is drawn once every page has rendered its blocks, so its ribbon can see them all.
+  const deferredNarrative = new Map<string, () => string>();
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}`, styles, subsectionPages.has(path));
-    if (typeof main === 'string') files.set(path, draw(main, mapCss));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+    if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
+    else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
       files.set(path, '');
       deferredSourceLeaves.set(path, () => {
@@ -1732,6 +1761,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   }
 
   // Late run pages can cite sources too. Keep source leaves in their original manifest order and draw their highlights after those references.
+  ribbonsReady = true;
+  for (const [path, draw] of deferredNarrative) files.set(path, draw());
   for (const [path, draw] of deferredSourceLeaves) files.set(path, draw());
   // Every zoom target was chosen as a figure this render draws (version 2.50); one the inertness guard turned into a notice would leave
   // links to a fragment no page carries, so the render is refused instead.
@@ -1980,6 +2011,26 @@ export const SUBSECTION_CSS = `.subsection{margin:${tokens.spacing.section} ${to
   + `.page-contents-title{margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.tight};font-weight:${tokens.type.strongWeight}}`
   + `.page-contents ol{margin:${tokens.spacing.tight} ${tokens.spacing.none};padding-left:${tokens.spacing.legendInset}}`;
 
+/** A page's path written relative to the page `from` (version 2.66): `poles/1.html` from `index.html`, `../index.html` from a Pole's page
+ * and `1.html` from another Pole's page. */
+export const relativePath = (from: string, to: string): string => {
+  const dir = from.split('/').slice(0, -1), parts = to.split('/');
+  let shared = 0;
+  while (shared < dir.length && shared < parts.length - 1 && dir[shared] === parts[shared]) shared += 1;
+  return [...dir.slice(shared).map(() => '..'), ...parts.slice(shared)].join('/');
+};
+/** The running example's ribbon (version 2.66), carried only by a page holding one: the 13 px figure text, one line of links wrapping in
+ * the column, no underline but on the items of the steps this page draws, which are also set in weight. */
+export const RIBBON_CSS = `.example-ribbon{display:flex;flex-wrap:wrap;align-items:baseline;gap:${tokens.spacing.tight} ${tokens.spacing.small};min-width:${tokens.spacing.none};`
+  + `margin:${tokens.spacing.small} ${tokens.spacing.none};font-size:${tokens.type.figureStepper};line-height:${tokens.type.bodyLeading};overflow-wrap:anywhere}`
+  + `.example-ribbon p,.example-ribbon ol{margin:${tokens.spacing.none};padding:${tokens.spacing.none}}`
+  + `.example-ribbon ol{display:flex;flex-wrap:wrap;gap:${tokens.spacing.tight} ${tokens.spacing.small};list-style:none;min-width:${tokens.spacing.none}}`
+  + `.example-ribbon-label{font-weight:${tokens.type.strongWeight}}.example-ribbon a{text-decoration:none}`
+  + `.example-ribbon .example-here a{font-weight:${tokens.type.strongWeight};text-decoration:underline}.example-passes-by{flex-basis:${tokens.length.full};color:var(--muted)}`;
+/** An analogy (version 2.66), carried only by a page holding one: a ruled box, its frame and its limit heading in the 13 px figure text. */
+export const ANALOGY_CSS = `.analogy{border:${tokens.line.hairline} solid var(--line);padding:${tokens.spacing.medium} ${tokens.spacing.standard};margin:${tokens.spacing.standard} ${tokens.spacing.none}}`
+  + `.analogy-frame,.analogy-limit-head{font-size:${tokens.type.figureStepper};margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.small}}`
+  + `.analogy-limit-head{font-weight:${tokens.type.strongWeight};margin-top:${tokens.spacing.small}}`;
 /** The reading-depth rules (REQ-polaris-generation-034 version 2.65), carried only by a page holding a depth wrapper: a chosen depth hides
  * the deeper wrappers and shows its state sentence, the chosen link is outlined, and print shows every depth. */
 export const DEPTH_CSS = '.depth-state{display:none}main:has(#depth-1:target) [data-depth-state="1"],main:has(#depth-2:target) [data-depth-state="2"]{display:block}'

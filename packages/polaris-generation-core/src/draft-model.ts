@@ -54,6 +54,8 @@ export type DraftElement =
   | { kind: 'definitions'; entries: { term: string; definition: DraftParagraph }[]; repeatsDiagram?: string }
   | { kind: 'cards'; items: { label: string; body: DraftParagraph }[]; repeatsDiagram?: string }
   | { kind: 'details'; summary: string; elements: DraftBlock[] }
+  // A v22 analogy (REQ-polaris-generation-034 version 2.66): its non-normative likeness and its Inferred limit, each one claim block.
+  | { kind: 'analogy'; likeness: DraftParagraph; limit: DraftParagraph }
   /** Lines Syzygy read at the pinned revision, as quotation segments (one per source piece), or one withheld segment. */
   | { kind: 'code'; language: string; path: string; startLine: number; endLine: number; parts: LocalSegment[] };
 export type DiagramKind = typeof DIAGRAM_KINDS[number];
