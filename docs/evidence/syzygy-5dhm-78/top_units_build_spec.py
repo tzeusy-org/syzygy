@@ -2,7 +2,7 @@
 """syzygy-5dhm.78: build REQ-polaris-generation-034 version VERSION (top-unit coverage) from the effective predecessor's bytes.
 
 Usage: top_units_build_spec.py <predecessor spec.md> <predecessor label> <out>
-<predecessor label> is the banner's words for the predecessor, for example 'version 2.66 (the running example, syzygy-3efd.54, A-359)'.
+<predecessor label> is the banner's words for the predecessor, for example 'version 2.83 (the claim-ledger equality, syzygy-5dhm.35, A-361)'.
 The script replaces the title (line 1) and the banner (the one line starting 'Candidate version '), places two paragraphs immediately
 after the salience page paragraph, seven scenarios immediately after the last scenario (the end of the file), and appends one sentence
 to each of the oracle's Observable, Oracle and Falsifier lines. Every other byte is the predecessor's; removing these additions and

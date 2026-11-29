@@ -21,13 +21,13 @@ COUNT = 'scripts/count_polaris_effective_scenarios.py'
 CHECK_RUN = ['python3', CHECK, '--check']
 COUNT_RUN = ['python3', COUNT]
 
-I = ' ' * 104
+I = ' ' * 112
 MUTANTS = [
-    ('status-count-off', STATUS, 'Polaris has 39 requirements and 746 scenarios.', 'Polaris has 39 requirements and 745 scenarios.',
+    ('status-count-off', STATUS, 'Polaris has 39 requirements and 762 scenarios.', 'Polaris has 39 requirements and 761 scenarios.',
      CHECK_RUN, 'does not declare the exact top-unit coverage census'),
-    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 746 scenarios.', 'Polaris has 39 requirements and 745 scenarios.',
+    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 762 scenarios.', 'Polaris has 39 requirements and 761 scenarios.',
      COUNT_RUN, 'top-unit coverage count differs'),
-    ('status-route-old-id', STATUS, 'is agent-adopted in A-362.', 'is agent-adopted in A-359.',
+    ('status-route-old-id', STATUS, 'is agent-adopted in A-363.', 'is agent-adopted in A-361.',
      CHECK_RUN, 'does not route top-unit coverage v2.84'),
     ('index-old-tag', README, '`polaris-dossier-top-unit-coverage-v2.84`', '`polaris-dossier-top-unit-coverage-v2.74`',
      CHECK_RUN, 'does not route top-unit coverage v2.84'),
