@@ -1,0 +1,241 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { VerifiedBlob } from './git-object-reader.js';
+import { deriveReferenceTables, matchesPathPattern, type ReferenceTables } from './reference-tables.js';
+import { buildDossierScreen, type DossierScreen } from './screen.js';
+import { DEFAULT_PACK, SHIPPED_PACKS, composePagePlan, encodeShapePack, shapePackRefusal, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
+
+// syzygy-3efd.45 (REQ-polaris-generation-034 version 2.72): the declarative recognizers' interpreter, from a tree listing, the committed
+// declared-source policy 2.0.0's screen (or a double of it, where a case needs one) and a reader double that fails the test on any path
+// the stated dispositions do not read. Every expected count, row, line and reason is a literal written by hand from the fixture texts by
+// the version's rules, never from the interpreter. Planted values are fake and assembled from pieces.
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const POLICY = new Uint8Array(readFileSync(path.join(ROOT, '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json')));
+const TOKEN = ['gh', 'p_', '0123456789abcdefghijklmnopqrstuvwxyzAB'].join('');
+const SECRET_DIR = ['gh', 'p_', 'k'.repeat(24)].join('');
+
+let V2: DossierScreen;
+beforeAll(() => {
+  const load = buildDossierScreen(POLICY, true, { repository: 'repository:o-r', commit: 'a'.repeat(40) }, 'public');
+  if (!load.ok) throw new Error(load.why);
+  V2 = load.screen;
+});
+
+type Tree = Record<string, string | { readonly mode: string }>;
+function fixture(tree: Tree, mayRead: readonly string[]) {
+  const asked: string[] = [];
+  const entries = Object.entries(tree).map(([p, v]) => ({ path: p, mode: typeof v === 'object' ? v.mode : '100644', id: createHash('sha1').update(p).digest('hex') }));
+  const read = async (p: string): Promise<VerifiedBlob> => {
+    asked.push(p);
+    if (!mayRead.includes(p)) throw new Error(`the reader double was asked for ${JSON.stringify(p)}, which the dispositions do not read`);
+    return { path: p, mode: '100644', id: '0'.repeat(40), bytes: new TextEncoder().encode(tree[p] as string) };
+  };
+  return { entries, read, asked };
+}
+const packOf = (id: string, recognizers: readonly ShapePackRecognizer[]): ShapePack => ({
+  format: 'polaris-dossier-shape-pack/3', id, version: 1, selectedBy: { trait: 'server-entry' },
+  dimensions: [{ id: 'reference', order: 63, lines: ['  - Reference: what the files declare.'] }],
+  pagePlan: [{ id: 'reference-page', order: 40, lines: ['  - A reference page.'] }],
+  recognizers,
+});
+const recognizer = (over: Partial<ShapePackRecognizer>): ShapePackRecognizer => ({ id: 'table', path: 'src/x/*.json', format: 'json', rows: [], key: 'name', columns: ['summary', 'group', 'since'], ...over });
+const derive = async (packs: readonly ShapePack[], f: ReturnType<typeof fixture>, screen: DossierScreen = V2): Promise<ReferenceTables> => {
+  const tables = await deriveReferenceTables(packs, { entries: f.entries, screen, consented: null, read: f.read });
+  if (tables === undefined) throw new Error('expected reference tables');
+  return tables;
+};
+const inferred = (p: string, facts: number, valuesLeftOut = 0) => ({ path: p, epistemic: 'inferred', unknownReason: null, parseFault: null, facts, valuesLeftOut });
+const unknown = (p: string, unknownReason: string, parseFault: string | null = null) => ({ path: p, epistemic: 'unknown', unknownReason, parseFault, facts: null, valuesLeftOut: null });
+
+const GET = '{\n  "GET": {\n    "summary": "Returns the value.",\n    "group": "string",\n    "since": "1.0.0",\n    "arity": 2\n  }\n}\n';
+const SET = '{\n  "SET": {\n    "summary": "Sets the value.",\n    "group": "string"\n  }\n}\n';
+
+describe('path patterns', () => {
+  it('match segment by segment, a star standing for at least one character and never a slash', () => {
+    const cases: [string, string, boolean][] = [
+      ['src/x/*.json', 'src/x/get.json', true], ['src/x/*.json', 'src/x/.json', false], ['src/x/*.json', 'src/x/a/get.json', false],
+      ['src/x/*.json', 'src/get.json', false], ['src/x/*.json', 'src/x/get.jsonl', false], ['*/x.yaml', 'svc/x.yaml', true], ['*/x.yaml', 'x.yaml', false],
+      ['a*b', 'ab', false], ['a*b', 'axb', true], ['a*b', 'axbc', false], ['pre*', 'pre', false], ['pre*', 'prefix', true],
+      ['*', 'a', true], ['*', 'a/b', false], ['lit', 'lit', true], ['lit', 'Lit', false],
+    ];
+    expect(cases.map(([pattern, p]) => matchesPathPattern(pattern, p))).toEqual(cases.map(([, , want]) => want));
+  });
+});
+
+describe('reference tables (version 2.72)', () => {
+  it('yields one row per entry of the rows mapping, cells in column order, a missing column null, an unnamed member never read', async () => {
+    const f = fixture({ 'src/x/get.json': GET, 'src/x/set.json': SET, 'src/x/README.md': '# x\n', 'src/server.c': 'int main;\n' }, ['src/x/get.json', 'src/x/set.json']);
+    const tables = await derive([packOf('kv', [recognizer({})])], f);
+    expect(tables).toEqual({
+      format: 'polaris-dossier-reference-tables/1',
+      screeningPolicy: { policyId: V2.policyId, policyVersion: V2.policyVersion, sha256: V2.policySha256 },
+      tables: [{
+        pack: 'kv@1', recognizer: 'table', path: 'src/x/*.json', format: 'json', label: 'inferred', key: 'name', columns: ['summary', 'group', 'since'],
+        candidates: 2, secretPathsLeftOut: 0, setApart: 0, inferred: 2, unknown: 0, valuesLeftOut: 0, complete: true,
+        files: [inferred('src/x/get.json', 1), inferred('src/x/set.json', 1)], filesNotListed: 0,
+        rows: [
+          { key: 'GET', cells: ['Returns the value.', 'string', '1.0.0'], path: 'src/x/get.json', lines: [2, 7] },
+          { key: 'SET', cells: ['Sets the value.', 'string', null], path: 'src/x/set.json', lines: [2, 5] },
+        ],
+        rowsNotListed: 0,
+      }],
+    });
+    expect(f.asked).toEqual(['src/x/get.json', 'src/x/set.json']);
+  });
+
+  it('names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure', async () => {
+    const deep = `{"E": ${'['.repeat(300)}${']'.repeat(300)}}\n`;
+    const tree: Tree = {
+      'src/x/beyond.json': deep,
+      'src/x/deep.json': '{"C": {"summary": "c", "extra": {"z": 1, "z": 2}}}\n',
+      'src/x/del.json': '{\n  "DEL": {\n',
+      'src/x/dup.json': '{"A": {"summary": "x"}, "A": {"summary": "y"}}\n',
+      'src/x/get.json': GET,
+      'src/x/list.json': '[1]\n',
+      'src/x/notmap.json': '{"D": "x"}\n',
+      'src/x/num.json': '{"B": {"summary": 3}}\n',
+      'src/x/rowdup.json': '{"F": {"summary": "f", "summary": "g"}}\n',
+    };
+    const t = (await derive([packOf('kv', [recognizer({})])], fixture(tree, Object.keys(tree)))).tables[0]!;
+    expect(t.files).toEqual([
+      unknown('src/x/beyond.json', 'unparsed', 'beyond-reader'),
+      inferred('src/x/deep.json', 1),
+      unknown('src/x/del.json', 'unparsed', 'syntax'),
+      unknown('src/x/dup.json', 'unparsed', 'duplicate-key'),
+      inferred('src/x/get.json', 1),
+      unknown('src/x/list.json', 'unparsed', 'field-type'),
+      unknown('src/x/notmap.json', 'unparsed', 'field-type'),
+      unknown('src/x/num.json', 'unparsed', 'field-type'),
+      unknown('src/x/rowdup.json', 'unparsed', 'duplicate-key'),
+    ]);
+    expect([t.candidates, t.inferred, t.unknown, t.complete]).toEqual([9, 2, 7, false]);
+    expect(t.rows.map((r) => [r.key, r.path, r.lines])).toEqual([['C', 'src/x/deep.json', [1, 1]], ['GET', 'src/x/get.json', [2, 7]]]);
+    const all = (await derive([packOf('kv', [recognizer({})])], fixture({ 'src/x/list.json': '[1]\n' }, ['src/x/list.json']))).tables[0]!;
+    expect([all.rows.length, all.complete]).toEqual([0, false]);
+    const none = (await derive([packOf('kv', [recognizer({})])], fixture({ 'src/y/list.json': '[1]\n' }, []))).tables[0]!;
+    expect([none.candidates, none.rows.length, none.complete]).toEqual([0, 0, true]);
+  });
+
+  it('reads TOML and YAML down the named members, with their own fault rules', async () => {
+    const tree: Tree = {
+      'conf/dup.toml': '[other]\na = 1\na = 2\n[settings]\nx = { summary = "s" }\n',
+      'conf/rootdup.toml': 'a = 1\na = 2\n[settings]\nx = { summary = "s" }\n',
+      'conf/settings.toml': 'title = "t"\n[settings]\nport = { summary = "The port.", default = "8080" }\nhost = { summary = "The host." }\n',
+      'api/none.yaml': 'openapi: 3.0.0\n',
+      'api/openapi.yaml': 'openapi: 3.0.0\npaths:\n  /users:\n    summary: List users\n  /items:\n    summary: List items\n',
+      'api/two.yaml': 'paths:\n  /a:\n    summary: a\n---\npaths: {}\n',
+    };
+    const tables = await derive([packOf('cfg', [
+      recognizer({ id: 'settings', path: 'conf/*.toml', format: 'toml', rows: ['settings'], key: 'setting', columns: ['summary', 'default'] }),
+      recognizer({ id: 'routes', path: 'api/*.yaml', format: 'yaml', rows: ['paths'], key: 'route', columns: ['summary'] }),
+    ])], fixture(tree, Object.keys(tree)));
+    const [settings, routes] = tables.tables;
+    expect(settings!.files).toEqual([unknown('conf/dup.toml', 'unparsed', 'syntax'), unknown('conf/rootdup.toml', 'unparsed', 'duplicate-key'), inferred('conf/settings.toml', 2)]);
+    expect(settings!.rows).toEqual([
+      { key: 'host', cells: ['The host.', null], path: 'conf/settings.toml', lines: [4, 4] },
+      { key: 'port', cells: ['The port.', '8080'], path: 'conf/settings.toml', lines: [3, 3] },
+    ]);
+    expect(routes!.files).toEqual([unknown('api/none.yaml', 'unparsed', 'field-type'), inferred('api/openapi.yaml', 2), unknown('api/two.yaml', 'unparsed', 'beyond-reader')]);
+    expect(routes!.rows).toEqual([
+      { key: '/items', cells: ['List items'], path: 'api/openapi.yaml', lines: [5, 6] },
+      { key: '/users', cells: ['List users'], path: 'api/openapi.yaml', lines: [3, 4] },
+    ]);
+  });
+
+  it('never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row', async () => {
+    const tree: Tree = {
+      [`${SECRET_DIR}/commands/a.json`]: '{"S": {}}\n',
+      '.docker/commands/a.json': '{"D": {}}\n',
+      'governance/commands/a.json': '{"G": {}}\n',
+      'ok/commands/good.json': '{"K": {"note": "fine"}, "L": {"note": "bad\\u0001"}, "N\\u0002": {"note": "keyed"}}\n',
+      'ok/commands/link.json': { mode: '120000' },
+      'ok/commands/long.json': `{"M": {"note": "${'x'.repeat(257)}"}}\n`,
+      'ok/commands/secret.json': `{"T": {"note": "${TOKEN}"}}\n`,
+      'tests/commands/a.json': '{"U": {}}\n',
+      'vendor/commands/a.json': '{"V": {}}\n',
+    };
+    expect([V2.screenPath('.docker/commands/a.json'), V2.screenPath('governance/commands/a.json'), V2.screenPath('ok/commands/good.json')])
+      .toEqual(['denied-path', 'unknown-extraction-class', undefined]);
+    const f = fixture(tree, ['ok/commands/good.json', 'ok/commands/long.json', 'ok/commands/secret.json']);
+    const t = (await derive([packOf('kv', [recognizer({ path: '*/commands/*.json', columns: ['note'] })])], f)).tables[0]!;
+    expect(t.files).toEqual([
+      inferred('ok/commands/good.json', 1, 2), inferred('ok/commands/long.json', 0, 1), unknown('ok/commands/secret.json', 'secret-detector-match'),
+      unknown('.docker/commands/a.json', 'denied-path'), unknown('governance/commands/a.json', 'unknown-extraction-class'), unknown('ok/commands/link.json', 'symbolic-link'),
+    ]);
+    expect([t.candidates, t.secretPathsLeftOut, t.setApart, t.inferred, t.unknown, t.valuesLeftOut, t.complete]).toEqual([9, 1, 2, 2, 4, 3, false]);
+    expect(t.rows).toEqual([{ key: 'K', cells: ['fine'], path: 'ok/commands/good.json', lines: [1, 1] }]);
+    expect(f.asked).toEqual(['ok/commands/good.json', 'ok/commands/long.json', 'ok/commands/secret.json']);
+    const text = JSON.stringify(t);
+    for (const absent of [TOKEN, SECRET_DIR, 'vendor/', 'tests/', 'bad', 'keyed']) expect(text.includes(absent), absent).toBe(false);
+  });
+
+  it('counts a table with a secret-matching candidate incomplete even when every file it read parsed', async () => {
+    const t = (await derive([packOf('kv', [recognizer({ path: '*/x/*.json' })])], fixture({ [`${SECRET_DIR}/x/a.json`]: '{"S": {}}\n', 'src/x/get.json': GET }, ['src/x/get.json']))).tables[0]!;
+    expect([t.secretPathsLeftOut, t.unknown, t.valuesLeftOut, t.rows.length, t.complete]).toEqual([1, 0, 0, 1, false]);
+  });
+
+  it('lists the first 1,000 rows of a table in key order and counts the rest', async () => {
+    const members = Array.from({ length: 1_001 }, (_, i) => `"k${String(i).padStart(4, '0')}": {}`).join(', ');
+    const t = (await derive([packOf('kv', [recognizer({ columns: [] })])], fixture({ 'src/x/many.json': `{${members}}\n` }, ['src/x/many.json']))).tables[0]!;
+    expect([t.rows.length, t.rowsNotListed, t.rows[0]!.key, t.rows[999]!.key, t.files]).toEqual([1_000, 1, 'k0000', 'k0999', [inferred('src/x/many.json', 1_001)]]);
+  });
+
+  it('leaves out a row whose cell a detector matches as text, the value named nowhere', async () => {
+    const flagged = ['planted', '-value'].join('');
+    const screen: DossierScreen = { ...V2, screenBody: (body, p) => (body === flagged ? 'secret-detector-match' : V2.screenBody(body, p)) };
+    const t = (await derive([packOf('kv', [recognizer({ columns: ['note'] })])], fixture({ 'src/x/a.json': `{"A": {"note": "${flagged}"}, "B": {"note": "b"}}\n` }, ['src/x/a.json']), screen)).tables[0]!;
+    expect([t.valuesLeftOut, t.complete, t.rows.map((r) => r.key)]).toEqual([1, false, ['B']]);
+    expect(JSON.stringify(t)).not.toContain(flagged);
+  });
+
+  it('reads at most 100 files and lists the 101st Unknown, over the read limit', async () => {
+    const tree: Tree = {};
+    for (let i = 0; i <= 100; i++) tree[`src/x/f${String(i).padStart(3, '0')}.json`] = `{"K${i}": {}}\n`;
+    const t = (await derive([packOf('kv', [recognizer({ columns: [] })])], fixture(tree, Object.keys(tree).slice(0, 100)))).tables[0]!;
+    expect([t.candidates, t.inferred, t.unknown, t.files.length, t.filesNotListed, t.rows.length, t.complete]).toEqual([101, 100, 1, 100, 1, 100, false]);
+    expect(t.files.some((file) => file.path === 'src/x/f100.json')).toBe(false);
+  });
+
+  it('gives no member where no selected pack declares a recognizer, and one table per recognizer in selection order where packs do', async () => {
+    const f = fixture({ 'src/x/get.json': GET }, ['src/x/get.json']);
+    await expect(deriveReferenceTables([...SHIPPED_PACKS.values()], { entries: f.entries, screen: V2, consented: null, read: f.read })).resolves.toBeUndefined();
+    await expect(deriveReferenceTables([DEFAULT_PACK], { entries: f.entries, screen: V2, consented: null, read: f.read })).resolves.toBeUndefined();
+    const tables = await derive([DEFAULT_PACK, packOf('b', [recognizer({ id: 'two' }), recognizer({ id: 'one' })]), packOf('a', [recognizer({ id: 'three' })])], fixture({ 'src/x/get.json': GET }, ['src/x/get.json']));
+    expect(tables.tables.map((t) => `${t.pack}/${t.recognizer}`)).toEqual(['b@1/two', 'b@1/one', 'a@1/three']);
+  });
+});
+
+describe('shape pack format 3', () => {
+  const good = (): Record<string, unknown> => JSON.parse(JSON.stringify(packOf('kv', [recognizer({})])));
+  const mutate = (edit: (doc: Record<string, unknown>) => void): string | undefined => { const doc = good(); edit(doc); return shapePackRefusal(doc); };
+  const rec = (edit: (r: Record<string, unknown>) => void) => mutate((doc) => edit((doc['recognizers'] as Record<string, unknown>[])[0]!));
+  it('encodes a pack of format 3 with its recognizers last, and composes its page plan as format 2 does', () => {
+    const pack = packOf('kv', [recognizer({})]);
+    const encoded = JSON.parse(encodeShapePack(pack)) as Record<string, unknown>;
+    expect(Object.keys(encoded)).toEqual(['format', 'id', 'version', 'selectedBy', 'dimensions', 'pagePlan', 'recognizers']);
+    expect(encoded['recognizers']).toEqual([{ id: 'table', path: 'src/x/*.json', format: 'json', rows: [], key: 'name', columns: ['summary', 'group', 'since'] }]);
+    expect(shapePackRefusal(encoded)).toBeUndefined();
+    expect(composePagePlan([DEFAULT_PACK, pack]).map((entry) => entry.id)).toEqual(['reference-page']);
+  });
+
+  it('accepts a pack of format 3 and refuses one out of its grammar', () => {
+    expect(shapePackRefusal(good())).toBeUndefined();
+    expect(mutate((doc) => { delete doc['recognizers']; })).toBe('a shape pack of format polaris-dossier-shape-pack/3 has exactly the members format, id, version, selectedBy, dimensions, pagePlan, recognizers, in that order');
+    expect(mutate((doc) => { doc['recognizers'] = []; })).toBe('a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers');
+    expect(mutate((doc) => { doc['recognizers'] = Array.from({ length: 9 }, (_, i) => recognizer({ id: `t${i}` })); })).toBe('a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers');
+    expect(rec((r) => { const { path: p, ...rest } = r; for (const k of Object.keys(r)) delete r[k]; Object.assign(r, rest, { path: p }); })).toBe('recognizer 0 has exactly the members id, path, format, rows, key, columns, in that order');
+    expect(rec((r) => { r['format'] = 'xml'; })).toBe('recognizer 0\'s format is one of json, toml, yaml');
+    for (const p of ['src/../x.json', 'src/**.json', 'src/*x*.json', '', 'src//x.json', './x.json', 'src/\u0001.json']) {
+      expect(rec((r) => { r['path'] = p; }), p).toBe('recognizer 0\'s path is a path pattern: segments joined by "/", none empty, "." or "..", each holding at most one "*"');
+    }
+    expect(rec((r) => { r['columns'] = ['a', 'a']; })).toBe('recognizer 0\'s columns is a list of at most 8 distinct member names');
+    expect(rec((r) => { r['columns'] = ['']; })).toBe('recognizer 0\'s columns is a list of at most 8 distinct member names');
+    expect(rec((r) => { r['rows'] = ['x'.repeat(257)]; })).toBe('recognizer 0\'s rows is a list of at most 8 member names');
+    expect(rec((r) => { r['key'] = 'Name'; })).toBe('recognizer 0\'s key is lower-case letters, digits and hyphens, starting with a letter');
+    expect(mutate((doc) => { doc['recognizers'] = [recognizer({}), recognizer({})]; })).toBe('recognizer 1\'s id is a unique identity of lower-case letters, digits and hyphens');
+  });
+});
