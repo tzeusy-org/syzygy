@@ -2,7 +2,7 @@
 
 ## One table, read by every emitter
 
-[Inferred] `apps/three-surface-poc/src/polaris-generation/element-shapes.ts` holds the table (type to shape, shape to legend words) and `shapeOutline`, the one function that draws a box's outline. The four emitters in `diagram-layout.ts` (graph, containment, sequence, swimlane) each call it where they drew a literal `<rect rx="6">`, so a figure cannot draw a box the table does not hold, and the legend is generated from the same table. The test `element-shapes.test.ts` draws every emitter and fails on any node outline that is not the table's outline at its own bounds.
+[Inferred] `apps/three-surface-poc/src/polaris-generation/dossier-element-shapes.ts` holds the table (type to shape, shape to legend words) and `shapeOutline`, the one function that draws a box's outline. The four emitters in `diagram-layout.ts` (graph, containment, sequence, swimlane) each call it where they drew a literal `<rect rx="6">`, so a figure cannot draw a box the table does not hold, and the legend is generated from the same table. The test `dossier-element-shapes.test.ts` draws every emitter and fails on any node outline that is not the table's outline at its own bounds.
 
 ## Shapes that keep the layout and the marking
 
@@ -19,3 +19,15 @@
 ## Earlier byte-for-byte clauses
 
 [Inferred] Several earlier clauses state that a draft of an earlier schema, a migrated draft or a view's expansion renders byte for byte as before. A model element now takes its type's shape, so those clauses hold with each outline read as its bounds and the shape legend left out; the requirement states that one exception once, as version 2.33 states its own. The migration parity tests compare figures that way (`figure-outline.testkit.ts`).
+
+## Where a containment's shape legend sits
+
+[Inferred] A containment renders two forms, the drawing and an outline list for narrow screens, and the outline draws no shape. Its shape legend therefore sits inside the forms box, after the drawing, and a container rule hides it with the drawing wherever the outline shows (review 1, F2). A graph figure has one form, so its shape legend sits directly before its line-style legend.
+
+## The type is drawn, not written
+
+[Inferred] The shape adds a reading for a sighted reader; the page text does not name an element's type (each node's `<title>` and list item keep their words), and `machine.json`'s `model` member keeps each type. Before this version no page showed the type at all, so nothing a reader could recover is lost; writing the type into the list items and titles would change the text of every figure of every model draft, and is left for a later change (review 1, F3).
+
+## Shapes that hold a group's children
+
+[Observed] A hexagon's sides come in at most 8 px, inside the 12 px at which a containment sets a group's children; at 14 px a tall group's lower children crossed its sides (review 1, F1). A test draws hexagon and cut-corner groups of 1, 2, 4 and 8 children and checks each child at least 2 px clear of its parent's sides.

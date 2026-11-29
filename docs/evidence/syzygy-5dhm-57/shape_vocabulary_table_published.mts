@@ -1,9 +1,9 @@
 // syzygy-5dhm.57: check that the shape table the renderer draws from is published row for row in the proposed requirement.
 // Usage: npx tsx --conditions=source docs/evidence/syzygy-5dhm-57/shape_vocabulary_table_published.mts
-// Each row of `element-shapes.ts` (type, shape name, legend words) must appear in the requirement as `type` ... (`shape`, legended `words`),
+// Each row of `dossier-element-shapes.ts` (type, shape name, legend words) must appear in the requirement as `type` ... (`shape`, legended `words`),
 // in the table's order, and the requirement must publish no other row of that form.
 import { readFileSync } from 'node:fs';
-import { ELEMENT_SHAPES, SHAPES, SHAPE_WORDS } from '../../../apps/three-surface-poc/src/polaris-generation/element-shapes.ts';
+import { ELEMENT_SHAPES, SHAPES, SHAPE_WORDS } from '../../../apps/three-surface-poc/src/polaris-generation/dossier-element-shapes.ts';
 
 const path = 'openspec/changes/dossier-shape-vocabulary/proposed/polaris-generation/spec.md';
 const spec = readFileSync(path, 'utf8');
