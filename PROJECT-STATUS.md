@@ -495,6 +495,14 @@ v23 adds a state figure, its self-loops, back edges and skips each on a lane of 
 `lifecycle` and `state-machine` as graph kinds, the old names for a figure of states, so every stored draft renders as before.
 
 With the state figures version effective, Polaris has 39 requirements and 750 scenarios.
+
+[Claim-ledger equality amendment 2.83](openspec/changes/dossier-claim-ledger-equality) is agent-adopted in A-361.
+It replaces REQ-polaris-generation-034 from version 2.67, the state figures (420 to 425 scenarios): check can
+compare the claim ledgers of two revisions of a draft, equal across a rewording, a reordering, a merge and a split,
+and reporting every change to a citation, marking, quotation, figure, excerpt, running example or Unknown, an
+analogy's likeness and limit read as claims; no command runs it yet.
+
+With the claim-ledger equality version effective, Polaris has 39 requirements and 755 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
