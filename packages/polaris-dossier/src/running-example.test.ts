@@ -477,11 +477,14 @@ describe('the running example and the analogy through render (version 2.66)', ()
 const TWO_LINES = 'first line\nsecond line\n';
 /** TREE_A and one file of each premise class, each set-apart ground and an ordinary source file, two lines each. */
 const PREMISE_FILES = ['src/note.ts', 'tests/save.ts', 'src/note.test.ts', 'examples/save/main.ts', 'doc/saving.txt', 'notes/guide.md',
-  'vendor/lib/tests/save.ts', 'build/examples/save.ts'] as const;
+  'vendor/lib/tests/save.ts', 'build/examples/save.ts', 'tests/.env'] as const;
+/** A test path whose body a secret detector matches, so screening excludes it. */
+const SECRET_TEST = 'tests/secret.ts';
+const SECRET_BODY = `first line\nconst token = '${['gh', 'p_'].join('')}0001${'k'.repeat(32)}';\n`;
 const PREMISE_DETAIL = 'e1: the premise, the running example\'s first step, cites a test, an example or a documentation file of the project';
 const PREMISE_FINDING = { kind: 'example', at: '$.example.steps[0]', detail: PREMISE_DETAIL };
 let P: Pinned;
-beforeAll(() => { P = pinnedTree({ ...TREE_A, ...Object.fromEntries(PREMISE_FILES.map((file) => [file, TWO_LINES])) }); });
+beforeAll(() => { P = pinnedTree({ ...TREE_A, ...Object.fromEntries(PREMISE_FILES.map((file) => [file, TWO_LINES])), [SECRET_TEST]: SECRET_BODY }); });
 /** The first scenario's draft with `e1` citing line 2 of each of `paths`. */
 const premiseDraft = (paths: readonly string[], example: Doc = SAVING): Doc =>
   exampleDraft(example, { why: [inferred('e1', { citations: paths.map((p, i) => ({ id: `c-e1-${i}`, path: p, startLine: 2, endLine: 2 })) })] });
@@ -512,6 +515,27 @@ describe('the running example\'s premise: check (version 2.71)', () => {
     }
   });
 
+  it('refuses a premise whose test path the structure record leaves out: excluded by screening or matched by a secret detector', async () => {
+    // The lead's agent ruling (review finding 2): fail closed. A denied basename and a body a secret detector matches are never classed.
+    for (const cited of ['tests/.env', SECRET_TEST]) {
+      expect(await findingsOf(P, premiseDraft([cited])), cited).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
+    }
+    // Beside a held premise file, an excluded one changes nothing.
+    expect(await findingsOf(P, premiseDraft(['tests/.env', 'tests/save.ts']))).toEqual(PASSED);
+  });
+
+  it('refuses a premise whose only citation names no file, beside the citation finding, or carries no path, beside the schema finding', async () => {
+    const absent = await findingsOf(P, premiseDraft(['tests/gone.ts']));
+    expect(absent.findings).toEqual([
+      { kind: 'path-absent', at: '$.sections[0].paragraphs[0].citations[0].path', detail: `"tests/gone.ts" names no file at the pinned revision ${P.commit}` },
+      PREMISE_FINDING,
+    ]);
+    const pathless = exampleDraft(SAVING, { why: [inferred('e1', { citations: [{ id: 'c-e1-0', startLine: 2, endLine: 2 }] })] });
+    const { findings } = await findingsOf(P, pathless);
+    expect(findings.some((f) => f.kind === 'schema' && !f.at.startsWith('$.example'))).toBe(true);
+    expect(premiseOf(findings)).toEqual([PREMISE_FINDING]);
+  });
+
   it('reports nothing for a first step that already draws a finding of version 2.66, or a later step citing ordinary source', async () => {
     const unresolved = await findingsOf(P, premiseDraft(['src/note.ts'], { title: 'Saving one note', steps: ['x9', 'e1', 'e2', 'e3'] }));
     expect(premiseOf(unresolved.findings)).toEqual([]);
@@ -535,8 +559,12 @@ describe('the running example\'s premise: check (version 2.71)', () => {
 
   it('reads no draft before schema v22, even where no schema finding is passed in', () => {
     const v21 = { ...premiseDraft(['src/note.ts']), schemaVersion: V21 };
-    expect(premiseFindings(v21, new Set())).toEqual([]);
-    expect(premiseFindings({ ...v21, schemaVersion: V22 }, new Set())).toEqual([PREMISE_FINDING]);
+    const held = new Set(['src/note.ts']);
+    expect(premiseFindings(v21, new Set(), held)).toEqual([]);
+    expect(premiseFindings({ ...v21, schemaVersion: V22 }, new Set(), held)).toEqual([PREMISE_FINDING]);
+    // A premise file's class is read only where the record holds its path.
+    expect(premiseFindings({ ...premiseDraft(['tests/save.ts']) }, new Set(), new Set(['tests/save.ts']))).toEqual([]);
+    expect(premiseFindings({ ...premiseDraft(['tests/save.ts']) }, new Set(), new Set())).toEqual([PREMISE_FINDING]);
   });
 
   it('reports nothing for a v21 draft, whose example is a schema finding alone', async () => {
@@ -546,6 +574,40 @@ describe('the running example\'s premise: check (version 2.71)', () => {
     expect(findings.some((f) => f.kind === 'schema' && f.at.startsWith('$.example'))).toBe(true);
   });
 });
+
+/** The render of the stored draft below by the code at merge base 2f469ec2f (version 2.69): each file's SHA-256, written from that run. */
+const STORED_RENDER_DIGESTS: Record<string, string> = {
+  'appendix.html': 'da0bd2b15433fc416aaf070f302b69cfd67ab22bed7f357610921292ae6fc78d',
+  'clarifications.html': '44e3c24a5992afe573feea4792a582df79b149f26520fdefa62dd8dc53a1f727',
+  'contents.html': 'f8d2de0606f359f35495365088ffad1b79041a1534ef66c7a99e0ad0229230a8',
+  'derived-structure.json': '575df5cd27800f0c7913fc171284e15481c96a22ff64aa3e7f60229a7e7234a7',
+  'discovery.html': 'ce5cbc4cb2279e1cbf9da45a0a7b948c0c896b53b8c76343776b1ef1b02d45bb',
+  'dossier.json': '9d91fa2873bc055580afb75f5e05dec595f6f348a7d173be2230ab566c140893',
+  'executions.html': '5e27328b9f9be7caa616d8e04650a5c9616319c16b45bc446bae4825422d8f37',
+  'find-by-task.html': 'bec4bdb1922cc1847bdc7de078837a3a3981b8694094b8908aeebb682482ebba',
+  'glossary.html': '6c5c265c064d686b31c02088bdeaa580efb24ff75b1c03f77db4f790ad590067',
+  'index.html': 'b5719be1b0ee615bbfcf8300617de63dea4dd7b668910f1cf908537dcd1f1880',
+  'machine.json': '5e25ff2000f83a93cd6132b50180dd5be690f587710de3c300bb24d820aaa551',
+  'maps/ci.html': 'f26a5a306cb51109da54bc3933fb0ca1a68cd3f974ac258017b147b7114070ff',
+  'maps/directories.html': '0877ebd12a369481c9198d99a53ec58d4d9146122e509783a25cf1051e9291f7',
+  'maps/infrastructure.html': '0bec99b2e56cc3410a76b89509eba47162c79beee6102926f1cd0b366e667469',
+  'maps/units.html': '13b76338d5c7c15834b66659f58b674bd2091be6139a687c3f47a7c534cd1c43',
+  'name-index.html': 'd72613fad2eddb984ef61abdbbaa8d7eb7c51fe0077e7229d7083137d27cf60f',
+  'poles/1.html': '001fcd37d2af5b2a134f01a74c8a8c1b2fd07683ec81cecba2fce55f0ecd9cc5',
+  'reference/cliffs.html': '42a1ebb944fa34934da27c0caf28eb568db1c9596b8645f2b7f939939ba5c502',
+  'reference/docs-and-code.html': '6651af0bcb04231dcb9691449dcd9bf81550d9d5f68c202cb556f7942e13cdf8',
+  'reference/rough-edges.html': '7345ff8b203efb8bf85a9d873baac82af6b0500f0453add2d0b8f177a2154897',
+  'reference/salience.html': '707bbb53330b27e2753388a69cc490aed8b295737d133205fefdbb447673bef8',
+  'reference/test-names.html': '647a9e0fca60f2ffe7af9936296e8622095d9383d900d772f2c34553328a7687',
+  'reference/timeline.html': '48e2a6f789b1d0b02b5a4fb281a66319596907d350a7840b165c133764fe12f5',
+  'review.html': '67dfd592ada98721c629d1c28bc526aec1b2cd1d06e46d6f462270290d651249',
+  'size-report.html': '7f4395ab926bd4479f371b33457a30b16bb58105807fba1e0d5dcef9fb9ea94f',
+  'size-report.json': 'b10537d3b69137496f82092dcb443a783ed93471039f53d5353948cedca49ae0',
+  'sources/47ccc4f358cf6c8cd3456048.html': 'b13f4079a665cab8da46f94fa8eea834f655325bb3e3db4c1334c4412933b4b2',
+  'sources/ede433473f8a3ff95b5ab686.html': '79b044eb41ac2a971f9b1ce3746ffda3b8bcbd7f9ef9b2b8857754d9a11b9d55',
+  'sources/index.html': '395453999791ca4b3477611539f4f7ca9c3c8b0782b9c0e1cd242a4c0b686073',
+  'understanding.html': '06a526c587f78ef3d89dca5cd0be7566f273d24be5e7f872b8fe04e9a7c063e4',
+};
 
 describe('the running example\'s premise: the render (version 2.71)', () => {
   it('renders a stored draft that passed check before this version, its premise citing ordinary source, where a new check refuses it', async () => {
@@ -565,6 +627,18 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     fs.writeFileSync(record, JSON.stringify(check, null, 2));
     const out = await renderRun(run, { sources: sources(P.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier });
     expect(out.ok ? 'rendered' : `${out.refusal.stage}: ${out.refusal.reason}`).toBe('rendered');
+    if (!out.ok) return;
+    // Every page and `machine.json`, byte for byte as version 2.69 writes them: the digests below were written from a render of this same
+    // stored draft by the code at merge base 2f469ec2f (version 2.69, before this change), not by the code under test.
+    const digests: Record<string, string> = {};
+    const walk = (dir: string): void => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full); else digests[path.relative(out.report.site, full)] = createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+      }
+    };
+    walk(out.report.site);
+    expect(digests).toEqual(STORED_RENDER_DIGESTS);
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
   });

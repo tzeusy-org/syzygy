@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveStructure, isEntryPoint, isPremisePath, structureUnknown } from './derive.js';
+import { deriveStructure, isEntryPoint, isPremisePath, premiseHeldPaths, structureUnknown } from './derive.js';
 
 // syzygy-3efd.16: the structure record from paths and modes alone. Expected values are literals (CC-TEST-3).
 const blob = (path: string, mode = '100644') => ({ path, mode });
@@ -255,6 +255,28 @@ describe('isPremisePath', () => {
     ['vendor/lib/tests/save.c', false], ['node_modules/x/README.md', false], ['build/examples/save.c', false], ['dist/README.md', false],
     ['tests/x.min.js', false], ['examples/package-lock.json', false],
   ] as const)('%s is a premise file: %s', (cited, expected) => {
-    expect(isPremisePath(cited)).toBe(expected);
+    expect(isPremisePath(cited, new Set([cited]))).toBe(expected);
+  });
+
+  it('is false for any path the structure record does not hold, whatever its class', () => {
+    for (const cited of ['tests/save.c', 'README.md', 'examples/save/main.c', 'doc/saving.html']) expect(isPremisePath(cited, new Set()), cited).toBe(false);
+  });
+});
+
+// The lead's agent ruling on review finding 2 (version 2.71, fail closed): the record holds a cited path only where check found it a blob
+// that screening admitted, under no path or directory a secret detector matches.
+describe('premiseHeldPaths', () => {
+  const secret = (p: string): boolean => p === 'tests/keys' || p === 'id_rsa';
+  it('holds an admitted, named blob and nothing screening excluded, a secret detector matched or under a secret directory', () => {
+    const held = premiseHeldPaths([
+      { path: 'tests/save.c', outcome: 'admitted' },
+      { path: 'tests/.env', outcome: 'denied-path' },
+      { path: 'tests/secret.c', outcome: 'secret-detector-match' },
+      { path: 'doc/x.bin', outcome: 'not-utf8-text' },
+      { path: null, outcome: 'secret-detector-match' },
+      { path: 'tests/keys/a.c', outcome: 'admitted' },
+      { path: 'id_rsa', outcome: 'admitted' },
+    ], secret);
+    expect([...held]).toEqual(['tests/save.c']);
   });
 });

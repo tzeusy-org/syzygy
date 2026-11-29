@@ -122,15 +122,28 @@ export function isEntryPoint(path: string): boolean {
 /** The languages `language-by-extension` names whose files are documentation, for `isPremisePath`. */
 const PREMISE_DOCUMENT_LANGUAGES = ['Markdown', 'reStructuredText', 'AsciiDoc'] as const;
 
-/** Whether a cited path is a premise file (REQ-polaris-generation-034 version 2.71, syzygy-3efd.55): by the path alone under the structure
- * record's own rules, set apart by neither `vendored-path` nor `generated-path`, and a test path (`tests-path`), a path with an example,
- * sample or demo directory segment (the segments `server-entry` excludes), a `docs-tree` path, or a Markdown, reStructuredText or AsciiDoc
- * file (`language-by-extension`). No body is read; no rule's bytes or version move. */
-export function isPremisePath(path: string): boolean {
+/** What a cited path is to the premise rule's record: its check outcome, as check gave it (`admitted`, or the screening exclusion), and its
+ * name, or null where a secret detector matched it. */
+export interface PremiseCitedBlob { readonly path: string | null; readonly outcome: string }
+
+/** The cited paths the structure record holds, for `isPremisePath` (version 2.71, the lead's agent ruling on review finding 2, fail
+ * closed): each a blob at the pinned revision that screening admitted, under no path or directory a secret detector matches. A path the
+ * record leaves out (absent, excluded by screening, or matched by a secret detector) is not held, so it never names a premise file. */
+export function premiseHeldPaths(cited: readonly PremiseCitedBlob[], isSecretPath: (path: string) => boolean): ReadonlySet<string> {
+  return new Set(cited.flatMap((blob) => (blob.outcome === 'admitted' && blob.path !== null && !secretOrUnder(blob.path.split('/'), isSecretPath)
+    ? [blob.path] : [])));
+}
+
+/** Whether a cited path is a premise file (REQ-polaris-generation-034 version 2.71, syzygy-3efd.55): one the structure record holds
+ * (`premiseHeldPaths`), classed under the record's own rules at version 1: set apart by neither `vendored-path` nor `generated-path`, and a
+ * test path (`tests-path`), a path with an example, sample or demo directory segment (the segments `server-entry` excludes), a `docs-tree`
+ * path, or a Markdown, reStructuredText or AsciiDoc file (`language-by-extension`). The class reads no body; no rule's bytes or version
+ * move. */
+export function isPremisePath(path: string, held: ReadonlySet<string>): boolean {
+  if (!held.has(path)) return false;
   const segments = path.split('/');
   const basename = segments[segments.length - 1]!;
-  if (outermostUnder(segments, VENDORED_PATH.segments) !== undefined || outermostUnder(segments, GENERATED_PATH.segments) !== undefined) return false;
-  if ((GENERATED_PATH.basenames as readonly string[]).includes(basename) || GENERATED_PATH.suffixes.some((suffix) => basename.endsWith(suffix))) return false;
+  if (vendoredOrGeneratedPath(path)) return false;
   if (isTest(segments, basename) || underExample(segments)) return true;
   if (segments.length > 1 && (DOCS_TREE.topLevel as readonly string[]).includes(segments[0]!)) return true;
   const extension = extensionOf(basename);

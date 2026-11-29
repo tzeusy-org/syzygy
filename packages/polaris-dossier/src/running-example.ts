@@ -174,16 +174,17 @@ export function exampleFindings(doc: Doc, schemaPaths: ReadonlySet<string>): Che
 /** A v22 draft's premise finding (version 2.71, syzygy-3efd.55), check's alone: where it carries `example`, no schema finding stands at or
  * below `$.example`, and `steps[0]` names a step's paragraph that draws none of version 2.66's step findings (so it is a cited Inferred
  * paragraph resting on sources, on a page), one finding at `$.example.steps[0]` where none of that paragraph's citations names a premise
- * file (`isPremisePath`). It reads the draft alone, by path class; the render's re-check never reports it, so a stored draft that passed
- * check still renders. */
-export function premiseFindings(doc: Doc, schemaPaths: ReadonlySet<string>): CheckFinding[] {
+ * file (`isPremisePath`): one the structure record holds (`held`, from `premiseHeldPaths`) and classes a test, an example or a
+ * documentation file. A citation with no string path, or a path the record leaves out, names none. The render's re-check never reports
+ * it, so a stored draft that passed check still renders. */
+export function premiseFindings(doc: Doc, schemaPaths: ReadonlySet<string>, held: ReadonlySet<string>): CheckFinding[] {
   const example = doc[EXAMPLE_FIELD];
   if (!hasExampleForm(doc['schemaVersion']) || !isRecord(example) || schemaAtOrBelow(schemaPaths, `$.${EXAMPLE_FIELD}`)) return [];
   const first = list(example['steps'])[0];
   const found = typeof first === 'string' ? stepParagraphs(doc).get(first) : undefined;
   if (found === undefined || !citedInferred(found.block) || sectionPlacement(doc).sectionPage(found.section) === null) return [];
   const paths = list(found.block['citations']).map((citation) => (isRecord(citation) ? citation['path'] : undefined));
-  if (paths.some((cited) => typeof cited === 'string' && isPremisePath(cited))) return [];
+  if (paths.some((cited) => typeof cited === 'string' && isPremisePath(cited, held))) return [];
   const at = `$.${EXAMPLE_FIELD}.steps[0]`;
   return [{ kind: 'example', at, detail: EXAMPLE_DETAIL.premise(named(first, at)) }];
 }
