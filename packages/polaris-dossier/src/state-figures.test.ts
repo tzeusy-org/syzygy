@@ -274,6 +274,11 @@ describe('state figure: lanes, badges and a key (version 2.67)', () => {
     const held = (await rendered(B, draftOf([hidden]))).files.get('index.html')!;
     expect(figureOf(held, 'hidden')).toContain('<figcaption id="diagram-title-0">Withheld item</figcaption>');
     expect(held).not.toContain('Figure hidden');
+    // A transition that is not withheld keeps the figure's title, though every state is withheld: a transition is a part too.
+    const open = kinded('hidden', 'state', { states: [part('h-a', 'secret a', env('c-env-1')), part('h-b', 'secret b', env('c-env-2'))],
+      transitions: [move('h-t', 'h-a', 'h-b', 'Plain move')] });
+    const shown = (await rendered(B, draftOf([open]))).files.get('index.html')!;
+    expect(figureOf(shown, 'hidden')).toContain('<figcaption id="diagram-title-0">Figure hidden</figcaption>');
   });
 });
 
