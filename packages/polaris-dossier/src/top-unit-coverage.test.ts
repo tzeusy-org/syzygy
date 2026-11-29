@@ -40,6 +40,9 @@ describe('top-unit coverage: rule top-unit-coverage version 1', () => {
       clarifications: [{ id: 'c1', evidence: [cite('vendor/z.c')] }],
     });
     const salience = ranking(['core', 'cli', 'web', 'ops', 'lib', 'tools', 'vendor'].map((unit) => [unit, 1, 0, 1, 0] as const));
+    // A path at the root names no unit, even one spelled as a unit's name (code mutant root-path-names-unit).
+    const rooted = topUnitCoverage(draft({ sections: [{ id: 's1', paragraphs: [block('p1', 'lib')] }] }), ranking([['lib', 1, 0, 1, 0]]));
+    expect(rooted.state === 'derived' && rooted.units.map((unit) => unit.state)).toEqual(['uncovered']);
     const coverage = topUnitCoverage(doc, salience);
     expect(coverage.state === 'derived' && coverage.units.map((unit) => [unit.unit, unit.state])).toEqual([
       ['core', 'covered'], ['cli', 'covered'], ['web', 'covered'], ['ops', 'covered'], ['lib', 'uncovered'], ['tools', 'uncovered'], ['vendor', 'uncovered'],

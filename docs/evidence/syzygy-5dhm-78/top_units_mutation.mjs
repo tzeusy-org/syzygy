@@ -42,7 +42,7 @@ const MUTANTS = [
   ['advice-detail-words', 'advice', COV, 'is cited nowhere in the dossier\'s reading content: where', 'is cited nowhere in the dossier: where'],
   ['advice-terms-dropped', 'advice', COV, '    terms: coverage.terms,\n', ''],
   ['check-advice-dropped', 'check', CHECK, "    ...(topUnits === undefined ? {} : { topUnitAdvice: topUnits }),\n", ''],
-  ['check-imports-cut', 'check', CHECK, "    imports: importFacts === undefined || importFacts.state !== 'derived' ? { state: 'unknown' }", "    imports: true ? { state: 'unknown' }"],
+  ['check-imports-cut', 'check', CHECK, "      : { state: 'derived', facts: importFacts.facts, scanned: importFacts.scanned, sha256: importFactsDigest(importFacts) },", "      : { state: 'unknown' },"],
   ['check-tests-cut', 'check', CHECK, '    testNames,\n  });\n}', "    testNames: { format: 'polaris-dossier-test-names/1', state: 'unknown', why: 'mutant' },\n  });\n}"],
   ['check-reader-skipped', 'check', CHECK, "      testNames = await deriveTestNames({ entries, screen, consented: checked.contentClasses, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });",
     "      testNames = testNamesUnknown('mutant');"],
@@ -77,7 +77,9 @@ const run = () => {
 const baseline = run();
 if (baseline.exit !== 0 || baseline.failed !== 0 || baseline.passed === 0) throw new Error(`baseline not green: ${JSON.stringify(baseline)}`);
 const results = [];
-for (const [id, layer, file, oldText, newText] of MUTANTS) {
+// An optional third argument, a comma-separated list of mutant ids, runs only those (a re-run of named mutants).
+const only = process.argv[3] ? new Set(process.argv[3].split(',')) : null;
+for (const [id, layer, file, oldText, newText] of MUTANTS.filter((m) => only === null || only.has(m[0]))) {
   const original = fs.readFileSync(file, 'utf8');
   const occurrences = original.split(oldText).length - 1;
   if (occurrences !== 1) { results.push({ id, layer, file, old: oldText, new: newText, outcome: 'not-applied', occurrences }); console.log(id, 'not-applied', occurrences); continue; }
