@@ -5193,6 +5193,7 @@ def rdep_disposition(root, rows):
 def is_sal_row(line):
     return _is_reviewed_version_row(line, SAL_TAG, SAL_SUBJECTS)
 
+
 def is_rex_row(line):
     return _is_reviewed_version_row(line, REX_TAG, REX_SUBJECTS)
 
@@ -5200,6 +5201,7 @@ def is_rex_row(line):
 def sal_rows(root):
     return [[cell.strip() for cell in line.split("|")[1:-1]]
             for line in adoption_table_rows(root) if is_sal_row(line)]
+
 
 def rex_rows(root):
     return [[cell.strip() for cell in line.split("|")[1:-1]]
@@ -5247,6 +5249,16 @@ def sal_binding(root):
         label="salience ranking",
     )
 
+
+def sal_delta(root, findings):
+    """Scenarios the salience ranking adds to REQ-034 over the reading depth, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, RDEP_SPEC) or "", read_text(root, SAL_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS salience ranking: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
 def rex_binding(root):
     """Apply the running example only over the effective v2.80 salience ranking REQ-034."""
     return _reviewed_version_binding(
@@ -5256,14 +5268,6 @@ def rex_binding(root):
         label="running example",
     )
 
-
-def sal_delta(root, findings):
-    """Scenarios the salience ranking adds to REQ-034 over the reading depth, counted from both texts."""
-    added = p5_advice_member_delta(read_text(root, RDEP_SPEC) or "", read_text(root, SAL_SPEC) or "")
-    if added is None:
-        findings.append("POLARIS salience ranking: cannot count predecessor and successor for 034")
-        return 0
-    return added
 
 def rex_delta(root, findings):
     """Scenarios the running example adds to REQ-034 over the salience ranking, counted from both texts."""
@@ -16435,9 +16439,6 @@ def rdep_cases(tmp, base, witnesses, failures):
 def sal_cases(tmp, base, witnesses, failures):
     """Guard the salience ranking's row, its predecessor, its checked spec bytes and its retirement.
 
-def rex_cases(tmp, base, witnesses, failures):
-    """Guard the running example's row, its predecessor, its checked spec bytes and its retirement.
-
     The selftest base is projected onto the history before the v2.36 source-example advice, so the
     v2.65 reading depth this version stands on is not effective there either, and the salience ranking
     can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
@@ -16446,24 +16447,8 @@ def rex_cases(tmp, base, witnesses, failures):
     if original is None or SAL_TAG is None:
         return
 
-    The selftest base is projected onto the history before the v2.36 source-example advice, so the
-    v2.80 salience ranking this version stands on is not effective there either, and the running example
-    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
-    """
-    original = read_text(base, REX_SPEC)
-    if original is None or REX_TAG is None:
-        return
-
     def record(name, rel, old, new, expected, found, held, baseline=False):
         mutant = f"salience-{name}"
-        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
-                          "expected": expected, "failed": found,
-                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
-        if not held:
-            failures.append(mutant)
-
-    def record(name, rel, old, new, expected, found, held, baseline=False):
-        mutant = f"running-example-{name}"
         witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
                           "expected": expected, "failed": found,
                           "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
@@ -16482,18 +16467,6 @@ def rex_cases(tmp, base, witnesses, failures):
     record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no salience ranking binding and a clean census",
            before_findings, held, baseline=True)
 
-    tree = Path(tmp) / "dossier-running-example"
-    shutil.copytree(base, tree)
-    ledger = tree / AGENT_ADOPTIONS
-    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_rex_row(line))
-    ledger.write_text(pending)
-    before, before_findings = census(tree)
-    prior = before["POLARIS"]
-    held = rex_binding(tree) == (None, [], []) and not before_findings
-    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no running example binding and a clean census",
-           before_findings, held, baseline=True)
-
     oid = "0123456789abcdef0123456789abcdef01234567"
     snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{SAL_SPEC}"
     row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
@@ -16509,6 +16482,73 @@ def rex_cases(tmp, base, witnesses, failures):
         record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
                "an unrelated row does not claim this adoption", r1 + r2,
                text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.65 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = sal_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.65", r1 + r2,
+           text is None and not r2 and any("prior v2.65 reading depth" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", SAL_TAG, SAL_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = sal_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / SAL_SPEC
+    current_bound = "a value that is null sorts below every count"
+    changed = "a value that is null sorts above every count"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = sal_binding(tree)
+    record("modified-withheld", SAL_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and SAL_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (sal_disposition(tree, sal_rows(tree)) == "A-1000"
+            and sal_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+def rex_cases(tmp, base, witnesses, failures):
+    """Guard the running example's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.80 salience ranking this version stands on is not effective there either, and the running example
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, REX_SPEC)
+    if original is None or REX_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"running-example-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-running-example"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_rex_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = rex_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no running example binding and a clean census",
+           before_findings, held, baseline=True)
 
     oid = "0123456789abcdef0123456789abcdef01234567"
     snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{REX_SPEC}"
@@ -16526,14 +16566,6 @@ def rex_cases(tmp, base, witnesses, failures):
                "an unrelated row does not claim this adoption", r1 + r2,
                text is None and not r1 and not r2, baseline=True)
 
-    # The row without an effective v2.65 predecessor is refused, and the census keeps the predecessor.
-    ledger.write_text(pending + row)
-    text, r1, r2 = sal_binding(tree)
-    after, after_findings = census(tree)
-    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.65", r1 + r2,
-           text is None and not r2 and any("prior v2.65 reading depth" in finding for finding in r1)
-           and after["POLARIS"] == prior)
-
     # The row without an effective v2.80 predecessor is refused, and the census keeps the predecessor.
     ledger.write_text(pending + row)
     text, r1, r2 = rex_binding(tree)
@@ -16541,18 +16573,6 @@ def rex_cases(tmp, base, witnesses, failures):
     record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.80", r1 + r2,
            text is None and not r2 and any("prior v2.80 salience ranking" in finding for finding in r1)
            and after["POLARIS"] == prior)
-
-    for name, old, new, detail in (
-        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
-        ("wrong-tag", SAL_TAG, SAL_TAG + "-wrong", "malformed"),
-        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
-        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
-    ):
-        assert row.count(old) == 1 and old != new
-        ledger.write_text(pending + row.replace(old, new, 1))
-        text, r1, r2 = sal_binding(tree)
-        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
-               text is None and not r2 and any(detail in finding for finding in r1))
 
     for name, old, new, detail in (
         ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
@@ -16567,17 +16587,6 @@ def rex_cases(tmp, base, witnesses, failures):
                text is None and not r2 and any(detail in finding for finding in r1))
 
     ledger.write_text(pending + row)
-    spec = tree / SAL_SPEC
-    current_bound = "a value that is null sorts below every count"
-    changed = "a value that is null sorts above every count"
-    assert original.count(current_bound) == 1
-    spec.write_text(original.replace(current_bound, changed, 1))
-    text, r1, r2 = sal_binding(tree)
-    record("modified-withheld", SAL_SPEC, current_bound, changed, "R2 bound-subject refusal",
-           r1 + r2, text is None and len(r2) == 1 and SAL_SPEC in r2[0])
-    spec.write_text(original)
-
-    ledger.write_text(pending + row)
     spec = tree / REX_SPEC
     current_bound = "a value that is null sorts below every count"
     changed = "a value that is null sorts above every count"
@@ -16588,11 +16597,6 @@ def rex_cases(tmp, base, witnesses, failures):
            r1 + r2, text is None and len(r2) == 1 and REX_SPEC in r2[0])
     spec.write_text(original)
 
-    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
-    ledger.write_text(pending + row + veto)
-    retired, found = census(tree)
-    held = (sal_disposition(tree, sal_rows(tree)) == "A-1000"
-            and sal_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
     veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
     ledger.write_text(pending + row + veto)
     retired, found = census(tree)

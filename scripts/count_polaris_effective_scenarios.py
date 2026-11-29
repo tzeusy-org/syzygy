@@ -1027,14 +1027,15 @@ def sal_amendment(root: Path) -> str | None:
     """Verified text, a pending or retired amendment, or a counting refusal."""
     import check_spec_reconciliation as adoption
 
-def rex_amendment(root: Path) -> str | None:
-    """Verified text, a pending or retired amendment, or a counting refusal."""
-    import check_spec_reconciliation as adoption
-
     text, records, subjects = adoption.sal_binding(root)
     if records or subjects:
         raise ScenarioCountError("Reading depth adoption findings:\n" + "\n".join(records + subjects))
     return text
+
+
+def rex_amendment(root: Path) -> str | None:
+    """Verified text, a pending or retired amendment, or a counting refusal."""
+    import check_spec_reconciliation as adoption
 
     text, records, subjects = adoption.rex_binding(root)
     if records or subjects:
