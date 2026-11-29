@@ -28,8 +28,8 @@ $G commit -q -m "trial: withdraw v2.84 (revert -m 1 of $merge), ledger kept"
 echo "== after revert $(git rev-parse HEAD); ledger as it stood: $(git diff --quiet "$merge" HEAD -- "$LEDGER" && echo yes || echo no); files changed: $(git diff --name-only "$merge" HEAD | wc -l)"
 python3 scripts/check_spec_reconciliation.py --check 2>&1 | grep -E '^(OK|FAIL|WARN) |^        |predicates' | grep -v 'pins sha'
 python3 scripts/count_polaris_effective_scenarios.py 2>&1 | tail -1
-echo "== the row's spec commit alone: git revert --no-commit $spec over the merged head"
 spec=${4:-}
+echo "== the row's spec commit alone: git revert --no-commit $spec over the merged head"
 if [ -n "$spec" ]; then
   git -c advice.detachedHead=false checkout -q "$merge"
   $G revert --no-commit "$spec" 2>&1 | tail -3
