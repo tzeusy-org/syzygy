@@ -459,12 +459,12 @@ three ordered lists and a table with scoped header cells that reflow so no figur
 
 With the HTML figure kinds version effective, Polaris has 39 requirements and 710 scenarios.
 
-[Salience ranking amendment 2.80](openspec/changes/dossier-salience) is agent-adopted in A-359.
-It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (386 to 393 scenarios): each
-operator-agent render ranks the top-level units by rule `salience-rank` (4 × units importing it + bits(files) +
-2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
+[Reading depth amendment 2.65](openspec/changes/dossier-reading-depth) is agent-adopted in A-358.
+It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (386 to 392 scenarios): draft schema
+v21 gives each block of a section a reading depth by its place, 30 seconds, 5 minutes or everything, promotes an
+Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
 
-With the salience ranking version effective, Polaris has 39 requirements and 717 scenarios.
+With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

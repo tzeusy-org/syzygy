@@ -78,7 +78,7 @@ export interface DossierDraft {
 /** A subsection (version 2.16): its title, its one-sentence answer and its paragraphs, rendered after its section's own paragraphs. */
 export interface DraftSubsection { id: string; title: string; answer: DraftParagraph; paragraphs: DraftBlock[] }
 export interface DraftDiagram {
-  id: string; title: string; sectionId: string; kind: DiagramKind | FigureKind | typeof CONTAINMENT_KIND; relationship: string;
+  id: string; title: string; sectionId: string; kind: DiagramKind | FigureKind | typeof CONTAINMENT_KIND | HtmlFigureKind; relationship: string;
   nodes: DraftDiagramNode[]; edges: DraftDiagramEdge[]; disposition: AssetDisposition;
   /** An operator-agent v5 diagram on a page other than a section (syzygy-3efd.18): a deep dive, or the overview. Absent, the diagram's page
    * is the section `sectionId` names; present, `sectionId` names the section the deep dive belongs to, or is empty for the overview. */
@@ -100,10 +100,27 @@ export interface DraftSwimlaneStep extends DraftFigureElement { lane: string }
 export const CONTAINMENT_KIND = 'containment';
 /** A containment's group: a claim as a node is, with the groups drawn inside it, top to bottom. */
 export interface DraftContainmentGroup extends DraftFigureElement { children: DraftContainmentGroup[] }
+/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.64, schema v20): a record layout, a stack, a timeline and a comparison
+ * matrix, rendered as page text rather than a drawing; operator-agent drafts only. None is a graph kind. */
+export const HTML_FIGURE_KINDS = ['record', 'stack', 'timeline', 'matrix'] as const;
+export type HtmlFigureKind = typeof HTML_FIGURE_KINDS[number];
+/** A timeline's event: a claim as a node is, with `when`, the short label naming when it happens, read with its label. */
+export interface DraftTimelineEvent extends DraftFigureElement { when: string }
+/** A matrix's row: a criterion, a claim as a node is, with one cell for each column in column order, each a claim too. */
+export interface DraftMatrixRow extends DraftFigureElement { cells: DraftFigureElement[] }
 export type DraftFigure =
   | { kind: 'sequence'; participants: DraftFigureElement[]; messages: DraftSequenceMessage[] }
   | { kind: 'swimlane'; lanes: DraftFigureElement[]; steps: DraftSwimlaneStep[] }
-  | { kind: typeof CONTAINMENT_KIND; groups: DraftContainmentGroup[] };
+  | { kind: typeof CONTAINMENT_KIND; groups: DraftContainmentGroup[] }
+  | { kind: 'record'; fields: DraftFigureElement[] }
+  | { kind: 'stack'; layers: DraftFigureElement[] }
+  | { kind: 'timeline'; events: DraftTimelineEvent[] }
+  | { kind: 'matrix'; columns: DraftFigureElement[]; rows: DraftMatrixRow[] };
+/** A figure drawn as an SVG: every kind but the four HTML kinds, which have no declarative source. */
+export type DrawnFigure = Extract<DraftFigure, { kind: 'sequence' | 'swimlane' | typeof CONTAINMENT_KIND }>;
+/** A figure of the four HTML kinds. */
+export type HtmlFigure = Exclude<DraftFigure, DrawnFigure>;
+export const isHtmlFigure = (figure: DraftFigure): figure is HtmlFigure => (HTML_FIGURE_KINDS as readonly string[]).includes(figure.kind);
 export type DraftDiagramHome = { readonly kind: 'deep-dive'; readonly id: string } | { readonly kind: 'overview' };
 export interface FidelityInventoryCoverage { entryId: string; disposition: 'represented' | 'justified-omission' | 'unsupported' | 'unresolved'; blockIds: string[]; reason: string }
 export interface FidelityBlockSupport { blockId: string; verdict: 'supported' | 'anchor-does-not-support' | 'unresolved'; sourceIds: string[]; reason: string }
@@ -208,7 +225,7 @@ const figureLabel = (element: DraftFigureElement): string => mermaidText(element
  * `subgraph l<i>` per lane holding its steps `s<k>` in draft order, then `s<k> --> s<k+1>`, a class line per mark that has steps
  * (inferred, then unknown) and the graph source's two `classDef` lines. Throws where a reference names nothing.
  */
-export function figureToMermaid(figure: DraftFigure): string {
+export function figureToMermaid(figure: DrawnFigure): string {
   if (figure.kind === CONTAINMENT_KIND) return containmentToMermaid(figure.groups);
   if (figure.kind === 'sequence') {
     const index = new Map(figure.participants.map((participant, i) => [participant.id, `p${i}`]));

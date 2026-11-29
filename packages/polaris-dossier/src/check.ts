@@ -34,6 +34,8 @@ import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFi
 import { hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
+import { heroRegionFindings, withoutHeroRegions } from './hero-regions.js';
+import { htmlFigureFindings } from './html-figures.js';
 import { walkFindings, withoutWalks } from './walk.js';
 import { walkAdvice as computeWalkAdvice, type WalkAdvice } from './walk-advice.js';
 import { walkCoverage as computeWalkCoverage, type WalkCoverage } from './walk-coverage.js';
@@ -223,8 +225,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // A v16 draft's walks (version 2.40) are read by their own findings alone; every other reader is handed the draft without them.
   // A v17 draft's view levels (version 2.50) likewise.
   const walked = doc;
-  // A v18 draft's code excerpts' highlights and notes (version 2.54) likewise.
-  doc = withoutCodeMarks(withoutLevels(withoutWalks(doc)));
+  // A v18 draft's code excerpts' highlights and notes (version 2.54) likewise, and a v19 draft's hero regions (version 2.59).
+  doc = withoutHeroRegions(withoutCodeMarks(withoutLevels(withoutWalks(doc))));
 
   const gate = plan.gate(run, parseFault === null ? doc : undefined);
   if (!gate.ok) return refuse(gate.stage, gate.reason);
@@ -382,6 +384,12 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...levelFindings(walked, findings, checkBaseMaps(treeFacts, manifestFacts)));
   // Version 2.54: after every finding version 2.53 reports, a v18 draft's code excerpts' highlight and note findings, which read no blob.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...codeMarkFindings(walked, findings));
+  // Version 2.59: after every other finding but 2.57's identity screening, which stays last, a v19 draft's hero region findings, which read
+  // no blob.
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...heroRegionFindings(walked));
+  // Version 2.64: after every finding version 2.59 reports but 2.57's identity screening, which stays last, a v20 draft's figure-matrix
+  // findings, where its lists are schema-clean.
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.
@@ -541,7 +549,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
 /** The existing shape check has established the eligible lists before we look for a selection. */
 function sourceExampleAdvice(doc: Readonly<Record<string, unknown>>): SourceExampleAdvice | undefined {
   const version = doc['schemaVersion'];
-  if (version !== 'polaris-dossier-local-draft-v13' && version !== 'polaris-dossier-local-draft-v14' && version !== 'polaris-dossier-local-draft-v15' && version !== 'polaris-dossier-local-draft-v16' && version !== 'polaris-dossier-local-draft-v17' && version !== 'polaris-dossier-local-draft-v18') return;
+  if (version !== 'polaris-dossier-local-draft-v13' && version !== 'polaris-dossier-local-draft-v14' && version !== 'polaris-dossier-local-draft-v15' && version !== 'polaris-dossier-local-draft-v16' && version !== 'polaris-dossier-local-draft-v17' && version !== 'polaris-dossier-local-draft-v18' && version !== 'polaris-dossier-local-draft-v19') return;
   const isCode = (item: unknown): boolean => isRecord(item) && item['kind'] === 'code';
   const selectsCode = (part: unknown): boolean => isRecord(part) && list(part['paragraphs']).some(item =>
     isCode(item) || (isRecord(item) && item['kind'] === 'details' && list(item['elements']).some(isCode)));

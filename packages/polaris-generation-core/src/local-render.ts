@@ -712,6 +712,10 @@ export interface LocalRenderInput {
    * such a draft, with its highlights and notes, so a verified one renders with numbered lines. Absent for every other draft, so its pages
    * and machine view keep their bytes. */
   readonly codeMarks?: ReadonlyMap<string, LocalCodeMarks>;
+  /** A schema-v19 draft's hero regions (REQ-polaris-generation-034 version 2.59): each region's element identity and the index, in
+   * `poles.poles`, of the Pole whose pages explain it. Absent for every other draft and for a hero with no regions, so its pages and machine
+   * view keep their bytes. */
+  readonly heroRegions?: ReadonlyMap<string, number>;
   /** A schema-v6 draft's `thesisBasis` (REQ-polaris-generation-034 version 2.4): what the authoring session says its introduction rests
    * on, and whether the code-reading line renders before it. Absent for every earlier draft, so its pages and machine view keep their
    * bytes. */

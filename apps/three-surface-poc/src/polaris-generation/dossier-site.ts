@@ -2,9 +2,9 @@ import { DESIGN_TOKENS_CSS } from '../design-tokens.js';
 import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 import {
-  CONTAINMENT_KIND, DOSSIER_FORMAT, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
+  CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
   generationSourceIdentity, generationSpanRange, validateGenerationSources,
-  type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type EpistemicMarking, type GenerationSource, type LocalPageItem,
+  type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
   type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
@@ -421,6 +421,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // known by its colour alone (R-POLE-HUE-1 F3).
   const poleHue = new Map(poles.flatMap(pole => pole.hue === null ? [] : pole.sections.map(id => [id, pole.hue!] as const)));
   const poleHueAttr = (hue: number | null): string => hue === null ? '' : hueAttr(hue);
+  // The Pole map's link for a Pole from `from`: its page, or for a Pole holding only the why section, that section on the landing page.
+  const poleTarget = (from: string, pole: { readonly path: string | null }): string =>
+    pole.path === null ? href(from, 'index.html', `section-${poleSpec!.whySection}`) : href(from, pole.path);
   const sectionHue = (sectionId: string): string => { const hue = poleHue.get(sectionId); return hue === undefined ? '' : hueAttr(hue); };
   // Every operator-agent figure drawn from the draft says it is curated (RFC7-28, version 2.3); the provider mode's bytes are pinned.
   const curated = local === undefined ? '' : ' data-visual-provenance="curated"';
@@ -840,18 +843,24 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // zoom link after any badge and source link; with no walk, its wrapper is `zoom-only` and its boxes carry nothing else. Undefined where
   // neither renders, so the page's bytes are those without it.
   const walkOf = (from: string, d: DraftDiagram, index: number, isBase: (id: string) => boolean, decorate: ((id: string) => BoxDecoration | undefined) | undefined,
-    held: (id: string) => WithheldNote | undefined): { readonly wrapper: string; readonly layer: string; readonly list: string } | undefined => {
+    held: (id: string) => WithheldNote | undefined, asHero = false): { readonly wrapper: string; readonly layer: string; readonly list: string } | undefined => {
     const nodes = new Map(d.nodes.map(n => [n.id, n]));
     const given = local?.walks?.get(d.id);
     const steps = given === undefined || given.some(step => !nodes.has(step.node)) ? undefined : given;
     const zooms = new Map(d.nodes.flatMap(n => { const zoom = isBase(n.id) ? undefined : zoomOf(from, n.id, index); return zoom === undefined ? [] : [[n.id, zoom] as const]; }));
-    if (steps === undefined && zooms.size === 0) return undefined;
+    // The hero's regions (version 2.59): each named node's Pole, its box linking to the Pole's page with its hue and name.
+    const regions = new Map(d.nodes.flatMap(n => { const pole = asHero && !isBase(n.id) ? regionPole(from, n.id) : undefined; return pole === undefined ? [] : [[n.id, pole] as const]; }));
+    if (steps === undefined && zooms.size === 0 && regions.size === 0) return undefined;
     const geometry = diagramNodeBoxes(d, READABLE_SPACING, decorate);
     if (!walkableWidth(geometry.width)) return undefined;
     const zoomAt = (id: string): string => { const zoom = zooms.get(id); return zoom === undefined ? '' : zoomLink(nodes.get(id)!.label, zoom); };
     if (zooms.size > 0) zoomPages.add(from);
+    if (regions.size > 0) heroPolePages.add(from);
+    const regionHue = (id: string): string => { const pole = regions.get(id); return pole === undefined ? '' : poleHueAttr(pole.hue); };
+    const regionAt = (id: string): string => { const pole = regions.get(id); return pole === undefined ? ''
+      : `<a class="hero-pole" href="${escape(pole.href)}"><span class="visually-hidden">${escape(nodes.get(id)!.label)}, explained in </span><span class="hero-pole-name">${escape(pole.label)}</span></a>`; };
     if (steps === undefined) {
-      const boxes = geometry.boxes.map(box => `<span class="walk-node" style="${walkBoxStyle(box)}">${zoomAt(box.id)}</span>`).join('');
+      const boxes = geometry.boxes.map(box => `<span class="walk-node"${regionHue(box.id)} style="${walkBoxStyle(box)}">${regionAt(box.id)}${zoomAt(box.id)}</span>`).join('');
       return { wrapper: '<div class="walk-figure zoom-only">', layer: `<div class="walk-layer">${boxes}</div>`, list: '' };
     }
     const numberOf = new Map(steps.map((step, k) => [step.node, k + 1]));
@@ -954,6 +963,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // A list item gains, after everything it holds, one space and its `zoom-text` link.
   const zoomText = (item: string, zoom: { readonly href: string; readonly title: string } | undefined): string =>
     (zoom === undefined ? item : `${item.slice(0, -'</li>'.length)} <a class="zoom-text" href="${escape(zoom.href)}">Zoom in: ${escape(zoom.title)}</a></li>`);
+  // The Pole a hero region names (version 2.59): its label, its hue and the Pole map's own link for it, from `from`; undefined where no
+  // region names the element.
+  const regionPole = (from: string, id: string): { readonly label: string; readonly hue: number | null; readonly href: string } | undefined => {
+    const at = local?.heroRegions?.get(id);
+    const pole = at === undefined ? undefined : poles[at];
+    return pole === undefined ? undefined : { label: pole.label, hue: pole.hue, href: poleTarget(from, pole) };
+  };
+  // A hero list item gains, after everything it holds, its zoom text among them, one space and its `pole-text` link (version 2.59).
+  const poleText = (item: string, pole: { readonly label: string; readonly href: string } | undefined): string =>
+    (pole === undefined ? item : `${item.slice(0, -'</li>'.length)} <a class="pole-text" href="${escape(pole.href)}">Explained in ${escape(pole.label)}</a></li>`);
+  // The pages holding a `hero-pole` link (version 2.59) carry the region rules.
+  const heroPolePages = new Set<string>();
   const zoomLink = (label: string, zoom: { readonly href: string; readonly title: string }): string =>
     `<a class="zoom-link" href="${escape(zoom.href)}"><span aria-hidden="true">+</span><span class="visually-hidden">Zoom in to ${escape(label)}: ${escape(zoom.title)}</span></a>`;
   // The pages holding a `zoom-link` (version 2.50) carry the positioning, zoom and pass-through rules.
@@ -969,6 +990,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       return baseNotice(based, from, unknown);
     }
     if (asDrafted.figure?.kind === CONTAINMENT_KIND) return containmentFigure(from, asDrafted, asDrafted.figure.groups, index);
+    if (asDrafted.figure !== undefined && isHtmlFigure(asDrafted.figure)) return htmlFigure(from, asDrafted, asDrafted.figure, index);
     if (asDrafted.figure !== undefined) return kindedFigure(from, asDrafted, asDrafted.figure, index);
     // `d` is the figure as drawn: a witnessed edge in Syzygy's words and marked Observed, every other element keeping the draft's label
     // and marking.
@@ -987,7 +1009,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const baseElement = (id: string) => drawnBase?.elements.find(element => element.factId === id);
     const nodeList = d.nodes.map(n => { if (isBase(n.id)) { const element = baseElement(n.id)!; return baseItem(from, drawnBase!, n.id, element.label, n.epistemic, element.unknownReason); }
       const shown = asShown(from, n.id, index); return shown !== undefined ? `<li>${escape(n.label)}${shown}</li>` : claim('li', n.id, n.epistemic, `${escape(n.label)}${heldText(n.id)} ${mark(from, n.epistemic)} ${refs(from, n.sourceIds, n.id)}`, heldAttrs(n.id), held(n.id) === undefined ? null : 'excluded-content', held(n.id) === undefined ? undefined : { withheldSources: held(n.id)!.sources }); })
-      .map((item, k) => zoomText(item, isBase(d.nodes[k]!.id) ? undefined : zoomOf(from, d.nodes[k]!.id, index))).join('');
+      .map((item, k) => zoomText(item, isBase(d.nodes[k]!.id) ? undefined : zoomOf(from, d.nodes[k]!.id, index)))
+      .map((item, k) => (asHero && !isBase(d.nodes[k]!.id) ? poleText(item, regionPole(from, d.nodes[k]!.id)) : item)).join('');
     const witnessItem = (e: DraftDiagram['edges'][number], relation: WitnessedRelation): string =>
       `<li${witnessAttrs(relation)} data-epistemic="observed">${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(relation.evidence.words)} <span class="derived-mark">Witnessed by Syzygy</span>`
       + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; witnessed by fact ${relation.witness.fact} (${relation.evidence.factKind}), derived by Syzygy by rule ${relation.witness.rule} version ${relation.witness.ruleVersion} at revision ${relation.evidence.revision}; record sha256:${relation.evidence.recordSha256}.`)}</span></li>`;
@@ -1048,7 +1071,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const baseMap = drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`, chip = drawnBase === undefined ? '' : baseChip(drawnBase, from);
     const hidden = drawnBase === undefined ? '' : baseHiddenItems(drawnBase);
     // A v16 walk (version 2.40): the drawing, byte for byte, wrapped with the layer over it, and the walk's list after it.
-    const walked = local === undefined ? undefined : walkOf(from, d, index, isBase, drawnBase === undefined ? undefined : id => baseDecoration(drawnBase, id), held);
+    const walked = local === undefined ? undefined : walkOf(from, d, index, isBase, drawnBase === undefined ? undefined : id => baseDecoration(drawnBase, id), held, asHero);
     const drawing = walked === undefined ? svg : `${walked.wrapper}${svg}${walked.layer}</div>`;
     drawnFigures.add(d.id);
     return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
@@ -1059,6 +1082,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const figurePages = new Set<string>();
   // The pages that render a containment's two forms (version 2.23), which alone carry the outline's rules.
   const containmentPages = new Set<string>();
+  // The pages that render a figure of the four HTML kinds (version 2.64), with the kinds each renders, which alone carry their rules.
+  const htmlFigurePages = new Map<string, Set<HtmlFigureKind>>();
   // The pages that render a subsection (version 2.16), which alone carry the subsection and contents-list style rules.
   const subsectionPages = new Set<string>();
   const figureStructures: { readonly index: number; readonly entry: Record<string, unknown> }[] = [];
@@ -1144,7 +1169,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div><ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
       + `${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${listed}${witnessed}${drawnBase === undefined ? '' : baseHiddenItems(drawnBase)}</ul>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid({ kind: CONTAINMENT_KIND, groups: [...groups] }))}</pre></details></details></figure>`;
   };
-  const kindedFigure = (from: string, d: DraftDiagram, figure: Exclude<DraftFigure, { readonly kind: typeof CONTAINMENT_KIND }>, index: number): string => {
+  const kindedFigure = (from: string, d: DraftDiagram, figure: Exclude<DrawnFigure, { readonly kind: typeof CONTAINMENT_KIND }>, index: number): string => {
     const held = (id: string): WithheldNote | undefined => local?.withheldElements?.get(id);
     const heldText = (id: string): string => held(id) === undefined ? '' : ` <span class="withheld-note">${escape(withheldWords(held(id)!))}</span>`;
     const heldAttrs = (id: string): string => held(id) === undefined ? '' : ' data-unknown-reason="excluded-content"';
@@ -1184,6 +1209,54 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
       + `<div class="figure-forms" data-figure-width="${width}"><div class="diagram-scroll figure-drawing">${svg}</div><ol class="figure-stepper">${stepper}</ol></div>`
       + `${figureLegend(all.map(element => element.epistemic), 0, 0, 'as marked', tallyHead, figure.kind === 'swimlane')}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${ownerList}</ul><ol>${useList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid(figure))}</pre></details></details></figure>`;
+  };
+  // A v20 record, stack, timeline or matrix (REQ-polaris-generation-034 version 2.64): the figure a graph figure with its home takes, holding
+  // its HTML form, page text at every width, in place of a drawing; no figure-forms box, no phone form and no declarative source. Each element
+  // is a claim as a node is, listed once; the form carries no identity, citation, anchor or label token.
+  const htmlFigure = (from: string, d: DraftDiagram, figure: HtmlFigure, index: number): string => {
+    const held = (id: string): WithheldNote | undefined => local?.withheldElements?.get(id);
+    const heldText = (id: string): string => held(id) === undefined ? '' : ` <span class="withheld-note">${escape(withheldWords(held(id)!))}</span>`;
+    const heldAttrs = (id: string): string => held(id) === undefined ? '' : ' data-unknown-reason="excluded-content"';
+    const listed = (element: DraftFigureElement, words: string): string => claim('li', element.id, element.epistemic, `${words}${heldText(element.id)} ${mark(from, element.epistemic)} ${refs(from, element.sourceIds, element.id)}`,
+      heldAttrs(element.id), held(element.id) === undefined ? null : 'excluded-content', held(element.id) === undefined ? undefined : { withheldSources: held(element.id)!.sources });
+    const shown = (element: DraftFigureElement): string => `${escape(element.label)}${element.epistemic === 'unknown' ? ' ?' : ''}`;
+    const item = (element: DraftFigureElement): string => `<li class="${element.epistemic}">${shown(element)}</li>`;
+    let form: string, all: readonly DraftFigureElement[], tallyHead: string, list: string, entry: Record<string, unknown>;
+    if (figure.kind === 'record' || figure.kind === 'stack') {
+      const elements = figure.kind === 'record' ? figure.fields : figure.layers;
+      all = elements;
+      form = `<ol class="figure-${figure.kind}" role="list">${elements.map(item).join('')}</ol>`;
+      tallyHead = figure.kind === 'record' ? counted(elements.length, 'field', 'fields') : counted(elements.length, 'layer', 'layers');
+      list = `<ol>${elements.map(element => listed(element, escape(element.label))).join('')}</ol>`;
+      entry = figure.kind === 'record' ? { fields: elements.map(element => element.id) } : { layers: elements.map(element => element.id) };
+    } else if (figure.kind === 'timeline') {
+      all = figure.events;
+      // A withheld event's `when` is withheld with its label: its item holds no `timeline-when` span, and its list item no `when`.
+      form = `<ol class="figure-timeline" role="list">${figure.events.map(event => `<li class="${event.epistemic}">${event.when === '' ? '' : `<span class="timeline-when">${escape(event.when)}</span> `}${shown(event)}</li>`).join('')}</ol>`;
+      tallyHead = counted(figure.events.length, 'event', 'events');
+      list = `<ol>${figure.events.map(event => listed(event, `${event.when === '' ? '' : `${escape(event.when)}: `}${escape(event.label)}`)).join('')}</ol>`;
+      entry = { events: figure.events.map(event => event.id) };
+    } else {
+      const cells = figure.rows.flatMap(row => row.cells);
+      all = [...figure.columns, ...figure.rows, ...cells];
+      const columnShown = (k: number): string => (figure.columns[k] === undefined ? '' : shown(figure.columns[k]!));
+      form = `<table class="figure-matrix" role="table"${local === undefined ? '' : ` aria-labelledby="diagram-title-${index}"`}><thead role="rowgroup"><tr role="row"><td role="cell"></td>${figure.columns.map(column => `<th scope="col" role="columnheader" class="${column.epistemic}">${shown(column)}</th>`).join('')}</tr></thead>`
+        + `<tbody role="rowgroup">${figure.rows.map(row => `<tr role="row"><th scope="row" role="rowheader" class="${row.epistemic}">${shown(row)}</th>${row.cells.map((cell, k) =>
+          `<td role="cell" class="${cell.epistemic}"><span class="matrix-column" aria-hidden="true">${columnShown(k)}</span> ${shown(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      tallyHead = `${counted(figure.columns.length, 'column', 'columns')}, ${counted(figure.rows.length, 'row', 'rows')} and ${counted(cells.length, 'cell', 'cells')}`;
+      list = `<ul>${[...figure.columns, ...figure.rows].map(element => listed(element, escape(element.label))).join('')}</ul>`
+        + `<ol>${figure.rows.flatMap(row => row.cells.map((cell, k) => listed(cell, `${escape(row.label)}, ${escape(figure.columns[k]?.label ?? '')}: ${escape(cell.label)}`))).join('')}</ol>`;
+      entry = { columns: figure.columns.map(column => column.id), rows: figure.rows.map(row => ({ id: row.id, cells: row.cells.map(cell => cell.id) })) };
+    }
+    const kinds = htmlFigurePages.get(from) ?? new Set<HtmlFigureKind>();
+    kinds.add(figure.kind);
+    htmlFigurePages.set(from, kinds);
+    figureStructures.push({ index, entry: { diagram: d.id, kind: figure.kind, page: from, ...entry } });
+    if (local !== undefined) figureHomes.push({ id: d.id, title: d.title, home: { page: from, fragment: `figure-${d.id}`, label: 'Figure' } });
+    const ids = figureIds(index);
+    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
+      + `<div class="figure-html">${form}</div>${figureLegend(all.map(element => element.epistemic), 0, 0, 'as marked', tallyHead)}`
+      + `<details><summary>Read every component and relationship</summary>${ids.textOpen}${list}${ids.textClose}</details></figure>`;
   };
   const topicAttr = (id: string): string => ` data-topics="${escape((topics[id] ?? []).join(' '))}"`;
   const localPages = local?.pages ?? [];
@@ -1292,7 +1365,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
       files.set(path, '');
@@ -1367,7 +1440,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const sections = withheld ? '' : `${landingCallout}${pageContents(onLanding)}${onLanding.map(section => sectionMarkup(from, section, draft.sections.indexOf(section))).join('')}`;
   // The map of the Poles: each Pole's label linking to its page (the why section's Pole to the section here), with its sections.
   const poleMap = poles.length === 0 ? '' : `<nav class="pole-map" aria-label="The parts of this dossier"><h2>The parts of this dossier</h2><ol>${poles.map(pole => {
-    const target = pole.path === null ? href(from, 'index.html', `section-${poleSpec!.whySection}`) : href(from, pole.path);
+    const target = poleTarget(from, pole);
     return `<li${poleHueAttr(pole.hue)}><a href="${escape(target)}">${escape(pole.label)}</a><ul>${pole.sections.map(id => `<li><a href="${escape(sectionHref(from, id))}">${escape(draft.sections.find(section => section.id === id)!.title)}</a></li>`).join('')}</ul></li>`;
   }).join('')}</ol></nav>`;
   // Claim ids are unique across the dossier, so each page's banner carries its own.
@@ -1818,6 +1891,8 @@ function baseLegend(drawn: readonly EpistemicMarking[], own: readonly EpistemicM
 
 /** A v7 figure kind's claims, participants or lanes then messages or steps; none for a graph figure. */
 const figureElements = (d: DraftDiagram): readonly DraftFigureElement[] => d.figure === undefined ? []
+  : d.figure.kind === 'record' ? d.figure.fields : d.figure.kind === 'stack' ? d.figure.layers : d.figure.kind === 'timeline' ? d.figure.events
+  : d.figure.kind === 'matrix' ? [...d.figure.columns, ...d.figure.rows, ...d.figure.rows.flatMap(row => row.cells)]
   : d.figure.kind === CONTAINMENT_KIND ? containmentClaims(d.figure.groups) : d.figure.kind === 'sequence' ? [...d.figure.participants, ...d.figure.messages] : [...d.figure.lanes, ...d.figure.steps];
 
 /** The style rules a page carries only where a sequence or swimlane figure renders its two forms (version 2.5), so every other page keeps
@@ -1854,6 +1929,33 @@ const FIGURE_FORMS_CSS = '.figure-forms{container-type:inline-size}';
 export function figureKindsCss(stepper: boolean, containment: boolean): string {
   if (!containment) return stepper ? FIGURE_KINDS_CSS : '';
   return stepper ? `${FIGURE_KINDS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}` : `${FIGURE_FORMS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}`;
+}
+
+/** The HTML figure kinds' rules (version 2.64). Every form's: the `figure-html` box is a size container whose text is the 13 px figure text,
+ * wrapped within it, each item, header cell and cell bordered solid, dashed or dotted by its mark as the legend's line styles are. */
+const HTML_FIGURE_CSS = `.figure-html{container-type:inline-size;font:${tokens.type.figureStepper}/${tokens.type.bodyLeading} var(--font-mono);overflow-wrap:anywhere;margin:${tokens.spacing.small} ${tokens.spacing.none}}`
+  + `.figure-html ol{list-style:none;margin:${tokens.spacing.none};padding:${tokens.spacing.none}}`
+  + `.figure-html li,.figure-html th,.figure-html td{border:${tokens.line.emphasis} solid var(--accent);padding:${tokens.spacing.stepInset} ${tokens.spacing.mediumSmall}}`
+  + `.figure-html .inferred{border-style:dashed}.figure-html .unknown{border-style:dotted}`;
+/** Each kind's own rules: a record's fields left to right, wrapping; a stack's layers full width, one under another; a timeline's events one
+ * under another beside a vertical rule, each `when` before its label; a matrix a fixed-layout table filling its box, and below 480 px one
+ * block per row, its head row clipped from view but kept for assistive technology and each cell led by its column's header. */
+const RECORD_CSS = `.figure-record{display:flex;flex-wrap:wrap;gap:${tokens.spacing.compact}}`;
+const STACK_CSS = `.figure-stack>li{display:block;margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.compact}}`;
+const TIMELINE_CSS = `.figure-html .figure-timeline{border-left:${tokens.line.emphasis} solid var(--line);padding-left:${tokens.spacing.mediumSmall}}`
+  + `.figure-timeline>li{margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.compact}}.timeline-when{font-weight:${tokens.type.strongWeight}}`;
+const MATRIX_CSS = `.figure-matrix{table-layout:fixed;width:${tokens.length.full};border-collapse:collapse}.figure-matrix th{text-align:left;font-weight:${tokens.type.strongWeight};color:inherit;font-size:inherit;letter-spacing:${tokens.type.normalTracking};text-transform:none}`
+  + `.figure-matrix thead td{border:none}.matrix-column{display:none}@container (width < ${tokens.length.matrixBlocks}){.figure-matrix,.figure-matrix tbody,.figure-matrix tr,.figure-matrix th,.figure-matrix td{display:block}`
+  + `.figure-matrix thead{position:absolute;width:${tokens.length.visuallyHidden};height:${tokens.length.visuallyHidden};overflow:hidden;`
+  + `clip:rect(${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.none});white-space:nowrap}`
+  + `.figure-matrix tbody>tr{margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.compact}}.matrix-column{display:inline;font-weight:${tokens.type.strongWeight}}}`;
+/** Each kind's own rules, by kind. */
+const htmlKindCss = (kind: HtmlFigureKind): string => (kind === 'record' ? RECORD_CSS : kind === 'stack' ? STACK_CSS : kind === 'timeline' ? TIMELINE_CSS : MATRIX_CSS);
+/** The HTML figure rules a page carries: none where no figure of the four renders, so such a page keeps its bytes; else the shared rules and
+ * each rendered kind's, in the order of the kinds. */
+export function htmlFiguresCss(kinds: ReadonlySet<HtmlFigureKind> | undefined): string {
+  if (kinds === undefined || kinds.size === 0) return '';
+  return `${HTML_FIGURE_CSS}${HTML_FIGURE_KINDS.filter(kind => kinds.has(kind)).map(htmlKindCss).join('')}`;
 }
 
 /** The subsection and on-page contents-list rules (version 2.16), carried only by a page that renders a subsection. Never sticky: sticky
