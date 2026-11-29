@@ -2,17 +2,17 @@
 
 ## Predecessor
 
-[Observed] REQ-polaris-generation-034 v2.56, the code excerpts errata (syzygy-3efd.94, A-348), at `436da90e874428899541ad2b53e54b3132cd7072`, `openspec/changes/dossier-code-excerpts-errata/proposed/polaris-generation/spec.md`, SHA-256 `99dc606ae36ac2dc8f59b364adaaaef597610adf43b3ee03874f7a2828159799`, 350 scenario headings. It is the effective REQ-034 on `origin/main` at `9d2577e16`. Versions 2.57 to 2.62 are held by changes in flight on other branches; this change takes 2.63.
+[Observed] REQ-polaris-generation-034 v2.64, the HTML figure kinds (syzygy-3efd.62, A-357), at `097ecacab9b66bafe59fb8071b8767adf9f5535d`, `openspec/changes/dossier-html-figure-kinds/proposed/polaris-generation/spec.md`, SHA-256 `1d0d59b21a8b20772f4ba7d31ff764ca3d7c2967a1a913a81fc8e753ea9b46e8`, 386 scenario headings. It is the effective REQ-034 on `origin/main` at `1588cbdac`. This change was first built and reviewed as 2.63 over the v2.56 code excerpts errata; main took versions 2.57 to 2.64 first, and 2.63 went to REQ-polaris-generation-035, so it was rebuilt by its script as 2.80 over the HTML figure kinds, its additions unchanged but for the page's place after the release timeline and cliffs pages.
 
 ## Amended in place
 
-- The title and the banner paragraph name version 2.63, its predecessor and its tag.
+- The title and the banner paragraph name version 2.80, its predecessor and its tag.
 - The event-response form's Observable, Oracle and Falsifier lines each gain one sentence for the salience ranking; their predecessor bytes are kept as each line's prefix.
 
 ## Added
 
-- Three paragraphs immediately after the docs-and-code page paragraph: rule `salience-rank` version 1, its three signals, the formula in words, each term's `complete`, `partial` and `unknown` states, the tie-break and the Inferred label; the render's `salience` member; and the reference page `reference/salience.html`, its formula line, its `Not established.` sentences for terms that are not complete, its ranking table with each row's sum as evidence, and the machine view's `salience` member.
-- Seven scenarios immediately after the last scenario: a literal ranking; one edge changing the order; ties; an Unknown term never counted as 0; the page rendered; the member Unknown; and no page without the member. The proposed requirement has 357 scenarios; the 350 predecessor scenarios are byte-identical.
+- Three paragraphs immediately after the release timeline page paragraph: rule `salience-rank` version 1, its three signals, the formula in words, each term's `complete`, `partial` and `unknown` states, the tie-break and the Inferred label; the render's `salience` member; and the reference page `reference/salience.html`, its formula line, its `Not established.` sentences for terms that are not complete, its ranking table with each row's sum as evidence, and the machine view's `salience` member.
+- Seven scenarios immediately after the last scenario: a literal ranking; one edge changing the order; ties; an Unknown term never counted as 0; the page rendered; the member Unknown; and no page without the member. The proposed requirement has 393 scenarios; the 386 predecessor scenarios are byte-identical.
 
 ## Carried and reversed
 
