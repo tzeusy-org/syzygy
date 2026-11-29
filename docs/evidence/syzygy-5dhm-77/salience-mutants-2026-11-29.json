@@ -1,0 +1,531 @@
+{
+  "subject": "REQ-polaris-generation-034 version 2.63 salience ranking (syzygy-5dhm.77)",
+  "rule": "AGENTS.md verification rule 6",
+  "commit": "2e0e7dc6ff33c192d055c4cb38ce9eef2692f068",
+  "files": [
+    "packages/polaris-dossier/src/derive-rules.ts",
+    "packages/polaris-dossier/src/salience.ts",
+    "packages/polaris-dossier/src/render.ts",
+    "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts"
+  ],
+  "tests": [
+    "packages/polaris-dossier/src/salience.test.ts",
+    "packages/polaris-dossier/src/imports-corroboration.test.ts",
+    "packages/polaris-dossier/src/render.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/dossier-salience.test.ts"
+  ],
+  "command": "npx vitest run packages/polaris-dossier/src/salience.test.ts packages/polaris-dossier/src/imports-corroboration.test.ts packages/polaris-dossier/src/render.test.ts apps/three-surface-poc/src/polaris-generation/dossier-salience.test.ts",
+  "baseline": {
+    "exit": 0,
+    "failed": 0,
+    "passed": 186,
+    "fileFailures": 0
+  },
+  "restored": {
+    "exit": 0,
+    "failed": 0,
+    "passed": 186,
+    "fileFailures": 0
+  },
+  "mutants": 39,
+  "killed": 39,
+  "survived": [],
+  "notApplied": [],
+  "byLayer": {
+    "rule": {
+      "mutants": 5,
+      "killed": 5
+    },
+    "inbound": {
+      "mutants": 10,
+      "killed": 10
+    },
+    "files": {
+      "mutants": 3,
+      "killed": 3
+    },
+    "tests": {
+      "mutants": 6,
+      "killed": 6
+    },
+    "order": {
+      "mutants": 6,
+      "killed": 6
+    },
+    "page": {
+      "mutants": 9,
+      "killed": 9
+    }
+  },
+  "results": [
+    {
+      "id": "weight-inbound",
+      "layer": "rule",
+      "file": "packages/polaris-dossier/src/derive-rules.ts",
+      "old": "weights: { inbound: 4, files: 1, tests: 2 },",
+      "new": "weights: { inbound: 3, files: 1, tests: 2 },",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 4,
+      "passed": 182,
+      "fileFailures": 1
+    },
+    {
+      "id": "weight-tests",
+      "layer": "rule",
+      "file": "packages/polaris-dossier/src/derive-rules.ts",
+      "old": "weights: { inbound: 4, files: 1, tests: 2 },",
+      "new": "weights: { inbound: 4, files: 1, tests: 1 },",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 4,
+      "passed": 182,
+      "fileFailures": 1
+    },
+    {
+      "id": "bits-off-by-one",
+      "layer": "rule",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "export const bits = (n: number): number => (n <= 0 ? 0 : n.toString(2).length);",
+      "new": "export const bits = (n: number): number => (n <= 0 ? 0 : n.toString(2).length - 1);",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 8,
+      "passed": 178,
+      "fileFailures": 2
+    },
+    {
+      "id": "files-linear",
+      "layer": "rule",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "weights.files * bits(f ?? 0)",
+      "new": "weights.files * (f ?? 0)",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 7,
+      "passed": 179,
+      "fileFailures": 2
+    },
+    {
+      "id": "tie-break-words",
+      "layer": "rule",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "'ties go to the higher inbound count, then",
+      "new": "'ties go to the higher inbound count, and then",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "inbound-any-outcome",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "if (fact.outcome !== 'edge' || fact.from === null",
+      "new": "if (fact.from === null",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 1
+    },
+    {
+      "id": "inbound-same-unit-counted",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "if (from === null || to === null || from === to) continue;",
+      "new": "if (from === null || to === null) continue;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 1
+    },
+    {
+      "id": "inbound-root-counted",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "const topOf = (path: string): string | null => { const slash = path.indexOf('/'); return slash < 0 ? null : path.slice(0, slash); };",
+      "new": "const topOf = (path: string): string | null => { const slash = path.indexOf('/'); return slash < 0 ? '' : path.slice(0, slash); };",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 1
+    },
+    {
+      "id": "inbound-facts-not-units",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "inbound = new Map(names.map((unit) => [unit, sources.get(unit)?.size ?? 0]));",
+      "new": "inbound = new Map(names.map((unit) => [unit, imports.facts.filter((f) => f.outcome === 'edge' && f.to !== null && topOf(f.to) === unit && topOf(f.from ?? '') !== unit).length]));",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 1
+    },
+    {
+      "id": "inbound-unscanned-zero",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "const importsRead = imports.state === 'derived' && imports.scanned > 0;",
+      "new": "const importsRead = imports.state === 'derived';",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 2
+    },
+    {
+      "id": "inbound-complete",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "const inboundState: SalienceTermState = importsRead ? 'partial' : 'unknown';",
+      "new": "const inboundState: SalienceTermState = importsRead ? 'complete' : 'unknown';",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 3,
+      "passed": 183,
+      "fileFailures": 2
+    },
+    {
+      "id": "inbound-sha-kept",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "importFactsSha256: importsRead && imports.state === 'derived' ? imports.sha256 : null",
+      "new": "importFactsSha256: imports.state === 'derived' ? imports.sha256 : null",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 2
+    },
+    {
+      "id": "record-scanned-ignored",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "const scanned = typeof member['scanned'] === 'number' && Number.isSafeInteger(member['scanned']) && member['scanned'] >= 0 ? member['scanned'] : 0;",
+      "new": "const scanned = 1;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 2
+    },
+    {
+      "id": "record-scanned-negative",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "Number.isSafeInteger(member['scanned']) && member['scanned'] >= 0 ? member['scanned'] : 0;",
+      "new": "Number.isSafeInteger(member['scanned']) ? member['scanned'] : 0;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "render-imports-unknown",
+      "layer": "inbound",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "imports: importFactsOfRecord(run, draftRev.revision), testNames });",
+      "new": "imports: { state: 'unknown' }, testNames });",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "files-unknown-counted",
+      "layer": "files",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "fact.epistemic === 'observed' && fact.count !== null ? fact.count : null",
+      "new": "fact.count",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 1
+    },
+    {
+      "id": "files-partial-complete",
+      "layer": "files",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "known === unitFacts.length ? 'complete' : 'partial'",
+      "new": "'complete'",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "files-unknown-partial",
+      "layer": "files",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "known === 0 ? 'unknown' : known",
+      "new": "known",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "tests-root-counted",
+      "layer": "tests",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "const rows = new Map(testNames.units.filter((row) => row.unit !== null).map((row) => [row.unit!, row.names]));",
+      "new": "const rows = new Map(testNames.units.map((row) => [row.unit ?? 'cli', row.names]));",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 3,
+      "passed": 183,
+      "fileFailures": 1
+    },
+    {
+      "id": "tests-unknown-file-complete",
+      "layer": "tests",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "r.unknown > 0 || r.secretPathsLeftOut > 0 || r.valuesLeftOut > 0",
+      "new": "r.secretPathsLeftOut > 0 || r.valuesLeftOut > 0",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "tests-secret-complete",
+      "layer": "tests",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "r.unknown > 0 || r.secretPathsLeftOut > 0 || r.valuesLeftOut > 0",
+      "new": "r.unknown > 0 || r.valuesLeftOut > 0",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "tests-refused-complete",
+      "layer": "tests",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "r.unknown > 0 || r.secretPathsLeftOut > 0 || r.valuesLeftOut > 0",
+      "new": "r.unknown > 0 || r.secretPathsLeftOut > 0",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "tests-unlisted-complete",
+      "layer": "tests",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "testsState = unread || testNames.unitsNotListed > 0 ? 'partial' : 'complete';",
+      "new": "testsState = unread ? 'partial' : 'complete';",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "tests-unknown-zero",
+      "layer": "tests",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "let testsState: SalienceTermState = 'unknown';\n  if (testNames.state === 'derived') {",
+      "new": "let testsState: SalienceTermState = 'unknown';\n  tests = new Map(names.map((unit) => [unit, 0]));\n  if (testNames.state === 'derived') {",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "order-ascending",
+      "layer": "order",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "scored.sort((a, b) => b.score - a.score ||",
+      "new": "scored.sort((a, b) => a.score - b.score ||",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 7,
+      "passed": 179,
+      "fileFailures": 2
+    },
+    {
+      "id": "order-no-inbound-key",
+      "layer": "order",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": " || (b.inbound ?? -1) - (a.inbound ?? -1)",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "order-no-files-key",
+      "layer": "order",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": " || (b.files ?? -1) - (a.files ?? -1)",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 2
+    },
+    {
+      "id": "order-name-reversed",
+      "layer": "order",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "|| byCodeUnit(a.unit, b.unit));",
+      "new": "|| byCodeUnit(b.unit, a.unit));",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "order-rank-zero-based",
+      "layer": "order",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "rank: index + 1,",
+      "new": "rank: index,",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 7,
+      "passed": 179,
+      "fileFailures": 2
+    },
+    {
+      "id": "member-unknown-structure-derived",
+      "layer": "order",
+      "file": "packages/polaris-dossier/src/salience.ts",
+      "old": "if (structure.state !== 'derived') return salienceUnknown(",
+      "new": "if (structure.state !== 'derived' && false) return salienceUnknown(",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 5,
+      "passed": 181,
+      "fileFailures": 2
+    },
+    {
+      "id": "page-null-zero",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+      "old": "if (value === null) return `<td data-epistemic=\"unknown\" data-unknown-reason=\"${reasonOf(state)}\">Unknown</td>`;",
+      "new": "if (value === null) return `<td>0</td>`;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-floor-exact",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+      "old": "return floors && state === 'partial' ?",
+      "new": "return false ?",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 184,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-cell-reason-fixed",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+      "old": "if (value === null) return `<td data-epistemic=\"unknown\" data-unknown-reason=\"${reasonOf(state)}\">Unknown</td>`;",
+      "new": "if (value === null) return `<td data-epistemic=\"unknown\" data-unknown-reason=\"mapping-coverage-absent\">Unknown</td>`;",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-term-note-dropped",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+      "old": "if (state === 'complete') return '';",
+      "new": "if (state !== 'unknown') return '';",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-formula-dropped",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+      "old": "`<p class=\"salience-formula\">Formula: <code>${escape(member.formula)}</code>; ${escape(member.tieBreak)}.</p>`",
+      "new": "''",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-unit-unescaped",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+      "old": "<th scope=\"row\">${escape(`${unit.unit}/`)}",
+      "new": "<th scope=\"row\">${unit.unit}/",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "page-unknown-as-zero-in-sum",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+      "old": "unit.tests === null ? null : {",
+      "new": "false ? null : {",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "site-page-without-record",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const salience = local?.derivedStructure !== undefined && local.salience !== undefined ?",
+      "new": "const salience = local?.salience !== undefined ?",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 185,
+      "fileFailures": 1
+    },
+    {
+      "id": "site-machine-dropped",
+      "layer": "page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "      ...(salience === undefined ? {} : { salience: salienceMachine(salience.member) }),\n",
+      "new": "",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 3,
+      "passed": 183,
+      "fileFailures": 3
+    }
+  ]
+}

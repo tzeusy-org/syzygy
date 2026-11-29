@@ -59,6 +59,15 @@ export const MANIFEST_NAMES = {
  * `top-level-unit` and `contains`, the containment the path itself states. */
 export const TOP_LEVEL_UNIT = { id: 'top-level-unit', version: 1 } as const;
 
+/** The salience ranking (REQ-polaris-generation-034 version 2.80, syzygy-5dhm.77): every top-level unit of the derived structure scored by
+ * one published formula over three signals Syzygy computes from the pinned tree alone, and ranked by that score. Its weights and its
+ * tie-break are part of the rule, and the formula's words are rendered with the table. A rank states where the formula puts a unit, never
+ * that a unit matters or does not. */
+export const SALIENCE_RANK = {
+  id: 'salience-rank', version: 1,
+  weights: { inbound: 4, files: 1, tests: 2 },
+} as const;
+
 /** A server entry (REQ-polaris-generation-034 version 2.4, syzygy-3efd.43): a blob whose basename is one of these, compared exactly,
  * outside vendored, generated and test paths and with no example, sample or demo directory segment. A heuristic over names, like every
  * rule here: it states what matched, never that the project is a server. It selects the server shape pack. */

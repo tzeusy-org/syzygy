@@ -187,7 +187,11 @@ describe('the daemon path, every module the entry reaches outside its dossier an
 });
 
 describe('Polaris screening depends on the narrow POC subpath', () => {
-  it('has no bare POC core imports in the Polaris source trees', () => {
+  // CPU-bound: `edgesOf` parses every module under the Polaris trees twice, a full syntax tree and the preprocessor (423 files,
+  // 8 MB on 2026-11-29). That is 3 s alone, and it ran past vitest's 5 s default under host load (syzygy-miy7). The parse cannot be
+  // shared or skipped without dropping a check: a text prefilter would miss an escaped specifier, and each file's two-method
+  // agreement is what keeps a form the preprocessor misses from passing unseen.
+  it('has no bare POC core imports in the Polaris source trees', { timeout: 30_000 }, () => {
     const barrel = '@syzygy/three-surface-poc-core';
     const polarisPackages = fs.readdirSync(path.join(ROOT, 'packages'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && entry.name.startsWith('polaris-'))
