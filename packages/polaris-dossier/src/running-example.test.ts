@@ -10,6 +10,7 @@ import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { renderRun, type DossierRenderer, type RenderDeps } from './render.js';
 import { fidelityCriteria } from './review-packet.js';
+import { premiseFindings } from './running-example.js';
 import { paragraphsOf } from './walk.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
@@ -522,6 +523,20 @@ describe('the running example\'s premise: check (version 2.71)', () => {
     // `e2`, a later step, cites `README.md` in the fixture; citing ordinary source there is never a premise finding.
     const later = exampleDraft(SAVING, { store: [inferred('e2', { citations: [{ id: 'c-e2', path: 'src/note.ts', startLine: 2, endLine: 2 }] })] });
     expect(await findingsOf(P, later)).toEqual(PASSED);
+  });
+
+  it('reports nothing for a first step whose section is on no page', async () => {
+    const gone = { id: 'gone', title: 'Gone', paragraphs: [inferred('e1', { citations: [{ id: 'c-e1-0', path: 'src/note.ts', startLine: 2, endLine: 2 }] })],
+      disposition: { kind: 'omitted', reason: 'The tree holds nothing of it.', citations: [] } };
+    const { findings } = await findingsOf(P, exampleDraft({ title: 'Saving one note', steps: ['e1', 'e2', 'e3'] }, { why: [inferred('w1')], extra: [gone] }));
+    expect(premiseOf(findings)).toEqual([]);
+    expect(findings).toContainEqual({ kind: 'example', at: '$.example.steps[0]', detail: 'e1: a step\'s paragraph is drawn on a page' });
+  });
+
+  it('reads no draft before schema v22, even where no schema finding is passed in', () => {
+    const v21 = { ...premiseDraft(['src/note.ts']), schemaVersion: V21 };
+    expect(premiseFindings(v21, new Set())).toEqual([]);
+    expect(premiseFindings({ ...v21, schemaVersion: V22 }, new Set())).toEqual([PREMISE_FINDING]);
   });
 
   it('reports nothing for a v21 draft, whose example is a schema finding alone', async () => {
