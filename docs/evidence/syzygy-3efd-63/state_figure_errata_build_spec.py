@@ -6,11 +6,13 @@ does and what those versions themselves require elsewhere.
 Built from the 2.83 bytes by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: state_figure_errata_build_spec.py <worktree> <out>.
 
-1. 2.67's kind table: from schema v12 a graph kind's record is a `view` of the system model (version 2.24), so the graph
-   record is named by its layout and its two forms, never as `nodes` and `edges` alone.
+1. 2.67's kind table: in a draft that takes the model of version 2.24 (schema v12, and v14 or later; v13 descends from v10
+   and takes none) a graph kind's record is a `view` of the system model, so the graph record is named by its layout and
+   its two forms, never as `nodes` and `edges` alone; and 2.67's state record says it carries its members in place of a
+   graph kind's record, not in place of `nodes` and `edges`.
 2. 2.67's brief v31 paragraph: the old names "draw as a graph, as before", the bytes brief v31 issues.
 3. 2.67's scenario "A state figure that names no state, or leaves one unused, is refused": the v23 flow `map` carries
-   `transitions` beside its `view`, and its finding says a flow diagram takes `view`.
+   `transitions` beside its `view`, and its finding says a flow diagram takes `view` (v23 takes the model).
 4. 2.67's scenario "The old kind names stay graph kinds": the v23 copy renders every file the v20 draft renders but the
    overview and the size report, which reading depth (version 2.65) changes, each figure the same bytes; and the
    state-machine's finding says it takes `view`.
@@ -35,9 +37,11 @@ assert lines[2].startswith(f'Candidate version {PRED_VERSION}'), lines[2][:40]
 lines[0] = '# Dossier state figure errata: the graph record named as a view, the v23 copy\'s bytes and the v22 packet stated'
 lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row in AGENT-ADOPTIONS.md and its version tag. One "
             "MODIFIED requirement, REQ-polaris-generation-034, whose complete text below replaces the effective text that "
-            f"the {PRED_NAME} version {PRED_VERSION} gave it. An erratum of six wordings, five of the state figures of "
+            f"the {PRED_NAME} version {PRED_VERSION} gave it. An erratum of seven wordings, six of the state figures of "
             "version 2.67 and one of the running example of version 2.66, each corrected to what the requirement already "
-            "requires elsewhere: from schema v12 a graph kind's record is a `view` of the system model, so a v23 flow or "
+            "requires elsewhere: in a draft that takes the model of version 2.24 (schema v12, and v14 or later) a graph "
+            "kind's record is a `view` of the system model, so a state figure carries its members in place of that record, "
+            "a v23 flow or "
             "state-machine diagram takes `view`, and the old kind names draw as a graph; the v23 copy of a v20 draft "
             "differs from it in the overview and the size report, which reading depth changes; and a v22 draft's fidelity "
             "packet names an analogy's likeness and limit in its list of claims. No draft schema, brief version, finding or "
@@ -55,8 +59,10 @@ def once(old, new):
 
 # 1. The kind table.
 once("The graph record, `nodes` and `edges` drawn by the graph layout, is taken by",
-     "The graph record, drawn by the graph layout, a `view` of the system model in a draft of schema v12 or later "
-     "(version 2.24) and `nodes` and `edges` in an earlier one, is taken by")
+     "The graph record, drawn by the graph layout, a `view` of the system model in a draft that takes the model of "
+     "version 2.24 (schema v12, and v14 or later) and `nodes` and `edges` in any other, is taken by")
+once("`state`, a state figure, which carries its own members in place of `nodes` and `edges`, every other member",
+     "`state`, a state figure, which carries its own members in place of a graph kind's record, every other member")
 # 2. Brief v31's paragraph, as brief v31 issues it.
 once("`lifecycle` and `state-machine` are still accepted and draw as a graph of `nodes` and `edges`, as before.\"",
      "`lifecycle` and `state-machine` are still accepted and draw as a graph, as before.\"")

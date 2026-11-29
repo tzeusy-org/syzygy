@@ -4069,7 +4069,7 @@ STFERR_REPLACES = (POLARIS_ID + "034",)
 STFERR_COUNT_SCOPE = "With the state figure errata"
 STFERR_COUNT_PREFIX = "With the state figure errata version effective, Polaris has "
 STFERR_SUBJECTS = {
-    STFERR_SPEC: "def1627119146517296acc8a7d4c25e094fadaffb88f905a46ab15028b7a2766",
+    STFERR_SPEC: "719d3238dce062379fe6048d73f8439bc42c56c7f14e769cc2fb691afb6fd970",
 }
 STFERR_BOUND_PARTS = len(STFERR_SUBJECTS)
 

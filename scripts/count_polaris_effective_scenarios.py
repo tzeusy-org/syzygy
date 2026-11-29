@@ -2220,6 +2220,7 @@ AMENDMENT_LABELS = (
     ("stf", "stf", "state figures"),
     ("vscreen", "vscreen", "verdict screening"),
     ("cleq", "cleq", "claim-ledger equality"),
+    ("stferr", "stferr", "state figure errata"),
     ("leanrun", "leanrun", "URL lean run"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
