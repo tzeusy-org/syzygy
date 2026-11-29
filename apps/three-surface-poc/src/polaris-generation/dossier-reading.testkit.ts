@@ -121,7 +121,7 @@ export function figureKindsInput(): { readonly local: LocalRenderInput; readonly
   }] } as unknown as LocalRenderInput['draft'] } };
 }
 
-/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.64, syzygy-3efd.62) on the reading dossier's first section: the fixture
+/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.62, syzygy-3efd.62) on the reading dossier's first section: the fixture
  * of the requirement's reflow scenario. The record `header`, stack `layers`, timeline `history` and matrix `stores` of its first two
  * scenarios, then its hard cases: a record `wide` of 32 fields whose first label is 120 unbroken letters, a timeline `eras` whose first
  * `when` is 120 unbroken letters, and a matrix `grid` of five columns and 20 rows of five cells. */

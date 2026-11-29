@@ -16,7 +16,7 @@ type Doc = Readonly<Record<string, unknown>>;
 
 /** The nine figure kinds a planned figure may name: versions 2.5 and 2.23. */
 export const PLAN_FIGURE_KINDS: readonly string[] = Object.freeze([...DIAGRAM_KINDS, ...FIGURE_KINDS, CONTAINMENT_KIND]);
-/** A v20 plan entry may also name one of the four HTML figure kinds (version 2.64). */
+/** A v20 plan entry may also name one of the four HTML figure kinds (version 2.62). */
 const planKindsOf = (version: unknown): readonly string[] => (hasHtmlFigureForm(version) ? [...PLAN_FIGURE_KINDS, ...HTML_FIGURE_KINDS] : PLAN_FIGURE_KINDS);
 const QUESTION_LIMIT = 300;
 /** White space as the requirement defines it: U+0009 to U+000D and U+0020, and no other character. */

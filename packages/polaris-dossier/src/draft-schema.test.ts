@@ -268,7 +268,7 @@ describe('local-agent draft schema: the worth-knowing mark (v13)', () => {
     ]);
   });
 
-  it('names neither v11 nor v12, which no brief issues, so neither reads as v13; it names v14, v15, v16, v17, v18, v19 and v20, the issued schema (versions 2.33, 2.35, 2.40, 2.50, 2.54, 2.59 and 2.64)', () => {
+  it('names neither v11 nor v12, which no brief issues, so neither reads as v13; it names v14, v15, v16, v17, v18, v19 and v20, the issued schema (versions 2.33, 2.35, 2.40, 2.50, 2.54, 2.59 and 2.62)', () => {
     for (const version of ['polaris-dossier-local-draft-v11', 'polaris-dossier-local-draft-v12']) {
       const errors = checkDraftShape(SCHEMA, mutate((d) => { d.schemaVersion = version; }));
       expect(errors.map(({ path }) => path), version).toEqual(['$.schemaVersion']);

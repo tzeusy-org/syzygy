@@ -350,9 +350,8 @@ Three review rounds; the raw texts are kept beside the owner packet. Corrected i
 
 ## Delivery: syzygy-3efd.62, HTML figure kinds
 
-`[Observed]` Code on `agent/syzygy-3efd.62`, stated by REQ-polaris-generation-034 version 2.64
-(row A-354, tag `polaris-dossier-html-figure-kinds-v2.64`, on `agent/syzygy-3efd.62-spec`; drafted
-as 2.62, which went to a REQ-035 side version, with 2.63 taken on `agent/syzygy-3efd.96-spec`):
+`[Observed]` Code on `agent/syzygy-3efd.62`, stated by REQ-polaris-generation-034 version 2.62
+(row A-354, tag `polaris-dossier-html-figure-kinds-v2.62`, on `agent/syzygy-3efd.62-spec`):
 
 - Draft schema v20 and brief v28: a diagram may be a `record` (fields), a `stack` (layers), a
   `timeline` (events, each with a `when`, claim text as its label is) or a `matrix` (columns, and rows of cells). Each
@@ -375,12 +374,13 @@ as 2.62, which went to a REQ-035 side version, with 2.63 taken on `agent/syzygy-
   and `docs/evidence/syzygy-3efd-62/html-figures-mutation-r2-2026-11-29.json`): round 1, 52 of
   55 killed; its three survivors closed by tests; round 2, 54 of 55, the one survivor (render's
   re-report of `figure-matrix`) argued equivalent, as 2.59's is; round 3, over the review
-  alignment (record `docs/evidence/syzygy-3efd-62/html-figures-mutation-r3-2026-11-29.json`),
+  alignment (code comments then named the version 2.64; they name 2.62 again, a
+  comment-only change after the run) (record `docs/evidence/syzygy-3efd-62/html-figures-mutation-r3-2026-11-29.json`),
   11 of 11, each by an assertion.
 - Spec repairs found while implementing (spec head `b8823c82a`): the matrix scenario's tally
   counted six elements where it holds five, and a plan entry may now name the four kinds.
 - Spec review R-FIGKINDS-SPEC-1 said REVISE (4 blocking, 9 notes). All thirteen are
-  repaired in 2.64 and dispositioned in the package's design, and the code follows them: `when`
+  repaired in 2.62 and dispositioned in the package's design, and the code follows them: `when`
   is claim text; the lists carry their role and the table its name; `figure-matrix` stays before
   2.57's identity screening; the finding order is explicit. One more scenario detail was
   corrected while aligning the code: the members scenario now uses the rule's own words.

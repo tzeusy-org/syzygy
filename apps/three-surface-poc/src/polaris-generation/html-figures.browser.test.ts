@@ -44,7 +44,7 @@ const KINDS = ['record', 'stack', 'timeline', 'matrix', 'record', 'timeline', 'm
  * two viewports at which the box is 480 px, the narrowest that shows a matrix's table, and 479, the widest that shows its blocks. */
 const WIDTHS = [{ viewport: 1440, box: 966, table: true }, { viewport: 609, box: 480, table: true }, { viewport: 608, box: 479, table: false }, { viewport: 390, box: 261, table: false }];
 
-// syzygy-3efd.62 (REQ-polaris-generation-034 version 2.64, the scenario "HTML figures reflow with no sideways scroll", over its fixture):
+// syzygy-3efd.62 (REQ-polaris-generation-034 version 2.62, the scenario "HTML figures reflow with no sideways scroll", over its fixture):
 // opened from disk with the pages' own CSP, which admits no script. At each width no HTML figure's box and no page scrolls sideways, even for
 // a 120-letter unbroken label and `when`, a 32-field record and a five-column, 20-row matrix; a matrix shows its table with its box at 480 px
 // or wider and one block per row below, and at 1440 and 390 px the accessibility tree keeps the table, named by its caption, each cell in the

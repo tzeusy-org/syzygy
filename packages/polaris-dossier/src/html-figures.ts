@@ -5,7 +5,7 @@ import {
   HTML_FIGURE_MEMBERS, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSIONS, hasHtmlFigureForm, isHtmlFigureKind,
 } from './draft-schema.js';
 
-/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.64, schema v20): a record layout, a stack, a timeline and a comparison
+/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.62, schema v20): a record layout, a stack, a timeline and a comparison
  * matrix. This module holds what check and render both read of them: their elements in draft order with their paths, the `field-version`
  * findings of an earlier draft and the `figure-matrix` finding. Pure; reads the draft alone. */
 
@@ -30,7 +30,7 @@ export function htmlElementsOf(diagram: Doc, i: number): HtmlElementVisit[] {
   return [...of('columns'), ...rows, ...rows.flatMap(({ element, at: row }) => list(element['cells']).flatMap((cell, k) => (isRecord(cell) ? [{ element: cell, at: `${row}.cells[${k}]` }] : [])))];
 }
 
-/** The `field-version` findings of a draft of a known schema before v20 (version 2.64): at a diagram's `kind` where it is one of the four,
+/** The `field-version` findings of a draft of a known schema before v20 (version 2.62): at a diagram's `kind` where it is one of the four,
  * then at each of `fields`, `layers`, `events`, `columns` and `rows` it carries, in that order, each in place of the schema finding at
  * that path. None in a v20 draft or one of an unknown version. */
 export function htmlFigureFieldVersionFindings(doc: Doc): CheckFinding[] {
@@ -50,7 +50,7 @@ export function htmlFigureFieldVersionFindings(doc: Doc): CheckFinding[] {
 /** The paths of those findings, for the schema check to read as reported. */
 export const htmlFigureFieldVersionPaths = (doc: Doc): string[] => htmlFigureFieldVersionFindings(doc).map((finding) => finding.at);
 
-/** The `figure-matrix` findings of a v20 draft (version 2.64), in diagram and row order: one at a row's `cells` where it holds a number of
+/** The `figure-matrix` findings of a v20 draft (version 2.62), in diagram and row order: one at a row's `cells` where it holds a number of
  * cells other than the matrix's number of columns, computed only where neither the `columns` list nor that `cells` list has a schema
  * finding (`schemaPaths`). */
 export function htmlFigureFindings(doc: Doc, schemaPaths: ReadonlySet<string>): CheckFinding[] {

@@ -386,7 +386,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // Version 2.59: after every other finding but 2.57's identity screening, which stays last, a v19 draft's hero region findings, which read
   // no blob.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...heroRegionFindings(walked));
-  // Version 2.64: after every finding version 2.59 reports but 2.57's identity screening, which stays last, a v20 draft's figure-matrix
+  // Version 2.62: after every finding version 2.59 reports but 2.57's identity screening, which stays last, a v20 draft's figure-matrix
   // findings, where its lists are schema-clean.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a

@@ -165,7 +165,7 @@ export function reviewReachAdvice(doc: unknown, inputs: ReachInputs): ReviewReac
       }
       // A v11 containment's groups, at every level in preorder, take a node's rule (version 2.23).
       if (hasContainmentForm(doc['schemaVersion']) && diagram['kind'] === CONTAINMENT_KIND) for (const { group, at } of groupsOf(diagram, i)) element(at, 'diagram-node', group);
-      // A v20 record's fields, stack's layers, timeline's events and matrix's columns, rows and cells take a node's rule (version 2.64).
+      // A v20 record's fields, stack's layers, timeline's events and matrix's columns, rows and cells take a node's rule (version 2.62).
       if (hasHtmlFigureForm(doc['schemaVersion']) && isHtmlFigureKind(diagram['kind'])) for (const { element: value, at } of htmlElementsOf(diagram, i)) element(at, 'diagram-node', value);
     });
     // A v12 model's elements take a node's rule and its cited relationships an edge's, each once at its model path (version 2.24); a

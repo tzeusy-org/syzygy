@@ -200,7 +200,7 @@ describe('hero regions: check (version 2.59)', () => {
   it('passes a v19 draft whose regions name drawn nodes and Poles of the draft, and one whose hero carries none', async () => {
     expect(await findingsOf(A, heroDraft(REGIONS))).toEqual(PASSED);
     expect(await findingsOf(A, heroDraft())).toEqual(PASSED);
-    // A v20 draft carries regions as a v19 draft does (version 2.64).
+    // A v20 draft carries regions as a v19 draft does (version 2.62).
     expect(await findingsOf(A, heroDraft(REGIONS, V20))).toEqual(PASSED);
     // A v18 hero that is a graph view passes too: before this change the kind test read the members, and a view's are not `nodes`.
     expect(await findingsOf(A, heroDraft(undefined, V18))).toEqual(PASSED);

@@ -963,7 +963,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   };
   // A v7 sequence or swimlane (version 2.5): its participants, lanes and steps are rendered as nodes are, its messages as edges are.
   // A v11 containment (version 2.23): each group, at every level, is rendered as a node is.
-  // A v20 record, stack, timeline or matrix (version 2.64): each field, layer, event, column, row and cell is rendered as a node is.
+  // A v20 record, stack, timeline or matrix (version 2.62): each field, layer, event, column, row and cell is rendered as a node is.
   const figureKind = (diagram: Readonly<Record<string, unknown>>): 'sequence' | 'swimlane' | typeof CONTAINMENT_KIND | HtmlFigureKind | undefined =>
     (hasFigureKindForm(doc['schemaVersion']) && (diagram['kind'] === 'sequence' || diagram['kind'] === 'swimlane') ? diagram['kind']
       : hasContainmentForm(doc['schemaVersion']) && diagram['kind'] === CONTAINMENT_KIND ? CONTAINMENT_KIND
@@ -1015,7 +1015,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
         };
         const records = (key: string): Readonly<Record<string, unknown>>[] => list(diagram[key]).filter(isRecord);
         const groupOf = (value: Readonly<Record<string, unknown>>): DraftContainmentGroup => ({ ...claimOf(value), children: list(value['children']).filter(isRecord).map(groupOf) });
-        // A withheld event's `when` is withheld with its label (version 2.64): it renders as nothing.
+        // A withheld event's `when` is withheld with its label (version 2.62): it renders as nothing.
         const eventOf = (value: Readonly<Record<string, unknown>>): DraftTimelineEvent => {
           const claim = claimOf(value);
           return { ...claim, when: withheldNote(value) === undefined ? title(value['when']) : '' };

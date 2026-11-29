@@ -480,7 +480,7 @@ function figureStructure(doc: Readonly<Record<string, unknown>>, add: (finding: 
   for (const finding of containmentFieldVersionFindings(doc)) add(finding);
   // `model` or a diagram's `view` in a v11 or earlier draft (version 2.24): likewise.
   for (const finding of modelFieldVersionFindings(doc)) add(finding);
-  // One of the four HTML figure kinds or their members in a v19 or earlier draft (version 2.64): likewise.
+  // One of the four HTML figure kinds or their members in a v19 or earlier draft (version 2.62): likewise.
   for (const finding of htmlFigureFieldVersionFindings(doc)) add(finding);
   const idsOf = (values: unknown): Set<string> => new Set(list(values).flatMap((entry) => (isRecord(entry) && text(entry['id']) !== undefined ? [text(entry['id'])!] : [])));
   list(doc['diagrams']).forEach((diagram, i) => {
@@ -827,7 +827,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
   const parameters = { pinnedRevision: pinned, maxQuestions };
   // v14 joins v12's members and v13's (version 2.33); its plan is read apart from the schema (figure-plan.ts).
   const current = issuedDraftSchema(parameters);
-  // v20 is the v14 to v19 schema with the four HTML figure kinds (version 2.64).
+  // v20 is the v14 to v19 schema with the four HTML figure kinds (version 2.62).
   const htmlKinds = htmlKindsDraftSchema(parameters);
   const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
@@ -878,7 +878,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       for (const at of containmentFieldVersionPaths(doc)) subsectionPaths.add(at);
       // `model` or a diagram's `view` in a v11 or earlier draft: likewise (version 2.24).
       for (const at of modelFieldVersionPaths(doc)) subsectionPaths.add(at);
-      // One of the four HTML figure kinds or their members in a v19 or earlier draft: likewise (version 2.64).
+      // One of the four HTML figure kinds or their members in a v19 or earlier draft: likewise (version 2.62).
       for (const at of htmlFigureFieldVersionPaths(doc)) subsectionPaths.add(at);
       // A view's `base` or a relationship's base end in a v12 or v14 draft: likewise; in a v15 draft, each read by its own form (version 2.35).
       const baseReading = baseSchemaReading(doc, current.defs);

@@ -100,7 +100,7 @@ export interface DraftSwimlaneStep extends DraftFigureElement { lane: string }
 export const CONTAINMENT_KIND = 'containment';
 /** A containment's group: a claim as a node is, with the groups drawn inside it, top to bottom. */
 export interface DraftContainmentGroup extends DraftFigureElement { children: DraftContainmentGroup[] }
-/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.64, schema v20): a record layout, a stack, a timeline and a comparison
+/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.62, schema v20): a record layout, a stack, a timeline and a comparison
  * matrix, rendered as page text rather than a drawing; operator-agent drafts only. None is a graph kind. */
 export const HTML_FIGURE_KINDS = ['record', 'stack', 'timeline', 'matrix'] as const;
 export type HtmlFigureKind = typeof HTML_FIGURE_KINDS[number];
