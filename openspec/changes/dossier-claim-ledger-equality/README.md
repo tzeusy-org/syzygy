@@ -2,8 +2,8 @@
 
 [Inferred] Version 2.83 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-5dhm.35 (pursuit 2026-11-21b, R6 slice 1). Check gains a comparison of the claim ledgers of two revisions of one draft, the fence a later editor session will stand behind: it may change how claims read and never what they claim.
 
-- The claim ledger of a revision: for each container of claim blocks (the introduction, the hero omission, each section and deep dive, each task route, each understanding item), its citations with each one's label, basis, judgement mark and Unknown reason, and its quotations with the citation each names; for the draft, its figure elements and code excerpts.
-- Two revisions compare equal across a rewording, a renamed identity, a reordering inside a container, a merge and a split; every change to a citation, label, basis, judgement mark, Unknown reason, quotation, figure element or code excerpt, and a claim moved to another container, is reported.
+- The claim ledger of a revision: for each container (each section, deep dive and task route by id, each understanding item, and every other member by name), its blocks' citations with each one's label, basis, judgement mark and Unknown reason, a count of its uncited Unknowns and judgements, its quotations with the citation each names, and, counted whole, its figure elements, code excerpts, dispositions, unresolved entries and clarifications.
+- Two revisions compare equal across a rewording, a renamed identity, a reordering inside a container, a merge and a split; every change to a citation, label, basis, judgement mark, Unknown reason, quotation, figure element, code excerpt, disposition, unresolved entry or clarification, and a claim moved to another container, is reported.
 - No command runs the comparison in this version: no finding, record, page, `machine.json` or brief byte changes, and the provider mode is unchanged.
 
 REQ-034 gains four scenarios.

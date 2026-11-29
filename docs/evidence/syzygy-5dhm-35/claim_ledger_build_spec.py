@@ -31,8 +31,9 @@ lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row 
             "MODIFIED requirement, REQ-polaris-generation-034, whose complete text below replaces the effective text that "
             f"the {PRED_NAME} version {PRED_VERSION} gave it. Check gains a comparison of the claim ledgers of two revisions "
             "of a draft: for each container of claim blocks, the citations its blocks carry with each one's label, basis, "
-            "judgement mark and Unknown reason, and its quotations with the citation each names; and, for the draft, its "
-            "figure elements and code excerpts. Two revisions compare equal across a rewording, a reordering inside a "
+            "judgement mark and Unknown reason, and its quotations with the citation each names; and, wherever they stand, "
+            "its figure elements, code excerpts, section and deep-dive dispositions, unresolved questions and clarifications. "
+            "Two revisions compare equal across a rewording, a reordering inside a "
             "container, a merge and a split, and every change to a citation, label, basis, judgement mark, Unknown reason, "
             "quotation, figure element or code excerpt is reported. No command runs the comparison in this version, so no "
             "finding, record, page or brief changes. Every other sentence and scenario of the predecessor is carried "
@@ -44,40 +45,48 @@ assert len(at) == 1, at
 LEDGER = (
     f'From version {V}, Syzygy\'s check SHALL be able to compare two revisions of one draft by their claim ledgers, so that a '
     'session that edits a draft which passed check may change how its claims read and never what they claim. The claim '
-    'ledger of a revision is read from the draft alone, with no repository, network or model: it reads the claim blocks '
+    'ledger of a revision is read from the draft alone, with no repository, network or model. It reads the claim blocks '
     'check reads for every other rule (the introduction, a declared hero omission, the blocks of each section\'s and deep '
     'dive\'s `paragraphs` with their children and the claims of their rich elements, each subsection\'s answer and '
-    'paragraphs, each task-route step and each understanding item), and assigns each to its container: the '
-    'introduction, the hero omission, each section and each deep dive by its `id` (a subsection\'s blocks are its '
-    'section\'s), each task route by its `id`, and each understanding item by its name. For each container the ledger '
-    'holds a set of claim atoms and a set of quotation atoms. A claim atom is one citation of one block, the citation '
-    'being the citation record without its `id`, with the block\'s marking: its label, its basis with the sorted '
-    'identifiers of `executionIds`, whether it carries the judgement mark, and its Unknown reason; a block that cites '
-    'nothing gives one claim atom with no citation. A quotation atom is one quotation of a block, as check pairs it with '
-    '`quotations`: its quoted text, or the place of a quotation never closed, with the citation record it names without '
-    'its `id`, or the name where it names no citation of its block. For the whole draft the ledger also holds, each with '
-    'its count, every record carrying `epistemic` wherever it stands, every figure of `diagrams` whole, the hero\'s '
-    '`figure` member, and every element of kind `code` without its `id` and `language`.')
+    'paragraphs, each task-route step and each understanding item), and assigns each to its container: each section, deep '
+    'dive and task route by its `id` (a subsection\'s blocks are its section\'s), each understanding item by its name, and '
+    'every other member of the draft by its own name, so the introduction and the hero are each a container. For each '
+    'container the ledger holds a set of claim atoms and a set of quotation atoms. A claim atom is one citation of one '
+    'block, the citation being the citation record without its `id`, with the block\'s marking: its label, its basis with '
+    'the sorted identifiers of `executionIds`, whether it carries the judgement mark, and its Unknown reason; a block that '
+    'cites nothing gives one claim atom with no citation, and the ledger also counts, per marking, the blocks that cite '
+    'nothing and are labelled Unknown or carry the judgement mark. A quotation atom is one quotation of a block, as check '
+    'pairs it with `quotations`: its quoted text, or the place of a quotation never closed, with the citation record it '
+    'names without its `id`, or the name where it names no citation of its block. The ledger also counts, each in the '
+    'container it stands in and with every citation record\'s `id` left out: every record carrying `epistemic` and every '
+    'figure of `diagrams` whole, and the hero\'s `figure` member, as figure elements; every element of kind `code` without '
+    'its `id` and `language`, as code excerpts; each section\'s and deep dive\'s `disposition`; each entry of `unresolved` '
+    'without its `id` and `question`; and each clarification without its `id`.')
 
 COMPARE = (
     'Two revisions SHALL compare equal exactly when, in every container, both hold the same citations, each with the '
-    'same set of markings, and the same quotation atoms, and the draft holds the same figure elements and code excerpts '
-    'with the same counts. Every difference SHALL be reported, in order of container, then citation, then field: a '
-    'citation one revision\'s container holds and the other\'s does not, named added or removed with the markings it '
-    'carries; a citation whose set of markings differs, named by each of `label`, `basis`, `judgement` and `unknown` whose '
-    'set of values differs, with both sets, or, where no one member\'s set differs and the markings still differ, as '
-    '`marking`; the quotation atoms one revision\'s container holds and the other\'s does not, as `quotation`; and the '
-    'figure elements and code excerpts that differ in count, as `figure` and `excerpt`. So a rewording of a block\'s '
-    'prose outside its quotations, a renamed block or citation identity, a reordering of blocks within a container, a '
-    'merge of two blocks of one container into one that carries both citation lists, and the split of one block into '
-    'two that carry its citations between them compare equal; and a citation added, dropped or changed in its path or '
-    'lines, a label, basis, judgement mark or Unknown reason changed, a quoted character changed or a quotation named to '
-    'another citation, a claim moved to another container, and any change to a figure element or code excerpt are each '
-    'reported. The ledger compares evidence and marking, never meaning: a rewording that changes what a block asserts '
-    'while keeping its citations and markings, and the removal of a block whose every atom another block of the same '
-    'container carries, compare equal, and the fidelity review judges them. In this version no command, step or record '
-    'runs the comparison: check\'s findings, its records, the rendered pages, `machine.json` and the brief are exactly '
-    f'those of version {PRED_VERSION}, and the provider mode is unchanged.')
+    'same set of markings, the same counts of uncited Unknown and judgement blocks, the same quotation atoms, and the '
+    'same counted values with the same counts. Every difference SHALL be reported, container by container in code-unit '
+    'order of their names; within a container, first the claim atoms by citation, then the uncited counts, then the '
+    'quotations, then the figure elements, code excerpts, dispositions, unresolved entries and clarifications: a citation '
+    'one revision\'s container holds and the other\'s does not, named added or removed with the markings it carries; a '
+    'citation whose set of markings differs, named by each of `label`, `basis`, `judgement` and `unknown` whose set of '
+    'values differs, with both sets, or, where no one member\'s set differs and the markings still differ, as `marking`; '
+    'an uncited Unknown or judgement marking both revisions carry in a different number of blocks, as `unknown` or '
+    '`judgement`; the quotation atoms one revision\'s container holds and the other\'s does not, as `quotation`; and the '
+    'counted values that differ in count, as `figure`, `excerpt`, `disposition`, `unresolved` and `clarification`. So a '
+    'rewording of a block\'s prose outside its quotations or of an unresolved question, a renamed block, citation, code '
+    'excerpt or unresolved identity, a reordering of blocks within a container, a merge of two blocks of one container '
+    'into one that carries both citation lists, and the split of one block into two that carry its citations between '
+    'them compare equal; and a citation added, dropped or changed in its path or lines, a label, basis, judgement mark or '
+    'Unknown reason changed, one of two alike uncited Unknowns or judgements removed, a quoted character changed or a '
+    'quotation named to another citation, a claim or code excerpt moved to another container, and any change to a figure '
+    'element, code excerpt, disposition, unresolved entry or clarification, its wording included, are each reported. The '
+    'ledger compares evidence and marking, never meaning: a rewording that changes what a block asserts, or bounds it by '
+    'another `scope`, while keeping its citations and markings, and the removal of a cited block whose every atom another '
+    'block of the same container carries, compare equal, and the fidelity review judges them. In this version no command, '
+    'step or record runs the comparison: check\'s findings, its records, the rendered pages, `machine.json` and the brief '
+    f'are exactly those of version {PRED_VERSION}, and the provider mode is unchanged.')
 
 lines[at[0] + 1:at[0] + 1] = ['', LEDGER, '', COMPARE]
 text = '\n'.join(lines)
@@ -96,10 +105,13 @@ text = text + ('\n#### Scenario: A change of how claims read compares equal\n\n'
     '- **WHEN** the draft of the first comparison scenario is compared with revisions that each make one change: `p2`\'s '
     'citation ends at line 3; `p2` is labelled Unknown; `p2` carries the judgement mark; an Unknown block of `s1` names '
     'another reason; an execution claim of `s1` names another command; one character inside `p1`\'s quotation changes; '
-    'a node label of a figure changes; and a code excerpt\'s citation ends one line later\n'
+    'a node label of a figure changes; a code excerpt\'s citation ends one line later; `s1`\'s disposition changes from '
+    'unresolved to omitted; and an entry of `unresolved` is deleted\n'
     '- **THEN** each comparison reports at least one difference, in field `citation`, `label`, `judgement`, `unknown`, '
-    '`basis`, `quotation`, `figure` and `excerpt` respectively, the first naming the citation removed and the citation '
-    'added, and the second `label` changed from `inferred` to `unknown` for `p2`\'s citation\n'
+    '`basis`, `quotation`, `figure`, `excerpt`, `disposition` and `unresolved` respectively, the first naming the citation '
+    'removed and the citation added, and the second `label` changed from `inferred` to `unknown` for `p2`\'s citation\n'
+    '- **AND** a revision that deletes one of two Unknown blocks of `s1` that cite nothing and give the same reason reports '
+    '`unknown` removed\n'
     '- **AND** the comparison of a revision that moves `p2` to section `s2` reports its citation removed from `s1` and '
     'added to `s2`\n'
     '\n#### Scenario: The comparison reads only the two drafts\n\n'

@@ -3983,7 +3983,7 @@ CLEQ_REPLACES = (POLARIS_ID + "034",)
 CLEQ_COUNT_SCOPE = "With the claim-ledger equality"
 CLEQ_COUNT_PREFIX = "With the claim-ledger equality version effective, Polaris has "
 CLEQ_SUBJECTS = {
-    CLEQ_SPEC: "abbc58c2876fe656d342cf92f66e1883bbce4effc6a0209928b4107136121edf",
+    CLEQ_SPEC: "96b64bbfe28fa44b6998d1a3cb13ab3479567039a09803e1ab833c410468a63c",
 }
 CLEQ_BOUND_PARTS = len(CLEQ_SUBJECTS)
 

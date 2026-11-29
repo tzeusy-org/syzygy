@@ -61,7 +61,7 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and four scenarios added after the reading depth of version 2.65: the claim ledger of a draft revision (its containers, claim atoms, quotation atoms, figure elements and code excerpts), and the comparison of two revisions' ledgers with what it reports and what it cannot see, and that no command runs it in this version. This changes what the text requires where it was silent: check gains a pure comparison; no draft schema, brief, finding, record, page or `machine.json` byte changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and four scenarios added after the reading depth of version 2.65: the claim ledger of a draft revision (its containers, claim atoms, uncited Unknown and judgement counts, quotation atoms, and its counted figure elements, code excerpts, dispositions, unresolved entries and clarifications), and the comparison of two revisions' ledgers with what it reports and what it cannot see, and that no command runs it in this version. This changes what the text requires where it was silent: check gains a pure comparison; no draft schema, brief, finding, record, page or `machine.json` byte changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 

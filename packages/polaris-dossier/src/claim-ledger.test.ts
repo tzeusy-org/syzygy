@@ -125,12 +125,85 @@ describe('each ledger field has its own mutation, each reported', () => {
     ]);
   });
 
-  it('one figure element', () => {
-    expect(fields((d) => { d.diagrams[0].nodes[0].label = 'Caller'; })).toEqual(['figure']);
+  it('one figure element: a node label', () => {
+    expect(diff((d) => { d.diagrams[0].nodes[0].label = 'Caller'; }).map((found) => [found.container, found.field, found.change])).toEqual([
+      ['diagrams', 'figure', 'changed'],
+    ]);
   });
 
-  it('one code excerpt', () => {
-    expect(fields((d) => { core(d)[3].citation.endLine = 10; })).toEqual(['excerpt']);
+  it('one figure element: a node marking, reported with its values', () => {
+    // The node is counted on its own and inside its diagram, so both are reported in the one figure difference.
+    const found = diff((d) => { d.diagrams[0].nodes[0].epistemic = 'unknown'; });
+    expect(found.map((entry) => [entry.container, entry.field, entry.change, entry.before.length, entry.after.length])).toEqual([['diagrams', 'figure', 'changed', 2, 2]]);
+    expect(found[0]!.before).toContain('{"citations":["{\\"endLine\\":2,\\"path\\":\\"src/kestrel.c\\",\\"startLine\\":1}"],"epistemic":"inferred","id":"n1","label":"Client"}');
+    expect(found[0]!.after).toContain('{"citations":["{\\"endLine\\":2,\\"path\\":\\"src/kestrel.c\\",\\"startLine\\":1}"],"epistemic":"unknown","id":"n1","label":"Client"}');
+  });
+
+  it('one code excerpt, reported with its values in its section', () => {
+    expect(diff((d) => { core(d)[3].citation.endLine = 10; })).toEqual([
+      { container: 'sections/core', field: 'excerpt', change: 'changed', citation: null,
+        before: ['{"citation":{"endLine":9,"path":"src/kestrel.c","startLine":6},"kind":"code"}'],
+        after: ['{"citation":{"endLine":10,"path":"src/kestrel.c","startLine":6},"kind":"code"}'] },
+    ]);
+  });
+
+  it('a code excerpt moved to another section', () => {
+    expect(diff((d) => { d.sections[1].paragraphs.push(core(d)[3]); core(d).splice(3, 1); }).map((found) => [found.container, found.field, found.change])).toEqual([
+      ['sections/core', 'excerpt', 'removed'],
+      ['sections/storage', 'excerpt', 'added'],
+    ]);
+  });
+
+  it('one section disposition', () => {
+    const base = edit((d) => { d.sections[1].disposition = { kind: 'unresolved', reason: 'No source names the store.', citations: [cite('c-d', 'src/store.c', 1, 1)] }; });
+    const kind = structuredClone(base);
+    kind.sections[1].disposition.kind = 'omitted';
+    const dropped = structuredClone(base);
+    dropped.sections[1].disposition.citations = [];
+    expect([kind, dropped].map((revision) => claimLedgerDifferences(base, revision).map((found) => [found.container, found.field, found.change]))).toEqual([
+      [['sections/storage', 'disposition', 'changed']],
+      [['sections/storage', 'disposition', 'changed']],
+    ]);
+  });
+
+  it('one unresolved question: deleted, or its citation changed', () => {
+    const base = edit((d) => { d.unresolved = [{ id: 'q1', question: 'How do keys expire?', reason: 'No source says.', citations: [cite('c-q', 'src/kestrel.c', 7, 7)] }]; });
+    const gone = structuredClone(base);
+    gone.unresolved = [];
+    const moved = structuredClone(base);
+    moved.unresolved[0].citations[0].startLine = 6;
+    const reworded = structuredClone(base);
+    reworded.unresolved[0].question = 'When do keys expire?';
+    reworded.unresolved[0].id = 'q-renamed';
+    expect([gone, moved, reworded].map((revision) => claimLedgerDifferences(base, revision).map((found) => [found.container, found.field, found.change]))).toEqual([
+      [['unresolved', 'unresolved', 'removed']],
+      [['unresolved', 'unresolved', 'changed']],
+      [],
+    ]);
+  });
+
+  it('one clarification: its evidence added', () => {
+    const base = edit((d) => { d.clarifications = [{ id: 'k1', question: 'Which store?', evidence: [], consequence: 'Scope.', options: [], answer: 'The memory store.', answerKind: 'free-text', attribution: 'operator' }]; });
+    const cited = structuredClone(base);
+    cited.clarifications[0].evidence = [cite('c-k', 'src/store.c', 1, 1)];
+    expect(claimLedgerDifferences(base, cited).map((found) => [found.container, found.field, found.change])).toEqual([['clarifications', 'clarification', 'changed']]);
+  });
+
+  it('one of two alike uncited Unknowns deleted', () => {
+    const base = edit((d) => { core(d).push({ id: 'p4', label: 'unknown', reason: 'missing-evidence', text: 'No source says how snapshots rotate.', citations: [] }); });
+    const deleted = structuredClone(base);
+    deleted.sections[0].paragraphs.pop();
+    expect(claimLedgerDifferences(base, deleted)).toEqual([
+      { container: 'sections/core', field: 'unknown', change: 'removed', citation: null,
+        before: ['{"basis":null,"judgement":false,"label":"unknown","unknown":"missing-evidence"}'], after: [] },
+    ]);
+  });
+
+  it('one of two alike uncited judgements deleted', () => {
+    const base = edit((d) => { core(d).push({ id: 'p5', label: 'inferred', basis: 'source', judgement: true, text: 'The code is tidy.', citations: [] }); });
+    const deleted = structuredClone(base);
+    deleted.sections[0].paragraphs.pop();
+    expect(claimLedgerDifferences(base, deleted).map((found) => [found.field, found.change])).toEqual([['judgement', 'removed']]);
   });
 
   it('a claim moved to another section', () => {
@@ -153,3 +226,93 @@ describe('each ledger field has its own mutation, each reported', () => {
     expect(claimLedgerDifferences(base, traded).map((found) => found.field)).toEqual(['marking']);
   });
 });
+
+describe('containers, quotation pairing and identities', () => {
+  const heroDraft = (): Draft => ({
+    ...draft(), schemaVersion: 'polaris-dossier-local-draft-v10',
+    hero: { omitted: { id: 'h1', label: 'unknown', reason: 'missing-evidence', text: 'No figure fits.', citations: [] } },
+    taskRoutes: [
+      { id: 'r1', title: 'Build it', steps: [{ id: 'st1', label: 'inferred', basis: 'source', text: 'Run make.', citations: [cite('c-st1', 'Makefile', 1, 2)], quotations: [] }] },
+      { id: 'r2', title: 'Run it', steps: [{ id: 'st2', label: 'inferred', basis: 'source', text: 'Start the server.', citations: [cite('c-st2', 'src/main.c', 1, 2)], quotations: [] }] },
+    ],
+    understanding: {
+      purpose: [{ id: 'u1', label: 'inferred', statement: 'It stores keys.', scope: 'The server.', citations: [cite('u-c1', 'src/kestrel.c', 1, 5)] }],
+      beneficiary: [{ id: 'u2', label: 'inferred', statement: 'Operators.', scope: 'The docs.', citations: [cite('u-c2', 'docs/notes.txt', 1, 1)] }],
+    },
+  });
+  const heroDiff = (change: (d: Draft) => void): string[][] => {
+    const after = structuredClone(heroDraft());
+    change(after);
+    return claimLedgerDifferences(heroDraft(), after).map((found) => [found.container, found.field, found.change]);
+  };
+
+  it('keys the hero omission as the hero', () => {
+    expect(heroDiff((d) => { d.hero.omitted.reason = 'not-applicable'; })).toEqual([['hero', 'unknown', 'changed']]);
+  });
+
+  it('keys a hero figure as the hero', () => {
+    const figure = (d: Draft): void => { d.hero = { figure: 'd1' }; };
+    const before = structuredClone(heroDraft());
+    figure(before);
+    const after = structuredClone(before);
+    after.hero.figure = 'd2';
+    expect(claimLedgerDifferences(before, after).map((found) => [found.container, found.field, found.change, found.before, found.after])).toEqual([
+      ['hero', 'figure', 'changed', ['"d1"'], ['"d2"']],
+    ]);
+  });
+
+  it('keys each task route by its id', () => {
+    expect(heroDiff((d) => { d.taskRoutes[1].steps.push(d.taskRoutes[0].steps.pop()); })).toEqual([
+      ['taskRoutes/r1', 'citation', 'removed'],
+      ['taskRoutes/r2', 'citation', 'added'],
+    ]);
+  });
+
+  it('keys each understanding item by its name', () => {
+    expect(heroDiff((d) => { d.understanding.beneficiary.push(d.understanding.purpose[0]); d.understanding.purpose = [d.understanding.beneficiary[0]]; })).toEqual([
+      ['understanding/beneficiary', 'citation', 'added'],
+      ['understanding/purpose', 'citation', 'added'],
+      ['understanding/purpose', 'citation', 'removed'],
+    ]);
+  });
+
+  it('pairs quotations as check does: a lead-in with no quote after it names nothing', () => {
+    const bare = edit((d) => { core(d)[0].text = 'The project states: so. The project states: "Each command runs to completion." So commands never interleave.'; });
+    expect(claimLedgerDifferences(draft(), bare)).toEqual([]);
+  });
+
+  it('keeps an unclosed quotation by its place', () => {
+    const unclosed = edit((d) => { core(d)[0].text = 'The project states: "Each command runs to completion. So commands never interleave.'; });
+    expect(claimLedgerDifferences(draft(), unclosed)).toEqual([
+      { container: 'sections/core', field: 'quotation', change: 'changed', citation: null,
+        before: [`["Each command runs to completion.",${C1}]`], after: [`[{"unterminated":0},${C1}]`] },
+    ]);
+  });
+
+  it('leaves out a code excerpt\'s id and language and every citation id inside a figure', () => {
+    expect(diff((d) => {
+      core(d)[3].id = 'x-renamed';
+      core(d)[3].language = 'text';
+      core(d)[3].citation.id = 'c-x-renamed';
+      d.diagrams[0].nodes[0].citations[0].id = 'c-n-renamed';
+    })).toEqual([]);
+  });
+
+  it('reports in container order, claim atoms before quotations before counted fields', () => {
+    const many = diff((d) => {
+      core(d)[0].text = 'The project states: "Each command runs to completion!" So commands never interleave.';
+      core(d)[1].label = 'unknown';
+      core(d)[3].citation.endLine = 10;
+      d.introduction.judgement = true;
+      d.diagrams[0].title = 'Flow of a command';
+    });
+    expect(many.map((found) => [found.container, found.field])).toEqual([
+      ['diagrams', 'figure'],
+      ['introduction', 'judgement'],
+      ['sections/core', 'label'],
+      ['sections/core', 'quotation'],
+      ['sections/core', 'excerpt'],
+    ]);
+  });
+});
+
