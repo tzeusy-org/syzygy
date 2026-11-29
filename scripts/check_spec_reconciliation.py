@@ -15565,7 +15565,7 @@ def hpole_cases(tmp, base, witnesses, failures):
     """Guard the hero Poles's row, its predecessor, its checked spec bytes and its retirement.
 
     The selftest base is projected onto the history before the v2.36 source-example advice, so the
-    v2.58 walk coverage this version stands on is not effective there either, and the hero Poles
+    v2.62 cliffs this version stands on is not effective there either, and the hero Poles
     can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
     """
     original = read_text(base, HPOLE_SPEC)
@@ -15608,12 +15608,12 @@ def hpole_cases(tmp, base, witnesses, failures):
                "an unrelated row does not claim this adoption", r1 + r2,
                text is None and not r1 and not r2, baseline=True)
 
-    # The row without an effective v2.58 predecessor is refused, and the census keeps the predecessor.
+    # The row without an effective v2.62 predecessor is refused, and the census keeps the predecessor.
     ledger.write_text(pending + row)
     text, r1, r2 = hpole_binding(tree)
     after, after_findings = census(tree)
-    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.58", r1 + r2,
-           text is None and not r2 and any("prior v2.58 walk coverage" in finding for finding in r1)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.62", r1 + r2,
+           text is None and not r2 and any("prior v2.62 cliffs" in finding for finding in r1)
            and after["POLARIS"] == prior)
 
     for name, old, new, detail in (
