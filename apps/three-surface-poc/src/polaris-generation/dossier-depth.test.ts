@@ -131,11 +131,12 @@ describe('reading depth: the review repairs of #1083 (version 2.65)', () => {
     expect(replica!.inner).toContain('<span class="term-pop" data-glossary-entry="glossary/replica" data-epistemic="inferred">');
   });
 
-  it('promotes a non-normative block a secret detector matched, which renders Syzygy\'s withheld words (N5)', () => {
+  it('promotes a non-normative block a secret detector matched, which renders Syzygy\'s withheld words, and no other (N5)', () => {
     const index = renderLocalDossier(depthInput('framing')).files.get('index.html')!;
-    expect(named(index)).toEqual(['2 figure-f1', '1 block-p1', '1 block-p2', '3 block-p3']);
+    expect(named(index)).toEqual(['2 figure-f1', '1 block-p1', '1 block-p2', '2 block-p8', '3 block-p3']);
     expect(wrappers(index)[2]!.inner).toContain('data-non-normative="p2"');
-    expect(index).toContain(state('1 block', '1 figure', '1 block', '0 figures'));
+    expect(wrappers(index)[3]!.inner).toContain('data-non-normative="p8"');
+    expect(index).toContain(state('2 blocks', '1 figure', '1 block', '0 figures'));
   });
 });
 

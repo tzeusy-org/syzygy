@@ -430,7 +430,8 @@ export function codeExcerptInput(split = false, variant: ExcerptVariant = 'lf'):
  * cell and `p6`; `withheld` is `promoted` with `p4` a withheld item. The review repairs of #1083 add five variants of `plain`: `callout`
  * marks `p1` worth knowing; `notices` adds an unresolved `fu` and a produced `fd` homed on the deep dive `gone`, which has no page; `shared`
  * makes `f1`'s first node `m` an Unknown element of the model that a second flow `f4` also draws; `term` writes the Unknown glossary term
- * `mystery` into `p2` and adds `p7`, which uses the Inferred term `replica`; and `framing` makes `p2` a non-normative block a secret detector matched. `depth` false renders the same draft as
+ * `mystery` into `p2` and adds `p7`, which uses the Inferred term `replica`; and `framing` makes `p2` a non-normative block a secret detector matched and adds `p8`, a
+ * non-normative block it did not. `depth` false renders the same draft as
  * schema v20 does. */
 export type DepthVariant = 'plain' | 'promoted' | 'withheld' | 'callout' | 'notices' | 'shared' | 'term' | 'framing';
 export function depthInput(variant: DepthVariant = 'plain', depth = true): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
@@ -483,7 +484,11 @@ export function depthInput(variant: DepthVariant = 'plain', depth = true): { rea
     blocks.set('p7', claim('A replica follows.'));
     own = [...own, paragraph('p7')];
   }
-  if (variant === 'framing') blocks.set('p2', { ...claim('[withheld: a secret detector matches this text]'), marking: 'non-normative', secretMatched: true });
+  if (variant === 'framing') {
+    blocks.set('p2', { ...claim('[withheld: a secret detector matches this text]'), marking: 'non-normative', secretMatched: true });
+    blocks.set('p8', { ...claim('A comparison, framed.'), marking: 'non-normative' });
+    own = [...own, paragraph('p8')];
+  }
   const draft = local.draft as unknown as Record<string, unknown>;
   return { sources, local: { ...local, ...extra, blocks: blocks as LocalRenderInput['blocks'], citationLines: new Map(), ...(depth ? { readingDepth: true as const } : {}),
     draft: { ...draft, unresolved: [], diagrams,
