@@ -408,3 +408,31 @@ as 2.62 with row A-354, and moved when main took 2.62 for the cliffs change):
   is claim text; the lists carry their role and the table its name; `figure-matrix` stays before
   2.57's identity screening; the finding order is explicit. One more scenario detail was
   corrected while aligning the code: the members scenario now uses the rule's own words.
+
+## Delivery: syzygy-3efd.44, the CLI and library packs
+
+- [Observed] Version 2.4's shape-pack clause shipped exactly two packs and one trait rule and fixed
+  a pack's members, so the slice needed a spec: REQ-034 2.69, `openspec/changes/dossier-cli-library-packs/`,
+  built over claim-ledger equality 2.83 by an anchored script and wired pending after it.
+- What it adds:
+  - a second pack format with a `pagePlan` member; `default@1` and `server@1` keep format 1 and
+    every byte;
+  - `cli@1`, selected by `cli-entry@1` (a `main.rs` in `src`, a `.rs` file in `src/bin`, a
+    `__main__.py`): the command-line form of interfaces, configuration, and a three-entry plan;
+  - `library@1`, selected by `library-entry@1` (a `lib.rs` in `src`, a top-level package's
+    `__init__.py`): public API and embedding, and a three-entry plan.
+- Page plans compose by identity, as dimensions do. A crate with a binary and a library gets
+  `first-use` once, in the library's words. The plan sits at the end of the composed standards'
+  Structure section, so the brief record's digest and the design packet's recomposition cover it.
+- The brief record and check's structure record name both traits. A server tree's brief is still
+  `polaris-reader-standards-v1` byte for byte, and the provider golden is unchanged.
+- Proven on the synthetic shapes of syzygy-3efd.23:
+  - the Rust CLI selects `cli@1`, the Python library `library@1`, and the notebook pipeline's
+    package `library@1`;
+  - the other six shapes select the default alone.
+- Mutation:
+  - round 1 (record `docs/evidence/syzygy-3efd-44/packs-mutation-r1-2026-11-29.json`) killed 35
+    of 36;
+  - its survivor (a plan over version 1's dimensions read as version 1) was closed by a test, and
+    round 2 kills it (`packs-mutation-r2-2026-11-29.json`).
+- Left for syzygy-3efd.45: declarative recognizers and packs read from files at run time.
