@@ -1109,7 +1109,7 @@ function walk(value: unknown, at: string, visit: (value: Readonly<Record<string,
 
 /** Every claim form in one entry of a section's or deep dive's `paragraphs`, with its JSON path: a block and its children, or each
  * text-bearing cell or item of a v1.3 rich element (syzygy-mea.10.5). An element's labels are presentation and are no claim. */
-export function contentClaims(at: string, entry: unknown, visit: (at: string, value: Readonly<Record<string, unknown>>) => void): void {
+export function contentClaims(at: string, entry: unknown, visit: (at: string, value: Readonly<Record<string, unknown>>) => void, analogies = false): void {
   if (!isRecord(entry)) return;
   const each = (key: string, inner: (item: Readonly<Record<string, unknown>>, at: string) => void): void =>
     list(entry[key]).forEach((item, k) => { if (isRecord(item)) inner(item, `${at}.${key}[${k}]`); });
@@ -1121,13 +1121,14 @@ export function contentClaims(at: string, entry: unknown, visit: (at: string, va
     case 'table':
       each('rows', (row, rowAt) => list(row['cells']).forEach((cell, c) => { if (isRecord(cell) && cell['kind'] !== 'empty') visit(`${rowAt}.cells[${c}]`, cell); }));
       return;
-    case 'callout': each('children', (child, childAt) => contentClaims(childAt, child, visit)); return;
+    case 'callout': each('children', (child, childAt) => contentClaims(childAt, child, visit, analogies)); return;
     case 'steps': each('items', (item, itemAt) => visit(itemAt, item)); return;
     case 'definitions': each('entries', (item, itemAt) => { if (isRecord(item['definition'])) visit(`${itemAt}.definition`, item['definition']); }); return;
     case 'cards': each('items', (item, itemAt) => { if (isRecord(item['body'])) visit(`${itemAt}.body`, item['body']); }); return;
-    case 'details': each('elements', (item, itemAt) => contentClaims(itemAt, item, visit)); return;
-    // A v22 analogy (version 2.66): its likeness and its limit are claim blocks, as a callout's blocks are.
-    case 'analogy': for (const key of ['likeness', 'limit'] as const) if (isRecord(entry[key])) visit(`${at}.${key}`, entry[key]); return;
+    case 'details': each('elements', (item, itemAt) => contentClaims(itemAt, item, visit, analogies)); return;
+    // A v22 analogy (version 2.66): its likeness and its limit are claim blocks, as a callout's blocks are. In an earlier draft the kind is
+    // a schema finding and its halves are no block, so check reports what version 2.80 reports.
+    case 'analogy': if (!analogies) return; for (const key of ['likeness', 'limit'] as const) if (isRecord(entry[key])) visit(`${at}.${key}`, entry[key]); return;
     default: return;
   }
 }
@@ -1144,6 +1145,7 @@ function routeSteps(doc: Readonly<Record<string, unknown>>, visit: (step: Readon
  * of task routes) and the understanding record's items. */
 export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
   const out: Block[] = [];
+  const analogies = hasExampleForm(doc['schemaVersion']);
   const claim = (at: string, value: Readonly<Record<string, unknown>>): Block =>
     ({ at, value, textKey: 'text', allowed: ['inferred', 'unknown', 'non-normative'], quotable: 'inferred', unquotable: CLAIM_UNQUOTABLE });
   if (isRecord(doc['introduction'])) out.push(claim('$.introduction', doc['introduction']));
@@ -1154,12 +1156,12 @@ export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
   for (const part of ['sections', 'deepDives'] as const) {
     list(doc[part]).forEach((container, i) => {
       if (!isRecord(container)) return;
-      list(container['paragraphs']).forEach((entry, j) => contentClaims(`$.${part}[${i}].paragraphs[${j}]`, entry, (at, value) => out.push(claim(at, value))));
+      list(container['paragraphs']).forEach((entry, j) => contentClaims(`$.${part}[${i}].paragraphs[${j}]`, entry, (at, value) => out.push(claim(at, value)), analogies));
       // A v8 section's subsections follow its own paragraphs (version 2.16): each answer, then that subsection's paragraphs. Their claims
       // are the section's for every rule; in an earlier draft the member is field-version and none of it is a block.
       if (part === 'sections') subsectionsOfSection(doc, container, `$.sections[${i}]`, (subsection, at) => {
         if (isRecord(subsection['answer'])) out.push(claim(`${at}.answer`, subsection['answer']));
-        list(subsection['paragraphs']).forEach((entry, k) => contentClaims(`${at}.paragraphs[${k}]`, entry, (inner, value) => out.push(claim(inner, value))));
+        list(subsection['paragraphs']).forEach((entry, k) => contentClaims(`${at}.paragraphs[${k}]`, entry, (inner, value) => out.push(claim(inner, value)), analogies));
       });
     });
   }

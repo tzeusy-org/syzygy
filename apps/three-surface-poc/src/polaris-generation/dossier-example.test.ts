@@ -64,6 +64,16 @@ describe('the running example\'s ribbon (version 2.66)', () => {
     expect(withheld.get('poles/1.html')).toMatch(/<p data-unknown-reason="excluded-content"[^>]* data-withheld-sources="1"[^>]* data-epistemic="unknown" id="block-e2">/u);
   });
 
+  it('keeps a step lifted into its page\'s worth-knowing callout: its link lands there, and the ribbon is unchanged', () => {
+    const input = exampleInput({ example: SAVING });
+    const lifted = renderLocalDossier({ ...input, local: { ...input.local, worthKnowing: { blockIds: ['e2'], nonePoles: [] } } }).files;
+    const pole = lifted.get('poles/1.html')!;
+    expect(afterLegend(pole, RIBBON_POLE.length)).toBe(RIBBON_POLE);
+    expect(pole.match(/id="block-e2"/gu)).toHaveLength(1);
+    const callout = /<aside class="callout callout-important worth-knowing"[^]*?<\/aside>/u.exec(pole)?.[0] ?? '';
+    expect(callout).toContain('id="block-e2"');
+  });
+
   it('renders nowhere where the draft layer is Unknown', () => {
     const input = exampleInput({ example: SAVING });
     const unknown = renderLocalDossier({ ...input, local: { ...input.local, draftLayer: { state: 'unknown', reason: 'missing-declaration', why: ['fixture'] } } }).files;

@@ -9,6 +9,7 @@ import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { renderRun, type DossierRenderer, type RenderDeps } from './render.js';
 import { fidelityCriteria } from './review-packet.js';
+import { paragraphsOf } from './walk.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 import { buildDossierScreen } from './screen.js';
@@ -25,7 +26,7 @@ const RENDERER_MODULE = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-p
 const NOW = Date.UTC(2026, 10, 23, 12, 0, 0);
 const LATER = NOW + 60_000;
 const RUN_ID = `run-${'e'.repeat(32)}`;
-const V21 = 'polaris-dossier-local-draft-v21', V22 = 'polaris-dossier-local-draft-v22';
+const V7 = 'polaris-dossier-local-draft-v7', V8 = 'polaris-dossier-local-draft-v8', V21 = 'polaris-dossier-local-draft-v21', V22 = 'polaris-dossier-local-draft-v22';
 
 const LIVE_POLICY = JSON.parse(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json'), 'utf8'));
 const POLICY = new TextEncoder().encode(JSON.stringify({
@@ -341,6 +342,28 @@ describe('the analogy: check (version 2.66)', () => {
     const limit = inferred('m1', { citations: [{ id: 'c-m1', path: 'docs/absent.md', startLine: 1, endLine: 1 }] });
     const { findings } = await findingsOf(A, exampleDraft(undefined, { store: [inferred('e2'), analogy('a1', framing('l1'), limit)] }));
     expect(findings.filter((f) => f.at.startsWith('$.sections[1].paragraphs[1]')).map((f) => `${f.kind} ${f.at}`)).toEqual(['path-absent $.sections[1].paragraphs[1].limit.citations[0].path']);
+  });
+
+  it('reads an analogy in a v8 or v21 draft as a schema finding alone, its halves no claim block (version 2.80\'s findings)', async () => {
+    const { children: _c, ...uncited } = inferred('l1', { citations: [] });
+    for (const version of [V8, V21]) {
+      const { findings } = await findingsOf(A, exampleDraft(undefined, { version, store: [inferred('e2'), analogy('a1', uncited, inferred('m1'))] }));
+      expect(findings.filter((f) => f.at.startsWith('$.sections[1].paragraphs[1]')).map((f) => f.kind), version).toEqual(['schema']);
+      expect(findings.filter((f) => f.kind === 'analogy'), version).toEqual([]);
+    }
+  });
+
+  it('reports no analogy finding for a v7 draft, whose subsections are a field-version finding read no further', async () => {
+    const draft = exampleDraft(undefined, { version: V7 });
+    draft['sections'][1].subsections[0].paragraphs.push(analogy('a1', inferred('l1', { children: undefined }), { id: 'm1', label: 'unknown', reason: 'missing-evidence', text: 'x', citations: [] }));
+    const { findings } = await findingsOf(A, draft);
+    expect(findings.filter((f) => f.at.startsWith('$.sections[1].subsections'))).toEqual([{ kind: 'field-version', at: '$.sections[1].subsections', detail: expect.any(String) }]);
+    expect(findings.filter((f) => f.kind === 'analogy')).toEqual([]);
+  });
+
+  it('never lets a walk step name an analogy: a place\'s walkable paragraphs leave it out', () => {
+    const place = { paragraphs: [inferred('p1'), analogy('a1', framing('l1'), inferred('m1')), inferred('p2')] };
+    expect([...paragraphsOf(place, 'sections').keys()]).toEqual(['p1', 'p2']);
   });
 
   it('refuses an analogy inside a callout as a schema finding', async () => {
