@@ -68,6 +68,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/response-limits.test.ts',
   'apps/three-surface-poc/src/restart.test.ts',
   'apps/three-surface-poc/src/routes.test.ts',
+  'apps/three-surface-poc/src/run-tmpdir.test.ts',
   'apps/three-surface-poc/src/surface-render-fractions.test.ts',
   'apps/three-surface-poc/src/sync-child-process-guard.test.ts',
   'apps/three-surface-poc/src/test-model-fixture.test.ts',

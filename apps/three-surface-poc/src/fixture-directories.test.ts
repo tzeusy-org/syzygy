@@ -281,7 +281,7 @@ describe('fixture directories a killed run left behind (syzygy-bpyt.4.10)', () =
     expect(entries(tmp)).toEqual([live]);
   });
 
-  it('is registered as the one global setup of every tier project and of no other entry', async () => {
+  it('is registered, with the run root census, as the global setups of every tier project and of no other entry', async () => {
     const config = (await import(/* @vite-ignore */ new URL('../../../vitest.config.ts', import.meta.url).href)).default as {
       readonly test: { readonly globalSetup?: unknown; readonly projects: readonly { readonly test: { readonly name: string; readonly globalSetup?: readonly string[] } }[] };
     };
@@ -290,8 +290,9 @@ describe('fixture directories a killed run left behind (syzygy-bpyt.4.10)', () =
     expect(withSetup.map((project) => project.test.name)).toEqual(['unit', 'integration', 'e2e', 'live']);
     expect(config.test.projects).toHaveLength(4);
     for (const { test } of withSetup) {
-      expect(test.globalSetup, test.name).toHaveLength(1);
+      expect(test.globalSetup, test.name).toHaveLength(2);
       expect(test.globalSetup?.[0]?.endsWith('/apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts'), test.name).toBe(true);
+      expect(test.globalSetup?.[1]?.endsWith('/vitest.run-tmpdir.global-setup.ts'), test.name).toBe(true);
     }
   }, 30_000); // importing the config timed out at the 5 s default at load 95 (3f08143c)
 });

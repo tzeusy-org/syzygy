@@ -16,6 +16,12 @@ A line of the form NAME=value sets a variable for the commands after it; a
 blank line and a `#` line are skipped; every other line is one shell command.
 The exit status is 0 only when every command exits 0. A failing command's
 output is printed after the summary; a passing command's output is not.
+
+Each command runs with TMPDIR, TMP and TEMP set to a fresh directory of its
+own (syzygy-3efd.98). A command that leaves an entry there fails, naming it,
+and the directory is removed whether the command passed, failed or raised, so
+a battery run never leaves temp entries behind. The one command in KNOWN_LEAKS
+is let through, its entries still removed: its leak is in bytes a recorder pins.
 """
 
 from __future__ import annotations
@@ -24,8 +30,10 @@ import argparse
 import concurrent.futures
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 STATUS = Path("PROJECT-STATUS.md")
@@ -60,12 +68,28 @@ def battery(text: str) -> list[tuple[str, dict[str, str]]]:
     return rows
 
 
+TEMP_KEYS = ("TMPDIR", "TMP", "TEMP")
+LEFT_BEHIND = 70  # the exit status of a command that passed but left temp entries behind
+# Commands whose leftovers are removed but do not fail, each with its reason. `readability_successor.py --selftest` leaves one
+# mkdtemp() directory per fixture (21 on 2026-11-29), and its bytes are pinned by SUCCESSOR_TOOL_SHA in
+# record_polaris_understanding_adoption.py, whose comment asks a new history review for any change (syzygy-3efd.98).
+KNOWN_LEAKS = {"python3 scripts/readability_successor.py --selftest": "pinned tool bytes"}
+
+
 def run_one(row: tuple[str, dict[str, str]]) -> tuple[str, int, str]:
     command, variables = row
-    done = subprocess.run(
-        command, shell=True, env={**os.environ, **variables}, capture_output=True, text=True, check=False
-    )
-    return command, done.returncode, done.stdout + done.stderr
+    scratch = tempfile.mkdtemp(prefix="battery-")
+    try:
+        env = {**os.environ, **variables, **{key: scratch for key in TEMP_KEYS}}
+        done = subprocess.run(command, shell=True, env=env, capture_output=True, text=True, check=False)
+        output = done.stdout + done.stderr
+        left = sorted(os.listdir(scratch))
+        if left and command not in KNOWN_LEAKS:
+            output += f"\nbattery: the command left {len(left)} temp entr{'y' if len(left) == 1 else 'ies'} behind: {', '.join(left)}\n"
+            return command, done.returncode or LEFT_BEHIND, output
+        return command, done.returncode, output
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def label(command: str) -> str:
@@ -78,6 +102,14 @@ def selftest() -> int:
     assert battery(block) == [("echo $A", {"A": "1"}), ("exit 3   # trailing", {"A": "1", "B": "two"})], battery(block)
     assert run_one(("echo $A", {"A": "1"}))[1:] == (0, "1\n")
     assert run_one(("exit 3", {}))[1] == 3
+    # Each command's temp directory is its own and goes afterwards; an entry left there fails the command.
+    seen = run_one(('test "$TMPDIR" = "$TMP" && test "$TMP" = "$TEMP" && echo "$TMPDIR"', {}))
+    assert seen[1] == 0 and os.path.basename(seen[2].strip()).startswith("battery-"), seen
+    assert not os.path.exists(seen[2].strip()), seen
+    leak = run_one(('mktemp -d >/dev/null && echo "$TMPDIR"', {}))
+    assert leak[1] == LEFT_BEHIND and "left 1 temp entry behind: tmp." in leak[2], leak
+    assert not os.path.exists(leak[2].splitlines()[0]), leak
+    assert run_one(("mktemp >/dev/null; exit 4", {}))[1] == 4
     for bad in ("no heading here", HEADING + "\nno block\n", HEADING + "\n```sh\necho open\n"):
         try:
             battery(bad)
@@ -86,6 +118,8 @@ def selftest() -> int:
         raise AssertionError(f"accepted {bad!r}")
     real = battery(STATUS.read_text(encoding="utf-8"))
     assert len(real) > 100 and all(cmd for cmd, _ in real), len(real)
+    stale = set(KNOWN_LEAKS) - {cmd for cmd, _ in real}
+    assert not stale, f"KNOWN_LEAKS names commands the battery no longer runs: {sorted(stale)}"
     print(f"selftest PASS: parser fixtures and {len(real)} commands read from {STATUS}")
     return 0
 

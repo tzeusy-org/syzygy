@@ -21,7 +21,7 @@ export const ownedTemplatePrefix = (): string => `${FIXTURE_PREFIX}template-p${p
  * the same namespace, so names are still made, with `n0`, but the process sweeps nothing.
  * The inode identifies a namespace within one running kernel only.
  */
-function pidNamespace(): string | undefined {
+export function pidNamespace(): string | undefined {
   try {
     return /\[(\d+)\]$/.exec(readlinkSync('/proc/self/ns/pid'))?.[1];
   } catch {
@@ -33,6 +33,13 @@ function pidNamespace(): string | undefined {
  * sits, and one made before the namespace was added has no `n<namespace>-` after the
  * pid, so neither matches. */
 const FIXTURE_NAME_WITH_OWNER = /^syzygy-poc-surface-fixture-(?:template-)?p(\d+)-n(\d+)-/;
+
+/** A Vitest run's own temp root (`vitest.run-tmpdir.ts`, syzygy-3efd.98): every temp directory the run, its workers and their
+ * children make lives under it, so a killed run leaves one directory, which the next run removes by this name. */
+// Short, because a Unix socket under it (a broker's, Chrome's SingletonSocket) is bounded at 107 bytes of path (sun_path).
+export const RUN_ROOT_PREFIX = 'sz-';
+export const ownedRunRootPrefix = (): string => `${RUN_ROOT_PREFIX}p${process.pid}-n${pidNamespace() ?? '0'}-`;
+export const RUN_ROOT_WITH_OWNER = /^sz-p(\d+)-n(\d+)-/;
 
 /**
  * A run killed before its teardown hooks run (SIGKILL, SIGTERM, a CI timeout, a closed
@@ -52,7 +59,7 @@ const FIXTURE_NAME_WITH_OWNER = /^syzygy-poc-surface-fixture-(?:template-)?p(\d+
  * from another namespace. A directory that cannot be listed or removed is left: a sweep
  * must not fail the run that starts it.
  */
-export function removeFixturesOfDeadProcesses(directory: string = tmpdir()): void {
+export function removeFixturesOfDeadProcesses(directory: string = tmpdir(), named: RegExp = FIXTURE_NAME_WITH_OWNER): void {
   const namespace = pidNamespace();
   if (namespace === undefined) return;
   let names: string[];
@@ -63,7 +70,7 @@ export function removeFixturesOfDeadProcesses(directory: string = tmpdir()): voi
   }
   const user = typeof process.getuid === 'function' ? process.getuid() : undefined;
   for (const name of names) {
-    const owner = FIXTURE_NAME_WITH_OWNER.exec(name);
+    const owner = named.exec(name);
     if (owner === null || owner[2] !== namespace || ownerMayBeAlive(Number(owner[1]))) continue;
     const entry = join(directory, name);
     try {
