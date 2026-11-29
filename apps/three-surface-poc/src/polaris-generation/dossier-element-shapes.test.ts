@@ -5,7 +5,7 @@ import { ELEMENT_SHAPES, SHAPES, outlineBounds, shapeLegend, shapeOfType, shapeO
 import { escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 
-// REQ-polaris-generation-034 version 2.81 (R11 S4): one table maps an element type to its shape; every emitter draws a box through it and
+// REQ-polaris-generation-034 version 2.86 (R11 S4): one table maps an element type to its shape; every emitter draws a box through it and
 // each figure's shape legend is generated from it. Expected values are literals, never read from the table under test.
 
 const SVG = (body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200">${body}</svg>`;
@@ -14,7 +14,7 @@ const SVG = (body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" v
 const outlines = (svg: string): string[] => [...svg.matchAll(/<g class="node [a-z]+"[^>]*><title>[^<]*<\/title>(.*?)<\/g>/gu)]
   .map(match => match[1]!.replace(/<text [^>]*>.*?<\/text>/gu, ''));
 
-describe('the shape vocabulary (version 2.81)', () => {
+describe('the shape vocabulary (version 2.86)', () => {
   it('maps each of the nine element types to its one literal shape', () => {
     expect(ELEMENT_SHAPES).toEqual({ system: 'cut-corner', directory: 'folder', package: 'banded', module: 'box', service: 'pill', job: 'hexagon',
       store: 'cylinder', external: 'frame', person: 'shouldered' });
@@ -56,7 +56,7 @@ describe('the shape vocabulary (version 2.81)', () => {
   });
 });
 
-describe('every emitter draws a box only in a shape of the table (version 2.81)', () => {
+describe('every emitter draws a box only in a shape of the table (version 2.86)', () => {
   const claim = (id: string, epistemic: 'inferred' | 'observed' | 'unknown' = 'inferred') => ({ id, label: id.toUpperCase(), epistemic });
   const ids = Object.keys(ELEMENT_SHAPES);
   const decorate = (id: string) => (id === 'base' ? { double: true, called: { text: 'called base', attributes: '' } }

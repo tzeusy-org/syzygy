@@ -596,7 +596,7 @@ describe('schema v17: zoom links (version 2.50)', () => {
       'left:24px;top:24px;width:176px;height:156px||',
       `left:36px;top:64px;width:152px;height:48px||${linkTo('deep-dives/runtime.html#figure-inside-api', 'Api', 'Inside the api')}`,
       'left:36px;top:120px;width:152px;height:48px||']);
-    // Each group's outline, whatever its shape (version 2.81), has the bounds the layer's box takes.
+    // Each group's outline, whatever its shape (version 2.86), has the bounds the layer's box takes.
     const outlines = outlinesOf(svg).map(outline => outlineBox(outline).join(' '));
     expect(outlines).toEqual(['24 24 176 156', '36 64 152 48', '36 120 152 48']);
   });

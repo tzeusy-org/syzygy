@@ -3,9 +3,9 @@
 
 Usage: shape_vocabulary_wire_reconciliation.py <worktree> <subject sha256>
 Edits scripts/check_spec_reconciliation.py and scripts/count_polaris_effective_scenarios.py in place: each place the predecessor version
-(SRC below: the v2.64 HTML figure kinds, syzygy-3efd.62) is wired gains the same wiring for this version with SRC as its predecessor,
+(SRC below: the v2.84 top-unit coverage, syzygy-5dhm.78) is wired gains the same wiring for this version with SRC as its predecessor,
 every filter that leaves out SRC's row also leaves out this one (this version stands on SRC, so it leaves with it), and a selftest case
-mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.59 hero Poles) is marked first, then SRC
+mirrors SRC's. It clones SRC's wiring in two phases: SRC's own predecessor (PREV below, the v2.83 claim-ledger equality) is marked first, then SRC
 is renamed to this version, then the marks are restored, so no rename collides. Each edit asserts its anchor occurs once, so a run over a
 changed predecessor stops rather than guessing. Run once, over main's two scripts. Adapted from
 docs/evidence/syzygy-5dhm-47/changelog_timeline_wire_reconciliation.py.
@@ -14,16 +14,16 @@ import pathlib
 import re
 import sys
 
-VERSION = '2.81'
+VERSION = '2.86'
 # The predecessor this version is cloned from and composed over, and that predecessor's own predecessor.
-SRC = {'low': 'hfig', 'up': 'HFIG', 'name': 'HTML figure kinds', 'cap': 'HTML figure kinds', 'change': 'dossier-html-figure-kinds',
-       'case': 'html-figure-kinds-', 'version': '2.64', 'bead': 'syzygy-3efd.62'}
-PREV = {'low': 'hpole', 'up': 'HPOLE', 'name': 'hero Poles', 'cap': 'Hero Poles', 'version': '2.59', 'bead': 'syzygy-3efd.61'}
+SRC = {'low': 'tuc', 'up': 'TUC', 'name': 'top-unit coverage', 'cap': 'Top-unit coverage', 'change': 'dossier-top-unit-coverage',
+       'case': 'top-unit-coverage-', 'version': '2.84', 'bead': 'syzygy-5dhm.78'}
+PREV = {'low': 'cleq', 'up': 'CLEQ', 'name': 'claim-ledger equality', 'cap': 'Claim-ledger equality', 'version': '2.83', 'bead': 'syzygy-5dhm.35'}
 # How deep SRC's selected census projection sits (it nests inside its predecessor's).
-SEL = ' ' * 88
+SEL = ' ' * 108
 # SRC's own selftest mutates one clause of its spec; this version's case mutates one of its own.
-SRC_BOUND = ('    current_bound = "computes it only for a matrix whose"\n'
-             '    changed = "computes it only for a matrix with"\n')
+SRC_BOUND = ('    current_bound = "The top units are the first 10 units of the ranking in rank order"\n'
+             '    changed = "The top units are the first 11 units of the ranking in rank order"\n')
 MY_BOUND = ('    current_bound = "the rounded box inside it, 5 px within each edge"\n'
             '    changed = "the rounded box inside it, 6 px within each edge"\n')
 
@@ -100,7 +100,7 @@ s = s.replace(f'not is_{lo}_row(line)', f'not is_{lo}_row(line) and not is_shpv_
 m = s.count(f'not is_{lo}_row(line.rstrip("\\n"))')
 s = s.replace(f'not is_{lo}_row(line.rstrip("\\n"))', f'not is_{lo}_row(line.rstrip("\\n")) and not is_shpv_row(line.rstrip("\\n"))')
 s = s.replace('@own@', own)
-assert n == 29 and m == 1, (n, m)
+assert n == 32 and m == 1, (n, m)
 
 # 1. Constants.
 consts = block(s, f'# The v{pv} {nm} ({SRC["bead"]})', f'{up}_BOUND_PARTS = len({up}_SUBJECTS)\n')
@@ -163,7 +163,7 @@ s = after(s, routes, mine)
 
 # 9. The status census: this version's sentence states the current total, then SRC's states its own.
 cen = block(s, f'        if {lo}_binding(root)[0] is not None:\n            # The {nm}',
-            f'declares an {nm} census while it is not in force")\n')
+            f'declares {"an" if nm[0] in "aeiouH" else "a"} {nm} census while it is not in force")\n')
 mine = rename(cen)
 assert 'declares a shape vocabulary census' in mine and "shape vocabulary's own sentence" in mine, mine
 s = before(s, cen, mine)
@@ -185,7 +185,7 @@ s = after(s, f'{up}_STATUS_PREFIX, {up}_COUNT_SCOPE', ', SHPV_STATUS_PREFIX, SHP
 s = after(s, f'{PREV["up"]}_INDEX_PREFIX, {up}_INDEX_PREFIX', ', SHPV_INDEX_PREFIX')
 old_comment = '    # that leave too.\n    # The v2.46 URL lean run stands on v2.1,\n'
 assert s.count(old_comment) == 1
-s = s.replace(old_comment, f'    # that leave too, and the v{pv} {nm} and the v{VERSION} shape vocabulary on it with them.\n'
+s = s.replace(old_comment, f'    # that leave too; the v{VERSION} shape vocabulary, which stands on the v{pv} {nm}, leaves with them.\n'
                            '    # The v2.46 URL lean run stands on v2.1,\n', 1)
 
 # 13. The selftest case, mirroring SRC's.
@@ -209,7 +209,7 @@ c = after(c, fn, '\n\n' + fn.replace(f'{lo}_amendment', 'shpv_amendment').replac
 c = after(c, f'                        (adoption.{up}_SPEC, {lo}_amendment(root))', ',\n                        (adoption.SHPV_SPEC, shpv_amendment(root))')
 c = after(c, f'    {lo}_amendment(root)\n', '    shpv_amendment(root)\n')
 # The counter's input set may omit SRC's subjects (main's v2.58 lists IDSCR's last); this version follows the last one listed.
-# Main's counter lists neither SRC's nor PREV's subjects; the last one listed is the v2.62 cliffs', and this version follows it.
+# The counter's subject list names SRC's (this version follows it); earlier builds of this script anchored on the v2.62 cliffs'.
 c = after(c, next(f'*adoption.{k}_SUBJECTS' for k in (up, PREV['up'], 'CLIFFS') if f'*adoption.{k}_SUBJECTS' in c), ', *adoption.SHPV_SUBJECTS')
 k = c.count(f'adoption.{up}_COUNT_SCOPE))')
 c = c.replace(f'adoption.{up}_COUNT_SCOPE))', f'adoption.{up}_COUNT_SCOPE, adoption.SHPV_COUNT_SCOPE))')

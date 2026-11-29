@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# syzygy-5dhm.57: try A-358's withdrawal recipe in a scratch clone. Usage: revert_trial.sh <repo> <branch head> <scratch dir>
+# syzygy-5dhm.57: try A-364's withdrawal recipe in a scratch clone. Usage: revert_trial.sh <repo> <branch head> <scratch dir>
 # Points the clone's origin/main at the shared repository's fetched origin/main (the checker reads it as protected main), merges the
 # branch head into it with a merge commit (as the merge queue lands it), then reverts that merge with -m 1 while keeping the adoption
 # ledger as it stands (it is append-only), and runs the reconciler and the scenario counter after each step.
@@ -24,7 +24,7 @@ $G revert -m 1 --no-commit "$merge" 2>&1 | tail -3
 git status --porcelain | grep '^UU' | sed 's/^/   conflict: /'
 git checkout -q "$merge" -- "$LEDGER"
 git add -A
-$G commit -q -m "trial: withdraw v2.81 (revert -m 1 of $merge), ledger kept"
+$G commit -q -m "trial: withdraw v2.86 (revert -m 1 of $merge), ledger kept"
 echo "== after revert $(git rev-parse HEAD); ledger as it stood: $(git diff --quiet "$merge" HEAD -- "$LEDGER" && echo yes || echo no); files changed: $(git diff --name-only "$merge" HEAD | wc -l)"
 python3 scripts/check_spec_reconciliation.py --check 2>&1 | grep -E '^(OK|FAIL|WARN) |^        |predicates' | grep -v 'pins sha'
 python3 scripts/count_polaris_effective_scenarios.py 2>&1 | tail -1

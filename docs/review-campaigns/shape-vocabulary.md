@@ -1,4 +1,4 @@
-# Dossier shape vocabulary 2.81
+# Dossier shape vocabulary 2.86
 
 ## Patterns
 
@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] The MODIFIED REQ-polaris-generation-034 version 2.81 (numbered 2.64 and built over the v2.61 changelog timeline when reviewed; renumbered 2.81 and rebuilt over the v2.64 HTML figure kinds after review) in `openspec/changes/dossier-shape-vocabulary/` (one shape vocabulary keyed by model element type and a shape legend generated from the shapes each figure draws; bead syzygy-5dhm.57), its implementation and evidence scripts, bound by the commit in the raw's head. The reconciler wiring and the adoption row A-358 did not exist at the reviewed commit. The review establishes no adoption.
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.86 (numbered 2.64 and built over the v2.61 changelog timeline when reviewed; renumbered 2.81 over the v2.64 HTML figure kinds, then 2.86 over the v2.84 top-unit coverage, after review) in `openspec/changes/dossier-shape-vocabulary/` (one shape vocabulary keyed by model element type and a shape legend generated from the shapes each figure draws; bead syzygy-5dhm.57), its implementation and evidence scripts, bound by the commit in the raw's head. The reconciler wiring and the adoption row A-364 did not exist at the reviewed commit. The review establishes no adoption.
 
 ## Last verdict of record, and where the findings landed
 
@@ -22,4 +22,4 @@
 
 [Observed] The spec was rebuilt by its script for F1, F2, F3, F5 and F6, so the adopted digest differs from the reviewed one, and no review has read the repaired bytes.
 
-[Observed] Rule-6 run 1 (`docs/evidence/syzygy-5dhm-57/shape-vocabulary-mutants-run1-2026-11-29.json`) killed 22 of 22 table, legend and wiring mutants at the repaired head, before the renumbering, which changed only version words in those files. The reconciler wiring mutants (`docs/evidence/syzygy-5dhm-57/shape-vocabulary-reconcile-mutation-2026-11-29.json`) killed 11 of 12 under `--check`; the survivor drops this row's filter from the HTML figure kinds selftest cases, which run only under `--selftest`, so this harness cannot kill it.
+[Observed] Rule-6 run 1 (`docs/evidence/syzygy-5dhm-57/shape-vocabulary-mutants-run1-2026-11-29.json`) killed 22 of 22 table, legend and wiring mutants at the repaired head, before the renumbering, which changed only version words in those files. The reconciler wiring mutants (`docs/evidence/syzygy-5dhm-57/shape-vocabulary-reconcile-mutation-2026-11-29.json`) killed 11 of 12 under `--check`; the survivor drops this row's filter from its predecessor's selftest cases (the HTML figure kinds' at that run), which run only under `--selftest`, so this harness cannot kill it.
