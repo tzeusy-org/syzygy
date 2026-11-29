@@ -1,3 +1,4 @@
+import { decodeUtf8 } from '@syzygy/support';
 import type { WithheldReason } from './identity-screen.js';
 import type { ReviewProblem } from './review-model.js';
 import type { DossierScreen } from './screen.js';
@@ -10,7 +11,12 @@ import type { DossierScreen } from './screen.js';
  * value, so the verdict never counts. The problems are written with fixed words in each such value's place; the record's own identifiers
  * of the verdict (`session.sessionId`, `verdict.packetSha256Named`) are `null` where withheld; and the frozen verdict is a fixed document
  * (`WITHHELD_VERDICT_BYTES`) carrying none of the verdict's bytes, which the record's `verdict.sha256` names. A verdict with nothing
- * withheld is frozen byte for byte as written. */
+ * withheld is frozen byte for byte as written.
+ *
+ * A verdict that is not one bounded JSON object has no strings to read, so its text is screened whole (`withheldVerdictText`, review
+ * R-VERDICTSCR-SPEC-1 finding 1): a match, a case the detectors cannot decide, or bytes that are not UTF-8 freeze the fixed document too.
+ * The same two screens guard the file Syzygy writes for a waiting session on `await --submit --stdin` (finding 2,
+ * `withheldVerdictSubmission`). */
 
 /** The detail of the problem: fixed words, never the value. */
 export const VERDICT_WITHHELD_DETAIL = 'is withheld under source screening: a secret detector matches it, so the verdict cannot name it';
@@ -61,3 +67,19 @@ export function withheldVerdictValues(verdict: unknown, admits: (value: string) 
 /** The frozen verdict where anything in it is withheld: a fixed document in Syzygy's words, carrying none of the verdict's bytes. */
 export const WITHHELD_VERDICT_BYTES: Uint8Array = new TextEncoder().encode(`${JSON.stringify({ withheldVerdict:
   'the verdict carries a string or member name a secret detector matches, or that screening cannot decide; Syzygy keeps none of its bytes' }, null, 2)}\n`);
+
+/** The detail of the problem at `$` of a verdict that is not one bounded JSON object and whose text is withheld: fixed words. */
+export const VERDICT_WITHHELD_TEXT_DETAIL = 'the verdict is not one bounded JSON object, and its text is withheld under source screening: a secret detector matches it, or screening cannot decide';
+
+/** The screen of a verdict read as text, for one that is not one bounded JSON object: `[]` where its UTF-8 text is admitted whole, else
+ * one `schema` problem at `$` naming no value. Bytes that are not UTF-8 cannot be screened, so they are withheld as undecided. */
+export function withheldVerdictText(bytes: Uint8Array, admits: (value: string) => 'admitted' | WithheldReason): ReviewProblem[] {
+  const text = decodeUtf8(bytes);
+  return text !== undefined && admits(text) === 'admitted' ? [] : [{ kind: 'schema', at: '$', detail: VERDICT_WITHHELD_TEXT_DETAIL }];
+}
+
+/** Whether a verdict a waiting session passes on standard input is withheld: its text whole, then, where it parsed, every string and member
+ * name of `value`. Syzygy then writes `WITHHELD_VERDICT_BYTES` in its place, never these bytes. */
+export function withheldVerdictSubmission(bytes: Uint8Array, value: unknown, admits: (value: string) => 'admitted' | WithheldReason): boolean {
+  return withheldVerdictText(bytes, admits).length > 0 || withheldVerdictValues(value, admits).values.size > 0;
+}

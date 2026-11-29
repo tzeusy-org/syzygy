@@ -1677,6 +1677,26 @@ describe('rendered-design review (S9b)', () => {
     const checked = await reviewCheck(run, { kind: 'design' }, { ...hand(), loadScreen: async () => ({ ok: false as const, why: 'no screen in this test' }) });
     expect(checked).toMatchObject({ ok: false, refusal: { stage: 'screen', reason: 'the screen cannot be loaded, so no verdict is checked: no screen in this test' } });
     expect(fs.existsSync(path.join(run, 'reviews', 'design-verdict-0.json'))).toBe(false);
+    expect(fs.existsSync(path.join(run, 'reviews', 'checks', 'design-verdict-0.json'))).toBe(false);
+  });
+
+  // Review R-VERDICTSCR-SPEC-1 note 12: a design verdict's prose is screened as its names are.
+  it('refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)', async () => {
+    const run = await prepared();
+    const rendered = await renderRun(run, renderDeps());
+    if (!rendered.ok) throw new Error(rendered.refusal.reason);
+    const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
+    if (!handed.ok) throw new Error(handed.refusal.reason);
+    const token = `${['gh', 'p_'].join('')}0077${'p'.repeat(32)}`;
+    const v = designVerdict(handed.report.packetSha256!, htmlPages(rendered.report.site));
+    const leaky: Doc = { ...v, pageReview: v.pageReview.map((row: Doc, i: number) => (i === 0 ? { ...row, reason: `Legible; see ${token}.` } : row)) };
+    fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
+    const checked = await reviewCheck(run, { kind: 'design' }, hand());
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.outcome).toBe('refused');
+    expect(checked.report.problems.filter((problem) => problem.detail === 'is withheld under source screening: a secret detector matches it, so the verdict cannot name it').map((problem) => problem.at)).toEqual(['$.pageReview[0].reason']);
+    const outputs = [JSON.stringify(checked.report), ...['design-verdict-0.json', path.join('checks', 'design-verdict-0.json')].map((file) => fs.readFileSync(path.join(run, 'reviews', file), 'utf8'))];
+    for (const text of outputs) expect(text.includes(token.slice(0, 12))).toBe(false);
   });
 
   it('records a validated design verdict, with what it observed and what stays Inferred, and a stored site altered since is a stale packet', async () => {

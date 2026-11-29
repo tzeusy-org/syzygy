@@ -18,7 +18,7 @@ import { DESIGN_PACKET_DISCLOSURES, PACKET_DISCLOSURES, buildFidelityPacket, bui
 import { derivedBlocking, nextVerdictNumber, standingBySubject, validateVerdict } from './review-verdict.js';
 import { placementSubjectOf, screenLoaderOf } from './screen.js';
 import { withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
-import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictValues } from './verdict-screen.js';
+import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictText, withheldVerdictValues } from './verdict-screen.js';
 import { isWithheldItem } from './withheld-items.js';
 import { BoundedJsonError } from '@syzygy/polaris-generation-core/live';
 import { NotARegularFileError, readBoundedFile } from './check-record-read.js';
@@ -183,9 +183,12 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   // built under, asked through its detectors alone.
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, now)(placementSubjectOf(opened.subject));
   if (!screenLoad.ok) return refuse('screen', `the screen cannot be loaded, so no verdict is checked: ${screenLoad.why}`, undefined, run);
-  const screened = verdict === undefined ? { problems: [], values: new Map<string, WithheldReason>() } : withheldVerdictValues(verdict, detectorsOnly(screenLoad.screen));
+  // A verdict that is not one bounded JSON object is screened as text, whole (review R-VERDICTSCR-SPEC-1 finding 1).
+  const admit = detectorsOnly(screenLoad.screen);
+  const screened = verdict === undefined ? { problems: withheldVerdictText(bytes, admit), values: new Map<string, WithheldReason>() } : withheldVerdictValues(verdict, admit);
   for (const problem of screened.problems) problems.push(problem);
   const withheld = screened.values;
+  const textWithheld = verdict === undefined && screened.problems.length > 0;
   // Only the values the record takes from the verdict are scrubbed, never the record's own member names: each problem's path and detail,
   // with fixed words in each withheld value's place, and the declared identifiers, `null` where withheld (a reader comparing them never
   // takes the fixed words for one). An identifier under a withheld member name was never read, so it is withheld too.
@@ -201,7 +204,7 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   const checkFile = path.join(run, REVIEW_CHECKS, verdictFileName(kind, number));
   const outcome = problems.length === 0 ? 'validated' : 'refused';
   // A verdict with a withheld value is frozen as a fixed document carrying none of its bytes, and the record names those bytes.
-  const frozenBytes = withheld.size === 0 ? bytes : WITHHELD_VERDICT_BYTES;
+  const frozenBytes = withheld.size === 0 && !textWithheld ? bytes : WITHHELD_VERDICT_BYTES;
   const record: ReviewCheckRecord = {
     format: REVIEW_CHECK_FORMAT,
     runId,

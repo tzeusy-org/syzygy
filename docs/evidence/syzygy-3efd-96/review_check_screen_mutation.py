@@ -6,7 +6,8 @@ WT = '/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-3efd.96'
 OUT = sys.argv[1]
 VS = 'packages/polaris-dossier/src/verdict-screen.ts'
 RV = 'packages/polaris-dossier/src/review.ts'
-TESTS = ['packages/polaris-dossier/src/verdict-screen.test.ts', 'packages/polaris-dossier/src/review.test.ts', 'packages/polaris-dossier/src/render.test.ts']
+WS = 'packages/polaris-dossier/src/waiting-sessions.ts'
+TESTS = ['packages/polaris-dossier/src/verdict-screen.test.ts', 'packages/polaris-dossier/src/review.test.ts', 'packages/polaris-dossier/src/render.test.ts', 'packages/polaris-dossier/src/waiting-sessions.test.ts']
 MUTANTS = [
     ('detector-throw-admitted', VS, "} catch { return 'undecided'; }", "} catch { return 'admitted'; }"),
     ('detector-polarity', VS, "screen.screenBody(value) === 'secret-detector-match' ? 'matched' : 'admitted'", "screen.screenBody(value) === 'secret-detector-match' ? 'admitted' : 'matched'"),
@@ -30,9 +31,20 @@ MUTANTS = [
     ('rc-unread-member-kept', RV, " || withheld.has(member) ? null : value", " ? null : value"),
     ('rc-frozen-raw', RV, "fs.writeFileSync(path.join(run, frozen), frozenBytes,", "fs.writeFileSync(path.join(run, frozen), bytes,"),
     ('rc-frozen-digest-raw', RV, "sha256: sha256(frozenBytes), bytes: frozenBytes.byteLength", "sha256: sha256(bytes), bytes: bytes.byteLength"),
-    ('rc-frozen-always-placeholder', RV, "const frozenBytes = withheld.size === 0 ? bytes :", "const frozenBytes = verdict === undefined ? bytes :"),
-    ('rc-screen-load-ignored', RV, "  if (!screenLoad.ok) return refuse('screen', `the screen cannot be loaded, so no verdict is checked: ${screenLoad.why}`, undefined, run);\n  const screened = verdict === undefined ? ",
-     "  const screened = verdict === undefined || !screenLoad.ok ? "),
+    ('rc-frozen-always-placeholder', RV, "const frozenBytes = withheld.size === 0 && !textWithheld ? bytes :", "const frozenBytes = verdict === undefined ? bytes :"),
+    ('rc-screen-load-ignored', RV, "  if (!screenLoad.ok) return refuse('screen', `the screen cannot be loaded, so no verdict is checked: ${screenLoad.why}`, undefined, run);\n  // A verdict", "  // A verdict"),
+    # Round 5 (review R-VERDICTSCR-SPEC-1 findings 1 and 2): the text screen and the await --submit --stdin screen.
+    ('rc-text-unscreened', RV, "problems: withheldVerdictText(bytes, admit)", "problems: [] as ReviewProblem[]"),
+    ('rc-text-frozen-raw', RV, "withheld.size === 0 && !textWithheld ? bytes", "withheld.size === 0 ? bytes"),
+    ('text-nonutf8-admitted', VS, "return text !== undefined && admits(text) === 'admitted' ? []", "return text === undefined || admits(text) === 'admitted' ? []"),
+    ('text-undecided-admitted', VS, "return text !== undefined && admits(text) === 'admitted' ? []", "return text !== undefined && admits(text) !== 'matched' ? []"),
+    ('submission-text-skipped', VS, "return withheldVerdictText(bytes, admits).length > 0 || ", "return "),
+    ('submission-values-skipped', VS, " || withheldVerdictValues(value, admits).values.size > 0;", ";"),
+    ('await-unscreened', WS, "const withheld = admits !== undefined && withheldVerdictSubmission(bytes, value, admits);", "const withheld = false && withheldVerdictSubmission(bytes, value, admits!);"),
+    ('await-writes-bytes', WS, "fs.writeFileSync(pending, written,", "fs.writeFileSync(pending, bytes,"),
+    ('await-withheld-checked', WS, "      if (stdinRefusal === 'withheld') return refuse('screen', AWAIT_WITHHELD_REASON);\n", ""),
+    ('await-screen-load-ignored', WS, "        if (!screenLoad.ok) return refuse('screen', `the screen cannot be loaded, so nothing is written: ${screenLoad.why}`);\n        admits = detectorsOnly(screenLoad.screen);", "        if (screenLoad.ok) admits = detectorsOnly(screenLoad.screen);"),
+    ('await-review-unscreened', WS, "      if (role.role === 'review') {\n        const screenLoad", "      if (role.role !== 'review') {\n        const screenLoad"),
 ]
 
 EQUIVALENT = {}

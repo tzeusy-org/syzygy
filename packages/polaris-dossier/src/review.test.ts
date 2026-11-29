@@ -1148,12 +1148,69 @@ describe('a verdict carrying secret-shaped strings (syzygy-3efd.96)', () => {
       let calls = 0;
       // The packet is rebuilt under the run's own screen; review-check's own load, the second, is the one that differs.
       const loadScreen = async (): Promise<ScreenLoad> => (++calls === 2 ? { ok: true, screen: { ...loaded.screen, ...differs } } : loaded);
+      const reviewsBefore = [...files(run).entries()].filter(([file]) => file.startsWith('reviews/'));
       const result = await reviewCheck(run, {}, { ...deps(), loadScreen });
       expect(result.ok).toBe(false);
       if (result.ok) continue;
       expect([result.refusal.stage, result.refusal.reason]).toEqual(['screen', `the screen cannot be loaded, so no verdict is checked: ${why}`]);
       expect(fs.existsSync(path.join(run, 'reviews', 'fidelity-verdict-0.json'))).toBe(false);
+      // Nothing under `reviews/` is written or changed, `reviews/checks/` among it (review R-VERDICTSCR-SPEC-1 note 12).
+      expect([...files(run).entries()].filter(([file]) => file.startsWith('reviews/'))).toEqual(reviewsBefore);
+      expect(fs.existsSync(path.join(run, 'reviews', 'checks'))).toBe(false);
     }
+  });
+
+  // Review R-VERDICTSCR-SPEC-1 finding 1: a verdict that is not one bounded JSON object has no strings to read, so its text is screened
+  // whole, and a match, a case screening cannot decide, or bytes that are not UTF-8 freeze the fixed document.
+  const NOT_JSON = { kind: 'not-json', at: '$', detail: 'the verdict is not one bounded UTF-8 JSON object' };
+  const TEXT_WITHHELD = { kind: 'schema', at: '$', detail: 'the verdict is not one bounded JSON object, and its text is withheld under source screening: a secret detector matches it, or screening cannot decide' };
+  const checkedText = async (text: string | Uint8Array) => {
+    const run = await prepared();
+    const dir = await reviewSessionOf(run);
+    fs.writeFileSync(path.join(dir, 'verdict.json'), text);
+    const before = files(run);
+    const result = await reviewCheck(run, {}, deps());
+    if (!result.ok) throw new Error(result.refusal.reason);
+    const after = files(run);
+    const written = [...after.keys()].filter((file) => before.get(file) !== after.get(file)).sort();
+    return { run, report: result.report, written, outputs: [['report', JSON.stringify(result.report)], ...written.map((file): [string, string] => [file, after.get(file)!])] as [string, string][] };
+  };
+  it('screens a verdict nested past the depth bound as text, and freezes the fixed document (the review\'s probe)', async () => {
+    const run0 = await prepared();
+    const doc = verdict(sha256(expectedPacket(run0)));
+    let deep: unknown = tokenOf(5);
+    for (let k = 0; k < 20; k++) deep = { d: deep };
+    doc['notes'] = deep;
+    const { report, written, outputs } = await checkedText(JSON.stringify(doc));
+    expect(report.outcome).toBe('refused');
+    expect(report.problems).toEqual([NOT_JSON, TEXT_WITHHELD]);
+    expect(written).toEqual(['reviews/checks/fidelity-verdict-0.json', 'reviews/fidelity-verdict-0.json', 'steps.jsonl']);
+    expect(outputs.find(([name]) => name === 'reviews/fidelity-verdict-0.json')![1]).toBe(PLACEHOLDER);
+    carriesNone(outputs, [tokenOf(5)]);
+  });
+  it('screens invalid JSON and bytes that are not UTF-8 as text, and freezes clean invalid JSON as written', async () => {
+    const leaky = await checkedText(`{"sessionId": "${tokenOf(6)}", oops`);
+    expect(leaky.report.problems).toEqual([NOT_JSON, TEXT_WITHHELD]);
+    expect(leaky.outputs.find(([name]) => name === 'reviews/fidelity-verdict-0.json')![1]).toBe(PLACEHOLDER);
+    carriesNone(leaky.outputs, [tokenOf(6)]);
+    const binary = await checkedText(new Uint8Array([0x7b, 0xff, 0xfe, 0x7d]));
+    expect(binary.report.problems).toEqual([NOT_JSON, TEXT_WITHHELD]);
+    expect(binary.outputs.find(([name]) => name === 'reviews/fidelity-verdict-0.json')![1]).toBe(PLACEHOLDER);
+    const clean = await checkedText('{"sessionId": "reviewer-1", oops');
+    expect(clean.report.problems).toEqual([NOT_JSON]);
+    expect(fs.readFileSync(path.join(clean.run, 'reviews', 'fidelity-verdict-0.json'), 'utf8')).toBe('{"sessionId": "reviewer-1", oops');
+  });
+  it('refuses a verdict past the byte bound before freezing anything', async () => {
+    const run = await prepared();
+    const dir = await reviewSessionOf(run);
+    fs.writeFileSync(path.join(dir, 'verdict.json'), `"${tokenOf(7)}${' '.repeat(4_194_304)}"`);
+    const result = await reviewCheck(run, {}, deps());
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.refusal.stage).toBe('verdict');
+    expect(result.refusal.reason.includes(tokenOf(7).slice(0, 12))).toBe(false);
+    expect(fs.existsSync(path.join(run, 'reviews', 'checks'))).toBe(false);
+    expect(fs.existsSync(path.join(run, 'reviews', 'fidelity-verdict-0.json'))).toBe(false);
   });
 
   it('writes the verdict it was given byte for byte, and the same record, when nothing is withheld', async () => {

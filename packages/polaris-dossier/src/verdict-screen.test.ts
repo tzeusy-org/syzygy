@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictValues } from './verdict-screen.js';
+import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictSubmission, withheldVerdictText, withheldVerdictValues } from './verdict-screen.js';
 
 // syzygy-3efd.96 (review R96): the screen of every string and member name of a verdict. Expected values are literals.
 
@@ -30,5 +30,27 @@ describe('the verdict screen (syzygy-3efd.96)', () => {
 
   it('freezes a fixed document in place of a withheld verdict, carrying none of its bytes', () => {
     expect(new TextDecoder().decode(WITHHELD_VERDICT_BYTES)).toBe('{\n  "withheldVerdict": "the verdict carries a string or member name a secret detector matches, or that screening cannot decide; Syzygy keeps none of its bytes"\n}\n');
+  });
+
+  it('screens a verdict that is not one bounded JSON object as text, whole, and withholds bytes that are not UTF-8 (review R-VERDICTSCR-SPEC-1)', () => {
+    const asked: string[] = [];
+    const admits = (value: string): 'admitted' | 'matched' | 'undecided' => { asked.push(value); return value.includes('x1') ? 'matched' : value.includes('x2') ? 'undecided' : 'admitted'; };
+    const enc = (text: string): Uint8Array => new TextEncoder().encode(text);
+    const problem = [{ kind: 'schema', at: '$', detail: 'the verdict is not one bounded JSON object, and its text is withheld under source screening: a secret detector matches it, or screening cannot decide' }];
+    expect(withheldVerdictText(enc('{"a": "x1", oops'), admits)).toEqual(problem);
+    expect(withheldVerdictText(enc('{"a": "x2"'), admits)).toEqual(problem);
+    expect(withheldVerdictText(enc('{"a": "ok"'), admits)).toEqual([]);
+    expect(withheldVerdictText(new Uint8Array([0x7b, 0xff]), admits)).toEqual(problem);
+    // The text is asked whole, once per call; bytes that are not UTF-8 are never asked.
+    expect(asked).toEqual(['{"a": "x1", oops', '{"a": "x2"', '{"a": "ok"']);
+  });
+
+  it('withholds a submission on standard input by its text whole or by any string or member name', () => {
+    const admits = (value: string): 'admitted' | 'matched' | 'undecided' => (value === 'x1' || value.includes('"x9"') ? 'matched' : 'admitted');
+    const enc = (text: string): Uint8Array => new TextEncoder().encode(text);
+    expect(withheldVerdictSubmission(enc('{"a":"ok"}'), { a: 'ok' }, admits)).toBe(false);
+    expect(withheldVerdictSubmission(enc('{"a":"x1"}'), { a: 'x1' }, admits)).toBe(true);
+    expect(withheldVerdictSubmission(enc('{"x1":0}'), { x1: 0 }, admits)).toBe(true);
+    expect(withheldVerdictSubmission(enc('{"a":"x9"}'), { a: 'ok' }, admits)).toBe(true);
   });
 });
