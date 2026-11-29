@@ -28,6 +28,8 @@ import { RUN_TREE_BOUNDS, readCause } from './run-tree-read.js';
 
 /** Building and writing the fidelity and design packets; split out of `review.ts` unchanged. */
 
+/** A `passesBy` reason screening does not admit, as the fidelity packet carries it (version 2.66). */
+export const WITHHELD_REASON = 'Withheld item: screening does not admit this reason, so the packet does not carry it.';
 /** The sentences a v22 draft's support criterion carries after its sentence on table cells (version 2.66), in the requirement's words. */
 export const ANALOGY_SUPPORT_SENTENCE = 'Judge an analogy\'s limit as it reads with its likeness: it is supported only where its spans show where that comparison stops holding for this project, and a limit that is true of the code but says nothing of where the comparison fails is anchor-does-not-support; judge the likeness as any non-normative block, so a likeness that states a fact about the code is anchor-does-not-support.';
 export const PASSES_BY_SENTENCE = 'The draft\'s `example.passesBy` is the authoring session\'s record of the pages its running example does not pass through: each `reason` is the author\'s unverified statement; where the packet shows the example does pass through such a page, give an advisory finding whose subject is argument and whose target is that entry\'s section.';
@@ -146,6 +148,14 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   if (!screenLoad.ok) return { ok: false, stage: 'screen', reason: screenLoad.why };
   const screen = screenLoad.screen;
   const withheldUnits = withheldDiagramUnits(draftView, screen);
+  // A v22 draft's `passesBy` reasons (version 2.66) are the author's text the packet carries to the reviewer: each is screened as any
+  // agent-written text is, and one that screening does not admit, whatever the exclusion, goes in Syzygy's words, failing closed.
+  const withheldReasons = new WeakSet<object>();
+  if (hasExampleForm(draftView['schemaVersion']) && isRecord(draftView[EXAMPLE_FIELD])) {
+    for (const entry of Array.isArray(draftView[EXAMPLE_FIELD]['passesBy']) ? draftView[EXAMPLE_FIELD]['passesBy'] : []) {
+      if (isRecord(entry) && (typeof entry['reason'] !== 'string' || screen.screenBody(entry['reason']) !== undefined)) withheldReasons.add(entry);
+    }
+  }
   const isSecretPath = secretPathOf(screen);
   const secretPaths = new Map<string, boolean>();
   const withheldCitations = new WeakSet<object>();
@@ -260,6 +270,7 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   // Keep the frozen subjects of the verdict. Withholding applies to the serialized review copy.
   const bytes = `${JSON.stringify(packet, function (this: object, key, value: unknown) {
     if (key === UNIT_FIELD && withheldUnits.has(this)) return undefined;
+    if (key === 'reason' && withheldReasons.has(this)) return WITHHELD_REASON;
     return key === 'path' && withheldCitations.has(this) ? null : value;
   }, 2)}\n`;
   const hold = fidelityCoverageHold({ run, draftRevision: draftRev.revision, draft: draftDoc, inventoryRevision: counted.revision, inventory: inventoryDoc }, spans, isSecretPath);
