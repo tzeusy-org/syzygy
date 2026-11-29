@@ -12,7 +12,7 @@ Usage: html_figure_kinds_build_spec.py <worktree> <out>.
 import pathlib
 import sys
 
-V = '2.62'
+V = '2.64'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
 # The predecessor: its path, the start of its title line, its version and the name the preamble gives it.

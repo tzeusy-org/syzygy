@@ -1,4 +1,4 @@
-# Dossier HTML figure kinds — version 2.62
+# Dossier HTML figure kinds — version 2.64
 
 [Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over hero Poles 2.59 (design D1).
 
