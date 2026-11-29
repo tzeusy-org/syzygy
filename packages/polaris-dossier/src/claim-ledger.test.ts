@@ -316,3 +316,111 @@ describe('containers, quotation pairing and identities', () => {
   });
 });
 
+
+// Schema v22 (version 2.66): an analogy's likeness and limit are claim blocks, and the running example names blocks as its steps.
+const analogy = () => ({
+  kind: 'analogy', id: 'a1',
+  likeness: { id: 'l1', label: 'non-normative', text: 'A snapshot is like a photograph of the shelves.' },
+  limit: { id: 'm1', label: 'inferred', basis: 'source', text: 'Unlike a photograph, a snapshot is replayed into memory.', citations: [cite('c-m1', 'src/store.c', 5, 6)], quotations: [] },
+});
+const v22 = (change: (d: Draft) => void = () => {}): Draft => edit((d) => {
+  d.schemaVersion = 'polaris-dossier-local-draft-v22';
+  d.sections[1].paragraphs.push(analogy());
+  d.example = { title: 'Saving one key', steps: ['p2', 's1'], passesBy: [{ sectionId: 'core', reason: 'The core is read first.' }] };
+  change(d);
+});
+const diff22 = (change: (d: Draft) => void): ClaimLedgerDifference[] => claimLedgerDifferences(v22(), v22(change));
+const STORE = '{"endLine":6,"path":"src/store.c","startLine":5}';
+const INFERRED_SOURCE = '{"basis":{"basis":"source","executionIds":[]},"judgement":false,"label":"inferred","unknown":null}';
+
+describe('an analogy and the running example (schema v22)', () => {
+  it.each<[string, (d: Draft) => void]>([
+    ['a reworded likeness and limit', (d) => {
+      const a = d.sections[1].paragraphs[1];
+      a.likeness.text = 'Think of a snapshot as a photograph of the shelves.';
+      a.limit.text = 'A photograph is never replayed; a snapshot is.';
+    }],
+    ['renamed analogy, limit and citation identities', (d) => {
+      const a = d.sections[1].paragraphs[1];
+      a.id = 'a9'; a.limit.id = 'm9'; a.limit.citations[0].id = 'k9';
+    }],
+    ['a reworded example title and reason', (d) => { d.example.title = 'One key, saved'; d.example.passesBy[0].reason = 'Read the core first.'; }],
+    ['a step block renamed with the step that names it', (d) => { core(d)[1].id = 'p7'; d.example.steps = ['p7', 's1']; }],
+  ])('%s compares equal', (_name, change) => {
+    expect(diff22(change)).toEqual([]);
+  });
+
+  it('compares the passed-by sections as a set', () => {
+    const both = (first: string, second: string): Draft => v22((d) => { d.example.passesBy = [{ sectionId: first, reason: 'r' }, { sectionId: second, reason: 's' }]; });
+    expect(claimLedgerDifferences(both('core', 'storage'), both('storage', 'core'))).toEqual([]);
+  });
+
+  it('reads an analogy\'s limit as a claim of its section: a changed citation', () => {
+    expect(diff22((d) => { d.sections[1].paragraphs[1].limit.citations[0].endLine = 7; })).toEqual([
+      { container: 'sections/storage', field: 'citation', change: 'removed', citation: STORE, before: [INFERRED_SOURCE], after: [] },
+      { container: 'sections/storage', field: 'citation', change: 'added', citation: '{"endLine":7,"path":"src/store.c","startLine":5}',
+        before: [], after: [INFERRED_SOURCE] },
+    ]);
+  });
+
+  it('reads an analogy\'s limit marking', () => {
+    expect(diff22((d) => { d.sections[1].paragraphs[1].limit.judgement = true; })).toEqual([
+      { container: 'sections/storage', field: 'judgement', change: 'changed', citation: STORE, before: ['false'], after: ['true'] },
+    ]);
+  });
+
+  it('reads an analogy\'s likeness too: a likeness that gains a citation', () => {
+    expect(diff22((d) => {
+      Object.assign(d.sections[1].paragraphs[1].likeness, { label: 'inferred', basis: 'source', citations: [cite('c-l1', 'src/store.c', 1, 1)], quotations: [] });
+    }).map((found) => [found.container, found.field, found.change])).toEqual([
+      ['sections/storage', 'citation', 'removed'],
+      ['sections/storage', 'citation', 'added'],
+    ]);
+  });
+
+  it('reads an analogy nested in a collapsible section\'s elements, once', () => {
+    const nested = (d: Draft): void => { d.sections[1].paragraphs = [d.sections[1].paragraphs[0], { kind: 'details', id: 'dt', summary: 'More', elements: [analogy()] }]; };
+    expect(diff22(nested)).toEqual([]);
+    expect(diff22((d) => { nested(d); d.sections[1].paragraphs[1].elements[0].limit.label = 'unknown'; })).toEqual([
+      { container: 'sections/storage', field: 'label', change: 'changed', citation: STORE, before: ['"inferred"'], after: ['"unknown"'] },
+    ]);
+  });
+
+  it('reports a step that names another block, and steps in another order', () => {
+    const P2 = '{"cited":["{\\"endLine\\":2,\\"path\\":\\"docs/notes.txt\\",\\"startLine\\":2}"],"marking":' + INFERRED_SOURCE + '}';
+    const S1 = '{"cited":["{\\"endLine\\":4,\\"path\\":\\"src/store.c\\",\\"startLine\\":1}"],"marking":' + INFERRED_SOURCE + '}';
+    const P1C = '{"cited":["{\\"endLine\\":4,\\"path\\":\\"src/kestrel.c\\",\\"startLine\\":4}"],"marking":{"basis":{"basis":"execution","executionIds":["e1"]},"judgement":false,"label":"inferred","unknown":null}}';
+    const passes = '"passesBy":["core"]';
+    expect(diff22((d) => { d.example.steps = ['s1', 'p2']; })).toEqual([
+      { container: 'example', field: 'example', change: 'changed', citation: null,
+        before: [`{${passes},"steps":[${P2},${S1}]}`], after: [`{${passes},"steps":[${S1},${P2}]}`] },
+    ]);
+    expect(diff22((d) => { d.example.steps = ['p1c', 's1']; })).toEqual([
+      { container: 'example', field: 'example', change: 'changed', citation: null,
+        before: [`{${passes},"steps":[${P2},${S1}]}`], after: [`{${passes},"steps":[${P1C},${S1}]}`] },
+    ]);
+  });
+
+  it('reports a step whose block changes its evidence in the example as well as in its section', () => {
+    expect(diff22((d) => { d.sections[1].paragraphs[0].citations[0].endLine = 5; }).map((found) => [found.container, found.field, found.change])).toEqual([
+      ['example', 'example', 'changed'],
+      ['sections/storage', 'citation', 'removed'],
+      ['sections/storage', 'citation', 'added'],
+    ]);
+  });
+
+  it('reports a step whose block changes its marking in the example as well as in its section', () => {
+    expect(diff22((d) => { d.sections[1].paragraphs[0].judgement = true; }).map((found) => [found.container, found.field])).toEqual([
+      ['example', 'example'],
+      ['sections/storage', 'judgement'],
+    ]);
+  });
+
+  it('reports a section added to passesBy, a step naming no block, and the example removed', () => {
+    expect(diff22((d) => { d.example.passesBy.push({ sectionId: 'storage', reason: 'r' }); }).map((found) => found.field)).toEqual(['example']);
+    const unresolved = diff22((d) => { d.example.steps = ['p2', 'nowhere']; });
+    expect(unresolved).toHaveLength(1);
+    expect(unresolved[0]?.after[0]).toContain('{"unresolved":"nowhere"}');
+    expect(diff22((d) => { delete d.example; }).map((found) => [found.container, found.change])).toEqual([['example', 'removed']]);
+  });
+});
