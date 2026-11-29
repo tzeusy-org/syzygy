@@ -8,7 +8,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md` (dossier top-unit coverage version 2.84, row A-363, tag `polaris-dossier-top-unit-coverage-v2.84`; sha256 `ae5dd4dc1846aa9ff8c0bb1595eacc32bf5e9b074bec5ca0da9b6f07bb9cbebe`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-cli-library-packs/proposed/polaris-generation/spec.md`, sha256 `aa15ba9b7e22c08b8cdc15f984ae722815d0cd1a06cebbc89b179f3a12e49ac6`) replaces that text, composed after version 2.84. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.84's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-state-figures-errata/proposed/polaris-generation/spec.md` (dossier state figure errata version 2.68, row A-364, tag `polaris-dossier-state-figures-errata-v2.68`; sha256 `85c377d851c1588e6c9ece9c815d32c5d231c2921f935c389ec40f45f6a7faa6`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-cli-library-packs/proposed/polaris-generation/spec.md`, sha256 `147963a23d80cb28ff7410f94f5563754ae40e2f8b9f42bfc0c74e7ce043044a`) replaces that text, composed after version 2.68. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.68's, byte for byte.
 
 ## Carried unchanged
 

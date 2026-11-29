@@ -510,6 +510,20 @@ advises, by rule `top-unit-coverage`, each of the ten top-ranked units no readin
 declined, and each operator-agent render states the top-ten coverage as a count on `review.html`.
 
 With the top-unit coverage version effective, Polaris has 39 requirements and 762 scenarios.
+
+[State figure errata amendment 2.68](openspec/changes/dossier-state-figures-errata) is agent-adopted in A-364.
+It replaces REQ-polaris-generation-034 from version 2.84, the top-unit coverage (432 scenarios, unchanged):
+errata over state figures 2.67 and running example 2.66, naming the graph record as a `view` where a draft takes the 2.24 model, the three files in
+which a v23 copy of a v20 draft differs by reading depth, and the analogy's halves in a v22 draft's packet.
+
+With the state figure errata version effective, Polaris has 39 requirements and 762 scenarios.
+
+[CLI and library packs amendment 2.69](openspec/changes/dossier-cli-library-packs) is agent-adopted in A-365.
+It replaces REQ-polaris-generation-034 from version 2.68, the state figure errata (432 to 438 scenarios):
+two more shape packs, `cli@1` and `library@1`, of a second pack format with a page plan, selected by the exact path traits `cli-entry` and
+`library-entry`; a composed plan reaches the brief at the end of the reader standards' Structure section, and the brief stays v29.
+
+With the CLI and library packs version effective, Polaris has 39 requirements and 768 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

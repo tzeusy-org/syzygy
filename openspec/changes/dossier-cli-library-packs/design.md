@@ -1,11 +1,11 @@
 # Design — CLI and library packs (version 2.69)
 
-[Inferred] This is version 2.69 of REQ-polaris-generation-034, for syzygy-3efd.44 (pursuit 2026-11-21, Q9 slice 2). It is drafted on `agent/syzygy-3efd.44-spec` over main's newest REQ-034, top-unit coverage 2.84 (first over claim-ledger equality 2.83, rebuilt when 2.84 landed first); its code follows on `agent/syzygy-3efd.44`.
+[Inferred] This is version 2.69 of REQ-polaris-generation-034, for syzygy-3efd.44 (pursuit 2026-11-21, Q9 slice 2). It is drafted on `agent/syzygy-3efd.44-spec` over main's newest REQ-034, state figure errata 2.68 (first over claim-ledger equality 2.83, rebuilt when top-unit coverage 2.84 landed first, and again when errata 2.68 landed over 2.84); its code follows on `agent/syzygy-3efd.44`.
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] On 2026-11-29 a sweep of every origin ref found these REQ-034 versions in use: 2.66, 2.67, 2.80 and 2.83 tagged on main; 2.68 (state figure errata) on `agent/syzygy-3efd.63-errata-spec`; and 2.84 on `agent/syzygy-5dhm.78`. No ref uses 2.69, so this change takes 2.69 and the tag `polaris-dossier-cli-library-packs-v2.69`.
-- [Observed] It was first built over claim-ledger equality 2.83 (row A-361). Top-unit coverage 2.84 (row A-363, `dossier-top-unit-coverage`, #1085) then landed first, also over 2.83, so this version is rebuilt over 2.84 by the same anchored script and wired after it. If the errata 2.68 lands first, it is rebuilt over that version the same way.
+- [Observed] It was first built over claim-ledger equality 2.83 (row A-361). Top-unit coverage 2.84 (row A-363, `dossier-top-unit-coverage`, #1085) then landed first, also over 2.83, so this version was rebuilt over 2.84 by the same anchored script and wired after it. State figure errata 2.68 (row A-364, `dossier-state-figures-errata`, #1088) then landed over 2.84, so this version is rebuilt over 2.68 the same way and wired after it, by replaying #1088's wiring (`cli_library_packs_wire_reconciliation.py`). Over 2.68 the spec differs from its 2.84 build only in the seven lines the errata corrected and the preamble's predecessor name.
 - [Observed] REQ-034 goes from 432 to 438 scenarios, and Polaris from 762 to 768, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
 
 ## D2. A second format, not an optional member
@@ -63,7 +63,7 @@ Each rule is an exact list of path forms, never a heuristic over content. Each r
 
 ## D7. Composition and bytes
 
-- [Observed] `docs/evidence/syzygy-3efd-44/cli_library_packs_build_spec.py` builds the spec from 2.84's bytes by anchored insertion. `cli_library_packs_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte.
+- [Observed] `docs/evidence/syzygy-3efd-44/cli_library_packs_build_spec.py` builds the spec from 2.68's bytes by anchored insertion. `cli_library_packs_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte.
 - [Inferred] The code, to follow:
   - the two packs in `shape-packs.ts`, with their JSON files;
   - format 2 in `shapePackRefusal`;
@@ -93,3 +93,16 @@ Each rule is an exact list of path forms, never a heuristic over content. Each r
 - 14 (corpus): out of scope, stated in D7.
 - 15 (plan content): confirmed by the reviewer; the plan identities changed under finding 7.
 - 16 (adoption row): the row and tag follow at adoption, as for 2.83 and 2.84.
+
+## Code review
+
+[Observed] One fresh-context review of the code, R44-CODE-REVIEW, over `75c684a3e` (spec then built over 2.84) recorded `CONFIRM WITH EXCEPTIONS` with no blocking finding and seven notes; the raw is byte-identical at `docs/reviews/syzygy-3efd-44/R44-CODE-REVIEW-RAW.md`. Each note and what was done:
+
+- 1 (format-1 plan): `composePagePlan` took a format-1 pack object's `pagePlan`, which that pack's encoding drops, so its digest could not cover it. No shipped pack reached it. Repaired: a pack of format 1 contributes no entry, as this version states, with a test on the reviewer's fixture (`b7cff7486`); mutant `sp-plan-format-ungated` is killed in mutation round 5.
+- 2 (rule literals as data): not taken. The predicates match the stated lists exactly (the reviewer confirms); declarative recognizers are syzygy-3efd.45's.
+- 3 (probe trees): no change. A committed virtualenv's `__main__.py` holds `cli-entry` because `.venv` is not a vendored-path segment, as for `server-entry`; a vendored-path change is a later version's.
+- 4 (misplaced comment): repaired; the version 2.4 comment heads its own block again (`b7cff7486`).
+- 5 (mutation coverage at the repaired tests): repaired by re-running, not by argument. Round 5 (the round-5 packs mutation record beside rounds 1 to 4 under docs/evidence/syzygy-3efd-44, on the code branch, at `b7cff7486`) replays every round 1 and 2 mutant of `reader-standards.ts`, `brief.ts` and `derive-rules.ts` over the repaired tests, plus the format gate: 12 of 12 killed.
+- 6 (PR wording): the PR body now says the notebook pipeline selects `default@1` alone, because its package is not in the `src` layout.
+- 7 (corpus survey): tracked by syzygy-3efd.99, as D7 already leaves it out of scope.
+
