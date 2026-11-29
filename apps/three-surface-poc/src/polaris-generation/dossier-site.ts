@@ -1069,7 +1069,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const figurePages = new Set<string>();
   // The pages that render a containment's two forms (version 2.23), which alone carry the outline's rules.
   const containmentPages = new Set<string>();
-  // The pages that render a figure of the four HTML kinds (version 2.62), with the kinds each renders, which alone carry their rules.
+  // The pages that render a figure of the four HTML kinds (version 2.64), with the kinds each renders, which alone carry their rules.
   const htmlFigurePages = new Map<string, Set<HtmlFigureKind>>();
   // The pages that render a subsection (version 2.16), which alone carry the subsection and contents-list style rules.
   const subsectionPages = new Set<string>();
@@ -1197,7 +1197,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       + `<div class="figure-forms" data-figure-width="${width}"><div class="diagram-scroll figure-drawing">${svg}</div><ol class="figure-stepper">${stepper}</ol></div>`
       + `${figureLegend(all.map(element => element.epistemic), 0, 0, 'as marked', tallyHead, figure.kind === 'swimlane')}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${ownerList}</ul><ol>${useList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid(figure))}</pre></details></details></figure>`;
   };
-  // A v20 record, stack, timeline or matrix (REQ-polaris-generation-034 version 2.62): the figure a graph figure with its home takes, holding
+  // A v20 record, stack, timeline or matrix (REQ-polaris-generation-034 version 2.64): the figure a graph figure with its home takes, holding
   // its HTML form, page text at every width, in place of a drawing; no figure-forms box, no phone form and no declarative source. Each element
   // is a claim as a node is, listed once; the form carries no identity, citation, anchor or label token.
   const htmlFigure = (from: string, d: DraftDiagram, figure: HtmlFigure, index: number): string => {
@@ -1212,14 +1212,14 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     if (figure.kind === 'record' || figure.kind === 'stack') {
       const elements = figure.kind === 'record' ? figure.fields : figure.layers;
       all = elements;
-      form = `<ol class="figure-${figure.kind}">${elements.map(item).join('')}</ol>`;
+      form = `<ol class="figure-${figure.kind}" role="list">${elements.map(item).join('')}</ol>`;
       tallyHead = figure.kind === 'record' ? counted(elements.length, 'field', 'fields') : counted(elements.length, 'layer', 'layers');
       list = `<ol>${elements.map(element => listed(element, escape(element.label))).join('')}</ol>`;
       entry = figure.kind === 'record' ? { fields: elements.map(element => element.id) } : { layers: elements.map(element => element.id) };
     } else if (figure.kind === 'timeline') {
       all = figure.events;
       // A withheld event's `when` is withheld with its label: its item holds no `timeline-when` span, and its list item no `when`.
-      form = `<ol class="figure-timeline">${figure.events.map(event => `<li class="${event.epistemic}">${event.when === '' ? '' : `<span class="timeline-when">${escape(event.when)}</span> `}${shown(event)}</li>`).join('')}</ol>`;
+      form = `<ol class="figure-timeline" role="list">${figure.events.map(event => `<li class="${event.epistemic}">${event.when === '' ? '' : `<span class="timeline-when">${escape(event.when)}</span> `}${shown(event)}</li>`).join('')}</ol>`;
       tallyHead = counted(figure.events.length, 'event', 'events');
       list = `<ol>${figure.events.map(event => listed(event, `${event.when === '' ? '' : `${escape(event.when)}: `}${escape(event.label)}`)).join('')}</ol>`;
       entry = { events: figure.events.map(event => event.id) };
@@ -1227,7 +1227,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const cells = figure.rows.flatMap(row => row.cells);
       all = [...figure.columns, ...figure.rows, ...cells];
       const columnShown = (k: number): string => (figure.columns[k] === undefined ? '' : shown(figure.columns[k]!));
-      form = `<table class="figure-matrix" role="table"><thead role="rowgroup"><tr role="row"><td role="cell"></td>${figure.columns.map(column => `<th scope="col" role="columnheader" class="${column.epistemic}">${shown(column)}</th>`).join('')}</tr></thead>`
+      form = `<table class="figure-matrix" role="table"${local === undefined ? '' : ` aria-labelledby="diagram-title-${index}"`}><thead role="rowgroup"><tr role="row"><td role="cell"></td>${figure.columns.map(column => `<th scope="col" role="columnheader" class="${column.epistemic}">${shown(column)}</th>`).join('')}</tr></thead>`
         + `<tbody role="rowgroup">${figure.rows.map(row => `<tr role="row"><th scope="row" role="rowheader" class="${row.epistemic}">${shown(row)}</th>${row.cells.map((cell, k) =>
           `<td role="cell" class="${cell.epistemic}"><span class="matrix-column" aria-hidden="true">${columnShown(k)}</span> ${shown(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
       tallyHead = `${counted(figure.columns.length, 'column', 'columns')}, ${counted(figure.rows.length, 'row', 'rows')} and ${counted(cells.length, 'cell', 'cells')}`;
@@ -1900,7 +1900,7 @@ export function figureKindsCss(stepper: boolean, containment: boolean): string {
   return stepper ? `${FIGURE_KINDS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}` : `${FIGURE_FORMS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}`;
 }
 
-/** The HTML figure kinds' rules (version 2.62). Every form's: the `figure-html` box is a size container whose text is the 13 px figure text,
+/** The HTML figure kinds' rules (version 2.64). Every form's: the `figure-html` box is a size container whose text is the 13 px figure text,
  * wrapped within it, each item, header cell and cell bordered solid, dashed or dotted by its mark as the legend's line styles are. */
 const HTML_FIGURE_CSS = `.figure-html{container-type:inline-size;font:${tokens.type.figureStepper}/${tokens.type.bodyLeading} var(--font-mono);overflow-wrap:anywhere;margin:${tokens.spacing.small} ${tokens.spacing.none}}`
   + `.figure-html ol{list-style:none;margin:${tokens.spacing.none};padding:${tokens.spacing.none}}`

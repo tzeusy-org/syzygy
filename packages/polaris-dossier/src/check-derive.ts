@@ -10,7 +10,7 @@ import { codeMarkFieldVersionFindings, codeMarkFieldVersionPaths } from './code-
 import { heroRegionFieldVersion } from './hero-regions.js';
 import { walkFieldVersionFindings, walkFieldVersionPaths, withoutWalks } from './walk.js';
 import { expandModel, modelFieldVersionFindings, modelFieldVersionPaths, modelIndex } from './system-model.js';
-import { htmlFigureFieldVersionFindings, htmlFigureFieldVersionPaths, timelineWhens } from './html-figures.js';
+import { htmlFigureFieldVersionFindings, htmlFigureFieldVersionPaths } from './html-figures.js';
 import { containmentName, containmentDiagrams, containmentFieldVersionFindings, containmentFieldVersionPaths, containmentStructuralFindings, groupName, groupsOf } from './containment.js';
 import { UNIT_FAULT_WORDS, UNIT_TEXT_LIMIT, decideWitness, unitFault, unitOf, type EdgeEnd, type RelationType, type UnitFault, type UnitTree, type WitnessDecision, type WitnessInputs } from './relation-witness.js';
 import { BLOB_MODES, type PinnedObjectReader, type TreeEntry } from './git-object-reader.js';
@@ -57,8 +57,6 @@ export function elementLabels(doc: Readonly<Record<string, unknown>>): { at: str
   list(doc[TASK_ROUTE_FIELD]).forEach((route, i) => { if (isRecord(route) && typeof route['task'] === 'string') out.push({ at: `$.${TASK_ROUTE_FIELD}[${i}].task`, value: route['task'] }); });
   // And so does a v8 subsection's title (version 2.16); in an earlier draft the member is field-version and nothing in it is read.
   subsectionsOf(doc, (subsection, at) => { if (typeof subsection['title'] === 'string') out.push({ at: `${at}.title`, value: subsection['title'] }); });
-  // And so does a v20 timeline event's `when` (version 2.62).
-  out.push(...timelineWhens(doc));
   return out;
 }
 
@@ -482,7 +480,7 @@ function figureStructure(doc: Readonly<Record<string, unknown>>, add: (finding: 
   for (const finding of containmentFieldVersionFindings(doc)) add(finding);
   // `model` or a diagram's `view` in a v11 or earlier draft (version 2.24): likewise.
   for (const finding of modelFieldVersionFindings(doc)) add(finding);
-  // One of the four HTML figure kinds or their members in a v19 or earlier draft (version 2.62): likewise.
+  // One of the four HTML figure kinds or their members in a v19 or earlier draft (version 2.64): likewise.
   for (const finding of htmlFigureFieldVersionFindings(doc)) add(finding);
   const idsOf = (values: unknown): Set<string> => new Set(list(values).flatMap((entry) => (isRecord(entry) && text(entry['id']) !== undefined ? [text(entry['id'])!] : [])));
   list(doc['diagrams']).forEach((diagram, i) => {
@@ -829,7 +827,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
   const parameters = { pinnedRevision: pinned, maxQuestions };
   // v14 joins v12's members and v13's (version 2.33); its plan is read apart from the schema (figure-plan.ts).
   const current = issuedDraftSchema(parameters);
-  // v20 is the v14 to v19 schema with the four HTML figure kinds (version 2.62).
+  // v20 is the v14 to v19 schema with the four HTML figure kinds (version 2.64).
   const htmlKinds = htmlKindsDraftSchema(parameters);
   const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
@@ -880,7 +878,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       for (const at of containmentFieldVersionPaths(doc)) subsectionPaths.add(at);
       // `model` or a diagram's `view` in a v11 or earlier draft: likewise (version 2.24).
       for (const at of modelFieldVersionPaths(doc)) subsectionPaths.add(at);
-      // One of the four HTML figure kinds or their members in a v19 or earlier draft: likewise (version 2.62).
+      // One of the four HTML figure kinds or their members in a v19 or earlier draft: likewise (version 2.64).
       for (const at of htmlFigureFieldVersionPaths(doc)) subsectionPaths.add(at);
       // A view's `base` or a relationship's base end in a v12 or v14 draft: likewise; in a v15 draft, each read by its own form (version 2.35).
       const baseReading = baseSchemaReading(doc, current.defs);

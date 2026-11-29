@@ -16,7 +16,7 @@ import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-rec
 import { buildDossierScreen } from './screen.js';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
 
-// The HTML figure kinds (REQ-polaris-generation-034 version 2.62, schema v20, syzygy-3efd.62): a record, a stack, a timeline and a matrix,
+// The HTML figure kinds (REQ-polaris-generation-034 version 2.64, schema v20, syzygy-3efd.62): a record, a stack, a timeline and a matrix,
 // each scenario over a pinned tree built here with the git CLI. Every expected finding, attribute and text is a literal written from the
 // requirement's text and the fixture before the checker or renderer ran, never imported from the modules under test. The harness is
 // containment-figure.test.ts's.
@@ -181,7 +181,7 @@ const STORES = (): Doc => kinded('stores', 'matrix', { columns: [part('k-sqlite'
 const formOf = (fig: string): string => fig.slice(fig.indexOf('<div class="figure-html">'), fig.indexOf('</div>', fig.indexOf('<div class="figure-html">')) + '</div>'.length);
 const itemTexts = (fig: string): string[] => [...fig.matchAll(/<li data-claim-id="[^"]+" data-epistemic="[a-z]+"[^>]*>([^<]*)/gu)].map((m) => m[1]!.trim());
 
-describe('HTML figure kinds: a record, a stack and a timeline (version 2.62)', () => {
+describe('HTML figure kinds: a record, a stack and a timeline (version 2.64)', () => {
   it('passes check with no finding', async () => {
     expect(await findingsOf(A, draftOf([HEADER(), LAYERS(), HISTORY()]))).toEqual(PASSED);
   });
@@ -194,9 +194,9 @@ describe('HTML figure kinds: a record, a stack and a timeline (version 2.62)', (
     expect(layers).toMatch(/^<figure[^>]* data-figure-kind="stack" id="figure-layers">/u);
     expect(history).toMatch(/^<figure[^>]* data-figure-kind="timeline" id="figure-history">/u);
     expect(header).toContain('<p class="diagram-relationship"><span class="eyebrow">record</span> How header reads.</p>');
-    expect(formOf(header)).toBe('<div class="figure-html"><ol class="figure-record"><li class="inferred">magic (4 bytes)</li><li class="inferred">length (2 bytes)</li><li class="unknown">flags ?</li></ol></div>');
-    expect(formOf(layers)).toBe('<div class="figure-html"><ol class="figure-stack"><li class="inferred">CLI</li><li class="inferred">Core</li></ol></div>');
-    expect(formOf(history)).toBe('<div class="figure-html"><ol class="figure-timeline"><li class="inferred"><span class="timeline-when">v1.0</span> First release</li><li class="inferred"><span class="timeline-when">v2.0</span> Plugins</li></ol></div>');
+    expect(formOf(header)).toBe('<div class="figure-html"><ol class="figure-record" role="list"><li class="inferred">magic (4 bytes)</li><li class="inferred">length (2 bytes)</li><li class="unknown">flags ?</li></ol></div>');
+    expect(formOf(layers)).toBe('<div class="figure-html"><ol class="figure-stack" role="list"><li class="inferred">CLI</li><li class="inferred">Core</li></ol></div>');
+    expect(formOf(history)).toBe('<div class="figure-html"><ol class="figure-timeline" role="list"><li class="inferred"><span class="timeline-when">v1.0</span> First release</li><li class="inferred"><span class="timeline-when">v2.0</span> Plugins</li></ol></div>');
     expect(header).toContain('<p class="diagram-tally">3 fields, as marked: 0 observed, 2 inferred, 1 unknown.</p>');
     expect(layers).toContain('<p class="diagram-tally">2 layers, as marked: 0 observed, 2 inferred, 0 unknown.</p>');
     expect(history).toContain('<p class="diagram-tally">2 events, as marked: 0 observed, 2 inferred, 0 unknown.</p>');
@@ -232,12 +232,13 @@ describe('HTML figure kinds: a record, a stack and a timeline (version 2.62)', (
   it('withholds a field citing a withheld file, and an event\'s `when` with its label', async () => {
     const env = (id: string) => ({ id, path: '.env', startLine: 1, endLine: 1 });
     const header = kinded('header', 'record', { fields: [part('f-magic', 'magic (4 bytes)'), part('f-key', 'secret field', { citations: [env('c-env-1')] })] });
-    const history = kinded('history', 'timeline', { events: [event('e-1', 'v1.0', 'First release'), event('e-2', 'v9.9', 'Hidden release', { citations: [env('c-env-2')] })] });
-    const { files } = await rendered(B, draftOf([header, history]));
+    const history = kinded('history', 'timeline', { events: [event('e-1', 'v1.0', 'First release'), event('e-2', 'v2.0', 'Plugins', { citations: [env('c-env-2')] })] });
+    const { files, machine: withheld } = await rendered(B, draftOf([header, history]));
     const page = files.get('index.html')!;
-    expect(formOf(figureOf(page, 'header'))).toBe('<div class="figure-html"><ol class="figure-record"><li class="inferred">magic (4 bytes)</li><li class="unknown">Withheld item ?</li></ol></div>');
-    expect(formOf(figureOf(page, 'history'))).toBe('<div class="figure-html"><ol class="figure-timeline"><li class="inferred"><span class="timeline-when">v1.0</span> First release</li><li class="unknown">Withheld item ?</li></ol></div>');
-    for (const gone of ['secret field', 'v9.9', 'Hidden release']) expect(page).not.toContain(gone);
+    expect(formOf(figureOf(page, 'header'))).toBe('<div class="figure-html"><ol class="figure-record" role="list"><li class="inferred">magic (4 bytes)</li><li class="unknown">Withheld item ?</li></ol></div>');
+    expect(formOf(figureOf(page, 'history'))).toBe('<div class="figure-html"><ol class="figure-timeline" role="list"><li class="inferred"><span class="timeline-when">v1.0</span> First release</li><li class="unknown">Withheld item ?</li></ol></div>');
+    for (const gone of ['secret field', 'v2.0', 'Plugins']) { expect(page).not.toContain(gone); expect(JSON.stringify(withheld)).not.toContain(gone); }
+    expect(figureOf(page, 'history')).toContain('<p class="diagram-tally">2 events, as marked: 0 observed, 1 inferred, 1 unknown.</p>');
     // Check names each withheld element among the review's unreachable elements, at its own path, as it names a node.
     const { result } = await checked(B, draftOf([header, history]));
     if (!result.ok) throw new Error('check refused');
@@ -253,14 +254,14 @@ describe('HTML figure kinds: a record, a stack and a timeline (version 2.62)', (
   });
 });
 
-describe('HTML figure kinds: a comparison matrix (version 2.62)', () => {
+describe('HTML figure kinds: a comparison matrix (version 2.64)', () => {
   it('passes check and renders a table whose header cells carry their scope and role', async () => {
     expect(await findingsOf(A, draftOf([STORES()]))).toEqual(PASSED);
     const { files, machine } = await rendered(A, draftOf([STORES()]));
     const page = files.get('index.html')!;
     const fig = figureOf(page, 'stores');
     expect(fig).toMatch(/^<figure[^>]* data-figure-kind="matrix" id="figure-stores">/u);
-    expect(formOf(fig)).toBe('<div class="figure-html"><table class="figure-matrix" role="table"><thead role="rowgroup"><tr role="row"><td role="cell"></td><th scope="col" role="columnheader" class="inferred">SQLite</th><th scope="col" role="columnheader" class="inferred">Postgres</th></tr></thead><tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader" class="inferred">Concurrent writers</th><td role="cell" class="inferred"><span class="matrix-column" aria-hidden="true">SQLite</span> One</td><td role="cell" class="inferred"><span class="matrix-column" aria-hidden="true">Postgres</span> Many</td></tr></tbody></table></div>');
+    expect(formOf(fig)).toBe('<div class="figure-html"><table class="figure-matrix" role="table" aria-labelledby="diagram-title-0"><thead role="rowgroup"><tr role="row"><td role="cell"></td><th scope="col" role="columnheader" class="inferred">SQLite</th><th scope="col" role="columnheader" class="inferred">Postgres</th></tr></thead><tbody role="rowgroup"><tr role="row"><th scope="row" role="rowheader" class="inferred">Concurrent writers</th><td role="cell" class="inferred"><span class="matrix-column" aria-hidden="true">SQLite</span> One</td><td role="cell" class="inferred"><span class="matrix-column" aria-hidden="true">Postgres</span> Many</td></tr></tbody></table></div>');
     expect(fig).toContain('<p class="diagram-tally">2 columns, 1 row and 2 cells, as marked: 0 observed, 5 inferred, 0 unknown.</p>');
     expect(itemTexts(fig)).toEqual(['SQLite', 'Postgres', 'Concurrent writers', 'Concurrent writers, SQLite: One', 'Concurrent writers, Postgres: Many']);
     expect(fig).toMatch(/<ul><li data-claim-id="k-sqlite"/u);
@@ -273,7 +274,7 @@ describe('HTML figure kinds: a comparison matrix (version 2.62)', () => {
   });
 });
 
-describe('HTML figure kinds: check (version 2.62)', () => {
+describe('HTML figure kinds: check (version 2.64)', () => {
   const three = (): Doc => kinded('stores', 'matrix', { columns: [part('k-a', 'A'), part('k-b', 'B'), part('k-c', 'C')],
     rows: [row('r-1', 'First', [part('x-1a', 'one'), part('x-1b', 'two'), part('x-1c', 'three')]), row('r-2', 'Second', [part('x-2a', 'one'), part('x-2b', 'two')])] });
 
@@ -288,6 +289,16 @@ describe('HTML figure kinds: check (version 2.62)', () => {
     const more = kinded('stores', 'matrix', { columns: [part('k-a', 'A'), part('k-b', 'B')], rows: [row('r-1', 'First', [part('x-1a', 'one'), part('x-1b', 'two'), part('x-1c', 'three')])] });
     expect((await findingsOf(A, draftOf([more]))).findings).toEqual([
       { kind: 'figure-matrix', at: '$.diagrams[0].rows[0].cells', detail: 'stores: a row holds one cell for each column; this row holds 3 cells and the matrix 2 columns' }]);
+  });
+
+  // Version 2.64: figure-matrix follows every finding 2.59 reports but 2.57's identity screening, which stays last.
+  it('reports figure-matrix before the identity screening\'s findings, which stay last', async () => {
+    const TOKEN = `${['gh', 'p_'].join('')}${'k'.repeat(36)}`;
+    const matrix = three();
+    (matrix['columns'] as Doc[])[0]!['id'] = TOKEN;
+    const findings = (await findingsOf(A, draftOf([matrix]))).findings;
+    expect(findings.map(({ kind, at }) => `${kind} ${at}`).slice(-2)).toEqual(['figure-matrix $.diagrams[0].rows[1].cells', 'schema $.diagrams[0].columns[0].id']);
+    expect(JSON.stringify(findings)).not.toContain(TOKEN);
   });
 
   it('draws a schema finding and no figure-matrix for a list out of its bounds', async () => {
@@ -314,10 +325,44 @@ describe('HTML figure kinds: check (version 2.62)', () => {
     expect((await findingsOf(A, draftOf([rowless]))).findings).toEqual([{ kind: 'figure-kind', at: '$.diagrams[0]', detail: 'the diagram "stores": a matrix takes `columns` and `rows`; it lacks `rows`' }]);
   });
 
-  it('reads an event\'s `when` under every rule for a short label', async () => {
-    const marked = kinded('history', 'timeline', { events: [event('e-1', '<b>v1</b>', 'First release'), event('e-2', 'v2', 'Plugins')] });
-    expect((await findingsOf(A, draftOf([marked]))).findings).toEqual([{ kind: 'label-markup', at: '$.diagrams[0].events[0].when',
-      detail: 'a short label is plain text: no angle bracket (< or >), ampersand, backtick, Markdown link or image, or * or _ at a word edge' }]);
+  // Version 2.64 (review finding 2): `when` is claim text held to its event's label's rules, never a short label's, so a 120-letter
+  // unbroken value, or one with an angle bracket, draws no short-label finding, as the label draws none; an empty one is a schema finding.
+  // The scenario "An HTML figure kind with another kind's members is refused" (version 2.64), its details as literals.
+  it('refuses a record carrying a graph\'s members and a flow carrying events, and keeps the four from the hero and a walk', async () => {
+    const { fields: _fields, ...bare } = HEADER();
+    const graphy = { ...bare, nodes: [part('n1', 'One')], edges: [] };
+    const flow = { ...kinded('deps', 'flow', {}), events: [event('e-9', 'v1', 'Once'), event('e-10', 'v2', 'Twice')] };
+    const kinds = (await findingsOf(A, draftOf([graphy, flow]))).findings;
+    expect(kinds.filter((f) => f.kind === 'figure-kind' && f.at.startsWith('$.diagrams[0]'))).toEqual([
+      { kind: 'figure-kind', at: '$.diagrams[0].nodes', detail: 'the diagram "header": a record takes `fields`, not `nodes`' },
+      { kind: 'figure-kind', at: '$.diagrams[0].edges', detail: 'the diagram "header": a record takes `fields`, not `edges`' },
+      { kind: 'figure-kind', at: '$.diagrams[0]', detail: 'the diagram "header": a record takes `fields`; it lacks `fields`' }]);
+    expect(kinds.filter((f) => f.at === '$.diagrams[1].events').map((f) => f.kind)).toEqual(['figure-kind']);
+    expect(kinds.filter((f) => f.kind === 'schema' && /^\$\.diagrams\[[01]\]\.(?:nodes|edges|events)$/u.test(f.at) || f.at === '$.diagrams[0]' && f.kind === 'schema')).toEqual([]);
+    const overview = { ...HISTORY(), home: { kind: 'overview' } };
+    const hero = (await findingsOf(A, { ...draftOf([overview]), hero: { figure: 'history' } })).findings;
+    expect(hero.filter((f) => f.kind === 'hero')).toEqual([{ kind: 'hero', at: '$.hero.figure', detail: 'history: the hero is a figure of a graph kind' }]);
+    const doc = draftOf([LAYERS()]);
+    const sections = (doc['sections'] as Doc[]).map((section) => ({ ...section, walk: { figure: 'layers', steps: [{ element: 'l-cli', block: 'p1' }, { element: 'l-core', block: 'p1' }] } }));
+    const walked = (await findingsOf(A, { ...doc, sections })).findings;
+    expect(walked.filter((f) => f.kind === 'walk')).toEqual([{ kind: 'walk', at: '$.sections[0].walk.figure', detail: 'layers: a walk\'s figure is of a graph kind' }]);
+  });
+
+  // The scenario "HTML figure kinds in an earlier schema" (version 2.64): these field-version findings come immediately after 2.24's, so
+  // before a v15 draft's walk's, which version 2.40 reports.
+  it('orders an earlier draft\'s field-version findings immediately before a walk\'s', async () => {
+    const doc = draftOf([HISTORY()], 'polaris-dossier-local-draft-v15');
+    const sections = (doc['sections'] as Doc[]).map((section) => ({ ...section, walk: { figure: 'history', steps: [] } }));
+    const versions = (await findingsOf(A, { ...doc, sections })).findings.filter((f) => f.kind === 'field-version').map((f) => f.at);
+    expect(versions.slice(versions.indexOf('$.diagrams[0].kind'), versions.indexOf('$.diagrams[0].kind') + 3)).toEqual(['$.diagrams[0].kind', '$.diagrams[0].events', '$.sections[0].walk']);
+  });
+
+  it('reads an event\'s `when` as claim text, under its label\'s rules and no short label\'s', async () => {
+    const at = (when: string) => kinded('history', 'timeline', { events: [event('e-1', when, 'First release'), event('e-2', 'v2', 'Plugins')] });
+    expect((await findingsOf(A, draftOf([at('b'.repeat(120))]))).findings).toEqual([]);
+    expect((await findingsOf(A, draftOf([at('b'.repeat(200))]))).findings).toEqual([]);
+    expect((await findingsOf(A, draftOf([at('<b>v1</b>')]))).findings).toEqual([]);
+    expect((await findingsOf(A, draftOf([at('')]))).findings).toEqual([{ kind: 'schema', at: '$.diagrams[0].events[0].when', detail: 'must be 1 to 8000 characters; is 0' }]);
   });
 
   it('reports field-version in a v19 draft at the kind and each member, in place of the schema finding there', async () => {
@@ -346,7 +391,7 @@ describe('HTML figure kinds: check (version 2.62)', () => {
   }, 120_000);
 });
 
-describe('HTML figure kinds: the published schema (version 2.62)', () => {
+describe('HTML figure kinds: the published schema (version 2.64)', () => {
   it('admits each of the four kinds with its own members, and none carries nodes, edges or view', () => {
     const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
     const arms = (document['properties']['diagrams']['items']['oneOf'] as Doc[]).filter((arm) => ['record', 'stack', 'timeline', 'matrix'].includes(arm['properties']?.['kind']?.['enum']?.[0]));
@@ -357,7 +402,7 @@ describe('HTML figure kinds: the published schema (version 2.62)', () => {
   });
 });
 
-describe('HTML figure kinds: figure fit and advice (version 2.62)', () => {
+describe('HTML figure kinds: figure fit and advice (version 2.64)', () => {
   const layout = (): number => { throw new Error('an HTML figure is never laid out'); };
   it('examines each and lists none that fits by construction, and Unknown for one whose form cannot be computed', () => {
     const doc = draftOf([HEADER(), LAYERS(), HISTORY(), STORES()]);
