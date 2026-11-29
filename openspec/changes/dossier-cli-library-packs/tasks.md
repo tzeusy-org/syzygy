@@ -5,5 +5,5 @@
 - [x] Wire the overlay into `scripts/check_spec_reconciliation.py` (pending until its row) and `scripts/count_polaris_effective_scenarios.py`, with selftest cases.
 - [x] One independent fresh-context review (CC-REV-4), R-PACKS-SPEC-1, `REVISE`; raw retained in `docs/reviews/syzygy-3efd-44/`, findings dispositioned in `design.md` ("Review") and repaired.
 - [x] Implement the two packs, the second format, the two trait rules, the page plan's composition and the record members, with per-pack brief literals and a two-pack composition test, proven on the synthetic shapes (`agent/syzygy-3efd.44`); one fresh-context code review, R44-CODE-REVIEW, `CONFIRM WITH EXCEPTIONS` (0 blocking, 7 notes), raw retained in `docs/reviews/syzygy-3efd-44/`, notes dispositioned in `design.md` ("Code review").
-- [ ] Append the agent-adoption row naming the installing commit, with its revert command.
+- [x] Append the agent-adoption row naming the installing commit, with its revert command (A-365, naming `ec5cb78e0`).
 - [ ] Create the version tag `polaris-dossier-cli-library-packs-v2.69` at the installing commit once it is on the default branch.

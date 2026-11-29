@@ -102,7 +102,7 @@ Each rule is an exact list of path forms, never a heuristic over content. Each r
 - 2 (rule literals as data): not taken. The predicates match the stated lists exactly (the reviewer confirms); declarative recognizers are syzygy-3efd.45's.
 - 3 (probe trees): no change. A committed virtualenv's `__main__.py` holds `cli-entry` because `.venv` is not a vendored-path segment, as for `server-entry`; a vendored-path change is a later version's.
 - 4 (misplaced comment): repaired; the version 2.4 comment heads its own block again (`b7cff7486`).
-- 5 (mutation coverage at the repaired tests): repaired by re-running, not by argument. Round 5 (`docs/evidence/syzygy-3efd-44/packs-mutation-r5-2026-11-29.json`, at `b7cff7486`) replays every round 1 and 2 mutant of `reader-standards.ts`, `brief.ts` and `derive-rules.ts` over the repaired tests, plus the format gate: 12 of 12 killed.
+- 5 (mutation coverage at the repaired tests): repaired by re-running, not by argument. Round 5 (the round-5 packs mutation record beside rounds 1 to 4 under docs/evidence/syzygy-3efd-44, on the code branch, at `b7cff7486`) replays every round 1 and 2 mutant of `reader-standards.ts`, `brief.ts` and `derive-rules.ts` over the repaired tests, plus the format gate: 12 of 12 killed.
 - 6 (PR wording): the PR body now says the notebook pipeline selects `default@1` alone, because its package is not in the `src` layout.
 - 7 (corpus survey): tracked by syzygy-3efd.99, as D7 already leaves it out of scope.
 
