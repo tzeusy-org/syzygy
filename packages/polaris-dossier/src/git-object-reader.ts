@@ -42,8 +42,10 @@ import { constants as zlib, inflateSync } from 'node:zlib';
  *   answer is acted on, and only after `tree` re-hashes it;
  * - refuses a store that cannot be read (`store-unreadable`, a filesystem error code) and its own defects (`reader-fault`, any other
  *   error), and never throws anything else.
- * Not bounded: the bytes of `.idx` files, each read and parsed in full once per call. Classification and screening of what it returns
- * (REQ-polaris-generation-025) are the caller's. */
+ * Not bounded: the bytes of `.idx` files, each read and parsed in full once per call. A blob session (`openBlobSession`) is the one
+ * exception to opening the store per call: its reads share the store as opened (the parsed `.idx` files and the open pack files),
+ * so a pack added or removed after the session's first read is not seen until a refusal reopens it; every read is still its own call
+ * in every other respect above. Classification and screening of what it returns (REQ-polaris-generation-025) are the caller's. */
 
 export type HashAlgorithm = 'sha1' | 'sha256';
 export type GitObjectType = 'commit' | 'tree' | 'blob' | 'tag';
@@ -111,6 +113,12 @@ export interface PinnedObjectReader {
   /** Every non-tree entry under the pinned commit's tree, by path in tree order, every tree re-hashed (blobs are not read). Not
    * every entry is a readable blob: a submodule (mode `160000`) lists its commit identifier, and `readBlobs` refuses it. */
   listTree(): Promise<readonly TreeEntry[]>;
+  /** A session of single-blob reads over one opened object store (syzygy-5dhm.138). Each `readBlob` is one call as `readBlobs([path])`
+   * makes it: a fresh walk from the pinned commit re-hashes every commit, tree and blob on the way down, keeps nothing verified from an
+   * earlier read, and is bounded by its own per-call budget, reset before each read. What the session keeps between reads is the store
+   * as opened: its pack indexes, parsed once, and its open pack files. Any failed read closes the store, and the next read opens it
+   * again. Optional, so a reader double need not implement it; a caller falls back to `readBlobs([path])`. */
+  openBlobSession?(): PinnedBlobSession;
   /** What the object store holds beside the pinned revision: the pinned commit's parents, from its re-hashed body, and every
    * identifier the store names that is neither the pinned commit nor a tree or blob under its tree. */
   inventory(): Promise<StoreInventory>;
@@ -121,6 +129,13 @@ export interface PinnedObjectReader {
   /** The type the pinned identifier's stored header names, read from the header alone: no body byte is inflated or returned, and
    * nothing is re-hashed. A type test before consent (REQ-polaris-generation-046): a tag or a blob is never read past its header. */
   storedType(): Promise<GitObjectType>;
+}
+
+export interface PinnedBlobSession {
+  /** The blob at `path`, exactly as `readBlobs([path])` returns it or refuses it. */
+  readBlob(path: string): Promise<VerifiedBlob>;
+  /** Closes the store; a later `readBlob` opens it again. */
+  close(): Promise<void>;
 }
 
 export interface CommitHead {
@@ -168,19 +183,39 @@ export function openPinnedObjectReader(options: PinnedObjectReaderOptions): Pinn
     objectBytes: options.maxObjectBytes ?? 2 ** 30, chainDepth: options.maxDeltaChainDepth ?? 1_000,
     callBytes: options.maxInflatedBytesPerCall ?? 2 ** 32, callObjects: options.maxObjectsPerCall ?? 1_000_000,
   };
+  const failure = (e: unknown): never => {
+    if (e instanceof GitObjectReadRefusal) throw e;
+    const code = errorCode(e);
+    if (typeof code === 'string' && /^E[A-Z0-9]+$/.test(code)) return refuse('store-unreadable', `the object store could not be read (${code})`);
+    return refuse('reader-fault', `the reader failed (${e instanceof Error ? e.name : 'unknown error'}), a defect of the reader and not of the store`);
+  };
   const step = async <T>(body: (walk: Walk) => Promise<T>): Promise<T> => {
     let store: ObjectStore | null = null;
     try {
       store = await ObjectStore.open(options.gitDir, algorithm, limits);
       return await body(new Walk(store, revision));
     } catch (e) {
-      if (e instanceof GitObjectReadRefusal) throw e;
-      const code = errorCode(e);
-      if (typeof code === 'string' && /^E[A-Z0-9]+$/.test(code)) return refuse('store-unreadable', `the object store could not be read (${code})`);
-      return refuse('reader-fault', `the reader failed (${e instanceof Error ? e.name : 'unknown error'}), a defect of the reader and not of the store`);
+      return failure(e);
     } finally {
       await store?.close().catch(() => undefined);
     }
+  };
+  const openBlobSession = (): PinnedBlobSession => {
+    let store: ObjectStore | null = null;
+    const drop = async (): Promise<void> => { const s = store; store = null; await s?.close().catch(() => undefined); };
+    return {
+      readBlob: async target => {
+        try {
+          store ??= await ObjectStore.open(options.gitDir, algorithm, limits);
+          store.resetCall();
+          return await new Walk(store, revision).blob(target);
+        } catch (e) {
+          await drop();
+          return failure(e);
+        }
+      },
+      close: drop,
+    };
   };
   return {
     revision, algorithm,
@@ -191,6 +226,7 @@ export function openPinnedObjectReader(options: PinnedObjectReaderOptions): Pinn
       return out;
     }),
     listTree: () => step(async walk => walk.list(await walk.rootTree(), '')),
+    openBlobSession,
     inventory: () => step(async walk => {
       const parents = await walk.parents();
       const reachable = await walk.reachable();
@@ -447,6 +483,12 @@ class ObjectStore {
       }
     }
     return out;
+  }
+
+  /** Starts a new call's budget on a store a session keeps open: as `open` leaves it. */
+  resetCall(): void {
+    this.inflatedBytes = 0;
+    this.objectsVisited = 0;
   }
 
   /** Counts one object read or tree entry listed against the call's budget. */
