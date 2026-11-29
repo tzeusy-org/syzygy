@@ -16,7 +16,7 @@
 - the trait rules `cli-entry` and `library-entry`, version 1 (D4);
 - the page plan's composition, where it goes in the composed standards text, and the members the brief record and check's structure record gain (D5).
 
-Four scenarios are added, after "Pack selection recorded and deterministic" (D6). REQ-034 goes from 432 to 436 scenarios, and Polaris from 762 to 766.
+Six scenarios are added, after "Pack selection recorded and deterministic" (D6). Seven carried lines are amended in place: two 2.4 sentences name their version, version 1's equality names the page plan, and the Case, Observable, Oracle and Falsifier lines cover the new behaviour. REQ-034 goes from 432 to 438 scenarios, and Polaris from 762 to 768.
 
 ## Non-goals
 
@@ -24,4 +24,4 @@ Four scenarios are added, after "Pack selection recorded and deterministic" (D6)
 - declarative recognizers, a pack read from a file at run time, and any pack an operator writes: syzygy-3efd.45;
 - a check finding that a draft follows, or departs from, a page plan: the plan is advice;
 - any draft schema, brief version, rendered page or `machine.json` byte; any provider-mode byte;
-- more shapes (Go commands, Node packages, Terraform modules), each a later pack with its own trait rule.
+- more shapes (Node packages, Terraform modules), each a later pack with its own trait rule; the corpus's survey of the new traits.

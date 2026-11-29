@@ -3,12 +3,12 @@
 [Inferred] Version 2.69 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.44 (pursuit 2026-11-21, Q9 slice 2). Two more shape packs ship, one for a command-line tool and one for a library, each with a page plan.
 
 - A second pack format, `polaris-dossier-shape-pack/2`, adds a `pagePlan` member: the pages or sections a pack suggests for a repository of its shape. The default and server packs keep format 1 and every byte.
-- `cli@1` is selected by the trait `cli-entry` (a `src/main.rs`, a `src/bin/*.rs` or a `__main__.py`). It gives the CLI form of `interfaces`, a `configuration` dimension, and a three-entry page plan.
-- `library@1` is selected by the trait `library-entry` (a `src/lib.rs`, or an `__init__.py` of a top-level package). It adds `public-api` and `embedding`, and a three-entry page plan.
-- Page plans compose as dimensions do, so a topic two packs suggest under one identity appears once. A composed plan reaches the brief inside the composed reader standards, at the end of its Structure section, so the design packet recomposes it and its digest covers it.
+- `cli@1` is selected by the trait `cli-entry`: a program entry by Cargo's, Python's or Go's own names (a `main.rs` in `src`, a `.rs` file in `src/bin`, a `main.rs` one directory below `src/bin`, a `__main__.py`, a top-level `main.go`, or a `main.go` one directory below `cmd`). It keeps the default `interfaces` and adds `command-line` and `configuration`, and a three-entry page plan.
+- `library@1` is selected by the trait `library-entry`: a `lib.rs` in `src`, or the `__init__.py` of a package directly in `src` (the `src` layout). It adds `public-api` and `embedding`, and a three-entry page plan.
+- Page plans compose as dimensions do, so a topic two packs suggest under one identity appears once. The two packs share none: a tree with both entries gets a first run and a first use. Beside `server@1`, every server dimension and the default `interfaces` stay. A composed plan reaches the brief inside the composed reader standards, at the end of its Structure section, so the design packet recomposes it and its digest covers it.
 - The brief record's `shapePacks.traits` and check's structure record name the two traits. The selection `default@1`, `server@1` still gives `polaris-reader-standards-v1` byte for byte. The provider mode is unchanged.
 
-REQ-034 gains four scenarios.
+REQ-034 gains six scenarios. Review R-PACKS-SPEC-1 (`REVISE`) and its repairs are in `design.md`, "Review".
 
 | File | What it holds |
 |---|---|
