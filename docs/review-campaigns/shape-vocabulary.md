@@ -1,0 +1,23 @@
+# Dossier shape vocabulary 2.64
+
+## Patterns
+
+- `syzygy-5dhm-57/R-SHAPE-VOCABULARY-.*-RAW\.md`
+
+## What was under review
+
+[Observed] The MODIFIED REQ-polaris-generation-034 version 2.64 in `openspec/changes/dossier-shape-vocabulary/` (one shape vocabulary keyed by model element type and a shape legend generated from the shapes each figure draws; bead syzygy-5dhm.57), its implementation and evidence scripts, bound by the commit in the raw's head. The reconciler wiring and the adoption row did not exist at the reviewed commit. The review establishes no adoption.
+
+## Last verdict of record, and where the findings landed
+
+[Observed] Review 1 records `CONFIRM WITH EXCEPTIONS` (`syzygy-5dhm-57/R-SHAPE-VOCABULARY-1-RAW.md:3`) with seven findings.
+
+- F1 (Important; a hexagon group's lower children crossed its sides): the hexagon's inset is at most 8 px, inside the 12 px child inset; the requirement states it, and a test checks hexagon and cut-corner groups of 1, 2, 4 and 8 children 2 px clear.
+- F2 (a containment's shape legend stayed visible beside the outline form, which draws no shape): the legend sits in the forms box after the drawing and hides with it; the requirement and a scenario state the placement, and a render test pins it.
+- F3 (no page text names an element's type): disclosed, not changed: the requirement says the type is drawn and legended, not written, and `machine.json` keeps it; writing it into titles and list items is a later change.
+- F4 (a module-only figure has no shape legend, so the rounded box is legended only where another shape appears): kept as designed and recorded in the adoption row.
+- F5 (the sentence calling each shape one element was false for the frame): reworded.
+- F6 (no mutation record; one scenario limb untested; the sweep stopped at a node's first text): the mutation runs are recorded under `docs/evidence/syzygy-5dhm-57/`; the migration test asserts `Rounded box: a module`; the sweep reads each node group's whole content and covers a base element's double border.
+- F7 (legend path samples stroked cyan beside accent rects; the token lint did not cover the module): the path rule strokes `var(--accent)`, and the module is renamed `dossier-element-shapes.ts`, inside the lint's population.
+
+[Observed] The spec was rebuilt by its script for F1, F2, F3, F5 and F6, so the adopted digest differs from the reviewed one, and no review has read the repaired bytes.
