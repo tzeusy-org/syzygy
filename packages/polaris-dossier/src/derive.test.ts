@@ -4,7 +4,7 @@ import { deriveStructure, isEntryPoint, structureUnknown } from './derive.js';
 // syzygy-3efd.16: the structure record from paths and modes alone. Expected values are literals (CC-TEST-3).
 const blob = (path: string, mode = '100644') => ({ path, mode });
 const NO_SECRET = (): boolean => false;
-const RULES = ['vendored-path@1', 'generated-path@1', 'language-by-extension@1', 'docs-tree@1', 'tests-path@1', 'manifest-names@1', 'top-level-unit@1', 'server-entry@1'];
+const RULES = ['vendored-path@1', 'generated-path@1', 'language-by-extension@1', 'docs-tree@1', 'tests-path@1', 'manifest-names@1', 'top-level-unit@1', 'server-entry@1', 'cli-entry@1', 'library-entry@1'];
 const NOTE_START = 'Derived by Syzygy from the paths and modes of the pinned tree alone';
 
 /** A tree entry that refuses every read but its path and mode: a blob body, size or object id read through it fails the test. */
@@ -33,6 +33,8 @@ describe('deriveStructure (syzygy-3efd.16)', () => {
         tests: { rule: 'tests-path@1', files: 1 },
         packages: { rule: 'manifest-names@1', shape: 'single-package', listed: ['"."'], notListed: 0 },
         serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+        cliEntry: { rule: 'cli-entry@1', holds: true, listed: ['"src/main.rs"'], notListed: 0 },
+        libraryEntry: { rule: 'library-entry@1', holds: true, listed: ['"src/lib.rs"'], notListed: 0 },
       },
       note: expect.stringContaining(NOTE_START),
     });
@@ -52,6 +54,8 @@ describe('deriveStructure (syzygy-3efd.16)', () => {
       tests: { rule: 'tests-path@1', files: 3 },
       packages: { rule: 'manifest-names@1', shape: 'workspace', listed: ['"."', '"packages/core"', '"packages/ui"'], notListed: 0 },
       serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+      cliEntry: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 },
+      libraryEntry: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 },
     });
     expect(record.languages.counts).toEqual([{ language: 'JSON', files: 4 }, { language: 'TypeScript', files: 3 }, { language: 'Markdown', files: 1 }, { language: 'Python', files: 1 }]);
   });
@@ -84,6 +88,8 @@ describe('deriveStructure (syzygy-3efd.16)', () => {
         tests: { rule: 'tests-path@1', files: 0 },
         packages: { rule: 'manifest-names@1', shape: 'no-package-manifest', listed: [], notListed: 0 },
         serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+        cliEntry: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 },
+        libraryEntry: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 },
       },
       note: expect.stringContaining(NOTE_START),
     });
@@ -182,6 +188,42 @@ describe('deriveStructure: the server-entry trait', () => {
   it('never names or counts a path a secret detector matches, or one under a matched directory, and such a path alone does not make it hold', () => {
     const secret = (p: string): boolean => p.startsWith('ghp_');
     expect(trait(['ghp_token/server.go', 'ghp_server.py'], secret)).toEqual({ rule: 'server-entry@1', holds: false, listed: [], notListed: 0 });
+  });
+});
+
+// REQ-polaris-generation-034 version 2.69 (syzygy-3efd.44): rules `cli-entry` v1 and `library-entry` v1, the traits that select the
+// command-line and library packs.
+describe('deriveStructure: the cli-entry and library-entry traits', () => {
+  const traits = (paths: readonly string[], secret: (p: string) => boolean = NO_SECRET) => {
+    const record = deriveStructure(paths.map((p) => blob(p)), secret);
+    if (record.state !== 'derived') throw new Error('expected a derived record');
+    return { cli: record.traits.cliEntry, library: record.traits.libraryEntry };
+  };
+  const CANDIDATES = [
+    'src/main.rs', 'crates/seek/src/main.rs', 'src/bin/seek.rs', 'tools/src/bin/other.rs', 'src/bin/seek/main.rs', 'src/bin/main.rs', 'seek/__main__.py', '__main__.py',
+    'main.go', 'cmd/seek/main.go', 'tools/cmd/x/main.go', 'src/lib.rs', 'crates/core/src/lib.rs', 'src/routekit/__init__.py',
+    'packages/foo/src/foo/__init__.py',
+    // Not entries: a main or lib outside a src directory, a binary outside src/bin or two below it, a package outside a src directory,
+    // nested or in src itself, a main.go neither top-level nor one below cmd, other names and cases.
+    'main.rs', 'app/main.rs', 'lib.rs', 'src/bin/sub/x.rs', 'bin/x.rs', 'src/bin/x.py', 'src/bin/a/b/main.rs', 'bin/x/main.rs', 'src/bin/.rs',
+    'src/routekit/sub/__init__.py', 'a/b/__init__.py', 'routekit/__init__.py', '__init__.py', 'src/__init__.py', 'lib/routekit/__init__.py',
+    'src/Main.rs', 'src/main.rs.orig', '__main__.pyc', 'src/__init__.pyi', 'cmd/main.go', 'cmd/a/b/main.go', 'app/main.go', 'src/main.go',
+  ];
+
+  it('matches exactly the stated forms, every name compared exactly, and lists them in code-unit order', () => {
+    expect(traits(CANDIDATES)).toEqual({
+      cli: { rule: 'cli-entry@1', holds: true, listed: ['"__main__.py"', '"cmd/seek/main.go"', '"crates/seek/src/main.rs"', '"main.go"', '"seek/__main__.py"', '"src/bin/main.rs"', '"src/bin/seek.rs"', '"src/bin/seek/main.rs"', '"src/main.rs"', '"tools/cmd/x/main.go"', '"tools/src/bin/other.rs"'], notListed: 0 },
+      library: { rule: 'library-entry@1', holds: true, listed: ['"crates/core/src/lib.rs"', '"packages/foo/src/foo/__init__.py"', '"src/lib.rs"', '"src/routekit/__init__.py"'], notListed: 0 },
+    });
+  });
+
+  it('leaves out vendored, generated, test and example paths, and a secret-matching one, so neither holds', () => {
+    const none = { cli: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 }, library: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 } };
+    expect(traits(['vendor/lib/src/lib.rs', 'node_modules/x/__main__.py', 'build/src/main.rs', 'tests/fixtures/__main__.py', 'tests/src/lib.rs',
+      'examples/demo/src/main.rs', 'samples/src/pkg/__init__.py', 'demo/src/lib.rs', 'target/package/seek-0.1.0/src/main.rs', 'vendor/cmd/x/main.go',
+      'dist/src/pkg/__init__.py'])).toEqual(none);
+    expect(traits(['ghp_x/src/main.rs', 'ghp_x/src/pkg/__init__.py', 'ghp_y/main.go'], (p) => p.startsWith('ghp_'))).toEqual(none);
+    expect(traits([])).toEqual(none);
   });
 });
 

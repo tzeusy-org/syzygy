@@ -465,3 +465,38 @@ as 2.62 with row A-354, and moved when main took 2.62 for the cliffs change):
 - Decided where the spec is open: the claim list names "an analogy's likeness and limit" after
   a card's body; a passed-by sentence sits inside the ribbon's `nav`, after its list, as the
   stated form gives it.
+
+## Delivery: syzygy-3efd.44, the CLI and library packs
+
+- [Observed] Version 2.4's shape-pack clause shipped exactly two packs and one trait rule and fixed
+  a pack's members, so the slice needed a spec: REQ-034 2.69, `openspec/changes/dossier-cli-library-packs/`,
+  built by an anchored script over state figure errata 2.68 (first over 2.83, then 2.84, each of
+  which landed first) and adopted in row A-365. Its spec review, R-PACKS-SPEC-1, said REVISE (3
+  blocking, 13 notes), and its code review, R44-CODE-REVIEW, CONFIRM WITH EXCEPTIONS (0 blocking,
+  7 notes); the dispositions are in its `design.md`.
+- What it adds:
+  - a second pack format with a `pagePlan` member; `default@1` and `server@1` keep format 1 and
+    every byte;
+  - `cli@1`, selected by `cli-entry@1`, a program entry by Cargo's, Python's or Go's own names
+    (a `main.rs` in `src`, a `.rs` file in `src/bin`, a `main.rs` one directory below `src/bin`,
+    a `__main__.py`, a top-level `main.go`, a `main.go` one directory below `cmd`): it keeps
+    the default interfaces and adds the command line, configuration, and a three-entry plan;
+  - `library@1`, selected by `library-entry@1` (a `lib.rs` in `src`, or the `__init__.py` of a
+    package directly in `src`): public API and embedding, and a three-entry plan.
+- Neither new pack replaces a dimension, so beside `server@1` a service keeps every server
+  dimension and its API and protocol question.
+- Page plans compose by identity, as dimensions do. The two packs share none: a crate with a
+  binary and a library gets a first run, then a first use. The plan sits at the end of the
+  composed standards' Structure section, so the brief record's digest and the design packet's
+  recomposition cover it.
+- The brief record and check's structure record name both traits. The brief's version and the
+  brief record's format do not move. A server tree's brief is still `polaris-reader-standards-v1`
+  byte for byte, and the provider golden is unchanged.
+- Proven on the synthetic shapes of syzygy-3efd.23:
+  - the Rust CLI selects `cli@1`, the Python library `library@1`, and the Go service `cli@1`
+    for its program entry;
+  - the other six shapes select the default alone, the notebook pipeline among them (its
+    package is not in the `src` layout).
+- Mutation records are in `docs/evidence/syzygy-3efd-44/`.
+- Left for syzygy-3efd.45: declarative recognizers and packs read from files at run time; for
+  syzygy-3efd.99: the corpus survey of the two new traits.

@@ -1,0 +1,41 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.44",
+  "date": "2026-11-29",
+  "ranAt": "e9c15bba08bd0385c81ef5fb260d79efd9537d94",
+  "subject": {
+    "packages/polaris-dossier/src/brief.test.ts": "69ddb6693e168ba3f6f2ea75723688342592137b9e22f4a1d1250ad2d4e29a2e",
+    "packages/polaris-dossier/src/brief.ts": "f86a84c482a965801bfa2e6a771bd2da1c30e8d6fd70417c0b255912be1dbb61",
+    "packages/polaris-dossier/src/derive-rules.ts": "4f22b90b34672e3edc764a65206b378c9cacaca36a27ee2e0a0b4b4c5e005af6",
+    "packages/polaris-dossier/src/derive.test.ts": "90662e89d449b8c301dbe2389b61f53f868f4eae37cd76fe3b8d4b4bf70ec83c",
+    "packages/polaris-dossier/src/derive.ts": "6eee6172c60c55c59b429db010c229731054478fd05b78630eedaf02394319d5",
+    "packages/polaris-dossier/src/reader-standards.test.ts": "5e5fdc8ec7f418f24b9c609e7ef9d858559045e2236d5f335977fd140e6917f1",
+    "packages/polaris-dossier/src/reader-standards.ts": "c9e3fe521a861cad46b78859998c779e52f1464feee4cbbbdfa646d8f0731937",
+    "packages/polaris-dossier/src/shape-packs.test.ts": "bedb048dad719d3d3afa7c85350c14758d72c9f013e3512c73235aa151f5021e",
+    "packages/polaris-dossier/src/shape-packs.ts": "bda2cbc4f0dcfabebdb413a4bf404ef32efd1115282173bce44a48e9293f90a5",
+    "packages/polaris-dossier/src/synthetic-shapes.test.ts": "91f0092298390f2dea41e70e7f143fd9bfcd1b3418c8f3f6c8a3df48f843ae3d"
+  },
+  "command": "npx vitest run packages/polaris-dossier/src/shape-packs.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/derive.test.ts packages/polaris-dossier/src/synthetic-shapes.test.ts packages/polaris-dossier/src/reader-standards.test.ts --reporter=json",
+  "round": 2,
+  "method": "Each mutant replaces old with new once in the named file at ranAt, runs the five test files, and restores the file",
+  "mutants": [
+    {
+      "id": "rs-plan-ignored-for-v1",
+      "file": "packages/polaris-dossier/src/reader-standards.ts",
+      "old": "  if (plan.length === 0 && lines.length === V1_DIMENSION_LINES.length",
+      "new": "  if (lines.length === V1_DIMENSION_LINES.length",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "gives a composed text, never version 1, where the dimensions are version 1's but a page plan is composed",
+          "message": "AssertionError: expected null to deeply equal [ 'default@1', 'server@1', …(1) ]"
+        }
+      ]
+    }
+  ],
+  "killed": 1,
+  "killedByAssertion": 1,
+  "total": 1,
+  "equivalent": 0,
+  "survivedNotEquivalent": []
+}

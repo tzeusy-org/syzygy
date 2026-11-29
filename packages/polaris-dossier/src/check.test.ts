@@ -1288,7 +1288,7 @@ describe('check: the command', () => {
     const printed = JSON.parse(a.out.join(''));
     expect(printed.structureRecord).toEqual({
       state: 'derived',
-      rules: ['vendored-path@1', 'generated-path@1', 'language-by-extension@1', 'docs-tree@1', 'tests-path@1', 'manifest-names@1', 'top-level-unit@1', 'server-entry@1'],
+      rules: ['vendored-path@1', 'generated-path@1', 'language-by-extension@1', 'docs-tree@1', 'tests-path@1', 'manifest-names@1', 'top-level-unit@1', 'server-entry@1', 'cli-entry@1', 'library-entry@1'],
       files: 9, secretPathsLeftOut: 1, submodules: 0,
       units: [{ unit: '"docs"', files: 2 }, { unit: '"src"', files: 4 }], unitsNotListed: 0, rootFiles: 2,
       vendored: { rule: 'vendored-path@1', files: 0, listed: [], notListed: 0 },
@@ -1299,6 +1299,8 @@ describe('check: the command', () => {
         tests: { rule: 'tests-path@1', files: 0 },
         packages: { rule: 'manifest-names@1', shape: 'no-package-manifest', listed: [], notListed: 0 },
         serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+        cliEntry: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 },
+        libraryEntry: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 },
       },
       note: expect.stringContaining('Derived by Syzygy from the paths and modes of the pinned tree alone'),
     });
