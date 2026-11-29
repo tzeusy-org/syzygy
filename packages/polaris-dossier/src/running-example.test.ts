@@ -1,5 +1,6 @@
 import { declaredSubjectFixture, policyFixture } from './full-run.testkit.js';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -466,5 +467,90 @@ describe('the running example and the analogy through render (version 2.66)', ()
       expect(bytes, file).not.toContain('example-ribbon');
       expect(bytes, file).not.toContain('class="analogy"');
     }
+  });
+});
+
+// The premise (REQ-polaris-generation-034 version 2.71, syzygy-3efd.55): check reports one `example` finding at `$.example.steps[0]` where the
+// first step's paragraph cites no test, example or documentation file, by the cited path alone; the render's re-check never reports it. Every
+// path's class below is written by hand from the requirement's words, never computed by the module under test.
+const TWO_LINES = 'first line\nsecond line\n';
+/** TREE_A and one file of each premise class, each set-apart ground and an ordinary source file, two lines each. */
+const PREMISE_FILES = ['src/note.ts', 'tests/save.ts', 'src/note.test.ts', 'examples/save/main.ts', 'doc/saving.txt', 'notes/guide.md',
+  'vendor/lib/tests/save.ts', 'build/examples/save.ts'] as const;
+const PREMISE_DETAIL = 'e1: the premise, the running example\'s first step, cites a test, an example or a documentation file of the project';
+const PREMISE_FINDING = { kind: 'example', at: '$.example.steps[0]', detail: PREMISE_DETAIL };
+let P: Pinned;
+beforeAll(() => { P = pinnedTree({ ...TREE_A, ...Object.fromEntries(PREMISE_FILES.map((file) => [file, TWO_LINES])) }); });
+/** The first scenario's draft with `e1` citing line 2 of each of `paths`. */
+const premiseDraft = (paths: readonly string[], example: Doc = SAVING): Doc =>
+  exampleDraft(example, { why: [inferred('e1', { citations: paths.map((p, i) => ({ id: `c-e1-${i}`, path: p, startLine: 2, endLine: 2 })) })] });
+const premiseOf = (findings: readonly Doc[]): Doc[] => findings.filter((f) => f['detail'] === PREMISE_DETAIL);
+
+describe('the running example\'s premise: check (version 2.71)', () => {
+  it('refuses a premise citing only ordinary source, with exactly one finding after every finding of version 2.66', async () => {
+    expect(await findingsOf(P, premiseDraft(['src/note.ts']))).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
+    // After 2.66's coverage finding, which this draft also draws.
+    const three = { ...premiseDraft(['src/note.ts'], { title: 'Saving one note', steps: ['e1', 'e2'] }) };
+    const withFind = exampleDraft({ title: 'Saving one note', steps: ['e1', 'e2'] }, { extra: [FIND], poles: THREE_POLES, why: three['sections'][0]['paragraphs'] });
+    expect((await findingsOf(P, withFind)).findings).toEqual([
+      { kind: 'example', at: '$.example.steps', detail: 'poles/3.html: every page that holds a section carries a step of the running example or is declared passed by' },
+      PREMISE_FINDING,
+    ]);
+  });
+
+  it('passes a premise citing a test path, a test basename, an example segment, a docs-tree path or a documentation language', async () => {
+    for (const cited of [['tests/save.ts'], ['src/note.test.ts'], ['examples/save/main.ts'], ['doc/saving.txt'], ['notes/guide.md'], ['README.md'],
+      ['src/note.ts', 'tests/save.ts']]) {
+      expect(await findingsOf(P, premiseDraft(cited)), cited.join(', ')).toEqual(PASSED);
+    }
+  });
+
+  it('refuses a premise whose only test or example path is vendored or generated', async () => {
+    for (const cited of ['vendor/lib/tests/save.ts', 'build/examples/save.ts']) {
+      expect(premiseOf((await findingsOf(P, premiseDraft([cited]))).findings), cited).toEqual([PREMISE_FINDING]);
+    }
+  });
+
+  it('reports nothing for a first step that already draws a finding of version 2.66, or a later step citing ordinary source', async () => {
+    const unresolved = await findingsOf(P, premiseDraft(['src/note.ts'], { title: 'Saving one note', steps: ['x9', 'e1', 'e2', 'e3'] }));
+    expect(premiseOf(unresolved.findings)).toEqual([]);
+    expect(unresolved.findings).toContainEqual({ kind: 'unresolved-reference', at: '$.example.steps[0]', detail: '`example.steps[0]` names no paragraph of a section' });
+    const judged = exampleDraft(SAVING, { why: [inferred('e1', { citations: [], judgement: true })] });
+    const uncited = await findingsOf(P, judged);
+    expect(premiseOf(uncited.findings)).toEqual([]);
+    expect(uncited.findings).toContainEqual({ kind: 'example', at: '$.example.steps[0]', detail: 'e1: a step of the running example is an Inferred claim that cites its sources' });
+    // `e2`, a later step, cites `README.md` in the fixture; citing ordinary source there is never a premise finding.
+    const later = exampleDraft(SAVING, { store: [inferred('e2', { citations: [{ id: 'c-e2', path: 'src/note.ts', startLine: 2, endLine: 2 }] })] });
+    expect(await findingsOf(P, later)).toEqual(PASSED);
+  });
+
+  it('reports nothing for a v21 draft, whose example is a schema finding alone', async () => {
+    const v21 = exampleDraft(SAVING, { version: V21, why: [inferred('e1', { citations: [{ id: 'c-e1-0', path: 'src/note.ts', startLine: 2, endLine: 2 }] })] });
+    const { findings } = await findingsOf(P, v21);
+    expect(premiseOf(findings)).toEqual([]);
+    expect(findings.some((f) => f.kind === 'schema' && f.at.startsWith('$.example'))).toBe(true);
+  });
+});
+
+describe('the running example\'s premise: the render (version 2.71)', () => {
+  it('renders a stored draft that passed check before this version, its premise citing ordinary source, where a new check refuses it', async () => {
+    // A run whose draft passed check with `e1` citing README.md; its frozen draft and check record are then made what an earlier version
+    // stored for the same draft with `e1` citing src/note.ts, which no finding before version 2.71 refused.
+    const { run, result } = await checked(P, premiseDraft(['README.md']));
+    if (!result.ok || result.report.outcome !== 'passed') throw new Error('fixture draft did not pass');
+    const frozen = path.join(run, 'drafts', 'rev-0.json'), record = path.join(run, 'checks', 'rev-0.json');
+    const before = fs.readFileSync(frozen, 'utf8');
+    expect(before.split('"path": "README.md"').length - 1).toBeGreaterThan(0);
+    const stored = JSON.parse(before) as Doc;
+    stored['sections'][0]['paragraphs'][0]['citations'] = [{ id: 'c-e1-0', path: 'src/note.ts', startLine: 2, endLine: 2 }];
+    const bytes = JSON.stringify(stored, null, 2);
+    fs.writeFileSync(frozen, bytes);
+    const check = JSON.parse(fs.readFileSync(record, 'utf8')) as Doc;
+    check['draft']['sha256'] = createHash('sha256').update(bytes).digest('hex');
+    fs.writeFileSync(record, JSON.stringify(check, null, 2));
+    const out = await renderRun(run, { sources: sources(P.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier });
+    expect(out.ok ? 'rendered' : `${out.refusal.stage}: ${out.refusal.reason}`).toBe('rendered');
+    // A new check of the same draft reports the premise.
+    expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
   });
 });

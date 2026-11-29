@@ -39,7 +39,7 @@ import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
 import { heroRegionFindings, withoutHeroRegions } from './hero-regions.js';
 import { htmlFigureFindings } from './html-figures.js';
-import { analogyFindings, exampleFindings } from './running-example.js';
+import { analogyFindings, exampleFindings, premiseFindings } from './running-example.js';
 import { walkFindings, withoutWalks } from './walk.js';
 import { walkAdvice as computeWalkAdvice, type WalkAdvice } from './walk-advice.js';
 import { walkCoverage as computeWalkCoverage, type WalkCoverage } from './walk-coverage.js';
@@ -408,6 +408,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) {
     const schemaPaths = new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at));
     findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));
+    // Version 2.71: after them, the premise finding, which is check's alone (render.ts re-checks 2.66's findings and never this one).
+    findings.push(...premiseFindings(walked, schemaPaths));
   }
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never

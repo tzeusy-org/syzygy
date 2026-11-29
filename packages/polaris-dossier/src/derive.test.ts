@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveStructure, isEntryPoint, structureUnknown } from './derive.js';
+import { deriveStructure, isEntryPoint, isPremisePath, structureUnknown } from './derive.js';
 
 // syzygy-3efd.16: the structure record from paths and modes alone. Expected values are literals (CC-TEST-3).
 const blob = (path: string, mode = '100644') => ({ path, mode });
@@ -240,5 +240,21 @@ describe('isEntryPoint', () => {
     ['an example', 'examples/basic/main.go'], ['a sample', 'pkg/sample/run.py'], ['a demo', 'demo/app.ts'],
   ])('does not hold for %s', (_name, path) => {
     expect(isEntryPoint(path)).toBe(false);
+  });
+});
+
+// REQ-polaris-generation-034 version 2.71 (syzygy-3efd.55): a premise file, by the cited path alone. Each class is written by hand from the
+// requirement's words: not vendored or generated, and a test path, an example segment, a docs-tree path or a documentation language.
+describe('isPremisePath', () => {
+  it.each([
+    ['tests/save.c', true], ['src/note_test.go', true], ['test_save.py', true], ['src/note.test.ts', true], ['a/spec/x.rb', true],
+    ['examples/save/main.c', true], ['a/demo/b.go', true], ['samples/x', true],
+    ['doc/saving.html', true], ['docs/x.go', true], ['documentation/a/b', true],
+    ['README.md', true], ['guide/intro.rst', true], ['GUIDE.adoc', true],
+    ['src/note.c', false], ['notes.txt', false], ['docs', false], ['examples.ts', false], ['srcexamples/a.ts', false], ['src/docs/x.go', false],
+    ['vendor/lib/tests/save.c', false], ['node_modules/x/README.md', false], ['build/examples/save.c', false], ['dist/README.md', false],
+    ['tests/x.min.js', false], ['examples/package-lock.json', false],
+  ] as const)('%s is a premise file: %s', (cited, expected) => {
+    expect(isPremisePath(cited)).toBe(expected);
   });
 });
