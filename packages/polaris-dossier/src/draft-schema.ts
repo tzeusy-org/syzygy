@@ -104,11 +104,15 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V20 = 'polaris-dossier-local-draft-v20';
  * and its check record's reading ledger carries `depths` (reading-ledger.ts). Brief v29 issues it. A v20 or earlier draft still checks and
  * renders as before. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V21 = 'polaris-dossier-local-draft-v21';
-/** The schema the brief issues: v21. */
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V21;
+/** v22 (REQ-polaris-generation-034 version 2.66, syzygy-3efd.54): a schema-v21 draft that may also carry `example`, its running example
+ * (running-example.ts), and the presentation element `analogy` among a section's, deep dive's or subsection's `paragraphs` and a
+ * collapsible section's `elements`. Brief v30 issues it. A v21 or earlier draft still checks and renders as before. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V22 = 'polaris-dossier-local-draft-v22';
+/** The schema the brief issues: v22. */
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V22;
 export { CONTAINMENT_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
 const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
@@ -151,8 +155,11 @@ export const hasHeroRegionForm = (version: unknown): boolean => version === LOCA
 /** Whether a draft's diagrams may be of the four HTML figure kinds: v20 (version 2.64), and v21 (version 2.65, which reads every rule
  * naming schema v20 as naming v21 too). */
 export const hasHtmlFigureForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V20 || hasDepthForm(version);
-/** Whether a draft takes reading depth: v21 (version 2.65). */
-export const hasDepthForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V21;
+/** Whether a draft takes reading depth: v21 (version 2.65), and v22 (version 2.66, which reads every rule naming schema v21 as naming v22
+ * too). */
+export const hasDepthForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V21 || hasExampleForm(version);
+/** Whether a draft may carry `example` and analogies: v22 (version 2.66). */
+export const hasExampleForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V22;
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
 /** Whether a draft is of a known version that has no system model and is not v13, so `model` or a diagram's `view` in it is field-version
@@ -267,7 +274,7 @@ export const MODEL_BOUNDS = Object.freeze({ elements: [0, 200] as const, relatio
 export const WALK_FIELD = 'walk';
 /** The seven presentation element kinds a `paragraphs` list may hold beside claim blocks: check's presentation-element paths (check-derive.ts)
  * and the blocks a walk's step may not name (walk.ts) read this one set. */
-export const PRESENTATION_ELEMENT_KINDS: ReadonlySet<string> = new Set(['table', 'callout', 'steps', 'definitions', 'cards', 'details', 'code']);
+export const PRESENTATION_ELEMENT_KINDS: ReadonlySet<string> = new Set(['table', 'callout', 'steps', 'definitions', 'cards', 'details', 'code', 'analogy']);
 export const WALK_DESCRIPTION = 'Optional. One reading path through one graph figure drawn in this place: {"figure": <that diagram\'s id>, "steps": [{"element", "block"}, ...]}, two to twelve steps in reading order, each naming one element the figure draws (a base element as {"map", "path"}) and one of this place\'s paragraphs that cites its sources. Syzygy numbers each step\'s element, lists the steps beside the figure and highlights an element when its step is chosen; the walk states nothing itself.';
 /** A v15 view's `base` (version 2.35): the member, the two maps it may name, and its bounds. */
 export const BASE_FIELD = 'base';
@@ -621,7 +628,7 @@ export function draftSchemaDocument(parameters: DraftSchemaParameters): Record<s
     sections: withWalk(object.properties['sections'] as ArraySchema), deepDives: withWalk(object.properties['deepDives'] as ArraySchema) } } as unknown as DraftSchema;
   const html = { ...(planned as ObjectSchema), properties: { ...(planned as ObjectSchema).properties,
     diagrams: withHtmlKinds((planned as ObjectSchema).properties['diagrams'] as ArraySchema) } } as unknown as DraftSchema;
-  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', { root: withHeroRegions(html), defs: withExcerptMarks(defs) });
+  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', withExample({ root: withHeroRegions(html), defs: withExcerptMarks(defs) }, true));
 }
 
 /** The schema check reads a v20 draft against (version 2.64): the v14 to v19 check schema with the four HTML figure kinds. */
@@ -630,6 +637,37 @@ export const htmlKindsDraftSchema = (parameters: DraftSchemaParameters): DraftSc
   const top = root as ObjectSchema;
   return { defs, root: { ...top, properties: { ...top.properties, diagrams: withHtmlKinds(top.properties['diagrams'] as ArraySchema) } } as unknown as DraftSchema };
 };
+
+/** The v22 running example (version 2.66, running-example.ts). */
+export const EXAMPLE_FIELD = 'example';
+export const ANALOGY_KIND = 'analogy';
+/** A title is a short label; 2 to 12 steps; 1 to 20 pass-by entries, each reason as a base `reason` is: 1 to 200 characters, one not white space. */
+export const EXAMPLE_BOUNDS = Object.freeze({ steps: [2, 12] as const, passesBy: [1, 20] as const });
+export const EXAMPLE_DESCRIPTION = 'Optional. The one running example the dossier follows: `title`, a short label naming the case it follows; `steps`, 2 to 12 '
+  + 'identities in reading order, each a cited Inferred paragraph of a section or a subsection that tells one step, the first its premise; and, '
+  + 'optional, `passesBy`, 1 to 20 entries `{"sectionId", "reason"}`, each naming a section whose page the example does not pass through and why.';
+export const EXAMPLE_SCHEMA: DraftSchema = object({
+  title: presentationLabel,
+  steps: list(handle, ...EXAMPLE_BOUNDS.steps),
+  passesBy: list(object({ sectionId: handle, reason: baseReason }), ...EXAMPLE_BOUNDS.passesBy),
+}, ['passesBy']);
+/** An analogy (version 2.66): a likeness and a limit, each one claim block in any paragraph form, so that the label rules are the `analogy`
+ * finding's alone (running-example.ts). */
+export const ANALOGY_SCHEMA: DraftSchema = object({ kind: one(ANALOGY_KIND), id: handle, likeness: ref('paragraph'), limit: ref('paragraph') });
+
+/** A v22 schema (version 2.66): `example` at the root, optional, and the analogy among the content a section's, deep dive's or
+ * subsection's `paragraphs` and a collapsible section's `elements` hold. */
+function withExample({ root, defs }: DraftSchemaWithDefs, described = false): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const arms = (name: string): readonly DraftSchema[] => (defs[name] as { readonly oneOf: readonly DraftSchema[] }).oneOf;
+  return {
+    root: { ...top, properties: { ...top.properties, [EXAMPLE_FIELD]: described ? { ...EXAMPLE_SCHEMA, description: EXAMPLE_DESCRIPTION } : EXAMPLE_SCHEMA } } as unknown as DraftSchema,
+    defs: { ...defs, [ANALOGY_KIND]: ANALOGY_SCHEMA, content: { oneOf: [...arms('content'), ref(ANALOGY_KIND)] }, detailContent: { oneOf: [...arms('detailContent'), ref(ANALOGY_KIND)] } },
+  };
+}
+
+/** The schema check reads a v22 draft against (version 2.66): the v20 and v21 check schema with the running example and the analogy. */
+export const exampleDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withExample(htmlKindsDraftSchema(parameters));
 
 /** The v20 diagrams (version 2.64): every v19 form, and one form for each HTML figure kind, which shares a diagram's `id`, `title`, `home`,
  * `kind`, `relationship` and `disposition` and carries its own members in place of `nodes`, `edges` and `view`. Every element is a claim as a

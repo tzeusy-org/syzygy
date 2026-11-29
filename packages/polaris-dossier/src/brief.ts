@@ -41,7 +41,9 @@ import { issuedBriefStatement } from './launch-statements.js';
  * step guard compares at every later step (R-POLARIS-DOSSIER-S3-GATES-2 finding 6), and the reader standards' version and digest. It lies within the agent sessions' write reach, so read back it is
  * Inferred. */
 
-/** v29 (REQ-polaris-generation-034 version 2.65, syzygy-3efd.51): brief v28 with draft schema v21 and the one reading-depth paragraph
+/** v30 (REQ-polaris-generation-034 version 2.66, syzygy-3efd.54): brief v29 with draft schema v22 and the one running-example paragraph
+ * (`EXAMPLE_PARAGRAPH`) immediately after the reading-depth paragraph, and this line changed.
+ * v29 (REQ-polaris-generation-034 version 2.65, syzygy-3efd.51): brief v28 with draft schema v21 and the one reading-depth paragraph
  * (`DEPTH_PARAGRAPH`) immediately after the HTML figure kinds paragraph, and this line changed.
  * v28 (REQ-polaris-generation-034 version 2.64, syzygy-3efd.62): brief v27 with draft schema v20 and the one HTML figure kinds paragraph
  * (`HTML_FIGURE_KINDS_PARAGRAPH`) immediately after the regions paragraph, and this line changed.
@@ -70,7 +72,7 @@ import { issuedBriefStatement } from './launch-statements.js';
  * (`SUBSECTIONS_PARAGRAPH`) immediately after the figure-kinds paragraph, and this line changed. v13 (the index-and-task-routes change): brief v12 with the task-routes section (`TASK_ROUTES_RULE`) added after the Poles and this line
  * changed, and nothing else. v12 (REQ-polaris-generation-034 version 2.5): brief v11 with draft schema v7 and the one figure-kinds paragraph
  * (`FIGURE_KINDS_PARAGRAPH`) immediately after the thesis-basis paragraph. v11 (version 2.4) added schema v6 and `THESIS_BASIS_PARAGRAPH`. */
-export const BRIEF_VERSION = 'polaris-dossier-brief-v29';
+export const BRIEF_VERSION = 'polaris-dossier-brief-v30';
 const HERO_PARAGRAPH = 'Name the dossier\'s hero in `hero`: `{"figure": "<diagram id>"}` for one diagram whose `home` is `{"kind": "overview"}` and whose `kind` is `flow`, `lifecycle`, `state-machine`, `boundary`, `dependency` or `placement`, showing the project\'s main parts and what surrounds them. Syzygy draws it first on the overview, after the introduction and any open questions. Where no such figure would be true, write `{"omitted": <block>}` instead, one inferred or unknown block saying why; the overview shows that reason where the figure would stand. A draft that does neither is refused.';
 
 /** The containment paragraph brief v17 places immediately after the hero paragraph (REQ-polaris-generation-034 version 2.23). Brief v17
@@ -96,6 +98,8 @@ export const LEVEL_PARAGRAPH = 'A graph or containment `view` may say which leve
 
 /** The paragraph brief v29 adds immediately after the HTML figure kinds paragraph, in the requirement's words (version 2.65). */
 export const DEPTH_PARAGRAPH = 'A reader can read each page for 30 seconds, for 5 minutes or for everything. At 30 seconds they read the introduction, each section\'s heading and first paragraph, and each subsection\'s heading and answer; at 5 minutes, also each section\'s other paragraphs and its figures; and everything adds each subsection\'s paragraphs. A paragraph, table or figure that holds anything Unknown shows at 30 seconds wherever it stands, and so does anything Syzygy withholds or finds unsupported. Only Unknowns move, so state a limit on a section\'s point in its first paragraph or in the answer itself. Make each section\'s first paragraph state its point, and make each answer stand on its own. Following a link shows everything.';
+/** The paragraph brief v30 adds immediately after the reading-depth paragraph, in the requirement's words (version 2.66). */
+export const EXAMPLE_PARAGRAPH = 'Follow one running example through the dossier. In `example` give it a `title`, the case it follows, and 2 to 12 `steps`, each the `id` of one cited Inferred paragraph of a section or a subsection that tells the example at that point. Start from a real test or example of the project, keep the steps in the order of the pages, and give every page that holds a section at least one step, or, where the example does not honestly pass through a page, name one of its sections in `passesBy` with a short reason; never write a paragraph only to give a page a step. Syzygy links the steps in a ribbon at the top of each page that holds one. To explain a part by comparing it with something familiar, use an `analogy` element: `likeness`, the comparison, marked `non-normative`, and `limit`, an Inferred paragraph that cites the code showing where the comparison stops holding. An analogy helps a reader; it never says what the code does.';
 /** The paragraph brief v28 adds immediately after the regions paragraph, in the requirement's words (version 2.64). */
 export const HTML_FIGURE_KINDS_PARAGRAPH = 'A diagram\'s `kind` may also be `record`, `stack`, `timeline` or `matrix`. Syzygy renders these as page text, not as a drawing, so they reflow on a narrow screen. Each takes its own members in place of `nodes` and `edges`, and each of its elements has `id`, `label`, `epistemic` and `citations` as a node has. Use a `record` for the layout of one record, message, header or row: 1 to 32 `fields`, first to last, with any size or offset in the field\'s label. Use a `stack` for layers that each rest on or serve the one below: 2 to 12 `layers`, top first. Use a `timeline` for events in the order they happen: 2 to 30 `events`, first to last, each also with `when`, such as `2024-03` or `v2.0`, which is part of the event\'s claim, so its citations must support it as they support its label. Use a `matrix` to compare two to five things on one to twenty criteria: the things in `columns`, left to right, and the criteria in `rows`, top to bottom, each row with `cells`, one for each column in column order, each a claim with its own citations. The order of every list is a claim its elements\' citations must support. None of these kinds can be the hero or a walk\'s figure.';
 /** The paragraph brief v27 adds immediately after the excerpt paragraph, in the requirement's words (version 2.59). */
@@ -266,6 +270,8 @@ export function renderBrief(input: BriefInput): string {
     HTML_FIGURE_KINDS_PARAGRAPH,
     '',
     DEPTH_PARAGRAPH,
+    '',
+    EXAMPLE_PARAGRAPH,
     '',
     '## Poles',
     '',

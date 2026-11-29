@@ -736,6 +736,11 @@ export interface LocalRenderInput {
   /** A schema-v21 draft's reading depth (REQ-polaris-generation-034 version 2.65): each part of a produced section renders in a depth
    * wrapper, and a page holding one carries the depth switch. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly readingDepth?: true;
+  /** A schema-v22 draft's running example (REQ-polaris-generation-034 version 2.66): its title as the render shows it (`Withheld item`
+   * where a secret detector matches it), each step's paragraph and the page the draft places it on, and the pages of the sections
+   * `passesBy` names. The ribbon renders from it alone, and only where every step's paragraph is drawn on its page. Absent for every
+   * other draft, so its pages and machine view keep their bytes. */
+  readonly runningExample?: { readonly title: string; readonly steps: readonly { readonly block: string; readonly page: string }[]; readonly passedBy: readonly string[] };
 }
 
 /** One task route: a reader's task as a short label, and the cited steps that answer it. A step may name, in `see`, the section or deep

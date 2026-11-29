@@ -980,6 +980,57 @@ it('carries no v14 draft\'s figure plan, which check alone reads (version 2.33)'
   expect(JSON.parse(built.bytes).draft.document.schemaVersion).toBe('polaris-dossier-local-draft-v14');
 });
 
+it('judges a v22 draft\'s analogy after its table cells, and a v14 draft\'s criteria carry no such sentence (version 2.66)', async () => {
+  const v22 = (example: Doc) => (d: Doc): void => {
+    d.schemaVersion = 'polaris-dossier-local-draft-v22';
+    d.thesisBasis = 'stated';
+    d.hero = { omitted: { id: 'hero-why', label: 'inferred', basis: 'source', text: 'No one figure leads.', citations: [cite('c-hero')], quotations: [] } };
+    d.model = { elements: [], relationships: [] };
+    d.diagrams = [];
+    d.figurePlan = [{ home: { kind: 'overview' }, omitted: 'No picture here.' }, ...d.sections.map((section: Doc) => ({ home: { kind: 'section', target: section.id }, omitted: 'No picture here.' }))];
+    d.sections[0].paragraphs.push({ kind: 'analogy', id: 'a1', likeness: { id: 'l1', label: 'non-normative', text: 'Like a ledger.' },
+      limit: { id: 'm1', label: 'inferred', basis: 'source', text: 'Unlike a ledger, it forgets.', citations: [cite('c-m1', 'src/kestrel.c', 1, 1)], quotations: [] } });
+    d.example = example;
+  };
+  const support = (packet: Doc): string => (packet.criteria as string[]).find((line) => line.startsWith('Support:'))!;
+  const built = await buildFidelityPacket(await opened(await prepared(undefined, v22({ title: 'One command', steps: ['p1', 'p2'] }))), deps());
+  if (!built.ok) throw new Error(built.reason);
+  const later = support(JSON.parse(built.bytes));
+  expect(later).toContain('is not supported. Judge an analogy\'s limit as it reads with its likeness: it is supported only where its spans show where that comparison stops holding for this project,');
+  expect(later).toContain('a card\'s body, or an analogy\'s likeness and limit)');
+  expect(later).not.toContain('example.passesBy');
+  const earlier = await buildFidelityPacket(await opened(await prepared()), deps());
+  if (!earlier.ok) throw new Error(earlier.reason);
+  expect(support(JSON.parse(earlier.bytes))).not.toContain('analogy');
+});
+
+it('carries a v22 draft\'s passesBy reason screened, a reason screening does not admit in Syzygy\'s words, and says the reasons are unverified (version 2.66)', async () => {
+  const token = `${['gh', 'p_'].join('')}0001${'k'.repeat(32)}`;
+  const run = await prepared(undefined, (d) => {
+    d.schemaVersion = 'polaris-dossier-local-draft-v22';
+    d.thesisBasis = 'stated';
+    d.hero = { omitted: { id: 'hero-why', label: 'inferred', basis: 'source', text: 'No one figure leads.', citations: [cite('c-hero')], quotations: [] } };
+    d.model = { elements: [], relationships: [] };
+    d.diagrams = [];
+    const more = (id: string): Doc => ({ id, title: `More ${id}`, disposition: { kind: 'produced', assetIds: [id] },
+      paragraphs: [{ id: `p-${id}`, label: 'inferred', basis: 'source', text: 'Snapshots are written.', citations: [cite(`c-p-${id}`, 'docs/notes.txt', 2, 2)], quotations: [], children: [] }] });
+    d.sections.push(more('more'), more('other'));
+    d.poles = [{ label: 'Core', sections: ['core-ideas'] }, { label: 'More', sections: ['more'] }, { label: 'Other', sections: ['other'] }];
+    d.whySection = 'core-ideas';
+    d.figurePlan = [{ home: { kind: 'overview' }, omitted: 'No picture here.' }, ...d.sections.map((section: Doc) => ({ home: { kind: 'section', target: section.id }, omitted: 'No picture here.' }))];
+    d.example = { title: 'One command', steps: ['p1', 'p2'], passesBy: [{ sectionId: 'more', reason: `Kept by ${token}` }, { sectionId: 'other', reason: 'Snapshots run apart from commands' }] };
+  });
+  const built = await buildFidelityPacket(await opened(run), deps());
+  if (!built.ok) throw new Error(built.reason);
+  expect(built.bytes.includes(token)).toBe(false);
+  const packet = JSON.parse(built.bytes);
+  expect(packet.draft.document.example.passesBy).toEqual([
+    { sectionId: 'more', reason: 'Withheld item: screening does not admit this reason, so the packet does not carry it.' },
+    { sectionId: 'other', reason: 'Snapshots run apart from commands' },
+  ]);
+  expect((packet.criteria as string[]).find((line) => line.startsWith('Support:'))).toContain('The draft\'s `example.passesBy` is the authoring session\'s record of the pages its running example does not pass through: each `reason` is the author\'s unverified statement;');
+});
+
 describe('a cited path both denied and secret-matching in the fidelity packet', () => {
   it('withholds the path in both the span and the copy of the draft, preserving the denied-path outcome', async () => {
     const run = await prepared(undefined, (d) => { d['unresolved'] = [{ id: 'q0', question: 'Why?', reason: 'Not stated.', citations: [cite('c-q0', BOTH_PATH, 1, 1)] }]; });
