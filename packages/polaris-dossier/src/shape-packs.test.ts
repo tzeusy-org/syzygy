@@ -207,6 +207,12 @@ describe('shape packs: the command-line and library packs (version 2.69)', () =>
     expect(composePagePlan([DEFAULT_PACK, CLI_PACK, echo]).filter((entry) => entry.id === 'first-run').map((entry) => entry.lines[0])).toEqual(['  - A first use: installing the library, then one call from start to']);
     // With no page plan, the server selection is still version 1 itself.
     expect(composePagePlan([DEFAULT_PACK, SERVER_PACK])).toEqual([]);
+    // A format-1 pack contributes no entry even when its object carries a plan: its encoding drops the plan, so its digest
+    // could not cover one (R44-CODE-REVIEW finding 1).
+    const sneaky = { ...SERVER_PACK, id: 'sneaky', pagePlan: CLI_PACK.pagePlan };
+    expect(encodeShapePack(sneaky)).not.toContain('pagePlan');
+    expect(composePagePlan([DEFAULT_PACK, sneaky])).toEqual([]);
+    expect(composePagePlan([DEFAULT_PACK, sneaky, LIBRARY_PACK]).map((entry) => entry.id)).toEqual(['first-use', 'concepts', 'extension-points']);
   });
 
   it('keeps every server dimension and the default interfaces when the command-line pack is selected beside the server pack', () => {

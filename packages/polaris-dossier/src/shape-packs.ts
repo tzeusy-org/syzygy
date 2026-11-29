@@ -175,9 +175,10 @@ export function composeDimensions(packs: readonly ShapePack[]): readonly ShapePa
 }
 
 /** The composed page plan (version 2.69), as the dimensions compose: from no entry, each pack's in selection order, a later entry
- * replacing one of the same `id`, ordered by `order`, then by `id`. A topic two packs suggest under one identity appears once. */
+ * replacing one of the same `id`, ordered by `order`, then by `id`. A topic two packs suggest under one identity appears once. A
+ * pack of format 1 contributes no entry, whatever it carries: its encoding has no page plan, so its digest would not cover one. */
 export function composePagePlan(packs: readonly ShapePack[]): readonly ShapePackDimension[] {
-  return composeEntries(packs.map((pack) => pack.pagePlan ?? []));
+  return composeEntries(packs.map((pack) => (pack.format === SHAPE_PACK_FORMAT_V2 ? pack.pagePlan ?? [] : [])));
 }
 
 function composeEntries(lists: readonly (readonly ShapePackDimension[])[]): readonly ShapePackDimension[] {

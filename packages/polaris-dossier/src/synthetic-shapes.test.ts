@@ -232,9 +232,6 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
   });
 });
 
-// REQ-polaris-generation-034 version 2.4 (syzygy-3efd.56, acceptance 3): the no-README shape's thesis. Check cannot see that the
-// repository states no purpose (the requirement leaves that to the review), so what it refuses is a thesis basis its introduction does
-// not fit; the draft below cites the shape's own files. Expected values are literals.
 describe('the shape packs each synthetic shape selects (version 2.69, syzygy-3efd.44)', () => {
   /** The packs a shape's derived traits select, and the identities of their composed page plan. */
   const packsOf = (shape: Shape) => {
@@ -269,6 +266,9 @@ describe('the shape packs each synthetic shape selects (version 2.69, syzygy-3ef
   });
 });
 
+// REQ-polaris-generation-034 version 2.4 (syzygy-3efd.56, acceptance 3): the no-README shape's thesis. Check cannot see that the
+// repository states no purpose (the requirement leaves that to the review), so what it refuses is a thesis basis its introduction does
+// not fit; the draft below cites the shape's own files. Expected values are literals.
 describe('the no-README shape: a code-read thesis', () => {
   const REV = 'a'.repeat(40);
   const LINE = '<p class="thesis-basis" data-thesis-basis="code-reading">The authoring session found no maintainer statement of purpose, so this summary is Polaris\'s reading of the code, not the maintainers\' words.</p>';
