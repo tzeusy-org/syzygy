@@ -452,6 +452,20 @@ boxes link to their Poles' pages with each Pole's colour and name, with no scrip
 
 With the hero Poles version effective, Polaris has 39 requirements and 702 scenarios.
 
+[HTML figure kinds amendment 2.64](openspec/changes/dossier-html-figure-kinds) is agent-adopted in A-357.
+It replaces REQ-polaris-generation-034 from version 2.59, the hero Poles (378 to 386 scenarios): draft schema v20
+lets a figure be a record layout, a stack, a timeline or a comparison matrix, rendered as page text with no script,
+three ordered lists and a table with scoped header cells that reflow so no figure scrolls sideways.
+
+With the HTML figure kinds version effective, Polaris has 39 requirements and 710 scenarios.
+
+[Reading depth amendment 2.65](openspec/changes/dossier-reading-depth) is agent-adopted in A-358.
+It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (386 to 392 scenarios): draft schema
+v21 gives each block of a section a reading depth by its place, 30 seconds, 5 minutes or everything, promotes an
+Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
+
+With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
+
 [Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
 It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 52 scenarios), in force only while
 2.28 is: review-check screens every string and member name of a fidelity or design verdict, or its whole text where it
@@ -459,7 +473,7 @@ is not one bounded JSON object, with the run's secret detectors; a match, or a c
 the verdict, which is frozen as a fixed document carrying none of its bytes. Await screens a verdict it writes from
 standard input the same way.
 
-With the verdict screening version effective, Polaris has 39 requirements and 708 scenarios.
+With the verdict screening version effective, Polaris has 39 requirements and 722 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
