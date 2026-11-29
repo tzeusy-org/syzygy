@@ -5,5 +5,5 @@
 - [x] Wire the overlay into `scripts/check_spec_reconciliation.py` (pending until its row) and `scripts/count_polaris_effective_scenarios.py`, with selftest cases.
 - [x] Append the agent-adoption row naming the installing commit, with its revert command (A-366).
 - [ ] Create the version tag `polaris-dossier-size-coverage-v2.70` at the installing commit once it is on the default branch.
-- [ ] One independent fresh-context review (CC-REV-4), arranged by the lead; raw retained (`docs/reviews/syzygy-3efd-47/`), findings dispositioned in `design.md` and repaired.
+- [x] One independent fresh-context review (CC-REV-4), arranged by the lead; raw retained (`docs/reviews/syzygy-3efd-47/R-SIZECOV-SPEC-1-RAW.md`), findings dispositioned in `design.md` and repaired.
 - [ ] The code, on `agent/syzygy-3efd.47`, after the review.
