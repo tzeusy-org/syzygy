@@ -7,6 +7,7 @@ import { deriveStructure } from './derive.js';
 import { checkDraftShape } from './draft-schema.js';
 import { figureFit, type FigureLayout } from './figure-fit.js';
 import type { DossierRenderer, DossierRendererInput } from './render.js';
+import { composePagePlan, selectShapePacks } from './shape-packs.js';
 
 // syzygy-3efd.23 and syzygy-3efd.56 (pursuit 2026-11-21 Q13 slices 1 and 2): nine scripted synthetic repositories of different shapes run through the structure
 // record and the site renderer with a canned draft, with no network, no model and no dossier run. Expected profiles are literals
@@ -35,7 +36,7 @@ beforeAll(async () => {
   layoutFigure = site.figureLaidOutWidth;
 });
 
-const RULES = ['vendored-path@1', 'generated-path@1', 'language-by-extension@1', 'docs-tree@1', 'tests-path@1', 'manifest-names@1', 'top-level-unit@1', 'server-entry@1'];
+const RULES = ['vendored-path@1', 'generated-path@1', 'language-by-extension@1', 'docs-tree@1', 'tests-path@1', 'manifest-names@1', 'top-level-unit@1', 'server-entry@1', 'cli-entry@1', 'library-entry@1'];
 const none = { files: 0, listed: [], notListed: 0 };
 /** Each shape's one source page, by the cited file's source id: the path is the renderer's, written here as a literal. */
 const SOURCE_PAGE: Readonly<Record<string, string>> = {
@@ -70,6 +71,8 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
         tests: { rule: 'tests-path@1', files: 1 },
         packages: { rule: 'manifest-names@1', shape: 'single-package', listed: ['"."'], notListed: 0 },
         serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+        cliEntry: { rule: 'cli-entry@1', holds: true, listed: ['"src/main.rs"'], notListed: 0 },
+        libraryEntry: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 },
       },
     });
   });
@@ -86,6 +89,8 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
         tests: { rule: 'tests-path@1', files: 2 },
         packages: { rule: 'manifest-names@1', shape: 'single-package', listed: ['"."'], notListed: 0 },
         serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+        cliEntry: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 },
+        libraryEntry: { rule: 'library-entry@1', holds: true, listed: ['"src/routekit/__init__.py"'], notListed: 0 },
       },
     });
   });
@@ -102,6 +107,8 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
         tests: { rule: 'tests-path@1', files: 2 },
         packages: { rule: 'manifest-names@1', shape: 'no-package-manifest', listed: [], notListed: 0 },
         serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+        cliEntry: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 },
+        libraryEntry: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 },
       },
     });
   });
@@ -111,6 +118,8 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
     tests: { rule: 'tests-path@1', files: tests },
     packages: { rule: 'manifest-names@1', shape, listed, notListed },
     serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+    cliEntry: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 },
+    libraryEntry: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 },
   });
   const head = { state: 'derived', rules: RULES, secretPathsLeftOut: 0, submodules: 0, unitsNotListed: 0, vendored: { rule: 'vendored-path@1', ...none } };
 
@@ -128,6 +137,7 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
       units: [{ unit: '"notebooks"', files: 3 }, { unit: '"pipeline"', files: 2 }, { unit: '"tests"', files: 1 }],
       generated: { rule: 'generated-path@1', ...none },
       languages: { rule: 'language-by-extension@1', counts: [{ language: 'Jupyter notebook', files: 3 }, { language: 'Python', files: 3 }, { language: 'Markdown', files: 1 }, { language: 'Plain text', files: 1 }, { language: 'YAML', files: 1 }], unrecognized: 0 },
+      // Version 2.69: the pipeline's top-level package is not in the src layout, so library-entry@1 does not match it.
       traits: traits([], 1, 'no-package-manifest', []) });
   });
 
@@ -160,7 +170,8 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
       units: [{ unit: '"cmd"', files: 1 }, { unit: '"internal"', files: 3 }],
       generated: { rule: 'generated-path@1', files: 1, listed: ['"go.sum"'], notListed: 0 },
       languages: { rule: 'language-by-extension@1', counts: [{ language: 'Go', files: 4 }], unrecognized: 1 },
-      traits: traits([], 1, 'single-package', ['"."']) });
+      // Version 2.69: cmd/server/main.go is a program entry by Go's own names, so cli-entry@1 holds.
+      traits: { ...traits([], 1, 'single-package', ['"."']), cliEntry: { rule: 'cli-entry@1', holds: true, listed: ['"cmd/server/main.go"'], notListed: 0 } } });
   });
 
   // The overflow assertion is the figure lint (syzygy-3efd.20): each shape's figure, as the operator-agent site lays it out, fits the
@@ -218,6 +229,40 @@ describe('nine synthetic shapes through derive and render (syzygy-3efd.23, syzyg
     const bare = kit.without(kit.RUST_CLI, 'README.md', 'src/main.rs');
     expect(profile(bare)).toMatchObject({ files: 9, rootFiles: 3, languages: { counts: [{ language: 'Rust', files: 4 }, { language: 'Shell', files: 1 }, { language: 'TOML', files: 1 }, { language: 'YAML', files: 1 }], unrecognized: 1 } });
     expect(render(kit.shapeInput(bare)).files.get('index.html')).toContain('The rust-cli-without-README.md dossier');
+  });
+});
+
+describe('the shape packs each synthetic shape selects (version 2.69, syzygy-3efd.44)', () => {
+  /** The packs a shape's derived traits select, and the identities of their composed page plan. */
+  const packsOf = (shape: Shape) => {
+    const { traits } = profile(shape);
+    const packs = selectShapePacks({ serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds });
+    return { packs: packs.map((pack) => `${pack.id}@${pack.version}`), plan: composePagePlan(packs).map((entry) => entry.lines[0]) };
+  };
+
+  it('the Rust command-line tool selects cli@1 and gets its page plan', () => {
+    expect(packsOf(kit.RUST_CLI)).toEqual({ packs: ['default@1', 'cli@1'], plan: [
+      '  - A first run: installing the tool, then one command from start to',
+      '  - The commands, grouped by the task each serves, never one section per',
+      '  - From arguments to output: how one command\'s arguments travel through',
+    ] });
+  });
+
+  it('the Python library selects library@1 and gets its page plan', () => {
+    expect(packsOf(kit.PYTHON_LIBRARY)).toEqual({ packs: ['default@1', 'library@1'], plan: [
+      '  - A first use: installing the library, then one call from start to',
+      '  - The core concepts: the types a caller works with and how they relate,',
+      '  - Extension points: where a caller plugs in its own code, and what each',
+    ] });
+  });
+
+  it('every other shape selects as its paths say: the Go service cli@1 for its program entry, the rest the default alone, with no plan', () => {
+    expect(Object.fromEntries(kit.SHAPES.map((shape) => [shape.name, packsOf(shape).packs.join(' ')]))).toEqual({
+      'rust-cli': 'default@1 cli@1', 'python-library': 'default@1 library@1', 'terraform-module': 'default@1', 'ts-workspace': 'default@1',
+      'notebook-pipeline': 'default@1', 'c-firmware': 'default@1', 'docs-only': 'default@1', 'plugin-host': 'default@1', 'no-readme': 'default@1 cli@1',
+    });
+    expect(packsOf(kit.NOTEBOOK_PIPELINE).plan).toEqual([]);
+    expect(packsOf(kit.NO_README).plan[0]).toBe('  - A first run: installing the tool, then one command from start to');
   });
 });
 
