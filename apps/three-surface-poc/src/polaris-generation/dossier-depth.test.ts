@@ -94,6 +94,51 @@ describe('reading depth: what renders Unknown is promoted to 30 seconds (version
   });
 });
 
+describe('reading depth: the review repairs of #1083 (version 2.65)', () => {
+  const inWrapper = (html: string, needle: string): boolean => {
+    const at = html.indexOf(needle);
+    expect(at, needle).toBeGreaterThanOrEqual(0);
+    return wrappers(html).some(({ start, end }) => at > start && at < end);
+  };
+
+  it('never wraps a block the worth-knowing callout renders, and counts the section as before (N1)', () => {
+    const index = renderLocalDossier(depthInput('callout')).files.get('index.html')!;
+    expect(named(index)).toEqual(['2 figure-f1', '2 block-p2', '3 block-p3']);
+    expect(inWrapper(index, 'id="block-p1"')).toBe(false);
+    expect(index).toContain(state('2 blocks', '1 figure', '1 block', '0 figures'));
+  });
+
+  it('promotes an unresolved figure\'s notice to 1 and keeps a produced figure homed on a dive with no page at 2 (N2)', () => {
+    const index = renderLocalDossier(depthInput('notices')).files.get('index.html')!;
+    expect(named(index)).toEqual(['2 figure-f1', '1 notice:fu', '2 figure-fd', '1 block-p1', '2 block-p2', '3 block-p3']);
+    expect(index).toContain(state('2 blocks', '2 figures', '1 block', '0 figures'));
+  });
+
+  it('promotes a later figure that draws a shared Unknown element, whose list item there carries no marking (N3)', () => {
+    const index = renderLocalDossier(depthInput('shared')).files.get('index.html')!;
+    expect(named(index)).toEqual(['1 figure-f1', '1 figure-f4', '1 block-p1', '2 block-p2', '3 block-p3']);
+    const later = wrappers(index)[1]!.inner;
+    expect(later).not.toContain('data-epistemic="unknown"');
+    expect(later).toContain('<g class="node unknown" data-element="m">');
+  });
+
+  it('promotes no block for a glossary term it uses: an Inferred entry\'s pop-up is no Unknown, and an Unknown entry links nothing (N4)', () => {
+    const index = renderLocalDossier(depthInput('term')).files.get('index.html')!;
+    expect(named(index)).toEqual(['2 figure-f1', '1 block-p1', '2 block-p2', '2 block-p7', '3 block-p3']);
+    const [, , mystery, replica] = wrappers(index);
+    expect(mystery!.inner).toContain('The mystery remains.');
+    expect(mystery!.inner).not.toContain('term-pop');
+    expect(replica!.inner).toContain('<span class="term-pop" data-glossary-entry="glossary/replica" data-epistemic="inferred">');
+  });
+
+  it('promotes a non-normative block a secret detector matched, which renders Syzygy\'s withheld words (N5)', () => {
+    const index = renderLocalDossier(depthInput('framing')).files.get('index.html')!;
+    expect(named(index)).toEqual(['2 figure-f1', '1 block-p1', '1 block-p2', '3 block-p3']);
+    expect(wrappers(index)[2]!.inner).toContain('data-non-normative="p2"');
+    expect(index).toContain(state('1 block', '1 figure', '1 block', '0 figures'));
+  });
+});
+
 describe('reading depth in an earlier schema (version 2.65)', () => {
   for (const variant of ['plain', 'promoted', 'withheld'] as const) {
     it(`renders the ${variant} draft as schema v20 with no depth, and the v21 pages are those bytes and the depth's own`, () => {

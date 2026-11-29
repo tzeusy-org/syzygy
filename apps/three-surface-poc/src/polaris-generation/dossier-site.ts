@@ -1331,6 +1331,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   };
   // The dossier's open questions and Unknown claims, counted for the one sentence before any page is drawn.
   const openQuestions = withheld ? 0 : draft.unresolved.length;
+  // The non-normative blocks a secret detector matched (version 2.65): each renders Syzygy's withheld sentence, so its part is promoted.
+  const withheldFraming: ReadonlySet<string> = new Set(local === undefined ? [] : [...local.blocks].flatMap(([id, b]) => (b.marking === 'non-normative' && b.secretMatched === true ? [id] : [])));
+  const holdsUnknown = (part: 'blocks' | 'figures', markup: string): boolean => unknownIn(part, markup, withheldFraming);
   const unknownClaims = local === undefined || withheld ? 0 : [...local.blocks.values()].filter(b => b.marking === 'unknown').length
     + draft.diagrams.filter(d => d.disposition.kind === 'produced').flatMap(d => [...d.nodes, ...d.edges, ...figureElements(d)]).filter(element => element.epistemic === 'unknown').length;
   const tally = [openQuestions === 0 ? '' : `${openQuestions} open question(s)`, unknownClaims === 0 ? '' : `${unknownClaims} Unknown claim(s)`].filter(part => part !== '');
@@ -1403,7 +1406,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // Unknown or is a figure's notice. Its inner bytes are the v20 render's.
     const depthOf = (part: 'blocks' | 'figures', place: 1 | 2 | 3, markup: string, notified = false): string => {
       if (local?.readingDepth !== true) return markup;
-      const depth = notified || markup.includes('data-epistemic="unknown"') ? 1 : place;
+      const depth = notified || holdsUnknown(part, markup) ? 1 : place;
       const tally = depthPages.get(from) ?? { blocks: [0, 0, 0], figures: [0, 0, 0] };
       tally[part][depth - 1]! += 1;
       depthPages.set(from, tally);
@@ -1982,6 +1985,17 @@ export const SUBSECTION_CSS = `.subsection{margin:${tokens.spacing.section} ${to
 
 /** The reading-depth rules (REQ-polaris-generation-034 version 2.65), carried only by a page holding a depth wrapper: a chosen depth hides
  * the deeper wrappers and shows its state sentence, the chosen link is outlined, and print shows every depth. */
+/** Whether a part of a v21 section renders an Unknown (version 2.65), and so is promoted to depth 1: where an element of it carries
+ * `data-epistemic="unknown"`; where it holds a non-normative block that a secret detector matched, which renders Syzygy's withheld sentence;
+ * and, for a figure, where its drawing marks a node, an edge or an edge's label Unknown, as a shared element drawn after its first figure is,
+ * whose list item there carries no marking of its own. A glossary term's pop-up never promotes: only an Inferred entry links a pop-up, so
+ * none carries an Unknown marking, and a term whose entry is Unknown links nothing. */
+const DRAWN_UNKNOWN = /<g class="(?:node|edge|edge-text) unknown[" ]/u;
+const unknownIn = (part: 'blocks' | 'figures', markup: string, withheldFraming: ReadonlySet<string>): boolean =>
+  markup.includes('data-epistemic="unknown"')
+  || [...withheldFraming].some(id => markup.includes(` data-non-normative="${id}"`))
+  || (part === 'figures' && DRAWN_UNKNOWN.test(markup));
+
 export const DEPTH_CSS = '.depth-state{display:none}main:has(#depth-1:target) [data-depth-state="1"],main:has(#depth-2:target) [data-depth-state="2"]{display:block}'
   + 'main:has(#depth-1:target) [data-depth="2"],main:has(#depth-1:target) [data-depth="3"],main:has(#depth-2:target) [data-depth="3"]{display:none}'
   + `main:has(#depth-1:target) .depth-switch a[href="#depth-1"],main:has(#depth-2:target) .depth-switch a[href="#depth-2"]{outline:${tokens.line.focus} solid currentColor;outline-offset:${tokens.line.focus}}`
