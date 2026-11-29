@@ -61,7 +61,7 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Five paragraphs and four scenarios added after the code excerpts of version 2.54: draft schema v19 lets the figure form of `hero` carry `regions`, each tying one node of the hero to a Pole by its label; check refuses a region naming no element the hero draws, a second region for one element, a label no Pole carries and a label two Poles carry; the landing page links each such node's box in the hero's layer, with no script, to its Pole's page, with the Pole's hue and name, and its list item there too; brief v27 issues schema v19; and an earlier schema's `regions` is a `field-version` finding. This changes what the text requires where it was silent: a new draft schema and brief, new findings, and new bytes on the landing page of a v19 draft whose hero carries regions. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Six paragraphs and nine scenarios added after the code excerpts of version 2.54: draft schema v19 lets the figure form of `hero` carry `regions`, each tying one node of the hero to a Pole by its label; check refuses a region naming no element the hero draws, a second region for one element, a label no Pole carries and a label two Poles carry; the landing page links each such node's box in the hero's layer, with no script, to its Pole's page, with the Pole's hue and name, and its list item there too; brief v27 issues schema v19; an earlier schema's `regions` is a `field-version` finding; and the hero's graph-kind finding is read from its `kind` alone, so a v12 or later graph hero is no longer refused. This changes what the text requires where it was silent: a new draft schema and brief, new findings, and new bytes on the landing page of a v19 draft whose hero carries regions. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
@@ -75,7 +75,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 [Observed] The title and preamble (file head, not requirement text) name version {V}. In the requirement, each changed line, with the displaced words and the words that replace them:
 
-{chr(10).join(amend) or '- None: no line of the requirement is amended; the five paragraphs are new lines.'}
+{chr(10).join(amend) or '- None: no line of the requirement is amended; the six paragraphs are new lines.'}
 
 ## Added
 

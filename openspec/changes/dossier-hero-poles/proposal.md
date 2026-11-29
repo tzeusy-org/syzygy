@@ -9,15 +9,16 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Five paragraphs after the code excerpts of 2.54:
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Six paragraphs after the code excerpts of 2.54:
 
 - draft schema v19 and its `hero.regions` (design D2);
 - the repair findings, among them a region naming a missing Pole (D3);
 - the render: the layer's boxes link to the Pole's page, carry its hue and show its name, and the figure's list links there too (D4);
 - brief v27 (D5);
-- the earlier schemas' `field-version` finding (D5).
+- the earlier schemas' `field-version` finding (D5);
+- the hero's graph-kind finding read from the diagram's `kind` alone, a correction of the check that refused every v12 or later graph hero (D8).
 
-Four scenarios are added (D6). REQ-034 goes from 353 to 357 scenarios.
+Nine scenarios are added (D6). REQ-034 goes from 353 to 362 scenarios.
 
 ## Non-goals
 

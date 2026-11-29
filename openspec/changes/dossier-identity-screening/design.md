@@ -32,6 +32,7 @@
 
 - [Observed] A failed draft still writes its check record, the run advice file and the report. `withoutWithheldIdentities` passes each through a scrub before it is written or returned.
 - [Inferred] A matched value is replaced whole and between letter-and-digit word boundaries, so a composed name (`<id>_x.html`) is scrubbed while a digest that only contains it is not. An undecided value is replaced only whole: it may be short, and rewriting it inside Syzygy's own words would garble the record (R95 note 5).
+- [Observed] Every withheld value, matched or undecided, is also replaced in its JSON-quoted spelling and its member path spelling (`.<value>`), wherever they occur: a detail built with `JSON.stringify` quotes an undecided value inside a sentence, which the whole-string rule alone left (spec86's finding on the .95 code, repaired at `ae38c8e6b` on `agent/syzygy-3efd.95`, with a unit test of both spellings).
 - [Observed] A matched value that is not a handle also withholds each of its handle-shaped parts a detector matches alone: the R95 repair's sweep found a token leaking through a page name built from that part.
 - [Observed] A finding's `at` is screened run by run, each run between `.`, `[`, `]` and `$` that is not all digits screened against the detectors and the denied paths as a detail's words are; a withheld run reads `withheld-member`; the whole, its bracketed indices written `[]`, is then screened against the detectors, and one still refused reads `$` (R-IDSCR-SPEC-1 finding 5). A finding's `blockId` and `citationId` are screened by the detectors only, as identities are, and left out where refused (R95 note 4, which found the two rules disagreeing on `id_rsa`).
 
@@ -61,3 +62,5 @@
 - Note 6, the bytes claim too broad: repaired; "a draft with no withheld identity and no withheld run in a finding's location writes the bytes it wrote before", after the location rule.
 - Note 7, "render writes no page and no `machine.json`" unpinned: repaired by rephrasing the clause as "render refuses", which the test asserts.
 - Note 8, the README omitted undecided values: repaired.
+- Finding 2's test: `inventory.test.ts` on `agent/syzygy-3efd.95` (`ae38c8e6b`) checks an inventory whose `sessionId` is token-shaped: one withheld-identity finding at `$.sessionId`, and no file of the run but the submitted inventory and its frozen copy carries it; a mutant gating the screen to `check` fails it.
+- Beside the review, the scrub's quoted spellings (D4) were added in the same round.

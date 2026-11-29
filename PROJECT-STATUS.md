@@ -434,11 +434,11 @@ labels link to their cited lines, and check reports walk coverage as advice that
 With the walk coverage version effective, Polaris has 39 requirements and 677 scenarios.
 
 [Hero Poles amendment 2.59](openspec/changes/dossier-hero-poles) is agent-adopted in A-353.
-It replaces REQ-polaris-generation-034 from version 2.58, the walk coverage (353 to 357 scenarios): draft schema v19
+It replaces REQ-polaris-generation-034 from version 2.58, the walk coverage (353 to 362 scenarios): draft schema v19
 lets the hero's regions name the Poles that explain them, check refuses a region naming a missing Pole, and the hero's
 boxes link to their Poles' pages with each Pole's colour and name, with no script.
 
-With the hero Poles version effective, Polaris has 39 requirements and 681 scenarios.
+With the hero Poles version effective, Polaris has 39 requirements and 686 scenarios.
 
 [HTML figure kinds amendment 2.62](openspec/changes/dossier-html-figure-kinds) is agent-adopted in A-354.
 It replaces REQ-polaris-generation-034 from version 2.59, the hero Poles (357 to 364 scenarios): draft schema v20
