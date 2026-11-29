@@ -259,8 +259,23 @@ describe('fixture directories a killed run left behind (syzygy-bpyt.4.10)', () =
     const survivors = [`${FIXTURE_PREFIX}p${process.pid}-n${NS}-AbCdEf`, `${FIXTURE_PREFIX}AbCdEf`, `${FIXTURE_PREFIX}template-AbCdEf`];
     make(tmp, `${FIXTURE_PREFIX}p${dead}-n${NS}-AbCdEf`, `${FIXTURE_PREFIX}template-p${dead}-n${NS}-AbCdEf`, ...survivors);
     vi.stubEnv('TMPDIR', tmp);
+    vi.stubEnv('SYZYGY_VITEST_RUN_PARENT', undefined);
     removeFixturesOfKilledRuns();
     expect(entries(tmp)).toEqual([...survivors].sort());
+  });
+
+  sweeping('sweeps the directory that holds the run root, not the run root itself, inside a Vitest run (syzygy-3efd.98)', async () => {
+    const parent = newTmp();
+    const root = newTmp();
+    const dead = await deadPid();
+    const live = `${FIXTURE_PREFIX}p${process.pid}-n${NS}-AbCdEf`;
+    make(parent, `${FIXTURE_PREFIX}p${dead}-n${NS}-AbCdEf`, live);
+    make(root, `${FIXTURE_PREFIX}p${dead}-n${NS}-GhIjKl`);
+    vi.stubEnv('TMPDIR', root);
+    vi.stubEnv('SYZYGY_VITEST_RUN_PARENT', parent);
+    removeFixturesOfKilledRuns();
+    expect(entries(parent)).toEqual([live]);
+    expect(entries(root)).toEqual([`${FIXTURE_PREFIX}p${dead}-n${NS}-GhIjKl`]);
   });
 
   sweeping('asks the operating system for the temp directory, so it sweeps the same directory the copies are made in when TMPDIR is unset', async () => {
@@ -269,6 +284,7 @@ describe('fixture directories a killed run left behind (syzygy-bpyt.4.10)', () =
     const live = `${FIXTURE_PREFIX}p${process.pid}-n${NS}-AbCdEf`;
     make(tmp, `${FIXTURE_PREFIX}p${dead}-n${NS}-AbCdEf`, live);
     vi.stubEnv('TMPDIR', undefined);
+    vi.stubEnv('SYZYGY_VITEST_RUN_PARENT', undefined);
     vi.resetModules();
     vi.doMock('node:os', async (importOriginal) => ({ ...(await importOriginal<typeof import('node:os')>()), tmpdir: () => tmp }));
     try {
