@@ -97,10 +97,12 @@ TIER = (
     'known bytes and its bytes\' state as a band states them; in a private repository a derived-only or withheld file counts in its '
     'part\'s files and never in its bytes, which are then `partial`, or `unknown` where the part holds no deep-read file. Each first-party file '
     'lies in exactly one part, so the parts\' file counts sum to the first-party file count, and their known bytes to the total\'s. '
-    'A part is never named by a directory whose path, or any of whose leading directories, a secret detector of the run\'s screen '
-    'matches: such a directory is never made a candidate, and its files stay in the candidate that would otherwise have been '
-    'replaced, its own files or, at the top level, `(root files)`, so a part\'s name never names what the derived structure leaves '
-    'out. A name longer than the census\'s path bound is shortened as the census shortens one.'
+    'A part is never named by a directory the derived structure would not name: a directory is made a candidate only where no '
+    'secret detector of the run\'s screen matches its path or any of its leading directories, and it holds at least one '
+    'first-party file whose path, and each of whose leading directories, no secret detector matches. A file under a directory '
+    'that is not made a candidate stays in the candidate that would otherwise have been replaced, its own files or, at the top '
+    'level, `(root files)`, so a part\'s name never names what the derived structure leaves out, a directory whose only files '
+    'are left out included. A name longer than the census\'s path bound is shortened as the census shortens one.'
 )
 
 MEMBER = (
@@ -191,6 +193,7 @@ SCENARIOS = '''
 - **WHEN** a tree's only top-level unit `src/` holds `src/a.ts` of 700000 bytes and `src/keys/b.ts` of 400000 bytes, and a secret detector of the run's screen matches the path `src/keys`
 - **THEN** `src/` is not replaced, since its one subdirectory with a first-party file may not be a candidate, and `parts` is one row `src/` with 2 files, marked over
 - **AND** no part's name, nor any other field of the member, page or `machine.json`, holds `src/keys`
+- **AND** where instead the tree's top-level directory `conf/` holds only `conf/token=abcdefghijk.txt`, whose path a secret detector matches, no part is named `conf/`: the file counts in `(root files)`, and no field of the member, page or `machine.json` holds `conf`
 
 #### Scenario: The size and coverage page
 
