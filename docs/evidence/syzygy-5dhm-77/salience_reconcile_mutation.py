@@ -4,7 +4,7 @@
 Usage: salience_reconcile_mutation.py <worktree> <out.json>. The tree must be clean. Each mutant replaces one
 fragment (found exactly once) in one file, runs `scripts/check_spec_reconciliation.py --check` (or the counter),
 records whether the expected finding appears, and restores the file with `git checkout`. The selftest base is
-projected before the v2.36 advice, so v2.63 is effective only here, on the delivered tree.
+projected before the v2.36 advice, so v2.80 is effective only here, on the delivered tree.
 """
 import json
 import pathlib
@@ -21,20 +21,20 @@ COUNT = 'scripts/count_polaris_effective_scenarios.py'
 CHECK_RUN = ['python3', CHECK, '--check']
 COUNT_RUN = ['python3', COUNT]
 
-I = ' ' * 72
+I = ' ' * 96
 MUTANTS = [
-    ('status-count-off', STATUS, 'Polaris has 39 requirements and 681 scenarios.', 'Polaris has 39 requirements and 680 scenarios.',
+    ('status-count-off', STATUS, 'Polaris has 39 requirements and 717 scenarios.', 'Polaris has 39 requirements and 716 scenarios.',
      CHECK_RUN, 'does not declare the exact salience ranking census'),
-    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 681 scenarios.', 'Polaris has 39 requirements and 680 scenarios.',
+    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 717 scenarios.', 'Polaris has 39 requirements and 716 scenarios.',
      COUNT_RUN, 'salience ranking count differs'),
-    ('status-route-old-id', STATUS, 'is agent-adopted in A-354.', 'is agent-adopted in A-353.',
-     CHECK_RUN, 'does not route salience ranking v2.63'),
-    ('index-old-tag', README, '`polaris-dossier-salience-v2.63`', '`polaris-dossier-salience-v2.60`',
-     CHECK_RUN, 'does not route salience ranking v2.63'),
+    ('status-route-old-id', STATUS, 'is agent-adopted in A-359.', 'is agent-adopted in A-358.',
+     CHECK_RUN, 'does not route salience ranking v2.80'),
+    ('index-old-tag', README, '`polaris-dossier-salience-v2.80`', '`polaris-dossier-salience-v2.70`',
+     CHECK_RUN, 'does not route salience ranking v2.80'),
     ('spec-one-byte', SPEC, '# Dossier salience ranking', '# Dossier salience rankinh',
-     CHECK_RUN, 'differs from the reviewed v2.63 subject'),
-    ('row-old-tag', LEDGER, '| `polaris-dossier-salience-v2.63` |', '| `polaris-dossier-salience-v2.60` |',
-     CHECK_RUN, 'calls salience ranking v2.63 adopted while it is not in force'),
+     CHECK_RUN, 'differs from the reviewed v2.80 subject'),
+    ('row-old-tag', LEDGER, '| `polaris-dossier-salience-v2.80` |', '| `polaris-dossier-salience-v2.70` |',
+     CHECK_RUN, 'calls salience ranking v2.80 adopted while it is not in force'),
     ('row-test-is-choice', CHECK, 'for line in adoption_table_rows(root) if is_sal_row(line)]',
      'for line in adoption_table_rows(root) if is_choice_row(line)]', CHECK_RUN, 'salience ranking: malformed adoption identity'),
     ('census-skips-sal', CHECK, '                a, extra_a = compose_figure_by_id(a, sal_amendment, SAL_REPLACES)\n'

@@ -2,20 +2,20 @@
 """syzygy-5dhm.77: build REQ-polaris-generation-034 version VERSION (the salience ranking) from the effective predecessor's bytes.
 
 Usage: salience_build_spec.py <predecessor spec.md> <predecessor label> <out>
-<predecessor label> is the banner's words for the predecessor, for example 'version 2.56 (the code excerpts errata, syzygy-3efd.94)'. The
+<predecessor label> is the banner's words for the predecessor, for example 'version 2.64 (the HTML figure kinds, syzygy-3efd.62, A-357)'. The
 script replaces the title (line 1) and the banner (the one line starting 'Candidate version '), places three paragraphs immediately after
-the docs-and-code page paragraph, seven scenarios immediately after the last scenario (the end of the file), and appends one sentence to
+the release timeline page paragraph (the last reference page paragraph), seven scenarios immediately after the last scenario (the end of the file), and appends one sentence to
 each of the oracle's Observable, Oracle and Falsifier lines. Every other byte is the predecessor's; removing these additions and restoring
 the title and banner recovers it. Rebuilding as another version is a re-run with VERSION changed.
 """
 import pathlib
 import sys
 
-VERSION = '2.63'
+VERSION = '2.80'
 TAG = f'polaris-dossier-salience-v{VERSION}'
 
 NEW_TITLE = '# Dossier salience ranking'
-ANCHOR = 'Where a render holds both the derived structure and the member, it SHALL publish one reference page, `reference/docs-and-code.html`'
+ANCHOR = 'Where a render holds both the derived structure and the member, it SHALL publish one reference page, `reference/timeline.html`'
 
 FORMULA = ('score = 4 × inbound + 1 × bits(files) + 2 × bits(tests), where bits(n) is the number of binary digits of n and bits(0) is 0; '
            'a term that is Unknown adds nothing')
@@ -59,7 +59,8 @@ PARAGRAPHS = [
     # The page and the machine view.
     'Where a render holds both the derived structure and the member, it SHALL publish one reference page, `reference/salience.html`, '
     'titled `Salience ranking`, linked in the reading order and on `contents.html` as the last of the items after the Sources page: after '
-    'the computed maps, the test-names page, the rough-edges page and the docs-and-code page where those are published, and opening with a '
+    'the computed maps, the test-names page, the rough-edges page, the docs-and-code page, the release timeline page and the cliffs page '
+    'where those are published, and opening with a '
     'legend of its own: the view switch a map page\'s legend carries, and what `Derived by Syzygy` and `Not established.` mean there. Its '
     'section `<section id="salience" data-reading-level="1" data-topics="">` holds: a note naming the revision, the rule and its version, '
     'that the ranking is computed from the tree alone with no model and nothing fetched, rule `top-level-unit`, the three signals in words, '
@@ -157,7 +158,7 @@ def build(prior: str, label: str) -> str:
     assert len(banners) == 1, 'predecessor banner'
     lines[banners[0]] = banner(label)
     at = [i for i, line in enumerate(lines) if line.startswith(ANCHOR)]
-    assert len(at) == 1, 'docs-and-code page anchor'
+    assert len(at) == 1, 'release timeline page anchor'
     for k, paragraph in enumerate(PARAGRAPHS):
         lines[at[0] + 1 + 2 * k:at[0] + 1 + 2 * k] = ['', paragraph]
     spec = '\n'.join(lines)
