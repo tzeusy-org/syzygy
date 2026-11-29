@@ -71,11 +71,12 @@ export function shapeOutline(shape: ShapeName | undefined, x: number, y: number,
       return path(shape, `M ${num(x)} ${num(y)} H ${num(x + tabWidth)} L ${num(x + tabWidth + tab)} ${num(y + tab)} H ${num(right)} V ${num(bottom)} H ${num(x)} Z`);
     }
     case 'banded': {
-      const band = Math.min(9, height / 5);
+      const band = Math.min(6, height / 5);
       return path(shape, `M ${num(x)} ${num(y)} H ${num(right)} V ${num(bottom)} H ${num(x)} Z M ${num(x)} ${num(y + band)} H ${num(right)}`);
     }
     case 'hexagon': {
-      const c = Math.min(14, width / 6, height / 2);
+      // At most 8 px, inside a containment's 12 px child inset, so a group's children never cross its sides (R-SHAPE-VOCABULARY-1 F1).
+      const c = Math.min(8, width / 6, height / 2);
       const middle = y + height / 2;
       return path(shape, `M ${num(x + c)} ${num(y)} H ${num(right - c)} L ${num(right)} ${num(middle)} L ${num(right - c)} ${num(bottom)} H ${num(x + c)} L ${num(x)} ${num(middle)} Z`);
     }
@@ -131,8 +132,10 @@ export function shapeLegend(drawn: readonly (ShapeName | undefined)[]): string {
 
 /** The rules a page drawing a typed shape carries: a path outline is filled and stroked like a box, the external frame is dash-dot
  * whatever its marking, and a sample sits on the legend's line. Every visual value is a dossier token. */
-export const SHAPE_CSS = `svg path[class^="shape-"]{fill:var(--panel-raised);stroke:var(--cyan);stroke-width:${tokens.line.svgLabel}}`
+export const SHAPE_CSS = `svg path[class^="shape-"]{fill:var(--panel-raised);stroke:var(--accent);stroke-width:${tokens.line.svgLabel}}`
   + '.diagram-scroll svg path[class^="shape-"]{fill:var(--accent-tint);stroke:var(--accent)}'
   + `svg .node>path.shape-frame,svg path.shape-frame{fill:none;stroke-dasharray:${tokens.line.svgFrameDash}}`
   + `.diagram-scroll g.node:hover path[class^="shape-"]{stroke-width:${tokens.line.svgEmphasis}}`
-  + `.shape-sample{display:inline-block;vertical-align:middle;margin-right:${tokens.spacing.labelGap}}.shape-sample svg{display:block}`;
+  + `.shape-sample{display:inline-block;vertical-align:middle;margin-right:${tokens.spacing.labelGap}}.shape-sample svg{display:block}`
+  // A containment's shape legend sits in its forms box after the drawing, and hides with it where the outline form shows (F2).
+  + tokens.containmentFormWidths.map(w => `@container (width < ${w}px){.figure-forms[data-figure-width="${w}"]>.shape-legend{display:none}}`).join('');

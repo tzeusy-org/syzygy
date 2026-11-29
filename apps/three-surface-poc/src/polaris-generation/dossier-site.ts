@@ -18,7 +18,7 @@ import { CHANGELOG_TIMELINE_LEGEND, CHANGELOG_TIMELINE_PAGE, changelogTimelineMa
 import { DOCS_AND_CODE_LEGEND, DOCS_AND_CODE_PAGE, docsAndCodeMachine, docsAndCodePage } from './dossier-docs-and-code.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
-import { SHAPE_CSS, shapeLegend, shapeOfType, type ShapeName } from './element-shapes.js';
+import { SHAPE_CSS, shapeLegend, shapeOfType, type ShapeName } from './dossier-element-shapes.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, sourceLines, type CitationRange, type SourceHighlight } from './dossier-source-lines.js';
@@ -1123,10 +1123,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         preorder.filter(({ group }) => isBase(group.id)).map(({ group }) => group.epistemic), preorder.length - own.length, 0, '');
     // ` {N} nestings witnessed by Syzygy.` follows the tally where at least one nesting is witnessed.
     const witnessedTally = witnesses === 0 ? tally : tally.replace(/<\/p>$/u, ` ${counted(witnesses, 'nesting', 'nestings')} witnessed by Syzygy.</p>`);
-    // The shapes this containment draws (version 2.64), legended before its line styles.
+    // The shapes this containment draws (version 2.64), legended in its forms box after the drawing, so that the legend hides with the
+    // drawing where the outline form, which draws no shape, shows; the line-style legend follows the forms box.
     const shapes = shapeLegend([...shapeById.values()]);
     if (shapes !== '') shapePages.add(from);
-    const legend = `${shapes}${drawnBase === undefined ? witnessedTally : `${witnessedTally}${baseNote(drawnBase.map)}`}`;
+    const legend = drawnBase === undefined ? witnessedTally : `${witnessedTally}${baseNote(drawnBase.map)}`;
     containmentPages.add(from);
     if (drawnBase !== undefined) basePages.add(from);
     figureStructures.push({ index, entry: { diagram: d.id, kind: CONTAINMENT_KIND, page: from, laidOutPx: layout.width,
@@ -1145,7 +1146,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       `<span class="walk-node" style="${containmentBoxStyle(box)}">${zooms[k] === undefined ? '' : zoomLink(preorder[k]!.group.label, zooms[k]!)}</span>`).join('')}</div></div>`;
     drawnFigures.add(d.id);
     return `<figure${curated} data-figure-kind="${CONTAINMENT_KIND}"${drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption>${drawnBase === undefined ? '' : baseChip(drawnBase, from)}<p class="diagram-relationship"><span class="eyebrow">${CONTAINMENT_KIND}</span> ${escape(d.relationship)}</p>`
-      + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div><ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
+      + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div>${shapes}<ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
       + `${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${listed}${witnessed}${drawnBase === undefined ? '' : baseHiddenItems(drawnBase)}</ul>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid({ kind: CONTAINMENT_KIND, groups: [...groups] }))}</pre></details></details></figure>`;
   };
   const kindedFigure = (from: string, d: DraftDiagram, figure: Exclude<DraftFigure, { readonly kind: typeof CONTAINMENT_KIND }>, index: number): string => {

@@ -451,7 +451,8 @@ describe('system model: migration', () => {
     ], { elements: ['repo', 'src', 'api'], relationships: ['repo-src', 'src-api'] }]);
     // The system and the directory take their shapes; the module keeps the plain box (version 2.64).
     const drawn = await keepsParity(v10);
-    expect(['shape-cut-corner', 'shape-folder', 'Cut-corner box: a system', 'Tabbed folder: a directory'].map(text => drawn.includes(text))).toEqual([true, true, true, true]);
+    expect(['shape-cut-corner', 'shape-folder', 'Cut-corner box: a system', 'Tabbed folder: a directory', 'Rounded box: a module'].map(text => drawn.includes(text)))
+      .toEqual([true, true, true, true, true]);
   });
 
   // Version 2.41 (syzygy-3efd.87, design D5): parity holds for a v10 or v11 draft whose nodes and groups number at most 200 and whose edges
@@ -904,6 +905,10 @@ describe('system model: the shape vocabulary (version 2.64)', () => {
     expect(legendOf(nest)).toEqual(['cut-corner', 'folder', 'banded']);
     expect(all).toContain('<ul class="diagram-legend shape-legend" aria-label="Shapes"><li data-shape="cut-corner"><span class="shape-sample" aria-hidden="true"><svg');
     expect(nest).toContain('</span>Cut-corner box: a system</li><li data-shape="folder">');
+    // A containment's shape legend sits in its forms box after the drawing, so it hides with the drawing; a graph's before its line styles.
+    expect(nest).toMatch(/<\/svg><\/div><ul class="diagram-legend shape-legend" aria-label="Shapes">.*?<\/ul><ul class="figure-outline">/u);
+    expect(all).toMatch(/<\/ul><ul class="diagram-legend" aria-label="Line styles">/u);
+    expect(page).toContain('@container (width < 224px){.figure-forms[data-figure-width="224"]>.shape-legend{display:none}}');
     expect(all).toContain('</span>Cylinder: a store</li><li data-shape="frame">');
     expect(all).toContain('</span>Box in a dash-dot frame: an external system</li>');
     expect(page).toContain('stroke-dasharray:10 3 2 3');

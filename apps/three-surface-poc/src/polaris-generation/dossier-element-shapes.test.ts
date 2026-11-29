@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderSwimlaneSvg, type ContainmentClaim } from './diagram-layout.js';
-import { ELEMENT_SHAPES, SHAPES, outlineBounds, shapeLegend, shapeOfType, shapeOutline, type ShapeName } from './element-shapes.js';
+import { ELEMENT_SHAPES, SHAPES, outlineBounds, shapeLegend, shapeOfType, shapeOutline, type ShapeName } from './dossier-element-shapes.js';
 import { escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 
@@ -9,8 +9,10 @@ import { assertInertSvg } from './svg-inert.js';
 // each figure's shape legend is generated from it. Expected values are literals, never read from the table under test.
 
 const SVG = (body: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" width="400" height="200">${body}</svg>`;
-/** Every node group's outline in a drawing: the markup after its `<title>` up to its label's `<text>`. */
-const outlines = (svg: string): string[] => [...svg.matchAll(/<g class="node [a-z]+"[^>]*><title>[^<]*<\/title>(.*?)<text /gu)].map(match => match[1]!);
+/** Every node group's drawing in a drawing, its whole content after its `<title>` less each `<text>` element (label, note, display
+ * name): the outline, and a base element's inner border. Node groups never nest. */
+const outlines = (svg: string): string[] => [...svg.matchAll(/<g class="node [a-z]+"[^>]*><title>[^<]*<\/title>(.*?)<\/g>/gu)]
+  .map(match => match[1]!.replace(/<text [^>]*>.*?<\/text>/gu, ''));
 
 describe('the shape vocabulary (version 2.64)', () => {
   it('maps each of the nine element types to its one literal shape', () => {
@@ -57,11 +59,12 @@ describe('the shape vocabulary (version 2.64)', () => {
 describe('every emitter draws a box only in a shape of the table (version 2.64)', () => {
   const claim = (id: string, epistemic: 'inferred' | 'observed' | 'unknown' = 'inferred') => ({ id, label: id.toUpperCase(), epistemic });
   const ids = Object.keys(ELEMENT_SHAPES);
-  const decorate = (id: string) => (Object.hasOwn(ELEMENT_SHAPES, id) ? { double: false, shape: ELEMENT_SHAPES[id]! } : undefined);
+  const decorate = (id: string) => (id === 'base' ? { double: true, called: { text: 'called base', attributes: '' } }
+    : Object.hasOwn(ELEMENT_SHAPES, id) ? { double: false, shape: ELEMENT_SHAPES[id]! } : undefined);
   // Drawn in `beforeAll`: a drawing that threw at describe time would report no test and pass a mutant.
   let graph = '', containment = '', sequence = '', swimlane = '', drawings: [string, string][] = [];
   beforeAll(() => {
-    graph = renderDiagramSvg({ nodes: [...ids.map(id => claim(id)), claim('plain')], edges: [{ ...claim('e1'), from: 'store', to: 'service' }] }, 0, escape, undefined, () => '', decorate);
+    graph = renderDiagramSvg({ nodes: [...ids.map(id => claim(id)), claim('plain'), claim('base')], edges: [{ ...claim('e1'), from: 'store', to: 'service' }] }, 0, escape, undefined, () => '', decorate);
     const nest: ContainmentClaim[] = [{ ...claim('system'), children: ids.filter(id => id !== 'system').map(id => ({ ...claim(id), children: [] })) }];
     containment = renderContainmentSvg(nest, 1, escape, () => '', decorate);
     sequence = renderSequenceSvg({ participants: [claim('a'), claim('b')], messages: [{ ...claim('m'), from: 'a', to: 'b' }] }, 2, escape);
@@ -74,7 +77,10 @@ describe('every emitter draws a box only in a shape of the table (version 2.64)'
     for (const [kind, svg] of drawings) {
       const drawn = outlines(svg);
       expect(drawn.length, kind).toBeGreaterThan(0);
-      for (const outline of drawn) {
+      for (const whole of drawn) {
+        // A base element's inner border is the one other element a node draws, and only a base element draws it.
+        const outline = whole.replace(/<rect class="double-inner" [^>]*\/>$/u, '');
+        expect(outline !== whole, kind).toBe(whole.includes('double-inner') && /^<rect x=/u.test(whole));
         const at = outlineBounds(outline);
         const named = /^<(?:path|rect) class="shape-([a-z-]+)"/u.exec(outline)?.[1] as ShapeName | undefined;
         if (named !== undefined) expect(SHAPES, `${kind}: ${named}`).toContain(named);
@@ -82,8 +88,29 @@ describe('every emitter draws a box only in a shape of the table (version 2.64)'
         total += 1;
       }
     }
-    // Nine typed boxes and one plain in the graph, nine groups, two participants, two lanes and two steps.
-    expect(total).toBe(10 + 9 + 2 + 4);
+    // Nine typed boxes, one plain and one base in the graph, nine groups, two participants, two lanes and two steps.
+    expect(total).toBe(11 + 9 + 2 + 4);
+    expect(outlines(graph).filter(whole => whole.includes('double-inner'))).toHaveLength(1);
+  });
+
+  it('keeps every child of a hexagon or cut-corner group inside its parent\'s sides, at least 2 px clear (R-SHAPE-VOCABULARY-1 F1)', () => {
+    for (const shape of ['hexagon', 'cut-corner'] as const) {
+      const nestOf = (n: number): ContainmentClaim[] => [{ ...claim('p'), children: Array.from({ length: n }, (_, k) => ({ ...claim(`c${k}`), children: [] })) }];
+      for (const n of [1, 2, 4, 8]) {
+        const svg = renderContainmentSvg(nestOf(n), 9, escape, () => '', id => (id === 'p' ? { double: false, shape } : undefined));
+        const [parent, ...children] = outlines(svg);
+        const p = outlineBounds(parent!), d = /d="([^"]*)"/u.exec(parent!)![1]!;
+        // The parent's inset at the left: the hexagon's first point, `M x+c y`; the cut corner's, `M x+c y` too.
+        const c = Number(d.split(' ')[1]) - p.x;
+        expect(c, `${shape} inset`).toBe(shape === 'hexagon' ? 8 : 10);
+        const insetAt = (y: number): number => (shape === 'hexagon' ? c * Math.abs(y - (p.y + p.height / 2)) / (p.height / 2)
+          : Math.max(0, c - (y - p.y), c - (p.y + p.height - y)));
+        for (const child of children) {
+          const b = outlineBounds(child);
+          for (const y of [b.y, b.y + b.height]) expect(b.x - (p.x + insetAt(y)), `${shape}, ${n} children`).toBeGreaterThanOrEqual(2);
+        }
+      }
+    }
   });
 
   it('draws each typed element in its type\'s shape in both figure kinds that draw a model, and an untyped box plain', () => {
