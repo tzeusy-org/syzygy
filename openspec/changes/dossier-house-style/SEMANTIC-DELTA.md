@@ -1,0 +1,59 @@
+# Version 2.85 semantic delta
+
+[Inferred] Candidate agent-decided amendment under VIS-4. No adoption is claimed; this file states exactly what changes so the change is reviewable as one delta (`NORMATIVE-CHANGE-WORKFLOW.md`). Every quoted text and count below was extracted from the bytes by script (a line diff of the requirement block and a word diff of each changed line), not transcribed: `docs/evidence/syzygy-5dhm-36/house_style_delta.py` writes this file.
+
+## Change class
+
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and three scenarios added after the comparison paragraph of the claim-ledger equality, version 2.83: the house style record (`polaris-dossier-house-style-v1`, twelve weak-and-strong pairs over a made-up project, pinned by digest), and brief v32, which carries the house style in place of the voice section and readability guidance v7, which is v6 less the rules the pairs teach. This changes what the brief must say: the voice rules and three readability rules leave the brief and the pairs take their place; no draft schema, finding, record, page or `machine.json` byte changes. Classified before review so a reviewer can contradict it.
+
+## Composition
+
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md` (dossier claim-ledger equality version 2.83, row A-361, tag `polaris-dossier-claim-ledger-equality-v2.83`; sha256 `4096b72f8e793bbb5e85151a0f2ccce3187af7489acc3c10c05668044b35b2f1`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-house-style/proposed/polaris-generation/spec.md`, sha256 `b6d5d09162e43cb5fbb0b6219b2fea33290376aaedf0f2cc921da2e73b77efba`) replaces that text, composed after version 2.83. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.83's, byte for byte.
+
+## Carried unchanged
+
+[Observed] Of the predecessor requirement's 2947 lines, 2947 appear byte for byte and in order in the new text; 0 lines are amended in place, 0 removed and 23 inserted. Below, each edit is one item, so a line edited in several places gives several items (0 items over 0 lines). All 425 predecessor scenarios are carried unchanged. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-5dhm-36/house_style_build_spec.py`, which reproduces the spec byte for byte).
+
+## Amended in place
+
+[Observed] The title and preamble (file head, not requirement text) name version 2.85. In the requirement, each changed line, with the displaced words and the words that replace them:
+
+- None: no line of the requirement is amended; the two paragraphs are new lines.
+
+## Added
+
+[Observed] 2 paragraphs and 3 scenarios are inserted: "Brief v32 teaches house style by example", "The house style is about a project that does not exist", "The house style changes no check". Its lines, as inserted:
+
+>
+> From version 2.85, the brief SHALL teach how a dossier reads by example rather than by the voice rules. House style `polaris-dossier-house-style-v1` is a versioned data record in the format `polaris-dossier-house-style/1`, whose encoding, its members `format`, `version`, `project`, `lead` and `pairs` in that order as two-space JSON with one trailing newline, has the SHA-256 digest `2c24593d612f5fc088b6c249ff51b17d7e2f21415f01dd018a0b3b885a38e8f4`. It names a made-up project, carries one lead sentence, and holds twelve pairs, each with an `id` that tags the habit it fixes, a `habit`, a short label of at most four words, the rules of the brief it stands for in `replaces`, a `weak` paragraph that shows the habit, and a `strong` paragraph that shows its fix. The pairs are written from the brief's own rules over a project that does not exist: no pair names a repository the owner's list of owned repositories names, a repository a stored run concerns, or Syzygy, and no pair is taken from a stored run. A change to any byte of the record takes a new house style version, and a brief that carries it a new brief version.
+>
+> Brief v32 SHALL issue schema v23; it is brief v31 changed only in its version line, its voice section, its readability heading and guidance, and one phrase of its audience sentence. Its voice section, the heading `## Voice`, the sentence under it and the five voice rules, is replaced, in the same place, by the house style as the brief prints it: a heading line that reads "## House style (", the record's `version` in backticks and ")", a blank line, the record's `lead`, a blank line, and one line per pair in the record's order, which reads the pair's number from 1, a full stop and a space, its `habit`, the words " Weak: ", its `weak` paragraph, the words " Strong: " and its `strong` paragraph. Its readability heading names `polaris-dossier-readability-v7` in place of `polaris-dossier-readability-v6`, and readability guidance `polaris-dossier-readability-v7` is `polaris-dossier-readability-v6` without its rule 1 (the reader), its rule 3 (lists) and its rule 4 (code), and without the sentence of its rule 7 that begins "Title a section entry or a deep dive by what it explains" and the space before it; in its rule 6 the words "steps or a diagram" read "steps, a diagram or a short lead block with one child block per item (at most twelve; group more under several lead blocks)"; and its four remaining rules are numbered 1 to 4 in their order. In the audience sentence the brief prints after the declared audience, the words "its readability and voice rules" read "its readability guidance and house style". Every statement above of what brief v31 carries, equals or differs by holds of brief v32 apart from those differences; where this requirement says the brief carries the voice rules, brief v32 carries the house style in their place, and the voice rules above stay the habits the house style teaches. Brief v32 SHALL hold fewer words, counted as runs of characters that are not white space, than brief v31 for the same run. The success report and the brief record SHALL name brief v32. The house style is brief guidance, open to the rendered-design review and to no mechanical check: a draft is checked and rendered exactly as version 2.83 checks and renders it, the same findings and the same bytes of every page, of `machine.json` and of every record check writes, and the provider mode is unchanged.
+> #### Scenario: Brief v32 teaches house style by example
+>
+> - **WHEN** a local-agent run writes its brief from version 2.85
+> - **THEN** the brief is `polaris-dossier-brief-v32`, issuing schema `polaris-dossier-local-draft-v23`, and equals brief v31 for the same run except its version line, the house style section in place of the voice section, and its readability heading, which names `polaris-dossier-readability-v7`, its readability guidance and its audience sentence
+> - **AND** it carries the twelve pairs of `polaris-dossier-house-style-v1`, numbered 1 to 12, and none of the five voice rules, the readability rules on the reader, lists and code, or the readability sentence on titles
+> - **AND** it holds fewer words than brief v31 for the same run, and the success report and the brief record name brief v32
+>
+> #### Scenario: The house style is about a project that does not exist
+>
+> - **WHEN** house style `polaris-dossier-house-style-v1` is read
+> - **THEN** its encoding has the digest `2c24593d612f5fc088b6c249ff51b17d7e2f21415f01dd018a0b3b885a38e8f4`, and it holds twelve pairs with twelve distinct `id` values, each with a `weak` paragraph that differs from its `strong` one
+> - **AND** none of its texts names, as whole words in any case, Syzygy, a repository of the owner's list or the repository a stored run concerns
+>
+> #### Scenario: The house style changes no check
+>
+> - **WHEN** a local-agent draft is checked and rendered from version 2.85
+> - **THEN** its findings, its check records, its pages and `machine.json` are byte for byte those of version 2.83
+> - **AND** the provider golden's bytes are unchanged
+>
+
+Every other new sentence is appended to or set inside an existing line and appears above as an amendment.
+
+## Removed
+
+[Observed] 0 lines are removed.
+
+## Effect on bytes
+
+[Inferred] As `design.md` D6 states: the code of syzygy-5dhm.36 adds the house style record and its tests to `packages/polaris-dossier`, and nothing imports it yet. The brief code still issues brief v29, because the brief v30 and v31 code has not landed; a follow-up issues brief v32 once it does. Until then no brief byte moves, and under any brief no finding, check record, page, `machine.json` or provider-mode byte moves.
