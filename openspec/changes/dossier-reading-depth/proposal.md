@@ -19,7 +19,7 @@
 - brief v29 (D7);
 - the earlier schemas (D7).
 
-Six scenarios are added (D8).
+Six scenarios are added (D8). REQ-034 goes from 386 to 392 scenarios, and Polaris from 710 to 716.
 
 ## Non-goals
 
