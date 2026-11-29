@@ -3983,7 +3983,7 @@ CLEQ_REPLACES = (POLARIS_ID + "034",)
 CLEQ_COUNT_SCOPE = "With the claim-ledger equality"
 CLEQ_COUNT_PREFIX = "With the claim-ledger equality version effective, Polaris has "
 CLEQ_SUBJECTS = {
-    CLEQ_SPEC: "96b64bbfe28fa44b6998d1a3cb13ab3479567039a09803e1ab833c410468a63c",
+    CLEQ_SPEC: "7bbd7140e85863cb69bb60dd35445b23a90db6c58252ec53d67504b3b17b33a5",
 }
 CLEQ_BOUND_PARTS = len(CLEQ_SUBJECTS)
 
@@ -10391,14 +10391,6 @@ def check_routes(root, pop, report):
             declarations.append(match.groups() if match else None)
         selected = 1 if screening_state == "effective" else 0
         advice_state, _advice, _records, _subjects = p5_advice_binding(root)
-        if rdep_binding(root)[0] is not None:
-            # The reading depth's own sentence states the current total; the earlier sentences state theirs.
-            if scoped_route_lines(status, (RDEP_COUNT_SCOPE,)) != [
-                    f"{RDEP_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
-                findings.append(f"`{STATUS}` does not declare the exact reading depth census")
-            want = (want[0], str(int(want[1]) - rdep_delta(root, findings)))
-        elif scoped_route_lines(status, (RDEP_COUNT_SCOPE,)):
-            findings.append(f"`{STATUS}` declares a reading depth census while it is not in force")
         if cleq_binding(root)[0] is not None:
             # The claim-ledger equality's own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (CLEQ_COUNT_SCOPE,)) != [
@@ -10407,6 +10399,14 @@ def check_routes(root, pop, report):
             want = (want[0], str(int(want[1]) - cleq_delta(root, findings)))
         elif scoped_route_lines(status, (CLEQ_COUNT_SCOPE,)):
             findings.append(f"`{STATUS}` declares a claim-ledger equality census while it is not in force")
+        if rdep_binding(root)[0] is not None:
+            # The reading depth's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (RDEP_COUNT_SCOPE,)) != [
+                    f"{RDEP_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact reading depth census")
+            want = (want[0], str(int(want[1]) - rdep_delta(root, findings)))
+        elif scoped_route_lines(status, (RDEP_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a reading depth census while it is not in force")
         if hfig_binding(root)[0] is not None:
             # The HTML figure kinds' own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (HFIG_COUNT_SCOPE,)) != [

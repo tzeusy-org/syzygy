@@ -1,0 +1,201 @@
+{
+  "bead": "syzygy-5dhm.35",
+  "subject": "packages/polaris-dossier/src/claim-ledger.ts",
+  "subjectSha256": "99048f467f3604dd4cdc8ebe2b166d4866fcce6a8cd4758fb4ab83532a0f3e98",
+  "commit": "0a94e9238a852294eb7d6363a6a65cfc61affc0d",
+  "test": "packages/polaris-dossier/src/claim-ledger.test.ts",
+  "baseline": "passed",
+  "mutants": [
+    {
+      "mutant": "citation-id-kept",
+      "old": "Object.entries(citation).filter(([key]) => key !== 'id')",
+      "new": "Object.entries(citation).filter(() => true)",
+      "outcome": "killed",
+      "tests": "Tests  15 failed | 19 passed (34)"
+    },
+    {
+      "mutant": "label-dropped",
+      "old": "label: value['label'] ?? null,",
+      "new": "label: null,",
+      "outcome": "killed",
+      "tests": "Tests  5 failed | 29 passed (34)"
+    },
+    {
+      "mutant": "execution-ids-dropped",
+      "old": "{ basis: value['basis'] ?? null, executionIds }",
+      "new": "{ basis: value['basis'] ?? null, executionIds: [] }",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "judgement-dropped",
+      "old": "judgement: value['judgement'] === true,",
+      "new": "judgement: false,",
+      "outcome": "killed",
+      "tests": "Tests  4 failed | 30 passed (34)"
+    },
+    {
+      "mutant": "unknown-reason-dropped",
+      "old": "unknown: value['reason'] ?? null,",
+      "new": "unknown: null,",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 31 passed (34)"
+    },
+    {
+      "mutant": "bare-lead-in-kept",
+      "old": "filter((span) => span.terminated || span.kind !== 'lead-in-without-quote')",
+      "new": "filter(() => true)",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "quoted-text-dropped",
+      "old": "span.terminated ? span.inner : { unterminated: index }",
+      "new": "span.terminated ? '' : { unterminated: index }",
+      "outcome": "killed",
+      "tests": "Tests  4 failed | 30 passed (34)"
+    },
+    {
+      "mutant": "unclosed-place-dropped",
+      "old": "span.terminated ? span.inner : { unterminated: index }",
+      "new": "span.terminated ? span.inner : null",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "quotation-citation-dropped",
+      "old": "const source = citation === undefined ? { unresolved: name ?? null } : withoutId(citation);",
+      "new": "const source = null;",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 31 passed (34)"
+    },
+    {
+      "mutant": "understanding-one-container",
+      "old": "if (understanding !== null) return `understanding/${understanding[1]}`;",
+      "new": "if (understanding !== null) return 'understanding';",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "top-member-introduction",
+      "old": "return top?.[1] ?? 'draft';",
+      "new": "return 'introduction';",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 31 passed (34)"
+    },
+    {
+      "mutant": "routes-read-sections",
+      "old": "member === 'taskRoutes' ? TASK_ROUTE_FIELD : member",
+      "new": "member === 'taskRoutes' ? 'sections' : member",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "uncited-not-counted",
+      "old": "if (citations.length === 0 && (marking.label === 'unknown' || marking.judgement === true)) bump(",
+      "new": "if (false) bump(",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 32 passed (34)"
+    },
+    {
+      "mutant": "uncited-count-unfiltered",
+      "old": "new Map([...counts].filter(([marking]) => other.has(marking)));",
+      "new": "new Map([...counts]);",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 32 passed (34)"
+    },
+    {
+      "mutant": "trade-unreported",
+      "old": "if (!named) out.push(",
+      "new": "if (false) out.push(",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "diagram-whole-dropped",
+      "old": "list(doc['diagrams']).forEach((diagram) => add('diagrams', 'figure', diagram));",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 32 passed (34)"
+    },
+    {
+      "mutant": "hero-figure-dropped",
+      "old": "if (isRecord(doc['hero']) && Object.hasOwn(doc['hero'], 'figure')) add('hero', 'figure', doc['hero']['figure']);",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "epistemic-unwalked",
+      "old": "if (Object.hasOwn(value, 'epistemic')) add(containerOf(doc, at), 'figure', value);",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "disposition-dropped",
+      "old": "if (isRecord(holder) && Object.hasOwn(holder, 'disposition')) add(",
+      "new": "if (false) add(",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "unresolved-dropped",
+      "old": "list(doc['unresolved']).forEach((entry) => add(",
+      "new": "list([]).forEach((entry) => add(",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "unresolved-question-kept",
+      "old": "omit(entry, ['id', 'question'])",
+      "new": "omit(entry, ['id'])",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "clarification-dropped",
+      "old": "list(doc['clarifications']).forEach((entry) => add(",
+      "new": "list([]).forEach((entry) => add(",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 33 passed (34)"
+    },
+    {
+      "mutant": "excerpt-language-kept",
+      "old": "omit(value, ['id', 'language'])",
+      "new": "omit(value, ['id'])",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 32 passed (34)"
+    },
+    {
+      "mutant": "excerpt-in-draft",
+      "old": "if (value['kind'] === 'code') add(containerOf(doc, at), 'excerpt'",
+      "new": "if (value['kind'] === 'code') add('draft', 'excerpt'",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 31 passed (34)"
+    },
+    {
+      "mutant": "figure-citation-id-kept",
+      "old": "if ((key === 'citations' || key === 'evidence') && Array.isArray(member)) {",
+      "new": "if (false) {",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 32 passed (34)"
+    },
+    {
+      "mutant": "excerpt-citation-id-kept",
+      "old": "if (key === 'citation' && isRecord(member)) return [key, withoutId(member)];",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 32 passed (34)"
+    },
+    {
+      "mutant": "containers-reversed",
+      "old": "const containers = sorted(new Set([before, after].flatMap((ledger) =>\n    [...ledger.claims.keys(), ...ledger.uncited.keys(), ...ledger.quotations.keys(), ...ledger.counted.keys()])));",
+      "new": "const containers = sorted(new Set([before, after].flatMap((ledger) =>\n    [...ledger.claims.keys(), ...ledger.uncited.keys(), ...ledger.quotations.keys(), ...ledger.counted.keys()]))).reverse();",
+      "outcome": "killed",
+      "tests": "Tests  5 failed | 29 passed (34)"
+    }
+  ],
+  "killed": 27,
+  "total": 27
+}

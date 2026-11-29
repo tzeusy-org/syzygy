@@ -52,6 +52,11 @@ def replay(name: str) -> str:
     for tag, i1, i2, j1, j2 in sm.get_opcodes():
         if tag == 'equal':
             out += f1[j1:j2]
+        elif tag == 'insert' and j2 < len(f1) and 'hfig' in f1[j2]:
+            # A chain that runs newest first (the census sentences, each stating the total as of its own version): the reading depth
+            # block was set before HTML figure kinds', so the claim-ledger equality block goes before the reading depth's.
+            out += [move(line) for line in f1[j1:j2]]
+            out += f1[j1:j2]
         elif tag == 'insert':
             out += f1[j1:j2]
             out += [move(line) for line in f1[j1:j2]]

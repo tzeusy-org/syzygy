@@ -2721,7 +2721,7 @@ warrants:
 
 #### Scenario: A change of how claims read compares equal
 
-- **WHEN** a draft passes check whose section `s1` holds Inferred blocks `p1`, citing `src/a.c` lines 2 to 3 with one quotation from it, and `p2`, citing `docs/b.md` line 2, and a second revision differs from it only in that `p1`'s prose outside its quotation is reworded, `p1` and `p2` swap places, `p1`'s `id` and its citation's `id` are renamed and its `quotations` names the renamed citation
+- **WHEN** a draft passes check whose section `s1` holds Inferred blocks `p1`, citing lines 2 to 3 of the file a.c with one quotation from it, and `p2`, citing line 2 of the file b.md, and a second revision differs from it only in that `p1`'s prose outside its quotation is reworded, `p1` and `p2` swap places, `p1`'s `id` and its citation's `id` are renamed and its `quotations` names the renamed citation
 - **THEN** the comparison of the two revisions reports no difference
 - **AND** a third revision in which `p2` is merged into `p1`, one block carrying both citations and `p1`'s quotation, and a fourth in which a block citing two ranges is split into two blocks citing one each, each compare equal to the revision before the change
 
