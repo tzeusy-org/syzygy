@@ -2,7 +2,7 @@
 """Build the MODIFIED REQ-polaris-generation-034 in which the regions of the hero figure link to the Poles that explain them and carry
 their colour (syzygy-3efd.61).
 
-Built from the walk coverage 2.58 bytes by anchored edits; every edit asserts its anchor occurs exactly once.
+Built from the cliffs 2.62 bytes (which carry walk coverage 2.58's text of 034 with the changelog timeline 2.61 and cliffs 2.62 added) by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: hero_poles_build_spec.py <worktree> <out>.
 
 1. Six paragraphs after the last paragraph of version 2.54's code excerpts (design.md D1 to D5): schema v19 and its `regions`; the
@@ -16,10 +16,10 @@ V = '2.59'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
 # The predecessor: its path, the start of its title line, its version and the name the preamble gives it.
-PREDECESSOR = 'openspec/changes/dossier-walk-coverage/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier walk coverage'
-PRED_VERSION = '2.58'
-PRED_NAME = 'walk coverage'
+PREDECESSOR = 'openspec/changes/dossier-cliffs/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier cliffs'
+PRED_VERSION = '2.62'
+PRED_NAME = 'cliffs'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 
 lines = src.split('\n')
@@ -86,7 +86,7 @@ FINDINGS = (
     '`` `hero.regions[<k>].pole` names no Pole of this draft ``; or a finding of kind `hero` at '
     '`$.hero.regions[<k>].pole` where two or more Poles have that `label`, with the detail `` `hero.regions[<k>].pole` '
     'names more than one Pole ``. No detail of this paragraph quotes a Pole label. These findings follow every finding '
-    'version 2.58 reports for the draft but the identity-screening findings of version 2.57, which stay last, after '
+    'version 2.62 reports for the draft but the identity-screening findings of version 2.57, which stay last, after '
     'them; the screening of version 2.57 reads a region\'s `element` as an identity member. A draft with such a finding '
     'does not proceed to review until a resubmitted revision passes. A hero whose diagram has a disposition other than '
     '`produced` raises no finding for that: its regions render nowhere, as the next paragraph states.')
@@ -154,7 +154,7 @@ EARLIER = (
     'In a draft of any schema from v10 to v18 Syzygy SHALL report a finding of kind `field-version` at `$.hero.regions` '
     'for a `hero` object whose members are exactly `figure` and `regions`, with the detail `` `hero.regions` needs draft '
     'schema polaris-dossier-local-draft-v19 ``; it stands in place of the `hero` finding version 2.20 reports at `$.hero` '
-    'for that member, and every other finding version 2.58 reports for that draft is kept. A `hero` object of any other '
+    'for that member, and every other finding version 2.62 reports for that draft is kept. A `hero` object of any other '
     'shape keeps the `hero` finding of version 2.20 and draws no `field-version` finding. A draft in schema v18 or earlier '
     f'SHALL be checked and rendered exactly as version {PRED_VERSION} checks and renders it, the same findings and the '
     'same bytes of every page, of `machine.json` and of every record check writes, except for that `field-version` '
@@ -170,7 +170,7 @@ HEROKIND = (
     'exactly the kinds whose members are `nodes`; from v12 a graph diagram carries `view` instead, and until this version '
     'check read the members and so reported that finding for every v12 or later hero of a graph kind, a draft no '
     'resubmission could clear. This corrects the check and adds no form; a v12 to v18 draft whose hero is a graph view '
-    'passes where version 2.58 refused it, and no other finding or byte of such a draft moves.')
+    'passes where version 2.62 refused it, and no other finding or byte of such a draft moves.')
 
 lines[at[0] + 1:at[0] + 1] = ['', SCHEMA, '', FINDINGS, '', RENDER, '', BRIEF, '', EARLIER, '', HEROKIND]
 text = '\n'.join(lines)
@@ -224,7 +224,7 @@ text = text + ('\n#### Scenario: The hero\'s regions link to the Poles that expl
     '- **WHEN** a v19 draft\'s hero, the diagram `system`, carries `regions` `[{"element": "ghost", "pole": "Compute"}, '
     '{"element": "log", "pole": "Storage"}, {"element": "log", "pole": "Storage"}]`, `system` draws no node `ghost`, '
     'one Pole is labelled `Storage` and none `Compute`\n'
-    '- **THEN** check reports, in this order after every other finding of version 2.58 but those of version 2.57\'s '
+    '- **THEN** check reports, in this order after every other finding of version 2.62 but those of version 2.57\'s '
     'identity screening, a finding of kind `unresolved-reference` at `$.hero.regions[0].element` with the detail '
     '`` `hero.regions[0].element` names no element drawn in system ``, one of kind `unresolved-reference` at '
     '`$.hero.regions[0].pole` with the detail `` `hero.regions[0].pole` names no Pole of this draft ``, and one of kind '
