@@ -19,6 +19,7 @@ import type { ImportFacts } from './import-facts.js';
 import type { ManifestFacts } from './manifest-facts.js';
 import type { InventoryCoverageAdvice, InventoryOfRecordReader } from './inventory-coverage.js';
 import type { QuestionKindAdvice } from './question-kinds.js';
+import type { WalkCoverage } from './walk-coverage.js';
 import type { FigureAdvice } from './figure-plan.js';
 
 /** The check's record formats, finding and result types, and the small shared readers; split out of `check.ts` unchanged. */
@@ -265,6 +266,9 @@ export interface CheckReportMembers {
   /** A v14 draft's figure advice (`figure-plan.ts`, version 2.33): on the report alone, never a record, and never a finding; absent for any
    * other draft, for a v14 draft with a schema finding, and where computing it failed. */
   readonly figureAdvice?: FigureAdvice;
+  /** A v16 to v18 draft's walk coverage (`walk-coverage.ts`, version 2.58): on the report alone, never a record, and never a finding;
+   * absent for any other draft, for such a draft with a schema finding, and where computing it failed. */
+  readonly walkCoverage?: WalkCoverage;
 }
 
 /** `file` is null where the run file could not be written, `inRun` then the count this check computed for it. */

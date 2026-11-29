@@ -545,7 +545,9 @@ describe('schema v17: zoom links (version 2.50)', () => {
     expect(figureOf(page, 'flow')).not.toContain('zoom-');
     expect(figureOf(page, 'ctx')).toContain('<div class="diagram-scroll"><div class="walk-figure zoom-only"><svg');
     expect(page.split('.walk-figure{').length).toBe(2);
-    expect(page).toContain(`.walk-source{position:absolute;left:0;top:0;width:100%;height:100%;cursor:pointer}${ZOOM_CSS}`);
+    expect(page).toContain('.walk-source{position:absolute;left:0;top:0;width:100%;height:100%;cursor:pointer}.walk-edge{position:absolute;box-sizing:border-box;pointer-events:auto;border-radius:6px}.walk-edge:hover,.walk-edge:focus-within{outline:3px solid var(--accent)}figure:has(.figure-walk>li:nth-child(1):is(:hover,:focus-within)) .walk-node[id$="-1"],');
+    // Version 2.58's pairing and edge-box rules sit between the walk rules and the zoom rules.
+    expect(page).toContain(`.figure-walk>li:nth-child(12){outline:3px dashed var(--ink);outline-offset:2px}${ZOOM_CSS}`);
   });
 
   it('The zoom target is the first rendered container view, never a context view and never a view rendered as a notice', async () => {

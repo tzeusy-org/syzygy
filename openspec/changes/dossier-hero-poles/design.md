@@ -2,15 +2,15 @@
 
 [Inferred] This is version 2.59 of REQ-polaris-generation-034, for syzygy-3efd.61.
 
-- It is drafted on `agent/syzygy-3efd.61-spec` over walk coverage 2.58 (`dossier-walk-coverage`, row A-351, tag `polaris-dossier-walk-coverage-v2.58`), which is unlanded on `agent/syzygy-3efd.34-spec`. This branch started from `068aac1b6`, merged the rebound 2.58 at `7a22204cd`, and merged it again, as repaired, at `ae8857812`.
+- It is drafted on `agent/syzygy-3efd.61-spec`, first over walk coverage 2.58 (`dossier-walk-coverage`, row A-351). This branch started from `068aac1b6`, merged the rebound 2.58 at `7a22204cd`, and merged it again, as repaired, at `ae8857812`. On 2026-11-29 main landed changelog timeline 2.61 (A-341) and cliffs 2.62 (A-343), both over 2.58 in the REQ-034 chain, so the branch merged main again and this version is rebuilt over cliffs 2.62 (`dossier-cliffs`, tag `polaris-dossier-cliffs-v2.62`).
 - Its code is on `agent/syzygy-3efd.61`, from main. It was pushed after the review read this package; it is aligned to the repaired text in a later commit on that branch.
 
 ## D1. The version label, the predecessor and the numbers
 
-- [Observed] REQ-034 versions above main run to 2.58 (A-351, on `agent/syzygy-3efd.34-spec`). On 2026-11-29 a sweep of every origin ref for a spec preamble "Candidate version 2.59" or later found 2.60 on `agent/syzygy-5dhm.116` and 2.61 on `agent/syzygy-5dhm.47`, and none for 2.59. The highest adoption row on any ref was A-352.
+- [Observed] When this version was numbered, REQ-034 versions above main ran to 2.58 (A-351, then on `agent/syzygy-3efd.34-spec`). On 2026-11-29 a sweep of every origin ref for a spec preamble "Candidate version 2.59" or later found 2.60 on `agent/syzygy-5dhm.116` and 2.61 on `agent/syzygy-5dhm.47`, and none for 2.59. The highest adoption row on any ref was A-352.
   - So this change takes 2.59, row A-353 and tag `polaris-dossier-hero-poles-v2.59`.
-- [Observed] The predecessor hashes to `593f3d09fc27399666b4a9bf314b2fb57d2afb6523b0326b32f565e658b6e7a2` (2.58 as repaired under its review 1, merged at `fa007f25d`; before that, `2164887046e4b9dfb5124315869c20f3e500bd54615ec8c7cccd98c9a6cde5d4`). If 2.58 is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's `HPOLE_SUBJECTS` digest, `hpole_binding` and `hpole_delta`, and the counter's chain.
-- [Observed] REQ-034 goes from 353 scenarios to 362, and Polaris from 677 to 686 (four scenarios at first, four more from the R-HEROPOLES-SPEC-1 repair, and one for the graph-kind reading, D8).
+- [Observed] The predecessor is now cliffs 2.62, hashing to `df9fae7ddbaaea1214f3e2a44986dfe795ed13cc33ad845c6efae5d5d3066319`. Before the rebuild it was 2.58, hashing to `593f3d09fc27399666b4a9bf314b2fb57d2afb6523b0326b32f565e658b6e7a2` as repaired under its review 1 (merged at `fa007f25d`), and before that `2164887046e4b9dfb5124315869c20f3e500bd54615ec8c7cccd98c9a6cde5d4`. 2.61 and 2.62 add no check finding, schema or brief, so every sentence of this version reads as it did over 2.58; the four that named version 2.58's findings name 2.62's, the same set. If the predecessor is rebound, this version is rebound the same way: the build script's four predecessor constants, the delta script's `PRED`, the checker's `HPOLE_SUBJECTS` digest, `hpole_binding` and `hpole_delta`, and the counter's chain.
+- [Observed] REQ-034 goes from 369 scenarios to 378, and Polaris from 693 to 702 (over 2.58 it was 353 to 362 and 677 to 686; four scenarios at first, four more from the R-HEROPOLES-SPEC-1 repair, and one for the graph-kind reading, D8).
 - [Inferred] Placement: the six paragraphs follow the last paragraph of 2.54's code excerpts, the paragraphs of the latest draft schema, so each schema's paragraphs stay in schema order.
 
 ## D2. Schema v19 and `hero.regions`
@@ -26,7 +26,7 @@
 - [Inferred] The element checks run only where the hero's `figure` resolves to a graph diagram, since otherwise 2.20's findings already stand at `$.hero.figure` and there is no drawing to name a node in. The Pole checks run whatever `figure` names: a missing Pole is wrong on its own.
 - [Inferred] Each finding's kind is stated with it. `unresolved-reference` for a name that resolves to nothing, as 2.20 and 2.40 use it: an element the hero does not draw, and a label no Pole carries. `hero` for the rest: the malformed list, a second region for one element, and a label two Poles carry. `<element>` and `<identity>` follow 2.56's rule for a draft identity in a detail.
 - [Inferred] Order: per region, in list order, its `element` finding then its `pole` finding, as the code reports them.
-- [Inferred] Place: after every 2.58 finding but 2.57's identity-screening findings, which stay last as 2.57 states, so no earlier finding moves and the two clauses agree.
+- [Inferred] Place: after every 2.62 finding (2.58's; 2.61 and 2.62 add none) but 2.57's identity-screening findings, which stay last as 2.57 states, so no earlier finding moves and the two clauses agree.
 - [Inferred] A label matches code unit for code unit, with no Unicode normalization, as every identity comparison in this requirement does.
 
 ## D4. The render
@@ -52,7 +52,7 @@
 
 ## D7. Composition, bytes and code
 
-- [Inferred] 2.58: no sentence changed.
+- [Inferred] 2.58, 2.61 and 2.62: no sentence changed.
 - [Inferred] Bytes: against main the code moves the landing page of a v19 draft whose hero carries `regions` (the wrapper, layer, boxes, list links and style rules) and check's findings for such a draft. No other page, no record, `machine.json`, `dossier.json` or provider-mode byte moves; the provider golden is unchanged. The draft schema gains v19 and the brief v27.
 - [Observed] Six tests on main use `polaris-dossier-local-draft-v19` as an unknown version and move to v20 when v19 becomes known: `packages/polaris-dossier/src/check.test.ts` (two, near lines 2315 and 2542), `code-marks.test.ts` (near 341), `system-model.test.ts` (near 858), `view-level.test.ts` (near 396) and `walk.test.ts` (near 542).
 
