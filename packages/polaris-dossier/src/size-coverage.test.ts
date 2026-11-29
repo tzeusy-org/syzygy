@@ -195,6 +195,16 @@ describe('rule first-party-bytes version 1', () => {
     expect(map.tier).toEqual({ tier: null, floor: false, units: 1 });
     expect(map.parts).toEqual([]);
   });
+  it('gives a public total Unknown, never 0, where every band holding a file has no known size and an empty band holds 0 (mutation round 2)', () => {
+    const map = derived(deriveSizeMap(inputs({ entries: [blob('src/a.ts'), blob('src/b.ts')], sizes: new Map([['src/a.ts', null], ['src/b.ts', null]]), inspected: [] })));
+    expect(map.bands).toEqual({
+      'deep-read': { files: 0, bytes: 0, state: 'complete' },
+      'derived-only': { files: 2, bytes: null, state: 'unknown' },
+      withheld: { files: 0, bytes: 0, state: 'complete' },
+    });
+    expect(map.total).toEqual({ bytes: null, state: 'unknown' });
+    expect(map.tier).toEqual({ tier: null, floor: false, units: 1 });
+  });
   it('keeps a public tree with no first-party file complete at 0', () => {
     expect(derived(deriveSizeMap(inputs({ entries: [], sizes: new Map() }))).total).toEqual({ bytes: 0, state: 'complete' });
   });
