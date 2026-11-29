@@ -490,11 +490,11 @@ analogy element pairing a non-normative comparison with a cited limit saying whe
 With the running example version effective, Polaris has 39 requirements and 739 scenarios.
 
 [State figures amendment 2.67](openspec/changes/dossier-state-figures) is agent-adopted in A-362.
-It replaces REQ-polaris-generation-034 from version 2.66, the running example (409 to 418 scenarios): draft schema
+It replaces REQ-polaris-generation-034 from version 2.66, the running example (409 to 420 scenarios): draft schema
 v23 adds a state figure, its self-loops, back edges and skips each on a lane of its own with no script, and keeps
-`lifecycle` and `state-machine` as aliases of the graph record so every stored draft renders as before.
+`lifecycle` and `state-machine` as graph kinds, the old names for a figure of states, so every stored draft renders as before.
 
-With the state figures version effective, Polaris has 39 requirements and 748 scenarios.
+With the state figures version effective, Polaris has 39 requirements and 750 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

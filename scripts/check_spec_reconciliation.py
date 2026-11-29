@@ -4017,7 +4017,7 @@ STF_REPLACES = (POLARIS_ID + "034",)
 STF_COUNT_SCOPE = "With the state figures"
 STF_COUNT_PREFIX = "With the state figures version effective, Polaris has "
 STF_SUBJECTS = {
-    STF_SPEC: "0c0f6a5e744f166221d7bd794dfa5efbd8b17e350e4e0529e5c3fda1de3d4f46",
+    STF_SPEC: "9dba18619f3709070080be1b7bffc2f9f23dd663acb658c9ba12d9e54e33f57d",
 }
 STF_BOUND_PARTS = len(STF_SUBJECTS)
 
@@ -16706,8 +16706,8 @@ def stf_cases(tmp, base, witnesses, failures):
 
     ledger.write_text(pending + row)
     spec = tree / STF_SPEC
-    current_bound = "laid-out width is W = 434 + 20 x L px"
-    changed = "laid-out width is W = 414 + 20 x L px"
+    current_bound = "laid-out width is W = 464 + 20 x L px"
+    changed = "laid-out width is W = 444 + 20 x L px"
     assert original.count(current_bound) == 1
     spec.write_text(original.replace(current_bound, changed, 1))
     text, r1, r2 = stf_binding(tree)

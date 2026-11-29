@@ -1,9 +1,9 @@
 # dossier-state-figures
 
-[Inferred] Version 2.67 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.63. A diagram may be a state figure, with a layout of its own, and the old kind names for a figure of states stay aliases. Nine scenarios are added:
+[Inferred] Version 2.67 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.63. A diagram may be a state figure, with a layout of its own, and the old kind names for a figure of states stay graph kinds. Eleven scenarios are added:
 
 - draft schema v23 adds the `state` kind: 2 to 12 `states` and 1 to 30 `transitions`, each a claim as a node or an edge is;
-- a kind table names the record each kind takes; `lifecycle` and `state-machine` stay aliases of the graph record, so every stored draft is checked and rendered as before;
+- each kind takes one record; `lifecycle` and `state-machine` keep the graph record, as the old names for a figure of states, so every stored draft is checked and rendered as before (the bead said "aliases" to "new records"; design D3 says why this departs);
 - check refuses a transition naming no state, a state no transition meets, and a member the kind does not take;
 - the layout draws steps as short arrows and every self-loop, back edge and skip on a lane of its own, numbered, with a key; on a narrow screen the transitions show as a numbered list, with no script;
 - a state figure is no hero, no walk's figure, no view and no zoom target.
@@ -24,7 +24,7 @@ Brief v31 issues schema v23. REQ-034 gains nine scenarios.
 ## Rollback after a veto
 
 1. Keep the adoption row as history.
-2. Revert the commit the row names, with its recorded command.
+2. Revert with the row's recorded command. Land this package by a merge commit, never a rebase or squash, so the commits the row names stay reachable and `git revert -m 1` of the landing merge works; re-run the identifier sweep of design D1 at landing.
 3. Revert the census, status and index changes of the row's own commit.
 4. Append a new row recording the veto. A vetoed change is not adopted again without the owner.
 
