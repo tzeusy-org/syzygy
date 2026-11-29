@@ -49,6 +49,12 @@ MUTANTS = [
 
 EQUIVALENT = {}
 
+METHOD = ('round 5 follows spec review R-VERDICTSCR-SPEC-1 findings 1 and 2: the round 4 mutants (the R96 repair) are kept, two with their old '
+          'fragments moved to the repaired lines, and eleven are added over the text screen of a verdict that is not one bounded JSON object '
+          'and the await --submit --stdin screen, with waiting-sessions.test.ts added to the tests. Round 4 '
+          '(review-check-screen-mutation-r4-2026-11-29.json) is the record of the code before. Each mutant replaces old with new once in the '
+          'named file at ranAt, runs the four test files, and restores the file')
+
 def run_tests():
     with tempfile.NamedTemporaryFile('r', suffix='.json', dir='/home/orca/.tmp/spec86', delete=False) as f:
         report = f.name
@@ -100,7 +106,7 @@ def main():
     record = {
         'format': 'mutation-run/1', 'bead': 'syzygy-3efd.96', 'date': '2026-11-29', 'ranAt': commit, 'subject': subject,
         'command': 'SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run ' + ' '.join(TESTS) + ' --reporter=json',
-        'round': int(os.environ.get('MUT_ROUND', '1')), 'method': 'round 4 follows the R96 review repair, which screens every string and member name of a verdict and freezes a fixed document in place of a withheld one, so the mutant list was rewritten for that code; round 3 (review-check-screen-mutation-r3-2026-11-29.json) is the record of the code the review read. Each mutant replaces old with new once in the named file at ranAt, runs the three test files, and restores the file',
+        'round': int(os.environ.get('MUT_ROUND', '5')), 'method': METHOD,
         'mutants': out, 'killed': sum(m['killed'] for m in out),
         'killedByAssertion': sum(1 for m in out if m['killed'] and any(f['message'].startswith('AssertionError') for f in m['failedTests'])),
         'total': len(out),

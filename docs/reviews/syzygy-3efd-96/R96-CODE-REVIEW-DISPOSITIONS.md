@@ -57,7 +57,7 @@ Repaired.
 - **The loaded screen differs from the run's binding.** A test makes review-check's own screen load return a screen with another policy digest, then one with the other visibility. It asserts the refusal stage and words for each, and that nothing is frozen. The mutant `rc-screen-load-ignored` is kept.
 - **The member-drop mutants.** These no longer apply, because there is no member list to drop from. Members left out by kind are mutated instead (finding 1).
 - **Undecided, end to end.** This is the test in finding 3. With every string undecided, quoted-form replacement inside a sentence is covered by the assertion that no output carries `"reviewer-1"`.
-- **The `verdict === undefined` disjunct.** It has gone from the frozen-bytes choice. A verdict that is not JSON has no strings, so nothing is withheld and its bytes are frozen as written, as before.
+- **The `verdict === undefined` disjunct.** It has gone from the frozen-bytes choice. A verdict that is not JSON has no strings, so nothing is withheld and its bytes are frozen as written, as before. *(Superseded 2026-11-29 by spec review R-VERDICTSCR-SPEC-1 finding 1, repaired at `22ebb6602`: such a verdict's text is now screened whole, and a match, an undecided case or bytes that are not UTF-8 freeze the fixed document.)*
 - **Key collision.** This is covered by finding 3's test.
 
 ## 6. Note: fail-closed holds otherwise
@@ -70,7 +70,7 @@ No change needed. A verdict with anything withheld still never validates. Only v
 
 ## 8. Note: a specification statement is needed
 
-Accepted. The REQ-polaris-generation-035 wording is verdict screening version 2.63 (`openspec/changes/dossier-verdict-screening/`) on its own branch from `main`, `agent/syzygy-3efd.96-spec`. Its spec is at `ae6c54fa2` and its adoption, row A-355 with the tag `polaris-dossier-verdict-screening-v2.63`, at `8eee10b14`, as CC-SPEC-10 requires. It follows the review's draft, with the repair chosen here: every string and member name is screened, a withheld verdict is frozen as a fixed document, and a withheld identifier is recorded as `null`.
+Accepted. The REQ-polaris-generation-035 wording is verdict screening version 2.63 (`openspec/changes/dossier-verdict-screening/`) on its own branch from `main`, `agent/syzygy-3efd.96-spec`. Its spec is at `ae6c54fa2` and its adoption, row A-355 with the tag `polaris-dossier-verdict-screening-v2.63`, at `8eee10b14`, as CC-SPEC-10 requires. *(2026-11-29: after spec review R-VERDICTSCR-SPEC-1 the spec and row A-355 were rebuilt on that branch; read the row for the commit it binds now.)* It follows the review's draft, with the repair chosen here: every string and member name is screened, a withheld verdict is frozen as a fixed document, and a withheld identifier is recorded as `null`.
 
 It was drafted as 2.62 and A-354. Those were taken first on `agent/syzygy-3efd.62-spec` (HTML figure kinds), so it moved before it was pushed. On 2026-11-29, 2.63 appears in `openspec/README.md` or `PROJECT-STATUS.md` on none of the 469 remote refs. The same sweep finds 2.62 on one ref, so it can find a version. A-355 appears on none of the 234 remote refs that carry `AGENT-ADOPTIONS.md`; the rows at or above A-350 there are A-350 to A-354.
 
