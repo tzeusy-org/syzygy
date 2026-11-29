@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """syzygy-5dhm.78: rule-6 mutants for the top-unit coverage's reconciler and counter wiring, on the delivered tree.
 
-Usage: salience_reconcile_mutation.py <worktree> <out.json>. The tree must be clean. Each mutant replaces one
+Usage: top_units_reconcile_mutation.py <worktree> <out.json>. The tree must be clean. Each mutant replaces one
 fragment (found exactly once) in one file, runs `scripts/check_spec_reconciliation.py --check` (or the counter),
 records whether the expected finding appears, and restores the file with `git checkout`. The selftest base is
 projected before the v2.36 advice, so v2.84 is effective only here, on the delivered tree.
@@ -21,13 +21,13 @@ COUNT = 'scripts/count_polaris_effective_scenarios.py'
 CHECK_RUN = ['python3', CHECK, '--check']
 COUNT_RUN = ['python3', COUNT]
 
-I = ' ' * 100
+I = ' ' * 104
 MUTANTS = [
-    ('status-count-off', STATUS, 'Polaris has 39 requirements and 730 scenarios.', 'Polaris has 39 requirements and 729 scenarios.',
+    ('status-count-off', STATUS, 'Polaris has 39 requirements and 746 scenarios.', 'Polaris has 39 requirements and 745 scenarios.',
      CHECK_RUN, 'does not declare the exact top-unit coverage census'),
-    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 730 scenarios.', 'Polaris has 39 requirements and 729 scenarios.',
+    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 746 scenarios.', 'Polaris has 39 requirements and 745 scenarios.',
      COUNT_RUN, 'top-unit coverage count differs'),
-    ('status-route-old-id', STATUS, 'is agent-adopted in A-362.', 'is agent-adopted in A-361.',
+    ('status-route-old-id', STATUS, 'is agent-adopted in A-362.', 'is agent-adopted in A-359.',
      CHECK_RUN, 'does not route top-unit coverage v2.84'),
     ('index-old-tag', README, '`polaris-dossier-top-unit-coverage-v2.84`', '`polaris-dossier-top-unit-coverage-v2.74`',
      CHECK_RUN, 'does not route top-unit coverage v2.84'),
