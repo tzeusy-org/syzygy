@@ -56,7 +56,7 @@ interface Harness {
   readonly run: string; readonly commit: string; readonly clone: string; readonly sessions: string;
   readonly cli: (argv: readonly string[], json?: boolean) => Promise<{ readonly exit: number; readonly doc: Doc; readonly stderr: string; readonly stdout: string }>;
   readonly clock: { now: number };
-  readonly world: { signed: boolean; statements: ProviderStatementRecord[]; stdin: string | Uint8Array; stdinReads: number; nowReads: number; onSleep?: () => void; /** A records root: read the gate from it, not from `signed`. */ realGate?: string };
+  readonly world: { signed: boolean; statements: ProviderStatementRecord[]; stdin: string | Uint8Array; stdinReads: number; nowReads: number; onSleep?: () => void; /** Set, the screen cannot be loaded. */ screenFails?: boolean; /** A records root: read the gate from it, not from `signed`. */ realGate?: string };
 }
 
 /** A briefed fixture run, through the CLI. `governed` makes the subject governed, relying on the statements in `world`. */
@@ -76,7 +76,7 @@ async function harness(options: { readonly governed?: boolean; readonly stateDir
     providerStatements: { statementsFor: async () => world.statements },
   } : base;
   const ports: CliPorts = {
-    env: {}, now: () => { world.nowReads++; return clock.now; }, sources, loadScreen: async () => FIXTURE_SCREEN, renderer,
+    env: {}, now: () => { world.nowReads++; return clock.now; }, sources, loadScreen: async () => (world.screenFails ? { ok: false as const, why: 'no screen in this test' } : FIXTURE_SCREEN), renderer,
     get waitModeSigned() { return world.realGate === undefined ? () => world.signed : undefined; }, sleep: async (ms) => { clock.now += ms; world.onSleep?.(); },
     readStdin: async (maxBytes) => {
       world.stdinReads++;
@@ -769,6 +769,39 @@ describe('await', () => {
 });
 
 describe('await --submit --stdin: the session writes nothing, Syzygy writes its file', () => {
+  // Review R-VERDICTSCR-SPEC-1 finding 2: Syzygy writes a waiting review session's verdict into the run tree, so it screens it first.
+  it('writes the fixed document in place of a verdict a secret detector matches, and no output carries it (mutant: write the bytes)', async () => {
+    const h = await harness();
+    await readyForReview(h);
+    const dir = path.join(h.sessions, 'fidelity-1');
+    await h.cli(['session-prompt', h.run, 'review', '--kind', 'fidelity']);
+    const awaited = await h.cli(['await', `${dir}/`]);
+    const packet = readJson(path.join(dir, 'round-1', 'packet.json'));
+    const token = `${['gh', 'p_'].join('')}0042${'w'.repeat(32)}`;
+    for (const doc of [{ ...fidelityVerdict(h.commit, awaited.doc['sha256'], packet.spans), sessionId: token }, { [token]: 1 }]) {
+      h.world.stdin = JSON.stringify(doc);
+      const submitted = await h.cli(['await', `${dir}/`, '--submit', 'round-1/verdict.json', '--stdin']);
+      expect(submitted.doc).toMatchObject({ outcome: 'refused', stage: 'screen' });
+      expect(submitted.doc['reason']).toBe('standard input carries a string or member name a secret detector matches, or that screening cannot decide; Syzygy wrote a fixed document in its place, carrying none of its bytes, and checks nothing: write the verdict again without it');
+      expect(fs.readFileSync(path.join(dir, 'round-1', 'verdict.json'), 'utf8')).toBe('{\n  "withheldVerdict": "the verdict carries a string or member name a secret detector matches, or that screening cannot decide; Syzygy keeps none of its bytes"\n}\n');
+      expect(`${submitted.stdout}${submitted.stderr}`).not.toContain(token.slice(0, 12));
+      for (const root of [h.run, h.sessions]) {
+        for (const name of fs.readdirSync(root, { recursive: true }).map(String)) {
+          const file = path.join(root, name);
+          if (fs.lstatSync(file).isFile()) expect(fs.readFileSync(file, 'latin1').includes(token.slice(0, 12)), name).toBe(false);
+        }
+      }
+      expect(fs.existsSync(path.join(h.run, 'reviews', 'fidelity-verdict-0.json'))).toBe(false);
+    }
+    // Where the screen cannot be loaded, nothing is written (mutant: write unscreened).
+    fs.rmSync(path.join(dir, 'round-1', 'verdict.json'));
+    h.world.screenFails = true;
+    h.world.stdin = JSON.stringify(fidelityVerdict(h.commit, awaited.doc['sha256'], packet.spans));
+    const unscreened = await h.cli(['await', `${dir}/`, '--submit', 'round-1/verdict.json', '--stdin']);
+    expect(unscreened.doc).toMatchObject({ outcome: 'refused', stage: 'screen', reason: 'the screen cannot be loaded, so nothing is written: no screen in this test' });
+    expect(fs.existsSync(path.join(dir, 'round-1', 'verdict.json'))).toBe(false);
+  });
+
   // syzygy-mea.3 round-1 finding 1 (R-PR596-SESSION-VISIBILITY-1): the waiting inventory session, the one `syzygy polaris` starts,
   // gets the same reviewVisibility as the CLI's inventory-check, which its brief promises; never in the stored record.
   it('returns reviewVisibility for a cited file the review will not see, as inventory-check does (mutant: the CLI alone attaches it)', async () => {

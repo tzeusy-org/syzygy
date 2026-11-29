@@ -459,11 +459,57 @@ three ordered lists and a table with scoped header cells that reflow so no figur
 
 With the HTML figure kinds version effective, Polaris has 39 requirements and 710 scenarios.
 
-[Shape vocabulary amendment 2.81](openspec/changes/dossier-shape-vocabulary) is agent-adopted in A-358.
-It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (386 to 390 scenarios): every figure kind
-draws a model element in its type's one shape, and each figure legends exactly the shapes it draws.
+[Reading depth amendment 2.65](openspec/changes/dossier-reading-depth) is agent-adopted in A-358.
+It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (386 to 392 scenarios): draft schema
+v21 gives each block of a section a reading depth by its place, 30 seconds, 5 minutes or everything, promotes an
+Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
 
-With the shape vocabulary version effective, Polaris has 39 requirements and 714 scenarios.
+With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
+
+[Salience ranking amendment 2.80](openspec/changes/dossier-salience) is agent-adopted in A-360.
+It replaces REQ-polaris-generation-034 from version 2.65, the reading depth (392 to 399 scenarios): each
+operator-agent render ranks the top-level units by rule `salience-rank` (4 × units importing it + bits(files) +
+2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
+
+With the salience ranking version effective, Polaris has 39 requirements and 723 scenarios.
+
+[Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
+It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 52 scenarios), in force only while
+2.28 is: review-check screens every string and member name of a fidelity or design verdict, or its whole text where it
+is not one bounded JSON object, with the run's secret detectors; a match, or a case screening cannot decide, refuses
+the verdict, which is frozen as a fixed document carrying none of its bytes. Await screens a verdict it writes from
+standard input the same way.
+
+With the verdict screening version effective, Polaris has 39 requirements and 729 scenarios.
+
+[Running example amendment 2.66](openspec/changes/dossier-running-example) is agent-adopted in A-359.
+It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 409 scenarios): draft schema
+v22 names one running example told in cited steps across the pages, linked by a slim ribbon with no script, and an
+analogy element pairing a non-normative comparison with a cited limit saying where it stops holding.
+
+With the running example version effective, Polaris has 39 requirements and 739 scenarios.
+
+[State figures amendment 2.67](openspec/changes/dossier-state-figures) is agent-adopted in A-362.
+It replaces REQ-polaris-generation-034 from version 2.66, the running example (409 to 420 scenarios): draft schema
+v23 adds a state figure, its self-loops, back edges and skips each on a lane of its own with no script, and keeps
+`lifecycle` and `state-machine` as graph kinds, the old names for a figure of states, so every stored draft renders as before.
+
+With the state figures version effective, Polaris has 39 requirements and 750 scenarios.
+
+[Claim-ledger equality amendment 2.83](openspec/changes/dossier-claim-ledger-equality) is agent-adopted in A-361.
+It replaces REQ-polaris-generation-034 from version 2.67, the state figures (420 to 425 scenarios): check can
+compare the claim ledgers of two revisions of a draft, equal across a rewording, a reordering, a merge and a split,
+and reporting every change to a citation, marking, quotation, figure, excerpt, running example or Unknown, an
+analogy's likeness and limit read as claims; no command runs it yet.
+
+With the claim-ledger equality version effective, Polaris has 39 requirements and 755 scenarios.
+
+[Top-unit coverage amendment 2.84](openspec/changes/dossier-top-unit-coverage) is agent-adopted in A-363.
+It replaces REQ-polaris-generation-034 from version 2.83, the claim-ledger equality (425 to 432 scenarios): check
+advises, by rule `top-unit-coverage`, each of the ten top-ranked units no reading content cites and the author has not
+declined, and each operator-agent render states the top-ten coverage as a count on `review.html`.
+
+With the top-unit coverage version effective, Polaris has 39 requirements and 762 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

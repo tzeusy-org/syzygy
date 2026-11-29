@@ -481,7 +481,7 @@ describe('render', () => {
       for (const [file, page] of html(files)) {
         // Version 2.9: each computed map page carries its own legend with the same switch and target; version 2.42: so does the
         // test-names reference page, version 2.43 the rough-edges reference page, version 2.48 the docs-and-code page, version 2.61 the release
-        // timeline page and version 2.62 the cliffs page.
+        // timeline page, version 2.62 the cliffs page and version 2.80 the salience page.
         const legended = file === 'index.html' || file.startsWith('deep-dives/') || file.startsWith('maps/') || file.startsWith('reference/');
         expect(page.split('class="reading-legend"').length - 1, file).toBe(legended ? 1 : 0);
         expect(page.split('id="evidence-view"').length - 1, file).toBe(legended ? 1 : 0);
@@ -492,6 +492,22 @@ describe('render', () => {
       expect(files.has('reference/docs-and-code.html')).toBe(true);
       expect(files.has('reference/timeline.html')).toBe(true);
       expect(files.has('reference/cliffs.html')).toBe(true);
+      // Version 2.80: the salience ranking is computed from what the render holds, so its page is always published here too.
+      expect(files.has('reference/salience.html')).toBe(true);
+      // R-SALIENCE-1 F8: the member reaches the machine view from what the render held, every listed unit ranked once.
+      const salience = JSON.parse(files.get('machine.json')!).salience;
+      // The fixture's check record holds no import facts, so inbound is Unknown and null; src (3 files) and docs (2) tie at bits 2 and the
+      // larger file count goes first.
+      expect(salience).toMatchObject({ page: 'reference/salience.html', state: 'derived',
+        terms: { inbound: { state: 'unknown', importFactsSha256: null }, files: { state: 'complete' }, tests: { state: 'complete' } },
+        units: [{ rank: 1, unit: 'src', score: 2, inbound: null, files: 3, tests: 0 }, { rank: 2, unit: 'docs', score: 2, inbound: null, files: 2, tests: 0 }] });
+      // Version 2.84 (syzygy-5dhm.78): the review page states the top-unit coverage as a count. The fixture draft cites src/kestrel.c and
+      // docs/notes.txt, so both ranked units are covered; inbound is Unknown, so the caution is stated.
+      const review = visible(files.get('review.html')!).replace(/<[^>]*>/gu, '');
+      expect(review).toContain('Coverage of the top-ranked units');
+      expect(review).toContain('2 of the 2 ranked units, fewer than 10, are cited by the dossier&#39;s reading content; 0 declined by the author, 0 cited nowhere, 0 Unknown.');
+      expect(review).toContain('1. src: cited by the reading content');
+      expect(review).toContain('A term of the ranking is partial or Unknown here');
       const legend = files.get('index.html')!;
       expect(legend).toContain('<a href="#evidence-view">Show the evidence view</a>');
       expect(legend).toContain('text with such a mark is the agent\'s reading of that source.');
@@ -1637,6 +1653,70 @@ describe('rendered-design review (S9b)', () => {
     await launchForm(run, { role: 'review', form: 'terminal', kind: 'design' }, { sources: sources(), now: () => LATER });
     const again = await renderRun(run, renderDeps());
     expect(again.ok && again.report.designReview).toMatchObject({ counts: false, why: 'design verdict 0 failed validation' });
+  });
+
+  // syzygy-3efd.96: a design verdict names its packet, its session and pages by string. Each is planted as a distinct value's token, shaped
+  // like a GitHub token and built in pieces as the screening fixtures build one, so no secret literal is committed.
+  it('refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any', async () => {
+    const run = await prepared();
+    const rendered = await renderRun(run, renderDeps());
+    if (!rendered.ok) throw new Error(rendered.refusal.reason);
+    const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
+    if (!handed.ok) throw new Error(handed.refusal.reason);
+    const tokens = new Map<string, string>();
+    const tokenFor = (value: string): string => {
+      if (!tokens.has(value)) tokens.set(value, `${['gh', 'p_'].join('')}${String(tokens.size).padStart(4, '0')}${'d'.repeat(32)}`);
+      return tokens.get(value)!;
+    };
+    const v = designVerdict(handed.report.packetSha256!, htmlPages(rendered.report.site));
+    const leaky: Doc = {
+      ...v, packetSha256: tokenFor(v.packetSha256), sessionId: tokenFor(v.sessionId),
+      pageReview: v.pageReview.map((row: Doc) => ({ ...row, page: tokenFor(row.page) })),
+      findings: v.findings.map((row: Doc) => ({ ...row, page: tokenFor(row.page) })),
+    };
+    const sites = ['$.packetSha256', '$.sessionId', ...v.pageReview.map((_row: Doc, i: number) => `$.pageReview[${i}].page`), '$.findings[0].page'];
+    // The denominator: every name the fixture design verdict carries (27 since main added reference/timeline.html and reference/cliffs.html;
+    // 28 with reference/salience.html, version 2.80).
+    expect(sites).toHaveLength(28);
+    fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
+    const checked = await reviewCheck(run, { kind: 'design' }, hand());
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.outcome).toBe('refused');
+    expect(checked.report.problems.filter((problem) => problem.detail === 'is withheld under source screening: a secret detector matches it, so the verdict cannot name it').map((problem) => problem.at)).toEqual(sites);
+    const outputs = [JSON.stringify(checked.report), ...['design-verdict-0.json', path.join('checks', 'design-verdict-0.json')].map((file) => fs.readFileSync(path.join(run, 'reviews', file), 'utf8'))];
+    for (const token of tokens.values()) for (const text of outputs) expect(text.includes(token), token.slice(0, 8)).toBe(false);
+  });
+
+  it('refuses to check a design verdict, and writes nothing, when the screen its names are screened with cannot be loaded (syzygy-3efd.96)', async () => {
+    const run = await prepared();
+    const rendered = await renderRun(run, renderDeps());
+    if (!rendered.ok) throw new Error(rendered.refusal.reason);
+    const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
+    if (!handed.ok) throw new Error(handed.refusal.reason);
+    fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(designVerdict(handed.report.packetSha256!, htmlPages(rendered.report.site)), null, 2));
+    const checked = await reviewCheck(run, { kind: 'design' }, { ...hand(), loadScreen: async () => ({ ok: false as const, why: 'no screen in this test' }) });
+    expect(checked).toMatchObject({ ok: false, refusal: { stage: 'screen', reason: 'the screen cannot be loaded, so no verdict is checked: no screen in this test' } });
+    expect(fs.existsSync(path.join(run, 'reviews', 'design-verdict-0.json'))).toBe(false);
+    expect(fs.existsSync(path.join(run, 'reviews', 'checks', 'design-verdict-0.json'))).toBe(false);
+  });
+
+  // Review R-VERDICTSCR-SPEC-1 note 12: a design verdict's prose is screened as its names are.
+  it('refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)', async () => {
+    const run = await prepared();
+    const rendered = await renderRun(run, renderDeps());
+    if (!rendered.ok) throw new Error(rendered.refusal.reason);
+    const handed = await sessionPrompt(run, { role: 'review', kind: 'design' }, hand());
+    if (!handed.ok) throw new Error(handed.refusal.reason);
+    const token = `${['gh', 'p_'].join('')}0077${'p'.repeat(32)}`;
+    const v = designVerdict(handed.report.packetSha256!, htmlPages(rendered.report.site));
+    const leaky: Doc = { ...v, pageReview: v.pageReview.map((row: Doc, i: number) => (i === 0 ? { ...row, reason: `Legible; see ${token}.` } : row)) };
+    fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
+    const checked = await reviewCheck(run, { kind: 'design' }, hand());
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.outcome).toBe('refused');
+    expect(checked.report.problems.filter((problem) => problem.detail === 'is withheld under source screening: a secret detector matches it, so the verdict cannot name it').map((problem) => problem.at)).toEqual(['$.pageReview[0].reason']);
+    const outputs = [JSON.stringify(checked.report), ...['design-verdict-0.json', path.join('checks', 'design-verdict-0.json')].map((file) => fs.readFileSync(path.join(run, 'reviews', file), 'utf8'))];
+    for (const text of outputs) expect(text.includes(token.slice(0, 12))).toBe(false);
   });
 
   it('records a validated design verdict, with what it observed and what stays Inferred, and a stored site altered since is a stale packet', async () => {

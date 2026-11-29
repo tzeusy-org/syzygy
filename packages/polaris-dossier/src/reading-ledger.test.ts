@@ -376,3 +376,55 @@ describe('reading ledger: the figure kinds of schema v7', () => {
     expect(ledger.pages).toEqual([{ page: 'index.html', units: ['introduction', 'section:core'], proseWords: 10, readingMinutes: 1, figures: 2, advisories: { ...zero, 'RS-17': 1 }, figureFit: noFit }]);
   });
 });
+
+// REQ-polaris-generation-034 version 2.65 (syzygy-3efd.51), the scenario "The reading ledger counts each depth": its draft exactly, read by
+// the ledger alone. The same scenario through check, whose schema asks a section for two subsections or none, is in reading-depth.test.ts.
+describe('reading ledger: depths (version 2.65)', () => {
+  const FIT_NONE: FigureFit = { textPx: 13, minTextPx: 11, viewports: [{ viewportPx: 1440, columnPx: 966 }, { viewportPx: 390, columnPx: 261 }], examined: 0, entries: [] };
+  const inferred = (id: string, n: number, over: Draft = {}) => ({ id, label: 'inferred', basis: 'source', text: words(n), citations: cite('README.md'), children: [], ...over });
+  const scenario = (schemaVersion: string): Draft => ({
+    schemaVersion,
+    introduction: inferred('intro', 10),
+    hero: { omitted: inferred('hero-why', 8) },
+    sections: [{ ...section('s1', 'Layout', [inferred('p1', 30), { id: 'p2', label: 'unknown', reason: 'missing-evidence', text: words(40), citations: [], children: [] },
+      inferred('p3', 50, { worthKnowing: true }), inferred('p4', 20)]), subsections: [{ id: 'q1', title: 'Where?', answer: inferred('a1', 12), paragraphs: [inferred('p5', 300)] }] }],
+    diagrams: [],
+    deepDives: [dive('dd', 'Inside', 's1', [inferred('d1', 100)])],
+  });
+  const depths = (one: number, m1: number, two: number, m2: number, three: number, m3: number) => [
+    { depth: 1, proseWords: one, readingMinutes: m1 }, { depth: 2, proseWords: two, readingMinutes: m2 }, { depth: 3, proseWords: three, readingMinutes: m3 }];
+  const V21 = scenario('polaris-dossier-local-draft-v21'), V20 = scenario('polaris-dossier-local-draft-v20');
+  // The advice of a draft with nothing in it: no advisory, so each page's advisory counts are zero and the ledger's words alone are tested.
+  const ledgerOf = (doc: Draft) => readingLedger(doc, FIT_NONE, readerAdvice({}));
+
+  it('places each unit\'s words at its depth, cumulative, immediately after readingMinutes', () => {
+    const ledger = ledgerOf(V21);
+    expect(ledger.format).toBe('polaris-dossier-reading-ledger/1');
+    expect(ledger.pages).toEqual([
+      { page: 'index.html', units: ['introduction', 'hero-omission', 'section:s1'], proseWords: 470, readingMinutes: 3, depths: depths(150, 1, 170, 1, 470, 3), figures: 0, advisories: zero, figureFit: noFit },
+      { page: 'deep-dives/dd.html', units: ['deep-dive:dd'], proseWords: 100, readingMinutes: 1, depths: depths(100, 1, 100, 1, 100, 1), figures: 0, advisories: zero, figureFit: noFit },
+    ]);
+    expect(Object.keys(ledger.pages[0]!)).toEqual(['page', 'units', 'proseWords', 'readingMinutes', 'depths', 'figures', 'advisories', 'figureFit']);
+    expect(ledger.draft).toEqual({ proseWords: 570, readingMinutes: 3, depths: depths(250, 2, 270, 2, 570, 3), figures: 0, advisories: zero, figureFit: noFit, unplacedUnits: 0 });
+  });
+
+  it('places a subsection block holding an Unknown child at depth 1', () => {
+    const doc = scenario('polaris-dossier-local-draft-v21') as { sections: { subsections: { paragraphs: Draft[] }[] }[] };
+    doc.sections[0]!.subsections[0]!.paragraphs[0]!['children'] = [{ id: 'p5a', label: 'unknown', reason: 'missing-evidence', text: words(4) }];
+    expect(ledgerOf(doc as unknown as Draft).pages[0]!.depths).toEqual(depths(454, 3, 474, 3, 474, 3));
+  });
+
+  it('writes no depths for the same draft in schema v20, and is otherwise byte-identical', () => {
+    const earlier = ledgerOf(V20), later = ledgerOf(V21);
+    const strip = ({ depths: _depths, ...rest }: Record<string, unknown>) => rest;
+    expect(JSON.stringify(earlier)).not.toContain('depths');
+    expect(JSON.stringify(earlier)).toBe(JSON.stringify({ ...later, pages: later.pages.map((entry) => strip({ ...entry })), draft: strip({ ...later.draft }) }));
+  });
+
+  it('compares a v21 ledger with a v20 one as every number unchanged, and carries no depths into the difference', () => {
+    const compared = compareLedgers(ledgerOf(V20), ledgerOf(V21));
+    expect(compared.pages.map((entry) => [entry.page, entry.change])).toEqual([['index.html', 'unchanged'], ['deep-dives/dd.html', 'unchanged']]);
+    expect(compared.draft.delta).toEqual({ proseWords: 0, readingMinutes: 0, figures: 0, advisories: zero, figureFit: noFit, unplacedUnits: 0 });
+    expect(JSON.stringify(compared)).not.toContain('depths');
+  });
+});

@@ -10,6 +10,7 @@ import { FIGURE_MIN_TEXT_PX, FIGURE_TEXT_PX, FIGURE_VIEWPORTS, figureFit, type F
 import { withoutFigurePlan } from './figure-plan.js';
 import { withoutLevels } from './view-level.js';
 import { withoutCodeMarks } from './code-marks.js';
+import { withoutHeroRegions } from './hero-regions.js';
 import { withoutWalks } from './walk.js';
 import { readerAdvice } from './reader-advice.js';
 import {
@@ -114,7 +115,7 @@ export function measureDraft(bytes: Uint8Array, layout: FigureLayout | undefined
   let doc: unknown;
   try { doc = parseBoundedJson(decoded, DRAFT_JSON_LIMITS); } catch { return { outcome: 'refused', schemaVersion: null, why: 'not-json', schemaFindings: 0 }; }
   // A v14 draft is measured without its figure plan, which no ledger counts (version 2.33).
-  doc = withoutCodeMarks(withoutLevels(withoutWalks(withoutFigurePlan(doc))));
+  doc = withoutHeroRegions(withoutCodeMarks(withoutLevels(withoutWalks(withoutFigurePlan(doc)))));
   const version = isRecord(doc) && typeof doc['schemaVersion'] === 'string' ? doc['schemaVersion'] : null;
   if (version === null || !(LOCAL_DRAFT_SCHEMA_VERSIONS as readonly string[]).includes(version)) return { outcome: 'refused', schemaVersion: version, why: 'unknown-schema-version', schemaFindings: 0 };
   const pinned = isRecord(doc) ? doc['pinnedRevision'] : undefined;

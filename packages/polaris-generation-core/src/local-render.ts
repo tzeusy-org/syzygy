@@ -313,6 +313,37 @@ export type LocalTestNames =
 /** The rough-edge markers this render derived itself (REQ-polaris-generation-034 version 2.43): recognizer `rough-edge-marker` v1's
  * TODO, FIXME, HACK, deprecation and issue-reference markers in the admitted source files of the pinned tree, each Observed with its quoted
  * line, mapped to its unit by rule `top-level-unit`. */
+/** The salience ranking this render computed itself (REQ-polaris-generation-034 version 2.80): each top-level unit of the derived
+ * structure scored by rule `salience-rank` version 1 over its inbound unit count from the check record's import facts, its file count and
+ * its test-name count, with the formula's words, each term's state, and the rank the score gives. Inferred. */
+export type LocalSalienceTermState = 'complete' | 'partial' | 'unknown';
+export interface LocalSalienceUnit {
+  readonly rank: number;
+  readonly unit: string;
+  readonly score: number;
+  readonly inbound: number | null;
+  readonly files: number | null;
+  readonly tests: number | null;
+}
+export type LocalSalience =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly rule: { readonly rule: string; readonly ruleVersion: number };
+    readonly unitRule: { readonly rule: string; readonly ruleVersion: number };
+    readonly label: 'inferred';
+    readonly formula: string;
+    readonly tieBreak: string;
+    readonly weights: { readonly inbound: number; readonly files: number; readonly tests: number };
+    readonly terms: {
+      readonly inbound: { readonly state: LocalSalienceTermState; readonly importFactsSha256: string | null };
+      readonly files: { readonly state: LocalSalienceTermState };
+      readonly tests: { readonly state: LocalSalienceTermState };
+    };
+    readonly units: readonly LocalSalienceUnit[];
+    readonly unitsNotListed: number;
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 export interface LocalRoughEdgesFile {
   readonly path: string;
   readonly epistemic: 'observed' | 'unknown';
@@ -656,6 +687,9 @@ export interface LocalRenderInput {
   /** The limits and defaults this render derived itself (version 2.62), from which the cliffs reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly limitsAndDefaults?: LocalLimitsAndDefaults;
+  /** The salience ranking this render computed itself (version 2.80), from which the salience reference page is drawn. The page renders
+   * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
+  readonly salience?: LocalSalience;
   /** A schema-v9 draft's graph edges (REQ-polaris-generation-034 version 2.19), by edge id: each edge's relation and the witness state rule
    * `relation-witness` gives it at this render. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly edgeRelations?: ReadonlyMap<string, LocalEdgeRelation>;
@@ -678,6 +712,10 @@ export interface LocalRenderInput {
    * such a draft, with its highlights and notes, so a verified one renders with numbered lines. Absent for every other draft, so its pages
    * and machine view keep their bytes. */
   readonly codeMarks?: ReadonlyMap<string, LocalCodeMarks>;
+  /** A schema-v19 draft's hero regions (REQ-polaris-generation-034 version 2.59): each region's element identity and the index, in
+   * `poles.poles`, of the Pole whose pages explain it. Absent for every other draft and for a hero with no regions, so its pages and machine
+   * view keep their bytes. */
+  readonly heroRegions?: ReadonlyMap<string, number>;
   /** A schema-v6 draft's `thesisBasis` (REQ-polaris-generation-034 version 2.4): what the authoring session says its introduction rests
    * on, and whether the code-reading line renders before it. Absent for every earlier draft, so its pages and machine view keep their
    * bytes. */
@@ -695,6 +733,9 @@ export interface LocalRenderInput {
    * section's own paragraphs, in draft order, and the indexes into `poles` of the Poles that say none of their blocks meets the test.
    * Absent for every earlier draft, so its pages keep their bytes. */
   readonly worthKnowing?: { readonly blockIds: readonly string[]; readonly nonePoles: readonly number[] };
+  /** A schema-v21 draft's reading depth (REQ-polaris-generation-034 version 2.65): each part of a produced section renders in a depth
+   * wrapper, and a page holding one carries the depth switch. Absent for every earlier draft, so its pages and machine view keep their bytes. */
+  readonly readingDepth?: true;
 }
 
 /** One task route: a reader's task as a short label, and the cited steps that answer it. A step may name, in `see`, the section or deep
