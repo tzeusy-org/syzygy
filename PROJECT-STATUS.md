@@ -473,12 +473,14 @@ operator-agent render ranks the top-level units by rule `salience-rank` (4 × un
 
 With the salience ranking version effective, Polaris has 39 requirements and 723 scenarios.
 
-[Claim-ledger equality amendment 2.83](openspec/changes/dossier-claim-ledger-equality) is agent-adopted in A-361.
-It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 403 scenarios): check can
-compare the claim ledgers of two revisions of a draft, equal across a rewording, a reordering, a merge and a split,
-and reporting every change to a citation, marking, quotation, figure, excerpt or Unknown; no command runs it yet.
+[Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
+It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 52 scenarios), in force only while
+2.28 is: review-check screens every string and member name of a fidelity or design verdict, or its whole text where it
+is not one bounded JSON object, with the run's secret detectors; a match, or a case screening cannot decide, refuses
+the verdict, which is frozen as a fixed document carrying none of its bytes. Await screens a verdict it writes from
+standard input the same way.
 
-With the claim-ledger equality version effective, Polaris has 39 requirements and 727 scenarios.
+With the verdict screening version effective, Polaris has 39 requirements and 729 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
