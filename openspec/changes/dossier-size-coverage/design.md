@@ -6,7 +6,7 @@
 
 - [Observed] A sweep of main and all 499 `origin` branches on 2026-11-29 found REQ-034 versions up to 2.84 on main, 2.69 claimed by the CLI and library packs change (`dossier-cli-library-packs`, syzygy-3efd.44, rows up to A-365 on `agent/syzygy-3efd.44-spec`), and 2.81 and 2.82 given to other lanes (row A-361's note). No ref names 2.70. So this change takes 2.70, row A-366 and tag `polaris-dossier-size-coverage-v2.70`.
 - [Observed] Built over 2.68, the effective text on main. If 2.69 lands first, this version is rebuilt over it by the build script's four predecessor constants; its one anchor is the first sentence of 2.84's review-page paragraph, which 2.69 would have to change to break.
-- [Observed] REQ-034 goes from 432 to 440 scenarios. No draft schema or brief version is taken.
+- [Observed] REQ-034 goes from 432 to 441 scenarios. No draft schema or brief version is taken.
 
 ## D2. First-party bytes: what is counted, and how a size is read
 
@@ -35,7 +35,7 @@
 
 ## D6. The partition
 
-- [Inferred] Parts follow the tree: one per top-level unit, plus the root files. A part over 1,000,000 known bytes is split into its immediate subdirectories and its own files, recursively. A directory that cannot be split further stays one part and is marked over. The bound equals the `whole` tier's byte bound, so each part is a size a session could read whole. Parts are named by path so a reader can find each one. Every first-party file lies in exactly one part.
+- [Inferred] Parts follow the tree: one per top-level unit, plus the root files. A part over 1,000,000 known bytes is split into its immediate subdirectories and its own files, recursively. A directory that cannot be split further stays one part and is marked over. A directory a secret detector matches, or one under such a directory, is never a candidate and so never names a part: its files stay in the part above it, as the derived structure never names such a path. Part names are shortened as the census shortens a path. The bound equals the `whole` tier's byte bound, so each part is a size a session could read whole. Parts are named by path so a reader can find each one. Every first-party file lies in exactly one part.
 - [Inferred] At most 500 parts are listed, with a count of the rest, so the member stays bounded.
 
 ## D7. The member, the page and the bytes

@@ -10,7 +10,7 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: four paragraphs and eight scenarios (`SEMANTIC-DELTA.md`).
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: four paragraphs and nine scenarios (`SEMANTIC-DELTA.md`).
 
 ## Non-goals
 

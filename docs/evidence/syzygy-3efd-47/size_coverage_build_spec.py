@@ -8,7 +8,7 @@ Usage: size_coverage_build_spec.py <worktree> <out>.
 1. Three paragraphs immediately after the top-unit coverage review-page paragraph (design D2 to D5): rules `first-party-bytes`,
    `size-tier` and `size-partition` version 1, the bands and their states; the tier and the partition; the member `sizeMap`, the
    reference page `reference/coverage.html` and the machine member.
-2. Eight scenarios, last in the requirement (design D6).
+2. Nine scenarios, last in the requirement (design D6).
 """
 import pathlib
 import sys
@@ -89,7 +89,11 @@ TIER = (
     'exceeds 1,000,000 known bytes being marked over. Parts are listed in code-unit order of name, each with its file count, its '
     'known bytes and its bytes\' state as a band states them; in a private repository a withheld file counts in its part\'s '
     'files and never in its bytes, which are then `partial`, or `unknown` where it holds no other file. Each first-party file '
-    'lies in exactly one part, so the parts\' file counts sum to the first-party file count, and their known bytes to the total\'s.'
+    'lies in exactly one part, so the parts\' file counts sum to the first-party file count, and their known bytes to the total\'s. '
+    'A part is never named by a directory whose path, or any of whose leading directories, a secret detector of the run\'s screen '
+    'matches: such a directory is never made a candidate, and its files stay in the candidate that would otherwise have been '
+    'replaced, its own files or, at the top level, `(root files)`, so a part\'s name never names what the derived structure leaves '
+    'out. A name longer than the census\'s path bound is shortened as the census shortens one.'
 )
 
 MEMBER = (
@@ -169,6 +173,12 @@ SCENARIOS = '''
 
 - **WHEN** the object store cannot give the size of `src/b.ts` within the reader's bounds, every other size of the vendored-code scenario known
 - **THEN** the derived-only band is 1 file with `bytes` null and state `unknown`, the total is `{"bytes": 4050, "state": "partial"}`, the page shows `Unknown` for that band's bytes and every share, and the tier reads `at least whole`
+
+#### Scenario: A part never names a directory a secret detector matches
+
+- **WHEN** a tree's only top-level unit `src/` holds `src/a.ts` of 700000 bytes and `src/keys/b.ts` of 400000 bytes, and a secret detector of the run's screen matches the path `src/keys`
+- **THEN** `src/` is not replaced, since its one subdirectory with a first-party file may not be a candidate, and `parts` is one row `src/` with 2 files, marked over
+- **AND** no part's name, nor any other field of the member, page or `machine.json`, holds `src/keys`
 
 #### Scenario: The size and coverage page
 
