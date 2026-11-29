@@ -4,8 +4,8 @@
 
 - draft schema v21 adds no member and opts a draft into reading depth;
 - each block and figure of a produced section renders in a `depth` wrapper: the first block at depth 1 (30 seconds), the other blocks and figures at 2 (5 minutes), subsection paragraphs at 3 (everything), each subsection's heading and answer at every depth;
-- a block labelled Unknown, or holding an Unknown child, and a figure's notice render at depth 1 wherever they stand;
-- a legend paragraph of three links and one `:target` rule switch the depth with no script, everything being the default, and nothing leaves the document;
+- a block, element or figure whose rendered content holds an Unknown (by the draft's label, or because the render withholds it or finds it unsupported), and a figure's notice, render at depth 1 wherever they stand;
+- a legend paragraph of three links and `:target` rules switch the depth with no script, everything being the default; a sentence states what each depth hides, print shows everything, and nothing leaves the document;
 - the reading ledger counts words and minutes at each depth.
 
 Brief v29 issues schema v21. REQ-034 gains six scenarios.

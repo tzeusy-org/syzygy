@@ -3966,7 +3966,7 @@ RDEP_REPLACES = (POLARIS_ID + "034",)
 RDEP_COUNT_SCOPE = "With the reading depth"
 RDEP_COUNT_PREFIX = "With the reading depth version effective, Polaris has "
 RDEP_SUBJECTS = {
-    RDEP_SPEC: "ccf816a4d7d96e8621c7e9c31bf18f148c96b045cba04c6bdb9a4299eb2078e2",
+    RDEP_SPEC: "7ba83873a0867594cae74564b28760e222a946d78a13b77a83d06f4e5789f06f",
 }
 RDEP_BOUND_PARTS = len(RDEP_SUBJECTS)
 
@@ -16038,8 +16038,8 @@ def rdep_cases(tmp, base, witnesses, failures):
 
     ledger.write_text(pending + row)
     spec = tree / RDEP_SPEC
-    current_bound = "is promoted to that claim's depth"
-    changed = "is promoted to a deeper depth"
+    current_bound = "and is promoted to their depth"
+    changed = "and is promoted to a deeper depth"
     assert original.count(current_bound) == 1
     spec.write_text(original.replace(current_bound, changed, 1))
     text, r1, r2 = rdep_binding(tree)
