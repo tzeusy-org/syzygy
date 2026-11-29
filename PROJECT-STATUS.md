@@ -473,12 +473,21 @@ operator-agent render ranks the top-level units by rule `salience-rank` (4 × un
 
 With the salience ranking version effective, Polaris has 39 requirements and 723 scenarios.
 
-[Top-unit coverage amendment 2.84](openspec/changes/dossier-top-unit-coverage) is agent-adopted in A-362.
-It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 406 scenarios): check advises,
-by rule `top-unit-coverage`, each of the ten top-ranked units no reading content cites and the author has not declined,
-and each operator-agent render states the top-ten coverage as a count on `review.html`.
+[Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
+It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 52 scenarios), in force only while
+2.28 is: review-check screens every string and member name of a fidelity or design verdict, or its whole text where it
+is not one bounded JSON object, with the run's secret detectors; a match, or a case screening cannot decide, refuses
+the verdict, which is frozen as a fixed document carrying none of its bytes. Await screens a verdict it writes from
+standard input the same way.
 
-With the top-unit coverage version effective, Polaris has 39 requirements and 730 scenarios.
+With the verdict screening version effective, Polaris has 39 requirements and 729 scenarios.
+
+[Running example amendment 2.66](openspec/changes/dossier-running-example) is agent-adopted in A-359.
+It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 409 scenarios): draft schema
+v22 names one running example told in cited steps across the pages, linked by a slim ribbon with no script, and an
+analogy element pairing a non-normative comparison with a cited limit saying where it stops holding.
+
+With the running example version effective, Polaris has 39 requirements and 739 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
