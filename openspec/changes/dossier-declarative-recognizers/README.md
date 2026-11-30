@@ -3,12 +3,13 @@
 [Inferred] Version 2.72 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.45 (pursuit 2026-11-21, Q9 slice 3). A shape pack may declare recognizers as data, and check derives reference tables from them.
 
 - A third pack format, `polaris-dossier-shape-pack/3`, adds a `recognizers` member after `pagePlan`. Each recognizer is data: a path pattern (literal segments, and at most one `*` per segment), a format (`json`, `toml` or `yaml`), the member names that lead to the mapping whose entries are rows, a key heading, and the column members read from each row.
-- Where a selected pack declares one, `syzygy dossier check` derives one table per recognizer. Each candidate takes the dispositions of a manifest recognizer of version 2.14: secret-matching paths are counted and never named, read or parsed; set-apart paths are counted; screened, unconsented, oversize and unreadable files are Unknown; only a body the screen admits whole is parsed, by the version 2.7 and 2.14 readers.
-- A file that fails to parse, or holds no rows where its recognizer names them, is Unknown (`unparsed`, with its fault) and makes its table incomplete. An empty table means that no file matched.
-- Check's report carries the tables as `referenceTables`, advice to the author. They never reach a check record, brief, page or provider-mode byte.
+- Where a selected pack declares one, `syzygy dossier check` derives one table per recognizer. Each candidate takes the dispositions of a manifest recognizer of version 2.14: secret-matching paths are counted and never named, read or parsed; set-apart paths are counted; screened, unconsented, oversize and unreadable files are Unknown; only a body the screen admits whole is parsed, by the version 2.7 and 2.14 readers. A YAML alias, anchor, tag or merge key, a TOML date and a value more than 64 levels deep are `beyond-reader`; parsing builds no typed object and runs no code.
+- A file that fails to parse, or holds no rows where its recognizer names them, is Unknown (`unparsed`, with its fault) and makes its table incomplete. A complete table with no row means that no file read declares a row; `candidates` 0 means that no file matched.
+- Check's report carries the tables as `referenceTables`, advice to the author, with an Unknown form where the pinned tree cannot be listed, and bounds on tables, reads and rows that count what they leave out. They never reach a check record, brief, page or provider-mode byte.
+- Check selects from the shipped packs, or under test from an injected pack set: the one route by which a pack of format 3 reaches it.
 - No pack this Syzygy ships declares a recognizer at this version. So no shipped pack, brief, brief record, check record or report byte moves until one does.
 
-REQ-034 gains four scenarios, 438 to 442, and Polaris goes from 768 to 772.
+REQ-034 gains six scenarios, 438 to 444, and Polaris goes from 768 to 774.
 
 | File | What it holds |
 |---|---|

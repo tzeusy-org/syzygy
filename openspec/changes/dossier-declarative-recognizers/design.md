@@ -8,7 +8,7 @@
 - [Observed] The lead holds 2.71 for syzygy-3efd.55 and reserves 2.81 and 2.82. So this change takes 2.72 and the tag `polaris-dossier-declarative-recognizers-v2.72`.
 - [Observed] Rows A-366 to A-369 are held by other lanes, so its row will be the next one free when it lands (A-370 at the time of writing).
 - [Inferred] It is built over 2.69, the newest version on main. Versions 2.70 and 2.71 are on branches. Whichever lands first, the others are rebuilt over it by their anchored scripts and rewired, as 2.69 was over 2.84 and 2.68.
-- [Observed] REQ-034 goes from 438 to 442 scenarios, and Polaris from 768 to 772, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
+- [Observed] REQ-034 goes from 438 to 444 scenarios, and Polaris from 768 to 774, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
 
 ## D2. A third format, not an optional member
 
@@ -19,6 +19,8 @@
 ## D3. What a recognizer declares
 
 - [Inferred] It declares six members, in order: `id` (the table), `path` (a pattern), `format`, `rows` (the member names to the rows mapping, empty for the root), `key` (the key column's heading) and `columns` (at most eight member names).
+  - `id` and `key` are 1 to 64 characters, so every literal a recognizer declares has a bound (review note 9).
+  - `columns` may be empty. That gives a key-only table: the names a file declares, with no member of a row read. A list of commands is useful without its summaries, and a recognizer that reads less reads less.
 - [Inferred] This covers the bead's three examples:
   - commands: a directory of JSON files, each an object keyed by command name;
   - routes: an OpenAPI `paths` mapping keyed by route;
@@ -26,7 +28,7 @@
 - [Inferred] The path pattern is a segment list with at most one `*` per segment, and `*` stands for at least one character and never a `/`.
   - It is not a glob library or a regular expression. There is no `**`, no character class and no alternation. The matcher is a few lines, and a pattern cannot cost more than linear time.
   - A pattern has a fixed number of segments, so a recognizer for files at several depths needs one entry per depth. Accepted: the eight-recognizer limit bounds it, and the forms these files take in practice sit at one depth.
-- [Inferred] A cell is a string or null. A column whose member holds a number, list or mapping is a `field-type` fault for the whole file, never a silently dropped cell. That is the fail-closed rule of the manifest recognizers: a file that does not hold what the rule reads is Unknown, never partly read.
+- [Inferred] A cell is a string, or null where the row has no such member. A column whose member holds a number, list, mapping or an explicit null is a `field-type` fault for the whole file, never a silently dropped cell (review note 5). That is the fail-closed rule of the manifest recognizers: a file that does not hold what the rule reads is Unknown, never partly read.
   - Cost: a project whose command files hold, say, a numeric arity cannot name `arity` as a column. Such a recognizer must leave that member out, and members it does not name are never read.
 
 ## D4. The same dispositions, reader and screen as the manifest recognizers
@@ -55,7 +57,7 @@
 - [Inferred] `complete` is true exactly when `secretPathsLeftOut`, `unknown` and `valuesLeftOut` are all 0.
   - A set-apart path does not make a table incomplete: it is outside the repository's own declarations by rule.
   - A secret-matching path does make it incomplete: its rows are unseen, not excluded by choice.
-- [Inferred] A recognizer whose pattern matches nothing gives a complete table with no row. That empty table is distinguishable from a failed one by `candidates` 0 and `complete` true.
+- [Inferred] A complete table with no row means that no file read declares a row under the named field, never that a file failed. It arises three ways: no candidate (`candidates` 0), every candidate set apart, or every file read declaring an empty rows mapping. A failed file always makes `complete` false (review note 6).
 
 ## D6. Where the tables go
 
@@ -63,6 +65,7 @@
   - The structure record set the precedent: advice to the author on the report, from the tree and policy alone.
   - A table in a check record would move the record's bytes, and with it what `render` and `inventory-check` compare.
 - [Inferred] The selection is the brief's own, from the structure record's traits, so check and brief agree on which packs apply.
+- [Inferred] Where the pinned tree cannot be listed there is no structure record, so no pack is selected. If the pack set holds a pack that declares a recognizer, the member is then `{"format", "state": "unknown", "why"}`, as `manifestFacts` is, never omitted and never an empty table (VIS-2). With the shipped packs, none of which declares one, the member stays absent, so no report byte moves (review finding 2).
 - [Inferred] Every row and table is labelled Inferred. The bead stages recognizers as other recognizers are staged: fixtures and a recorded mutation run before any claim of Observed. This version records the mutation run but keeps the label constant, as version 2.7 did.
 
 ## D7. No shipped pack declares a recognizer
@@ -77,15 +80,18 @@
   - no selection, brief, brief record or check record;
   - no check report: every selected pack is shipped, so `referenceTables` is absent;
   - no page, `machine.json` or provider-mode byte.
-- [Inferred] The proof is a fixture pack file of format 3, validated by the same `shapePackRefusal` as the shipped packs. It is read by the interpreter over the Redis-shaped synthetic fixture, with synthetic command files added. No real repository is read.
+- [Inferred] The proof is a fixture pack file of format 3, validated by the same `shapePackRefusal` as the shipped packs. It reaches check through the injected pack set (D11) and is read over the Redis-shaped synthetic fixture, with synthetic command files added. No real repository is read.
 
 ## D8. Scenarios
 
-- [Inferred] Four scenarios:
+- [Inferred] Six scenarios:
   - a declared recognizer yields a table: two command files, one missing a column, a member not named and never read, and two non-candidates;
   - a file that fails to parse (`syntax`) and one whose root is an array (`field-type`) make the table incomplete. The all-fail and no-candidate cases are told apart by `complete`;
   - the never-parse rules: a secret-matching directory, a denied path, a detector match in a body, and a detector match in a cell;
-  - no declared recognizer gives no member and no byte change, and a malformed format-3 pack is refused, in five ways.
+  - no declared recognizer gives no member and no byte change, an unlisted tree with an injected recognizer gives the Unknown member, and a malformed format-3 pack is refused, in five ways;
+  - a TOML entry written across a header, another table and a later sub-table spans lines 1 to 8, and a TOML date in an unnamed member is `beyond-reader`;
+  - a YAML anchor and alias, a `!!python/object` tag, a `!!str` tag and a merge key are each `beyond-reader`, and the depth bound holds at 64 and refuses 65.
+- [Inferred] Scenario 1 also fixes the two sharpest path cases: `*` never matches zero characters, and a path one segment deeper never matches (review note 11).
 - [Inferred] The Case, Observable, Oracle and Falsifier lines each gain one clause, after the CLI and library packs' own.
 
 ## D9. Composition and bytes
@@ -100,3 +106,57 @@
   - the report member in `check.ts`;
   - the Redis-shaped fixture's command files, under an option that leaves its pinned bytes unchanged.
 - [Inferred] The provider golden does not move: shape packs do not reach the provider mode.
+
+## D10. The readers build data and run nothing
+
+- [Inferred] A pattern widens which files are parsed, beyond the fixed basenames of version 2.7. So the parser's limits are stated for recognizers, not left to "its rule" (review finding 1, lead ruling as an agent decision).
+- [Inferred] A YAML body holding an alias, an anchor, an explicit tag (any `!` tag, `!!` core tags included), a merge key or a directive is `beyond-reader`, wherever it occurs, read member or not. This is the 2.14 refusal, extended to declarative recognizers.
+  - An alias is never expanded, so the expansion attack (a small body expanding to a huge value) has nothing to expand.
+  - A tag is never resolved, so no tag can name a constructor.
+  - Refusing a form in an unread member is deliberate. The reader reads the whole body to know it is valid, and a body that uses these forms anywhere is not plain data.
+- [Inferred] Parsing builds only strings, numbers, booleans, nulls, sequences and mappings. It constructs no other type, resolves no reference and runs no code (SEC-3). A TOML date is `beyond-reader`, as the 2.7 reader already has it.
+- [Inferred] Nesting depth: a value more than 64 levels below the root is `beyond-reader` (review note 4).
+  - The shared readers already stop past 256 levels. Their stop points differ by one level between formats. So the interpreter imposes its own bound of 64 on the parsed tree, which is the same in every format and well inside every reader's.
+  - Real command, route and settings files nest a handful of levels.
+
+## D11. The injected pack set
+
+- [Inferred] No shipped pack declares a recognizer (D7), and a pack is never read from a file at run time. So without a stated route the scenarios had no producible case (CC-SPEC-4; review finding 3, lead ruling).
+- [Inferred] Check selects from a pack set: the shipped packs, or, under test only, a set injected through check's dependencies (`CheckDeps.shapePacks`).
+  - Each injected pack passes the shipped packs' refusal rules, and is selected only by the trait its `selectedBy` names. The default pack still comes first.
+  - No command, flag, environment variable or file read supplies a pack, so no operator path gains a recognizer.
+
+## D12. Bounds on reads, tables, rows and bytes
+
+- [Inferred] Overlap is allowed: two recognizers, of one pack or two, may match one path, and each reads it on its own (review note 8). Forbidding it would make one pack's recognizer depend on another's pattern.
+- [Inferred] Reads: at most 400 files across one check's recognizers, beside each recognizer's own 100. A candidate past it is `over-read-limit`, a named Unknown, never silently skipped.
+- [Inferred] Tables: at most 16 per member. Further recognizers are counted in `tablesNotListed` and never read.
+- [Inferred] Rows: at most 1,000 listed across the member, tables in order. Each table counts its unlisted rows in `rowsNotListed` (review note 7).
+- [Inferred] Bytes, encoded as JSON without whitespace:
+  - a row holds at most 2,816 code units of strings (a key of 256, eight cells of 256, a path of 512), none a control character, so at most 3 bytes each, plus under 150 bytes of framing: under 8,600 bytes;
+  - 1,000 rows take under 8,600,000 bytes;
+  - a file entry's path is at most 512 code units, or a non-citable path's shown form, whose first 512 code units take at most 7 bytes each once escaped twice, plus a short suffix and under 150 bytes of framing: under 3,800 bytes;
+  - 16 tables of 100 files take under 6,080,000 bytes;
+  - together under 15,000,000 bytes. Table headers (a pattern of 512 code units and eight column names of 256) add under 150,000 bytes.
+
+## Review
+
+| Review | Over | Verdict | Findings | Raw |
+|---|---|---|---|---|
+| R-RECOG-SPEC-1, spec | `cd26daa86` | REVISE | 3 blocking, 10 notes (one positive, one mechanical) | `docs/reviews/syzygy-3efd-45/R-RECOG-SPEC-1-RAW.md` |
+
+[Observed] The raw is retained byte-identical. Its summary line says 9 notes; it lists 10 (findings 4 to 13). The lead's rulings on each are agent decisions, recorded here as such.
+
+- 1 (blocking, YAML forms and no code): D10. Paragraph 2 refuses an alias, an anchor, a tag, a merge key and a directive as `beyond-reader`, states the no-code clause, and the Falsifier line names an expanded alias, a read tag, a typed object and code run. The YAML scenario fixes each form.
+- 2 (blocking, an Unknown member): D6. The member carries `state`, with an Unknown form where the tree cannot be listed and the pack set declares a recognizer. No pack is selected without the structure record. Scenario 4 fixes it.
+- 3 (blocking, no producible case): D11. Paragraph 1 and the Case line name the injected pack set; scenario 1 uses it.
+- 4 (depth): D10, a bound of 64.
+- 5 (explicit null): D3 and paragraph 2; scenario 2's AND clause.
+- 6 ("empty means no file matched"): the sentence is replaced; D5.
+- 7 (bytes): D12; rows bounded across the member, the byte bound derived.
+- 8 (overlap and total reads): D12.
+- 9 (literal bounds): D3; `id` and `key` 1 to 64, empty `columns` admitted and said to be.
+- 10 (TOML lines): paragraph 2 defines the span; the TOML scenario fixes lines 1 to 8 across a header, another table and a later sub-table.
+- 11 (TOML, YAML and path cases): two scenarios added, and scenario 1 fixes the two path cases. Census re-derived: REQ-034 444, Polaris 774 once the row lands.
+- 12 (positive, security): no change.
+- 13 (mechanical): the build and delta scripts re-run; the reconciliation pin moves to the new spec digest.

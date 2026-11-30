@@ -4120,7 +4120,7 @@ DRC_REPLACES = (POLARIS_ID + "034",)
 DRC_COUNT_SCOPE = "With the Declarative recognizers"
 DRC_COUNT_PREFIX = "With the Declarative recognizers version effective, Polaris has "
 DRC_SUBJECTS = {
-    DRC_SPEC: "d4ba4d007a16ecabd4ff92b550347b62ca50b3eb4f6cdab08a7aa2b3b7b90cf3",
+    DRC_SPEC: "b096f60bc8d2ced6838b03be961bf089015ee0e46ae4682bf3ce24f31fd33e1d",
 }
 DRC_BOUND_PARTS = len(DRC_SUBJECTS)
 

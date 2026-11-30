@@ -16,13 +16,13 @@
 - the candidates, dispositions, parsing, faults and rows (D4, D5);
 - the report member `referenceTables` and its limits (D6).
 
-Four scenarios are added after "Excluded paths and near misses hold no trait" (D8). The Case, Observable, Oracle and Falsifier lines each gain one clause. REQ-034 goes from 438 to 442 scenarios, and Polaris from 768 to 772.
+Six scenarios are added after "Excluded paths and near misses hold no trait" (D8). The Case, Observable, Oracle and Falsifier lines each gain one clause. REQ-034 goes from 438 to 444 scenarios, and Polaris from 768 to 774.
 
 ## Non-goals
 
 [Inferred] Left out:
 - any shipped pack declaring a recognizer, so any table on a real run: a later version, staged with its own fixtures and mutation run (D7);
-- a pack read from a file at run time, or written by an operator;
+- a pack read from a file at run time, or written by an operator: the one route for a pack of format 3 is a pack set injected under test (D11);
 - a check finding from a table, or a table in a check record, brief, page, figure or `machine.json`;
 - recognizers over any format but JSON, TOML and YAML, any pattern beyond one `*` per segment, any value but a string cell;
 - any draft schema, brief version, rendered page or provider-mode byte.
