@@ -192,6 +192,9 @@ describe('term order: the member is the author\'s scaffolding (version 2.78)', (
 describe('term order: forms and boundaries as the render matches them (version 2.78)', () => {
   it('matches the plural form, and none behind an escaped quote or an apostrophe', () => {
     expect(advise(scenario('Writes go to the AOFs.'))).toEqual(derived({ early: [BEFORE] }));
+    // A lower-case term's plural is its own form, not its capitalised one's.
+    const plural = scenario('Two snapshots are kept.', 'Nothing else.', [item('snap', { term: 'snapshot', introducedIn: 'p-store' })]);
+    expect(advise(plural)).toEqual(derived({ unused: ['snap'], early: [{ ...BEFORE, entry: 'snap' }] }));
     expect(advise(scenario('Writes go to \'AOF and "AOF".'))).toEqual(derived());
   });
 
