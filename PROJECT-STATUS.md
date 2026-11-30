@@ -524,6 +524,14 @@ two more shape packs, `cli@1` and `library@1`, of a second pack format with a pa
 `library-entry`; a composed plan reaches the brief at the end of the reader standards' Structure section, and the brief stays v29.
 
 With the CLI and library packs version effective, Polaris has 39 requirements and 768 scenarios.
+
+[Size and coverage amendment 2.70](openspec/changes/dossier-size-coverage) is agent-adopted in A-366.
+It replaces REQ-polaris-generation-034 from version 2.69, CLI and library packs (438 to 448 scenarios): each
+operator-agent render measures the pinned tree in first-party bytes, vendored and generated code set apart, picks a
+size tier, partitions the files and maps their coverage as deep-read, derived-only and withheld, Unknown never 0;
+a private repository reads no size, so its bands count files and its tier is Unknown.
+
+With the size and coverage version effective, Polaris has 39 requirements and 778 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

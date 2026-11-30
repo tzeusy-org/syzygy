@@ -68,6 +68,28 @@ export const SALIENCE_RANK = {
   weights: { inbound: 4, files: 1, tests: 2 },
 } as const;
 
+/** First-party bytes (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47): the regular blobs (modes 100644, 100755) that rules
+ * `vendored-path` and `generated-path` do not set apart, each sized as the object store's header records it, no body read, and each placed
+ * in one coverage band: `withheld` where the run's screen excludes its path, `deep-read` where the discovery account lists it as inspected,
+ * `derived-only` otherwise. A private repository's withheld file is counted, never sized. */
+export const FIRST_PARTY_BYTES = { id: 'first-party-bytes', version: 1 } as const;
+
+/** The size tier (version 2.70): the first tier whose byte bound and unit bound both hold. The bounds are Inferred until measured, and at
+ * this version the tier chooses nothing. */
+export const SIZE_TIER = {
+  id: 'size-tier', version: 1,
+  tiers: [
+    { tier: 'whole', bytes: 1_000_000, units: 12 },
+    { tier: 'partitioned', bytes: 8_000_000, units: 60 },
+    { tier: 'ranked', bytes: 40_000_000, units: 300 },
+  ],
+  otherwise: 'atlas',
+  words: 'whole: B <= 1000000 bytes and U <= 12; partitioned: B <= 8000000 bytes and U <= 60; ranked: B <= 40000000 bytes and U <= 300; atlas: otherwise',
+} as const;
+
+/** The partition (version 2.70): parts of at most `bound` first-party bytes where the tree's directories allow, at most `listed` listed. */
+export const SIZE_PARTITION = { id: 'size-partition', version: 1, bound: 1_000_000, listed: 500 } as const;
+
 /** A server entry (REQ-polaris-generation-034 version 2.4, syzygy-3efd.43): a blob whose basename is one of these, compared exactly,
  * outside vendored, generated and test paths and with no example, sample or demo directory segment. A heuristic over names, like every
  * rule here: it states what matched, never that the project is a server. It selects the server shape pack. */

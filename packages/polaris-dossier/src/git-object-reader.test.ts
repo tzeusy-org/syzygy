@@ -996,3 +996,73 @@ describe('storedType\'s guards: chain depth and the loose header caps (R-PDJA-30
       reason: 'corrupt-object', objectId: id, path: null, message: `loose object ${id} has a malformed header` });
   });
 });
+
+describe('blobSizes reads each size from its header alone (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47)', () => {
+  const BIG2_ID = '86eba436a1086aacef37e390ddc455d5f7c36d76';
+  const README_ID = 'ce013625030ba8dba906f756967f9e9ca394464a';   // "hello\n"
+  // Literal sizes: "hello\n" is 6 bytes, QUOTED 38 (its two curly quotes are 3 bytes each), BIG(2) 10,701.
+  const SIZES = [6, 38, 10701];
+
+  it('gives each blob\'s size from loose objects and from the offset-delta and reference-delta packs', async () => {
+    expect(Buffer.byteLength(QUOTED)).toBe(38);
+    expect(Buffer.byteLength(BIG(2))).toBe(10701);
+    for (const repo of [L, OFS, REF]) expect(await reader(repo, C2).blobSizes!([README_ID, QUOTED_ID, BIG2_ID]), repo).toEqual(SIZES);
+  });
+
+  it('gives a deltified entry its result size, and reads no body: every chain entry\'s body overwritten, it still answers', async () => {
+    const repo = copy(OFS, 'sizes-garbage');
+    const entries = packEntries(repo);
+    expect(entries.deltas).toBeGreaterThan(0);
+    const delta = git(repo, ['verify-pack', '-v', path.join(repo, '.git/objects/pack', readdirSync(path.join(repo, '.git/objects/pack')).find(n => n.endsWith('.idx'))!)])
+      .split('\n').map(l => /^([0-9a-f]{40}) blob +\d+ \d+ \d+ \d+ ([0-9a-f]{40})$/.exec(l)).find(m => m !== null)!;
+    const [id, base] = [delta[1]!, delta[2]!];
+    const size = Number(git(repo, ['cat-file', '-s', id]));
+    // Overwrite the base's body: the delta's result size sits in its own stream's head, so the base is never read.
+    expect([id, base]).toContain(BIG2_ID);
+    const file = packFile(repo), pack = readFileSync(file);
+    const sorted = [...entries.offsets.values()].sort((a, b) => a - b);
+    const after = (o: number): number => sorted.find(x => x > o) ?? pack.length - 20;
+    const baseAt = entries.offsets.get(base)!;
+    pack.fill(0xff, baseAt + 4, after(baseAt));
+    overwrite(file, pack);
+    expect(await reader(repo, C2).blobSizes!([id])).toEqual([size]);
+    expect(await refusal(reader(repo, C2).readBlobs(['big.txt']))).toMatchObject({ reason: 'corrupt-object' });
+  });
+
+  // R47 code review, note 1: BIG(1) and BIG(2) are the same length, so a delta's base size and result size agree there. Here they differ.
+  const GROWN = BIG(2) + Array.from({ length: 100 }, (_, i) => `line ${400 + i} appended to the large file\n`).join('');
+  it('gives a delta its result size where its base is a different size, in an offset-delta and a reference-delta pack', async () => {
+    expect([Buffer.byteLength(BIG(1)), Buffer.byteLength(BIG(2)), Buffer.byteLength(GROWN)]).toEqual([10701, 10701, 14301]);
+    const grown = copy(L, 'sizes-grown');
+    writeFileSync(path.join(grown, 'big.txt'), GROWN);
+    git(grown, ['commit', '-q', '-am', 'three'], at('2026-10-06T00:02:00Z'));
+    const head = git(grown, ['rev-parse', 'HEAD']), grownId = git(grown, ['rev-parse', 'HEAD:big.txt']);
+    const sizeOf = new Map([[BIG1_ID, 10701], [BIG2_ID, 10701], [grownId, 14301]]);
+    for (const [name, args] of [['sizes-grown-ofs', []], ['sizes-grown-ref', ['-c', 'repack.useDeltaBaseOffset=false']]] as const) {
+      const repo = copy(grown, name);
+      git(repo, [...args, 'repack', '-q', '-a', '-d', '-f', '--window=10', '--depth=10']); git(repo, ['prune-packed']);
+      const idx = readdirSync(path.join(repo, '.git/objects/pack')).find(n => n.endsWith('.idx'))!;
+      const deltas = git(repo, ['verify-pack', '-v', path.join(repo, '.git/objects/pack', idx)]).split('\n')
+        .map(l => /^([0-9a-f]{40}) blob +\d+ \d+ \d+ \d+ ([0-9a-f]{40})$/.exec(l)).filter(m => m !== null).map(m => [m[1]!, m[2]!] as const);
+      // At least one deltified big.txt whose base is a different size: the grown blob on a 10,701-byte base, or one on the grown blob.
+      const crossing = deltas.filter(([id, base]) => sizeOf.has(id) && sizeOf.has(base) && sizeOf.get(id) !== sizeOf.get(base));
+      expect(crossing.length, name).toBeGreaterThan(0);
+      for (const [id, base] of crossing) expect(await reader(repo, head).blobSizes!([id, base]), `${name} ${id}`).toEqual([sizeOf.get(id), sizeOf.get(base)]);
+      expect(await reader(repo, head).blobSizes!([BIG1_ID, BIG2_ID, grownId]), name).toEqual([10701, 10701, 14301]);
+    }
+  });
+
+  it('gives a hand-built reference delta its 12-byte result size, not its loose 10-byte base\'s', async () => {
+    const base = raw('blob', Buffer.from('abcdefghij')), target = raw('blob', Buffer.from('abcdefghij!!'));
+    const delta = Buffer.from([...varint(10), ...varint(12), 0x90, 10, 2, 0x21, 0x21]);   // copy 10 from 0; insert "!!"
+    const entry = Buffer.concat([entryHead(7, delta.length), Buffer.from(base.id, 'hex'), deflateSync(delta)]);
+    const repo = handBuilt('sizes-ref-hand', [base], [{ id: target.id, entry }]);
+    expect(await reader(repo, target.id).blobSizes!([target.id, base.id])).toEqual([12, 10]);
+  });
+
+  it('gives null, never 0, for a tree, a missing object and anything past the call\'s budget, and still sizes the rest', async () => {
+    expect(await reader(L, C2).blobSizes!([TREE2, 'f'.repeat(40), README_ID])).toEqual([null, null, 6]);
+    expect(await reader(OFS, C2).blobSizes!([TREE2, README_ID])).toEqual([null, 6]);
+    expect(await reader(L, C2, { maxObjectsPerCall: 2 }).blobSizes!([README_ID, QUOTED_ID, BIG2_ID])).toEqual([6, 38, null]);
+  });
+});

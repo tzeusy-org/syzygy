@@ -30,7 +30,7 @@ import { CONTAINMENT_KIND, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasEx
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
-import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
+import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { importFactsDigest } from './import-facts.js';
 import { topUnitCoverage, withTopUnitCoverage } from './top-unit-coverage.js';
@@ -51,6 +51,7 @@ import { NO_WORK_ITEM_REASON } from './run-record.js';
 import { costLine, sessionUsage } from './session-usage.js';
 import { CLASS_NOT_CONSENTED, unconsentedClass, unconsentedText } from './class-gate.js';
 import { placementSubjectOf, screenLoaderOf, type DossierScreen, type ScreenExclusion } from './screen.js';
+import { deriveSizeMap, sizedPaths, type SizeEntry, type SizeMap } from './size-coverage.js';
 import { readBriefRecord } from './run-dir.js';
 import { RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
@@ -295,6 +296,8 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
   // Version 2.84 (syzygy-5dhm.78): which of the ranking's top units the reading content cites, stated as a count on the review page.
   const topUnits = topUnitCoverage(figureDoc, salience);
+  // Version 2.70 (syzygy-3efd.47): the pinned tree's size and coverage in first-party bytes, each size read from its object's header alone.
+  const sizeMap = await renderSizeMap(derivedStructure, reader, screen, figureDoc);
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
   const walks = walksAt(walked, bases.resolved);
   // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
@@ -305,7 +308,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
-  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -702,6 +705,29 @@ type Built = { readonly ok: true; readonly local: LocalRenderInput; readonly sou
 export const redactedExtent = ({ withheld, lines }: { readonly withheld: number; readonly lines: number }): string => (withheld >= lines
   ? `retained by screening as redacted-span with every one of its ${lines} line(s) withheld`
   : `partially retained by screening as redacted-span: ${withheld} of its ${lines} line(s) withheld`);
+
+/** The size map of version 2.70 at this render: the tree listed, the first-party sizes the rule may use read from their headers in one
+ * call (a refused call leaves every size Unknown, never 0), and the draft's discovery account's `inspected` list where it can be read. */
+async function renderSizeMap(structure: Parameters<typeof deriveSizeMap>[0]['structure'], reader: Pick<PinnedObjectReader, 'listTree' | 'blobSizes'>, screen: DossierScreen, doc: Readonly<Record<string, unknown>>): Promise<SizeMap> {
+  let entries: readonly SizeEntry[] | null = null;
+  try { entries = await reader.listTree(); } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
+  const discovery = isRecord(doc['discovery']) ? doc['discovery'] : undefined;
+  const listed = discovery?.['inspected'];
+  const inspected = Array.isArray(listed) && listed.every((p) => typeof p === 'string') ? listed as string[] : null;
+  const sizeScreen = { screenPath: screen.screenPath, isSecretPath: secretPathOf(screen), visibility: screen.visibility };
+  const sizes = new Map<string, number | null>();
+  if (entries !== null && reader.blobSizes !== undefined) {
+    const sized = sizedPaths(entries, sizeScreen);
+    // Nothing to size, as in every private repository: the object store is not opened.
+    if (sized.length > 0) {
+      try {
+        const read = await reader.blobSizes(sized.map((entry) => entry.id));
+        sized.forEach((entry, i) => sizes.set(entry.path, read[i] ?? null));
+      } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
+    }
+  }
+  return deriveSizeMap({ structure, entries, sizes, screen: sizeScreen, inspected });
+}
 
 /** A redacted body's provenance as the discovery row states it: the detectors that matched and the withheld line ranges, never the
  * matched text (syzygy-ts8u). */
