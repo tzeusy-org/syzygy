@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { stageSchema } from '@syzygy/polaris-generation-core';
+import { leadInQuotations } from '@syzygy/polaris-generation-core/live';
 import { glossaryAdvice, glossaryTermFindings, namesOf, ownPieces, termFieldVersionFindings } from './glossary-terms.js';
 
 // Rule `glossary-coverage` version 1 and the `glossary-term` findings (REQ-polaris-generation-034 version 2.76, syzygy-ea4w.8), pure.
@@ -87,6 +89,18 @@ describe('rule glossary-coverage version 1 (version 2.76)', () => {
     expect(ownPieces('A The project states: no quote')).toEqual(['A The project states: no quote']);
   });
 
+  it('takes out exactly the quotations check reads, by its own scanner (R-EA8 code review note 5)', () => {
+    const texts = ['a The project states: "x" b The project states: "y" c', 'The project states: no quote', 'The project states: "open and on',
+      'one The project states: "q1" two The project states: "un The project states: "q3" end', 'plain'];
+    for (const text of texts) {
+      const pieces = ownPieces(text);
+      const terminated = leadInQuotations(text).flatMap((found) => (found.terminated ? [found.inner] : []));
+      // Every terminated quotation's inner text is gone from the pieces, and the pieces with the quotations rebuild the text in order.
+      for (const inner of terminated) expect(pieces.some((piece) => piece.includes(`"${inner}"`)), text).toBe(false);
+      expect(pieces.length, text).toBe(leadInQuotations(text).filter((found) => found.terminated || found.kind === 'quotation-unterminated').length + 1);
+    }
+  });
+
   it('reads code names and capitalised names by the rule\'s grammar', () => {
     expect(namesOf('Use `a` `ab` `_x1` `true` `id` `src/a.ts` `1abc` and ``.')).toEqual([{ name: 'ab', kind: 'code' }, { name: '_x1', kind: 'code' }]);
     expect(namesOf('Then The Event Loop And Its run. In Big Red Car. A Very Long Run Of Words.')).toEqual([{ name: 'Event Loop And Its', kind: 'phrase' }, { name: 'Big Red Car', kind: 'phrase' }]);
@@ -104,6 +118,24 @@ describe('rule glossary-coverage version 1 (version 2.76)', () => {
     const more = Array.from({ length: 23 }, (_, k) => `n_${String(k).padStart(2, '0')}`).map((name) => `\`${name}\``).join(' ');
     const cut = glossaryAdvice(draft([item('a', { term: 'A' })], [more, more, more]), (value) => (value === 'n_00' ? 'withheld' : 'admitted')) as Doc;
     expect([cut['undefinedTerms'].length, cut['undefinedTerms'][0].name, cut['undefinedNotListed'], cut['undefinedWithheld']]).toEqual([20, 'n_01', 2, 1]);
+  });
+
+  it('leaves the provider stages\' closed schemas without `term` or `aliases`, each at its version', () => {
+    const stages = ['inventory', 'plan', 'author', 'edit', 'repair', 'fidelity', 'discovery-map', 'discovery-reduce'] as const;
+    expect(stages.map((stage) => stageSchema(stage).version)).toEqual(['polaris-provider-inventory-v1', 'polaris-provider-plan-v1', 'polaris-provider-author-v2',
+      'polaris-provider-edit-v3', 'polaris-provider-repair-v3', 'polaris-provider-fidelity-v1', 'polaris-provider-discovery-map-v1', 'polaris-provider-discovery-reduce-v1']);
+    const members = new Set<string>();
+    const walk = (value: unknown): void => {
+      if (Array.isArray(value)) { value.forEach(walk); return; }
+      if (value === null || typeof value !== 'object') return;
+      for (const [key, member] of Object.entries(value)) {
+        if (key === 'properties' && member !== null && typeof member === 'object') for (const name of Object.keys(member)) members.add(name);
+        walk(member);
+      }
+    };
+    for (const stage of stages) walk(stageSchema(stage).schema);
+    expect(members.size).toBeGreaterThan(10);
+    expect([members.has('term'), members.has('aliases')]).toEqual([false, false]);
   });
 
   it('is Unknown, never absent, where the computation throws', () => {

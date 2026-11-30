@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { issueBrief } from './brief.js';
 import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
@@ -12,6 +12,17 @@ import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 import { buildDossierScreen } from './screen.js';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
+
+// The quotation scanner fails on one sentinel text, so a check-level test sees glossaryAdvice's computation fail (R-EA8 code review note 6).
+// Only glossary-terms.ts calls `leadInQuotedRanges`; every other reader of quotations is unaffected.
+const THROWS = 'SENTINEL-ADVICE-FAILS';
+vi.mock('@syzygy/polaris-generation-core/live', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@syzygy/polaris-generation-core/live')>();
+  return { ...actual, leadInQuotedRanges: (text: string, leadIn?: string) => {
+    if (text.includes(THROWS)) throw new Error('scanner failed');
+    return actual.leadInQuotedRanges(text, leadIn);
+  } };
+});
 
 // Glossary terms (REQ-polaris-generation-034 version 2.76, schema v25, syzygy-ea4w.8) through check and render, each scenario over a pinned
 // tree built here with the git CLI. Every expected finding, member and text is a literal written from the requirement's text and the
@@ -202,6 +213,26 @@ describe('glossary terms: a v25 entry is shown by its term (version 2.76)', () =
   });
 });
 
+describe('glossary terms: a secret-shaped term or alias is withheld (version 2.76, SEC-5)', () => {
+  const token = 'ghp_SENTINELstateLABEL0123456789abcdefAB';
+  for (const [where, over] of [['term', { term: token }], ['alias', { term: 'AOF', aliases: ['append-only file', `x${token}`] }]] as const) {
+    it(`withholds the whole entry where a secret detector matches its ${where}: no output holds the value, and check is unchanged`, async () => {
+      const doc = glossed([item('aof', over), item('io', { term: 'I/O' })], V25, 'The AOF, the append-only file and I/O.');
+      expect(await findingsOf(A, doc)).toEqual(PASSED);
+      const { files, machine } = await rendered(A, doc);
+      for (const [name, body] of files) expect(body.includes(token), name).toBe(false);
+      expect(JSON.stringify(machine).includes(token)).toBe(false);
+      const glossary = files.get('glossary.html')!;
+      expect([...glossary.matchAll(/<dt id="([^"]+)">/gu)].map((match) => match[1])).toEqual(['term-glossary/io']);
+      expect(files.get('understanding.html')!).toContain('[withheld: a secret detector matches this text]');
+      // The withheld entry gives no link form: neither its term nor its other alias links.
+      expect(termLinks(files.get('index.html')!)).toEqual(['I/O -> io']);
+      const names = (machine['nameIndex'] as { names: { kind: string; name: string }[] }).names;
+      expect(names.filter((entry) => entry.kind === 'term').map((entry) => entry.name)).toEqual(['I/O']);
+    });
+  }
+});
+
 describe('glossary terms: check\'s findings (version 2.76)', () => {
   it('refuses a statement that declares a second term, naming the first span that is neither the term nor an alias', async () => {
     const doc = glossed([item('aof', { term: 'AOF', aliases: ['append-only file'], statement: 'The **AOF**, or **append-only file**, logs writes; a **fsync policy** decides when.' })]);
@@ -249,6 +280,15 @@ describe('glossary terms: a stored draft and check\'s advice (version 2.76)', ()
     expect([...files.get('glossary.html')!.matchAll(/<dt id="[^"]+">.*?<\/dt>/gu)].map((match) => match[0])).toEqual([
       '<dt id="term-glossary/append-only_file"><dfn>append-only file</dfn></dt>', '<dt id="term-glossary/AOF"><dfn>AOF</dfn></dt>']);
     expect((await reportOf(A, glossed([], V23))).report['glossaryAdvice']).toEqual({ rule: RULE, state: 'empty' });
+  });
+
+  it('reports an Unknown advice where its computation fails, its findings, outcome and record unchanged', async () => {
+    const plain = await reportOf(A, glossed([item('aof', { term: 'AOF' })], V25, 'Plain words.'));
+    const failing = await reportOf(A, glossed([item('aof', { term: 'AOF' })], V25, `Plain words. ${THROWS}`));
+    expect(failing.report['glossaryAdvice']).toEqual({ rule: RULE, state: 'unknown', reason: 'computation-failed' });
+    expect([failing.report['outcome'], failing.report['findings']]).toEqual([plain.report['outcome'], plain.report['findings']]);
+    expect([failing.report['outcome'], failing.report['findings']]).toEqual(['passed', []]);
+    expect(fs.readFileSync(path.join(failing.run, 'checks', 'rev-0.json'), 'utf8').includes('glossaryAdvice')).toBe(false);
   });
 
   it('advises on a v25 draft\'s frequent undefined names, withholding a secret-shaped one before the list is cut, and changes no finding', async () => {

@@ -1207,7 +1207,14 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   // A term drawn from a withheld item renders nowhere in the glossary (v1.5); the understanding page counts it as withheld.
   // A v25 entry (version 2.76) is titled by its term, and carries it and its aliases; an earlier draft's entry is titled by its id, as before.
   const termed = hasTermForm(doc['schemaVersion']);
-  const glossary = list(understanding['terminology']).filter((value) => !isRecord(value) || withheldNote(value) === undefined).map((value) => {
+  // A v25 item's term and aliases are its own text (version 2.76, R-EA8 code review finding 1): where a secret detector matches any of
+  // them, or screening throws, the item enters no glossary entry, Index name or link form, and the understanding page titles it with the
+  // withheld text, never the value (fail closed, SEC-5).
+  const termHeld = (value: unknown): boolean => termed && isRecord(value) && [value[TERM_FIELD], ...list(value[ALIASES_FIELD])].some((member) => {
+    if (typeof member !== 'string') return false;
+    try { return screen.screenBody(member) === 'secret-detector-match'; } catch { return true; }
+  });
+  const glossary = list(understanding['terminology']).filter((value) => !isRecord(value) || (withheldNote(value) === undefined && !termHeld(value))).map((value) => {
     const entry = understandingItem('glossary', value);
     const record = isRecord(value) ? value : {};
     if (!termed || typeof record[TERM_FIELD] !== 'string') return entry;
@@ -1215,8 +1222,10 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     return { ...entry, title: record[TERM_FIELD], term: record[TERM_FIELD], ...(aliases.length === 0 ? {} : { aliases }) };
   });
   // A v25 terminology item is titled by its term on the understanding page too (version 2.76): no page shows its handle as its title.
-  const titledByTerm = (key: string, value: unknown, entry: LocalPageItem): LocalPageItem => (key === 'terminology' && termed && isRecord(value)
-    && typeof value[TERM_FIELD] === 'string' && withheldNote(value) === undefined ? { ...entry, title: value[TERM_FIELD] } : entry);
+  const titledByTerm = (key: string, value: unknown, entry: LocalPageItem): LocalPageItem => {
+    if (key !== 'terminology' || !termed || !isRecord(value) || typeof value[TERM_FIELD] !== 'string' || withheldNote(value) !== undefined) return entry;
+    return { ...entry, title: termHeld(value) ? WITHHELD_TEXT : value[TERM_FIELD] };
+  };
   const understandingPage: LocalPage = {
     path: 'understanding.html', title: 'Understanding',
     intro: 'The agent\'s understanding record, which it reports forming before it drafted the argument (that order is its own report). Every item is its self-reported understanding: Inferred where it cites the files it rests on, Unknown with its reason where it could not be established.',

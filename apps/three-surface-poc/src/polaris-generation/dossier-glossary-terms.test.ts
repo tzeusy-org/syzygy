@@ -50,6 +50,10 @@ describe('glossary terms: a v25 entry is shown by its term (version 2.76)', () =
     expect(files.get('name-index.html')!).toContain('<span class="index-name">snake_case</span>');
     // The glossary's dfn holds the term as written too: an underscore is never written as a space.
     expect(files.get('glossary.html')!).toContain('<dt id="term-glossary/snake"><dfn>snake_case</dfn></dt>');
+    // The Index lists the blocks naming a v25 entry by its term or an alias, never a hyphen-as-space spelling (R-EA8 code review note 10).
+    const blocks = (built: ReadonlyMap<string, string>, name: string) => (JSON.parse(built.get('machine.json')!) as { nameIndex: { names: { kind: string; name: string; blocks: { fragment: string }[] }[] } })
+      .nameIndex.names.find(entry => entry.kind === 'term' && entry.name === name)!.blocks.map(block => block.fragment);
+    expect(blocks(render([termed('aof', 'append-only file', ['AOF'])], { forms: 'The AOF.', plural: 'The append only file.' }), 'append-only file')).toEqual(['block-forms']);
     // No page shows the handle but where the draft's own prose writes it.
     for (const [path, html] of files) {
       if (!path.endsWith('.html')) continue;
@@ -63,6 +67,8 @@ describe('glossary terms: a v25 entry is shown by its term (version 2.76)', () =
     const files = render([termed('rd', 'R&D', ['<R&D>'])], { forms: 'Spend on R&D grows.' });
     expect(files.get('glossary.html')!).toContain('<dt id="term-glossary/rd"><dfn>R&amp;D</dfn> <span class="term-aliases">(also &lt;R&amp;D&gt;)</span></dt>');
     expect(section(files, 'one')).toContain('aria-label="R&amp;D, glossary entry">R&amp;D<span');
+    // The Index writes the term escaped, in its name and its attribute (R-EA8 code review note 7).
+    expect(files.get('name-index.html')!).toContain('data-index-name="R&amp;D"><span class="index-name">R&amp;D</span>');
     for (const [path, html] of files) expect(html.includes('<R&D>'), path).toBe(false);
   });
 
@@ -70,7 +76,11 @@ describe('glossary terms: a v25 entry is shown by its term (version 2.76)', () =
     const files = render([termed('file', 'file'), termed('aof', 'append-only file'), termed('io', 'I/O')],
       { forms: 'The append-only file grows; each file is small. I/O-bound work waits on I/O. Another file.' });
     expect(links(section(files, 'one'))).toEqual(['append-only file -> aof', 'file -> file', 'I/O -> io']);
-    // Where a shorter form is a prefix of a longer one at the same position, the longer is taken.
+    // Where a shorter form is a prefix of a longer one at the same position, the longer is taken, the shorter entry first in draft order
+    // (R-EA8 code review finding 2). Two forms of equal length matching at one position are one string, held by one entry (the first),
+    // so the order among equal lengths cannot change a link.
+    const pair = render([termed('ao', 'append-only'), termed('aof', 'append-only file')], { forms: 'The append-only file grows.' });
+    expect(links(section(pair, 'one'))).toEqual(['append-only file -> aof']);
     const prefix = render([termed('event', 'event'), termed('loop', 'event loop')], { forms: 'The event loop runs; an event fires.' });
     expect(links(section(prefix, 'one'))).toEqual(['event loop -> loop', 'event -> event']);
   });
@@ -85,6 +95,12 @@ describe('glossary terms: a v25 entry is shown by its term (version 2.76)', () =
     // An alias takes the same five forms: `Mirrors` is its capitalised plural.
     const mirrors = render([termed('rep', 'replica', ['mirror'])], { forms: 'Mirrors agree.' });
     expect(links(section(mirrors, 'one'))).toEqual(['Mirrors -> rep']);
+  });
+
+  it('never links a term that holds an entity-like literal, which fails safe as text (R-EA8 code review note 3)', () => {
+    const files = render([termed('lt', 'x&lt;y')], { forms: 'We write x&lt;y here.' });
+    expect(links(section(files, 'one'))).toEqual([]);
+    expect(section(files, 'one')).toContain('We write x&amp;lt;y here.');
   });
 
   it('never links the id, and drops the hyphen-as-space spelling for a term', () => {

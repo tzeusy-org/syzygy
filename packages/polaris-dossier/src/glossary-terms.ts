@@ -1,5 +1,5 @@
 import { isRecord } from '@syzygy/support';
-import { QUOTE_LEAD_IN } from '@syzygy/polaris-generation-core/live';
+import { QUOTE_LEAD_IN, leadInQuotedRanges } from '@syzygy/polaris-generation-core/live';
 import { type CheckFinding, list } from './check-model.js';
 import { ALIASES_FIELD, LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSIONS, TERM_FIELD, TERM_MEMBERS, hasTermForm } from './draft-schema.js';
 
@@ -131,23 +131,15 @@ function textsOf(value: unknown, out: string[]): void {
   }
 }
 
-/** The author's own words in `text`: the pieces left when each quotation is taken out by the lead-in rule (from the straight quote after
- * the lead-in to the last straight quote before the next lead-in or the end; an unterminated quotation is taken out to the next lead-in or
- * the end; a lead-in with no quote takes out nothing). */
+/** The author's own words in `text`: the pieces left when each quotation is taken out by check's own lead-in scanner
+ * (`leadInQuotedRanges`, the rule `leadInQuotations` reads: from the straight quote after the lead-in to the last straight quote before the
+ * next lead-in or the end; an unterminated quotation to the next lead-in or the end; a lead-in with no quote takes out nothing). */
 export function ownPieces(text: string, leadIn: string = QUOTE_LEAD_IN): string[] {
   const pieces: string[] = [];
   let from = 0;
-  for (let at = text.indexOf(leadIn); at !== -1;) {
-    const open = /^\s*"/u.exec(text.slice(at + leadIn.length));
-    const nextAfterLeadIn = text.indexOf(leadIn, at + leadIn.length);
-    if (open === null) { at = nextAfterLeadIn; continue; }
-    const start = at + leadIn.length + open[0].length - 1;
-    const next = text.indexOf(leadIn, start);
-    const limit = next === -1 ? text.length : next;
-    const last = text.lastIndexOf('"', limit - 1);
+  for (const { start, end } of leadInQuotedRanges(text, leadIn)) {
     pieces.push(text.slice(from, start));
-    from = last <= start ? limit : last + 1;
-    at = next;
+    from = end;
   }
   pieces.push(text.slice(from));
   return pieces;

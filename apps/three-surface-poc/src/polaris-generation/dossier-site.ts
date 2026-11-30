@@ -1645,7 +1645,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // In reading order, whatever order the pages were drawn in: the introduction, the sections, the deep dives, the task routes.
     blocks: [0, 1, 2, 3].flatMap(stage => indexed.filter(block => block.rank === stage)),
     // A v25 entry's term is its title as written (version 2.76); an earlier entry's handle takes its display spelling, as before.
-    terms: withheld ? [] : local.glossary.map(term => (term.term !== undefined ? { id: term.id, name: term.term, verbatim: true } : { id: term.id, name: term.title ?? term.id })),
+    terms: withheld ? [] : local.glossary.map(term => (term.term !== undefined ? { id: term.id, name: term.term, verbatim: true, ...(term.aliases === undefined ? {} : { aliases: term.aliases }) } : { id: term.id, name: term.title ?? term.id })),
     units: local.derivedStructure?.state === 'derived' ? local.derivedStructure.facts.flatMap(fact => fact.fact === 'top-level-unit' && fact.epistemic === 'observed' ? [fact.path] : []) : [],
     paths: [...new Set(quotable.map(source => source.path))].map(path => {
       const pieces = quotable.filter(source => source.path === path);
