@@ -53,6 +53,7 @@ import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 import { glossaryAdvice, glossaryTermFindings } from './glossary-terms.js';
+import { termOrderAdvice } from './term-order.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
 export type { BoundedCheckRecord, BoundedRecordOmits, RecordMeasure, MechanismAdvice, CheckFindingKind, CheckFinding, VerifiedQuotation, ExcludedQuotation, ReviewVisibility, CitedBlob, BlobRedaction, CheckStage, CheckCommand, CheckRefusal, CheckRecord, CheckReport, CheckResult, CheckRequest, CheckDeps } from './check-model.js';
 export { deriveFindings, draftRules, collectBlocks, collectCitations } from './check-derive.js';
@@ -574,6 +575,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   const topUnits = plan.command === 'check' && parseFault === null ? topUnitAdvice(figureDoc, checkSalience(treeFacts, importFacts, testNames)) : undefined;
   // Rule `glossary-coverage` version 1 (version 2.76): advice for every draft that parses, its names screened (fail closed).
   const glossary = plan.command === 'check' && parseFault === null && isRecord(doc) ? glossaryAdvice(doc, admitOf(screen)) : undefined;
+  // Rule `term-order` version 1 (version 2.78): advice for every draft that parses, read from the draft before its `introducedIn` members
+  // are stripped, each term and alias screened as the render screens it (a detector match or a screen that throws holds it).
+  const termOrder = plan.command === 'check' && parseFault === null ? termOrderAdvice(paged, (value) => screen.screenBody(value) === 'secret-detector-match') : undefined;
   const sourceExample = full && plan.command === 'check' && shapeValid && isRecord(doc)
     ? sourceExampleAdvice(doc) : undefined;
   // Version 2.33: a v14 draft with no schema finding has figure advice; a failure to compute it leaves the member out, never fails check.
@@ -612,6 +616,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     ...(walks === undefined ? {} : { walkAdvice: walks }),
     ...(coverageOfWalks === undefined ? {} : { walkCoverage: coverageOfWalks }),
     ...(glossary === undefined ? {} : { glossaryAdvice: glossary }),
+    ...(termOrder === undefined ? {} : { termOrderAdvice: termOrder }),
   }, identities.values) };
 }
 

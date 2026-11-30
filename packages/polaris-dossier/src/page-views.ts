@@ -1,6 +1,6 @@
 import { isRecord } from '@syzygy/support';
 import { type CheckFinding, list } from './check-model.js';
-import { LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSIONS, PAGE_TYPE_FIELD, QUESTION_FIELD, VIEW_OMITTED_FIELD, hasPageViewForm } from './draft-schema.js';
+import { LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSIONS, PAGE_TYPE_FIELD, QUESTION_FIELD, VIEW_OMITTED_FIELD, hasPageViewForm, hasIntroductionForm, INTRODUCED_IN_FIELD } from './draft-schema.js';
 import { handleOr, isHandle } from './finding-names.js';
 
 /** A figure's question and a page's view (REQ-polaris-generation-034 version 2.74, schema v24, syzygy-3efd.41).
@@ -112,7 +112,8 @@ export function pageViewFindings(doc: Doc, prior: readonly CheckFinding[]): Chec
 }
 
 /** A v24 draft without its pages' `pageType` and `viewOmitted` where each is a string, which every reader but check's own findings is
- * handed; a member that is not a string stays, for the schema check to report. Any other draft unchanged. */
+ * handed; a member that is not a string stays, for the schema check to report. A v27 draft also without each terminology item's
+ * `introducedIn` where it is a string (version 2.78), which rule `term-order` alone reads. Any other draft unchanged. */
 export function withoutPageScaffolding<T>(doc: T): T {
   if (!isRecord(doc) || !hasPageViewForm(doc['schemaVersion'])) return doc;
   const strip = (pages: unknown): unknown => (!Array.isArray(pages) ? pages : pages.map((page) => {
@@ -123,6 +124,14 @@ export function withoutPageScaffolding<T>(doc: T): T {
   }));
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(doc)) out[key] = key === 'sections' || key === 'deepDives' ? strip(value) : value;
+  if (hasIntroductionForm(doc['schemaVersion']) && isRecord(doc['understanding']) && Array.isArray(doc['understanding']['terminology'])) {
+    const terminology = doc['understanding']['terminology'].map((item: unknown) => {
+      if (!isRecord(item) || typeof item[INTRODUCED_IN_FIELD] !== 'string') return item;
+      const { [INTRODUCED_IN_FIELD]: _scaffolding, ...rest } = item;
+      return rest;
+    });
+    out['understanding'] = { ...doc['understanding'], terminology };
+  }
   return out as T;
 }
 

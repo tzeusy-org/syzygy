@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import { DIAGRAM_KINDS, checkShape, ref, handle, leadInQuotations, lineCount, locateQuote, normaliseTracked, retainedWithMarkers, spanTouchesWithheld, verifiedRedactedBody, type VerifiedRedactedBody, type TrackedText, type Schema } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
-import { EXAMPLE_FIELD, STATE_KIND, exampleDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
+import { EXAMPLE_FIELD, STATE_KIND, exampleDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasIntroductionForm, introductionDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
 import { isEntryPoint } from './derive.js';
 import { admitOf, baseFieldVersionFindings, baseSchemaReading } from './derived-base.js';
 import { levelFieldVersionFindings, levelFieldVersionPaths, withoutLevels } from './view-level.js';
@@ -14,6 +14,7 @@ import { htmlFigureFieldVersionFindings, htmlFigureFieldVersionPaths } from './h
 import { stateFieldVersionFindings, stateFieldVersionPaths } from './state-figures.js';
 import { pageViewFieldVersionFindings, pageViewFieldVersionPaths } from './page-views.js';
 import { termFieldVersionFindings, termFieldVersionPaths } from './glossary-terms.js';
+import { introductionFieldVersionFindings, introductionFieldVersionPaths } from './term-order.js';
 import { containmentName, containmentDiagrams, containmentFieldVersionFindings, containmentFieldVersionPaths, containmentStructuralFindings, groupName, groupsOf } from './containment.js';
 import { UNIT_FAULT_WORDS, UNIT_TEXT_LIMIT, decideWitness, unitFault, unitOf, type EdgeEnd, type RelationType, type UnitFault, type UnitTree, type WitnessDecision, type WitnessInputs } from './relation-witness.js';
 import { BLOB_MODES, type PinnedObjectReader, type TreeEntry } from './git-object-reader.js';
@@ -482,6 +483,7 @@ function figureStructure(doc: Readonly<Record<string, unknown>>, add: (finding: 
     for (const finding of stateFieldVersionFindings(doc)) add(finding);
     for (const finding of pageViewFieldVersionFindings(doc)) add(finding);
     for (const finding of termFieldVersionFindings(doc)) add(finding);
+    for (const finding of introductionFieldVersionFindings(doc)) add(finding);
     return;
   }
   for (const { member: _member, ...finding } of figureKindFindings(doc)) add(finding);
@@ -498,6 +500,8 @@ function figureStructure(doc: Readonly<Record<string, unknown>>, add: (finding: 
   for (const finding of pageViewFieldVersionFindings(doc)) add(finding);
   // `term` or `aliases` on a terminology item in a v24 or earlier draft (version 2.76): likewise, immediately after those.
   for (const finding of termFieldVersionFindings(doc)) add(finding);
+  // `introducedIn` on a terminology item in a v25 or earlier draft (version 2.78): likewise, immediately after those.
+  for (const finding of introductionFieldVersionFindings(doc)) add(finding);
   const idsOf = (values: unknown): Set<string> => new Set(list(values).flatMap((entry) => (isRecord(entry) && text(entry['id']) !== undefined ? [text(entry['id'])!] : [])));
   list(doc['diagrams']).forEach((diagram, i) => {
     if (!isRecord(diagram)) return;
@@ -856,6 +860,8 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
   const pageViews = pageViewDraftSchema(parameters);
   // v25 is v24's schema with the terminology item's `term` and `aliases` (version 2.76).
   const terms = termDraftSchema(parameters);
+  // v27 is v25's schema with the terminology item's `introducedIn`, any string (version 2.78).
+  const introductions = introductionDraftSchema(parameters);
   const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
   const v10 = localDraftSchema({ ...parameters, hero: 'required' }, 'home', 'required', 'taken', 'taken', 'taken', 'absent');
@@ -913,6 +919,8 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       for (const at of pageViewFieldVersionPaths(doc)) subsectionPaths.add(at);
       // `term` or `aliases` on a terminology item in a v24 or earlier draft: likewise (version 2.76).
       for (const at of termFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // `introducedIn` on a terminology item in a v25 or earlier draft: likewise (version 2.78).
+      for (const at of introductionFieldVersionPaths(doc)) subsectionPaths.add(at);
       // A view's `base` or a relationship's base end in a v12 or v14 draft: likewise; in a v15 draft, each read by its own form (version 2.35).
       const baseReading = baseSchemaReading(doc, current.defs);
       for (const at of baseReading.fieldVersioned) subsectionPaths.add(at);
@@ -947,7 +955,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
           return [{ path: unit, detail: unitFormsDetail }];
         });
         const replaced = (error: { readonly path: string; readonly detail: string }) => baseReading.replaced(error) ?? unitsRead(error);
-        const schema = hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
+        const schema = hasIntroductionForm(version) ? introductions : hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
         return { schema, reported: { test: (path) => standing.has(path) || fieldVersioned(path) }, replaced };
       }
       const fieldVersion = new Set(figureFieldVersionPaths(doc));

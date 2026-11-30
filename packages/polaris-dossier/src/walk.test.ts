@@ -672,8 +672,9 @@ describe('walk advice on check\'s report (version 2.51, syzygy-3efd.35)', () => 
     const stored = fs.readFileSync(path.join(run, 'checks', 'rev-0.json'), 'utf8');
     expect([stored.includes('walkAdvice'), stored.includes('walk-step-restates-label')]).toEqual([false, false]);
     expect(fs.readFileSync(path.join(run, 'run-advice.json'), 'utf8').includes('walk-step-restates-label')).toBe(false);
-    // Version 2.58's walk coverage follows walk advice; version 2.76's glossary advice follows it, the report's last member.
-    expect(Object.keys(report).slice(-4)).toEqual(['figureAdvice', 'walkAdvice', 'walkCoverage', 'glossaryAdvice']);
+    // Version 2.58's walk coverage follows walk advice; version 2.76's glossary advice follows it, and version 2.78's term-order advice
+    // follows that, the report's last member.
+    expect(Object.keys(report).slice(-5)).toEqual(['figureAdvice', 'walkAdvice', 'walkCoverage', 'glossaryAdvice', 'termOrderAdvice']);
   });
 
   it('gives an explaining walk the member with no advisory, and a walk with a finding below it no step read', async () => {
