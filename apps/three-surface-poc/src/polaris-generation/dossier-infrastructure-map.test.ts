@@ -232,4 +232,11 @@ describe('the infrastructure map: the deployment view (version 2.77)', () => {
     const others = [...files.entries()].filter(([name, body]) => name !== holder![0] && name.endsWith('.html') && body.includes('diagram-title-_deployment-'));
     expect(others.map(([name]) => name)).toEqual([]);
   });
+  it('draws on a section only for a section entry: a deep-dive entry of the same id draws nothing there', () => {
+    const view: LocalDeploymentView = { state: 'drawn', reason: null, boxes: [{ id: '_manifest-1', label: 'service web' }], arrows: [] };
+    const input = readingInput();
+    const section = input.local!.draft.sections[0]!.id;
+    const files = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived(1, []), manifestFacts: member([], {}), deploymentView: view, deploymentPages: [{ kind: 'deep-dive', id: section }] } }).files;
+    expect([...files.values()].some((body) => body.includes('diagram-title-_deployment-'))).toBe(false);
+  });
 });

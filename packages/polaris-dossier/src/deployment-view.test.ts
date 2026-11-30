@@ -127,4 +127,29 @@ describe('deployment view (rule deployment-view version 1, version 2.77)', () =>
       boxes: [{ id: '_manifest-1', label: 'service web: a' }, { id: '_manifest-4', label: 'service db: b' }], arrows: [],
     });
   });
+
+  it('takes an image from its own file alone: a service of the same name in another file keeps its bare label', async () => {
+    const view = deploymentView(await member({ 'compose.yaml': 'services:\n  web:\n    image: a\n', 'other/compose.yaml': 'services:\n  web: {}\n' }));
+    expect(view.boxes).toEqual([{ id: '_manifest-1', label: 'service web: a' }, { id: '_manifest-3', label: 'service web' }]);
+  });
+
+  // Members built by hand: two image facts for one service, and a file counted and not listed with no Unknown entry, neither of which the
+  // 2.14 recognizers produce today, pin the rule's own words ("exactly one", "`unknown` or `filesNotListed`").
+  const handMember = (facts: unknown[], entry: Record<string, number>): ManifestFacts => ({
+    format: 'polaris-dossier-manifest-facts/2', state: 'derived', screeningPolicy: { policyId: 'p', policyVersion: '2.0.0', sha256: '0'.repeat(64) },
+    recognizers: ['compose-file', 'kubernetes-manifest', 'terraform-configuration'].map((rule) => ({ rule, ruleVersion: 1, label: 'inferred', candidates: 0,
+      secretPathsLeftOut: 0, setApart: 0, inferred: 0, unknown: 0, valuesLeftOut: 0, facts: 0, files: [], filesNotListed: 0, ...(rule === 'compose-file' ? entry : {}) })),
+    facts, factsNotListed: 0,
+    remainder: { files: 0, secretPathsLeftOut: 0, candidates: 0, notCandidates: 0, places: [], placesNotListed: 0, filesInPlacesNotListed: 0, notCandidatesInPlacesNotListed: 0 },
+  } as unknown as ManifestFacts);
+  const composeFact = (k: number, fact: string, members: Record<string, string>) => ({ id: `_manifest-${k}`, fact, rule: 'compose-file', ruleVersion: 1, path: 'compose.yaml', lines: [k, k], ...members, epistemic: 'inferred' });
+
+  it('labels a service with its image only where its file lists exactly one', () => {
+    const view = deploymentView(handMember([composeFact(1, 'service', { service: 'web' }), composeFact(2, 'service-image', { service: 'web', image: 'a' }), composeFact(3, 'service-image', { service: 'web', image: 'b' })], { candidates: 1, inferred: 1, facts: 3 }));
+    expect(view.boxes).toEqual([{ id: '_manifest-1', label: 'service web' }]);
+  });
+
+  it('reads a file counted and not listed as unread, whatever its Unknown count', () => {
+    expect(deploymentView(handMember([], { candidates: 1, inferred: 1, filesNotListed: 1 }))).toEqual({ state: 'unknown', reason: 'unread', boxes: [], arrows: [] });
+  });
 });

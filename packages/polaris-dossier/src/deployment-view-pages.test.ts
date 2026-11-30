@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { issueBrief } from './brief.js';
+import { draftSchemaDocument } from './draft-schema.js';
 import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { renderRun, type DossierRenderer, type RenderDeps } from './render.js';
@@ -246,6 +247,20 @@ describe('deployment view: check (version 2.77, table v2)', () => {
     expect(await findingsOf(A, deploymentDraft())).toEqual(owes);
     expect(await findingsOf(U, deploymentDraft())).toEqual(owes);
     expect(await findingsOf(A, deploymentDraft(OMITTED))).toEqual(PASSED);
+  });
+
+  it('serves the deployment row alone: a runtime page with no figure still owes its view where the deployment view is drawn', async () => {
+    expect(await findingsOf(C, viewDraft([section('s1', 'narrative'), section('s2', 'runtime')], []))).toEqual({ outcome: 'findings',
+      findings: [{ kind: 'page-view', at: '$.sections[1].pageType', detail: OWES('section s2', 'runtime', 'flow, sequence, swimlane, state, lifecycle or state-machine') }] });
+  });
+
+  it('names page-view table v2 in the published schema\'s pageType description', () => {
+    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    for (const member of ['sections', 'deepDives']) {
+      const description: string = document['properties'][member]['items']['properties']['pageType']['description'];
+      expect(description).toContain('from page-view table polaris-dossier-page-views-v2:');
+      expect(description).not.toContain('page-views-v1');
+    }
   });
 
   it('keeps a v24 draft\'s findings: table v1 names no derived view', async () => {

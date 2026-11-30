@@ -107,6 +107,7 @@ if ONLY:
     MUTANTS = [m for m in MUTANTS if m[0] in ONLY]
     assert len(MUTANTS) == len(ONLY), 'MUT_ONLY names an unknown mutant'
 EQUIVALENT = {
+    'pv-pages-unproduced': 'the renderer draws a page\'s figures only on a produced section (an unproduced one renders its notice and returns before its figures) and only produced deep dives have pages, so a page that is not produced, listed or not, never shows the view; the list that pagesOwingView returns reaches no byte through an unproduced page',
 }
 def run_tests():
     with tempfile.NamedTemporaryFile('r', suffix='.json', dir='/home/orca/.tmp/spec86', delete=False) as f:
@@ -157,7 +158,7 @@ def main():
         print(mid, 'killed' if killed else 'SURVIVED', len(failed), flush=True)
     assert subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no'], cwd=WT, capture_output=True, text=True).stdout.strip() == ''
     record = {
-        'format': 'mutation-run/1', 'bead': 'syzygy-3efd.42', 'date': '2026-11-30', 'ranAt': commit, 'subject': subject,
+        'format': 'mutation-run/1', 'bead': 'syzygy-3efd.42', 'date': '2026-12-01', 'ranAt': commit, 'subject': subject,
         'command': 'npx vitest run ' + ' '.join(TESTS) + ' --reporter=json',
         'round': int(os.environ.get('MUT_ROUND', '1')), 'method': METHOD, **({'selection': ONLY} if ONLY else {}),
         'mutants': out, 'killed': sum(m['killed'] for m in out),
