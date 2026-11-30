@@ -1,5 +1,6 @@
 import { declaredSubjectFixture, policyFixture } from './full-run.testkit.js';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -9,6 +10,7 @@ import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { renderRun, type DossierRenderer, type RenderDeps } from './render.js';
 import { fidelityCriteria } from './review-packet.js';
+import { premiseFindings } from './running-example.js';
 import { paragraphsOf } from './walk.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
@@ -466,5 +468,182 @@ describe('the running example and the analogy through render (version 2.66)', ()
       expect(bytes, file).not.toContain('example-ribbon');
       expect(bytes, file).not.toContain('class="analogy"');
     }
+  });
+});
+
+// The premise (REQ-polaris-generation-034 version 2.71, syzygy-3efd.55): check reports one `example` finding at `$.example.steps[0]` where the
+// first step's paragraph cites no test, example or documentation file, by the cited path alone; the render's re-check never reports it. Every
+// path's class below is written by hand from the requirement's words, never computed by the module under test.
+const TWO_LINES = 'first line\nsecond line\n';
+/** TREE_A and one file of each premise class, each set-apart ground and an ordinary source file, two lines each. */
+const PREMISE_FILES = ['src/note.ts', 'tests/save.ts', 'src/note.test.ts', 'examples/save/main.ts', 'doc/saving.txt', 'notes/guide.md',
+  'vendor/lib/tests/save.ts', 'build/examples/save.ts', 'tests/.env'] as const;
+/** A test path whose body a secret detector matches, so screening excludes it. */
+const SECRET_TEST = 'tests/secret.ts';
+const SECRET_BODY = `first line\nconst token = '${['gh', 'p_'].join('')}0001${'k'.repeat(32)}';\n`;
+const PREMISE_DETAIL = 'e1: the premise, the running example\'s first step, cites a test, an example or a documentation file of the project';
+const PREMISE_FINDING = { kind: 'example', at: '$.example.steps[0]', detail: PREMISE_DETAIL };
+let P: Pinned;
+beforeAll(() => { P = pinnedTree({ ...TREE_A, ...Object.fromEntries(PREMISE_FILES.map((file) => [file, TWO_LINES])), [SECRET_TEST]: SECRET_BODY }); });
+/** The first scenario's draft with `e1` citing line 2 of each of `paths`. */
+const premiseDraft = (paths: readonly string[], example: Doc = SAVING): Doc =>
+  exampleDraft(example, { why: [inferred('e1', { citations: paths.map((p, i) => ({ id: `c-e1-${i}`, path: p, startLine: 2, endLine: 2 })) })] });
+const premiseOf = (findings: readonly Doc[]): Doc[] => findings.filter((f) => f['detail'] === PREMISE_DETAIL);
+
+describe('the running example\'s premise: check (version 2.71)', () => {
+  it('refuses a premise citing only ordinary source, with exactly one finding after every finding of version 2.66', async () => {
+    expect(await findingsOf(P, premiseDraft(['src/note.ts']))).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
+    // After 2.66's coverage finding, which this draft also draws.
+    const three = { ...premiseDraft(['src/note.ts'], { title: 'Saving one note', steps: ['e1', 'e2'] }) };
+    const withFind = exampleDraft({ title: 'Saving one note', steps: ['e1', 'e2'] }, { extra: [FIND], poles: THREE_POLES, why: three['sections'][0]['paragraphs'] });
+    expect((await findingsOf(P, withFind)).findings).toEqual([
+      { kind: 'example', at: '$.example.steps', detail: 'poles/3.html: every page that holds a section carries a step of the running example or is declared passed by' },
+      PREMISE_FINDING,
+    ]);
+  });
+
+  it('passes a premise citing a test path, a test basename, an example segment, a docs-tree path or a documentation language', async () => {
+    for (const cited of [['tests/save.ts'], ['src/note.test.ts'], ['examples/save/main.ts'], ['doc/saving.txt'], ['notes/guide.md'], ['README.md'],
+      ['src/note.ts', 'tests/save.ts']]) {
+      expect(await findingsOf(P, premiseDraft(cited)), cited.join(', ')).toEqual(PASSED);
+    }
+  });
+
+  it('refuses a premise whose only test or example path is vendored or generated', async () => {
+    for (const cited of ['vendor/lib/tests/save.ts', 'build/examples/save.ts']) {
+      expect(premiseOf((await findingsOf(P, premiseDraft([cited]))).findings), cited).toEqual([PREMISE_FINDING]);
+    }
+  });
+
+  it('refuses a premise whose test path the structure record leaves out: excluded by screening or matched by a secret detector', async () => {
+    // The lead's agent ruling (review finding 2): fail closed. A denied basename and a body a secret detector matches are never classed.
+    for (const cited of ['tests/.env', SECRET_TEST]) {
+      expect(await findingsOf(P, premiseDraft([cited])), cited).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
+    }
+    // Beside a held premise file, an excluded one changes nothing.
+    expect(await findingsOf(P, premiseDraft(['tests/.env', 'tests/save.ts']))).toEqual(PASSED);
+  });
+
+  it('refuses a premise whose only citation names no file, beside the citation finding, or carries no path, beside the schema finding', async () => {
+    const absent = await findingsOf(P, premiseDraft(['tests/gone.ts']));
+    expect(absent.findings).toEqual([
+      { kind: 'path-absent', at: '$.sections[0].paragraphs[0].citations[0].path', detail: `"tests/gone.ts" names no file at the pinned revision ${P.commit}` },
+      PREMISE_FINDING,
+    ]);
+    const pathless = exampleDraft(SAVING, { why: [inferred('e1', { citations: [{ id: 'c-e1-0', startLine: 2, endLine: 2 }] })] });
+    const { findings } = await findingsOf(P, pathless);
+    expect(findings.some((f) => f.kind === 'schema' && !f.at.startsWith('$.example'))).toBe(true);
+    expect(premiseOf(findings)).toEqual([PREMISE_FINDING]);
+  });
+
+  it('reports nothing for a first step that already draws a finding of version 2.66, or a later step citing ordinary source', async () => {
+    const unresolved = await findingsOf(P, premiseDraft(['src/note.ts'], { title: 'Saving one note', steps: ['x9', 'e1', 'e2', 'e3'] }));
+    expect(premiseOf(unresolved.findings)).toEqual([]);
+    expect(unresolved.findings).toContainEqual({ kind: 'unresolved-reference', at: '$.example.steps[0]', detail: '`example.steps[0]` names no paragraph of a section' });
+    const judged = exampleDraft(SAVING, { why: [inferred('e1', { citations: [], judgement: true })] });
+    const uncited = await findingsOf(P, judged);
+    expect(premiseOf(uncited.findings)).toEqual([]);
+    expect(uncited.findings).toContainEqual({ kind: 'example', at: '$.example.steps[0]', detail: 'e1: a step of the running example is an Inferred claim that cites its sources' });
+    // `e2`, a later step, cites `README.md` in the fixture; citing ordinary source there is never a premise finding.
+    const later = exampleDraft(SAVING, { store: [inferred('e2', { citations: [{ id: 'c-e2', path: 'src/note.ts', startLine: 2, endLine: 2 }] })] });
+    expect(await findingsOf(P, later)).toEqual(PASSED);
+  });
+
+  it('reports nothing for a first step whose section is on no page', async () => {
+    const gone = { id: 'gone', title: 'Gone', paragraphs: [inferred('e1', { citations: [{ id: 'c-e1-0', path: 'src/note.ts', startLine: 2, endLine: 2 }] })],
+      disposition: { kind: 'omitted', reason: 'The tree holds nothing of it.', citations: [] } };
+    const { findings } = await findingsOf(P, exampleDraft({ title: 'Saving one note', steps: ['e1', 'e2', 'e3'] }, { why: [inferred('w1')], extra: [gone] }));
+    expect(premiseOf(findings)).toEqual([]);
+    expect(findings).toContainEqual({ kind: 'example', at: '$.example.steps[0]', detail: 'e1: a step\'s paragraph is drawn on a page' });
+  });
+
+  it('reads no draft before schema v22, even where no schema finding is passed in', () => {
+    const v21 = { ...premiseDraft(['src/note.ts']), schemaVersion: V21 };
+    const held = new Set(['src/note.ts']);
+    expect(premiseFindings(v21, new Set(), held)).toEqual([]);
+    expect(premiseFindings({ ...v21, schemaVersion: V22 }, new Set(), held)).toEqual([PREMISE_FINDING]);
+    // A premise file's class is read only where the record holds its path.
+    expect(premiseFindings({ ...premiseDraft(['tests/save.ts']) }, new Set(), new Set(['tests/save.ts']))).toEqual([]);
+    expect(premiseFindings({ ...premiseDraft(['tests/save.ts']) }, new Set(), new Set())).toEqual([PREMISE_FINDING]);
+  });
+
+  it('reports nothing for a v21 draft, whose example is a schema finding alone', async () => {
+    const v21 = exampleDraft(SAVING, { version: V21, why: [inferred('e1', { citations: [{ id: 'c-e1-0', path: 'src/note.ts', startLine: 2, endLine: 2 }] })] });
+    const { findings } = await findingsOf(P, v21);
+    expect(premiseOf(findings)).toEqual([]);
+    expect(findings.some((f) => f.kind === 'schema' && f.at.startsWith('$.example'))).toBe(true);
+  });
+});
+
+/** The render of the stored draft below by the code at main 753943173 (size and coverage 2.70, before this version's code): each
+ * file's SHA-256, captured in a scratch worktree there with this file's premiseFindings import stubbed, run twice, identical
+ * (2026-11-30). First captured at merge base 2f469ec2f (2.69); every file that moved lies in 2.70's stated changed-bytes
+ * population (docs/evidence/syzygy-3efd-55/example-premise-pin-moves-2026-11-30.json). */
+const STORED_RENDER_DIGESTS: Record<string, string> = {
+  'appendix.html': '43e73142fbacf11a526a5f3bd2edba0448d082666a66a8174dcbfedd1a20f49c',
+  'clarifications.html': '052cc3cc0a48427caef9623f4a9c8909467610df3a24a3c9f55817b302ad2d5e',
+  'contents.html': 'e4668bac8a53537af7024e626f1fadef5d4426cf32f278f2df99cc9694f2f653',
+  'derived-structure.json': '575df5cd27800f0c7913fc171284e15481c96a22ff64aa3e7f60229a7e7234a7',
+  'discovery.html': 'd3def79316bd4bba49639823edd789c69152f0c907797e261eba8b2f6a577571',
+  'dossier.json': '28b65792b574ea34214d877eed03b74adcba89012f84a90c45d947099b5b69c9',
+  'executions.html': 'ec27f422fcce1ce1ce2b74f0df9f1434057a4467ef66ee85d21be4bc163b517c',
+  'find-by-task.html': '221324c0044839317ffeb7d3334b549f7823bee3d1c25872246b1699e8bc235c',
+  'glossary.html': 'a5d997c9123965340ceaece34f7f5772513f23f8f708c328b398c67672e64b5b',
+  'index.html': '172ebf0c0149b99163bedcf8d513d89e8c43944d22266c451fce929010b30a19',
+  'machine.json': '6517b1fcee649ae4b4c507d660e331ce1a50f487aa531fcaa1c673c976ec738d',
+  'maps/ci.html': '7b526d8570c0b7c2490e5cbee70b65078a2033038fa931597c4673b85da1e50f',
+  'maps/directories.html': '7d314a2b91b8c8a1c210ef611bb5213bdc3db637a98ab402abed58ada3f54ba8',
+  'maps/infrastructure.html': '66159edfaa8382d357bb4e17d29bc427aa67c502a7d025260ecf9d59072a99b6',
+  'maps/units.html': 'dcf74bd37396757d7da5ce978e72e75563dbd51f040f2a0094b046b3894c0211',
+  'name-index.html': 'ee0dc6e69baa934357e9b37c68227897ab418775a0350e5c424a65e6bfd79300',
+  'poles/1.html': '4cb924d2d0edc7acedbe9067a4a6a066881037ca663c3d46c0b580c332a9ca2f',
+  'reference/cliffs.html': 'bb82bff220b65659716a1110f6b83d860fdac597481facac56c1d2449a2f56c1',
+  'reference/coverage.html': 'f112eec90ce73fc8b8bfd51587076664e2129414a0ac75865defa23ebec08fbb',
+  'reference/docs-and-code.html': '092aee133ef6d92eed28adc16c5d0aac59d1daed716ca065274c3c4fc738755e',
+  'reference/rough-edges.html': 'd0ee54c1d260edb389e9c7877d73e1d6cc4c79520af6911d03097fa31841938d',
+  'reference/salience.html': '7626bfc378d9b2feac50d8910272b876f761aee121cc87094bea21c1f2107432',
+  'reference/test-names.html': '3d1312061f0f466768b8bf0683c0e97517757c1ea0b5444a592ce587d24a61b7',
+  'reference/timeline.html': 'da81edfb94955b684c3b564c2fb8402602ba8838f766add54b800bf201a7bde8',
+  'review.html': '977b3d6b46bbffef7f2fea57a08b71629337df2f989d4251f8f0c6db8850c138',
+  'size-report.html': '8e4703508c26025fe0810d6bc4e25b6e7fe4edcdcdecf24125c6fa464819fa0e',
+  'size-report.json': '717f13010660433bbd3c93842b609b9fd0d8d083b0e60cd19633c8d937a769dc',
+  'sources/47ccc4f358cf6c8cd3456048.html': '0affe2eaf1000535a813b783adced13d7cc1cbbb42dfaa62bb549f1e7f67dbda',
+  'sources/ede433473f8a3ff95b5ab686.html': 'efe4c14aee2686fc71026cbf2553f0bef3db98251eed283d56abff890d920224',
+  'sources/index.html': 'd2c9e5725e14e4e4df8d082d563f18c0c847a342755f946813cfcc42f8b7e9bf',
+  'understanding.html': '9182259dfc491997704581348201bcbdc272448634b02759668bce55786c4575',
+};
+
+describe('the running example\'s premise: the render (version 2.71)', () => {
+  it('renders a stored draft that passed check before this version, its premise citing ordinary source, where a new check refuses it', async () => {
+    // A run whose draft passed check with `e1` citing README.md; its frozen draft and check record are then made what an earlier version
+    // stored for the same draft with `e1` citing src/note.ts, which no finding before version 2.71 refused.
+    const { run, result } = await checked(P, premiseDraft(['README.md']));
+    if (!result.ok || result.report.outcome !== 'passed') throw new Error('fixture draft did not pass');
+    const frozen = path.join(run, 'drafts', 'rev-0.json'), record = path.join(run, 'checks', 'rev-0.json');
+    const before = fs.readFileSync(frozen, 'utf8');
+    expect(before.split('"path": "README.md"').length - 1).toBeGreaterThan(0);
+    const stored = JSON.parse(before) as Doc;
+    stored['sections'][0]['paragraphs'][0]['citations'] = [{ id: 'c-e1-0', path: 'src/note.ts', startLine: 2, endLine: 2 }];
+    const bytes = JSON.stringify(stored, null, 2);
+    fs.writeFileSync(frozen, bytes);
+    const check = JSON.parse(fs.readFileSync(record, 'utf8')) as Doc;
+    check['draft']['sha256'] = createHash('sha256').update(bytes).digest('hex');
+    fs.writeFileSync(record, JSON.stringify(check, null, 2));
+    const out = await renderRun(run, { sources: sources(P.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier });
+    expect(out.ok ? 'rendered' : `${out.refusal.stage}: ${out.refusal.reason}`).toBe('rendered');
+    if (!out.ok) return;
+    // Every page and `machine.json`, byte for byte as version 2.69 writes them: the digests below were written from a render of this same
+    // stored draft by the code at merge base 2f469ec2f (version 2.69, before this change), not by the code under test.
+    const digests: Record<string, string> = {};
+    const walk = (dir: string): void => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full); else digests[path.relative(out.report.site, full)] = createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+      }
+    };
+    walk(out.report.site);
+    expect(digests).toEqual(STORED_RENDER_DIGESTS);
+    // A new check of the same draft reports the premise.
+    expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
   });
 });
