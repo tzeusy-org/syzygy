@@ -116,7 +116,7 @@ MUTANTS = [
     ('site-rule-inline', SITE, "'.figure-question{display:block;font-weight:normal;color:var(--muted)}'", "'.figure-question{display:inline;font-weight:normal;color:var(--muted)}'"),
     # Review R41-CODE repairs (round 3 runs these alone, MUT_ONLY).
     ('ds-section-takes-question', DS, "[VIEW_OMITTED_FIELD]: member(VIEW_OMITTED_DESCRIPTION) }) }) as unknown as ArraySchema;", "[VIEW_OMITTED_FIELD]: member(VIEW_OMITTED_DESCRIPTION), [QUESTION_FIELD]: member(QUESTION_DESCRIPTION) }) }) as unknown as ArraySchema;"),
-    ('ds-root-takes-pagetype', DS, "return { defs, root: { ...top, properties: { ...top.properties, diagrams:", "return { defs, root: { ...top, properties: { ...top.properties, [PAGE_TYPE_FIELD]: member(PAGE_TYPE_DESCRIPTION), diagrams:"),
+    ('ds-root-takes-pagetype', DS, "properties: { ...top.properties, diagrams: { ...diagrams, items: { oneOf: arms } },", "properties: { ...top.properties, [PAGE_TYPE_FIELD]: member(PAGE_TYPE_DESCRIPTION), diagrams: { ...diagrams, items: { oneOf: arms } },"),
     ('pv-deployment-takes-dependency', PV, "  deployment: Object.freeze(['placement']),", "  deployment: Object.freeze(['placement', 'dependency']),"),
     ('pv-home-arm-target-only', PV, "atOrBelow(finding.at, `$.diagrams[${i}].home`)));", "atOrBelow(finding.at, `$.diagrams[${i}].home.target`)));"),
     ('rm-unstripped', RM, "withoutWalks(withoutPageScaffolding(withoutFigurePlan(doc)))", "withoutWalks(withoutFigurePlan(doc))"),
