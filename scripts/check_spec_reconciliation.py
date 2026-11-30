@@ -18799,7 +18799,7 @@ def depview_cases(tmp, base, witnesses, failures):
     """Guard the deployment view's row, its predecessor, its checked spec bytes and its retirement.
 
     The selftest base is projected onto the history before the v2.36 source-example advice, so the
-    v2.74 page views this version stands on is not effective there either, and the deployment view
+    v2.75 decision-record harvest this version stands on is not effective there either, and the deployment view
     can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
     """
     original = read_text(base, DEPVIEW_SPEC)
@@ -18842,12 +18842,12 @@ def depview_cases(tmp, base, witnesses, failures):
                "an unrelated row does not claim this adoption", r1 + r2,
                text is None and not r1 and not r2, baseline=True)
 
-    # The row without an effective v2.74 predecessor is refused, and the census keeps the predecessor.
+    # The row without an effective v2.75 predecessor is refused, and the census keeps the predecessor.
     ledger.write_text(pending + row)
     text, r1, r2 = depview_binding(tree)
     after, after_findings = census(tree)
-    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.74", r1 + r2,
-           text is None and not r2 and any("prior v2.74 page views" in finding for finding in r1)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.75", r1 + r2,
+           text is None and not r2 and any("prior v2.75 decision-record harvest" in finding for finding in r1)
            and after["POLARIS"] == prior)
 
     for name, old, new, detail in (
