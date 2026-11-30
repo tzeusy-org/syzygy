@@ -334,6 +334,34 @@ export type LocalSizeMap =
     readonly partsNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The atlas this render computed itself (REQ-polaris-generation-034 version 2.73): rule `atlas-trigger` version 1's decision and, where it
+ * holds, rule `atlas-cards` version 1's cards for the manifest units no deep-read file belongs to, grouped by domain and paged. Inferred;
+ * no card holds a size. */
+export type LocalAtlasCondition = 'holds' | 'false' | 'undecided';
+export interface LocalAtlasTrigger { readonly words: string; readonly conditions: { readonly tier: LocalAtlasCondition; readonly units: LocalAtlasCondition; readonly manifest: LocalAtlasCondition } }
+export type LocalAtlasNameState = 'declared' | 'unknown' | 'withheld';
+export interface LocalAtlasCard {
+  readonly id: string; readonly domain: string; readonly page: string; readonly path: string; readonly rule: string;
+  readonly name: string | null; readonly nameState: LocalAtlasNameState; readonly dependents: number | null;
+}
+export type LocalAtlas =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[];
+    readonly label: 'inferred';
+    readonly trigger: LocalAtlasTrigger;
+    readonly split: 'derived' | 'unknown';
+    readonly counts: { readonly units: number; readonly leftOut: number; readonly readInDepth: number | null; readonly cards: number; readonly namesUnknown: number; readonly namesWithheld: number };
+    readonly domains: readonly { readonly domain: string; readonly cards: number; readonly cardsNotListed: number; readonly pages: readonly string[] }[];
+    readonly cards: readonly LocalAtlasCard[];
+    readonly cardsNotListed: number;
+    readonly readInDepth: readonly { readonly path: string; readonly rule: string; readonly name: string | null; readonly nameState: LocalAtlasNameState }[];
+    readonly readInDepthNotListed: number;
+    readonly pages: readonly string[];
+  }
+  | { readonly format: string; readonly state: 'not-triggered'; readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[]; readonly trigger: LocalAtlasTrigger }
+  | { readonly format: string; readonly state: 'unknown'; readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[]; readonly trigger: LocalAtlasTrigger | null; readonly why: string };
 /** The salience ranking this render computed itself (REQ-polaris-generation-034 version 2.80): each top-level unit of the derived
  * structure scored by rule `salience-rank` version 1 over its inbound unit count from the check record's import facts, its file count and
  * its test-name count, with the formula's words, each term's state, and the rank the score gives. Inferred. */
@@ -717,6 +745,9 @@ export interface LocalRenderInput {
   /** The size and coverage this render computed itself (version 2.70), from which the size and coverage reference page is drawn. The page
    * renders only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly sizeMap?: LocalSizeMap;
+  /** The atlas this render computed itself (version 2.73): its member, on every render holding `sizeMap`, and its pages where it is
+   * `derived`. An input without it keeps its pages and machine view. */
+  readonly atlas?: LocalAtlas;
   /** A schema-v9 draft's graph edges (REQ-polaris-generation-034 version 2.19), by edge id: each edge's relation and the witness state rule
    * `relation-witness` gives it at this render. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly edgeRelations?: ReadonlyMap<string, LocalEdgeRelation>;

@@ -90,6 +90,18 @@ export const SIZE_TIER = {
 /** The partition (version 2.70): parts of at most `bound` first-party bytes where the tree's directories allow, at most `listed` listed. */
 export const SIZE_PARTITION = { id: 'size-partition', version: 1, bound: 1_000_000, listed: 500 } as const;
 
+/** The atlas trigger (REQ-polaris-generation-034 version 2.73, syzygy-3efd.48): three conditions, each holding, false or undecided, over
+ * the size tier, the top-level unit count and the manifest unit count; the trigger holds where any holds, is false where all are false,
+ * and is otherwise Unknown, never false. The 300s are the ranked tier's unit bound, Inferred until measured. */
+export const ATLAS_TRIGGER = {
+  id: 'atlas-trigger', version: 1, bound: 300,
+  words: 'atlas: the size tier is atlas or at least atlas; or more than 300 top-level units; or more than 300 manifest units',
+} as const;
+
+/** The atlas cards (version 2.73): one card per manifest unit, found by path alone, that no deep-read file belongs to, 50 to a page and
+ * at most 2,000 listed; the units read in depth are listed to the same bound. */
+export const ATLAS_CARDS = { id: 'atlas-cards', version: 1, perPage: 50, listed: 2_000 } as const;
+
 /** A server entry (REQ-polaris-generation-034 version 2.4, syzygy-3efd.43): a blob whose basename is one of these, compared exactly,
  * outside vendored, generated and test paths and with no example, sample or demo directory segment. A heuristic over names, like every
  * rule here: it states what matched, never that the project is a server. It selects the server shape pack. */

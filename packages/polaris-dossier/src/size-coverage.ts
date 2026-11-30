@@ -78,6 +78,15 @@ export function sizedPaths(entries: readonly SizeEntry[], screen: Pick<SizeScree
   return screen.visibility === 'public' ? entries.filter(firstParty) : [];
 }
 
+/** The paths rule `first-party-bytes` version 1 places in the `deep-read` band, as `deriveSizeMap` places them: first-party files the
+ * run's screen does not exclude by path and the discovery account lists, exactly, as inspected; null where no account can be read
+ * (version 2.73, the atlas cards' split). */
+export function deepReadPaths(entries: readonly SizeEntry[], screen: Pick<SizeScreen, 'screenPath'>, inspected: readonly string[] | null): readonly string[] | null {
+  if (inspected === null) return null;
+  const read = new Set(inspected);
+  return entries.filter((entry) => firstParty(entry) && screen.screenPath(entry.path) === undefined && read.has(entry.path)).map((entry) => entry.path);
+}
+
 /** A count of files and the sum of their known sizes, with its state: no file is complete with 0 bytes; no known size is Unknown, never 0. */
 function figure(sizes: readonly (number | null)[]): { readonly bytes: number | null; readonly state: SizeState } {
   const known = sizes.filter((size): size is number => size !== null);

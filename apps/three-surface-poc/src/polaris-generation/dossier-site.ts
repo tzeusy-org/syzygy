@@ -19,6 +19,7 @@ import { DOCS_AND_CODE_LEGEND, DOCS_AND_CODE_PAGE, docsAndCodeMachine, docsAndCo
 import { CLIFFS_LEGEND, CLIFFS_PAGE, cliffsMachine, cliffsPage } from './dossier-cliffs.js';
 import { SALIENCE_LEGEND, SALIENCE_PAGE, salienceMachine, saliencePage } from './dossier-salience.js';
 import { SIZE_COVERAGE_PAGE, sizeCoverageMachine, sizeCoveragePage } from './dossier-size-coverage.js';
+import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './dossier-atlas.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
@@ -1313,7 +1314,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const salience = local?.derivedStructure !== undefined && local.salience !== undefined ? { derived: local.derivedStructure, member: local.salience } : undefined;
   // Version 2.70: the size and coverage reference page, after the salience page, under the same condition on its own member.
   const sizeCoverage = local?.derivedStructure !== undefined && local.sizeMap !== undefined ? { derived: local.derivedStructure, member: local.sizeMap } : undefined;
-  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE])];
+  // Version 2.73: the atlas member, on every render holding the size and coverage page, and its pages, after that page, where it is derived.
+  const atlas = sizeCoverage !== undefined && local?.atlas !== undefined ? local.atlas : undefined;
+  const atlasPages = atlas?.state === 'derived' ? atlas : undefined;
+  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [
     ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [], hue: null })),
@@ -1752,7 +1756,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // --- the salience reference page (version 2.80), after the cliffs page.
   if (salience !== undefined) add(SALIENCE_PAGE.path, 1, SALIENCE_PAGE.title, saliencePage(salience.member, salience.derived.revision));
   // --- the size and coverage reference page (version 2.70), after the salience page.
-  if (sizeCoverage !== undefined) add(SIZE_COVERAGE_PAGE.path, 1, SIZE_COVERAGE_PAGE.title, sizeCoveragePage(sizeCoverage.member, sizeCoverage.derived.revision));
+  if (sizeCoverage !== undefined) add(SIZE_COVERAGE_PAGE.path, 1, SIZE_COVERAGE_PAGE.title, sizeCoveragePage(sizeCoverage.member, sizeCoverage.derived.revision, atlas));
+  // --- the atlas pages (version 2.73), after the size and coverage page: the index, then each domain's pages in order.
+  if (atlasPages !== undefined && sizeCoverage !== undefined) {
+    add(ATLAS_PAGE.path, 1, ATLAS_PAGE.title, atlasIndexPage(atlasPages, sizeCoverage.derived.revision));
+    for (const page of atlasDomainPages(atlasPages)) add(page.path, 1, page.title, page.main);
+  }
 
   // --- the operator-agent run's own pages: understanding, discovery, clarifications, executions, review
   for (const localPage of localPages) {
@@ -1832,6 +1841,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ...(cliffs === undefined ? {} : { limitsAndDefaults: cliffsMachine(cliffs.member) }),
       ...(salience === undefined ? {} : { salience: salienceMachine(salience.member) }),
       ...(sizeCoverage === undefined ? {} : { sizeMap: sizeCoverageMachine(sizeCoverage.member) }),
+      ...(atlas === undefined ? {} : { atlas: atlasMachine(atlas) }),
       // Present only for a render holding a sequence or swimlane figure (version 2.5), so every other machine view keeps its bytes.
       ...(figureStructures.length === 0 ? {} : { figureStructures: [...figureStructures].sort((a, b) => a.index - b.index).map(({ entry }) => entry) }),
       // Present only for a schema-v9 draft (version 2.19): each graph edge as drawn, with its relation and witness state. A witnessed edge is

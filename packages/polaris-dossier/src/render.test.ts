@@ -2254,6 +2254,11 @@ describe('render: derived structure (version 2.3)', () => {
     });
     // No part's bytes hold a withheld size: the root part's files are all withheld, so its bytes are null.
     expect((sizeMap['parts'] as { part: string; bytes: unknown }[]).map((part) => [part.part, part.bytes])).toEqual([['(root files)', null], ['docs/', 49], ['src/', 288]]);
+    // Version 2.73 (syzygy-3efd.48): the fixture's tree holds no manifest, so every atlas condition is false and no atlas page is written.
+    expect((machine as Record<string, unknown>)['atlas']).toEqual({
+      format: 'polaris-dossier-atlas/1', state: 'not-triggered', rules: [{ rule: 'atlas-trigger', ruleVersion: 1 }, { rule: 'atlas-cards', ruleVersion: 1 }],
+      trigger: { words: 'atlas: the size tier is atlas or at least atlas; or more than 300 top-level units; or more than 300 manifest units', conditions: { tier: 'false', units: 'false', manifest: 'false' } },
+    });
   });
 
   it('renders every size Unknown, never 0, where the size read refuses (mutation round 1)', async () => {
