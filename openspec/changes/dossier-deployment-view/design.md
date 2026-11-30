@@ -8,9 +8,9 @@ Each decision below is an agent decision under VIS-4 as amended by D10, recorded
   - REQ-polaris-generation-034 version 2.77;
   - row A-375;
   - draft schema v26 and brief v34, if they are needed.
-- [Observed] Versions 2.75 (syzygy-3efd.46, decision-record harvest) and 2.76 (syzygy-ea4w.8, glossary terms, schema v25, brief v33) hold the versions between. Neither had landed on main when this was drafted.
-- [Observed] So this text is built over page views 2.74 (A-372, `46aa4aaa2`), and rebuilt over each of 2.75 and 2.76 as it lands. The build script changes only its predecessor constants for that: `PREDECESSOR`, `PRED_*` and `ANCHOR`.
-- [Observed] Over 2.74, REQ-034 goes from 480 to 491 scenarios (+11), and Polaris from 810 to 821 (re-derived after review R-DEPLOY-SPEC-1, which added two scenarios; D9).
+- [Observed] Versions 2.75 (syzygy-3efd.46, decision-record harvest) and 2.76 (syzygy-ea4w.8, glossary terms, schema v25, brief v33) hold the versions between. Neither had landed on main when this was drafted; 2.75 landed at `10759ec70` (A-373) and 2.76 at `19c2dac61` (A-374), both on 2026-12-01.
+- [Observed] So this text was built over page views 2.74 (A-372, `46aa4aaa2`), was rebuilt over the decision-record harvest 2.75 (A-373, `10759ec70`), which changes neither the draft schema (v24) nor the brief (v32), and is rebuilt over the glossary terms 2.76 (A-374, `19c2dac61`): schema v26 is schema v25 plus table v2, and brief v34 is brief v33 plus the deployment paragraph, still placed after the page-view paragraph brief v32 gave and brief v33 keeps. `deployment_view_rebuild_proof.py` proves the rebuild: the predecessor's lines are all kept, and every difference from the build over 2.75 is a constant substitution or a listed R42-CODE repair (record `docs/evidence/syzygy-3efd-42/deployment-view-rebuild-2-76-proof.json`, 0 unaccounted). The build script changes only its predecessor constants for that: `PREDECESSOR`, `PRED_*` and `ANCHOR`.
+- [Observed] Over 2.76, REQ-034 goes from 499 to 510 scenarios (+11), and Polaris from 829 to 840. Over 2.75 the figures were 486 to 497 and 816 to 827; over 2.74, 480 to 491 and 810 to 821 (re-derived after review R-DEPLOY-SPEC-1, which added two scenarios; D9).
   - Both counts are by script: `grep -c '^#### Scenario:'` over the two spec files.
   - After each rebuild, the figures are those of the version beneath plus eleven.
 - [Inferred] Every schema literal of the predecessor comes from `PRED_SCHEMA`, so the text names only schemas its composition defines. A rebuild over a later predecessor changes these constants and retires every review bound to the earlier build (rule 10).
@@ -73,7 +73,7 @@ Each decision below is an agent decision under VIS-4 as amended by D10, recorded
 - [Inferred] The page-view table is versioned data, so an entry that changes what counts as a page's view is a new table: `polaris-dossier-page-views-v2`.
   - Its six rows and their kinds are v1's, byte for byte and in order.
   - The `deployment` row adds a derived view, `deployment-view`.
-- [Inferred] Table v1 is not edited and stays in force for the drafts written to it (schema v24 and earlier that carry `pageType`; the rebuild over 2.76 makes that v25 and earlier). Table v2 is read for schema v26 only.
+- [Inferred] Table v1 is not edited and stays in force for the drafts written to it (schema v24 and earlier that carry `pageType`; the rebuild over 2.76 made that v25 and earlier). Table v2 is read for schema v26 only.
 - [Inferred] So "adding an entry" never reaches back into a v24 draft's findings. Both tables live side by side in the code as frozen data, and the schema version picks one.
 - [Observed] A sweep of every tracked `.ts`, `.py`, `.md` and `.json` file for `page-views-v1` and `PAGE_VIEW_TABLE` at `46aa4aaa2` finds the table id in:
   - `page-views.ts`, which defines it;
@@ -151,10 +151,29 @@ Each decision below is an agent decision under VIS-4 as amended by D10, recorded
     - counting it would make a draft's check record change when only the repository's infrastructure files change, while the draft is the same;
     - the map's copy of the same figure is already not counted, by 2.9.
   - The size report measures bytes, which do change, so it counts them.
-- N5: every schema literal now comes from `PRED_SCHEMA`; the head, the README, the proposal and the table paragraph say v24 or earlier (D1).
+- N5: every schema literal now comes from `PRED_SCHEMA`; the head, the README, the proposal and the table paragraph say v24 or earlier, v25 or earlier since the rebuild over 2.76 (D1).
 - N6: the partial sentence on both placements (D4).
 - N7: a Kubernetes `Secret` gives a box of its kind and name alone, the two values 2.14's list already shows, and nothing of its data, which no recognizer reads. Stated in the rule and in the non-goals. The bead's "Secret objects are never shown" is met as "no Secret data is ever shown".
 - N8: the requirement quotes the tally `<b> boxes and <a> arrows, derived by Syzygy: 0 observed, <n> inferred, 0 unknown.` and says the legend lists the Inferred line style; the Compose scenario quotes the tally.
 - N9: Compose networks, volumes, environment values and env files, and Kubernetes selectors, `data`, `stringData` and `spec`, are named as fields the rule never reads, in the rule and in the non-goals.
 - N10: the delta script's docstring names the script itself.
 - N11: no repair; recorded by the reviewer.
+
+## D10. Code review R42-CODE (CONFIRM WITH EXCEPTIONS) and the rulings on it
+
+- [Observed] R42-CODE reviewed the code at `ce58de8e0`: 0 blocking findings, 9 notes. The raw is `docs/reviews/syzygy-3efd-42/R42-CODE-REVIEW-RAW.md`. The lead ruled on each note; the rulings are agent decisions.
+- N1: words, not a style rule, mark Inferred on each item of the page's text form: each item of `<ol class="deployment-list">` ends with ` (inferred)`.
+  - The page carries no map style rule (B3), and no other rule on it reaches `li.inferred`, so before this only the legend and tally marked it.
+  - The other option, an epistemic rule the page already carries, does not exist for Inferred: the only page-wide epistemic rule is `[data-epistemic="unknown"]`.
+  - The map's own list is unchanged: its rule styles `li.inferred`.
+- N2: `reasonOf` fails closed. Where any of the three recognizer entries is missing from the member, the reason is `manifests`, so the view is Unknown and never `none-declared`.
+- N3: the renderer's map bound and the rule's bound are one constant, exported from the rule.
+- N4: the exports are kept and used: a test pins table v2 against table v1 with literal rows.
+- N5 and N6: the integration tests add the combined Kubernetes-plus-Terraform tree, the 26-service Compose tree through `machine.json`, and the withheld and values-left-out reasons end to end; the last is the second killer of the `valuesLeftOut` guard.
+- N7: a deployment page that check passed as served by the view, and that has no `viewOmitted`, never renders silently without it.
+  - Check passes such a page only where its view is `drawn`. So where the render's view is not `drawn`, check and render read different members.
+  - The page then holds a fixed Unknown sentence in the figure's place, `The deployment view is Unknown at this render: check drew it from the tree, and this render did not derive it.`, with `data-deployment-view` the render's state.
+  - Alternative: share check's derived result with the render. Rejected: check's report and record do not carry the member, and adding it would change their bytes for every draft.
+  - A page with `viewOmitted` keeps the 2.74 notice and gets no sentence: check passed it only where the view was not drawn.
+- N8: landing preparation: row A-375 with its population list, and the head banner by the row.
+- N9: no repair. check:all, the browser and a live run are outside a code review.
