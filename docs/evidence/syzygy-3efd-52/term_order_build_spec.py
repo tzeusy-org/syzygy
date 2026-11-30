@@ -12,6 +12,8 @@ Usage: term_order_build_spec.py <worktree> <out>.
 
 Repaired after review R-TERMORDER-SPEC-1 (design, Review): the advice-only scenarios compare like with like (B1); depths are the
 reading ledger's (B2); matching is version 2.76's across every linked entry, in escaped pieces (B3); notes 4 to 11.
+Corrected after code review R52-CODE (design, Review): a withheld item is not linked and is counted in `notLinked` (note 1); a
+block nested in a non-normative block is read by its own label (note 2); the hero omission is named as not read (note 3).
 
 No line of the predecessor is amended. The predecessor is the effective text, glossary terms 2.76; when version 2.77 (syzygy-3efd.42,
 schema v26, brief v34) is adopted first, this script is rebuilt over it (design D7).
@@ -76,18 +78,20 @@ ADVICE = (
     'ledger\'s order, each page\'s units in the ledger\'s order, and within a unit its top-level blocks in order: the introduction; '
     'each entry of a section\'s own `paragraphs`, then, for each of its subsections in order, the subsection\'s `answer` and then '
     'each entry of its `paragraphs` (version 2.16); and each entry of a deep dive\'s `paragraphs`. A section or deep dive that is '
-    'not produced, or that the ledger places on no page, is not read. A block nested in a top-level block, a child or a paragraph '
+    'not produced, or that the ledger places on no page, is not read, and nor is the hero omission, the one other unit the '
+    'ledger places on the landing page: it is no block an `introducedIn` names. A block nested in a top-level block, a child or a paragraph '
     'of a rich element, takes its top-level block\'s place in the reading order and its depth. Each top-level block has the depth '
     'at which the reading ledger places its words by the draft alone (version 2.65): 1 for the introduction, a section\'s first '
     'own block, each subsection answer, each block that version 2.26 renders in the worth-knowing callout, each own or subsection '
     'block that the draft labels Unknown or that holds a child so labelled, and every block of a deep dive; 2 for a section\'s '
     'other own blocks; and 3 for the other blocks of a subsection\'s `paragraphs`. The entries matched are those the render links '
-    '(version 2.76): each Inferred terminology item none of whose `term` and `aliases` a secret detector of the run\'s screen '
-    'matches or screening cannot decide. A declared item whose term or an alias a detector matches, or that screening cannot '
-    'decide, is counted in `withheld` and read no further (fail closed, SEC-5); a declared item labelled Unknown, which the render '
-    'never links, is counted in `notLinked` and read no further. A block\'s words are each string at a member named `text`, at '
-    'any depth of the block, except inside an element of kind `table` and inside a block labelled non-normative, which the '
-    'render never links in; each string is taken out as rule `glossary-coverage` version 1 takes out quotations and read in '
+    '(version 2.76): each Inferred terminology item that is not a withheld item (version 1.5: it cites at least one span and '
+    'only withheld spans, or relies on a quotation from a withheld span, so the render leaves it out of the glossary) and none of '
+    'whose `term` and `aliases` a secret detector of the run\'s screen matches or screening cannot decide. A declared item whose term or an alias a detector matches, or that screening cannot '
+    'decide, is counted in `withheld` and read no further (fail closed, SEC-5); a declared item labelled Unknown, or that is a withheld '
+    'item, which the render never links, is counted in `notLinked` and read no further. A block\'s words are each string at a member named `text`, at '
+    'any depth of the block, except inside an element of kind `table` and the `text` of a block labelled non-normative, which '
+    'the render never links in; a block nested in a non-normative block is read by its own label, as the render links it; each string is taken out as rule `glossary-coverage` version 1 takes out quotations and read in '
     'pieces, one between each two quotations, and each piece is split again at each inline code span, so no match runs across a '
     'quotation or a span; and each piece is escaped as the render escapes text. In each piece the forms of every matched entry '
     'compete together exactly as version 2.76 matches them in a prose segment: five forms for each name, a form naming the first '

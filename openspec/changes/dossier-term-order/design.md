@@ -1,6 +1,6 @@
 # Design — term order (version 2.78)
 
-[Inferred] This is version 2.78 of REQ-polaris-generation-034, for syzygy-3efd.52. It is drafted on `agent/syzygy-3efd.52` over glossary terms 2.76 (`dossier-glossary-terms`, row A-374, tag `polaris-dossier-glossary-terms-v2.76`), the newest effective REQ-034 version on main at `19c2dac61` (#1105). It was repaired after review R-TERMORDER-SPEC-1 (Review, below).
+[Inferred] This is version 2.78 of REQ-polaris-generation-034, for syzygy-3efd.52. It is drafted on `agent/syzygy-3efd.52` over glossary terms 2.76 (`dossier-glossary-terms`, row A-374, tag `polaris-dossier-glossary-terms-v2.76`), the newest effective REQ-034 version on main at `19c2dac61` (#1105). It was repaired after spec review R-TERMORDER-SPEC-1 and corrected after code review R52-CODE (Review, below).
 
 ## D1. The version label, the predecessor and the numbers
 
@@ -51,9 +51,12 @@
   - the text is escaped first, as the render escapes it;
   - every linked entry's forms compete together in one pass: the longest form wins, then the form listed first, and a shared form belongs to the first entry in draft order;
   - the text is read in pieces, split at each removed quotation and each code span, so no match runs across either.
-- [Inferred] The entries matched are those the render links: Inferred items whose term and aliases pass the screen.
+- [Inferred] The entries matched are those the render links: Inferred items that are not withheld items and whose term and aliases pass the screen.
   - A declared Unknown item links nothing in the render, so it is counted in `notLinked` and read no further. This replaces the first draft's residual R3.
-- [Inferred] A block's words leave out what the render never links in: tables and non-normative blocks (team lead ruling on note 7, which preferred matching the render).
+  - A withheld item (version 1.5: every span it cites is withheld, or it relies on a quotation from a withheld span) is left out of the glossary, so it links nothing either. A declared one is counted in `notLinked` (code review note 1).
+    - Check reads it by the predicate the render's glossary and the review reach read (`isWithheldElement`), so the two cannot disagree.
+- [Inferred] A block's words leave out what the render never links in: tables, and the own text of a non-normative block (team lead ruling on note 7, which preferred matching the render).
+  - The schema's non-normative form admits `children`, each a claim form with its own label, and the render links each block by its own label. So a block nested in a non-normative block is read by its own label (code review note 2).
   - Presentation labels (captions, titles, a definitions list's terms) are not at members named `text`, so they are never read.
   - So every use the advice names is a match the render makes. The render links only the first match of an entry in each scope; the rule counts every match.
 - [Inferred] The text read is the author's own words, as rule `glossary-coverage` reads them: quotations are taken out. A quoted use is the repository's text, not the argument's.
@@ -87,6 +90,7 @@
 - R1. The rule reads the ledger's check-time depths. Some blocks only the render promotes to depth 1: those that screening withholds or whose quotation it withholds, and those that the fidelity review does not support. Such a block shows at more depths than the rule assumes, so a `shallower` early use can be a false alarm.
 - R2. Some text is not read.
   - Task routes render on the find-by-task page, not in the reading order.
+  - The hero omission, the one other unit the ledger places on the landing page, is not read, and an `introducedIn` naming it is `unresolved` (code review note 3; the rule's text says so).
   - The worth-knowing callout is not read as a place of its own. A block it renders is read at its section's place, at depth 1, though the callout may sit earlier on the page.
 - R3. Withdrawn. A declared Unknown item is now counted in `notLinked` (D5).
 - R4. Blocks the render withholds or marks Unknown are read as written (review note 6): a block holding a withheld quotation, a block a secret detector matches, and a block the counted fidelity review does not support.
@@ -111,3 +115,14 @@
 | N9 the withheld scenario's reach | It now requires a draft that otherwise passes check, and its THEN is limited to `termOrderAdvice` |
 | N10 `rdb`'s term | Stated: `RDB` |
 | N11 unbounded lists | `unresolved` and `unused` are bounded at 50, with `unresolvedNotListed` and `unusedNotListed` |
+
+[Observed] Code review R52-CODE returned `CONFIRM WITH EXCEPTIONS` at `fb1395d16`, with no blocking finding and six notes (raw: `docs/reviews/syzygy-3efd-52/R52-CODE-RAW.md`). The team lead ruled on each note, and those rulings are agent decisions, recorded here.
+
+| Note | Ruling and repair |
+|---|---|
+| 1 a withheld item still linked | Not linked: counted in `notLinked` when declared, and given no form when not. The rule's text names it (D5) |
+| 2 a non-normative block's children | The schema admits them (its non-normative form takes `children`); each is read by its own label, as the render links it (D5) |
+| 3 the hero omission | Named as not read in the rule's text and R2 |
+| 4 adoption before merge | A-376 and the version tag land with the rebuild over 2.77 (D7) |
+| 5 the render differential | A check-level case now compares the rule's used entries with the render's links through entry selection: a longer form, a held alias, an Unknown and a withheld entry, a quotation, a table and a non-normative block |
+| 6 the module | `term-order.ts`, not `reader-advice.ts`; the lead records the deviation on the bead |

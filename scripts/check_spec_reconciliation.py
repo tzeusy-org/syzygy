@@ -4239,7 +4239,7 @@ TORD_REPLACES = (POLARIS_ID + "034",)
 TORD_COUNT_SCOPE = "With the term order"
 TORD_COUNT_PREFIX = "With the term order version effective, Polaris has "
 TORD_SUBJECTS = {
-    TORD_SPEC: "16019b5912b53616b0a08c97bc40ce9cabe2b8884acec8b8823519c62db6c861",
+    TORD_SPEC: "16ba61a2d0ace057233d85a47b0fddf8baba0fe50fe765cfd38261253ce95c9b",
 }
 TORD_BOUND_PARTS = len(TORD_SUBJECTS)
 
