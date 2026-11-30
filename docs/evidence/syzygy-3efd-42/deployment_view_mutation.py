@@ -79,7 +79,7 @@ MUTANTS = [
     ('site-page-kind-ignored', SITE, ".some(page => page.kind === kind && page.id === id)", ".some(page => page.id === id)"),
     ('site-caption', SITE, "export const DEPLOYMENT_VIEW_CAPTION = 'Deployment view: what the Compose, Kubernetes and Terraform files declare';", "export const DEPLOYMENT_VIEW_CAPTION = 'Deployment view';"),
     ('site-question', SITE, "  deployment: 'What does the repository declare it deploys, and what depends on what?',", "  deployment: 'What is deployed?',"),
-    ('site-question-dropped', SITE, "    FIXED_FIGURE_QUESTIONS.deployment);", "    undefined);"),
+    ('site-question-dropped', SITE, "    FIXED_FIGURE_QUESTIONS.deployment, oneForm);", "    undefined, oneForm);"),
     ('site-arrow-label', SITE, "label: 'depends on', epistemic: 'inferred' as const", "label: 'needs', epistemic: 'inferred' as const"),
     ('site-ids-dropped', SITE, "view.boxes.map(box => ({ id: box.id, label: box.label, epistemic: 'inferred' as const, attributes: ` data-manifest-id=\"${escape(box.id)}\"` })),", "view.boxes.map(box => ({ id: box.id, label: box.label, epistemic: 'inferred' as const, attributes: '' })),"),
     ('site-map-index', SITE, "deploymentFigure(view, 'map-infrastructure-1')", "deploymentFigure(view, 'map-infrastructure-0')"),
@@ -93,7 +93,7 @@ MUTANTS = [
     ('site-manifests-reason', SITE, "  manifests: 'the infrastructure files of the tree are not established at this render',", "  manifests: 'not established',"),
     ('site-unknown-unmarked', SITE, "data-deployment-view=\"unknown\" data-epistemic=\"unknown\">", "data-deployment-view=\"unknown\">"),
     ('site-too-many-silent', SITE, "    case 'too-many': return `<p class=\"map-note\">${view.boxes.length} deployment boxes are declared: too many to draw in one figure, so they are listed below.</p>${deploymentPartial(view)}`;", "    case 'too-many': return deploymentPartial(view);"),
-    ('site-machine-dropped', SITE, "    ...(view === undefined ? {} : { deploymentView: { rule: 'deployment-view', ruleVersion: 1, state: view.state, boxes: view.boxes.length, arrows: view.arrows.length } }),\n", ""),
+    ('site-machine-dropped', SITE, "    ...(view === undefined ? {} : { deploymentView: { rule: 'deployment-view', ruleVersion: 1, state: view.state, reason: view.reason, boxes: view.boxes.length, arrows: view.arrows.length } }),\n", ""),
     ('site-machine-counts', SITE, "boxes: view.boxes.length, arrows: view.arrows.length } }", "boxes: view.boxes.length, arrows: view.boxes.length } }"),
     ('site-view-unpassed', SITE, "infrastructureMap(maps.manifests, maps.derived, local?.deploymentView),", "infrastructureMap(maps.manifests, maps.derived),"),
     # The brief.
