@@ -12,23 +12,23 @@
 - Check's report carries the harvests as `harvests`, advice to the author. Where the pinned tree cannot be listed it carries an Unknown form, and each bound counts what it leaves out. The harvests never reach a check record, brief, page or provider-mode byte.
 - No pack this Syzygy ships declares a harvester at this version, so no shipped pack, brief, brief record, check record or report byte moves.
 
-REQ-034 gains six scenarios, going from 457 to 463, and Polaris goes from 787 to 793.
+REQ-034 gains six scenarios, going from 469 to 475, and Polaris goes from 799 to 805 (re-derived over atlas pages 2.73, the predecessor since the rebuild of 2026-11-30).
 
 | File | What it holds |
 |---|---|
 | `proposal.md` | Why, what changes, non-goals |
 | `design.md` | The label and numbers, and each choice the paragraphs make |
-| `SEMANTIC-DELTA.md` | Exactly what changes against the version 2.72 text (declarative recognizers), generated from the bytes |
+| `SEMANTIC-DELTA.md` | Exactly what changes against the version 2.73 text (atlas pages), generated from the bytes |
 | `proposed/polaris-generation/spec.md` | The complete MODIFIED requirement |
-| `GOVERNING-DEPENDENCIES.json` | The union of its warrants (checked by `scripts/check_spec_reconciliation.py` R4); version 2.72's, unchanged |
+| `GOVERNING-DEPENDENCIES.json` | The union of its warrants (checked by `scripts/check_spec_reconciliation.py` R4); version 2.73's, unchanged |
 | `tasks.md` | Delivery |
 
-[Observed] `scripts/check_spec_reconciliation.py` composes this version after 2.72 only once two conditions hold:
+[Observed] `scripts/check_spec_reconciliation.py` composes this version after 2.73 only once two conditions hold:
 
 1. One seven-column ledger row carries its tag, names the installing commit, links the spec at that commit and gives a revert.
 2. The spec still hashes to the bytes the row binds.
 
-Until then the version is pending and the effective REQ-034 is version 2.72's.
+Until then the version is pending and the effective REQ-034 is version 2.73's.
 
 ## Rollback after a veto
 
@@ -37,4 +37,4 @@ Until then the version is pending and the effective REQ-034 is version 2.72's.
 3. Revert the census, status and index changes of the row's own commit.
 4. Append a new row recording the veto. A vetoed change is not adopted again without the owner.
 
-With the veto row in place, the checker reads the version 2.72 text as effective again.
+With the veto row in place, the checker reads the version 2.73 text as effective again.

@@ -1,6 +1,6 @@
 # Design — decision-record harvest (version 2.75)
 
-[Inferred] This is version 2.75 of REQ-polaris-generation-034, for syzygy-3efd.46 (pursuit 2026-11-21, Q9 slice 4). It is drafted on `agent/syzygy-3efd.46` over main's newest effective REQ-034, declarative recognizers 2.72. Its code follows on the same branch, in separate commits.
+[Inferred] This is version 2.75 of REQ-polaris-generation-034, for syzygy-3efd.46 (pursuit 2026-11-21, Q9 slice 4). It is drafted on `agent/syzygy-3efd.46` over main's newest effective REQ-034, declarative recognizers 2.72, and rebuilt over atlas pages 2.73 when it landed first (D1). Its code follows on the same branch, in separate commits.
 
 ## D1. The version label, the predecessor and the numbers
 
@@ -10,7 +10,8 @@
   - no ref using 2.74, 2.75, A-372 or A-373.
 - [Observed] The lead reserves 2.74 for syzygy-3efd.41 and 2.75 and row A-373 for this bead. So this change takes 2.75 and the tag `polaris-dossier-decision-harvest-v2.75`.
 - [Inferred] It is built over 2.72, the newest version on main. The landing order is 2.73, then 2.74, then 2.75. Each one that lands first means this version is rebuilt over it: its build script changes the four predecessor constants, and a scripted proof shows the rebuild was mechanical, as 2.70, 2.71 and 2.72 were rebuilt.
-- [Observed] Over 2.72, REQ-034 goes from 457 to 463 scenarios and Polaris from 787 to 793, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands (five scenarios at first, a sixth after review finding 13).
+- [Observed] Over 2.72, REQ-034 went from 457 to 463 scenarios and Polaris from 787 to 793 (five scenarios at first, a sixth after review finding 13). *Superseded 2026-11-30 by the rebuild over 2.73:* over 2.73 (469 scenarios), REQ-034 goes from 469 to 475 and Polaris from 799 to 805 once the row lands. The REQ-034 figures are counted from the spec files by script (`#### Scenario:` headings: 457, 469, 475); the Polaris figure is the counter's 799 with 2.75 pending, plus the six.
+- [Observed] Rebuilt over 2.73 (2026-11-30): the build script's predecessor constants and the delta script moved to 2.73, the wiring was replayed by `decision_harvest_wire_over_2_73.py`, and `decision_harvest_rebuild_proof.py` proved the rebuild mechanical (record `decision-harvest-rebuild-proof-over-2.73-2026-11-30.json`). 2.74 lands before this version, so it is rebuilt once more over 2.74.
 - [Inferred] No draft schema or brief changes, so the reserved schema v25 and brief v33 are not taken.
 
 ## D2. A fourth format, carrying harvesters beside recognizers
@@ -179,5 +180,21 @@
 - 17 (withholding judgment): kept; D3 cites `vision.md`:188–189 and the v3 policy's `ownerDecision`.
 - 18 (`!!python/name:`): stated in scenario 4 and as a known limit in D5.
 - 19 (delta script usage line): fixed.
-- Census re-derived: REQ-034 463 and Polaris 793 once the row lands.
+- Census re-derived: REQ-034 463 and Polaris 793 once the row lands (over 2.72; over 2.73 since the rebuild: 475 and 805, D1).
 
+
+## Code review R46-CODE
+
+[Observed] The fresh-context code review of `e4ba6e4ae` returned REVISE: one blocking finding and six notes. The raw is `docs/reviews/syzygy-3efd-46/R46-CODE-REVIEW-RAW.md`. Dispositions, as the lead ruled:
+
+- 1 (blocking; the gate's place unpinned against the naming dispositions): a fixture puts a symbolic link of no governance-text class, a path over 512 code units and a path holding a control character under the harvester's pattern. All three are counted by the gate and none is named. Mutation round 3 adds the reviewer's mutant A (`gate-after-symlink`) and `gate-after-path-not-citable`; both are killed (`docs/evidence/syzygy-3efd-46/harvest-mutation-r3-2026-11-30.json`).
+- 2 (scenario 1's quotation bullet untested): a test locates each card's title and status with check's own `locateQuote` at the card's line, under LF, CRLF and CR, and fails one line off. [Inferred] A check-level draft cannot quote a card in the check fixture: its run consents to no class but `code-content`, and a card is `governance-text`.
+- 3 (scenario 3's "otherwise the bytes"): the check test now compares the report without `harvests`, the check record and the findings byte for byte with the shipped run's, normalising only the revision numbers.
+- 4 (scenario 2's line 7): the fixture now puts the planted value on line 7.
+- 5 (stale prose after the rebuild): the proposal, README and D1 name 2.73 and re-derive the census (D1). `SEMANTIC-DELTA.md`'s "All 469 predecessor scenarios" is computed from the bytes and is 2.73's count, so it needed no change [Observed, by script].
+- 6 (a fence inside front matter): recognized over the whole body, it hides the rest, so the record is `no-title`, fail-closed. Stated in `readDecisionRecord`'s docstring and pinned by a test.
+- 7 (injected packs validated through their encoding): residual below. No code change.
+
+## Residuals
+
+- [Observed] Inherited from 2.72: `injectedPacksRefusal` checks a pack's encoding, and the encoder writes only each harvester kind's own members. So an in-memory `decision-records` harvester carrying an extra `format` is normalised and accepted on the injected route, which exists only under test. `shapePackRefusal` over parsed JSON refuses it. The refusals listed in scenario 5 are claims about the parsed form (R46-CODE note 7).
