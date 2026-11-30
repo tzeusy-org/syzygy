@@ -78,6 +78,11 @@ M = [
  ('harvester-format-any', SP, "if (typeof harvester['format'] !== 'string' || !RECOGNIZER_FORMATS.includes(harvester['format']))", "if (typeof harvester['format'] !== 'string')"),
  ('harvester-path-any', SP, "if (!isPathPattern(harvester['path'])) return `harvester", "if (typeof harvester['path'] !== 'string') return `harvester"),
  ('encode-drops-harvesters', SP, "...(pack.format === SHAPE_PACK_FORMAT_V4 ? { harvesters:", "...(false ? { harvesters:"),
+ # R46-CODE finding 1 (round 3): the gate moved after the dispositions that name a path; the first is the reviewer's mutant A.
+ ('gate-after-symlink', MF, "    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    if (candidate.mode === '120000') { unread.push(unknownFile(path, 'symbolic-link', false).entry); continue; }\n",
+  "    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    if (candidate.mode === '120000') { unread.push(unknownFile(path, 'symbolic-link', false).entry); continue; }\n    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n"),
+ ('gate-after-path-not-citable', MF, "    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n",
+  "    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n"),
  ('v4-tables-not-derived', RT, "(pack.format === SHAPE_PACK_FORMAT_V3 || pack.format === SHAPE_PACK_FORMAT_V4) && (pack.recognizers", "pack.format === SHAPE_PACK_FORMAT_V3 && (pack.recognizers"),
 ]
 

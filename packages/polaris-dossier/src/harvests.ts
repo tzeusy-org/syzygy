@@ -128,7 +128,9 @@ export type ReadRecord =
 
 /** One decision record's title and status, by version 2.75's rules. A line in a fenced code block (the PWB-REQ-006 profile's recognizer;
  * an unclosed fence runs to the end of the body), a front-matter block or an HTML comment is never a title, a Status heading or a status.
- * Where a comment's opening line also holds `-->` after its `<!--`, the comment is that one line. */
+ * Where a comment's opening line also holds `-->` after its `<!--`, the comment is that one line. Fences are recognized over the whole
+ * body, front matter included, so a fence opened inside a front-matter block runs on past it and hides what follows: the record is then
+ * `no-title`, an Unknown, never a wrong card (fail-closed; R46-CODE note 6). */
 export function readDecisionRecord(text: string): ReadRecord {
   const lines = linesOf(text);
   const recognition = recognizeCodeContexts(text);

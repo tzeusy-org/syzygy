@@ -73,12 +73,6 @@
       "import": "./dist/reference-tables.js",
       "default": "./dist/reference-tables.js"
     },
-    "./harvests": {
-      "source": "./src/harvests.ts",
-      "types": "./dist/harvests.d.ts",
-      "import": "./dist/harvests.js",
-      "default": "./dist/harvests.js"
-    },
     "./review": {
       "source": "./src/review.ts",
       "types": "./dist/review.d.ts",

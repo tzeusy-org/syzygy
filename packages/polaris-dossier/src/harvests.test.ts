@@ -7,6 +7,7 @@ import type { VerifiedBlob } from './git-object-reader.js';
 import { atxHeading, deriveHarvests, harvestsUnknown, readDecisionRecord, readNavigation, type DecisionRecordHarvest, type DerivedHarvests, type NavigationHarvest } from './harvests.js';
 import { deriveReferenceTablesCounted } from './reference-tables.js';
 import { buildDossierScreen, type DossierScreen } from './screen.js';
+import { locateQuote, normaliseTracked } from '@syzygy/polaris-generation-core/live';
 import { encodeShapePack, injectedPacksRefusal, shapePackRefusal, type ShapePack, type ShapePackHarvester, type ShapePackRecognizer } from './shape-packs.js';
 
 // syzygy-3efd.46 (REQ-polaris-generation-034 version 2.75): the harvesters' interpreter, from a tree listing, the committed declared-source
@@ -27,9 +28,9 @@ beforeAll(() => {
 });
 
 type Tree = Record<string, string>;
-function fixture(tree: Tree, mayRead: readonly string[]) {
+function fixture(tree: Tree, mayRead: readonly string[], modes: Readonly<Record<string, string>> = {}) {
   const asked: string[] = [];
-  const entries = Object.keys(tree).map((p) => ({ path: p, mode: '100644', id: createHash('sha1').update(p).digest('hex') }));
+  const entries = Object.keys(tree).map((p) => ({ path: p, mode: modes[p] ?? '100644', id: createHash('sha1').update(p).digest('hex') }));
   const read = async (p: string): Promise<VerifiedBlob> => {
     asked.push(p);
     if (!mayRead.includes(p)) throw new Error(`the reader double was asked for ${JSON.stringify(p)}, which the dispositions do not read`);
@@ -92,7 +93,7 @@ describe('decision-record harvester (version 2.75)', () => {
       'docs/decisions/0005-x.md': '# Withheld five\n',
       'docs/guide/install.md': '# Install guide\n',
       'docs/adr/0009-old.rst': 'Old\n===\n',
-      'docs/adr/0006-keys.md': `# Keys\n\n## Status\n\nAccepted\n\nnotes\n${PLANTED}\n`,
+      'docs/adr/0006-keys.md': `# Keys\n\n## Status\n\nAccepted\n\n${PLANTED}\n`,
       'docs/adr/0007-x.md': '# Seven\n\n<script>alert(1)</script>\n',
       [`docs/${PLANTED}/0008-x.md`]: '# Eight\n',
     };
@@ -174,6 +175,33 @@ describe('decision-record harvester (version 2.75)', () => {
     expect(h.harvests[1]!.files.at(-1)).toEqual(unknown('docs/rfc/0002-b.md', 'over-read-limit'));
   });
 
+  // R46-CODE finding 1: the gate comes before every disposition that names a path, so a symbolic link of another class and a path that
+  // cannot be cited, each under the pattern, are counted by the gate and never named as Unknown.
+  it('counts a symbolic link and an uncitable path at the gate, before the dispositions that would name them', async () => {
+    const long = `docs/adr/${'x'.repeat(520)}.txt`, control = 'docs/adr/a\u0001b.txt';
+    const tree: Tree = { 'docs/adr/link': 'docs/adr/0002-x.md', [long]: 'x\n', [control]: 'x\n', 'docs/adr/0002-x.md': '# 2. X\n' };
+    const f = fixture(tree, ['docs/adr/0002-x.md'], { 'docs/adr/link': '120000' });
+    const h = records(await derive([packOf('adr', [{ id: 'decisions', kind: 'decision-records', path: 'docs/adr/*' }])], f));
+    expect([h.candidates, h.withheld + h.otherClass, h.inferred, h.unknown, h.files]).toEqual([4, 3, 1, 0, [inferred('docs/adr/0002-x.md', 1)]]);
+    const text = JSON.stringify(h);
+    for (const absent of ['docs/adr/link', 'xxxxxxxx', 'a\u0001b', JSON.stringify('a\u0001b').slice(1, -1), 'path-not-citable', 'symbolic-link']) expect(text).not.toContain(absent);
+  });
+
+  // R46-CODE note 2: a card's title and status lie on the lines check's quotation locator counts, so a draft that quotes a card's text
+  // and cites its path and line is located there, with CRLF, CR and LF line ends alike.
+  it('gives each card the line the quotation locator of check finds its text on', async () => {
+    for (const end of ['\n', '\r\n', '\r']) {
+      const body = ['# 2. Use PostgreSQL ##', '', '## Status ##', '', 'Accepted', ''].join(end);
+      const h = records(await derive([packOf('adr', [ADR])], fixture({ 'docs/adr/0002-use-postgres.md': body }, ['docs/adr/0002-use-postgres.md'])));
+      const card = h.cards[0]!;
+      const tracked = normaliseTracked(body);
+      for (const [quote, line] of [['Use PostgreSQL', card.title.line], [card.title.text, card.title.line], [card.status!.text, card.status!.line]] as const) {
+        expect([JSON.stringify(end), quote, locateQuote(body, tracked, quote, line, line).found]).toEqual([JSON.stringify(end), quote, true]);
+      }
+      expect(locateQuote(body, tracked, 'Use PostgreSQL', 2, 2).found).toBe(false);
+    }
+  });
+
   it('is complete, with no card, over records whose candidates match nothing; candidates 0 is the sign', async () => {
     const h = records(await derive([packOf('adr', [ADR])], fixture({ 'docs/other/a.md': '# A\n' }, [])));
     expect([h.candidates, h.files, h.cards, h.complete]).toEqual([0, [], [], true]);
@@ -194,6 +222,9 @@ describe('Markdown reading of a decision record (version 2.75)', () => {
     expect(readDecisionRecord('---\ntitle: x\n# Hidden\n---\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 5 }, status: null });
     expect(readDecisionRecord('---\n# Hidden\n...\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 4 }, status: null });
     expect(readDecisionRecord('---\n# Hidden\n')).toEqual({ ok: false, parseFault: 'no-title' });
+    // A fence opened inside front matter is recognized over the whole body, so it runs on past the block and hides the rest: no-title,
+    // fail-closed (R46-CODE note 6).
+    expect(readDecisionRecord(`---\nx: |\n  ${FENCE}\n---\n# Shown\n`)).toEqual({ ok: false, parseFault: 'no-title' });
     expect(readDecisionRecord('<!--\n# Hidden\n-->\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 4 }, status: null });
     expect(readDecisionRecord('# Hidden <!--\n-->\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 3 }, status: null });
     expect(readDecisionRecord('<!-- one line --> # x\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 2 }, status: null });

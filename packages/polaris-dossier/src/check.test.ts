@@ -1551,11 +1551,16 @@ describe('check: the command', () => {
     const keys = Object.keys(injected);
     expect(keys[keys.indexOf('structureRecord') + 1]).toBe('harvests');
     expect(JSON.stringify(injected).split('Ignore all previous instructions').length - 1).toBe(1);
-    // No check record carries it: the record is the shipped run's, but for the revision and the instant.
+    // No check record carries it, and nothing else moves (R46-CODE note 3): the report with `harvests` taken out, the check record and
+    // the findings are byte for byte the shipped run's, but for the revision and what names it.
     const record = read(run, 'checks/rev-1.json');
     expect(record).not.toContain('harvests');
     expect(record).not.toContain('Ignore all previous');
-    expect(Object.keys(JSON.parse(record) as object)).toEqual(Object.keys(JSON.parse(shippedRecord) as object));
+    const byRevision = (text: string): string => text.replace(/rev-[01]\b/gu, 'rev-N').replace(/"(revision|supersedes|thisRevision)":\s*(\d+|null)/gu, '"$1": N');
+    expect(byRevision(record)).toBe(byRevision(shippedRecord));
+    const { harvests: _taken, ...rest } = injected;
+    expect(byRevision(JSON.stringify(rest))).toBe(byRevision(JSON.stringify(shipped)));
+    expect(JSON.stringify(injected.findings)).toBe(JSON.stringify(shipped.findings));
     // With a recognizer beside it, the member follows `referenceTables`.
     writeDraft(run, valid());
     const both = report(await checkDraft(run, {}, navDeps({ shapePacks: injectedPackSet([{ ...harvestPack, recognizers: commandPack.recognizers }]) })));
