@@ -5,6 +5,6 @@
 - [x] Wire the overlay into `scripts/check_spec_reconciliation.py` (pending until its row) and `scripts/count_polaris_effective_scenarios.py`, with selftest cases.
 - [x] One independent fresh-context review (CC-REV-4), arranged by the lead (R-TERMORDER-SPEC-1, REVISE); raw retained, findings dispositioned in `design.md` and repaired.
 - [x] The code, on `agent/syzygy-3efd.52`, after the review: schema v27, the field-version findings, rule `term-order`, brief v35; a mutation run.
-- [ ] Append the agent-adoption row naming the installing commit, with its revert command (A-376).
+- [x] Append the agent-adoption row naming the installing commit, with its revert command (A-376).
 - [x] Rebuild over 2.77 when it lands (design D7), with a script-derived proof that the rebuild is mechanical (`docs/evidence/syzygy-3efd-52/term_order_rebuild_proof_over_2_77.py`).
 - [ ] Create the version tag `polaris-dossier-term-order-v2.78` at the spec commit the row names.
