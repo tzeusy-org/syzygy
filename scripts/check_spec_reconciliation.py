@@ -12461,13 +12461,25 @@ def _pinned_blob(git_root, oid, rel):
     return "blob", sha(blob.stdout)
 
 
+#: The clone this checker file sits in, fixed at import: `ROOT` is rebound to a
+#: scratch tree by the selftest's CLI controls, and a scratch tree has no `.git`.
+_CHECKER_CLONE = Path(__file__).resolve().parent.parent
+
+
 def _pin_git_root(root):
-    """The object store a pin is read from: the tree's own, or this checker's for a scratch copy.
+    """The object store a pin is read from: the tree's own, or this checker's clone for a scratch copy.
 
     A commit names its bytes, so any clone holding it gives the same answer;
     a scratch copy of the inputs has no `.git` and reads the checker's clone.
+    Where neither is a clone, every pin reads as absent: Unknown, never a pass.
     """
-    return str(Path(root) if (Path(root) / ".git").exists() else ROOT)
+    return str(Path(root) if (Path(root) / ".git").exists() else _CHECKER_CLONE)
+
+
+def _is_reviewed_row(line):
+    """A ledger row some reviewed-version binding recognizes (each `x_rows` has its `is_x_row`)."""
+    found = _REVIEWED_CALL.findall(Path(__file__).read_text(encoding="utf-8"))
+    return any(globals()["is_" + rows[:-len("_rows")] + "_row"](line) for rows, *_ in found)
 
 
 def check_row_pins(root, report):
@@ -12787,16 +12799,19 @@ def _tree_framing_mutant(root):
             (REGISTRY, POLICY, FAMILY_SPECS["PWB"]), package, "R6=0")
 
 
-def _repin(is_row, new_oid):
-    """Each row `is_row` recognizes, with its pinned commit replaced everywhere in the row by `new_oid(commit)`."""
+def _repin(new_oid):
+    """The ledger's last reviewed-version row that pins a full commit, with that commit replaced
+    everywhere in the row by `new_oid(commit)`: the newest such row the tree holds, whichever
+    history the selftest has projected it to."""
     def mutate(text):
-        out = []
-        for line in text.split("\n"):
-            cells = [cell.strip() for cell in line.split("|")[1:-1]]
-            if is_row(line) and len(cells) > 2 and re.fullmatch(r"`[0-9a-f]{40}`", cells[2]):
-                line = line.replace(cells[2][1:-1], new_oid(cells[2][1:-1]))
-            out.append(line)
-        return "\n".join(out)
+        lines = text.split("\n")
+        for at in range(len(lines) - 1, -1, -1):
+            cells = [cell.strip() for cell in lines[at].split("|")[1:-1]]
+            if (len(cells) > 2 and re.fullmatch(r"`[0-9a-f]{40}`", cells[2])
+                    and _is_reviewed_row(lines[at])):
+                lines[at] = lines[at].replace(cells[2][1:-1], new_oid(cells[2][1:-1]))
+                break
+        return "\n".join(lines)
     return mutate
 
 
@@ -12811,12 +12826,12 @@ def mutants(root):
         # first parent (a row left on a pre-rebuild commit), to a commit no
         # clone holds, and its named exemption made stale.
         ("adoption-row-pin-predecessor", AGENT_ADOPTIONS,
-         _repin(is_dharv_row, lambda oid: subprocess.run(
-             ["git", "-C", str(ROOT), "rev-parse", f"{oid}^"], capture_output=True,
+         _repin(lambda oid: subprocess.run(
+             ["git", "-C", str(_CHECKER_CLONE), "rev-parse", f"{oid}^"], capture_output=True,
              text=True, check=True).stdout.strip()),
          "R8:not the reviewed subject"),
         ("adoption-row-pin-unfetched", AGENT_ADOPTIONS,
-         _repin(is_dharv_row, lambda oid: "f" * 40),
+         _repin(lambda oid: "f" * 40),
          "R8:a commit this clone does not hold"),
         ("adoption-row-pin-exemption-stale", AGENT_ADOPTIONS,
          _replace("| A-331 | ", "| A-331x | "), "R8:which no A-331 row pins"),
