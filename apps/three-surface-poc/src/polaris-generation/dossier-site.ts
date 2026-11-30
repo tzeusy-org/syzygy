@@ -5,7 +5,7 @@ import {
   CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
   generationSourceIdentity, generationSpanRange, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
-  type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
+  type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
 import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutState, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderStateSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
@@ -1098,6 +1098,16 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // The pages that render a state figure's two forms (version 2.67), with the laid-out widths each draws: they alone carry a width rule for
   // each, and the badges' and the key's rules.
   const stateWidths = new Map<string, Set<number>>();
+  // A v26 draft (version 2.77): each page drawing the deployment view, with its figure's width, for the map forms' style rules.
+  const deploymentWidths = new Map<string, number>();
+  const deploymentOn = (from: string, kind: 'section' | 'deep-dive', id: string, index: string): string => {
+    const view = local?.deploymentView;
+    if (view === undefined || !(local?.deploymentPages ?? []).some(page => page.kind === kind && page.id === id)) return '';
+    const drawn = deploymentFigure(view, index);
+    if (drawn === undefined) return '';
+    deploymentWidths.set(from, drawn.width);
+    return drawn.html;
+  };
   // A v24 diagram's question (REQ-polaris-generation-034 version 2.74), after its title in its caption; each page holding one carries its rule.
   const figureQuestion = (d: DraftDiagram, _from: string): string => (d.question === undefined ? '' : questionSpan(d.question));
   // A v24 draft's figures that no diagram backs each hold a fixed question in Syzygy's words (version 2.74, R-VIEWS-SPEC-1 B1).
@@ -1421,7 +1431,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}${deploymentWidths.has(path) ? `${MAP_FORMS_CSS}${mapWidthQuery(deploymentWidths.get(path)!)}` : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
@@ -1465,7 +1475,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       return `<div class="depth" data-depth="${depth}">${markup}</div>`;
     };
     const figures = draft.diagrams.map((d, i) => (d.home === undefined || (d.home.kind === 'deep-dive' && !deepPaths.has(d.home.id))) && d.sectionId === section.id
-      ? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('');
+      ? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('')
+      // A v26 deployment page with no placement of its own (version 2.77): the deployment view, after the figures whose home it is.
+      + deploymentOn(from, 'section', section.id, `deployment-${section.id}`);
     const dives = draft.deepDives.filter(dive => dive.sectionId === section.id).map(dive => dive.disposition.kind === 'produced'
       ? `<li><a href="${escape(href(from, deepPaths.get(dive.id)!))}">Explore: ${escape(dive.title)}</a></li>` : `<li>${notice(from, dive.id, dive.disposition)}</li>`).join('');
     // An operator-agent section leads with its diagrams (syzygy-mea.10.4); the provider mode's bytes are pinned, so its figures follow.
@@ -1615,7 +1627,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     rank = 2;
     const parent = draft.sections.find(section => section.id === dive.sectionId)!;
     // A deep dive leads with the figures whose home it is, as a section does (syzygy-3efd.18).
-    const diveFigures = draft.diagrams.map((d, i) => d.home?.kind === 'deep-dive' && d.home.id === dive.id ? diagram(path, d, i) : '').join('');
+    const diveFigures = draft.diagrams.map((d, i) => d.home?.kind === 'deep-dive' && d.home.id === dive.id ? diagram(path, d, i) : '').join('')
+      + deploymentOn(path, 'deep-dive', dive.id, `deployment-${dive.id}`);
     add(path, 1, dive.title, `<section id="deep-dive-${escape(dive.id)}" data-reading-level="2"${topicAttr(dive.id)}${sectionHue(dive.sectionId)}><span class="eyebrow">Deep dive · <a href="${escape(sectionHref(path, parent.id))}">${escape(parent.title)}</a></span><h1>${escape(dive.title)}</h1>${bannerFor(`run-stopped/dive/${dive.id}`)}${diveFigures}${dive.paragraphs.map(b => block(path, b)).join('')}</section>`);
   }
 
@@ -1738,7 +1751,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (maps !== undefined) {
     const drawn = {
       directories: directoryMap(maps.derived, maps.manifests, asked), units: unitMap(maps.manifests, maps.derived, asked), ci: ciMap(maps.manifests, maps.derived, asked),
-      infrastructure: infrastructureMap(maps.manifests, maps.derived),
+      infrastructure: infrastructureMap(maps.manifests, maps.derived, local?.deploymentView),
     };
     for (const m of COMPUTED_MAPS) {
       const map = drawn[m.map];
@@ -1837,7 +1850,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ...(local.thesisBasis === undefined ? {} : { thesisBasis: { value: local.thesisBasis.value, declaredBy: 'the authoring session', label: 'Inferred', lineRendered: local.thesisBasis.lineRendered } }),
       ...(hero === undefined ? {} : { hero: { form: hero.form, diagram: !withheld && hero.form === 'figure' ? hero.diagram : null, rendered: heroRendered } }),
       ...(local.derivedStructure === undefined ? {} : { derivedStructure: derivedMachine(local.derivedStructure) }),
-      ...(maps === undefined || mapFigures === undefined ? {} : { computedMaps: computedMapsMachine(maps.derived, maps.manifests, mapFigures) }),
+      ...(maps === undefined || mapFigures === undefined ? {} : { computedMaps: computedMapsMachine(maps.derived, maps.manifests, mapFigures, local?.deploymentView) }),
       ...(testNames === undefined ? {} : { testNames: testNamesMachine(testNames.member) }),
       ...(roughEdges === undefined ? {} : { roughEdges: roughEdgesMachine(roughEdges.member) }),
       ...(docsAndCode === undefined ? {} : { docsAndCode: docsAndCodeMachine(docsAndCode.member) }),
@@ -2023,6 +2036,7 @@ export const FIXED_FIGURE_QUESTIONS = Object.freeze({
   directories: 'What are the repository\'s top-level directories?',
   units: 'Which packages and modules does this place declare?',
   ci: 'Which jobs does this workflow run, and what does each need?',
+  deployment: 'What does the repository declare it deploys, and what depends on what?',
 });
 export function figureKindsCss(stepper: boolean, containment: boolean, stateWidths: readonly number[] = []): string {
   const kinds = !containment ? (stepper ? FIGURE_KINDS_CSS : '')
@@ -2521,11 +2535,36 @@ export function ciMap(member: LocalManifestFacts, derived: LocalDerivedStructure
   return { main: manifestPage('ci', 'CI pipeline map', member, revision, CI_MAP_RULES, 'github-actions-workflow', '', body), widths, figures: widths.length };
 }
 
+/** The deployment view's figure (version 2.77): drawn only where its state is `drawn`, a computed map's figure of the infrastructure map. */
+export const DEPLOYMENT_VIEW_CAPTION = 'Deployment view: what the Compose, Kubernetes and Terraform files declare';
+export function deploymentFigure(view: LocalDeploymentView, index: string): { readonly html: string; readonly width: number } | undefined {
+  if (view.state !== 'drawn') return undefined;
+  return mapFigure('infrastructure', index, DEPLOYMENT_VIEW_CAPTION,
+    view.boxes.map(box => ({ id: box.id, label: box.label, epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(box.id)}"` })),
+    view.arrows.map(arrow => ({ id: arrow.id, from: arrow.from, to: arrow.to, label: 'depends on', epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(arrow.id)}"` })),
+    FIXED_FIGURE_QUESTIONS.deployment);
+}
+/** The deployment view's reasons for Unknown, and the sentences that state it is not drawn (version 2.77): literals of the requirement. */
+export const DEPLOYMENT_VIEW_UNKNOWN_REASONS = Object.freeze({
+  manifests: 'the infrastructure files of the tree are not established at this render',
+  unread: 'a candidate file of these rules was not read for facts or is not listed, and none read declares a service, an object, a resource or a module',
+  'not-listed': 'facts of the manifest files are counted and not listed, and none listed declares a service, an object, a resource or a module',
+});
+/** What the infrastructure map says of a deployment view it does not draw, or '' where it draws it. */
+function deploymentNote(view: LocalDeploymentView): string {
+  switch (view.state) {
+    case 'drawn': return '';
+    case 'too-many': return `<p class="map-note">${view.boxes.length} deployment boxes are declared: too many to draw in one figure, so they are listed below.</p>`;
+    case 'none-declared': return '<p class="deployment-omitted" data-deployment-view="none-declared">No deployment view is drawn: no Compose file, Kubernetes manifest or Terraform configuration of the tree declares a service, an object, a resource or a module.</p>';
+    case 'unknown': return `<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown: ${DEPLOYMENT_VIEW_UNKNOWN_REASONS[view.reason ?? 'manifests']}.</p>`;
+  }
+}
+
 /** The infrastructure map (infrastructure recognizers): the facts and file entries of the five infrastructure recognizers, rested on the render's member
- * as the unit map and the CI pipeline map rest on it, with no figure. */
-export function infrastructureMap(member: LocalManifestFacts, derived: LocalDerivedStructure): MapPage {
+ * as the unit map and the CI pipeline map rest on it, with no figure; for a v26 draft (`view`, version 2.77), with the deployment view. */
+export function infrastructureMap(member: LocalManifestFacts, derived: LocalDerivedStructure, view?: LocalDeploymentView): MapPage {
   const revision = derived.revision;
-  if (member.state !== 'derived') return { main: mapSection('infrastructure', 'Infrastructure map', manifestUnknown(revision, 'infrastructure files')), widths: [], figures: 0 };
+  if (member.state !== 'derived') return { main: mapSection('infrastructure', 'Infrastructure map', `${manifestUnknown(revision, 'infrastructure files')}${view === undefined ? '' : deploymentNote(view)}`), widths: [], figures: 0 };
   const facts = member.facts.filter(fact => INFRA_MAP_RULES.includes(fact.rule));
   const files = recognizersOf(member, INFRA_MAP_RULES).flatMap(r => r.files.filter(file => file.epistemic === 'inferred').map(file => ({ rule: r.rule, file })));
   const list = files.map(({ rule, file }) => {
@@ -2534,15 +2573,18 @@ export function infrastructureMap(member: LocalManifestFacts, derived: LocalDeri
       ? `<li data-manifest-path="${escape(file.path)}" data-epistemic="inferred">${escape(`${file.path}: no fact of the fields read.`)}</li>`
       : `<li data-manifest-path="${escape(file.path)}" data-epistemic="inferred">${escape(`${file.path}: ${counted(file.facts ?? 0, 'fact', 'facts')}.`)}<ul>${own.map(fact => factEntry(fact, revision)).join('')}</ul></li>`;
   }).join('');
-  const body = `<h2>Every declared fact</h2><ul class="map-facts">${list}</ul>`;
+  const figure = view === undefined ? undefined : deploymentFigure(view, 'map-infrastructure-1');
+  const body = `${view === undefined ? '' : figure?.html ?? deploymentNote(view)}<h2>Every declared fact</h2><ul class="map-facts">${list}</ul>`;
+  const ending = view === undefined ? 'No figure is drawn: no rule of this version draws one from these facts.'
+    : 'The deployment view below is drawn by rule deployment-view version 1 from the facts of compose-file, kubernetes-manifest and terraform-configuration.';
   return {
-    main: manifestPage('infrastructure', 'Infrastructure map', member, revision, INFRA_MAP_RULES, ruleList(INFRA_MAP_RULES), 'No figure is drawn: no rule of this version draws one from these facts.', body),
-    widths: [], figures: 0,
+    main: manifestPage('infrastructure', 'Infrastructure map', member, revision, INFRA_MAP_RULES, ruleList(INFRA_MAP_RULES), ending, body),
+    widths: figure === undefined ? [] : [figure.width], figures: figure === undefined ? 0 : 1,
   };
 }
 
 /** `machine.json`'s `computedMaps` member: beside `derivedStructure` and outside `reviewStatus`. */
-export function computedMapsMachine(derived: LocalDerivedStructure, member: LocalManifestFacts, figures: { readonly directories: number; readonly units: number; readonly ci: number; readonly infrastructure: number }): unknown {
+export function computedMapsMachine(derived: LocalDerivedStructure, member: LocalManifestFacts, figures: { readonly directories: number; readonly units: number; readonly ci: number; readonly infrastructure: number }, view?: LocalDeploymentView): unknown {
   const derivedMember = member.state === 'derived' ? member : undefined;
   const of = (rules: readonly string[]): unknown => ({
     facts: derivedMember === undefined ? [] : derivedMember.facts.filter(fact => rules.includes(fact.rule)),
@@ -2561,5 +2603,7 @@ export function computedMapsMachine(derived: LocalDerivedStructure, member: Loca
     units: { figures: figures.units, ...(of(UNIT_MAP_RULES) as object) },
     ci: { figures: figures.ci, ...(of(CI_MAP_RULES) as object) },
     infrastructure: { figures: figures.infrastructure, ...(of(INFRA_MAP_RULES) as object) },
+    // A v26 draft (version 2.77): the deployment view's state and counts; which pages show it is not published.
+    ...(view === undefined ? {} : { deploymentView: { rule: 'deployment-view', ruleVersion: 1, state: view.state, boxes: view.boxes.length, arrows: view.arrows.length } }),
   };
 }

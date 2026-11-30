@@ -262,6 +262,16 @@ export type LocalManifestFacts =
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 
+/** The deployment view of rule `deployment-view` version 1 (REQ-polaris-generation-034 version 2.77): boxes and arrows projected from the
+ * Compose, Kubernetes and Terraform facts of `manifestFacts`, each keeping its fact's identity, and one of four states. `reason` is set only
+ * where the state is `unknown`; `arrows` is empty unless the state is `drawn`, and `boxes` empty unless it is `drawn` or `too-many`. */
+export interface LocalDeploymentView {
+  readonly state: 'drawn' | 'too-many' | 'none-declared' | 'unknown';
+  readonly reason: 'manifests' | 'unread' | 'not-listed' | null;
+  readonly boxes: readonly { readonly id: string; readonly label: string }[];
+  readonly arrows: readonly { readonly id: string; readonly from: string; readonly to: string }[];
+}
+
 /** The declared test names this render derived itself (REQ-polaris-generation-034 version 2.42): four lexical recognizers' names in the
  * admitted test files of the pinned tree, each Inferred, mapped to its unit by rule `top-level-unit`. */
 export interface LocalTestNamesFile {
@@ -796,6 +806,13 @@ export interface LocalRenderInput {
   readonly readingDepth?: true;
   /** A v24 draft (REQ-polaris-generation-034 version 2.74): each figure Syzygy draws itself holds a fixed question in its caption. */
   readonly figureQuestions?: true;
+  /** A v26 draft (REQ-polaris-generation-034 version 2.77): the deployment view drawn on the infrastructure map and on each produced
+   * deployment page listed in `deploymentPages`, and published in `computedMaps.deploymentView`. Absent for every earlier draft, so its
+   * pages and machine view keep their bytes. */
+  readonly deploymentView?: LocalDeploymentView;
+  /** The ids of the produced sections and deep dives of `pageType` `deployment` that home no `placement` figure (version 2.77): each
+   * shows the deployment view where its state is `drawn`. Present only with `deploymentView`; read by the renderer, never published. */
+  readonly deploymentPages?: readonly { readonly kind: 'section' | 'deep-dive'; readonly id: string }[];
   /** A schema-v22 draft's running example (REQ-polaris-generation-034 version 2.66): its title as the render shows it (`Withheld item`
    * where a secret detector matches it), each step's paragraph and the page the draft places it on, and the pages of the sections
    * `passesBy` names. The ribbon renders from it alone, and only where every step's paragraph is drawn on its page. Absent for every

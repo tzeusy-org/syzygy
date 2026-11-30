@@ -1,0 +1,105 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { deploymentView } from './deployment-view.js';
+import type { VerifiedBlob } from './git-object-reader.js';
+import { deriveManifestFacts, type ManifestFacts } from './manifest-facts.js';
+import { buildDossierScreen, type DossierScreen } from './screen.js';
+
+// syzygy-3efd.42 (REQ-polaris-generation-034 version 2.77): rule `deployment-view` version 1 over the manifestFacts member the bound policy's
+// screen and the real recognizers derive from a tree, one fixture per format (Compose, Kubernetes, Terraform) and one that declares none.
+// Every expected view, label, identity, state and reason is a literal written from the fixture text before the rule ran.
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const SUBJECT = { repository: 'repository:o-r', commit: 'a'.repeat(40) };
+let V2: DossierScreen;
+beforeAll(() => {
+  const load = buildDossierScreen(new Uint8Array(readFileSync(path.join(ROOT, '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json'))), true, SUBJECT, 'public');
+  if (!load.ok) throw new Error(load.why);
+  V2 = load.screen;
+});
+
+const idOf = (p: string): string => createHash('sha1').update(p).digest('hex');
+/** The member the recognizers derive from `tree`, every file of it readable. */
+async function member(tree: Record<string, string>): Promise<ManifestFacts> {
+  const entries = Object.keys(tree).map((p) => ({ path: p, mode: '100644', id: idOf(p) }));
+  const read = async (p: string): Promise<VerifiedBlob> => ({ path: p, mode: '100644', id: '0'.repeat(40), bytes: new TextEncoder().encode(tree[p]!) });
+  return deriveManifestFacts({ entries, screen: V2, consented: null, read });
+}
+
+const COMPOSE = 'services:\n  web:\n    image: nginx:1.27\n    ports:\n      - "8080:80"\n    depends_on: [api]\n  api:\n    image: app/api:2\n'
+  + '    depends_on:\n      - db\n      - cache\n  db:\n    image: postgres:16\n';
+const KUBERNETES = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n---\napiVersion: v1\nkind: Service\n';
+const TERRAFORM = 'resource "aws_instance" "web" {\n  ami = "x"\n}\n\nmodule "vpc" {\n  source = "./modules/vpc"\n}\n\nvariable "env" {}\n';
+
+describe('deployment view (rule deployment-view version 1, version 2.77)', () => {
+  it('Compose: one box per service, labelled with its one image, and a depends-on arrow only between services of the file', async () => {
+    expect(deploymentView(await member({ 'compose.yaml': COMPOSE }))).toEqual({
+      state: 'drawn', reason: null,
+      boxes: [
+        { id: '_manifest-1', label: 'service web: nginx:1.27' },
+        { id: '_manifest-5', label: 'service api: app/api:2' },
+        { id: '_manifest-9', label: 'service db: postgres:16' },
+      ],
+      // `api` depends on `cache`, which the file does not declare: that fact draws no arrow.
+      arrows: [{ id: '_manifest-4', from: '_manifest-1', to: '_manifest-5' }, { id: '_manifest-7', from: '_manifest-5', to: '_manifest-9' }],
+    });
+  });
+
+  it('Kubernetes: one box per object, `<kind> <name>`, and `<kind> with no name` where its name is null', async () => {
+    expect(deploymentView(await member({ 'deploy/app.yaml': KUBERNETES }))).toEqual({
+      state: 'drawn', reason: null,
+      boxes: [{ id: '_manifest-1', label: 'Deployment api' }, { id: '_manifest-2', label: 'Service with no name' }], arrows: [],
+    });
+  });
+
+  it('Terraform: one box per resource, `<type> <name>`, and per module, `module <name>`; a variable draws nothing', async () => {
+    expect(deploymentView(await member({ 'infra/main.tf': TERRAFORM }))).toEqual({
+      state: 'drawn', reason: null,
+      boxes: [{ id: '_manifest-1', label: 'aws_instance web' }, { id: '_manifest-2', label: 'module vpc' }], arrows: [],
+    });
+  });
+
+  it('none declared: a tree whose every candidate was read and lists no service, object, resource or module, though a make target is', async () => {
+    expect(deploymentView(await member({ Makefile: 'build:\n\tcc main.c\n', 'package.json': '{"name": "a"}' }))).toEqual({ state: 'none-declared', reason: null, boxes: [], arrows: [] });
+    expect(deploymentView(await member({}))).toEqual({ state: 'none-declared', reason: null, boxes: [], arrows: [] });
+  });
+
+  it('Unknown, never none declared, where a candidate file could not be read for facts', async () => {
+    expect(deploymentView(await member({ 'compose.yaml': 'services:\n  - web\n' }))).toEqual({ state: 'unknown', reason: 'unread', boxes: [], arrows: [] });
+    // A box from another file still draws: the state is `drawn` wherever there is a box.
+    expect(deploymentView(await member({ 'compose.yaml': 'services:\n  - web\n', 'infra/main.tf': TERRAFORM })).state).toBe('drawn');
+  });
+
+  it('Unknown for `manifests` where no member is established, and for `not-listed` where facts are counted and not listed', () => {
+    expect(deploymentView(undefined)).toEqual({ state: 'unknown', reason: 'manifests', boxes: [], arrows: [] });
+    expect(deploymentView({ format: 'polaris-dossier-manifest-facts/2', state: 'unknown', why: 'x' } as ManifestFacts)).toEqual({ state: 'unknown', reason: 'manifests', boxes: [], arrows: [] });
+    const unlisted = {
+      format: 'polaris-dossier-manifest-facts/2', state: 'derived', screeningPolicy: { policyId: 'p', policyVersion: '2.0.0', sha256: '0'.repeat(64) },
+      recognizers: [], facts: [], factsNotListed: 1,
+      remainder: { files: 0, secretPathsLeftOut: 0, candidates: 0, notCandidates: 0, places: [], placesNotListed: 0, filesInPlacesNotListed: 0, notCandidatesInPlacesNotListed: 0 },
+    } as unknown as ManifestFacts;
+    expect(deploymentView(unlisted)).toEqual({ state: 'unknown', reason: 'not-listed', boxes: [], arrows: [] });
+  });
+
+  it('too many: more than 25 boxes are listed and not drawn, with no arrow', async () => {
+    const tf = Array.from({ length: 26 }, (_, i) => `resource "null_resource" "r${i}" {}\n`).join('');
+    const view = deploymentView(await member({ 'main.tf': tf }));
+    expect([view.state, view.reason, view.boxes.length, view.arrows.length, view.boxes[25]]).toEqual(['too-many', null, 26, 0, { id: '_manifest-26', label: 'null_resource r25' }]);
+    const at25 = deploymentView(await member({ 'main.tf': tf.split('\n').slice(0, 25).join('\n') }));
+    expect([at25.state, at25.boxes.length]).toEqual(['drawn', 25]);
+  });
+
+  it('a depends-on naming a service only another file declares draws no arrow: no box of one file is joined to one of another', async () => {
+    const view = deploymentView(await member({
+      'compose.yaml': 'services:\n  web:\n    image: a\n    depends_on: [db]\n',
+      'other/compose.yaml': 'services:\n  db:\n    image: b\n',
+    }));
+    expect(view).toEqual({
+      state: 'drawn', reason: null,
+      boxes: [{ id: '_manifest-1', label: 'service web: a' }, { id: '_manifest-4', label: 'service db: b' }], arrows: [],
+    });
+  });
+});

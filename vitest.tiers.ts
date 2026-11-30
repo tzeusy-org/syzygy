@@ -95,6 +95,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/polaris-dossier/src/code-marks.test.ts',
   'packages/polaris-dossier/src/containment-figure.test.ts',
   'packages/polaris-dossier/src/coverage-hold-flow.test.ts',
+  'packages/polaris-dossier/src/deployment-view-pages.test.ts',
   'packages/polaris-dossier/src/derived-base.test.ts',
   'packages/polaris-dossier/src/derived-record.test.ts',
   'packages/polaris-dossier/src/execution-flags.test.ts',
