@@ -8,11 +8,11 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-cli-library-packs/proposed/polaris-generation/spec.md` (dossier CLI and library packs version 2.69, row A-365, tag `polaris-dossier-cli-library-packs-v2.69`; sha256 `147963a23d80cb28ff7410f94f5563754ae40e2f8b9f42bfc0c74e7ce043044a`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-example-premise/proposed/polaris-generation/spec.md`, sha256 `7ca9ee65e9e30ad6fe96fcc2baf47b8d6e3a26717c6fe1490e6b0be8e7662e7d`) replaces that text, composed after version 2.69. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.69's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-size-coverage/proposed/polaris-generation/spec.md` (dossier size and coverage version 2.70, row A-366, tag `polaris-dossier-size-coverage-v2.70`; sha256 `8be643e4eb9bff3f2a3fc0307136e8f3cffd4310c0db46ad4d404dd717a34119`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-example-premise/proposed/polaris-generation/spec.md`, sha256 `e6923546a60b283cf4bd781c4900e0bf86fc4cb9fe5453596febb157e24f11c4`) replaces that text, composed after version 2.70. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.70's, byte for byte (and 2.69's, which 2.70 carries unchanged).
 
 ## Carried unchanged
 
-[Observed] Of the predecessor requirement's 3035 lines, 3030 appear byte for byte and in order in the new text; 5 lines are amended in place, 0 removed and 20 inserted. Below, each edit is one item, so a line edited in several places gives several items (8 items over 5 lines). Of the 438 predecessor scenarios, every one is carried, and one, "The running example's ribbon links its steps across pages", has its WHEN line amended to name the file `e1` and `e2` cite. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-55/example_premise_build_spec.py`, which reproduces the spec byte for byte).
+[Observed] Of the predecessor requirement's 3102 lines, 3097 appear byte for byte and in order in the new text; 5 lines are amended in place, 0 removed and 20 inserted. Below, each edit is one item, so a line edited in several places gives several items (8 items over 5 lines). Of the 448 predecessor scenarios, every one is carried, and one, "The running example's ribbon links its steps across pages", has its WHEN line amended to name the file `e1` and `e2` cite. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-55/example_premise_build_spec.py`, which reproduces the spec byte for byte).
 
 ## Amended in place
 
@@ -24,12 +24,12 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 - After "…an example file of the project": displaced "is not checked by this version."; now "(below).".
 - After "…to v17 and in schema v2.": inserted "For the running example's premise, vary the first step's cited paths over each premise class, each set-apart ground and an ordinary source file, each with its path held by the structure record, excluded by screening, matched by a secret detector, absent from the pinned tree and missing from the citation, with the first step resolved, unresolved and drawing each finding of version 2.66.".
 - After "…requirement's words, outside the coverage code.": inserted "For the running example's premise, fix each cited path's expected class and each expected finding as literals written from the requirement's words, outside the check code.".
-- After "…count; or a provider-mode byte changes.": inserted "For the running example's premise: a premise citing only ordinary source, vendored or generated paths passes check; a premise citing a test, an example or a documentation file is refused; a path the structure record does not hold names a premise file; the rule reads a body of its own; or the render refuses a draft that passed check under version 2.69 for its premise.".
+- After "…count; or a provider-mode byte changes.": inserted "For the running example's premise: a premise citing only ordinary source, vendored or generated paths passes check; a premise citing a test, an example or a documentation file is refused; a path the structure record does not hold names a premise file; the rule reads a body of its own; or the render refuses a draft that passed check under version 2.70 for its premise.".
 - After "…resting on sources and citing one": displaced "file;"; now "file, `README.md` for `e1` and `e2`;".
 
 ### Version 2.66's deferral, amended
 
-[Observed] Version 2.66 deferred the premise rule to this version by name. Its sentence is amended in place, not removed; the four word changes above that follow "…example's premise, the case it follows;" are this one sentence. Before (version 2.69's text, as written by 2.66):
+[Observed] Version 2.66 deferred the premise rule to this version by name. Its sentence is amended in place, not removed; the four word changes above that follow "…example's premise, the case it follows;" are this one sentence. Before (version 2.70's text, as written by 2.66):
 
 > The first step states the example's premise, the case it follows; whether its citations name a test or an example file of the project is not checked by this version.
 
@@ -58,8 +58,8 @@ After (this version):
 >
 > #### Scenario: A stored draft whose premise cites ordinary source still renders
 >
-> - **WHEN** the v22 draft of the first running-example scenario, its `e1` citing only `src/note.c`, passed check under version 2.69 and its draft layer is in force
-> - **THEN** the render under this version re-checks it, reports no finding, and writes every page and `machine.json` byte for byte as version 2.69 writes them
+> - **WHEN** the v22 draft of the first running-example scenario, its `e1` citing only `src/note.c`, passed check under version 2.70 and its draft layer is in force
+> - **THEN** the render under this version re-checks it, reports no finding, and writes every page and `machine.json` byte for byte as version 2.70 writes them
 > - **AND** a new check of the same draft under this version reports the finding of version 2.71 at `$.example.steps[0]`, and the provider golden's bytes are unchanged
 
 Every other new sentence is appended to or set inside an existing line and appears above as an amendment.

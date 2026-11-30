@@ -534,12 +534,12 @@ a private repository reads no size, so its bands count files and its tier is Unk
 With the size and coverage version effective, Polaris has 39 requirements and 778 scenarios.
 
 [Example premise amendment 2.71](openspec/changes/dossier-example-premise) is agent-adopted in A-369.
-It replaces REQ-polaris-generation-034 from version 2.69, the CLI and library packs (438 to 441 scenarios):
+It replaces REQ-polaris-generation-034 from version 2.70, the size and coverage (448 to 451 scenarios):
 check reports a finding where the running example's first step cites no test, example or documentation file that the structure record holds
 and classes by its rules, so a path the record leaves out never counts; the render's re-check does not, so a stored draft that passed check
 still renders.
 
-With the example premise version effective, Polaris has 39 requirements and 771 scenarios.
+With the example premise version effective, Polaris has 39 requirements and 781 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

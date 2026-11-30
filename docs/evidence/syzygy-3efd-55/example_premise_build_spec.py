@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build, over the CLI and library packs 2.69, the MODIFIED REQ-polaris-generation-034 of version 2.71 (syzygy-3efd.55, pursuit
+"""Build, over the size and coverage 2.70, the MODIFIED REQ-polaris-generation-034 of version 2.71 (syzygy-3efd.55, pursuit
 2026-11-21 Q14 S2): check tests, by the cited path alone, that the running example's premise, its first step, cites a test, an example
 or a documentation file of the project.
 
@@ -19,10 +19,10 @@ import sys
 V = '2.71'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-PREDECESSOR = 'openspec/changes/dossier-cli-library-packs/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier CLI and library packs'
-PRED_VERSION = '2.69'
-PRED_NAME = 'CLI and library packs'
+PREDECESSOR = 'openspec/changes/dossier-size-coverage/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier size and coverage'
+PRED_VERSION = '2.70'
+PRED_NAME = 'size and coverage'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 
 lines = src.split('\n')
@@ -33,8 +33,8 @@ lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row 
             "MODIFIED requirement, REQ-polaris-generation-034, whose complete text below replaces the effective text that "
             f"the {PRED_NAME} version {PRED_VERSION} gave it. Check reports one more finding of kind `example` for a v22 or "
             "later draft: where the running example's first step, its premise, names a step's paragraph that cites no test, "
-            "example or documentation file of the project, judged by the cited path alone under the structure record's own "
-            "rules. The render's re-check does not report it, so a stored draft that passed check still renders the same bytes. "
+            "example or documentation file of the project that the structure record holds, judged by the class its own rules "
+            "give the path; a path the record leaves out never counts. The render's re-check does not report it, so a stored draft that passed check still renders the same bytes. "
             "No draft schema, brief, record, `machine.json` or page byte moves. Every other sentence and scenario of the "
             "predecessor is carried unchanged; the exact changes are in SEMANTIC-DELTA.md. Unmentioned effective requirements "
             "are unchanged.")
@@ -122,9 +122,9 @@ SCENARIOS = (
     "citation carrying no `path` it reports a `schema` finding at that citation and the finding of version 2.71\n\n"
     "#### Scenario: A stored draft whose premise cites ordinary source still renders\n\n"
     "- **WHEN** the v22 draft of the first running-example scenario, its `e1` citing only `src/note.c`, passed check under version "
-    "2.69 and its draft layer is in force\n"
+    f"{PRED_VERSION} and its draft layer is in force\n"
     "- **THEN** the render under this version re-checks it, reports no finding, and writes every page and `machine.json` byte for "
-    "byte as version 2.69 writes them\n"
+    f"byte as version {PRED_VERSION} writes them\n"
     "- **AND** a new check of the same draft under this version reports the finding of version 2.71 at `$.example.steps[0]`, and "
     "the provider golden's bytes are unchanged\n\n")
 once(NEXT, SCENARIOS + NEXT)
@@ -142,7 +142,7 @@ FALS_END = "the advice reaches a finding, the outcome or a stored record; the re
 once(FALS_END, FALS_END + " For the running example's premise: a premise citing only ordinary source, vendored or generated paths passes check; a premise "
      "citing a test, an example or a documentation file is refused; a path the structure record does not hold names a premise "
      "file; the rule reads a body of its own; or the render refuses a draft that passed check "
-     "under version 2.69 for its premise.")
+     f"under version {PRED_VERSION} for its premise.")
 
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_bytes(text.encode('utf-8'))

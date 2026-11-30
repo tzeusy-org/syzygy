@@ -1,6 +1,6 @@
 # Dossier example premise — version 2.71
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over CLI and library packs 2.69 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over size and coverage 2.70 (design D1, D7).
 
 ## Why
 

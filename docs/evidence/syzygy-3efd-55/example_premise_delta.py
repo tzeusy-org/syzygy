@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the example premise version 2.71 (over CLI and library packs 2.69) from the bytes of the predecessor and the new text. Usage: example_premise_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the example premise version 2.71 (over size and coverage 2.70) from the bytes of the predecessor and the new text. Usage: example_premise_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.71'
-PRED = 'openspec/changes/dossier-cli-library-packs/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-size-coverage/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-example-premise/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -79,7 +79,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier CLI and library packs version 2.69, row A-365, tag `polaris-dossier-cli-library-packs-v2.69`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.69. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.69's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier size and coverage version 2.70, row A-366, tag `polaris-dossier-size-coverage-v2.70`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.70. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.70's, byte for byte (and 2.69's, which 2.70 carries unchanged).
 
 ## Carried unchanged
 
@@ -93,7 +93,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ### Version 2.66's deferral, amended
 
-[Observed] Version 2.66 deferred the premise rule to this version by name. Its sentence is amended in place, not removed; the four word changes above that follow "…example's premise, the case it follows;" are this one sentence. Before (version 2.69's text, as written by 2.66):
+[Observed] Version 2.66 deferred the premise rule to this version by name. Its sentence is amended in place, not removed; the four word changes above that follow "…example's premise, the case it follows;" are this one sentence. Before (version 2.70's text, as written by 2.66):
 
 > {deferral_before}
 
