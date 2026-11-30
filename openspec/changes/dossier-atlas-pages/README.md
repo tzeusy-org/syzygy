@@ -2,9 +2,10 @@
 
 [Inferred] Version 2.73 of the dossier specification line: one MODIFIED REQ-polaris-generation-034 for bead syzygy-3efd.48 (pursuit 2026-11-21, Q10 slice 2). A tree past the ranked tier gets atlas pages:
 
-- rule `atlas-trigger` v1 holds where the size tier is `atlas`, or the tree has more than 300 top-level units, or its manifests declare more than 300 units; where none holds and one cannot be decided (as for a private repository, whose tier is Unknown), the trigger is Unknown, never false (VIS-2);
-- rule `atlas-cards` v1 gives one card to each declared unit no deep-read file belongs to, holding only what Syzygy derives: name, manifest path, declaring rule, and a floor of its dependents from the import facts, or Unknown;
-- cards hold no authored prose and no size, in either visibility; a unit a secret detector matches is counted and never named;
+- rule `atlas-trigger` v1 holds where the size tier is `atlas`, or the tree has more than 300 top-level units, or more than 300 manifest units; where none holds and one cannot be decided (as for a private repository, whose tier is Unknown), the trigger is Unknown, never false (VIS-2), and the size and coverage page says so;
+- the units are the manifest files of the four package rules, found by path alone in the tree listing, so no recognizer read bound or fact list bound caps them;
+- rule `atlas-cards` v1 gives one card to each unit no deep-read file belongs to, holding only what Syzygy derives: path, rule, the name a listed fact declares or Unknown, and a floor of its dependents from the import facts, or Unknown;
+- cards hold no prose but a declared name that passed the value checks, and no size, in either visibility; a unit a secret detector matches by path is counted and never named;
 - cards are grouped by the derived structure's listed top-level directories, 50 to a page, so every listed unit is on exactly one page.
 
 | File | What it holds |

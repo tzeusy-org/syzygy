@@ -10,13 +10,13 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: four lines amended in place, four paragraphs and ten scenarios added (`SEMANTIC-DELTA.md`).
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: four lines amended in place, four paragraphs and twelve scenarios added (`SEMANTIC-DELTA.md`).
 
 ## Non-goals
 
 [Inferred] Left out of this version:
 - any scout session, brief change or draft schema change: the atlas is computed by the render and needs nothing from the author;
-- cards for units no manifest declares (a bare top-level directory): the derived structure's directory map already states those;
+- cards for units no manifest file marks (a bare top-level directory): the derived structure's directory map already states those;
 - dependents in any language but TypeScript, or from manifest dependency declarations, since a name match is a claim that a declaration resolves (version 2.9);
-- any size, line count or object identifier on a card, in either visibility (design D6);
+- any size, line count or object identifier on a card, in either visibility, and any prose but a declared name that passed the value checks (design D2, D6);
 - domains below the top-level directory (design D7).

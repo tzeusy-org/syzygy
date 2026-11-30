@@ -4137,7 +4137,7 @@ ATLAS_REPLACES = (POLARIS_ID + "034",)
 ATLAS_COUNT_SCOPE = "With the atlas pages"
 ATLAS_COUNT_PREFIX = "With the atlas pages version effective, Polaris has "
 ATLAS_SUBJECTS = {
-    ATLAS_SPEC: "565c296ac9704bdb819c8b46bd6b7e7d6e7ccae0a4590f0e9ed699110ff77688",
+    ATLAS_SPEC: "36a9aeaeb0d8284b64feefde65b128ecf6cbaad258ec2e5a39e8164405df6085",
 }
 ATLAS_BOUND_PARTS = len(ATLAS_SUBJECTS)
 
