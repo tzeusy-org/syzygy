@@ -38,6 +38,8 @@ export interface BrowserPage {
   mouseMove(x: number, y: number): Promise<void>;
   /** Emulates a CSS media type, `print` or `screen`, for the page's style rules; an empty string restores the page's own. */
   emulateMedia(media: '' | 'print' | 'screen'): Promise<void>;
+  /** A PNG of the page region `clip` names, in CSS pixels from the document's top left, at the viewport's scale (syzygy-3efd.65). */
+  screenshot(clip: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): Promise<Uint8Array>;
   axTree(): Promise<readonly AxNode[]>;
   /** The browser-computed accessible name of each element of the array
    * `expression` evaluates to, in order (PWB-REQ-016 distinct names). The
@@ -221,6 +223,12 @@ class CdpPage implements BrowserPage {
 
   async emulateMedia(media: '' | 'print' | 'screen'): Promise<void> {
     await this.connection.send('Emulation.setEmulatedMedia', { media }, this.sessionId);
+  }
+
+  async screenshot(clip: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): Promise<Uint8Array> {
+    const shot = await this.connection.send<{ readonly data: string }>('Page.captureScreenshot',
+      { format: 'png', clip: { ...clip, scale: 1 }, captureBeyondViewport: true, fromSurface: true }, this.sessionId);
+    return Uint8Array.from(Buffer.from(shot.data, 'base64'));
   }
 
   async axTree(): Promise<readonly AxNode[]> {
