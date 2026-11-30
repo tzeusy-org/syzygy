@@ -451,9 +451,12 @@ describe('state figure: the old names stay graph kinds (version 2.67)', () => {
 // sha256 of each file, captured with this file's harness on the 2.66 code as it composes with main: agent/syzygy-3efd.54 at adc29d3a6
 // merged with main at d5386d622 (so top-unit coverage 2.84's pages), twice, the same bytes both times. Nothing rewrites them; a
 // merge of main that moves a page of the 2.66 code moves these and is recaptured the same way (first captured at 0b42150e9).
-// Recaptured 2026-11-30 for size and coverage 2.70 (syzygy-3efd.47), which adds reference/coverage.html and its navigation and
-// contents items: main now holds this code (#1090), so the 2.66 code is the 2.70 head at 1d9a2c0b4 with that landing merge,
-// 53914010a, reverted (`git revert -m 1`, this file and the tier list kept), the same bytes twice.
+// Recaptured 2026-11-30 for size and coverage 2.70 (syzygy-3efd.47): each map grew from 28 files to 29 by reference/coverage.html,
+// the page 2.70 adds, and every other file but derived-structure.json moved by what 2.70 names as the bytes that change (a
+// navigation item, the contents item, machine.json's and dossier.json's page entries, the size report's totals); the moves are
+// listed in docs/evidence/syzygy-3efd-47/size-coverage-pin-moves-2026-11-30.json. Main now holds this code (#1090), so the 2.66
+// code is the 2.70 head at ed126129b with that landing merge, 53914010a, reverted (`git revert -m 1`; this file, its sibling tests
+// and the tier list kept), captured twice (01:34:50Z and 01:34:54Z), the same bytes both times.
 const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'appendix.html': 'aecdbef443e06a9d8669b5ff1dfcc8a6f3ddc225c70007d052ee7b6dba29c5fe',
   'clarifications.html': '243887d72d5a1cd281e6a02711e6bb14bd9f56eb20c882aab4afce336a7326a9',
