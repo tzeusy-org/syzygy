@@ -114,7 +114,11 @@ MUTANTS = [
     ('rd-flag-dropped', RD, "      ...(hasPageViewForm(doc['schemaVersion']) ? { figureQuestions: true as const } : {}),\n", ""),
     ('site-rule-inline', SITE, "'.figure-question{display:block;font-weight:normal;color:var(--muted)}'", "'.figure-question{display:inline;font-weight:normal;color:var(--muted)}'"),
 ]
-EQUIVALENT = {}
+EQUIVALENT = {
+    'ck-unstripped': 'check hands its stripped draft to deriveFindings, the ledgers and the records, and each reads a section or deep dive by the members it names (id, title, paragraphs, subsections, disposition, walk), never by enumerating its members; the schema check admits any string at pageType and viewOmitted, so with them left in place every finding and record is the same. The strip is the requirement\'s "every other reader is handed a v24 draft without them", kept as a guard for a later reader; the reader that does enumerate members, the review packet, is pinned by the packet test',
+    'rd-unstripped': 'render builds DossierDraft from named members of each section and deep dive and re-derives findings over a draft whose schema admits any string at pageType and viewOmitted, so the pages, machine.json and records are the same bytes with them left in place; the byte-identity test pins the outcome, and the strip stays as the requirement\'s guard',
+    'rd-question-any-version': 'a draft of schema v23 or earlier that carries `question` draws a field-version finding, so it never passes check and render refuses it before reading a diagram; no rendered draft of an earlier schema can carry a question for the ungated reading to show',
+}
 def run_tests():
     with tempfile.NamedTemporaryFile('r', suffix='.json', dir='/home/orca/.tmp/spec86', delete=False) as f:
         report = f.name

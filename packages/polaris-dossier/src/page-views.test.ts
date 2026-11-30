@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { draftSchemaDocument } from './draft-schema.js';
+import { packetDraftView } from './review-packet.js';
 import { issueBrief } from './brief.js';
 import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
@@ -265,16 +266,26 @@ describe('page views: a missing view (version 2.74)', () => {
     }
   });
 
+  it('reads a figure homed on a deep dive as that deep dive\'s, never a section\'s of the same identity', async () => {
+    const doc = viewDraft([section('s1', 'runtime')], [FLOW('f', on('s1', 'deep-dive'))], [dive('s1', 'narrative')]);
+    expect(kindsOf((await findingsOf(A, doc)).findings, 'page-view')).toEqual([
+      { kind: 'page-view', at: '$.sections[0].pageType', detail: OWES('section s1', 'runtime', 'flow, sequence, swimlane, state, lifecycle or state-machine') }]);
+  });
+
   it('reads a page that is not produced as owing no view', async () => {
     const omitted = section('s2', 'runtime', { paragraphs: [], disposition: { kind: 'omitted', reason: 'Not needed here.', citations: [] } });
     expect(kindsOf((await findingsOf(A, viewDraft([section('s1', 'narrative'), omitted], []))).findings, 'page-view')).toEqual([]);
   });
 
   it('counts a figure for its own section alone, and asks no view of a section no Pole lists (R-VIEWS-SPEC-1 note 2)', async () => {
-    const doc = viewDraft([section('a', 'runtime'), section('b', 'narrative'), section('c', 'deployment')], [FLOW('f', on('b'))]);
+    const doc = viewDraft([section('a', 'runtime'), section('b', 'narrative'), section('c', 'deployment')], [FLOW('f', on('b'))], [dive('dd', 'deployment', { sectionId: 'a' })]);
     doc['poles'] = [{ label: 'How it runs', sections: ['a', 'b'] }];
+    // A deep dive has a page of its own, listed by no Pole, and owes its view.
     expect(kindsOf((await findingsOf(A, doc)).findings, 'page-view')).toEqual([
-      { kind: 'page-view', at: '$.sections[0].pageType', detail: OWES('section a', 'runtime', 'flow, sequence, swimlane, state, lifecycle or state-machine') }]);
+      { kind: 'page-view', at: '$.sections[0].pageType', detail: OWES('section a', 'runtime', 'flow, sequence, swimlane, state, lifecycle or state-machine') },
+      { kind: 'page-view', at: '$.deepDives[0].pageType', detail: OWES('deep dive dd', 'deployment', 'placement') }]);
+    doc['deepDives'] = [];
+    doc['figurePlan'] = doc['figurePlan'].filter((entry: Doc) => entry['home']['kind'] !== 'deep-dive');
     // Listed, the same section owes its view; and an omission on an unlisted section is refused as on a page that owes none.
     doc['poles'] = [{ label: 'How it runs', sections: ['a', 'b', 'c'] }];
     expect(kindsOf((await findingsOf(A, doc)).findings, 'page-view').map((f) => f.at)).toEqual(['$.sections[0].pageType', '$.sections[2].pageType']);
@@ -289,9 +300,12 @@ describe('page views: a missing view (version 2.74)', () => {
     const one = (await findingsOf(A, unknownKind)).findings;
     expect(one.some((f) => f.kind === 'schema' && f.at.startsWith('$.diagrams[0]'))).toBe(true);
     expect(kindsOf(one, 'page-view')).toEqual([]);
-    const wrongMembers = viewDraft([section('run', 'runtime')], [{ ...FLOW('f', on('run')), transitions: [move('x1', 'e-a', 'e-b', 'Odd')] }]);
+    // A flow on a workflow page, lacking its `view`: a figure-kind finding alone, and no guess that the page lacks its sequence.
+    const { view: _view, ...viewless } = FLOW('f', on('run'));
+    const wrongMembers = viewDraft([section('run', 'workflow')], [viewless]);
+    wrongMembers['model'] = { elements: [], relationships: [] };
     const two = (await findingsOf(A, wrongMembers)).findings;
-    expect(kindsOf(two, 'figure-kind').map((f) => f.at)).toEqual(['$.diagrams[0].transitions']);
+    expect(two.filter((f) => f.kind === 'schema' || f.kind === 'figure-kind').map((f) => [f.kind, f.at])).toEqual([['figure-kind', '$.diagrams[0]']]);
     expect(kindsOf(two, 'page-view')).toEqual([]);
     const unresolved = viewDraft([section('run', 'runtime'), section('dp', 'deployment')], [SEQ('q', on('rnu'))]);
     const three = (await findingsOf(A, unresolved)).findings;
@@ -342,15 +356,18 @@ describe('page views: a page type, an omission or a question out of bounds (vers
       { kind: 'page-view', at: '$.sections[4].viewOmitted', detail: OMIT_DETAIL('section p4') },
     ]);
     expect(findings.slice(-mine.length)).toEqual(mine);
+    // A string out of its bound, or naming no type, is this version's finding alone, never also the schema check's.
+    expect(findings.filter((f) => f.kind === 'schema' && /\.(?:question|pageType|viewOmitted)$/u.test(f.at)).map((f) => f.at)).toEqual(['$.diagrams[2].question']);
     expect(findings.filter((f) => f.at === '$.diagrams[2].question')).toEqual([{ kind: 'schema', at: '$.diagrams[2].question', detail: 'must be a string' }]);
   });
 
   it('refuses a page type and an omission that are not strings by the schema check alone', async () => {
-    const doc = viewDraft([section('s1', 3), section('s2', 'runtime', { viewOmitted: false })], [SEQ('d1', on('s1'))]);
+    const doc = viewDraft([section('s1', 3), section('s2', 'runtime', { viewOmitted: false }), section('s3', 'narrative', { viewOmitted: 7 })], [SEQ('d1', on('s1'))]);
     const { findings } = await findingsOf(A, doc);
     expect(kindsOf(findings, 'page-view')).toEqual([]);
     expect(findings.filter((f) => /^\$\.sections\[\d\]\.(?:pageType|viewOmitted)$/u.test(f.at))).toEqual([
-      { kind: 'schema', at: '$.sections[0].pageType', detail: 'must be a string' }, { kind: 'schema', at: '$.sections[1].viewOmitted', detail: 'must be a string' }]);
+      { kind: 'schema', at: '$.sections[0].pageType', detail: 'must be a string' }, { kind: 'schema', at: '$.sections[1].viewOmitted', detail: 'must be a string' },
+      { kind: 'schema', at: '$.sections[2].viewOmitted', detail: 'must be a string' }]);
   });
 
   it('counts code points, and white space as U+0009 to U+000D and U+0020 alone', async () => {
@@ -454,6 +471,10 @@ describe('page views: every figure shows its question in its caption (version 2.
       for (const caption of captions) expect(caption, name).toMatch(/<span class="figure-question">[^<]+<\/span>$/u);
       expect(body.split('.figure-question{').length - 1, name).toBe(1);
     }
+    // An excerpt whose file screening withholds is rendered unverified, and holds the same question.
+    const withheld = { kind: 'code', id: 'y', citation: { id: 'c-y', path: '.env', startLine: 1, endLine: 1 } };
+    const unverified = await rendered(B, viewDraft([section('s1', 'narrative', { paragraphs: [paragraph('p-s1'), withheld] })], []));
+    expect([...unverified.files.values()].join('')).toContain('as the agent gave them, unverified</span><span class="figure-question">What do these lines of the file say?</span></figcaption>');
     const older = await rendered(A, { ...viewDraft([section('s1', undefined, { paragraphs: [paragraph('p-s1'), excerpt] })], [], [], V23) });
     for (const [name, body] of older.files) expect(body, name).not.toContain('figure-question');
   });
@@ -494,6 +515,19 @@ describe('page views: a withheld question and unpublished scaffolding (version 2
       expect(body, name).not.toContain('pageType');
       expect(body, name).not.toContain('viewOmitted');
     }
+  });
+});
+
+describe('page views: the review packet (version 2.74)', () => {
+  it('hands the reviewer the draft without any page\'s type or omission, keeping each figure\'s question', () => {
+    const doc = viewDraft([section('s1', 'runtime', { viewOmitted: 'SENTINEL-OMISSION' })], [FLOW('f', on('s1'), 'What calls the store?')], [dive('d1', 'narrative', { viewOmitted: 'SENTINEL-DIVE' })]);
+    const view = packetDraftView(doc) as Doc;
+    for (const page of [...view['sections'], ...view['deepDives']]) {
+      expect(page).not.toHaveProperty('pageType');
+      expect(page).not.toHaveProperty('viewOmitted');
+    }
+    expect(view['diagrams'][0]['question']).toBe('What calls the store?');
+    expect(JSON.stringify(view)).not.toContain('SENTINEL');
   });
 });
 
