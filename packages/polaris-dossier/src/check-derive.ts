@@ -500,7 +500,7 @@ function figureStructure(doc: Readonly<Record<string, unknown>>, add: (finding: 
   for (const finding of pageViewFieldVersionFindings(doc)) add(finding);
   // `term` or `aliases` on a terminology item in a v24 or earlier draft (version 2.76): likewise, immediately after those.
   for (const finding of termFieldVersionFindings(doc)) add(finding);
-  // `introducedIn` on a terminology item in a v25 or earlier draft (version 2.78): likewise, immediately after those.
+  // `introducedIn` on a terminology item in a v26 or earlier draft (version 2.78): likewise, immediately after those.
   for (const finding of introductionFieldVersionFindings(doc)) add(finding);
   const idsOf = (values: unknown): Set<string> => new Set(list(values).flatMap((entry) => (isRecord(entry) && text(entry['id']) !== undefined ? [text(entry['id'])!] : [])));
   list(doc['diagrams']).forEach((diagram, i) => {
@@ -860,7 +860,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
   const pageViews = pageViewDraftSchema(parameters);
   // v25 is v24's schema with the terminology item's `term` and `aliases` (version 2.76).
   const terms = termDraftSchema(parameters);
-  // v27 is v25's schema with the terminology item's `introducedIn`, any string (version 2.78).
+  // v27 is v26's schema (v25's, version 2.77) with the terminology item's `introducedIn`, any string (version 2.78).
   const introductions = introductionDraftSchema(parameters);
   const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
@@ -919,7 +919,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       for (const at of pageViewFieldVersionPaths(doc)) subsectionPaths.add(at);
       // `term` or `aliases` on a terminology item in a v24 or earlier draft: likewise (version 2.76).
       for (const at of termFieldVersionPaths(doc)) subsectionPaths.add(at);
-      // `introducedIn` on a terminology item in a v25 or earlier draft: likewise (version 2.78).
+      // `introducedIn` on a terminology item in a v26 or earlier draft: likewise (version 2.78).
       for (const at of introductionFieldVersionPaths(doc)) subsectionPaths.add(at);
       // A view's `base` or a relationship's base end in a v12 or v14 draft: likewise; in a v15 draft, each read by its own form (version 2.35).
       const baseReading = baseSchemaReading(doc, current.defs);

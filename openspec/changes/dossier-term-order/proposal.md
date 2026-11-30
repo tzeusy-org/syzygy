@@ -1,6 +1,6 @@
 # Dossier term order — version 2.78
 
-[Inferred] A candidate change, decided by an agent under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10. It is built over glossary terms 2.76, the newest effective REQ-034 on main, and will be rebuilt over 2.77 when that version lands (design D7).
+[Inferred] A candidate change, decided by an agent under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10. It is built over deployment view 2.77, the newest effective REQ-034 on main; it was first drafted over glossary terms 2.76 and rebuilt over 2.77 when that version landed (design D7).
 
 ## Why
 

@@ -1,6 +1,6 @@
 # Design — term order (version 2.78)
 
-[Inferred] This is version 2.78 of REQ-polaris-generation-034, for syzygy-3efd.52. It is drafted on `agent/syzygy-3efd.52` over glossary terms 2.76 (`dossier-glossary-terms`, row A-374, tag `polaris-dossier-glossary-terms-v2.76`), the newest effective REQ-034 version on main at `19c2dac61` (#1105). It was repaired after spec review R-TERMORDER-SPEC-1 and corrected after code review R52-CODE (Review, below).
+[Inferred] This is version 2.78 of REQ-polaris-generation-034, for syzygy-3efd.52. It was drafted on `agent/syzygy-3efd.52` over glossary terms 2.76 (`dossier-glossary-terms`, row A-374, tag `polaris-dossier-glossary-terms-v2.76`), the newest effective REQ-034 version on main at `19c2dac61` (#1105), and rebuilt over deployment view 2.77 (`dossier-deployment-view`, row A-375, tag `polaris-dossier-deployment-view-v2.77`) once it landed at `a88d38c32` (#1106), as D7 planned. It was repaired after spec review R-TERMORDER-SPEC-1 and corrected after code review R52-CODE (Review, below).
 
 ## D1. The version label, the predecessor and the numbers
 
@@ -8,7 +8,7 @@
 - [Observed] On 2026-12-01, after a fetch, a sweep of every ref under `refs/remotes/origin` and `refs/tags` (690 refs) looked under `openspec/`, `.syzygy/`, `packages/`, `apps/` and `scripts/`.
   - It searched with `git grep -F` for four literals: `version 2.78`, `A-376`, `local-draft-v27` and `brief-v35`. None of the 690 refs holds any of them.
   - Control: the same sweep for `A-374` or `local-draft-v26` finds 6 refs.
-- [Observed] REQ-034 goes from 499 to 511 scenarios over 2.76. Polaris goes from 829 to 841 once adopted. These were re-derived after the review's repairs added one scenario. Both figures move when the change is rebuilt over 2.77 (D7).
+- [Observed] REQ-034 goes from 510 to 522 scenarios over 2.77. Polaris goes from 840 to 852 once adopted. Both were re-derived by `scripts/count_polaris_effective_scenarios.py` after the rebuild over 2.77 (D7); over 2.76 they were 499 to 511 and 829 to 841.
 
 ## D2. The introduction is declared, never derived
 
@@ -84,6 +84,7 @@
   - v27 becomes "a schema-v26 draft plus `introducedIn`".
   - Brief v35 becomes "brief v34 changed in three places".
   - A script-derived proof shows that the rebuild moves only the names of the predecessor.
+- [Observed] Done after 2.77 landed: the build script's predecessor, anchor (`Brief v34 SHALL issue schema v26;`) and fourteen predecessor names moved one version on. `docs/evidence/syzygy-3efd-52/term_order_rebuild_proof_over_2_77.py` compares the lines 2.78 adds over 2.76 and over 2.77 and finds them equal apart from those fourteen substitutions, each applied exactly once, with both negative controls refused (record `term-order-rebuild-proof-over-2.77-2026-12-01.json` beside it). The reconciliation wiring was replayed over 2.77's by `term_order_wire_reconciliation.py`.
 
 ## Residuals
 

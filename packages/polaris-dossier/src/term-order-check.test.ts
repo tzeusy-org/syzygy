@@ -36,7 +36,7 @@ const RENDERER_MODULE = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-p
 const NOW = Date.UTC(2026, 10, 23, 12, 0, 0);
 const LATER = NOW + 60_000;
 const RUN_ID = `run-${'e'.repeat(32)}`;
-const V24 = 'polaris-dossier-local-draft-v24', V25 = 'polaris-dossier-local-draft-v25', V27 = 'polaris-dossier-local-draft-v27';
+const V24 = 'polaris-dossier-local-draft-v24', V26 = 'polaris-dossier-local-draft-v26', V27 = 'polaris-dossier-local-draft-v27';
 
 const LIVE_POLICY = JSON.parse(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json'), 'utf8'));
 const POLICY = new TextEncoder().encode(JSON.stringify({
@@ -215,10 +215,10 @@ describe('term order: advice on check\'s report (version 2.78)', () => {
   });
 
   it('says an earlier draft cannot declare introductions; one carrying the member takes field-version, after term and aliases, in item order', async () => {
-    const earlier = withoutIntroductions(ordered('Writes go to the AOF.', [AOF()], V25));
+    const earlier = withoutIntroductions(ordered('Writes go to the AOF.', [AOF()], V26));
     const { report } = await reportOf(A, earlier);
     expect([report['outcome'], report['findings'], report['termOrderAdvice']]).toEqual(['passed', [], { rule: RULE, state: 'undeclared' }]);
-    const declared = ordered('Writes go to the AOF.', [AOF(), item('io', { term: 'I/O', introducedIn: 'p-start' })], V25);
+    const declared = ordered('Writes go to the AOF.', [AOF(), item('io', { term: 'I/O', introducedIn: 'p-start' })], V26);
     expect(await findingsOf(A, declared)).toEqual({ outcome: 'findings', findings: [
       { kind: 'field-version', at: '$.understanding.terminology[0].introducedIn', detail: '`introducedIn` needs draft schema polaris-dossier-local-draft-v27' },
       { kind: 'field-version', at: '$.understanding.terminology[1].introducedIn', detail: '`introducedIn` needs draft schema polaris-dossier-local-draft-v27' },
@@ -254,9 +254,9 @@ describe('term order: advice on check\'s report (version 2.78)', () => {
 });
 
 describe('term order: no published byte carries the member (version 2.78)', () => {
-  it('renders a v27 draft exactly as the same draft in schema v25 without the member, apart from bytes naming the schema or digest', async () => {
+  it('renders a v27 draft exactly as the same draft in schema v26 without the member, apart from bytes naming the schema or digest', async () => {
     const doc = ordered('Writes go to the AOF.');
-    const earlier = { ...withoutIntroductions(doc), schemaVersion: V25 };
+    const earlier = { ...withoutIntroductions(doc), schemaVersion: V26 };
     const a = await rendered(A, doc), b = await rendered(A, earlier);
     expect([...a.files.keys()].sort()).toEqual([...b.files.keys()].sort());
     for (const [name, body] of a.files) expect(body.includes('introducedIn'), name).toBe(false);

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""syzygy-3efd.52: wire REQ-polaris-generation-034 version 2.78 (term order) after its predecessor P, glossary terms 2.76, the
-newest effective version on main, by replaying the wiring that put P after its own predecessor PP, decision-record harvest 2.75, one
-version on: the method of docs/evidence/syzygy-ea4w-8/glossary_terms_wire_over_2_75.py, with its constants moved one version on.
-Version 2.77 (syzygy-3efd.42) is not on main; when it lands first, this version is rewired over it the same way.
+"""syzygy-3efd.52: wire REQ-polaris-generation-034 version 2.78 (term order) after its predecessor P, deployment view 2.77, the
+newest effective version on main, by replaying the wiring that put P after its own predecessor PP, glossary terms 2.76, one version
+on: the method of docs/evidence/syzygy-ea4w-8/glossary_terms_wire_over_2_75.py, with its constants moved one version on. (This
+version was first wired over 2.76 the same way, from 10759ec70 and 19c2dac61; 2.77 landed first, so it is rewired over 2.77.)
 
 Usage: term_order_wire_reconciliation.py <worktree> <subject sha256> <F0 dir>
-<F0 dir> holds `<name>.F0` and `<name>.F1`: each script at 10759ec70 (main after #1104, before 2.76's wiring) and at 19c2dac61 (main
-after #1105), which must equal the worktree's current script. The one commit between them that touches either script is
-syzygy-ea4w.8's rewire, 339ee7dbf. Each line 2.76's wiring amended gains this version's item after 2.76's; each block it inserted is
-inserted again, moved one version on (P to term order, PP to P). Two fix-ups the replay cannot derive are applied after, each
-anchored once: the selftest's bound-subject mutant, which must name a sentence of this version's own, and the name this version's
-selftest gives its mutants. P's name is plural and this version's singular, so `words` fixes the agreement the moves leave.
+<F0 dir> holds `<name>.F0` and `<name>.F1`: each script at 19c2dac61 (main after #1105, before 2.77's wiring) and at a88d38c32 (main
+after #1106), which must equal the worktree's current script. The commits between them that touch either script are
+syzygy-3efd.42's wiring of 2.77 over 2.76, read as one diff. Each line 2.77's wiring amended gains this version's item after
+2.77's; each block it inserted is inserted again, moved one version on (P to term order, PP to P). Two fix-ups the replay cannot
+derive are applied after, each anchored once: the selftest's bound-subject mutant, which must name a sentence of this version's
+own, and the name this version's selftest gives its mutants. `words` fixes the agreement P's sentences already carry.
 """
 import difflib
 import pathlib
@@ -20,10 +20,10 @@ import sys
 root, subject, base = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3])
 assert re.fullmatch(r'[0-9a-f]{64}', subject)
 # P: its constant prefix, words, change slug, version, bead and bound spec digest; PP likewise.
-P = dict(up='GTERM', low='gterm', words='glossary terms', Words='Glossary terms', slug='dossier-glossary-terms',
-         version='2.76', bead='syzygy-ea4w.8', sha='6ede60444ec4a3be45543c127beec16a493713b8875ba28a8486987c5bcf4b96')
-PP = dict(up='DHARV', low='dharv', words='decision-record harvest', Words='Decision-record harvest', slug='dossier-decision-harvest',
-          version='2.75', bead='syzygy-3efd.46', sha='d400fffb3c360f860338b5ddf690a7b6d5a5ac874310cc464066277174ca65a3')
+P = dict(up='DEPVIEW', low='depview', words='deployment view', Words='Deployment view', slug='dossier-deployment-view',
+         version='2.77', bead='syzygy-3efd.42', sha='b0e4f57bb2f1880722fecdf431e2bd6ebba1b4632d6ec5cd63f31f5d0eec42fe')
+PP = dict(up='GTERM', low='gterm', words='glossary terms', Words='Glossary terms', slug='dossier-glossary-terms',
+          version='2.76', bead='syzygy-ea4w.8', sha='6ede60444ec4a3be45543c127beec16a493713b8875ba28a8486987c5bcf4b96')
 NEW = dict(up='TORD', low='tord', words='term order', Words='Term order', slug='dossier-term-order',
            version='2.78', bead='syzygy-3efd.52', sha=subject)
 
@@ -104,15 +104,16 @@ def amend(o: str, n: str) -> str:
 
 
 FIXUPS = {'check_spec_reconciliation': (
-    ('    current_bound = "the first 20 are listed in `undefinedTerms`"\n    changed = "the first 25 are listed in `undefinedTerms`"\n'
+    ('    current_bound = "U+0009 to U+000D and U+0020 and no other code point"\n'
+     '    changed = "U+0009 to U+000D, U+0020 and U+00A0 and no other code point"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = tord_binding(tree)',
      '    current_bound = "the first 50 are listed in `early`"\n    changed = "the first 60 are listed in `early`"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = tord_binding(tree)'),
 )}
 
-# The replay copies P's selftest block, whose mutant name `glossary-terms-` no move reaches (it is not P's prefix, slug or words);
+# The replay copies P's selftest block, whose mutant name `deployment-view-` no move reaches (it is not P's prefix, slug or words);
 # this version's block names its own.
-MUTANT_NAME = '        mutant = f"glossary-terms-{name}"\n'
+MUTANT_NAME = '        mutant = f"deployment-view-{name}"\n'
 
 
 def rename_mutants(text: str) -> str:
@@ -123,7 +124,7 @@ def rename_mutants(text: str) -> str:
 
 
 def words(text: str) -> str:
-    """P's name is plural and this version's singular: fix the agreement the moves leave."""
+    """Fix the agreement P's own sentences carry ("the deployment view add to"), as moved to this version's."""
     for old, new in WORD_FIXES:
         text = text.replace(old, new)
     return text
