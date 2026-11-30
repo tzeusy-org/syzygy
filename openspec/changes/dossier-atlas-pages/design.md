@@ -58,7 +58,7 @@
 ## D8. The member, and the state a reader sees
 
 - [Inferred] `machine.json` carries `atlas` on every operator-agent render, whatever its state, so a machine reader never takes an absence for "no atlas needed". `units = leftOut + readInDepth + cards`; where the split is Unknown, `units = leftOut + cards`.
-- [Inferred] The manifest condition's false arm (review finding 5). The ruling (team lead) asked that it require `secretPathsLeftOut` and `valuesLeftOut` zero, so that a negative is never stated where a unit may lie unlisted. With the path population, that purpose is met by construction, and the literal test is not needed:
+- [Inferred] The manifest condition's false arm (review finding 5; this construction confirmed by the team lead, 2026-11-30, an agent decision). The ruling (team lead) asked that it require `secretPathsLeftOut` and `valuesLeftOut` zero, so that a negative is never stated where a unit may lie unlisted. With the path population, that purpose is met by construction, and the literal test is not needed:
   - every candidate not set apart is counted, those a secret detector matches included, so no unit lies outside the count;
   - `valuesLeftOut` removes facts, not files, so it moves no unit and no count;
   - the arm is undecided only where the tree cannot be listed.
