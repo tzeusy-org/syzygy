@@ -1676,8 +1676,8 @@ describe('rendered-design review (S9b)', () => {
     };
     const sites = ['$.packetSha256', '$.sessionId', ...v.pageReview.map((_row: Doc, i: number) => `$.pageReview[${i}].page`), '$.findings[0].page'];
     // The denominator: every name the fixture design verdict carries (27 since main added reference/timeline.html and reference/cliffs.html;
-    // 28 with reference/salience.html, version 2.80).
-    expect(sites).toHaveLength(28);
+    // 28 with reference/salience.html, version 2.80; 29 with reference/coverage.html, version 2.70).
+    expect(sites).toHaveLength(29);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
     if (!checked.ok) throw new Error(checked.refusal.reason);
@@ -2204,7 +2204,17 @@ describe('render: derived structure (version 2.3)', () => {
     const raw = JSON.parse(new TextDecoder().decode(policy(['.c']))); raw.publicSourceScope.sourceVisibility = JSON.parse(new TextDecoder().decode(predecessorPolicyBytes())).publicSourceScope.sourceVisibility;
     fixturePolicy = new TextEncoder().encode(JSON.stringify(raw)); fixtureVisibility = 'private';
     const run = await prepared(draft(), false);
-    const { files, index, machine } = await rendered(run);
+    // Version 2.70 (R47 code review, note 4): every reader the render opens records what `blobSizes` is asked for and answers a planted
+    // size for every id, so a size read anywhere would reach the output.
+    const asked: string[][] = [];
+    const PLANTED = 987654321;
+    const openReader = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const reader = openPinnedObjectReader(options);
+      return { ...reader, blobSizes: async (ids: readonly string[]) => { asked.push([...ids]); return ids.map(() => PLANTED); } };
+    };
+    const { files, index, machine } = await rendered(run, { openReader });
+    expect(asked).toEqual([]);
+    for (const [file, text] of files) expect(text, file).not.toContain(String(PLANTED));
     const record = files.get('derived-structure.json')!;
     const derivedText = [record, JSON.stringify(machine.derivedStructure), regionOfIndex(index)].join('\n');
     // The denied `.env`, the active-content `src/tagged.c`, the unknown-class `docs/notes.txt` and the secret path: no object id of any.
@@ -2216,6 +2226,49 @@ describe('render: derived structure (version 2.3)', () => {
     expect(files.get('reference/cliffs.html')).not.toMatch(/(?:^|[^A-Za-z])conf\//u);
     expect(JSON.parse(record)).toMatchObject({ files: 9, secretPathsLeftOut: 2, facts: FACTS });
     for (const fact of JSON.parse(record).facts as Record<string, unknown>[]) expect(Object.keys(fact).filter((key) => /size|bytes|object|blob|sha|id$/iu.test(key) && key !== 'id')).toEqual([]);
+    // Version 2.70: a private repository reads no size; every band counts files, and the total and the tier are Unknown.
+    const sizeMap = (machine as Record<string, unknown>)['sizeMap'] as Record<string, any>;
+    const none = { bytes: null, state: 'unknown' };
+    expect({ page: sizeMap['page'], visibility: sizeMap['visibility'], bands: sizeMap['bands'], total: sizeMap['total'], tier: sizeMap['tier'] }).toEqual({
+      page: 'reference/coverage.html', visibility: 'private',
+      bands: { 'deep-read': { files: 1, ...none }, 'derived-only': { files: 2, ...none }, withheld: { files: 6, ...none } },
+      total: none, tier: { tier: null, floor: false, units: 2 },
+    });
+    expect((sizeMap['parts'] as { bytes: unknown }[]).every((part) => part.bytes === null)).toBe(true);
+    expect(files.get('reference/coverage.html')).toContain('Tier: Unknown</p>');
+  });
+
+  // Version 2.70 (syzygy-3efd.47): a public repository's sizes, read from object headers through the real reader.
+  it('measures a public repository in first-party bytes from the object store', async () => {
+    const run = await prepared(draft(), false);
+    const { machine } = await rendered(run);
+    const sizeMap = (machine as Record<string, unknown>)['sizeMap'] as Record<string, any>;
+    // Oracle: the fixture's nine files are all first-party, so the total is the sum of their bodies' lengths, and src/kestrel.c alone is
+    // deep-read (README.md, also inspected, is outside this policy's classes and so withheld).
+    expect(Object.values(FILES).reduce((sum, body) => sum + Buffer.byteLength(body), 0)).toBe(371);
+    expect(Buffer.byteLength(KESTREL)).toBe(192);
+    expect({ visibility: sizeMap['visibility'], bands: sizeMap['bands'], total: sizeMap['total'], tier: sizeMap['tier'] }).toEqual({
+      visibility: 'public',
+      bands: { 'deep-read': { files: 1, bytes: 192, state: 'complete' }, 'derived-only': { files: 3, bytes: 145, state: 'complete' }, withheld: { files: 5, bytes: 34, state: 'complete' } },
+      total: { bytes: 371, state: 'complete' }, tier: { tier: 'whole', floor: false, units: 2 },
+    });
+    // No part's bytes hold a withheld size: the root part's files are all withheld, so its bytes are null.
+    expect((sizeMap['parts'] as { part: string; bytes: unknown }[]).map((part) => [part.part, part.bytes])).toEqual([['(root files)', null], ['docs/', 49], ['src/', 288]]);
+  });
+
+  it('renders every size Unknown, never 0, where the size read refuses (mutation round 1)', async () => {
+    const run = await prepared(draft(), false);
+    const openReader = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const reader = openPinnedObjectReader(options);
+      return { ...reader, blobSizes: async () => { throw new GitObjectReadRefusal('budget-exceeded', 'fixture: the size read refuses'); } };
+    };
+    const { machine } = await rendered(run, { openReader });
+    const sizeMap = (machine as Record<string, unknown>)['sizeMap'] as Record<string, any>;
+    const none = { bytes: null, state: 'unknown' };
+    expect({ bands: sizeMap['bands'], total: sizeMap['total'], tier: sizeMap['tier'] }).toEqual({
+      bands: { 'deep-read': { files: 1, ...none }, 'derived-only': { files: 3, ...none }, withheld: { files: 5, ...none } },
+      total: none, tier: { tier: null, floor: false, units: 2 },
+    });
   });
 
   // Version 2.9 (syzygy-3efd.36): the directory map counts what the render re-derives from the tree: FILES holds 9 blob entries, 2 at the

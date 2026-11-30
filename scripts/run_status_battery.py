@@ -21,10 +21,10 @@ Each command runs with TMPDIR, TMP and TEMP set to a fresh directory of its
 own (syzygy-3efd.98). A command that leaves an entry there fails, naming it,
 and the directory is removed whether the command passed, failed or raised, so
 a battery run never leaves temp entries behind. Node's compile cache, which
-`node` and `npx` make in any temp directory, is by design and not counted. The
-one command in KNOWN_LEAKS is let through, its entries still removed: its leak
-is in bytes a recorder pins. Once it leaves nothing, it fails instead, so the
-exemption is retired rather than left to hide a later leak.
+`node` and `npx` make in any temp directory, is by design and not counted. A
+command in KNOWN_LEAKS is let through, its entries still removed. Once it
+leaves nothing, it fails instead, so the exemption is retired rather than left
+to hide a later leak. None is listed today.
 """
 
 from __future__ import annotations
@@ -75,10 +75,9 @@ TEMP_KEYS = ("TMPDIR", "TMP", "TEMP")
 LEFT_BEHIND = 70  # the exit status of a command that passed but left temp entries behind
 STALE_EXEMPTION = 71  # the exit status of a KNOWN_LEAKS command that passed and left nothing
 BY_DESIGN = ("node-compile-cache",)  # made by node and npx in any temp directory, as in vitest.run-tmpdir.ts
-# Commands whose leftovers are removed but do not fail, each with its reason. `readability_successor.py --selftest` leaves one
-# mkdtemp() directory per fixture (21 on 2026-11-29), and its bytes are pinned by SUCCESSOR_TOOL_SHA in
-# record_polaris_understanding_adoption.py, whose comment asks a new history review for any change (syzygy-3efd.98).
-KNOWN_LEAKS = {"python3 scripts/readability_successor.py --selftest": "pinned tool bytes"}
+# Commands whose leftovers are removed but do not fail, each with its reason. Empty since syzygy-3efd.100, which
+# made `readability_successor.py --selftest` (21 directories left on 2026-11-29) remove its own and re-pinned it.
+KNOWN_LEAKS: dict[str, str] = {}
 
 
 def run_one(row: tuple[str, dict[str, str]], known_leaks: dict[str, str] = KNOWN_LEAKS) -> tuple[str, int, str]:
