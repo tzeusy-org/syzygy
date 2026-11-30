@@ -457,6 +457,12 @@ describe('state figure: the old names stay graph kinds (version 2.67)', () => {
 // listed in docs/evidence/syzygy-3efd-47/size-coverage-pin-moves-2026-11-30.json. Main now holds this code (#1090), so the 2.66
 // code is the 2.70 head at ed126129b with that landing merge, 53914010a, reverted (`git revert -m 1`; this file, its sibling tests
 // and the tier list kept), captured twice (01:34:50Z and 01:34:54Z), the same bytes both times.
+// Recaptured 2026-11-30 for atlas pages 2.73 (syzygy-3efd.48): neither fixture triggers the atlas, so each map keeps its 29 files and
+// moves only machine.json (the `atlas` member), reference/coverage.html (its note and atlas line) and the size report's measures of
+// them, all in what 2.73 names as the bytes that change; the moves are listed in
+// docs/evidence/syzygy-3efd-48/atlas-pages-pin-moves-2026-11-30.json. The 2.66 code is the 2.73 head at 8619bba54 with the 2.66
+// landing merge, 53914010a, reverted (`git revert --no-commit -m 1`; this file, its sibling tests and the tier list kept), captured
+// twice (05:07:47Z and 05:07:50Z), the same bytes both times.
 const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'appendix.html': 'aecdbef443e06a9d8669b5ff1dfcc8a6f3ddc225c70007d052ee7b6dba29c5fe',
   'clarifications.html': '243887d72d5a1cd281e6a02711e6bb14bd9f56eb20c882aab4afce336a7326a9',
@@ -468,22 +474,22 @@ const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'find-by-task.html': '991c6a590a95b5ee9200c17d89f23947eb4802df807e75e603e1cb9da2ffb9f7',
   'glossary.html': '43302114acb3af938549a6bdc220ecfd525ed7763450342f6411f67f2812f6d8',
   'index.html': 'f71cbf18df405cf1caf74d93dbc5166895b62c70a4934940f4eba2dff032c608',
-  'machine.json': 'fefd973873155cac40f26da0edcdfada9e14b59e7d06035bba8eab45302eca23',
+  'machine.json': '71b2f090dd3e0c02e7e13e4101b6cd60c70eef27d41f9eb583d0754759534a22',
   'maps/ci.html': 'e4771ec49cd5c9bb4d0a94d42ce19588a21e2d181c75ba06bfe677fd9e113664',
   'maps/directories.html': '5febd047abdbd4b04f48da8b9212112beae6148f41684cc60197c6b850528309',
   'maps/infrastructure.html': '7aaf8fa95669535827b32b30d76469e931f63c7c0050d5472372bfa4fde752fa',
   'maps/units.html': '77c843d3881c759e91362948a67b78041e8c522c2635f7ab42003fe7efcc4cb5',
   'name-index.html': '881c24b16de76e686f92768c1a2a91863a07206461852a61e1fb4d9b7f90a79f',
   'reference/cliffs.html': 'e32641847a25ebec450c3270dfb4d55fcc2c04660037051056f04df7eb33ab1d',
-  'reference/coverage.html': '3ba63c73934950c32e0544c1308c6698fb5b12a731cdf861931eefec60bf1e8f',
+  'reference/coverage.html': '4254f053c316fbb65e4c78e0effb699c41b44b82a6f4bb939804bb7dc1e2dc16',
   'reference/docs-and-code.html': '4d10a690366a3190e8612541ff45d86e43d236a191742473f451ba6db06b1789',
   'reference/rough-edges.html': '242dfe9d125af23c07075e534e7db1751c710f14a671e6b00df81cc883750681',
   'reference/salience.html': '4d1e0ab14b7972efd049f105295bbfd3522b0425a49961ec0f920ed7cd28a928',
   'reference/test-names.html': 'e12f874669f04f511abf291a3d902e06e0c834ab5e03dba61c28ed5feab679fb',
   'reference/timeline.html': '5769e214610c7c57b9a7cdf78d66e6a69df79231708b1e654b1c5bbccb7f1c0c',
   'review.html': '1a16b046289dc16b2e60640351bafaf99840cf7ff77f81a65559d659c0bfa437',
-  'size-report.html': 'b4a851409186d350be3be68fc5bbd7f54f3cccc0fb6a8e557267732bc9dfd6c5',
-  'size-report.json': '11dba596dd934118770ef50a24c2e0bed339f1e7c6b7c4d25b21164ca0bd80a9',
+  'size-report.html': 'a32c792c0650e216da80a77969364e1657ad295fa25deb8f2c82d2f3974c3b53',
+  'size-report.json': '89912b4a8b8e3e70e73df65bac360abd0e43e5ed7924c1a7d520191d318ec82e',
   'sources/5fca1f3b8db960c97170434f.html': 'd61e56f310d53d2c1501eaa418c58920ea8a9cefc862ca55e3abfbb8751c9889',
   'sources/index.html': 'cc236d6a80b35b0dcc3ed9fc65279d2d90d609d74ac532ebf4d69cf54953f039',
   'understanding.html': 'e96a4159b04c35854f8457bd38650a6b82a6092984874a4ff9ef1dda2b221931',
@@ -499,22 +505,22 @@ const V266_SEQUENCE: Readonly<Record<string, string>> = {
   'find-by-task.html': '991c6a590a95b5ee9200c17d89f23947eb4802df807e75e603e1cb9da2ffb9f7',
   'glossary.html': '43302114acb3af938549a6bdc220ecfd525ed7763450342f6411f67f2812f6d8',
   'index.html': 'fb016fc1337ece6fc7a7055fea65e71c1466b97d16e9000d29df5397623deee8',
-  'machine.json': '22c98b7e9dfd25ac0256cb82887e3b171ec8df280a05be9280e336ee58ff2d7f',
+  'machine.json': 'a8fedfaf5ad31770fd4e2140d032299c918ee2a68432f826c3ac281c001ed010',
   'maps/ci.html': 'e4771ec49cd5c9bb4d0a94d42ce19588a21e2d181c75ba06bfe677fd9e113664',
   'maps/directories.html': '5febd047abdbd4b04f48da8b9212112beae6148f41684cc60197c6b850528309',
   'maps/infrastructure.html': '7aaf8fa95669535827b32b30d76469e931f63c7c0050d5472372bfa4fde752fa',
   'maps/units.html': '77c843d3881c759e91362948a67b78041e8c522c2635f7ab42003fe7efcc4cb5',
   'name-index.html': '72beced2fdd60e9d77a17dc1ac05774dae577b7f4e544cce2f8299cecb11c5f1',
   'reference/cliffs.html': 'e32641847a25ebec450c3270dfb4d55fcc2c04660037051056f04df7eb33ab1d',
-  'reference/coverage.html': '3ba63c73934950c32e0544c1308c6698fb5b12a731cdf861931eefec60bf1e8f',
+  'reference/coverage.html': '4254f053c316fbb65e4c78e0effb699c41b44b82a6f4bb939804bb7dc1e2dc16',
   'reference/docs-and-code.html': '4d10a690366a3190e8612541ff45d86e43d236a191742473f451ba6db06b1789',
   'reference/rough-edges.html': '242dfe9d125af23c07075e534e7db1751c710f14a671e6b00df81cc883750681',
   'reference/salience.html': '4d1e0ab14b7972efd049f105295bbfd3522b0425a49961ec0f920ed7cd28a928',
   'reference/test-names.html': 'e12f874669f04f511abf291a3d902e06e0c834ab5e03dba61c28ed5feab679fb',
   'reference/timeline.html': '5769e214610c7c57b9a7cdf78d66e6a69df79231708b1e654b1c5bbccb7f1c0c',
   'review.html': '1a16b046289dc16b2e60640351bafaf99840cf7ff77f81a65559d659c0bfa437',
-  'size-report.html': 'b956fcfb098f2e6a6668d9428be231d71c57a0b03ab7a028449607e58a32dea3',
-  'size-report.json': '14a35abb1d9a4d9492d56c94924ac1b67582d6d401ebb8b5b9123c542dd0d4b6',
+  'size-report.html': '02c7b916fa56acd8bc6cc7717dd6897958f946900aa57597cbc9f00a21819e6e',
+  'size-report.json': 'aabbe4693880df10a60c9cb3836f7b73c1d23b926fb221efdbff97d6b571273a',
   'sources/5fca1f3b8db960c97170434f.html': 'd61e56f310d53d2c1501eaa418c58920ea8a9cefc862ca55e3abfbb8751c9889',
   'sources/index.html': '28fcf50970a227a9658ae70250fe1c0f88c5532bf135d021013004c37f55f724',
   'understanding.html': 'e96a4159b04c35854f8457bd38650a6b82a6092984874a4ff9ef1dda2b221931',
