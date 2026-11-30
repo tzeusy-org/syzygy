@@ -39,7 +39,8 @@ describe('shape packs: the shipped data', () => {
     expect(shapePackRefusal(good())).toBeUndefined();
     expect(shapePackRefusal([])).toBe('a shape pack is a JSON object');
     expect(mutate((doc) => { doc['extra'] = 1; })).toBe('a shape pack has exactly the members format, id, version, selectedBy, dimensions, in that order');
-    expect(mutate((doc) => { doc['format'] = 'polaris-dossier-shape-pack/3'; })).toBe('a shape pack\'s format is polaris-dossier-shape-pack/1 or polaris-dossier-shape-pack/2');
+    expect(mutate((doc) => { doc['format'] = 'polaris-dossier-shape-pack/4'; })).toBe('a shape pack\'s format is polaris-dossier-shape-pack/1, polaris-dossier-shape-pack/2 or polaris-dossier-shape-pack/3');
+    expect(mutate((doc) => { doc['format'] = 'polaris-dossier-shape-pack/3'; })).toBe('a shape pack of format polaris-dossier-shape-pack/3 has exactly the members format, id, version, selectedBy, dimensions, pagePlan, recognizers, in that order');
     expect(mutate((doc) => { doc['format'] = 'polaris-dossier-shape-pack/2'; })).toBe('a shape pack of format polaris-dossier-shape-pack/2 has exactly the members format, id, version, selectedBy, dimensions, pagePlan, in that order');
     expect(mutate((doc) => { doc['id'] = 'Server'; })).toBe('a shape pack\'s id is lower-case letters, digits and hyphens, starting with a letter');
     expect(mutate((doc) => { doc['version'] = 0; })).toBe('a shape pack\'s version is a positive integer');

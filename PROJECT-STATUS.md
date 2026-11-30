@@ -540,6 +540,13 @@ and classes by its rules, so a path the record leaves out never counts; the rend
 still renders.
 
 With the example premise version effective, Polaris has 39 requirements and 781 scenarios.
+
+[Declarative recognizers amendment 2.72](openspec/changes/dossier-declarative-recognizers) is agent-adopted in A-370.
+It replaces REQ-polaris-generation-034 from version 2.71, the example premise (451 to 457 scenarios):
+a third shape-pack format may declare, as data, the files and field whose entries are a reference table's rows, and check's report
+carries those tables, a file that fails to parse Unknown and its table incomplete; no shipped pack declares one, so no page byte moves.
+
+With the declarative recognizers version effective, Polaris has 39 requirements and 787 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

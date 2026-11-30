@@ -16,6 +16,7 @@ import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 import { buildDossierScreen } from './screen.js';
 import { deriveManifestFacts } from './manifest-facts.js';
+import { DEFAULT_PACK, injectedPackSet, type ShapePack } from './shape-packs.js';
 import { createHash } from 'node:crypto';
 import { GIT_ENV, tempDir } from '@syzygy/test-kit';
 
@@ -1424,6 +1425,88 @@ describe('check: the command', () => {
     // Version 2.7: the manifest facts are kept in their unknown form, with the same reason, and no manifest is read.
     expect(direct.manifestFacts?.state).toBe('derived');
     expect(unknown.manifestFacts).toEqual({ format: 'polaris-dossier-manifest-facts/2', state: 'unknown', why: 'the pinned tree could not be listed (object-missing)' });
+  });
+
+  // Version 2.72 (syzygy-3efd.45): a pack of format 3 reaches check through an injected pack set alone; check selects it by its trait from
+  // the structure record and derives its tables from the same listing, through the manifest reader.
+  const commandPack: ShapePack = {
+    format: 'polaris-dossier-shape-pack/3', id: 'command-files', version: 1, selectedBy: { trait: 'cli-entry' },
+    dimensions: [{ id: 'commands', order: 63, lines: ['  - Commands: what the command files declare.'] }],
+    pagePlan: [{ id: 'commands-page', order: 40, lines: ['  - A commands page.'] }],
+    recognizers: [{ id: 'commands', path: 'cmd/*.json', format: 'json', rows: [], key: 'command', columns: ['summary'] }],
+  };
+  const FORGED: Record<string, string> = { 'src/main.rs': 'fn main() {}\n', 'cmd/get.json': '{\n  "GET": {\n    "summary": "Returns the value."\n  }\n}\n' };
+  const withCommands = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+    const real = openPinnedObjectReader(options);
+    return { ...real, algorithm: real.algorithm,
+      readBlobs: async (paths) => Promise.all(paths.map(async (p) => (p in FORGED
+        ? { path: p, mode: '100644', id: 'f'.repeat(40), bytes: new TextEncoder().encode(FORGED[p]!) }
+        : (await real.readBlobs([p]))[0]!))),
+      listTree: async () => [...await real.listTree(), ...Object.keys(FORGED).map((p) => ({ path: p, mode: '100644', id: 'f'.repeat(40) }))] } as PinnedObjectReader;
+  };
+  // The fixture policy classifies no `.json` path; this screen classifies the command files as code content, as a JSON-scoped policy would.
+  const commandScreen = { ...SCREEN_OK,
+    screenPath: (p: string) => (p.startsWith('cmd/') ? undefined : SCREEN_OK.screenPath(p)),
+    contentClass: (p: string) => (p.startsWith('cmd/') ? 'code-content' as const : SCREEN_OK.contentClass(p)) };
+  const commandDeps = (over: Partial<CheckDeps>) => deps({ loadScreen: async () => ({ ok: true, screen: commandScreen }), ...over });
+
+  it('derives an injected pack\'s reference tables on check\'s report, selected by its trait, and none from the shipped packs (version 2.72)', async () => {
+    const run = await briefedRun();
+    writeDraft(run, valid());
+    const shipped = report(await checkDraft(run, {}, commandDeps({ openReader: withCommands })));
+    expect(shipped.structureRecord).toMatchObject({ traits: { cliEntry: { holds: true } } });
+    expect(shipped.referenceTables).toBeUndefined();
+    writeDraft(run, valid());
+    const injected = report(await checkDraft(run, {}, commandDeps({ openReader: withCommands, shapePacks: injectedPackSet([commandPack]) })));
+    expect(injected.referenceTables).toMatchObject({ format: 'polaris-dossier-reference-tables/1', state: 'derived', tablesNotListed: 0 });
+    expect(injected.referenceTables?.state === 'derived' ? injected.referenceTables.tables : undefined).toEqual([{
+      pack: 'command-files@1', recognizer: 'commands', path: 'cmd/*.json', format: 'json', label: 'inferred', key: 'command', columns: ['summary'],
+      candidates: 1, secretPathsLeftOut: 0, setApart: 0, inferred: 1, unknown: 0, valuesLeftOut: 0, complete: true,
+      files: [{ path: 'cmd/get.json', epistemic: 'inferred', unknownReason: null, parseFault: null, facts: 1, valuesLeftOut: 0 }], filesNotListed: 0,
+      rows: [{ key: 'GET', cells: ['Returns the value.'], path: 'cmd/get.json', lines: [2, 4] }], rowsNotListed: 0,
+    }]);
+    // A pack whose trait does not hold is not selected, so no table and no member.
+    writeDraft(run, valid());
+    const unselected = report(await checkDraft(run, {}, commandDeps({ openReader: withCommands, shapePacks: injectedPackSet([{ ...commandPack, selectedBy: { trait: 'server-entry' } }]) })));
+    expect(unselected.referenceTables).toBeUndefined();
+    expect(read(run, 'checks/rev-2.json')).not.toContain('referenceTables');
+  });
+
+  it('refuses an injected pack out of its grammar itself, a stated refusal and never a TypeError, and selects the default pack first', async () => {
+    expect(() => injectedPackSet([{ ...commandPack, recognizers: [] }])).toThrow('declares one to 8 recognizers');
+    expect(DEFAULT_PACK.selectedBy).toBeNull();
+    const run = await briefedRun();
+    for (const [packs, reason] of [
+      [[{ ...commandPack, recognizers: [] }], 'injected shape pack 0: a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers'],
+      [[commandPack, { ...commandPack, recognizers: undefined }], 'injected shape pack 1: a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers'],
+      [[null], 'injected shape pack 0 is not a shape pack'],
+    ] as const) {
+      writeDraft(run, valid());
+      const result = await checkDraft(run, {}, commandDeps({ openReader: withCommands, shapePacks: packs as unknown as readonly ShapePack[] }));
+      expect(result.ok ? undefined : [result.refusal.stage, result.refusal.reason]).toEqual(['shape-packs', reason]);
+    }
+  });
+
+  it('carries the Unknown member, never an omitted or empty one, where the tree cannot be listed and the pack set declares a recognizer', async () => {
+    const run = await briefedRun();
+    // The step guard and the derivation list the tree; the census's own listing (the third of each check) is refused.
+    let listings = 0;
+    const refusing = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const real = openPinnedObjectReader(options);
+      return { ...real, algorithm: real.algorithm, readBlobs: (paths) => real.readBlobs(paths), listTree: async () => {
+        listings++;
+        if (listings === 3) throw new GitObjectReadRefusal('object-missing' as never, 'gone');
+        return real.listTree();
+      } } as PinnedObjectReader;
+    };
+    writeDraft(run, valid());
+    const shipped = report(await checkDraft(run, {}, deps({ openReader: refusing })));
+    expect(shipped.structureRecord?.state).toBe('unknown');
+    expect(shipped.referenceTables).toBeUndefined();
+    writeDraft(run, valid());
+    listings = 0;
+    const injected = report(await checkDraft(run, {}, deps({ openReader: refusing, shapePacks: injectedPackSet([commandPack]) })));
+    expect(injected.referenceTables).toEqual({ format: 'polaris-dossier-reference-tables/1', state: 'unknown', why: 'the pinned tree could not be listed (object-missing)' });
   });
 
   it('exits 0 on a passing draft and 1 on findings, printing the same document with --json', async () => {

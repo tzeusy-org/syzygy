@@ -67,6 +67,12 @@
       "import": "./dist/inventory.js",
       "default": "./dist/inventory.js"
     },
+    "./reference-tables": {
+      "source": "./src/reference-tables.ts",
+      "types": "./dist/reference-tables.d.ts",
+      "import": "./dist/reference-tables.js",
+      "default": "./dist/reference-tables.js"
+    },
     "./review": {
       "source": "./src/review.ts",
       "types": "./dist/review.d.ts",
@@ -78,6 +84,12 @@
       "types": "./dist/screen.d.ts",
       "import": "./dist/screen.js",
       "default": "./dist/screen.js"
+    },
+    "./shape-packs": {
+      "source": "./src/shape-packs.ts",
+      "types": "./dist/shape-packs.d.ts",
+      "import": "./dist/shape-packs.js",
+      "default": "./dist/shape-packs.js"
     },
     "./state-directory": {
       "source": "./src/state-directory.ts",
