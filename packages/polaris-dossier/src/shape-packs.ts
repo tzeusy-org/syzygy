@@ -8,17 +8,24 @@ import { isRecord, sha256 } from '@syzygy/support';
  * Each pack is a JSON document under `shape-packs/` (`default.json`, `server.json`). The packs this module ships are the same documents
  * held here as data, so the `syzygy` binary reads no file to compose a brief; a test holds each file byte-identical to its pack's encoding
  * (two-space JSON, one trailing newline), which is also the text its digest is taken over. A version moves whenever any other byte of
- * its pack changes. */
+ * its pack changes.
+ *
+ * Version 2.69 (syzygy-3efd.44) adds a second format, whose one more member `pagePlan` lists the pages or sections a pack suggests for a
+ * repository of its shape, and two packs of it, `cli@1` and `library@1`. The default and server packs keep format 1 and every byte. */
 
 export const SHAPE_PACK_FORMAT = 'polaris-dossier-shape-pack/1';
+export const SHAPE_PACK_FORMAT_V2 = 'polaris-dossier-shape-pack/2';
 
+/** A dimension, or a page-plan entry (version 2.69), which takes the same shape: an identity, an order and one bullet's lines. */
 export interface ShapePackDimension { readonly id: string; readonly order: number; readonly lines: readonly string[] }
 export interface ShapePack {
-  readonly format: typeof SHAPE_PACK_FORMAT;
+  readonly format: typeof SHAPE_PACK_FORMAT | typeof SHAPE_PACK_FORMAT_V2;
   readonly id: string;
   readonly version: number;
   readonly selectedBy: null | { readonly trait: string };
   readonly dimensions: readonly ShapePackDimension[];
+  /** Format 2 only: the pages or sections the pack suggests, advice the authoring session reads and check never tests. */
+  readonly pagePlan?: readonly ShapePackDimension[];
 }
 
 /** The always-selected pack: four dimensions that suit any shape, the architecture dimension without the server form. */
@@ -50,63 +57,114 @@ export const SERVER_PACK: ShapePack = {
   ],
 };
 
+/** The command-line pack (version 2.69), selected by the trait `cli-entry`: it keeps the default `interfaces` and adds the command line
+ * and configuration, and a page plan for a tool. It replaces no dimension, so beside `server@1` every server dimension stays. */
+export const CLI_PACK: ShapePack = {
+  format: SHAPE_PACK_FORMAT_V2,
+  id: 'cli',
+  version: 1,
+  selectedBy: { trait: 'cli-entry' },
+  dimensions: [
+    { id: 'command-line', order: 61, lines: ['  - The command line: the commands and subcommands, their flags and', '    arguments, what each reads and writes (files, standard input and', '    output), its exit codes, and which of these are stable.'] },
+    { id: 'configuration', order: 65, lines: ['  - Configuration: configuration files, environment variables and their', '    defaults, and which one overrides which.'] },
+  ],
+  pagePlan: [
+    { id: 'first-run', order: 10, lines: ['  - A first run: installing the tool, then one command from start to', '    finish, with what it prints.'] },
+    { id: 'commands', order: 20, lines: ['  - The commands, grouped by the task each serves, never one section per', '    flag.'] },
+    { id: 'arguments-to-output', order: 30, lines: ['  - From arguments to output: how one command\'s arguments travel through', '    the code to what it writes.'] },
+  ],
+};
+
+/** The library pack (version 2.69), selected by the trait `library-entry`: its public API and what embedding it asks, and a page plan
+ * for a library. */
+export const LIBRARY_PACK: ShapePack = {
+  format: SHAPE_PACK_FORMAT_V2,
+  id: 'library',
+  version: 1,
+  selectedBy: { trait: 'library-entry' },
+  dimensions: [
+    { id: 'public-api', order: 62, lines: ['  - Public API: the modules, types and functions it exports, which of them', '    are stable, and how its version number signals a breaking change.'] },
+    { id: 'embedding', order: 66, lines: ['  - Embedding: what a program using it must set up or provide, and what it', '    does on its own (threads, input and output, global state).'] },
+  ],
+  pagePlan: [
+    { id: 'first-use', order: 15, lines: ['  - A first use: installing the library, then one call from start to', '    finish, with what it returns.'] },
+    { id: 'concepts', order: 25, lines: ['  - The core concepts: the types a caller works with and how they relate,', '    before any one function.'] },
+    { id: 'extension-points', order: 35, lines: ['  - Extension points: where a caller plugs in its own code, and what each', '    one promises.'] },
+  ],
+};
+
+const entries = (list: readonly ShapePackDimension[]) => list.map((entry) => ({ id: entry.id, order: entry.order, lines: entry.lines }));
 /** The pack's encoding: its members in the schema's order, two-space JSON, one trailing newline. */
 export const encodeShapePack = (pack: ShapePack): string => `${JSON.stringify({
-  format: pack.format, id: pack.id, version: pack.version, selectedBy: pack.selectedBy,
-  dimensions: pack.dimensions.map((dimension) => ({ id: dimension.id, order: dimension.order, lines: dimension.lines })),
+  format: pack.format, id: pack.id, version: pack.version, selectedBy: pack.selectedBy, dimensions: entries(pack.dimensions),
+  ...(pack.format === SHAPE_PACK_FORMAT_V2 ? { pagePlan: entries(pack.pagePlan ?? []) } : {}),
 }, null, 2)}\n`;
 export const shapePackIdentity = (pack: Pick<ShapePack, 'id' | 'version'>): string => `${pack.id}@${pack.version}`;
 export const shapePackSha256 = (pack: ShapePack): string => sha256(encodeShapePack(pack));
 
 const PACK_ID = /^[a-z][a-z0-9-]*$/u;
 const PACK_KEYS = ['format', 'id', 'version', 'selectedBy', 'dimensions'];
+const PACK_KEYS_V2 = [...PACK_KEYS, 'pagePlan'];
 const DIMENSION_KEYS = ['id', 'order', 'lines'];
 /** A dimension bullet: its first line opens an RS-11 bullet, every other line continues it. */
 const FIRST_LINE = /^ {2}- [A-Z][^\n]*$/u;
 const NEXT_LINE = /^ {4}\S[^\n]*$/u;
 
-/** Why a parsed document is not a shape pack of this format, or undefined when it is one. Checked: the members and their order, the
- * format, the identity, a positive integer version, `selectedBy`, and each dimension's identity (unique), positive integer order and
- * bullet lines. */
+/** Why a list of dimensions or page-plan entries is not one, or undefined: at least one, each with exactly its members in order, a
+ * unique identity, a positive integer order and one bullet's lines. */
+function entriesRefusal(list: unknown, what: string): string | undefined {
+  if (!Array.isArray(list) || list.length === 0) return `a shape pack holds at least one ${what}`;
+  const seen = new Set<string>();
+  for (const [i, dimension] of list.entries()) {
+    if (!isRecord(dimension) || Object.keys(dimension).join(',') !== DIMENSION_KEYS.join(',')) return `${what} ${i} has exactly the members ${DIMENSION_KEYS.join(', ')}, in that order`;
+    if (typeof dimension['id'] !== 'string' || !PACK_ID.test(dimension['id']) || seen.has(dimension['id'])) return `${what} ${i}'s id is a unique identity of lower-case letters, digits and hyphens`;
+    seen.add(dimension['id']);
+    if (typeof dimension['order'] !== 'number' || !Number.isSafeInteger(dimension['order']) || dimension['order'] < 1) return `${what} ${i}'s order is a positive integer`;
+    const lines = dimension['lines'];
+    if (!Array.isArray(lines) || lines.length === 0 || !lines.every((line, k) => typeof line === 'string' && (k === 0 ? FIRST_LINE : NEXT_LINE).test(line))) {
+      return `${what} ${i}'s lines are one RS-11 bullet: a first line opening "  - " and continuation lines indented four spaces`;
+    }
+  }
+  return undefined;
+}
+
+/** Why a parsed document is not a shape pack of either format, or undefined when it is one. Checked: the members and their order (a
+ * format-2 pack has `pagePlan` last), the format, the identity, a positive integer version, `selectedBy`, and each dimension's and
+ * page-plan entry's identity (unique in its list), positive integer order and bullet lines. */
 export function shapePackRefusal(value: unknown): string | undefined {
   if (!isRecord(value)) return 'a shape pack is a JSON object';
-  if (Object.keys(value).join(',') !== PACK_KEYS.join(',')) return `a shape pack has exactly the members ${PACK_KEYS.join(', ')}, in that order`;
-  if (value['format'] !== SHAPE_PACK_FORMAT) return `a shape pack's format is ${SHAPE_PACK_FORMAT}`;
+  if (value['format'] !== SHAPE_PACK_FORMAT && value['format'] !== SHAPE_PACK_FORMAT_V2) return `a shape pack's format is ${SHAPE_PACK_FORMAT} or ${SHAPE_PACK_FORMAT_V2}`;
+  const keys = value['format'] === SHAPE_PACK_FORMAT ? PACK_KEYS : PACK_KEYS_V2;
+  if (Object.keys(value).join(',') !== keys.join(',')) {
+    return `a shape pack${keys === PACK_KEYS ? '' : ` of format ${SHAPE_PACK_FORMAT_V2}`} has exactly the members ${keys.join(', ')}, in that order`;
+  }
   if (typeof value['id'] !== 'string' || !PACK_ID.test(value['id'])) return 'a shape pack\'s id is lower-case letters, digits and hyphens, starting with a letter';
   if (typeof value['version'] !== 'number' || !Number.isSafeInteger(value['version']) || value['version'] < 1) return 'a shape pack\'s version is a positive integer';
   const selectedBy = value['selectedBy'];
   if (selectedBy !== null && !(isRecord(selectedBy) && Object.keys(selectedBy).join(',') === 'trait' && typeof selectedBy['trait'] === 'string' && PACK_ID.test(selectedBy['trait']))) {
     return 'a shape pack\'s selectedBy is null or {"trait": <trait id>}';
   }
-  if (!Array.isArray(value['dimensions']) || value['dimensions'].length === 0) return 'a shape pack holds at least one dimension';
-  const seen = new Set<string>();
-  for (const [i, dimension] of value['dimensions'].entries()) {
-    if (!isRecord(dimension) || Object.keys(dimension).join(',') !== DIMENSION_KEYS.join(',')) return `dimension ${i} has exactly the members ${DIMENSION_KEYS.join(', ')}, in that order`;
-    if (typeof dimension['id'] !== 'string' || !PACK_ID.test(dimension['id']) || seen.has(dimension['id'])) return `dimension ${i}'s id is a unique identity of lower-case letters, digits and hyphens`;
-    seen.add(dimension['id']);
-    if (typeof dimension['order'] !== 'number' || !Number.isSafeInteger(dimension['order']) || dimension['order'] < 1) return `dimension ${i}'s order is a positive integer`;
-    const lines = dimension['lines'];
-    if (!Array.isArray(lines) || lines.length === 0 || !lines.every((line, k) => typeof line === 'string' && (k === 0 ? FIRST_LINE : NEXT_LINE).test(line))) {
-      return `dimension ${i}'s lines are one RS-11 bullet: a first line opening "  - " and continuation lines indented four spaces`;
-    }
-  }
-  return undefined;
+  return entriesRefusal(value['dimensions'], 'dimension') ?? (keys === PACK_KEYS_V2 ? entriesRefusal(value['pagePlan'], 'page-plan entry') : undefined);
 }
 
 /** The packs this Syzygy ships, by identity. Each is checked against the schema when the module loads. */
-export const SHIPPED_PACKS: ReadonlyMap<string, ShapePack> = new Map([DEFAULT_PACK, SERVER_PACK].map((pack) => {
+export const SHIPPED_PACKS: ReadonlyMap<string, ShapePack> = new Map([DEFAULT_PACK, SERVER_PACK, CLI_PACK, LIBRARY_PACK].map((pack) => {
   const refusal = shapePackRefusal(JSON.parse(encodeShapePack(pack)));
   if (refusal !== undefined) throw new Error(`shape pack ${shapePackIdentity(pack)}: ${refusal}`);
   return [shapePackIdentity(pack), pack] as const;
 }));
 
-/** The trait profile packs are selected by: here the one trait a pack names, `server-entry`. */
-export interface PackTraits { readonly serverEntry: boolean }
+/** The trait profile packs are selected by: the traits the packs name, `server-entry` (version 2.4), `cli-entry` and `library-entry`
+ * (version 2.69). */
+export interface PackTraits { readonly serverEntry: boolean; readonly cliEntry: boolean; readonly libraryEntry: boolean }
+/** The PackTraits key of each trait a pack names: the one map from trait id to the structure record's key, which the corpus survey
+ * also reads. */
+export const TRAIT_OF: Readonly<Record<string, keyof PackTraits>> = { 'server-entry': 'serverEntry', 'cli-entry': 'cliEntry', 'library-entry': 'libraryEntry' };
 
 /** The selection: the default pack, then every pack whose trait holds, in identity code-unit order. Deterministic: the same traits give
  * the same packs. A trait profile that could not be derived (null) selects the default pack alone. */
 export function selectShapePacks(traits: PackTraits | null): readonly ShapePack[] {
-  const holds = (trait: string): boolean => traits !== null && trait === 'server-entry' && traits.serverEntry;
+  const holds = (trait: string): boolean => { const key = TRAIT_OF[trait]; return traits !== null && key !== undefined && traits[key]; };
   const chosen = [...SHIPPED_PACKS.values()].filter((pack) => pack.selectedBy !== null && holds(pack.selectedBy.trait))
     .sort((a, b) => { const x = shapePackIdentity(a), y = shapePackIdentity(b); return x < y ? -1 : x > y ? 1 : 0; });
   return [DEFAULT_PACK, ...chosen];
@@ -115,7 +173,18 @@ export function selectShapePacks(traits: PackTraits | null): readonly ShapePack[
 /** The composed dimensions: the first pack's, each later pack replacing a dimension of the same id and adding any other, ordered by
  * `order`, then by `id`. */
 export function composeDimensions(packs: readonly ShapePack[]): readonly ShapePackDimension[] {
+  return composeEntries(packs.map((pack) => pack.dimensions));
+}
+
+/** The composed page plan (version 2.69), as the dimensions compose: from no entry, each pack's in selection order, a later entry
+ * replacing one of the same `id`, ordered by `order`, then by `id`. A topic two packs suggest under one identity appears once. A
+ * pack of format 1 contributes no entry, whatever it carries: its encoding has no page plan, so its digest would not cover one. */
+export function composePagePlan(packs: readonly ShapePack[]): readonly ShapePackDimension[] {
+  return composeEntries(packs.map((pack) => (pack.format === SHAPE_PACK_FORMAT_V2 ? pack.pagePlan ?? [] : [])));
+}
+
+function composeEntries(lists: readonly (readonly ShapePackDimension[])[]): readonly ShapePackDimension[] {
   const byId = new Map<string, ShapePackDimension>();
-  for (const pack of packs) for (const dimension of pack.dimensions) byId.set(dimension.id, dimension);
+  for (const list of lists) for (const entry of list) byId.set(entry.id, entry);
   return [...byId.values()].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }

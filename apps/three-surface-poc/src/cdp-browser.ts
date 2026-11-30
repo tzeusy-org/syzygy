@@ -579,6 +579,14 @@ export async function launchBrowser(executable: string): Promise<Browser> {
       '--no-default-browser-check',
       '--disable-extensions',
       '--disable-background-networking',
+      // Google Chrome's component updater downloads into directories of its own
+      // under the temp directory (`com.google.Chrome.chrome_chrome_url_fetcher_*`)
+      // and leaves them when the browser is closed under it: the hosted e2e run's
+      // temp census found two (syzygy-3efd.98). A disposable browser needs no
+      // components. Giving Chrome a temp directory inside its profile instead
+      // would also move its singleton socket there, past the 107-byte socket
+      // path limit under a long run root.
+      '--disable-component-update',
       // Chrome drops every same-document navigation past 200 in a ten-second
       // window ("Throttling navigation to prevent the browser from hanging").
       // A scripted sweep presses Enter on hundreds of fragment links far

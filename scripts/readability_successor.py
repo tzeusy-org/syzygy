@@ -440,6 +440,12 @@ def later(first, name, rel, data, start=None, perform=True, instant="2026-09-30T
 
 
 def selftest():
+    """Every fixture directory lives under one scratch parent, removed on every path."""
+    with tempfile.TemporaryDirectory() as scratch:
+        return _selftest(Path(scratch))
+
+
+def _selftest(scratch):
     results = []
 
     def expect(label, fn, needle):
@@ -451,7 +457,7 @@ def selftest():
             results.append((label, False, "accepted"))
 
     def fresh(**overrides):
-        directory = tempfile.mkdtemp()
+        directory = tempfile.mkdtemp(dir=scratch)
         return synthetic(Path(directory), **overrides)
 
     def states(*chosen):

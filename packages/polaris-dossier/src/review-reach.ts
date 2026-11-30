@@ -5,6 +5,7 @@ import type { Derived } from './check-derive.js';
 import { collectBlocks } from './check-derive.js';
 import { CONTAINMENT_KIND, hasContainmentForm, hasFigureKindForm, hasHtmlFigureForm, hasModelForm, isHtmlFigureKind } from './draft-schema.js';
 import { htmlElementsOf } from './html-figures.js';
+import { stateDiagrams, stateElementsOf } from './state-figures.js';
 import { groupsOf } from './containment.js';
 import { modelIndex } from './system-model.js';
 import type { CitedBlob } from './check-model.js';
@@ -168,6 +169,10 @@ export function reviewReachAdvice(doc: unknown, inputs: ReachInputs): ReviewReac
       // A v20 record's fields, stack's layers, timeline's events and matrix's columns, rows and cells take a node's rule (version 2.64).
       if (hasHtmlFigureForm(doc['schemaVersion']) && isHtmlFigureKind(diagram['kind'])) for (const { element: value, at } of htmlElementsOf(diagram, i)) element(at, 'diagram-node', value);
     });
+    // A v23 state figure's states take a node's rule and its transitions an edge's (version 2.67).
+    for (const { diagram, i } of stateDiagrams(doc)) {
+      for (const { element: value, at, transition } of stateElementsOf(diagram, i)) element(at, transition ? 'diagram-edge' : 'diagram-node', value);
+    }
     // A v12 model's elements take a node's rule and its cited relationships an edge's, each once at its model path (version 2.24); a
     // derived relationship cites nothing and is no claim of the draft.
     if (hasModelForm(doc['schemaVersion'])) {

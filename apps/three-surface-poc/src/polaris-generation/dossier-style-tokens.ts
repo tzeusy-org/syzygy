@@ -201,6 +201,11 @@ export const DOSSIER_STYLE = {
     prose: 'ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
     code: 'ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace',
   },
+  /** The line styles of an Inferred and an Unknown mark, as the drawings' own lines carry them (a state figure's badges, version 2.67). */
+  dash: {
+    inferred: '6 4',
+    unknown: '2 4',
+  },
   figureFormWidths: [408, 592, 776, 960],
   /** A containment's laid-out widths (version 2.23): one to five columns, so it may also be 224 px wide. */
   containmentFormWidths: [224, 408, 592, 776, 960],

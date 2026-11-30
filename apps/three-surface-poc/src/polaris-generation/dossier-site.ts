@@ -2,13 +2,13 @@ import { DESIGN_TOKENS_CSS } from '../design-tokens.js';
 import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 import {
-  CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
+  CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
   generationSourceIdentity, generationSpanRange, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
   type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
-import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
+import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutState, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderStateSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
 import { figureLayerCss } from './dossier-walk.js';
 import { CODE_FRAME_CSS, CODE_LINE_BREAK_UNCERTAIN } from './dossier-code-frame.js';
 import { BASE_FIGURE_CSS, baseChip, baseHiddenItems, baseLegendEntry, baseMachine, baseNotice, baseTallyClause } from './dossier-base.js';
@@ -1094,6 +1094,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const figurePages = new Set<string>();
   // The pages that render a containment's two forms (version 2.23), which alone carry the outline's rules.
   const containmentPages = new Set<string>();
+  // The pages that render a state figure's two forms (version 2.67), with the laid-out widths each draws: they alone carry a width rule for
+  // each, and the badges' and the key's rules.
+  const stateWidths = new Map<string, Set<number>>();
   // The pages that render a figure of the four HTML kinds (version 2.64), with the kinds each renders, which alone carry their rules.
   const htmlFigurePages = new Map<string, Set<HtmlFigureKind>>();
   // The pages that render a subsection (version 2.16), which alone carry the subsection and contents-list style rules.
@@ -1189,32 +1192,40 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const heldAttrs = (id: string): string => held(id) === undefined ? '' : ' data-unknown-reason="excluded-content"';
     const listed = (element: DraftFigureElement, words: string): string => claim('li', element.id, element.epistemic, `${words}${heldText(element.id)} ${mark(from, element.epistemic)} ${refs(from, element.sourceIds, element.id)}`,
       heldAttrs(element.id), held(element.id) === undefined ? null : 'excluded-content', held(element.id) === undefined ? undefined : { withheldSources: held(element.id)!.sources });
-    const owners = figure.kind === 'sequence' ? figure.participants : figure.lanes;
-    const uses: readonly DraftFigureElement[] = figure.kind === 'sequence' ? figure.messages : figure.steps;
+    const owners = figure.kind === 'sequence' ? figure.participants : figure.kind === STATE_KIND ? figure.states : figure.lanes;
+    const uses: readonly DraftFigureElement[] = figure.kind === 'sequence' ? figure.messages : figure.kind === STATE_KIND ? figure.transitions : figure.steps;
     const all = [...owners, ...uses];
     let svg: string, width: number;
     try {
-      svg = figure.kind === 'sequence' ? renderSequenceSvg(figure, index, escape) : renderSwimlaneSvg(figure, index, escape);
+      svg = figure.kind === 'sequence' ? renderSequenceSvg(figure, index, escape) : figure.kind === STATE_KIND ? renderStateSvg(figure, index, escape) : renderSwimlaneSvg(figure, index, escape);
       assertInertSvg(svg);
-      width = figure.kind === 'sequence' ? layoutSequence(figure.participants, figure.messages).width : layoutSwimlane(figure.lanes, figure.steps).width;
+      width = figure.kind === 'sequence' ? layoutSequence(figure.participants, figure.messages).width
+        : figure.kind === STATE_KIND ? layoutState(figure.states, figure.transitions).width : layoutSwimlane(figure.lanes, figure.steps).width;
     } catch {
       return notice(from, d.id, { kind: 'unresolved', reason: 'diagram could not be rendered inertly', references: [...new Set(all.flatMap(element => element.sourceIds))] });
     }
     const ownerLabel = new Map(owners.map(owner => [owner.id, owner.label]));
     const shownLabel = (element: DraftFigureElement): string => `${escape(element.label)}${element.epistemic === 'unknown' ? ' ?' : ''}`;
     const shownOwner = (id: string): string => shownLabel(owners.find(owner => owner.id === id)!);
-    const stepper = figure.kind === 'sequence'
-      ? figure.messages.map(message => `<li class="${message.epistemic}"><span class="stepper-head">${shownOwner(message.from)} → ${shownOwner(message.to)}</span> ${shownLabel(message)}</li>`).join('')
-      : figure.steps.map(step => `<li class="${step.epistemic}"><span class="stepper-head">${shownOwner(step.lane)}</span> ${shownLabel(step)}</li>`).join('');
+    // A state figure's phone form is a sequence's, with each transition's states in its head (version 2.67).
+    const moves: readonly (DraftFigureElement & { readonly from: string; readonly to: string })[] | undefined = figure.kind === 'sequence' ? figure.messages
+      : figure.kind === STATE_KIND ? figure.transitions : undefined;
+    const stepper = moves !== undefined
+      ? moves.map(message => `<li class="${message.epistemic}"><span class="stepper-head">${shownOwner(message.from)} → ${shownOwner(message.to)}</span> ${shownLabel(message)}</li>`).join('')
+      : figure.kind === 'swimlane' ? figure.steps.map(step => `<li class="${step.epistemic}"><span class="stepper-head">${shownOwner(step.lane)}</span> ${shownLabel(step)}</li>`).join('') : '';
     const ownerList = owners.map(owner => listed(owner, escape(owner.label))).join('');
-    const useList = figure.kind === 'sequence'
-      ? figure.messages.map(message => listed(message, `${escape(ownerLabel.get(message.from)!)} → ${escape(ownerLabel.get(message.to)!)}: ${escape(message.label)}`)).join('')
-      : figure.steps.map(step => listed(step, `${escape(ownerLabel.get(step.lane)!)}: ${escape(step.label)}`)).join('');
+    const useList = moves !== undefined
+      ? moves.map(message => listed(message, `${escape(ownerLabel.get(message.from)!)} → ${escape(ownerLabel.get(message.to)!)}: ${escape(message.label)}`)).join('')
+      : figure.kind === 'swimlane' ? figure.steps.map(step => listed(step, `${escape(ownerLabel.get(step.lane)!)}: ${escape(step.label)}`)).join('') : '';
     const tallyHead = figure.kind === 'sequence'
       ? `${counted(figure.participants.length, 'participant', 'participants')} and ${counted(figure.messages.length, 'message', 'messages')}`
+      : figure.kind === STATE_KIND ? `${counted(figure.states.length, 'state', 'states')} and ${counted(figure.transitions.length, 'transition', 'transitions')}`
       : `${counted(figure.lanes.length, 'lane', 'lanes')} and ${counted(figure.steps.length, 'step', 'steps')}`;
     figurePages.add(from);
-    figureStructures.push({ index, entry: figure.kind === 'sequence'
+    if (figure.kind === STATE_KIND) stateWidths.set(from, new Set([...(stateWidths.get(from) ?? []), width]));
+    figureStructures.push({ index, entry: figure.kind === STATE_KIND
+      ? { diagram: d.id, kind: STATE_KIND, page: from, laidOutPx: width, states: figure.states.map(st => st.id), transitions: figure.transitions.map(t => ({ id: t.id, from: t.from, to: t.to })) }
+      : figure.kind === 'sequence'
       ? { diagram: d.id, kind: 'sequence', page: from, laidOutPx: width, participants: figure.participants.map(p => p.id), messages: figure.messages.map(m => ({ id: m.id, from: m.from, to: m.to })) }
       : { diagram: d.id, kind: 'swimlane', page: from, laidOutPx: width, lanes: figure.lanes.map(l => l.id), steps: figure.steps.map(st => ({ id: st.id, lane: st.lane })) } });
     // A sequence or swimlane is a fragment target as a graph figure is (the index-and-task-routes change).
@@ -1402,7 +1413,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
@@ -1856,6 +1867,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
  * figure the site would not draw (one that is not inert), whose fit is then Unknown. */
 export function figureLaidOutWidth(figure: Parameters<typeof renderDiagramSvg>[0]
   | ({ readonly kind: 'sequence' } & Parameters<typeof renderSequenceSvg>[0]) | ({ readonly kind: 'swimlane' } & Parameters<typeof renderSwimlaneSvg>[0])
+  | ({ readonly kind: typeof STATE_KIND } & Parameters<typeof renderStateSvg>[0])
   | { readonly kind: typeof CONTAINMENT_KIND; readonly groups: readonly ContainmentClaim[] }): number {
   if ('kind' in figure && figure.kind === CONTAINMENT_KIND) {
     assertInertSvg(renderContainmentSvg(figure.groups, 0, escape));
@@ -1865,6 +1877,11 @@ export function figureLaidOutWidth(figure: Parameters<typeof renderDiagramSvg>[0
   if ('kind' in figure && figure.kind === 'sequence') {
     assertInertSvg(renderSequenceSvg(figure, 0, escape));
     return layoutSequence(figure.participants, figure.messages).width;
+  }
+  // A state figure's drawing is its laid-out width, W = 464 + 20 L (version 2.67).
+  if ('kind' in figure && figure.kind === STATE_KIND) {
+    assertInertSvg(renderStateSvg(figure, 0, escape));
+    return layoutState(figure.states, figure.transitions).width;
   }
   if ('kind' in figure && figure.kind === 'swimlane') {
     assertInertSvg(renderSwimlaneSvg(figure, 0, escape));
@@ -1947,7 +1964,7 @@ function baseLegend(drawn: readonly EpistemicMarking[], own: readonly EpistemicM
 const figureElements = (d: DraftDiagram): readonly DraftFigureElement[] => d.figure === undefined ? []
   : d.figure.kind === 'record' ? d.figure.fields : d.figure.kind === 'stack' ? d.figure.layers : d.figure.kind === 'timeline' ? d.figure.events
   : d.figure.kind === 'matrix' ? [...d.figure.columns, ...d.figure.rows, ...d.figure.rows.flatMap(row => row.cells)]
-  : d.figure.kind === CONTAINMENT_KIND ? containmentClaims(d.figure.groups) : d.figure.kind === 'sequence' ? [...d.figure.participants, ...d.figure.messages] : [...d.figure.lanes, ...d.figure.steps];
+  : d.figure.kind === CONTAINMENT_KIND ? containmentClaims(d.figure.groups) : d.figure.kind === 'sequence' ? [...d.figure.participants, ...d.figure.messages] : d.figure.kind === STATE_KIND ? [...d.figure.states, ...d.figure.transitions] : [...d.figure.lanes, ...d.figure.steps];
 
 /** The style rules a page carries only where a sequence or swimlane figure renders its two forms (version 2.5), so every other page keeps
  * its bytes. The `figure-forms` box is a size container; it displays its drawing while it is at least the drawing's laid-out width W wide
@@ -1980,9 +1997,24 @@ const CONTAINMENT_QUERY_CSS = tokens.containmentFormWidths.map(w => `@container 
 const FIGURE_FORMS_CSS = '.figure-forms{container-type:inline-size}';
 /** The figure-kind style rules a page carries (versions 2.5 and 2.23): the stepper's where a sequence or swimlane renders its two forms,
  * the outline's where a containment does, and neither where none does, so a page without a containment keeps its bytes. */
-export function figureKindsCss(stepper: boolean, containment: boolean): string {
-  if (!containment) return stepper ? FIGURE_KINDS_CSS : '';
-  return stepper ? `${FIGURE_KINDS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}` : `${FIGURE_FORMS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}`;
+export function figureKindsCss(stepper: boolean, containment: boolean, stateWidths: readonly number[] = []): string {
+  const kinds = !containment ? (stepper ? FIGURE_KINDS_CSS : '')
+    : stepper ? `${FIGURE_KINDS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}` : `${FIGURE_FORMS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}`;
+  return stateWidths.length === 0 ? kinds : `${kinds}${stateFigureCss(stateWidths)}`;
+}
+
+/** One state figure width's rule (version 2.67): below its laid-out width W the box shows the stepper in place of the drawing. */
+const stateWidthQuery = (width: number): string => `@container (width < ${width}px){.figure-forms[data-figure-width="${width}"]>.figure-drawing{display:none}.figure-forms[data-figure-width="${width}"]>.figure-stepper{display:block}}`;
+
+/** What a page holding a state figure carries after the stepper's rules (version 2.67): one width rule for each laid-out width W a state
+ * figure on it draws, once and in increasing order, the rule the stepper's own widths take; then the badges' and the key's rules. A badge is
+ * filled, so it stands over the line it sits on, and drawn in its transition's line style, on its line and in the key alike. No other page
+ * carries any of them, so a page with no state figure keeps its bytes. */
+export function stateFigureCss(widths: readonly number[]): string {
+  return [...new Set(widths)].sort((a, b) => a - b).map(stateWidthQuery).join('')
+    + `.figure-drawing circle.badge{fill:var(--panel);stroke:var(--muted);stroke-width:${tokens.line.svgLabel}}`
+    + `.figure-drawing .inferred>circle.badge{stroke-dasharray:${tokens.dash.inferred}}.figure-drawing .unknown>circle.badge{stroke-dasharray:${tokens.dash.unknown}}`
+    + '.figure-drawing text.badge-number{fill:var(--muted)}';
 }
 
 /** The HTML figure kinds' rules (version 2.64). Every form's: the `figure-html` box is a size container whose text is the 13 px figure text,

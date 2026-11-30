@@ -56,7 +56,10 @@ pinned to commits, the mechanism-version definition, the pass budget and the
 generality pass rule, sealed before any pass. It reuses T1, T2 and ripgrep at
 the pins above and leaves T3 out for a permissively licensed large monorepo.
 `node scripts/dossier_corpus.mjs --check` validates it; `--digest` prints the
-current mechanism version.
+current mechanism version. Version 2,
+[`dossier-corpus-v2.json`](dossier-corpus-v2.json) (2026-11-30), keeps the
+same entries and rule and also surveys the `cli-entry` and `library-entry`
+traits; the script reads it by default and version 1 with `--file`.
 
 ## Changed-source regeneration: Redis's licence history
 

@@ -18,10 +18,11 @@ import sys
 V = '2.70'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-PREDECESSOR = 'openspec/changes/dossier-state-figures-errata/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier state figure errata'
-PRED_VERSION = '2.68'
-PRED_NAME = 'state figure errata'
+# Rebuilt over 2.69 (CLI and library packs, A-365) once it landed on main, 2026-11-30: only the predecessor changes.
+PREDECESSOR = 'openspec/changes/dossier-cli-library-packs/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier CLI and library packs'
+PRED_VERSION = '2.69'
+PRED_NAME = 'CLI and library packs'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 lines = src.split('\n')
 assert lines[0].startswith(PRED_TITLE), lines[0]

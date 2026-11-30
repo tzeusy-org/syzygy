@@ -1,5 +1,5 @@
 import { sha256 } from '@syzygy/support';
-import { DEFAULT_PACK, SERVER_PACK, composeDimensions, shapePackIdentity, type ShapePack } from './shape-packs.js';
+import { DEFAULT_PACK, SERVER_PACK, composeDimensions, composePagePlan, shapePackIdentity, type ShapePack } from './shape-packs.js';
 
 /** The Polaris dossier reader standards (syzygy-pdja.17): one checklist of what a good dossier is, for the authoring session and the
  * rendered-design review, drawn from VIS-1 to VIS-3 and REQ-polaris-generation-002, 004 and 014. Working guidance, never authority and
@@ -214,6 +214,17 @@ const V1_LINES = READER_STANDARDS.split('\n');
 const FIRST = V1_LINES.findIndex((line) => line.startsWith(DIMENSIONS_FIRST));
 const CHECK = V1_LINES.findIndex((line) => line.startsWith(DIMENSIONS_CHECK));
 if (FIRST < 0 || CHECK <= FIRST) throw new Error('reader-standards: RS-11\'s dimensions are not where the shape packs replace them');
+/** The line that ends the Structure section, before which a composed page plan goes (version 2.69). */
+const STRUCTURE_SOURCE = '- Source: REQ-002; REQ-004.';
+const STRUCTURE = V1_LINES.indexOf('## Structure');
+const PLAN_AT = V1_LINES.indexOf(STRUCTURE_SOURCE, STRUCTURE);
+if (STRUCTURE < 0 || PLAN_AT < 0 || PLAN_AT <= CHECK) throw new Error('reader-standards: the Structure section\'s source line is not where a page plan goes');
+/** The three lines that open a composed page plan (version 2.69). */
+export const PAGE_PLAN_HEAD: readonly string[] = [
+  '- **A page plan for this shape.** The shape packs suggest these pages or',
+  '  sections, in this order, where the sources support them; leave out any the',
+  '  sources cannot support. Advice, not counted.',
+];
 /** Version 1's own dimension lines. */
 export const V1_DIMENSION_LINES: readonly string[] = V1_LINES.slice(FIRST, CHECK);
 /** The selection whose composition is version 1's text: the default pack and the server pack. */
@@ -229,12 +240,14 @@ export const packSuffix = (packs: readonly string[]): string => `, technology di
 /** The reader standards composed from the selected packs. Pure: the same packs give the same bytes. */
 export function composeReaderStandards(packs: readonly ShapePack[]): ComposedStandards {
   const lines = composeDimensions(packs).flatMap((dimension) => dimension.lines);
-  if (lines.length === V1_DIMENSION_LINES.length && lines.every((line, i) => line === V1_DIMENSION_LINES[i])) {
+  const plan = composePagePlan(packs).flatMap((entry) => entry.lines);
+  if (plan.length === 0 && lines.length === V1_DIMENSION_LINES.length && lines.every((line, i) => line === V1_DIMENSION_LINES[i])) {
     return { text: READER_STANDARDS, sha256: READER_STANDARDS_SHA256, packs: null };
   }
   const identities = packs.map(shapePackIdentity);
   const version = `Version: \`${READER_STANDARDS_VERSION}\``;
-  const composed = [...V1_LINES.slice(0, FIRST), ...lines, ...V1_LINES.slice(CHECK)].map((line) => (line === version ? `${version}${packSuffix(identities)}` : line));
+  const planned = plan.length === 0 ? [] : [...PAGE_PLAN_HEAD, ...plan];
+  const composed = [...V1_LINES.slice(0, FIRST), ...lines, ...V1_LINES.slice(CHECK, PLAN_AT), ...planned, ...V1_LINES.slice(PLAN_AT)].map((line) => (line === version ? `${version}${packSuffix(identities)}` : line));
   const text = composed.join('\n');
   return { text, sha256: sha256(text), packs: identities };
 }

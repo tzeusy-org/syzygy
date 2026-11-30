@@ -1,6 +1,6 @@
 # Dossier size and coverage — version 2.70
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over state figure errata 2.68 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over CLI and library packs 2.69, rebuilt from state figure errata 2.68 after review (design D1).
 
 ## Why
 
