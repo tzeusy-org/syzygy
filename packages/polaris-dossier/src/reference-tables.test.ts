@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { VerifiedBlob } from './git-object-reader.js';
 import { deriveReferenceTables, matchesPathPattern, recognizeRows, referenceTablesUnknown, type DerivedReferenceTables } from './reference-tables.js';
 import { buildDossierScreen, type DossierScreen } from './screen.js';
-import { DEFAULT_PACK, SHIPPED_PACKS, composePagePlan, encodeShapePack, shapePackRefusal, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
+import { DEFAULT_PACK, SHIPPED_PACKS, composePagePlan, encodeShapePack, injectedPackSet, selectShapePacks, shapePackRefusal, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
 
 // syzygy-3efd.45 (REQ-polaris-generation-034 version 2.72): the declarative recognizers' interpreter, from a tree listing, the committed
 // declared-source policy 2.0.0's screen (or a double of it, where a case needs one) and a reader double that fails the test on any path
@@ -275,6 +275,9 @@ describe('reference tables (version 2.72)', () => {
     const j = { format: 'json' as const, rows: [], columns: [] }, y = { format: 'yaml' as const, rows: [], columns: [] };
     expect([recognizeRows(json(64), j).ok, recognizeRows(json(65), j), recognizeRows(yaml(64), y).ok, recognizeRows(yaml(65), y)])
       .toEqual([true, { ok: false, parseFault: 'beyond-reader' }, true, { ok: false, parseFault: 'beyond-reader' }]);
+    // R and its member a are levels 1 and 2; a holds levels - 2 nested arrays, so the innermost item lies `levels` below the root.
+    const arrays = (levels: number) => '{"R": {"a": ' + '['.repeat(levels - 2) + '1' + ']'.repeat(levels - 2) + '}}';
+    expect([recognizeRows(arrays(64), j).ok, recognizeRows(arrays(65), j)]).toEqual([true, { ok: false, parseFault: 'beyond-reader' }]);
   });
 
   it('lets two recognizers read one path, each on its own', async () => {
@@ -308,6 +311,15 @@ describe('reference tables (version 2.72)', () => {
     const packs = [packOf('a', ids.slice(0, 8).map((id) => recognizer({ id }))), packOf('b', ids.slice(8, 16).map((id) => recognizer({ id }))), packOf('c', [recognizer({ id: ids[16]! })])];
     const tables = await derive(packs, f);
     expect([tables.tables.length, tables.tablesNotListed, tables.tables.at(-1)!.recognizer, f.asked.length]).toEqual([16, 1, 't15', 16]);
+  });
+
+  it('selects from an injected pack set by its trait, the default pack first, and refuses an injected pack out of its grammar', () => {
+    const traits = { serverEntry: true, cliEntry: false, libraryEntry: false };
+    const kv = packOf('kv', [recognizer({})]);
+    expect(selectShapePacks(traits, injectedPackSet([kv])).map((pack) => pack.id)).toEqual(['default', 'kv']);
+    expect(selectShapePacks(traits).map((pack) => pack.id)).toEqual(['default', 'server']);
+    expect(selectShapePacks({ ...traits, serverEntry: false }, injectedPackSet([kv])).map((pack) => pack.id)).toEqual(['default']);
+    expect(() => injectedPackSet([{ ...kv, recognizers: [] }])).toThrow('shape pack kv@1: a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers');
   });
 
   it('gives the Unknown form where the pinned tree could not be listed', () => {
