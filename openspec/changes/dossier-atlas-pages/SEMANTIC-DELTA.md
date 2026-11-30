@@ -8,11 +8,11 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-size-coverage/proposed/polaris-generation/spec.md` (dossier size and coverage version 2.70, row A-366, tag `polaris-dossier-size-coverage-v2.70`; sha256 `8be643e4eb9bff3f2a3fc0307136e8f3cffd4310c0db46ad4d404dd717a34119`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md`, sha256 `36a9aeaeb0d8284b64feefde65b128ecf6cbaad258ec2e5a39e8164405df6085`) replaces that text, composed after version 2.70. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.70's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-declarative-recognizers/proposed/polaris-generation/spec.md` (dossier declarative recognizers version 2.72, row A-370, tag `polaris-dossier-declarative-recognizers-v2.72`; sha256 `5d5da9c3a8430e354b1265e878ea3e7967d55efe8437650a50bfc6d4a8b6bf54`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md`, sha256 `5fb7f92d1f78a8709ce8bbc2f3e580b3105c3337c2bc7cbfb049c230c6d5b03a`) replaces that text, composed after version 2.72. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.72's (and 2.70's), byte for byte.
 
 ## Carried unchanged
 
-[Observed] Of the predecessor requirement's 3102 lines, 3098 appear byte for byte and in order in the new text; 4 lines are amended in place, 0 removed and 74 inserted. Below, each edit is one item, so a line edited in several places gives several items (9 items over 4 lines). All 448 predecessor scenarios are carried unchanged. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-48/atlas_pages_build_spec.py`, which reproduces the spec byte for byte).
+[Observed] Of the predecessor requirement's 3164 lines, 3160 appear byte for byte and in order in the new text; 4 lines are amended in place, 0 removed and 74 inserted. Below, each edit is one item, so a line edited in several places gives several items (9 items over 4 lines). All 457 predecessor scenarios are carried unchanged. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-48/atlas_pages_build_spec.py`, which reproduces the spec byte for byte).
 
 ## Amended in place
 

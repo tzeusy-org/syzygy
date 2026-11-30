@@ -25,10 +25,10 @@ import sys
 V = '2.73'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-PREDECESSOR = 'openspec/changes/dossier-size-coverage/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier size and coverage'
-PRED_VERSION = '2.70'
-PRED_NAME = 'size and coverage'
+PREDECESSOR = 'openspec/changes/dossier-declarative-recognizers/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier declarative recognizers'
+PRED_VERSION = '2.72'
+PRED_NAME = 'declarative recognizers'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 lines = src.split('\n')
 assert lines[0].startswith(PRED_TITLE), lines[0]
