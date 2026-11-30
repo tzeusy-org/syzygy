@@ -79,6 +79,7 @@
 - [Observed] The rebuild proof (`docs/evidence/syzygy-3efd-48/atlas_pages_rebuild_proof.py`) reads git objects alone. A three-way merge of 2.73-over-2.70 and 2.72 over 2.70 is clean and equals the rebuilt 2.73 once the header lines are taken from the rebuild. No line 2.73 amends is one 2.71 or 2.72 amends, and every rebuilt line that differs from 2.72 is one of this version's 78 added or amended lines or a header line. Its negative control is refused.
   - Each "version 2.70" in a line this version adds names 2.70's own size and coverage rules, so none is renamed; the build script reads the predecessor's version only in its header.
 - [Observed] The reconciliation and the counter are rewired by replaying 2.72's wiring over 2.71 one version on (`atlas_pages_wire_over_2_72.py`), in place of `atlas_pages_wire_reconciliation.py`'s wiring over 2.70. The census is derived by `scripts/count_polaris_effective_scenarios.py`: REQ-034 457 to 469, Polaris 787 to 799.
+- [Observed] Over 2.72 one more pin moved: 2.71's stored-draft render pin in `running-example.test.ts`. It is recaptured in a scratch worktree at `3b0b64cc9` with 2.71's landing merge `92d17e615` reverted, run twice, identical. Its four moved files (`machine.json`, `reference/coverage.html`, `size-report.html` and `size-report.json`) all lie in this version's stated changed-bytes population, and a negative control is refused (`atlas-pages-premise-pin-moves-2026-11-30.json`).
 
 ## Review
 
