@@ -4,7 +4,7 @@
 - [x] Draft the complete MODIFIED REQ-polaris-generation-034 on the version 2.74 text, with an anchored script (`docs/evidence/syzygy-3efd-42/deployment_view_build_spec.py`). Generate its semantic delta from the bytes (`deployment_view_delta.py`).
 - [x] Wire the overlay into `scripts/check_spec_reconciliation.py` (pending until its row) and `scripts/count_polaris_effective_scenarios.py`.
 - [x] Rebuild over 2.75 (`10759ec70`): the build script's predecessor constants only, the delta regenerated, the overlay rewired to follow the decision-record harvest.
-- [ ] Rebuild over 2.76 when it lands, the same way.
+- [x] Rebuild over 2.76 (`19c2dac61`) the same way, with a scripted proof (`deployment_view_rebuild_proof.py`, record `docs/evidence/syzygy-3efd-42/deployment-view-rebuild-2-76-proof.json`).
 - [ ] One independent fresh-context review (CC-REV-4), arranged by the lead.
 - [ ] The code, on `agent/syzygy-3efd.42`, after the review.
 - [ ] Append the agent-adoption row (A-375, reserved by the lead) naming the installing commit, with its revert command.
