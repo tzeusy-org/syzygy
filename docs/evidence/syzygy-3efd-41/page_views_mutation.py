@@ -6,7 +6,7 @@ import hashlib, json, os, subprocess, sys, tempfile
 WT = '/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-3efd.41'
 OUT = sys.argv[1]
 TESTS = ['packages/polaris-dossier/src/page-views.test.ts', 'packages/polaris-dossier/src/brief.test.ts', 'packages/polaris-dossier/src/draft-schema.test.ts',
-         'packages/polaris-dossier/src/state-figures.test.ts']
+         'packages/polaris-dossier/src/state-figures.test.ts', 'apps/three-surface-poc/src/polaris-generation/dossier-computed-maps.test.ts']
 PV = 'packages/polaris-dossier/src/page-views.ts'
 DS = 'packages/polaris-dossier/src/draft-schema.ts'
 CD = 'packages/polaris-dossier/src/check-derive.ts'
@@ -14,7 +14,7 @@ CK = 'packages/polaris-dossier/src/check.ts'
 RD = 'packages/polaris-dossier/src/render.ts'
 BR = 'packages/polaris-dossier/src/brief.ts'
 SITE = 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts'
-METHOD = 'Each mutant replaces old with new once in the named file at ranAt, runs the four test files, and restores the file'
+METHOD = 'Each mutant replaces old with new once in the named file at ranAt, runs the five test files, and restores the file'
 MUTANTS = [
     # The table.
     ('pv-bb-kind-dropped', PV, "'building-blocks': Object.freeze(['containment', 'boundary', 'dependency']),", "'building-blocks': Object.freeze(['containment', 'boundary']),"),
@@ -38,13 +38,22 @@ MUTANTS = [
     ('pv-omit-bound-skipped', PV, "if (omits && typeof omitted === 'string' && !isBoundedText(omitted)) {", "if (false) {"),
     ('pv-omit-bound-continues', PV, "      continue;\n    }\n    if (!typed", "    }\n    if (!typed"),
     ('pv-nonstring-omit-read', PV, "if (!typed || (omits && typeof omitted !== 'string')) continue;", "if (!typed) continue;"),
-    ('pv-owes-unproduced', PV, "const owes = kinds.length > 0 && produced(page);", "const owes = kinds.length > 0;"),
+    ('pv-owes-unproduced', PV, "const owes = kinds.length > 0 && produced(page) && ", "const owes = kinds.length > 0 && "),
+    ('pv-unlisted-owes', PV, "(home !== 'section' || listed === undefined || listed.has(page['id']))", "true"),
+    ('pv-dive-needs-listing', PV, "(home !== 'section' || listed === undefined || listed.has(page['id']))", "(listed === undefined || listed.has(page['id']))"),
     ('pv-home-kind-ignored', PV, "return target !== undefined && target['kind'] === home && ", "return target !== undefined && "),
-    ('pv-target-ignored', PV, "&& target['target'] === page['id']\n", "\n"),
-    ('pv-kind-ignored', PV, "&& typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram);", "&& produced(diagram);"),
-    ('pv-figure-unproduced', PV, "&& typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram);", "&& typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']);"),
-    ('pv-missing-dropped', PV, "    if (owes && !has && !omits) out.push(", "    if (false) out.push("),
-    ('pv-missing-despite-omit', PV, "    if (owes && !has && !omits) out.push(", "    if (owes && !has) out.push("),
+    ('pv-target-ignored', PV, " && target['target'] === page['id'];", ";"),
+    ('pv-kind-ignored', PV, "typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram));", "produced(diagram));"),
+    ('pv-figure-unproduced', PV, "typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram));", "typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']));"),
+    ('pv-missing-dropped', PV, "    if (owes && !has && !omits && !unread) out.push(", "    if (false) out.push("),
+    ('pv-missing-despite-omit', PV, "    if (owes && !has && !omits && !unread) out.push(", "    if (owes && !has && !unread) out.push("),
+    ('pv-missing-despite-malformed', PV, "    if (owes && !has && !omits && !unread) out.push(", "    if (owes && !has && !omits) out.push("),
+    ('pv-home-unread-ignored', PV, "const unread = homeUnread || homedHere.some(({ i }) => malformed(i));", "const unread = homedHere.some(({ i }) => malformed(i));"),
+    ('pv-malformed-ignored', PV, "const unread = homeUnread || homedHere.some(({ i }) => malformed(i));", "const unread = homeUnread;"),
+    ('pv-malformed-anywhere', PV, "const unread = homeUnread || homedHere.some(({ i }) => malformed(i));", "const unread = homeUnread || diagrams.some(({ i }) => malformed(i));"),
+    ('pv-malformed-schema-only', PV, "(finding.kind === 'schema' || finding.kind === 'figure-kind') && ", "finding.kind === 'schema' && "),
+    ('pv-malformed-figure-kind-only', PV, "(finding.kind === 'schema' || finding.kind === 'figure-kind') && ", "finding.kind === 'figure-kind' && "),
+    ('ck-no-prior', CK, "findings.push(...pageViewFindings(paged, findings));", "findings.push(...pageViewFindings(paged, []));"),
     ('pv-drawn-dropped', PV, "    else if (omits && has) out.push(", "    else if (false) out.push("),
     ('pv-owes-none-dropped', PV, "    else if (omits && !owes) out.push(", "    else if (false) out.push("),
     ('pv-dives-unread', PV, "return [...of('sections', 'section', 'section'), ...of('deepDives', 'deep dive', 'deep-dive')];", "return [...of('sections', 'section', 'section')];"),
@@ -55,7 +64,8 @@ MUTANTS = [
     ('pv-kinds-comma', PV, "`${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}`", "kinds.join(', ')"),
     ('pv-detail-missing', PV, "produced and homed on it; draw one, or say why it has none in \\`viewOmitted\\``,", "produced and homed on it\\`,"),
     ('pv-detail-type', PV, "`pageType\\` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative`,", "`pageType\\` is one of the table's types`,"),
-    ('pv-detail-question', PV, "the one question the figure answers, 1 to 300 characters and not white space alone`,", "the one question the figure answers`,"),
+    ('pv-detail-question', PV, "the one question the figure answers, 1 to 300 code points and not white space alone`,", "the one question the figure answers, 1 to 300 characters and not white space alone`,"),
+    ('pv-detail-omit', PV, "says, in 1 to 300 code points and not white space alone,", "says, in 1 to 300 characters and not white space alone,"),
     ('pv-detail-drawn', PV, "the page draws the view its type owes; remove \\`viewOmitted\\``,", "remove \\`viewOmitted\\``,"),
     ('pv-strip-nothing', PV, "    for (const [key, value] of Object.entries(page)) if (!((key === PAGE_TYPE_FIELD || key === VIEW_OMITTED_FIELD) && typeof value === 'string')) out[key] = value;", "    for (const [key, value] of Object.entries(page)) out[key] = value;"),
     ('pv-strip-type-only', PV, "if (!((key === PAGE_TYPE_FIELD || key === VIEW_OMITTED_FIELD) && typeof value === 'string')) out[key] = value;", "if (!(key === PAGE_TYPE_FIELD && typeof value === 'string')) out[key] = value;"),
@@ -73,8 +83,8 @@ MUTANTS = [
     ('cd-fv-unreported', CD, "      for (const at of pageViewFieldVersionPaths(doc)) subsectionPaths.add(at);\n", ""),
     ('cd-fv-dropped', CD, "  // state kind's.\n  for (const finding of pageViewFieldVersionFindings(doc)) add(finding);\n", "  // state kind's.\n"),
     # Check and render.
-    ('ck-findings-dropped', CK, "isRecord(paged)) findings.push(...pageViewFindings(paged));", "isRecord(paged)) findings.push();"),
-    ('ck-findings-from-stripped', CK, "isRecord(paged)) findings.push(...pageViewFindings(paged));", "isRecord(paged)) findings.push(...pageViewFindings(doc as Readonly<Record<string, unknown>>));"),
+    ('ck-findings-dropped', CK, "isRecord(paged)) findings.push(...pageViewFindings(paged, findings));", "isRecord(paged)) findings.push();"),
+    ('ck-findings-from-stripped', CK, "isRecord(paged)) findings.push(...pageViewFindings(paged, findings));", "isRecord(paged)) findings.push(...pageViewFindings(doc as Readonly<Record<string, unknown>>, findings));"),
     ('ck-unstripped', CK, "  doc = withoutPageScaffolding(doc);\n", ""),
     ('rd-unstripped', RD, "  doc = withoutPageScaffolding(withoutFigurePlan(doc));", "  doc = withoutFigurePlan(doc);"),
     ('rd-question-unscreened', RD, "{ question: held ? WITHHELD_LABEL : title(diagram[QUESTION_FIELD]) }", "{ question: held ? WITHHELD_LABEL : String(diagram[QUESTION_FIELD]) }"),
@@ -86,11 +96,22 @@ MUTANTS = [
     ('br-paragraph-dropped', BR, "    PAGE_VIEW_PARAGRAPH,\n    '',\n", ""),
     ('br-version-v31', BR, "export const BRIEF_VERSION = 'polaris-dossier-brief-v32';", "export const BRIEF_VERSION = 'polaris-dossier-brief-v31';"),
     # The caption and its rule.
-    ('site-question-unescaped', SITE, "return `<span class=\"figure-question\">${escape(d.question)}</span>`;", "return `<span class=\"figure-question\">${d.question}</span>`;"),
+    ('site-question-unescaped', SITE, "const questionSpan = (question: string): string => `${QUESTION_SPAN_OPEN}${escape(question)}</span>`;", "const questionSpan = (question: string): string => `${QUESTION_SPAN_OPEN}${question}</span>`;"),
     ('site-question-before-title', SITE, "<figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${chip}", "<figcaption${ids.title}>${figureQuestion(d, from)}${escape(d.title)}</figcaption>${chip}"),
     ('site-containment-dropped', SITE, "<figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${drawnBase === undefined", "<figcaption${ids.title}>${escape(d.title)}</figcaption>${drawnBase === undefined"),
-    ('site-rule-unrecorded', SITE, "    questionPages.add(from);\n", ""),
-    ('site-rule-everywhere', SITE, "${questionPages.has(path) ? FIGURE_QUESTION_CSS : ''}", "${FIGURE_QUESTION_CSS}"),
+    ('site-rule-never', SITE, "${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}", "${''}"),
+    ('site-rule-everywhere', SITE, "${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}", "${FIGURE_QUESTION_CSS}"),
+    ('site-unasked', SITE, "  const asked = local?.figureQuestions === true;\n", "  const asked = false;\n"),
+    ('site-always-asked', SITE, "  const asked = local?.figureQuestions === true;\n", "  const asked = local !== undefined;\n"),
+    ('site-code-question', SITE, "  code: 'What do these lines of the file say?',", "  code: 'What does this code do?',"),
+    ('site-derived-question', SITE, "  derived: 'What does the repository hold at its top level?',", "  derived: 'What is in the repository?',"),
+    ('site-directories-question', SITE, "  directories: 'What are the repository\\'s top-level directories?',", "  directories: 'Which directories are there?',"),
+    ('site-units-question', SITE, "  units: 'Which packages and modules does this place declare?',", "  units: 'Which units are there?',"),
+    ('site-ci-question', SITE, "  ci: 'Which jobs does this workflow run, and what does each need?',", "  ci: 'Which jobs run?',"),
+    ('site-unverified-unasked', SITE, "as the agent gave them, unverified</span>${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.code) : ''}</figcaption>", "as the agent gave them, unverified</span></figcaption>"),
+    ('site-derived-unasked', SITE, "renderDerivedRegion(local.derivedStructure, maps !== undefined, asked);", "renderDerivedRegion(local.derivedStructure, maps !== undefined);"),
+    ('site-map-question-dropped', SITE, "${escape(caption)}${question === undefined ? '' : questionSpan(question)}</figcaption>", "${escape(caption)}</figcaption>"),
+    ('rd-flag-dropped', RD, "      ...(hasPageViewForm(doc['schemaVersion']) ? { figureQuestions: true as const } : {}),\n", ""),
     ('site-rule-inline', SITE, "'.figure-question{display:block;font-weight:normal;color:var(--muted)}'", "'.figure-question{display:inline;font-weight:normal;color:var(--muted)}'"),
 ]
 EQUIVALENT = {}
