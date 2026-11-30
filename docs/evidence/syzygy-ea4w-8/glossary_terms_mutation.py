@@ -10,7 +10,7 @@ TMP = os.environ.get('TMPDIR', tempfile.gettempdir())
 TESTS = ['packages/polaris-dossier/src/glossary-terms.test.ts', 'packages/polaris-dossier/src/glossary-terms-check.test.ts',
          'packages/polaris-dossier/src/draft-schema.test.ts', 'packages/polaris-dossier/src/brief.test.ts', 'packages/polaris-dossier/src/agent-texts.test.ts',
          'packages/polaris-dossier/src/render.test.ts', 'apps/three-surface-poc/src/polaris-generation/dossier-glossary-terms.test.ts',
-         'apps/three-surface-poc/src/polaris-generation/dossier-reading.test.ts']
+         'apps/three-surface-poc/src/polaris-generation/dossier-reading.test.ts', 'packages/polaris-generation-core/src/quote-locate.test.ts']
 GT = 'packages/polaris-dossier/src/glossary-terms.ts'
 DS = 'packages/polaris-dossier/src/draft-schema.ts'
 CK = 'packages/polaris-dossier/src/check.ts'
@@ -19,6 +19,7 @@ RD = 'packages/polaris-dossier/src/render.ts'
 BR = 'packages/polaris-dossier/src/brief.ts'
 SITE = 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts'
 FIND = 'apps/three-surface-poc/src/polaris-generation/dossier-finding.ts'
+LQ = 'packages/polaris-generation-core/src/quote-locate.ts'
 METHOD = ('Each mutant replaces old with new once in the named file at ranAt, in a scratch worktree detached at ranAt, runs the test '
           'files named in command, and restores the file')
 MUTANTS = [
@@ -54,7 +55,6 @@ MUTANTS = [
     ('gt-limit-21', GT, "export const UNDEFINED_LIMIT = 20;", "export const UNDEFINED_LIMIT = 21;"),
     ('gt-min-uses-2', GT, "export const UNDEFINED_MIN_USES = 3;", "export const UNDEFINED_MIN_USES = 2;"),
     ('gt-quotes-read', GT, "    for (const piece of ownPieces(textValue)) {", "    for (const piece of [textValue]) {"),
-    ('gt-unterminated-kept', GT, "from = last <= start ? limit : last + 1;", "from = last <= start ? start : last + 1;"),
     ('gt-cap-before-screen', GT, "  const undefinedNames = [...uses.values()].filter((entry) => entry.uses >= UNDEFINED_MIN_USES && !isDefined(entry.name));", "  const undefinedNames = [...uses.values()].filter((entry) => entry.uses >= UNDEFINED_MIN_USES && !isDefined(entry.name)).sort((a, b) => b.uses - a.uses || (a.name < b.name ? -1 : 1)).slice(0, UNDEFINED_LIMIT);"),
     ('gt-throw-admitted', GT, "try { answer = admit(entry.name); } catch { answer = 'unavailable'; }", "try { answer = admit(entry.name); } catch { answer = 'admitted'; }"),
     ('gt-unavailable-shown', GT, "if (answer === 'admitted') shown.push", "if (answer !== 'withheld') shown.push"),
@@ -83,13 +83,25 @@ MUTANTS = [
     ('site-link-v25-hyphen', SITE, "[...new Set([term.term, ...(term.aliases ?? [])])]", "glossaryNameForms(term.term)"),
     ('site-shortest-first', SITE, ".sort((a, b) => b.length - a.length)", ".sort((a, b) => a.length - b.length)"),
     ('site-later-wins', SITE, "if (form !== '' && !glossaryByForm.has(form)) glossaryByForm.set(form, term);", "if (form !== '') glossaryByForm.set(form, term);"),
-    ('site-index-display', SITE, "{ id: term.id, name: term.term, verbatim: true }", "{ id: term.id, name: term.term }"),
-    ('find-verbatim-ignored', FIND, "name: term.verbatim === true ? term.name : glossaryDisplayName(term.name)", "name: glossaryDisplayName(term.name)"),
+    ('site-index-display', SITE, "{ id: term.id, name: term.term, verbatim: true, ...", "{ id: term.id, name: term.term, ..."),
+    ('find-verbatim-ignored', FIND, "{ id: term.id, name: term.name, forms: [...new Set(", "{ id: term.id, name: glossaryDisplayName(term.name), forms: [...new Set("),
+    # Repairs after code review REA8-CODE (round 3).
+    ('rd-term-unscreened', RD, "try { return screen.screenBody(member) === 'secret-detector-match'; } catch { return true; }", "return false;"),
+    ('rd-screen-throw-admits', RD, "try { return screen.screenBody(member) === 'secret-detector-match'; } catch { return true; }", "try { return screen.screenBody(member) === 'secret-detector-match'; } catch { return false; }"),
+    ('rd-aliases-unscreened', RD, "[value[TERM_FIELD], ...list(value[ALIASES_FIELD])].some(", "[value[TERM_FIELD]].some("),
+    ('rd-held-kept-in-glossary', RD, "(withheldNote(value) === undefined && !termHeld(value))", "(withheldNote(value) === undefined)"),
+    ('rd-held-titled-by-term', RD, "title: termHeld(value) ? WITHHELD_TEXT : value[TERM_FIELD]", "title: value[TERM_FIELD]"),
+    ('lq-unterminated-to-quote', LQ, "end: close === -1 ? limit : close + 1", "end: close === -1 ? open + 1 : close + 1"),
+    ('lq-closing-quote-kept', LQ, "end: close === -1 ? limit : close + 1", "end: close === -1 ? limit : close"),
+    ('find-v25-hyphen-forms', FIND, "pattern = wordPattern(term.forms.length > 0 ? term.forms :", "pattern = wordPattern(false ? term.forms :"),
+    ('find-v25-no-aliases', FIND, "forms: [...new Set([term.name, ...(term.aliases ?? [])])] }", "forms: [term.name] }"),
+    ('site-index-no-aliases', SITE, ", ...(term.aliases === undefined ? {} : { aliases: term.aliases }) }", " }"),
     # Brief v33.
     ('br-version', BR, "export const BRIEF_VERSION = 'polaris-dossier-brief-v33';", "export const BRIEF_VERSION = 'polaris-dossier-brief-v31';"),
     ('br-paragraph-no-bold', BR, " Do not write bold in a statement or scope:", " Write bold in a statement or scope:"),
 ]
 
+# 'gt-unterminated-kept' (rounds 1 and 2) is retired: since REA8-CODE note 5, glossary-terms.ts takes check's scanner's ranges, mutated as lq-*.
 EQUIVALENT = {
     'rd-title-from-id': ('Equivalent: every place the site reads a glossary entry\'s `title` (the dt, the link names, the Index) reads its `term` '
                          'first where the entry carries one, and the dd is drawn with `title: null`, so a v25 entry\'s `title` is read nowhere; '
