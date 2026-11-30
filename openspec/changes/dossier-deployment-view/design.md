@@ -8,9 +8,9 @@ Each decision below is an agent decision under VIS-4 as amended by D10, recorded
   - REQ-polaris-generation-034 version 2.77;
   - row A-375;
   - draft schema v26 and brief v34, if they are needed.
-- [Observed] Versions 2.75 (syzygy-3efd.46, decision-record harvest) and 2.76 (syzygy-ea4w.8, glossary terms, schema v25, brief v33) hold the versions between. Neither had landed on main when this was drafted.
-- [Observed] So this text is built over page views 2.74 (A-372, `46aa4aaa2`), and rebuilt over each of 2.75 and 2.76 as it lands. The build script changes only its predecessor constants for that: `PREDECESSOR`, `PRED_*` and `ANCHOR`.
-- [Observed] Over 2.74, REQ-034 goes from 480 to 491 scenarios (+11), and Polaris from 810 to 821 (re-derived after review R-DEPLOY-SPEC-1, which added two scenarios; D9).
+- [Observed] Versions 2.75 (syzygy-3efd.46, decision-record harvest) and 2.76 (syzygy-ea4w.8, glossary terms, schema v25, brief v33) hold the versions between. Neither had landed on main when this was drafted; 2.75 landed at `10759ec70` (A-373) on 2026-12-01.
+- [Observed] So this text was built over page views 2.74 (A-372, `46aa4aaa2`), is rebuilt over the decision-record harvest 2.75 (A-373, `10759ec70`), and will be rebuilt over 2.76 when it lands. 2.75 changes neither the draft schema (v24) nor the brief (v32). The build script changes only its predecessor constants for that: `PREDECESSOR`, `PRED_*` and `ANCHOR`.
+- [Observed] Over 2.75, REQ-034 goes from 486 to 497 scenarios (+11), and Polaris from 816 to 827. Over 2.74 the figures were 480 to 491 and 810 to 821 (re-derived after review R-DEPLOY-SPEC-1, which added two scenarios; D9).
   - Both counts are by script: `grep -c '^#### Scenario:'` over the two spec files.
   - After each rebuild, the figures are those of the version beneath plus eleven.
 - [Inferred] Every schema literal of the predecessor comes from `PRED_SCHEMA`, so the text names only schemas its composition defines. A rebuild over a later predecessor changes these constants and retires every review bound to the earlier build (rule 10).

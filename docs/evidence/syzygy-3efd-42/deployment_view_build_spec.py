@@ -19,12 +19,12 @@ import sys
 V = '2.77'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-# Drafted over page views 2.74 (A-372) on main at 46aa4aaa2; 2.75 (syzygy-3efd.46) and 2.76 (syzygy-ea4w.8, schema v25, brief v33) hold
-# the versions between, so the rebuild over each changes these constants alone.
-PREDECESSOR = 'openspec/changes/dossier-page-views/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier page views'
-PRED_VERSION = '2.74'
-PRED_NAME = 'page views'
+# Drafted over page views 2.74 (A-372) on main at 46aa4aaa2 and rebuilt over the decision-record harvest 2.75 (syzygy-3efd.46) at
+# 10759ec70; 2.76 (syzygy-ea4w.8, schema v25, brief v33) holds the version between, so the rebuild over it changes these constants alone.
+PREDECESSOR = 'openspec/changes/dossier-decision-harvest/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier decision-record harvest'
+PRED_VERSION = '2.75'
+PRED_NAME = 'decision-record harvest'
 PRED_SCHEMA = 'v24'
 PRED_BRIEF = 'v32'
 # The paragraph that keeps an earlier draft as the predecessor checks and renders it; the new text goes immediately after it.

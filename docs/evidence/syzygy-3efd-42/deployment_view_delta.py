@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the deployment view version (over page views 2.74) from the bytes of the predecessor and the new text. Usage: deployment_view_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the deployment view version (over the decision-record harvest 2.75) from the bytes of the predecessor and the new text. Usage: deployment_view_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,10 +7,10 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.77'
-# The predecessor and its labels: the rebuild over 2.75 and 2.76 changes these constants alone.
-PRED_LABEL = 'dossier page views version 2.74, row A-372, tag `polaris-dossier-page-views-v2.74`'
-PRED_V = '2.74'
-PRED = 'openspec/changes/dossier-page-views/proposed/polaris-generation/spec.md'
+# The predecessor and its labels: the rebuild over 2.76 changes these constants alone.
+PRED_LABEL = 'dossier decision-record harvest version 2.75, row A-373, tag `polaris-dossier-decision-harvest-v2.75`'
+PRED_V = '2.75'
+PRED = 'openspec/changes/dossier-decision-harvest/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-deployment-view/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')

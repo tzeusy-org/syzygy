@@ -1,6 +1,6 @@
 # Dossier deployment view — version 2.77
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10. It is drafted over page views 2.74 and will be rebuilt over 2.75 and 2.76 as they land (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10. It was drafted over page views 2.74, is rebuilt over the decision-record harvest 2.75, and will be rebuilt over 2.76 when it lands (design D1).
 
 ## Why
 

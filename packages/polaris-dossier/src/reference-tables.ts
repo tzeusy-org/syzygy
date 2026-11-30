@@ -16,7 +16,7 @@ import { FieldWalk, member, type Lines, type MNode, type ParseFault, type Parsed
 import { readToml } from './manifest-toml.js';
 import { readYaml } from './manifest-yaml.js';
 import { secretPathOf } from './screen.js';
-import { SHAPE_PACK_FORMAT_V3, shapePackIdentity, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
+import { SHAPE_PACK_FORMAT_V3, SHAPE_PACK_FORMAT_V4, shapePackIdentity, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
 
 export const REFERENCE_TABLES_FORMAT = 'polaris-dossier-reference-tables/1';
 /** How many rows the member lists in all, tables in their order; each table counts the rest of its rows in `rowsNotListed`. */
@@ -72,10 +72,10 @@ export const referenceTablesUnknown = (reason: string): ReferenceTables =>
   ({ format: REFERENCE_TABLES_FORMAT, state: 'unknown', why: `the pinned tree could not be listed (${reason})` });
 
 /** Whether a pack declares a recognizer: the packs whose pack set makes `referenceTables` Unknown where the tree cannot be listed. */
-export const declaresRecognizer = (pack: ShapePack): boolean => pack.format === SHAPE_PACK_FORMAT_V3 && (pack.recognizers ?? []).length > 0;
+export const declaresRecognizer = (pack: ShapePack): boolean => (pack.format === SHAPE_PACK_FORMAT_V3 || pack.format === SHAPE_PACK_FORMAT_V4) && (pack.recognizers ?? []).length > 0;
 
 /** Whether a value lies more than `REFERENCE_DEPTH_LIMIT` levels below the root. */
-function tooDeep(node: MNode, level: number): boolean {
+export function tooDeep(node: MNode, level: number): boolean {
   const children = node.kind === 'map' ? node.entries.map((entry) => entry.value) : node.kind === 'array' ? node.items : [];
   return children.some((child) => level + 1 > REFERENCE_DEPTH_LIMIT || tooDeep(child, level + 1));
 }
@@ -98,9 +98,9 @@ export function matchesPathPattern(pattern: string, path: string): boolean {
 interface RawRow { readonly key: string; readonly cells: readonly (string | null)[]; readonly lines: Lines }
 type Recognized = { readonly ok: true; readonly rows: readonly RawRow[] } | { readonly ok: false; readonly parseFault: ParseFault };
 
-const READERS: Readonly<Record<ShapePackRecognizer['format'], (text: string) => Parsed>> = { json: readJson, toml: readToml, yaml: (text) => readYaml(text) };
+export const READERS: Readonly<Record<ShapePackRecognizer['format'], (text: string) => Parsed>> = { json: readJson, toml: readToml, yaml: (text) => readYaml(text) };
 /** Whether a name repeated anywhere makes the text invalid in its format: in TOML and YAML it does, in JSON it does not. */
-const DUPLICATES_INVALID: Readonly<Record<ShapePackRecognizer['format'], boolean>> = { json: false, toml: true, yaml: true };
+export const DUPLICATES_INVALID: Readonly<Record<ShapePackRecognizer['format'], boolean>> = { json: false, toml: true, yaml: true };
 
 /** The rows one admitted body declares under the recognizer's field, or its fault, in the order `duplicate-key`, `syntax`,
  * `field-type`, `beyond-reader`. The mappings read are every mapping from the root to the rows mapping, the rows mapping, and each row's
@@ -146,17 +146,28 @@ const CONTROL = /[\u0000-\u001f\u007f]/u;
  * does not pair. Such a value is not Unicode text, and JSON would re-escape it in six bytes. */
 const LONE_SURROGATE = /[\ud800-\udfff]/u;
 
+/** The value checks of version 2.72, which the harvests of version 2.75 apply too: a value is refused where it holds more than 256 UTF-16
+ * code units, a control character or a lone surrogate, or the bound policy's detectors match it as text. */
+export const valueRefusedBy = (screen: ManifestInputs['screen']) => (value: string): boolean =>
+  value.length > MANIFEST_VALUE_LIMIT || CONTROL.test(value) || LONE_SURROGATE.test(value) || screen.screenBody(value) === 'secret-detector-match';
+
 interface Outcome { readonly entry: ManifestFileEntry; readonly read: boolean; readonly rows: readonly ReferenceRow[] }
 
 /** The reference tables of every recognizer the selected packs declare, in selection order and each pack's `recognizers` order, the
  * first `REFERENCE_TABLES_LISTED` derived; or undefined where none declares one, so check's report carries no member. Two recognizers
  * may match one path: each reads it on its own, and every read counts toward `REFERENCE_READ_LIMIT`. */
 export async function deriveReferenceTables(packs: readonly ShapePack[], inputs: ManifestInputs): Promise<DerivedReferenceTables | undefined> {
+  return (await deriveReferenceTablesCounted(packs, inputs)).tables;
+}
+
+/** The reference tables, and how many files their recognizers read toward `REFERENCE_READ_LIMIT`: the harvests of version 2.75 draw on
+ * the same bound after them. */
+export async function deriveReferenceTablesCounted(packs: readonly ShapePack[], inputs: ManifestInputs): Promise<{ readonly tables: DerivedReferenceTables | undefined; readonly reads: number }> {
   const declared = packs.flatMap((pack) => (declaresRecognizer(pack) ? pack.recognizers!.map((recognizer) => ({ pack, recognizer })) : []));
-  if (declared.length === 0) return undefined;
+  if (declared.length === 0) return { tables: undefined, reads: 0 };
   const { screen } = inputs;
   const isSecretPath = secretPathOf(screen);
-  const refusedValue = (value: string): boolean => value.length > MANIFEST_VALUE_LIMIT || CONTROL.test(value) || LONE_SURROGATE.test(value) || screen.screenBody(value) === 'secret-detector-match';
+  const refusedValue = valueRefusedBy(screen);
   const blobs = [...inputs.entries].filter((entry) => BLOB_MODES.has(entry.mode)).sort((a, b) => byCodeUnit(a.path, b.path));
   const tables: ReferenceTable[] = [];
   let reads = 0, listed = 0;
@@ -195,9 +206,9 @@ export async function deriveReferenceTables(packs: readonly ShapePack[], inputs:
       rows: rows.slice(0, shown), rowsNotListed: rows.length - shown,
     });
   }
-  return {
+  return { reads, tables: {
     format: REFERENCE_TABLES_FORMAT, state: 'derived',
     screeningPolicy: { policyId: screen.policyId, policyVersion: screen.policyVersion, sha256: screen.policySha256 },
     tables, tablesNotListed: declared.length - tables.length,
-  };
+  } };
 }

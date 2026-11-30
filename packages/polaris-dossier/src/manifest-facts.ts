@@ -227,18 +227,22 @@ function remainderOf(blobs: readonly Pick<TreeEntry, 'path'>[], isSecretPath: (p
 /** Which candidates a recognizer reads (REQ-polaris-generation-034 versions 2.7 and 2.14), in the requirement's order: a secret path or
  * one under a secret directory prefix is counted and never named; where `setsApart`, a vendored, generated or test path is counted; every
  * other candidate is named, Unknown and never read for its path, mode, path outcome, class or the read limit, or read. The declarative
- * recognizers of version 2.72 take the same dispositions (`reference-tables.ts`). */
+ * recognizers of version 2.72 take the same dispositions (`reference-tables.ts`). A decision-record harvester of version 2.75 adds its
+ * `gate` right after the set-apart rule: a candidate it counts as `withheld` or `otherClass` is never named or read (`harvests.ts`). */
 export function disposeCandidates<E extends Pick<TreeEntry, 'path' | 'mode'>>(
-  candidates: readonly E[], rule: { readonly setsApart: boolean; readonly readLimit: number },
+  candidates: readonly E[], rule: { readonly setsApart: boolean; readonly readLimit: number; readonly gate?: (path: string) => 'withheld' | 'otherClass' | undefined },
   inputs: Pick<ManifestInputs, 'screen' | 'consented'>, isSecretPath: (path: string) => boolean,
-): { readonly secretPathsLeftOut: number; readonly setApart: number; readonly unread: readonly ManifestFileEntry[]; readonly toRead: readonly E[] } {
+): { readonly secretPathsLeftOut: number; readonly setApart: number; readonly withheld: number; readonly otherClass: number; readonly unread: readonly ManifestFileEntry[]; readonly toRead: readonly E[] } {
   const { screen } = inputs;
-  let secretPathsLeftOut = 0, setApart = 0, readable = 0;
+  let secretPathsLeftOut = 0, setApart = 0, withheld = 0, otherClass = 0, readable = 0;
   const unread: ManifestFileEntry[] = [], toRead: E[] = [];
   for (const candidate of candidates) {
     const { path } = candidate;
     if (secretOrUnder(path.split('/'), isSecretPath)) { secretPathsLeftOut++; continue; }
     if (rule.setsApart && setApartPath(path)) { setApart++; continue; }
+    const gated = rule.gate?.(path);
+    if (gated === 'withheld') { withheld++; continue; }
+    if (gated === 'otherClass') { otherClass++; continue; }
     if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }
     if (candidate.mode === '120000') { unread.push(unknownFile(path, 'symbolic-link', false).entry); continue; }
     const excluded = screen.screenPath(path);
@@ -250,7 +254,7 @@ export function disposeCandidates<E extends Pick<TreeEntry, 'path' | 'mode'>>(
     readable++;
     toRead.push(candidate);
   }
-  return { secretPathsLeftOut, setApart, unread, toRead };
+  return { secretPathsLeftOut, setApart, withheld, otherClass, unread, toRead };
 }
 
 /** One candidate read in its own call, then decoded and screened whole: its text where the screen admits the body whole, or its Unknown
