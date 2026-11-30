@@ -70,7 +70,7 @@
   - a path a secret detector matches, at the path or at a directory above it.
 
   A citation with no string `path` names none either; its `schema` finding stands outside `$.example`, so the premise finding is still reported beside it.
-- [Inferred] The record holds a blob screening admitted with some lines withheld: the path itself is admitted and named, and a premise may well be a test with one redacted line. The ruling names the exclusions, and a redaction is not one of them.
+- [Inferred] Decision of this lane, an agent decision under VIS-4, which the lead accepted: the record holds a blob that screening admitted with some lines withheld. The path itself is admitted and named, and the check reads only the path's class, never the withheld lines; a premise may well be a test with one redacted line. The ruling names exclusions, and a redaction is not one of them.
 - [Inferred] The class still reads no body. The rule takes each cited path's outcome from the citation check (`citedBlobs`: `admitted` or the screening exclusion, its name null where a secret detector matched it), so it adds no read.
 - [Observed] Code: `premiseHeldPaths` in `derive.ts` builds the held set; `isPremisePath(path, held)` is false for any path outside it; `check.ts` passes it to `premiseFindings`.
 - [Inferred] A third scenario states it: "A premise whose path the structure record leaves out".
