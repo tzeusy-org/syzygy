@@ -111,7 +111,7 @@ const draftOf = (diagrams: Doc[], version = V26): Doc => ({
   sessionId: 'authoring-session-1',
   title: 'Kestrel',
   introduction: { id: 'intro', label: 'non-normative', text: 'A tour of the tree.' },
-  understanding: Object.fromEntries(UNDERSTANDING.map((key) => [key, [{ id: `u-${key}`, label: 'inferred', statement: 'A statement.', scope: 'The server.', citations: [cite(`u-${key}-c`)] }]])),
+  understanding: Object.fromEntries(UNDERSTANDING.map((key) => [key, [{ id: `u-${key}`, label: 'inferred', ...(key === 'terminology' && version === V26 ? { term: 'Key store' } : {}), statement: 'A statement.', scope: 'The server.', citations: [cite(`u-${key}-c`)] }]])),
   sections: [{ id: 's1', title: 'Layout', paragraphs: [{ id: 'p1', label: 'inferred', basis: 'source', text: 'The server keeps keys in memory.', citations: [cite('c-p1', 2, 2)], quotations: [], children: [] }], disposition: { kind: 'produced', assetIds: ['s1'] } }],
   diagrams,
   deepDives: [],
