@@ -1472,9 +1472,19 @@ describe('check: the command', () => {
     expect(read(run, 'checks/rev-2.json')).not.toContain('referenceTables');
   });
 
-  it('refuses an injected pack out of its grammar, and selects the default pack first', () => {
+  it('refuses an injected pack out of its grammar itself, a stated refusal and never a TypeError, and selects the default pack first', async () => {
     expect(() => injectedPackSet([{ ...commandPack, recognizers: [] }])).toThrow('declares one to 8 recognizers');
     expect(DEFAULT_PACK.selectedBy).toBeNull();
+    const run = await briefedRun();
+    for (const [packs, reason] of [
+      [[{ ...commandPack, recognizers: [] }], 'injected shape pack 0: a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers'],
+      [[commandPack, { ...commandPack, recognizers: undefined }], 'injected shape pack 1: a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers'],
+      [[null], 'injected shape pack 0 is not a shape pack'],
+    ] as const) {
+      writeDraft(run, valid());
+      const result = await checkDraft(run, {}, commandDeps({ openReader: withCommands, shapePacks: packs as unknown as readonly ShapePack[] }));
+      expect(result.ok ? undefined : [result.refusal.stage, result.refusal.reason]).toEqual(['shape-packs', reason]);
+    }
   });
 
   it('carries the Unknown member, never an omitted or empty one, where the tree cannot be listed and the pack set declares a recognizer', async () => {

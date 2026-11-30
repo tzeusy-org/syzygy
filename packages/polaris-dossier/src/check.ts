@@ -30,7 +30,7 @@ import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './ch
 import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsDigest, importFactsUnknown, type ImportFacts } from './import-facts.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { declaresRecognizer, deriveReferenceTables, referenceTablesUnknown, type ReferenceTables } from './reference-tables.js';
-import { SHIPPED_PACKS, selectShapePacks } from './shape-packs.js';
+import { SHIPPED_PACKS, injectedPacksRefusal, selectShapePacks } from './shape-packs.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
 import { type Derived, type SubjectRules, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
@@ -239,6 +239,11 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   const gate = plan.gate(run, parseFault === null ? doc : undefined);
   if (!gate.ok) return refuse(gate.stage, gate.reason);
 
+  // Version 2.72: an injected pack set is checked here, as the shipped packs are when the module loads, so a malformed pack is refused.
+  if (deps.shapePacks !== undefined) {
+    const packRefusal = injectedPacksRefusal(deps.shapePacks);
+    if (packRefusal !== undefined) return refuse('shape-packs', packRefusal);
+  }
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, started)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
   const screen = screenLoad.screen;

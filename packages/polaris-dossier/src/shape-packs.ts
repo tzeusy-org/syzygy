@@ -226,11 +226,22 @@ export const TRAIT_OF: Readonly<Record<string, keyof PackTraits>> = { 'server-en
 /** A pack set to select from in place of the shipped packs, under test only (version 2.72): each pack refused as a shipped pack is where
  * it breaks a rule. No command, flag, environment variable or file read supplies one. */
 export function injectedPackSet(packs: readonly ShapePack[]): readonly ShapePack[] {
-  for (const pack of packs) {
-    const refusal = shapePackRefusal(JSON.parse(encodeShapePack(pack)));
-    if (refusal !== undefined) throw new Error(`shape pack ${shapePackIdentity(pack)}: ${refusal}`);
-  }
+  const refusal = injectedPacksRefusal(packs);
+  if (refusal !== undefined) throw new Error(refusal);
   return packs;
+}
+
+/** Why an injected pack set is not one, or undefined: a list of packs, each passing `shapePackRefusal` over its own encoding. Check runs
+ * it on whatever its dependencies carry, so a malformed injected pack is a stated refusal, never a TypeError. */
+export function injectedPacksRefusal(packs: unknown): string | undefined {
+  if (!Array.isArray(packs)) return 'an injected pack set is a list of shape packs';
+  for (const [i, pack] of packs.entries()) {
+    let encoded: unknown;
+    try { encoded = JSON.parse(encodeShapePack(pack as ShapePack)); } catch { return `injected shape pack ${i} is not a shape pack`; }
+    const refusal = shapePackRefusal(encoded);
+    if (refusal !== undefined) return `injected shape pack ${i}: ${refusal}`;
+  }
+  return undefined;
 }
 
 /** The selection: the default pack, then every pack of the pack set (the shipped packs, or a set injected under test) whose trait holds,

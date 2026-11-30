@@ -169,7 +169,7 @@ export const blobRedaction = (withheld: readonly number[], detectorIds: readonly
   ({ redactionClass: 'redacted-span', withheldLines: withheld.length, detectorIds: [...detectorIds], withheldLineRanges: lineRanges(withheld) });
 
 export type CheckStage = 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'repair-limit' | 'session' | 'authoring-session' | 'session-identity'
-  | 'draft' | 'inventory' | 'screen' | 'object-read' | 'freeze' | 'write';
+  | 'draft' | 'inventory' | 'screen' | 'shape-packs' | 'object-read' | 'freeze' | 'write';
 
 /** The two commands that check a subject at the pinned revision: the authoring draft (`check`) and the inventory (`inventory-check`). */
 export type CheckCommand = 'check' | 'inventory-check';

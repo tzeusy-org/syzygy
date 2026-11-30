@@ -142,6 +142,9 @@ export function recognizeRows(text: string, recognizer: Pick<ShapePackRecognizer
 
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const CONTROL = /[\u0000-\u001f\u007f]/u;
+/** A lone surrogate: under the `u` flag a well-formed pair is one code point, so this matches only a code unit U+D800 to U+DFFF that UTF-16
+ * does not pair. Such a value is not Unicode text, and JSON would re-escape it in six bytes. */
+const LONE_SURROGATE = /[\ud800-\udfff]/u;
 
 interface Outcome { readonly entry: ManifestFileEntry; readonly read: boolean; readonly rows: readonly ReferenceRow[] }
 
@@ -153,7 +156,7 @@ export async function deriveReferenceTables(packs: readonly ShapePack[], inputs:
   if (declared.length === 0) return undefined;
   const { screen } = inputs;
   const isSecretPath = secretPathOf(screen);
-  const refusedValue = (value: string): boolean => value.length > MANIFEST_VALUE_LIMIT || CONTROL.test(value) || screen.screenBody(value) === 'secret-detector-match';
+  const refusedValue = (value: string): boolean => value.length > MANIFEST_VALUE_LIMIT || CONTROL.test(value) || LONE_SURROGATE.test(value) || screen.screenBody(value) === 'secret-detector-match';
   const blobs = [...inputs.entries].filter((entry) => BLOB_MODES.has(entry.mode)).sort((a, b) => byCodeUnit(a.path, b.path));
   const tables: ReferenceTable[] = [];
   let reads = 0, listed = 0;

@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { VerifiedBlob } from './git-object-reader.js';
 import { deriveReferenceTables, matchesPathPattern, recognizeRows, referenceTablesUnknown, type DerivedReferenceTables } from './reference-tables.js';
 import { buildDossierScreen, type DossierScreen } from './screen.js';
-import { DEFAULT_PACK, SHIPPED_PACKS, composePagePlan, encodeShapePack, injectedPackSet, selectShapePacks, shapePackRefusal, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
+import { DEFAULT_PACK, SHIPPED_PACKS, composePagePlan, encodeShapePack, injectedPackSet, injectedPacksRefusal, selectShapePacks, shapePackRefusal, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
 
 // syzygy-3efd.45 (REQ-polaris-generation-034 version 2.72): the declarative recognizers' interpreter, from a tree listing, the committed
 // declared-source policy 2.0.0's screen (or a double of it, where a case needs one) and a reader double that fails the test on any path
@@ -278,6 +278,12 @@ describe('reference tables (version 2.72)', () => {
     // R and its member a are levels 1 and 2; a holds levels - 2 nested arrays, so the innermost item lies `levels` below the root.
     const arrays = (levels: number) => '{"R": {"a": ' + '['.repeat(levels - 2) + '1' + ']'.repeat(levels - 2) + '}}';
     expect([recognizeRows(arrays(64), j).ok, recognizeRows(arrays(65), j)]).toEqual([true, { ok: false, parseFault: 'beyond-reader' }]);
+    // TOML (code review 6): R and a are levels 1 and 2 under a header; a holds levels - 2 nested arrays, and a dotted key reaches as deep.
+    const t = { format: 'toml' as const, rows: [], columns: [] };
+    const toml = (levels: number) => '[R]\na = ' + '['.repeat(levels - 2) + '1' + ']'.repeat(levels - 2) + '\n';
+    const dotted = (levels: number) => '[R]\n' + Array.from({ length: levels - 1 }, (_, i) => `k${i}`).join('.') + ' = 1\n';
+    expect([recognizeRows(toml(64), t).ok, recognizeRows(toml(65), t), recognizeRows(dotted(64), t).ok, recognizeRows(dotted(65), t)])
+      .toEqual([true, { ok: false, parseFault: 'beyond-reader' }, true, { ok: false, parseFault: 'beyond-reader' }]);
   });
 
   it('lets two recognizers read one path, each on its own', async () => {
@@ -319,7 +325,92 @@ describe('reference tables (version 2.72)', () => {
     expect(selectShapePacks(traits, injectedPackSet([kv])).map((pack) => pack.id)).toEqual(['default', 'kv']);
     expect(selectShapePacks(traits).map((pack) => pack.id)).toEqual(['default', 'server']);
     expect(selectShapePacks({ ...traits, serverEntry: false }, injectedPackSet([kv])).map((pack) => pack.id)).toEqual(['default']);
-    expect(() => injectedPackSet([{ ...kv, recognizers: [] }])).toThrow('shape pack kv@1: a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers');
+    expect(() => injectedPackSet([{ ...kv, recognizers: [] }])).toThrow('injected shape pack 0: a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers');
+    expect([injectedPacksRefusal([kv]), injectedPacksRefusal({}), injectedPacksRefusal([null]), injectedPacksRefusal([kv, { ...kv, recognizers: undefined }])]).toEqual([
+      undefined, 'an injected pack set is a list of shape packs', 'injected shape pack 0 is not a shape pack',
+      'injected shape pack 1: a shape pack of format polaris-dossier-shape-pack/3 declares one to 8 recognizers']);
+  });
+
+  it('gives no member for a pack of format 3 that carries no recognizers, as a caller may hand one to the interpreter', async () => {
+    const f = fixture({ 'src/x/get.json': GET }, []);
+    const bare: ShapePack = { ...packOf('kv', []), recognizers: undefined };
+    await expect(deriveReferenceTables([bare], { entries: f.entries, screen: V2, consented: null, read: f.read })).resolves.toBeUndefined();
+  });
+
+  it('leaves out a row whose key or cell holds a lone surrogate, which is not Unicode text, and keeps a paired one (code review 1)', async () => {
+    const lone = '\ud800', pair = '\ud83d\ude00';
+    const body = `{"A\\ud800": {"summary": "a"}, "B": {"summary": "b\\udfff"}, "C": {"summary": "c${pair}"}, "D": {"summary": "\\udc00\\ud800"}}\n`;
+    const t = (await derive([packOf('kv', [recognizer({ columns: ['summary'] })])], fixture({ 'src/x/a.json': body }, ['src/x/a.json']))).tables[0]!;
+    expect([t.valuesLeftOut, t.complete, t.rows.map((r) => [r.key, r.cells])]).toEqual([3, false, [['C', [`c${pair}`]]]]);
+    expect(JSON.stringify(t)).not.toContain(lone);
+  });
+
+  // The review measured 15,360,460 bytes over a tree of this kind. This one, with the lone-surrogate test removed, listed 1,000 rows whose
+  // rows and files took 15,289,600 bytes (measured 2026-11-30 at the repair's parent), past the 15,000,000-byte bound.
+  it('keeps a tree of the review\'s kind, over the bound before the repair, far under it: every lone-surrogate row is left out (code review 1)', async () => {
+    const CJK = '\u4e2d';
+    const tree: Tree = {};
+    for (let f = 0; f < 20; f++) {
+      const rows = Array.from({ length: 60 }, (_, r) => {
+        const v = (n: number) => '\\ud800'.repeat(n);
+        const cells = Array.from({ length: 8 }, (_, c) => `"c${c}": "${v(254)}"`).join(', ');
+        return `"${v(253)}${String.fromCharCode(0x41 + (r % 26))}${String(r).padStart(2, '0')}": {${cells}}`;
+      });
+      tree[`w/${CJK.repeat(489)}${String(f).padStart(2, '0')}.json`] = `{${rows.join(', ')}}\n`;
+    }
+    const columns = Array.from({ length: 8 }, (_, c) => `c${c}`);
+    const tables = await derive([packOf('kv', [recognizer({ path: 'w/*.json', columns })])], fixture(tree, Object.keys(tree)));
+    const t = tables.tables[0]!;
+    expect([t.inferred, t.valuesLeftOut, t.rows.length]).toEqual([20, 1_200, 0]);
+    expect(Buffer.byteLength(JSON.stringify({ rows: t.rows, files: t.files }))).toBeLessThan(100_000);
+  });
+
+  it('measures, by script, a worst-case member under the 15,000,000-byte bound of its rows and files (code review 1)', async () => {
+    const CJK = (i: number) => String.fromCharCode(0x4e00 + i);
+    const tree: Tree = {}, mayRead: string[] = [];
+    // Table w: 1,000 rows of a 256-unit key and eight 256-unit cells, each unit three bytes, from eight files whose paths are 512 units.
+    for (let f = 0; f < 8; f++) {
+      const rows = Array.from({ length: 125 }, (_, r) => {
+        const key = CJK(f).repeat(253) + String(r).padStart(3, '0');
+        return `"${key}": {${Array.from({ length: 8 }, (_, c) => `"c${c}": "${CJK(100 + c).repeat(256)}"`).join(', ')}}`;
+      });
+      const p = `w/${CJK(200).repeat(504)}${f}.json`;
+      expect(p.length).toBe(512);
+      tree[p] = `{${rows.join(', ')}}\n`; mayRead.push(p);
+    }
+    // Every table's other files: paths too long to cite and made of control characters, so each is shown at its longest escaped form.
+    const shown = (t: number, i: number) => `n${t}/${'\u0001'.repeat(600)}${i}.json`;
+    for (let i = 0; i < 92; i++) tree[shown(0, i)] = '{}\n';
+    for (let t = 1; t < 16; t++) for (let i = 0; i < 100; i++) tree[shown(t, i)] = '{}\n';
+    const columns = Array.from({ length: 8 }, (_, c) => `c${c}`);
+    const recognizers = [recognizer({ id: 'w', path: '*/*.json', columns })];
+    for (let t = 1; t < 16; t++) recognizers.push(recognizer({ id: `n${t}`, path: `n${t}/*.json`, columns }));
+    const tables = await derive([packOf('a', recognizers.slice(0, 8)), packOf('b', recognizers.slice(8))], fixture(tree, mayRead));
+    expect(tables.tables.map((t) => t.files.length)).toEqual(Array.from({ length: 16 }, () => 100));
+    expect([tables.tables[0]!.rows.length, tables.tables[0]!.valuesLeftOut]).toEqual([1_000, 0]);
+    const bytes = Buffer.byteLength(JSON.stringify(tables.tables.map((t) => ({ rows: t.rows, files: t.files }))));
+    expect(bytes).toBeGreaterThan(13_000_000);
+    expect(bytes).toBeLessThan(15_000_000);
+  });
+
+  it('refuses an alias with no anchor anywhere, read member or not, in a block value, a flow item and a key (code review 3)', () => {
+    const y = { format: 'yaml' as const, rows: ['R'], columns: [] };
+    expect(['R:\n  k: {}\nz: *q\n', 'R:\n  k: {}\nz: [1, *q]\n', 'R:\n  k: {}\nz:\n  *q : 1\n', 'R:\n  k: {}\n'].map((text) => recognizeRows(text, y)))
+      .toEqual([...Array.from({ length: 3 }, () => ({ ok: false, parseFault: 'beyond-reader' })), { ok: true, rows: [{ key: 'k', cells: [], lines: { first: 2, last: 2 } }] }]);
+  });
+
+  it('reads a list element\'s step as # for the duplicate test, as the text states (code review 4)', () => {
+    const body = '[{"a": {}, "a": {}}]';
+    expect([recognizeRows(body, { format: 'json', rows: ['#'], columns: [] }), recognizeRows(body, { format: 'json', rows: ['x'], columns: [] })])
+      .toEqual([{ ok: false, parseFault: 'duplicate-key' }, { ok: false, parseFault: 'field-type' }]);
+  });
+
+  it('gives syntax for an empty or white-space YAML body and field-type for one of comments alone; an empty TOML body is a table (code review 5)', () => {
+    const y = { format: 'yaml' as const, rows: [], columns: [] };
+    expect(['', '\n', ' \t\n', '# c\n'].map((text) => recognizeRows(text, y)))
+      .toEqual([{ ok: false, parseFault: 'syntax' }, { ok: false, parseFault: 'syntax' }, { ok: false, parseFault: 'syntax' }, { ok: false, parseFault: 'field-type' }]);
+    expect(recognizeRows('', { format: 'toml', rows: [], columns: [] })).toEqual({ ok: true, rows: [] });
+    expect(recognizeRows('', { format: 'json', rows: [], columns: [] })).toEqual({ ok: false, parseFault: 'syntax' });
   });
 
   it('gives the Unknown form where the pinned tree could not be listed', () => {
