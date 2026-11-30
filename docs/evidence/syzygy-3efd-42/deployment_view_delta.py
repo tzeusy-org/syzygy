@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the deployment view version (over page views 2.74) from the bytes of the predecessor and the new text. Usage: page_views_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the deployment view version (over page views 2.74) from the bytes of the predecessor and the new text. Usage: deployment_view_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib

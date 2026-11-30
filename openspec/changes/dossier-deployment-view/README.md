@@ -4,10 +4,10 @@
 
 - rule `deployment-view` version 1 projects the Compose, Kubernetes and Terraform facts of version 2.14 into one figure: boxes for services, objects, resources and modules, and arrows for a Compose `depends_on`, every element derived and Inferred;
 - the figure is drawn on the infrastructure map, and on each produced page of `pageType` `deployment` that draws no placement of its own;
-- page-view table `polaris-dossier-page-views-v2` is table v1 with one derived view on its `deployment` row, so such a page has its view. Table v1 stays in force for schema v24 and v25;
-- where nothing is declared, the map says so and draws nothing; where a declaration cannot be read, the view is Unknown; over 25 boxes, they are listed;
-- `computedMaps.deploymentView` carries the state and counts; brief v34 says where the view comes from;
-- a draft of schema v25 or earlier keeps its findings and bytes, and the provider mode is unchanged.
+- page-view table `polaris-dossier-page-views-v2` is table v1 with one derived view on its `deployment` row, so such a page has its view. Table v1 stays in force for schema v24 and earlier;
+- where nothing is declared, the map says so and draws nothing, but only where every candidate file was read and every fact recorded; otherwise the view is Unknown with one of six named reasons, and a drawn view resting on such a file says it may be incomplete; over 25 boxes, they are listed;
+- `computedMaps.deploymentView` carries the state, reason and counts; brief v34 says where the view comes from;
+- a draft of schema v24 or earlier keeps its findings and bytes, and the provider mode is unchanged.
 
 | File | What it holds |
 |---|---|
