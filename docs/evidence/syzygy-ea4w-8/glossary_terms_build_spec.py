@@ -60,7 +60,7 @@ SCHEMA = (
     'property). Any other value is a `schema` finding at that member, `$.understanding.terminology[<i>].term` or '
     '`$.understanding.terminology[<i>].aliases[<k>]`, and an item of a v25 draft without `term` is a `schema` finding at '
     '`$.understanding.terminology[<i>].term` with the detail `is required`, as any missing member is. `id` stays the item\'s '
-    'handle: it names the entry\'s fragment, `term-<id>`, and its identity, `glossary/<id>`, as before, and from this schema it is '
+    'handle: it names the entry\'s fragment, `term-glossary/<id>`, and its identity, `glossary/<id>`, as before, and from this schema it is '
     'never shown as the term or as any part of one. `term` and `aliases` are the item\'s own text, as its `statement` and '
     '`scope` are, and never identities: the screening of identities (version 2.57) reads neither, and every '
     'rule that screens, withholds or leaves out an understanding item\'s text holds for them, so the term and aliases of a '
@@ -98,12 +98,12 @@ FINDINGS = (
 
 RENDER = (
     'From version 2.76 an operator-agent render of a v25 draft SHALL title each glossary entry by its `term`, exactly as the '
-    'draft writes it, and never by its `id` or a spelling Syzygy makes from the id: its term is `<dt id="term-<id>"><dfn><term>'
+    'draft writes it, and never by its `id` or a spelling Syzygy makes from the id: its term is `<dt id="term-glossary/<id>"><dfn><term>'
     '</dfn></dt>`, followed, for an item that carries `aliases`, inside the same `<dt>`, by ` <span class="term-aliases">(also '
     '<alias>, <alias>)</span>`, the aliases in draft order joined by a comma and a space. The term and each alias are escaped '
     'wherever a page writes them, each of `&`, `<`, `>`, `"` and `\'` as `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&#39;`, in the '
     '`<dfn>`, the aliases\' span, a term link\'s text and its `aria-label`, and the Index. Every place a render writes an '
-    'entry\'s title holds its term: the glossary page, the Index, whose `term` names an entry by its title (the '
+    'entry\'s title holds its term, as written: the glossary page, the understanding page\'s terminology group, the Index, whose `term` names an entry by its title (the '
     'index-and-task-routes change), and `machine.json`. In every render, of any schema, agent prose links a glossary term by '
     'these rules, which state the linking every render has made since the glossary first linked terms. The entries that link are '
     'the glossary\'s Inferred entries as rendered, never an Unknown or withheld one, and none while the draft layer is Unknown. '
@@ -200,13 +200,13 @@ SCENARIOS = '''
 #### Scenario: A v25 glossary shows each entry by its term
 
 - **WHEN** a v25 draft's terminology holds the Inferred items `u-aof`, with `term` `append-only file` and `aliases` [`AOF`], and `u-io`, with `term` `I/O`, and its introduction's text reads "The AOF records every write, and I/O is batched; u-aof is a handle."
-- **THEN** `glossary.html` holds `<dt id="term-u-aof"><dfn>append-only file</dfn> <span class="term-aliases">(also AOF)</span></dt>` and `<dt id="term-u-io"><dfn>I/O</dfn></dt>`, and the Index and `machine.json` title the entries `append-only file` and `I/O`
+- **THEN** `glossary.html` holds `<dt id="term-glossary/u-aof"><dfn>append-only file</dfn> <span class="term-aliases">(also AOF)</span></dt>` and `<dt id="term-glossary/u-io"><dfn>I/O</dfn></dt>`, and the Index and `machine.json` title the entries `append-only file` and `I/O`
 - **AND** in the introduction `AOF` and `I/O` each link to their entry, `u-aof` links to nothing, and no page's visible text holds `u-aof` or `u-io` but where the draft's own prose writes it
 
 #### Scenario: A term and its aliases are escaped
 
 - **WHEN** a v25 draft's Inferred terminology item `rd` has `term` `R&D` and `aliases` [`<R&D>`], and a section's text reads "Spend on R&D grows."
-- **THEN** `glossary.html` holds `<dt id="term-rd"><dfn>R&amp;D</dfn> <span class="term-aliases">(also &lt;R&amp;D&gt;)</span></dt>`, the section's `R&amp;D` is a link whose `aria-label` is `R&amp;D, glossary entry`, and no page holds an unescaped `<R&D>`
+- **THEN** `glossary.html` holds `<dt id="term-glossary/rd"><dfn>R&amp;D</dfn> <span class="term-aliases">(also &lt;R&amp;D&gt;)</span></dt>`, the section's `R&amp;D` is a link whose `aria-label` is `R&amp;D, glossary entry`, and no page holds an unescaped `<R&D>`
 
 #### Scenario: The longest form links, and a punctuated term keeps its boundaries
 
