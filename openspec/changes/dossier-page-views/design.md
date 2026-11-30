@@ -102,6 +102,7 @@
 - [Inferred] The omission's reason is not shown to readers (D4).
 - [Inferred] No rule checks that a page's type fits its content, or that a figure answers its question (D3).
 - [Inferred] The table's kinds are a judgement, Inferred until a corpus measure shows how often each type's view is drawn.
+- [Observed] A `pageType` or `viewOmitted` on the `hero` draws the `hero` finding at `$.hero`, the same finding any member the hero does not name draws. It is not the `schema` finding the schema paragraph names (review R41-CODE, note 2). The next amendment should word the clause by what happens today.
 
 ## Review R-VIEWS-SPEC-1
 
@@ -119,3 +120,20 @@
 - Note 10 (the five v24 test sites): repaired. D7 names them, with every other moved pin.
 - Note 11 (the delta quotes two insertion sites as one block): repaired. `page_views_delta.py` writes each site with the line it follows.
 - Note 12 (security, no defect): taken as offered. The findings paragraph says no detail quotes a `question` or a `viewOmitted` (D5).
+
+## Review R41-CODE
+
+[Observed] Code review 1, over `4d8185f29`, records `CONFIRM WITH EXCEPTIONS` with no blocking finding and four notes (`docs/reviews/syzygy-3efd-41/R41-CODE-REVIEW-RAW.md`). The repairs are in `814a56952` and `322d2b5a1`. The specification is unchanged.
+
+- Note 1 (the brief's v31 comment sat above the v32 paragraph): repaired. The comment is back above `STATE_PARAGRAPH`, and `PAGE_VIEW_PARAGRAPH` follows it with its own comment.
+- Note 2 (no test of a member on an object that does not take it): repaired. One test puts `pageType` or `viewOmitted` on the root, a subsection and a Pole, and `question` on a section and the root. Each draws `schema` at its path with the detail `is not a field of this form`, and no `page-view` or `figure-question` finding.
+  - [Observed] The `hero` is the exception. A `pageType` or `viewOmitted` there draws the `hero` finding at `$.hero`, which an unnamed member such as `foo` on the hero draws too, in v24 and in v23. That meets the clause's "as a member a schema does not name is today". It does not meet its words "stays a `schema` finding", which name a kind the hero has never reported. A test pins this behaviour. Recorded as a residual: the next amendment of the requirement should say "stays the finding a member the schema does not name draws today".
+- Note 3 (the scenario "Each page type owes its view" was not run with its own fixture): repaired. One test runs both arms with the scenario's six sections, five diagrams and three literal details.
+- Note 4 (the rerender-measure strip was never mutated): recorded as equivalent. With the strip removed, `measureDraft` gives the same result, because the v24 shape check admits any string there and the ledgers read pages by named members. The probe test "measures a draft with its pages' types and omissions as the same draft without them" passes under that mutant.
+- Unverified item (a diagram missing `home`): checked, and no repair was needed. The missing member is reported at `$.diagrams[i].home`, with or without a valid `kind`, so the home arm already suppresses the missing-view finding. A test pins both cases.
+- [Observed] Mutation round 3 (`docs/evidence/syzygy-3efd-41/page-views-mutation-r3-2026-11-30.json`, at `322d2b5a1`) ran five mutants over these repairs:
+  - two that let the schema admit a member elsewhere;
+  - one that adds `dependency` to the deployment view;
+  - one that narrows the home arm to `.home.target`;
+  - the measure strip.
+  - Four were killed, and the fifth is the equivalent recorded above.
