@@ -105,11 +105,14 @@ export function usesIn(value: string, forms: { readonly byForm: ReadonlyMap<stri
   return out;
 }
 
-/** Whether the render links no term inside a record: an element of kind `table`, or a block labelled non-normative. */
-const silent = (value: Doc): boolean => value['kind'] === 'table' || value['label'] === 'non-normative';
+/** Whether the render links no term anywhere inside a record: an element of kind `table`, whose cells may scroll sideways. */
+const silent = (value: Doc): boolean => value['kind'] === 'table';
+/** Whether the render links no term in a block's own text: a block labelled non-normative. A block nested in it is linked by its own label
+ * (R52-CODE note 2: the schema's non-normative form admits `children`, each a claim form of its own). */
+const ownTextSilent = (value: Doc): boolean => value['label'] === 'non-normative';
 
-/** Every string at a member named `text`, at any depth of `block`, outside any silent record, in document order. Its own stack, so a deep
- * draft cannot exhaust the call stack. */
+/** Every string at a member named `text`, at any depth of `block`, outside any table and but the own text of a non-normative block, in
+ * document order. Its own stack, so a deep draft cannot exhaust the call stack. */
 function wordsOf(block: unknown): string[] {
   const out: string[] = [];
   const stack: ({ readonly value: unknown } | { readonly text: string })[] = [{ value: block }];
@@ -119,10 +122,12 @@ function wordsOf(block: unknown): string[] {
     const current = next.value;
     if (Array.isArray(current)) { for (let k = current.length - 1; k >= 0; k--) stack.push({ value: current[k] }); continue; }
     if (!isRecord(current) || silent(current)) continue;
+    const quiet = ownTextSilent(current);
     const entries = Object.entries(current);
     for (let k = entries.length - 1; k >= 0; k--) {
       const [key, member] = entries[k]!;
-      stack.push(key === 'text' && typeof member === 'string' ? { text: member } : { value: member });
+      if (key === 'text' && typeof member === 'string') { if (!quiet) stack.push({ text: member }); continue; }
+      stack.push({ value: member });
     }
   }
   return out;
@@ -147,11 +152,12 @@ function nestedBlocks(block: unknown): { readonly id: string; readonly record: D
 
 /** Rule `term-order` version 1 over a draft that parses: `undeclared` for any draft but a v27 one, `derived` for a v27 draft, and
  * `unknown` where the computation throws. `held` is the run's screen's answer for a term or alias: true where a secret detector matches it
- * or screening cannot decide; one that throws holds the value (fail closed). `doc` is the draft as check parsed it, its `introducedIn`
- * members kept. */
-export function termOrderAdvice(doc: unknown, held: (value: string) => boolean): TermOrderAdvice {
+ * or screening cannot decide; one that throws holds the value (fail closed). `withheldItem` says whether a terminology item is a withheld
+ * item (version 1.5: every span it cites withheld, or a quotation from a withheld span), which the render leaves out of the glossary; one
+ * that throws withholds the item. `doc` is the draft as check parsed it, its `introducedIn` members kept. */
+export function termOrderAdvice(doc: unknown, held: (value: string) => boolean, withheldItem: (item: Doc) => boolean): TermOrderAdvice {
   try {
-    return computeTermOrder(doc, held);
+    return computeTermOrder(doc, held, withheldItem);
   } catch {
     return { rule: TERM_ORDER, state: 'unknown', reason: 'computation-failed' };
   }
@@ -187,14 +193,17 @@ function readingOrder(doc: Doc): TopBlock[] {
   return ordered.flatMap((unit) => unit.blocks.map(({ block, depth }) => ({ id: isRecord(block) ? text(block['id']) : undefined, page: unit.page, depth, block })));
 }
 
-function computeTermOrder(doc: unknown, held: (value: string) => boolean): TermOrderAdvice {
+function computeTermOrder(doc: unknown, held: (value: string) => boolean, isWithheldItem: (item: Doc) => boolean): TermOrderAdvice {
   if (!isRecord(doc) || !hasIntroductionForm(doc['schemaVersion'])) return { rule: TERM_ORDER, state: 'undeclared' };
   const items = terminologyOf(doc);
   const isHeld = (value: string): boolean => { try { return held(value); } catch { return true; } };
   const namesOf = (item: Doc): string[] => [item[TERM_FIELD], ...list(item[ALIASES_FIELD])].filter((value): value is string => typeof value === 'string');
   const withheldItem = items.map((item) => isRecord(item) && (item['label'] === 'inferred' || typeof item[INTRODUCED_IN_FIELD] === 'string') && namesOf(item).some(isHeld));
-  // The entries the render links (version 2.76): each Inferred item none of whose names is held, linked by its term and its aliases.
-  const linked = items.flatMap((item, index) => (isRecord(item) && item['label'] === 'inferred' && !withheldItem[index] && typeof item[TERM_FIELD] === 'string'
+  // An item the render leaves out of the glossary because its citations are withheld links nothing (R52-CODE note 1).
+  const uncited = items.map((item) => { if (!isRecord(item)) return false; try { return isWithheldItem(item); } catch { return true; } });
+  // The entries the render links (version 2.76): each Inferred item that is not withheld and none of whose names is held, linked by its
+  // term and its aliases.
+  const linked = items.flatMap((item, index) => (isRecord(item) && item['label'] === 'inferred' && !uncited[index] && !withheldItem[index] && typeof item[TERM_FIELD] === 'string'
     ? [{ index, names: namesOf(item) }] : []));
   const forms = termForms(linked);
   const top = readingOrder(doc);
@@ -213,7 +222,7 @@ function computeTermOrder(doc: unknown, held: (value: string) => boolean): TermO
     if (!isRecord(item) || typeof item[INTRODUCED_IN_FIELD] !== 'string') return;
     declared += 1;
     if (withheldItem[index]) { withheld += 1; return; }
-    if (item['label'] !== 'inferred') { notLinked += 1; return; }
+    if (item['label'] !== 'inferred' || uncited[index]) { notLinked += 1; return; }
     const id = text(item['id']) ?? '';
     const introducedIn = item[INTRODUCED_IN_FIELD];
     const introduction = byId.get(introducedIn);
@@ -221,7 +230,8 @@ function computeTermOrder(doc: unknown, held: (value: string) => boolean): TermO
     if (introduction.silenced || !usesOf(introduction.record).has(index)) unused.push(id);
     const at = top[introduction.top]!;
     top.forEach((entry, position) => {
-      if (position === introduction.top || entry.id === undefined || !topUses[position]!.has(index)) return;
+      // The block that is or holds the introducing block is at its place and depth, so it is neither before it nor shallower.
+      if (entry.id === undefined || !topUses[position]!.has(index)) return;
       const reason = position < introduction.top ? 'before' : entry.depth < at.depth ? 'shallower' : null;
       if (reason !== null) early.push({ entry: id, introducedIn, block: entry.id, page: entry.page, depth: entry.depth, reason, position, index });
     });

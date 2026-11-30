@@ -235,7 +235,7 @@ describe('term order: advice on check\'s report (version 2.78)', () => {
     const bad = ordered('Writes go to the AOF.', [AOF({ introducedIn: 7 })]);
     const result = await findingsOf(A, bad);
     expect(result.outcome).toBe('findings');
-    expect(result.findings.map(({ kind, at }) => `${kind} ${at}`)).toEqual(['schema $.understanding.terminology[0].introducedIn']);
+    expect(result.findings).toEqual([{ kind: 'schema', at: '$.understanding.terminology[0].introducedIn', detail: 'must be a string' }]);
     expect(await findingsOf(A, ordered('Writes go to the AOF.', [AOF({ introducedIn: 'no such block, with spaces' })]))).toEqual(PASSED);
   });
 
@@ -284,5 +284,42 @@ describe('term order: a use is a match the render makes (version 2.78, the 2.76 
     const forms = termForms((terminology as unknown as Doc[]).map((entry, index) => ({ index, names: [entry['term'], ...(entry['aliases'] ?? [])] })));
     const ids = [...new Set(usesIn(prose, forms))].map((index) => (terminology as unknown as Doc[])[index]!['id']);
     expect(ids).toEqual(rendered_);
+  });
+});
+
+describe('term order: the rule\'s entries are the render\'s links, through entry selection (version 2.78, R52-CODE note 5)', () => {
+  const links = (page: string): string[] => [...page.matchAll(/<a class="term" href="glossary\.html#term-glossary\/([^"]+)"/gu)].map((match) => match[1]!);
+  const token = 'ghp_SENTINELstateLABEL0123456789abcdefAB';
+  let B: Pinned;
+  beforeAll(() => { B = pinnedTree({ ...TREE_A, 'conf/token.txt': `${token}\n` }); });
+
+  it('counts a use exactly where the render links one: a longer form, a held alias, an Unknown or withheld entry, a quotation, a table, a non-normative block', async () => {
+    const unknown = { id: 'unk', label: 'unknown', reason: 'missing-evidence', term: 'snapshot', statement: 'A term.', scope: 'The server.', citations: [], introducedIn: 'p-end' };
+    const terminology = [
+      AOF({ introducedIn: 'p-end' }), item('file', { term: 'file', introducedIn: 'p-end' }),
+      item('held', { term: 'Kestrel', aliases: [token], introducedIn: 'p-end' }), unknown,
+      item('leak', { term: 'keystore', citations: [{ id: 'leak-c', path: 'conf/token.txt', startLine: 1, endLine: 1 }], introducedIn: 'p-end' }),
+      item('srv', { term: 'small server', introducedIn: 'p-end' }), item('tablet', { term: 'tablet', introducedIn: 'p-end' }),
+      item('aside', { term: 'aside', introducedIn: 'p-end' }), item('rdb', { term: 'RDB', introducedIn: 'p-end' }),
+    ];
+    // A paragraph form, which carries no children.
+    const leaf = (id: string, text: string): Doc => { const { children: _none, ...rest } = para(id, text); return rest; };
+    const doc = ordered('Writes go to the append-only file of Kestrel, the keystore and the snapshot.', terminology);
+    const s1 = doc['sections'][0];
+    s1.paragraphs.push(
+      { ...para('p-quote', 'The project states: "Kestrel is a small server."'), citations: [cite('c-q', 1, 1)], quotations: ['c-q'] },
+      { kind: 'table', id: 't1', caption: 'Parts', columns: ['Part'], rowHeaders: false, rows: [{ id: 'r1', cells: [leaf('p-cell', 'The tablet.')] }] },
+      { id: 'p-nn', label: 'non-normative', text: 'An aside.', children: [leaf('k-rdb', 'The RDB snapshot.')] },
+    );
+    doc['sections'][1].paragraphs = [para('p-store', 'Plain words close the tour.'), para('p-end', 'Plain words end it.')];
+    const { report } = await reportOf(B, doc);
+    expect([report['outcome'], report['findings']]).toEqual(['passed', []]);
+    const advice = report['termOrderAdvice'] as Doc;
+    const { files } = await rendered(B, doc);
+    const linked = links(files.get('index.html')!);
+    expect(linked).toEqual(['aof', 'rdb']);
+    expect([...new Set((advice['early'] as Doc[]).map((use) => use['entry']))].sort()).toEqual([...linked].sort());
+    expect([advice['withheld'], advice['notLinked']]).toEqual([1, 2]);
+    expect(advice['unused']).toEqual(['aof', 'file', 'srv', 'tablet', 'aside', 'rdb']);
   });
 });

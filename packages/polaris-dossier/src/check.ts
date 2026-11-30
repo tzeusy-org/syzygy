@@ -577,7 +577,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   const glossary = plan.command === 'check' && parseFault === null && isRecord(doc) ? glossaryAdvice(doc, admitOf(screen)) : undefined;
   // Rule `term-order` version 1 (version 2.78): advice for every draft that parses, read from the draft before its `introducedIn` members
   // are stripped, each term and alias screened as the render screens it (a detector match or a screen that throws holds it).
-  const termOrder = plan.command === 'check' && parseFault === null ? termOrderAdvice(paged, (value) => screen.screenBody(value) === 'secret-detector-match') : undefined;
+  // A terminology item is linked only where it is not a withheld item, by the predicate the render's glossary reads (R52-CODE note 1).
+  const termOrder = plan.command === 'check' && parseFault === null ? termOrderAdvice(paged, (value) => screen.screenBody(value) === 'secret-detector-match',
+    (item) => isWithheldElement(item, { citedBlobs, admitted, screen, consented: checked.contentClasses })) : undefined;
   const sourceExample = full && plan.command === 'check' && shapeValid && isRecord(doc)
     ? sourceExampleAdvice(doc) : undefined;
   // Version 2.33: a v14 draft with no schema finding has figure advice; a failure to compute it leaves the member out, never fails check.
