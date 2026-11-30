@@ -170,7 +170,7 @@ PAGE = (
     'because of the member\'s `why`. `machine.json` SHALL carry, outside `reviewStatus`, a member `sizeMap` holding `"page": '
     '"reference/coverage.html"` and the member\'s own members exactly. The bytes that change are those of every operator-agent '
     'render: the new page; one item in every page\'s navigation; its item on `contents.html`; its path in `machine.json`\'s '
-    '`pages` list, beside the `sizeMap` member; and the page count and byte totals the size report states. No other byte of '
+    '`pages` list, beside the `sizeMap` member; its entry, with its path and reading depth, in `dossier.json`\'s page list; and the page count and byte totals the size report states. No other byte of '
     'any other page changes, and every provider-mode render publishes no such page, item or member, so the provider golden\'s '
     'bytes are those the replaced version renders.'
 )
