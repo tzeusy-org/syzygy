@@ -602,7 +602,7 @@ describe('page views: the review packet (version 2.74)', () => {
 describe('page views: the published schema (version 2.74)', () => {
   it('types the three members as strings, describes each, and requires none', () => {
     const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
-    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v25');
+    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v26');
     const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
     expect(arms.length).toBeGreaterThan(0);
     for (const arm of arms) {

@@ -1,0 +1,2047 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.42",
+  "date": "2026-12-01",
+  "ranAt": "d5add1b5a444a4a20998d71254352b32d6830596",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/dossier-infrastructure-map.test.ts": "0cc0aacbf94109a9491084d99fd4c923f96ff3f10519b6f2d4e28e4623fca978",
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts": "b7cde3dc91afb4c8bead6b5f9f9d4e953b75945bff09a18b34a4897667633198",
+    "packages/polaris-dossier/src/brief.test.ts": "91588896f75ca89cb1b94feec325a93675203ae3f2541c9bc863264119b51809",
+    "packages/polaris-dossier/src/brief.ts": "11985036bbdf80b768a0bd97ee3018c830be483c8617d77d0eff7ead386b87c2",
+    "packages/polaris-dossier/src/check.ts": "574c5951d7716a0f77a24d4e4d202d270f590ced53eee9e34b0ab10f240f46df",
+    "packages/polaris-dossier/src/deployment-view-pages.test.ts": "84e4f02c1a17be26ac2100701ce72cdebbcfe58cd3859c85924dd0b635019317",
+    "packages/polaris-dossier/src/deployment-view.test.ts": "4524c25cbd19db89f0705924b88c85302345c04ff62616df380a9c92860eec76",
+    "packages/polaris-dossier/src/deployment-view.ts": "74353ee91b207cd3dc2d4dfb55f04ddc47e1c4eb307cd1c262cb3359bb14114b",
+    "packages/polaris-dossier/src/draft-schema.test.ts": "90f9de9a578bfd28b828d07748007c3e82e994615e8343856c67d22eacdd4df3",
+    "packages/polaris-dossier/src/draft-schema.ts": "7cd16b45473775fe987bd1ce486e2bc369754c059c66ccc7d191b9d24f3d9d2e",
+    "packages/polaris-dossier/src/page-views.test.ts": "71850e1fb8f6edd8687c7d2fda556b5d5cb2715a3f4d185069989c60b8ddf2f2",
+    "packages/polaris-dossier/src/page-views.ts": "b59d970abd2f48eda0a1dc79ff1d17c91f9522d1341758c8593b5fabfcbdece6",
+    "packages/polaris-dossier/src/render.ts": "fc6f86ba4457070448db698570fca817fcd4708b7cd2e06c36732da6d51b6003",
+    "packages/polaris-generation-core/src/local-render.ts": "5ef4981d36d0514aed791cd3fe82d2e09f2f04324580abb17087f77115b57668"
+  },
+  "command": "npx vitest run packages/polaris-dossier/src/deployment-view.test.ts packages/polaris-dossier/src/deployment-view-pages.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/draft-schema.test.ts packages/polaris-dossier/src/page-views.test.ts apps/three-surface-poc/src/polaris-generation/dossier-infrastructure-map.test.ts --reporter=json",
+  "round": 1,
+  "method": "Each mutant replaces old with new once in the named file at ranAt, runs the listed test files, and restores the file",
+  "mutants": [
+    {
+      "id": "dv-reads-makefile",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id, TERRAFORM_CONFIGURATION.id]);",
+      "new": "Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id, TERRAFORM_CONFIGURATION.id, 'makefile']);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads the three recognizers alone: an unread Makefile or CMake file leaves an absent declaration absent",
+          "message": "AssertionError: expected { state: 'unknown', …(3) } to deeply equal { state: 'none-declared', …(3) }"
+        },
+        {
+          "test": "Unknown for `manifests` where no member is established, and for `not-listed` where facts are counted and not listed",
+          "message": "AssertionError: expected { state: 'unknown', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "reads a file counted and not listed as unread, whatever its Unknown count",
+          "message": "AssertionError: expected { state: 'unknown', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "fails closed where an entry of the three recognizers is missing: not established, never none declared (R42-CODE N2)",
+          "message": "AssertionError: expected { state: 'unknown', …(3) } to deeply equal { state: 'none-declared', …(3) }"
+        },
+        {
+          "test": "reads a value left out as Unknown on its own, with no other count set (R42-CODE N6)",
+          "message": "AssertionError: expected { state: 'unknown', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-drops-terraform",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id, TERRAFORM_CONFIGURATION.id]);",
+      "new": "Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id]);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].pageType\",\"detail\":\"section s2: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected [ 'Deployment api', 'Service api' ] to deeply equal [ 'Deployment api', …(3) ]"
+        },
+        {
+          "test": "Terraform: one box per resource, `<type> <name>`, and per module, `module <name>`; a variable draws nothing",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        },
+        {
+          "test": "a drawn view resting on an unread file is partial: drawn, with its reason",
+          "message": "AssertionError: expected { state: 'unknown', …(3) } to deeply equal { state: 'drawn', …(3) }"
+        },
+        {
+          "test": "too many: more than 25 boxes are listed and not drawn, with no arrow",
+          "message": "AssertionError: expected [ 'none-declared', null, +0, +0, …(1) ] to deeply equal [ 'too-many', null, 26, +0, { …(2) } ]"
+        },
+        {
+          "test": "fails closed where an entry of the three recognizers is missing: not established, never none declared (R42-CODE N2)",
+          "message": "AssertionError: terraform-configuration: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-bound-26",
+      "file": "packages/polaris-generation-core/src/local-render.ts",
+      "old": "export const COMPUTED_MAP_MAX_BOXES = 25;",
+      "new": "export const COMPUTED_MAP_MAX_BOXES = 26;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "too many: more than 25 boxes are listed and not drawn, with no arrow",
+          "message": "AssertionError: expected [ 'drawn', null, 26, +0, { …(2) } ] to deeply equal [ 'too-many', null, 26, +0, { …(2) } ]"
+        },
+        {
+          "test": "takes its bound and its rule from one place: 25 boxes, rule deployment-view version 1 (R42-CODE N3, N4)",
+          "message": "AssertionError: expected 26 to be 25 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "dv-bound-24",
+      "file": "packages/polaris-generation-core/src/local-render.ts",
+      "old": "export const COMPUTED_MAP_MAX_BOXES = 25;",
+      "new": "export const COMPUTED_MAP_MAX_BOXES = 24;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "too many: more than 25 boxes are listed and not drawn, with no arrow",
+          "message": "AssertionError: expected [ 'too-many', 25 ] to deeply equal [ 'drawn', 25 ]"
+        },
+        {
+          "test": "takes its bound and its rule from one place: 25 boxes, rule deployment-view version 1 (R42-CODE N3, N4)",
+          "message": "AssertionError: expected 24 to be 25 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "dv-bound-own",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "export const DEPLOYMENT_VIEW_MAX_BOXES = COMPUTED_MAP_MAX_BOXES;",
+      "new": "export const DEPLOYMENT_VIEW_MAX_BOXES = 26;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "too many: more than 25 boxes are listed and not drawn, with no arrow",
+          "message": "AssertionError: expected [ 'drawn', null, 26, +0, { …(2) } ] to deeply equal [ 'too-many', null, 26, +0, { …(2) } ]"
+        },
+        {
+          "test": "takes its bound and its rule from one place: 25 boxes, rule deployment-view version 1 (R42-CODE N3, N4)",
+          "message": "AssertionError: expected 26 to be 25 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "dv-entries-not-required",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (!DEPLOYMENT_VIEW_RULES.every((rule) => entries.some((r) => r.rule === rule))) return 'manifests';\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "fails closed where an entry of the three recognizers is missing: not established, never none declared (R42-CODE N2)",
+          "message": "AssertionError: compose-file: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-entries-any",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "if (!DEPLOYMENT_VIEW_RULES.every((rule) => entries.some((r) => r.rule === rule))) return 'manifests';",
+      "new": "if (entries.length === 0) return 'manifests';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "fails closed where an entry of the three recognizers is missing: not established, never none declared (R42-CODE N2)",
+          "message": "AssertionError: compose-file: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-image-any-file",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "other.fact === 'service-image' && other.path === fact.path && ",
+      "new": "other.fact === 'service-image' && ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "takes an image from its own file alone: a service of the same name in another file keeps its bare label",
+          "message": "AssertionError: expected [ { id: '_manifest-1', …(1) }, …(1) ] to deeply equal [ { id: '_manifest-1', …(1) }, …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "dv-image-any-service",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": " && text(other, 'service') === text(fact, 'service'));",
+      "new": ");",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "Compose: one box per service, labelled with its one image, and a depends-on arrow only between services of the file",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-image-dropped",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "label: image.length === 1 ? `service ${text(fact, 'service')}: ${text(image[0]!, 'image')}` : `service ${text(fact, 'service')}` }];",
+      "new": "label: `service ${text(fact, 'service')}` }];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "Compose: one box per service, labelled with its one image, and a depends-on arrow only between services of the file",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        },
+        {
+          "test": "a depends-on naming a service only another file declares draws no arrow: no box of one file is joined to one of another",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        },
+        {
+          "test": "takes an image from its own file alone: a service of the same name in another file keeps its bare label",
+          "message": "AssertionError: expected [ { id: '_manifest-1', …(1) }, …(1) ] to deeply equal [ { id: '_manifest-1', …(1) }, …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "dv-image-first-of-many",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "label: image.length === 1 ? ",
+      "new": "label: image.length >= 1 ? ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "labels a service with its image only where its file lists exactly one",
+          "message": "AssertionError: expected [ { id: '_manifest-1', …(1) } ] to deeply equal [ { id: '_manifest-1', …(1) } ]"
+        }
+      ]
+    },
+    {
+      "id": "dv-kind-name-swapped",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "`${text(fact, 'kind')} ${fact['name']}`",
+      "new": "`${fact['name']} ${text(fact, 'kind')}`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected [ 'api Deployment', …(1) ] to deeply equal [ 'Deployment api', …(1) ]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected [ 'api Deployment', …(3) ] to deeply equal [ 'Deployment api', …(3) ]"
+        },
+        {
+          "test": "Kubernetes: one box per object, `<kind> <name>`, and `<kind> with no name` where its name is null",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-null-name-words",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "`${text(fact, 'kind')} with no name`",
+      "new": "`${text(fact, 'kind')}`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected [ 'Deployment api', 'Service' ] to deeply equal [ 'Deployment api', …(1) ]"
+        },
+        {
+          "test": "Kubernetes: one box per object, `<kind> <name>`, and `<kind> with no name` where its name is null",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-resource-dropped",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "      case 'terraform-resource': return [{ id: fact.id, label: `${text(fact, 'type')} ${text(fact, 'name')}` }];\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected [ 'module vpc' ] to deeply equal [ 'aws_instance web', 'module vpc' ]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected [ 'Deployment api', …(2) ] to deeply equal [ 'Deployment api', …(3) ]"
+        },
+        {
+          "test": "Terraform: one box per resource, `<type> <name>`, and per module, `module <name>`; a variable draws nothing",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        },
+        {
+          "test": "a drawn view resting on an unread file is partial: drawn, with its reason",
+          "message": "AssertionError: expected { state: 'drawn', …(3) } to deeply equal { state: 'drawn', …(3) }"
+        },
+        {
+          "test": "too many: more than 25 boxes are listed and not drawn, with no arrow",
+          "message": "AssertionError: expected [ 'none-declared', null, +0, +0, …(1) ] to deeply equal [ 'too-many', null, 26, +0, { …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "dv-module-dropped",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "      case 'terraform-module': return [{ id: fact.id, label: `module ${text(fact, 'name')}` }];\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected [ 'aws_instance web' ] to deeply equal [ 'aws_instance web', 'module vpc' ]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected [ 'Deployment api', …(2) ] to deeply equal [ 'Deployment api', …(3) ]"
+        },
+        {
+          "test": "Terraform: one box per resource, `<type> <name>`, and per module, `module <name>`; a variable draws nothing",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        },
+        {
+          "test": "a drawn view resting on an unread file is partial: drawn, with its reason",
+          "message": "AssertionError: expected { state: 'drawn', …(3) } to deeply equal { state: 'drawn', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-module-word",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "label: `module ${text(fact, 'name')}`",
+      "new": "label: `${text(fact, 'name')}`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected [ 'aws_instance web', 'vpc' ] to deeply equal [ 'aws_instance web', 'module vpc' ]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected [ 'Deployment api', …(3) ] to deeply equal [ 'Deployment api', …(3) ]"
+        },
+        {
+          "test": "Terraform: one box per resource, `<type> <name>`, and per module, `module <name>`; a variable draws nothing",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        },
+        {
+          "test": "a drawn view resting on an unread file is partial: drawn, with its reason",
+          "message": "AssertionError: expected { state: 'drawn', …(3) } to deeply equal { state: 'drawn', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-port-boxed",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "      default: return [];",
+      "new": "      case 'service-port': return [{ id: fact.id, label: text(fact, 'port') }];\n      default: return [];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(5) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "Compose: one box per service, labelled with its one image, and a depends-on arrow only between services of the file",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-too-many-drawn",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (boxes.length > DEPLOYMENT_VIEW_MAX_BOXES) return { state: 'too-many', reason, boxes, arrows: [] };\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "too many: more than 25 boxes are listed and not drawn, with no arrow",
+          "message": "AssertionError: expected [ 'drawn', null, 26, +0, { …(2) } ] to deeply equal [ 'too-many', null, 26, +0, { …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "dv-arrow-any-file",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "facts.find((fact) => fact.fact === 'service' && fact.path === path && ",
+      "new": "facts.find((fact) => fact.fact === 'service' && ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a depends-on naming a service only another file declares draws no arrow: no box of one file is joined to one of another",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-arrow-reversed",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "[{ id: fact.id, from, to }]",
+      "new": "[{ id: fact.id, from: to, to: from }]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "Compose: one box per service, labelled with its one image, and a depends-on arrow only between services of the file",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-arrow-undeclared-drawn",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "return from === undefined || to === undefined ? [] : [{ id: fact.id, from, to }];",
+      "new": "return from === undefined ? [] : [{ id: fact.id, from, to: to ?? from }];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(5) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "Compose: one box per service, labelled with its one image, and a depends-on arrow only between services of the file",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        },
+        {
+          "test": "a depends-on naming a service only another file declares draws no arrow: no box of one file is joined to one of another",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', reason: null, …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-unread-ignored",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (entries.some((r) => r.unknown > 0 || r.filesNotListed > 0)) return 'unread';\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '</figure><p class=\"deployment-partial…'"
+        },
+        {
+          "test": "Unknown, never none declared, where a candidate file could not be read for facts",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "a drawn view resting on an unread file is partial: drawn, with its reason",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', …(3) }"
+        },
+        {
+          "test": "reads a file counted and not listed as unread, whatever its Unknown count",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-unread-unknown-only",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "r.unknown > 0 || r.filesNotListed > 0",
+      "new": "r.unknown > 0",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads a file counted and not listed as unread, whatever its Unknown count",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-not-listed-ignored",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (member.factsNotListed > 0) return 'not-listed';\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Unknown for `manifests` where no member is established, and for `not-listed` where facts are counted and not listed",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-withheld-ignored",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (entries.some((r) => r.secretPathsLeftOut > 0)) return 'withheld';\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "Unknown for a candidate set apart, one left out for its path, and a value left out, each with its reason",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-set-apart-ignored",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (entries.some((r) => r.setApart > 0)) return 'set-apart';\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "Unknown for a candidate set apart, one left out for its path, and a value left out, each with its reason",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "reads the reasons in order: a set-apart candidate before an unread one",
+          "message": "AssertionError: expected 'unread' to be 'set-apart' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "dv-values-ignored",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (entries.some((r) => r.valuesLeftOut > 0)) return 'values-left-out';\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "Unknown for a candidate set apart, one left out for its path, and a value left out, each with its reason",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "reads a value left out as Unknown on its own, with no other count set (R42-CODE N6)",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-order-unread-first",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (entries.some((r) => r.setApart > 0)) return 'set-apart';\n  if (entries.some((r) => r.unknown > 0 || r.filesNotListed > 0)) return 'unread';\n",
+      "new": "  if (entries.some((r) => r.unknown > 0 || r.filesNotListed > 0)) return 'unread';\n  if (entries.some((r) => r.setApart > 0)) return 'set-apart';\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads the reasons in order: a set-apart candidate before an unread one",
+          "message": "AssertionError: expected 'unread' to be 'set-apart' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "dv-unknown-member-none",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  if (member === undefined || member.state !== 'derived') return 'manifests';",
+      "new": "  if (member === undefined || member.state !== 'derived') return null;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Unknown for `manifests` where no member is established, and for `not-listed` where facts are counted and not listed",
+          "message": "AssertionError: expected { Object (state, reason, ...) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-unread-all-recognizers",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "const entries = member.recognizers.filter((r) => DEPLOYMENT_VIEW_RULES.includes(r.rule));",
+      "new": "const entries = member.recognizers;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads the three recognizers alone: an unread Makefile or CMake file leaves an absent declaration absent",
+          "message": "AssertionError: expected { state: 'unknown', …(3) } to deeply equal { state: 'none-declared', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-partial-dropped",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "    return { state: 'drawn', reason, boxes, arrows };",
+      "new": "    return { state: 'drawn', reason: null, boxes, arrows };",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '</figure><p class=\"deployment-partial…'"
+        },
+        {
+          "test": "a drawn view resting on an unread file is partial: drawn, with its reason",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', …(3) }"
+        },
+        {
+          "test": "reads a value left out as Unknown on its own, with no other count set (R42-CODE N6)",
+          "message": "AssertionError: expected { state: 'drawn', reason: null, …(2) } to deeply equal { state: 'drawn', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "dv-none-despite-reason",
+      "file": "packages/polaris-dossier/src/deployment-view.ts",
+      "old": "  return reason === null ? { state: 'none-declared', reason, boxes: [], arrows: [] } : ",
+      "new": "  return true ? { state: 'none-declared', reason, boxes: [], arrows: [] } : ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "Unknown, never none declared, where a candidate file could not be read for facts",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "Unknown for a candidate set apart, one left out for its path, and a value left out, each with its reason",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "Unknown for `manifests` where no member is established, and for `not-listed` where facts are counted and not listed",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "reads a file counted and not listed as unread, whatever its Unknown count",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "fails closed where an entry of the three recognizers is missing: not established, never none declared (R42-CODE N2)",
+          "message": "AssertionError: compose-file: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        },
+        {
+          "test": "reads a value left out as Unknown on its own, with no other count set (R42-CODE N6)",
+          "message": "AssertionError: expected { state: 'none-declared', …(3) } to deeply equal { state: 'unknown', …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "pv-v2-for-v25",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26;",
+      "new": "export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26 || version === LOCAL_DRAFT_SCHEMA_VERSION_V25;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "keeps a v25 draft's findings and bytes: table v1, no figure on the map and no deploymentView member",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "reads table v2 as table v1, every row and kind unchanged, with one derived view on the deployment row, for v26 alone (R42-CODE N4)",
+          "message": "AssertionError: expected [ null, …(4) ] to deeply equal [ null, …(4) ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-v26-not-v25",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V25 || hasDeploymentViewForm(version);",
+      "new": "export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V25;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "takes the drawn deployment view as a deployment page's view where the page draws no placement",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses a reason on that page: Syzygy draws its view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "asks a deployment page for a placement where the tree declares none, or what it declares is Unknown, as table v1 does",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "serves the deployment row alone: a runtime page with no figure still owes its view where the deployment view is drawn",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "takes a placement drawn on the page as its view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "none declared: says so on the map, draws no figure anywhere, and publishes the state",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "a page drawing its own placement shows it and not the derived figure",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].nodes\",\"detail\":\"is required\"},{\"kind\":\"schema\",\"at\":\"$.diag"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        }
+      ]
+    },
+    {
+      "id": "pv-derived-any-state",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": " && deploymentViewState === 'drawn';",
+      "new": ";",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "asks a deployment page for a placement where the tree declares none, or what it declares is Unknown, as table v1 does",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "none declared: says so on the map, draws no figure anywhere, and publishes the state",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].viewOmitted\",\"detail\":\"section s2: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted`\"}]"
+        },
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].viewOmitted\",\"detail\":\"section s2: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted`\"}]"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].viewOmitted\",\"detail\":\"section s2: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted`\"}]"
+        },
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].viewOmitted\",\"detail\":\"section s2: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted`\"}]"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].viewOmitted\",\"detail\":\"section s2: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted`\"}]"
+        },
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].viewOmitted\",\"detail\":\"section s2: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted`\"}]"
+        }
+      ]
+    },
+    {
+      "id": "pv-derived-dropped",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "    if (derived) { if (omits) out.push(",
+      "new": "    if (false) { if (omits) out.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "takes the drawn deployment view as a deployment page's view where the page draws no placement",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses a reason on that page: Syzygy draws its view",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].pageType\",\"detail\":\"section s2: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].pageType\",\"detail\":\"section s2: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.deepDives[0].pageType\",\"detail\":\"deep dive d1: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].pageType\",\"detail\":\"section s2: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        }
+      ]
+    },
+    {
+      "id": "pv-derived-omit-silent",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "    if (derived) { if (omits) out.push({ kind: 'page-view', at: `${at}.${VIEW_OMITTED_FIELD}`, detail: PAGE_VIEW_DETAIL.derived(place) }); }",
+      "new": "    if (derived) { /* none */ }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a reason on that page: Syzygy draws its view",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "pv-derived-detail",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "Syzygy draws the deployment view the repository declares on this page; remove",
+      "new": "Syzygy draws the deployment view on this page; remove",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a reason on that page: Syzygy draws its view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "pv-derived-any-row",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "(PAGE_VIEW_DERIVED_V2[type as string] ?? []).length > 0 && ",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "serves the deployment row alone: a runtime page with no figure still owes its view where the deployment view is drawn",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "ck-state-not-passed",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "findings.push(...pageViewFindings(paged, findings, deploymentView(manifestFacts).state));",
+      "new": "findings.push(...pageViewFindings(paged, findings));",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "takes the drawn deployment view as a deployment page's view where the page draws no placement",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses a reason on that page: Syzygy draws its view",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].pageType\",\"detail\":\"section s2: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].pageType\",\"detail\":\"section s2: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.deepDives[0].pageType\",\"detail\":\"deep dive d1: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "Error: fixture draft: [{\"kind\":\"page-view\",\"at\":\"$.sections[1].pageType\",\"detail\":\"section s2: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`\"}]"
+        }
+      ]
+    },
+    {
+      "id": "ds-v26-unread",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSION_V26] as const);",
+      "new": "LOCAL_DRAFT_SCHEMA_VERSION_V25] as const);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "takes the drawn deployment view as a deployment page's view where the page draws no placement",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "refuses a reason on that page: Syzygy draws its view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "asks a deployment page for a placement where the tree declares none, or what it declares is Unknown, as table v1 does",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "serves the deployment row alone: a runtime page with no figure still owes its view where the deployment view is drawn",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "takes a placement drawn on the page as its view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "none declared: says so on the map, draws no figure anywhere, and publishes the state",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "a page drawing its own placement shows it and not the derived figure",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.schemaVersion\",\"detail\":\"must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-loca"
+        },
+        {
+          "test": "refuses a draft where the draft names another schema version",
+          "message": "AssertionError: expected [ { path: '$.schemaVersion', …(1) } ] to deep equally contain { path: '$.schemaVersion', …(1) }"
+        },
+        {
+          "test": "names neither v11 nor v12, which no brief issues, so neither reads as v13; it names v14, v15, v16, v17, v18, v19, v20 and v21, the issued schema (versions 2.33, 2.35, 2.40, 2.50, 2.54, 2.59, 2.64 and 2.65)",
+          "message": "AssertionError: expected 'must be one of polaris-dossier-local-…' to be 'must be one of polaris-dossier-local-…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-issues-v25",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V26;",
+      "new": "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V25;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        },
+        {
+          "test": "types the three members as strings, describes each, and requires none",
+          "message": "AssertionError: expected 'urn:syzygy:polaris-dossier:polaris-do…' to be 'urn:syzygy:polaris-dossier:polaris-do…' // Object.is equality"
+        },
+        {
+          "test": "is a JSON Schema 2020-12 document carrying the version, the revision and closed objects",
+          "message": "AssertionError: expected 'urn:syzygy:polaris-dossier:polaris-do…' to be 'urn:syzygy:polaris-dossier:polaris-do…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-table-v1-named",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "from page-view table polaris-dossier-page-views-v2:",
+      "new": "from page-view table polaris-dossier-page-views-v1:",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "names page-view table v2 in the published schema's pageType description",
+          "message": "AssertionError: expected 'Required. The type of page this is, f…' to contain 'from page-view table polaris-dossier-…'"
+        }
+      ]
+    },
+    {
+      "id": "pv-pages-unproduced",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "if (page[PAGE_TYPE_FIELD] !== type || typeof id !== 'string' || !produced(page) || ",
+      "new": "if (page[PAGE_TYPE_FIELD] !== type || typeof id !== 'string' || ",
+      "killed": false,
+      "failedTests": [],
+      "equivalent": "the renderer draws a page's figures only on a produced section (an unproduced one renders its notice and returns before its figures) and only produced deep dives have pages, so a page that is not produced, listed or not, never shows the view; the list that pagesOwingView returns reaches no byte through an unproduced page"
+    },
+    {
+      "id": "pv-pages-own-placement",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "    return has ? [] : [{ kind: home, id }];",
+      "new": "    return [{ kind: home, id }];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a page drawing its own placement shows it and not the derived figure",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'diagram-title-_deployment-section-s2'"
+        }
+      ]
+    },
+    {
+      "id": "pv-pages-any-type",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "if (page[PAGE_TYPE_FIELD] !== type || typeof id !== 'string'",
+      "new": "if (typeof id !== 'string'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'diagram-title-_deployment-section-s1'"
+        },
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'at this render: check drew it'"
+        }
+      ]
+    },
+    {
+      "id": "pv-pages-no-dives",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "  return pagesOf(doc).flatMap(({ page, home }) => {",
+      "new": "  return pagesOf(doc).filter(({ home }) => home === 'section').flatMap(({ page, home }) => {",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        }
+      ]
+    },
+    {
+      "id": "rd-view-for-v25",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesShowingDeploymentView(doc) : undefined;",
+      "new": "const deploymentPages = pagesShowingDeploymentView(doc);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "keeps a v24 draft's bytes: no figure on the map, its old ending, and no deploymentView member",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'No figure is drawn: no rule of this v…'"
+        },
+        {
+          "test": "keeps a v25 draft's findings and bytes: table v1, no figure on the map and no deploymentView member",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'No figure is drawn: no rule of this v…'"
+        }
+      ]
+    },
+    {
+      "id": "pv-showing-omitting",
+      "file": "packages/polaris-dossier/src/page-views.ts",
+      "old": "  return pagesOwingView(doc, 'deployment').filter((page) => !omitting.has(`${page.kind} ${page.id}`));",
+      "new": "  return pagesOwingView(doc, 'deployment');",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'at this render: check drew it'"
+        }
+      ]
+    },
+    {
+      "id": "site-not-derived-silent",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "return drawn === undefined ? deploymentNotDerived(view) : `${drawn.html}${deploymentPartial(view)}`;",
+      "new": "return drawn === undefined ? '' : `${drawn.html}${deploymentPartial(view)}`;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        }
+      ]
+    },
+    {
+      "id": "site-not-derived-unmarked",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "`<p class=\"deployment-omitted\" data-deployment-view=\"${view.state}\" data-epistemic=\"unknown\">${DEPLOYMENT_VIEW_NOT_DERIVED}</p>`",
+      "new": "`<p class=\"deployment-omitted\" data-deployment-view=\"${view.state}\">${DEPLOYMENT_VIEW_NOT_DERIVED}</p>`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        }
+      ]
+    },
+    {
+      "id": "site-not-derived-words",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "check drew it from the tree, and this render did not derive it.';",
+      "new": "it is not drawn here.';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        }
+      ]
+    },
+    {
+      "id": "site-inferred-unmarked",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "(oneForm && element.epistemic === 'inferred' ? ' (inferred)' : '')",
+      "new": "''",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected [ 'Deployment api', …(3) ] to deeply equal [ 'Deployment api (inferred)', …(3) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-inferred-on-map",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "(oneForm && element.epistemic === 'inferred' ? ' (inferred)' : '')",
+      "new": "(element.epistemic === 'inferred' ? ' (inferred)' : '')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected [ 'Deployment api (inferred)', …(1) ] to deeply equal [ 'Deployment api', …(1) ]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected [ 'Deployment api (inferred)', …(3) ] to deeply equal [ 'Deployment api', …(3) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-inferred-arrows-unmarked",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${shown(byId.get(arrow.to)!)}${marked(arrow)}</li>",
+      "new": "${shown(byId.get(arrow.to)!)}</li>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-page-figure-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "      + deploymentOn('section', section.id);",
+      "new": "      + '';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '</figure><p class=\"deployment-partial…'"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected undefined to be defined"
+        }
+      ]
+    },
+    {
+      "id": "site-dive-figure-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "      + deploymentOn('deep-dive', dive.id);",
+      "new": "      + '';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        }
+      ]
+    },
+    {
+      "id": "site-page-two-forms",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const drawn = deploymentFigure(view, `_deployment-${kind}-${id}`, true);",
+      "new": "const drawn = deploymentFigure(view, `_deployment-${kind}-${id}`);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected [ 'Deployment api', …(3) ] to deeply equal [ 'Deployment api (inferred)', …(3) ]"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<ol class=\"deployment-list\" id=\"diagr…'"
+        }
+      ]
+    },
+    {
+      "id": "site-page-index",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const drawn = deploymentFigure(view, `_deployment-${kind}-${id}`, true);",
+      "new": "const drawn = deploymentFigure(view, `deployment-${id}`, true);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected undefined to be defined"
+        }
+      ]
+    },
+    {
+      "id": "site-page-partial-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "return drawn === undefined ? deploymentNotDerived(view) : `${drawn.html}${deploymentPartial(view)}`;",
+      "new": "return drawn === undefined ? deploymentNotDerived(view) : drawn.html;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '</figure><p class=\"deployment-partial…'"
+        }
+      ]
+    },
+    {
+      "id": "site-map-partial-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    case 'drawn': return deploymentPartial(view);",
+      "new": "    case 'drawn': return '';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '</figure><p class=\"deployment-partial…'"
+        }
+      ]
+    },
+    {
+      "id": "site-one-form-list-hidden",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<ol class=\"deployment-list\" id=\"diagram-text-${index}\">",
+      "new": "<ol class=\"map-list\" id=\"diagram-text-${index}\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected '<figure class=\"computed-map\" data-vis…' to contain '</svg></div><ol class=\"deployment-lis…'"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<ol class=\"deployment-list\" id=\"diagr…'"
+        }
+      ]
+    },
+    {
+      "id": "site-not-declared-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "${reason === 'manifests' ? '' : DEPLOYMENT_VIEW_NOT_DECLARED}",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "states the not-listed reason in its words",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'The deployment view is Unknown: facts…'"
+        },
+        {
+          "test": "states each reason with no box in the requirement's words",
+          "message": "AssertionError: expected 'The deployment view is Unknown: a can…' to be 'The deployment view is Unknown: a can…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-withheld-reason",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  withheld: 'a candidate file of these rules is left out because its path matches a secret detector',",
+      "new": "  withheld: 'a file was left out',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "lists, and does not draw, more than 25 boxes, and says where that list is partial",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'so they are listed below.</p><p class…'"
+        },
+        {
+          "test": "states each reason with no box in the requirement's words",
+          "message": "AssertionError: expected 'The deployment view is Unknown: a fil…' to be 'The deployment view is Unknown: a can…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-set-apart-reason",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  'set-apart': 'a candidate file of these rules is set apart as vendored, generated or test content',",
+      "new": "  'set-apart': 'a file was set apart',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "states each reason with no box in the requirement's words",
+          "message": "AssertionError: expected 'The deployment view is Unknown: a fil…' to be 'The deployment view is Unknown: a can…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-values-reason",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  'values-left-out': 'a value in a file of these rules was left out by the value check, so its fact is not recorded',",
+      "new": "  'values-left-out': 'a value was left out',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "states each reason with no box in the requirement's words",
+          "message": "AssertionError: expected 'The deployment view is Unknown: a val…' to be 'The deployment view is Unknown: a val…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-machine-reason",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "state: view.state, reason: view.reason, boxes:",
+      "new": "state: view.state, boxes:",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "none declared: says so on the map, draws no figure anywhere, and publishes the state",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(4) } to deeply equal { rule: 'deployment-view', …(5) }"
+        }
+      ]
+    },
+    {
+      "id": "site-page-kind-ignored",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ".some(page => page.kind === kind && page.id === id)",
+      "new": ".some(page => page.id === id)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws on a section only for a section entry: a deep-dive entry of the same id draws nothing there",
+          "message": "AssertionError: expected true to be false // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-caption",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "export const DEPLOYMENT_VIEW_CAPTION = 'Deployment view: what the Compose, Kubernetes and Terraform files declare';",
+      "new": "export const DEPLOYMENT_VIEW_CAPTION = 'Deployment view';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected '<figure class=\"computed-map\" data-vis…' to contain '<figcaption id=\"diagram-title-map-inf…'"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<figcaption id=\"diagram-title-map-inf…'"
+        }
+      ]
+    },
+    {
+      "id": "site-question",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  deployment: 'What does the repository declare it deploys, and what depends on what?',",
+      "new": "  deployment: 'What is deployed?',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected '<figure class=\"computed-map\" data-vis…' to contain '<figcaption id=\"diagram-title-map-inf…'"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<figcaption id=\"diagram-title-map-inf…'"
+        }
+      ]
+    },
+    {
+      "id": "site-question-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    FIXED_FIGURE_QUESTIONS.deployment, oneForm);",
+      "new": "    undefined, oneForm);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected '<figure class=\"computed-map\" data-vis…' to contain '<figcaption id=\"diagram-title-map-inf…'"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<figcaption id=\"diagram-title-map-inf…'"
+        }
+      ]
+    },
+    {
+      "id": "site-arrow-label",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "label: 'depends on', epistemic: 'inferred' as const",
+      "new": "label: 'needs', epistemic: 'inferred' as const",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        },
+        {
+          "test": "a deep dive of type deployment shows it, indexed by the dive",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-ids-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "view.boxes.map(box => ({ id: box.id, label: box.label, epistemic: 'inferred' as const, attributes: ` data-manifest-id=\"${escape(box.id)}\"` })),",
+      "new": "view.boxes.map(box => ({ id: box.id, label: box.label, epistemic: 'inferred' as const, attributes: '' })),",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected [ '_manifest-4', '_manifest-7' ] to deeply equal [ '_manifest-4', '_manifest-7', …(3) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-map-index",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "deploymentFigure(view, 'map-infrastructure-1')",
+      "new": "deploymentFigure(view, 'map-infrastructure-0')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "TypeError: Cannot read properties of undefined (reading 'startsWith')"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "a page drawing its own placement shows it and not the derived figure",
+          "message": "AssertionError: expected undefined to be defined"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<figcaption id=\"diagram-title-map-inf…'"
+        }
+      ]
+    },
+    {
+      "id": "site-figure-after-list",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const body = `${view === undefined ? '' : `${figure?.html ?? ''}${deploymentNote(view)}`}<h2>Every declared fact</h2><ul class=\"map-facts\">${list}</ul>`;",
+      "new": "const body = `<h2>Every declared fact</h2><ul class=\"map-facts\">${list}</ul>${view === undefined ? '' : `${figure?.html ?? ''}${deploymentNote(view)}`}`;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected 40481 to be less than 31953"
+        },
+        {
+          "test": "none declared: says so on the map, draws no figure anywhere, and publishes the state",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '</figure><p class=\"deployment-partial…'"
+        },
+        {
+          "test": "states the not-listed reason in its words",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'The deployment view is Unknown: facts…'"
+        },
+        {
+          "test": "lists, and does not draw, more than 25 boxes, and says where that list is partial",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"map-note\">26 deployment box…'"
+        }
+      ]
+    },
+    {
+      "id": "site-ending-old",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  const ending = view === undefined ? 'No figure is drawn: no rule of this version draws one from these facts.'\n    : ",
+      "new": "  const ending = view === undefined || true ? 'No figure is drawn: no rule of this version draws one from these facts.'\n    : ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'The deployment view below is drawn by…'"
+        }
+      ]
+    },
+    {
+      "id": "site-figures-zero",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "widths: figure === undefined ? [] : [figure.width], figures: figure === undefined ? 0 : 1,",
+      "new": "widths: figure === undefined ? [] : [figure.width], figures: 0,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.map-forms{container-type:inline-size}'"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.map-forms{container-type:inline-size}'"
+        }
+      ]
+    },
+    {
+      "id": "site-unknown-note-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "`${manifestUnknown(revision, 'infrastructure files')}${view === undefined ? '' : deploymentNote(view)}`",
+      "new": "`${manifestUnknown(revision, 'infrastructure files')}`",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "states the view Unknown after the map's own Not established sentence where the member is not established",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'the pinned tree could not be listed.<…'"
+        }
+      ]
+    },
+    {
+      "id": "site-none-sentence",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "No deployment view is drawn: no Compose file, Kubernetes manifest or Terraform configuration of the tree declares",
+      "new": "No deployment view is drawn: the tree declares",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "none declared: says so on the map, draws no figure anywhere, and publishes the state",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        }
+      ]
+    },
+    {
+      "id": "site-unread-reason",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  unread: 'a candidate file of these rules is Unknown, or is read and counted and not listed',",
+      "new": "  unread: 'a file was not read',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '</figure><p class=\"deployment-partial…'"
+        },
+        {
+          "test": "states each reason with no box in the requirement's words",
+          "message": "AssertionError: expected 'The deployment view is Unknown: a fil…' to be 'The deployment view is Unknown: a can…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-not-listed-reason",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  'not-listed': 'facts of the manifest files are counted and not listed',",
+      "new": "  'not-listed': 'facts are not listed',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "states the not-listed reason in its words",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'The deployment view is Unknown: facts…'"
+        }
+      ]
+    },
+    {
+      "id": "site-manifests-reason",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "  manifests: 'the infrastructure files of the tree are not established at this render',",
+      "new": "  manifests: 'not established',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "states the view Unknown after the map's own Not established sentence where the member is not established",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'the pinned tree could not be listed.<…'"
+        }
+      ]
+    },
+    {
+      "id": "site-unknown-unmarked",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "data-deployment-view=\"unknown\" data-epistemic=\"unknown\">",
+      "new": "data-deployment-view=\"unknown\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "states the view Unknown after the map's own Not established sentence where the member is not established",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'the pinned tree could not be listed.<…'"
+        }
+      ]
+    },
+    {
+      "id": "site-too-many-silent",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    case 'too-many': return `<p class=\"map-note\">${view.boxes.length} deployment boxes are declared: too many to draw in one figure, so they are listed below.</p>${deploymentPartial(view)}`;",
+      "new": "    case 'too-many': return deploymentPartial(view);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"map-note\">26 deployment box…'"
+        },
+        {
+          "test": "lists, and does not draw, more than 25 boxes, and says where that list is partial",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"map-note\">26 deployment box…'"
+        }
+      ]
+    },
+    {
+      "id": "site-machine-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    ...(view === undefined ? {} : { deploymentView: { rule: 'deployment-view', ruleVersion: 1, state: view.state, reason: view.reason, boxes: view.boxes.length, arrows: view.arrows.length } }),\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "none declared: says so on the map, draws no figure anywhere, and publishes the state",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "AssertionError: expected undefined to deeply equal { rule: 'deployment-view', …(5) }"
+        }
+      ]
+    },
+    {
+      "id": "site-machine-counts",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "boxes: view.boxes.length, arrows: view.arrows.length } }",
+      "new": "boxes: view.boxes.length, arrows: view.boxes.length } }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(5) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(5) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(5) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(5) } to deeply equal { rule: 'deployment-view', …(5) }"
+        },
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected { rule: 'deployment-view', …(5) } to deeply equal { rule: 'deployment-view', …(5) }"
+        }
+      ]
+    },
+    {
+      "id": "site-view-unpassed",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "infrastructureMap(maps.manifests, maps.derived, local?.deploymentView),",
+      "new": "infrastructureMap(maps.manifests, maps.derived),",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "Compose: draws the view on the infrastructure map and on the deployment page, and publishes its state and counts",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'The deployment view below is drawn by…'"
+        },
+        {
+          "test": "Kubernetes and Terraform: one box per object, resource and module, and no arrow",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "none declared: says so on the map, draws no figure anywhere, and publishes the state",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "Unknown: names the reason, never that nothing is declared",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a partial view says it may be incomplete on the map and on the page, and still serves as the page's view",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '</figure><p class=\"deployment-partial…'"
+        },
+        {
+          "test": "a page drawing its own placement shows it and not the derived figure",
+          "message": "AssertionError: expected undefined to be defined"
+        },
+        {
+          "test": "Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)",
+          "message": "TypeError: Cannot read properties of undefined (reading 'matchAll')"
+        },
+        {
+          "test": "26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"map-note\">26 deployment box…'"
+        },
+        {
+          "test": "a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"deployment-omitted\" data-de…'"
+        },
+        {
+          "test": "states the view Unknown after the map's own Not established sentence where the member is not established",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'the pinned tree could not be listed.<…'"
+        },
+        {
+          "test": "states the not-listed reason in its words",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain 'The deployment view is Unknown: facts…'"
+        },
+        {
+          "test": "lists, and does not draw, more than 25 boxes, and says where that list is partial",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"map-note\">26 deployment box…'"
+        },
+        {
+          "test": "states each reason with no box in the requirement's words",
+          "message": "AssertionError: expected '' to be 'The deployment view is Unknown: a can…' // Object.is equality"
+        },
+        {
+          "test": "draws the figure with the map forms' style rules on the map page, and in one form with none on a deployment page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<figcaption id=\"diagram-title-map-inf…'"
+        }
+      ]
+    },
+    {
+      "id": "br-version",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const BRIEF_VERSION = 'polaris-dossier-brief-v34';",
+      "new": "export const BRIEF_VERSION = 'polaris-dossier-brief-v32';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-table-v1",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "PAGE_VIEW_PARAGRAPH.replace('polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2');",
+      "new": "PAGE_VIEW_PARAGRAPH;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-paragraph-dropped",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "    DEPLOYMENT_VIEW_PARAGRAPH,\n    '',\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-paragraph-word",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "that page then has its view, so give it no `viewOmitted`.",
+      "new": "that page then has its view.",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    }
+  ],
+  "killed": 90,
+  "killedByAssertion": 88,
+  "total": 91,
+  "equivalent": 1,
+  "survivedNotEquivalent": []
+}

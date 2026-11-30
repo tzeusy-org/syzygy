@@ -121,11 +121,15 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V24 = 'polaris-dossier-local-draft-v24';
  * reader writes it, and may carry `aliases`; the `id` stays a handle (glossary-terms.ts). Brief v33 issues it. A v24 or earlier draft
  * still checks and renders as before, and in one `term` and `aliases` are field-version. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V25 = 'polaris-dossier-local-draft-v25';
-/** The schema the brief issues: v25. */
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V25;
+/** v26 (REQ-polaris-generation-034 version 2.77, syzygy-3efd.42): a schema-v25 draft in every respect, with no member added, removed or
+ * changed. It is read against page-view table `polaris-dossier-page-views-v2`, and its render carries the deployment view of rule
+ * `deployment-view` version 1 (deployment-view.ts). Brief v34 issues it. A v25 or earlier draft still checks and renders as before. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V26 = 'polaris-dossier-local-draft-v26';
+/** The schema the brief issues: v26. */
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V26;
 export { CONTAINMENT_KIND, STATE_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23, LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V25] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23, LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSION_V26] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
 const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
@@ -177,10 +181,13 @@ export const hasExampleForm = (version: unknown): boolean => version === LOCAL_D
 /** Whether a draft's diagrams may be state figures: v23 (version 2.67), and v24 (version 2.74, which reads every rule naming schema v23 as
  * naming v24 too) and v25 (version 2.76, a v24 draft in every other respect). */
 export const hasStateForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V23 || hasPageViewForm(version);
-/** Whether a draft's diagrams carry `question` and its pages `pageType` and `viewOmitted`: v24 (version 2.74), and v25 (version 2.76). */
+/** Whether a draft's diagrams carry `question` and its pages `pageType` and `viewOmitted`: v24 (version 2.74), v25 (version 2.76) and v26
+ * (version 2.77, which reads every rule naming schema v25 as naming v26 too, but table v2 for table v1). */
 export const hasPageViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V24 || hasTermForm(version);
-/** Whether a draft's terminology items carry `term` and may carry `aliases`: v25 (version 2.76). */
-export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V25;
+/** Whether a draft's terminology items carry `term` and may carry `aliases`: v25 (version 2.76) and v26 (version 2.77). */
+export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V25 || hasDeploymentViewForm(version);
+/** Whether a draft is read against page-view table v2 and its render carries the deployment view: v26 (version 2.77). */
+export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26;
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
 /** Whether a draft is of a known version that has no system model and is not v13, so `model` or a diagram's `view` in it is field-version
@@ -705,7 +712,7 @@ export const PAGE_TYPE_FIELD = 'pageType';
 export const VIEW_OMITTED_FIELD = 'viewOmitted';
 export const QUESTION_DESCRIPTION = 'Required. The one question the figure answers, as a reader would ask it: 1 to 300 code points, not white space alone. '
   + 'Syzygy prints it in the figure\'s caption, under its title.';
-export const PAGE_TYPE_DESCRIPTION = 'Required. The type of page this is, from page-view table polaris-dossier-page-views-v1: building-blocks, runtime, '
+export const PAGE_TYPE_DESCRIPTION = 'Required. The type of page this is, from page-view table polaris-dossier-page-views-v2: building-blocks, runtime, '
   + 'deployment, workflow, alternatives or narrative. Read by check alone and never published.';
 export const VIEW_OMITTED_DESCRIPTION = 'Optional. Why this page draws no figure of the view its type owes: 1 to 300 code points, not white space alone. '
   + 'Read by check alone and never published.';

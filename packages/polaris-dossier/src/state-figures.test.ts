@@ -395,7 +395,7 @@ describe('state figure: plan, fit and advice (version 2.67)', () => {
 describe('state figure: the schema document (version 2.67)', () => {
   it('offers the state kind with its two members', () => {
     const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
-    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v25');
+    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v26');
     const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
     const state = arms.filter((arm) => JSON.stringify(arm['properties']['kind']['enum']) === '["state"]');
     expect(state.length).toBe(1);

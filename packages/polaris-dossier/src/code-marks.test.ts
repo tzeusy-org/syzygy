@@ -338,7 +338,7 @@ describe('code excerpt marks: check (version 2.54)', () => {
   });
 
   it('takes no finding of this version in a draft of an unknown schema', async () => {
-    const out = (await findingsOf(A, excerptDraft([code('x', 10, 20, { highlights: [{ startLine: 30, endLine: 30 }] })], 'polaris-dossier-local-draft-v26'))).findings;
+    const out = (await findingsOf(A, excerptDraft([code('x', 10, 20, { highlights: [{ startLine: 30, endLine: 30 }] })], 'polaris-dossier-local-draft-v27'))).findings;
     expect(out.filter((f) => ['code-highlight', 'code-note'].includes(f.kind) || (f.kind === 'field-version' && f.at.includes('.paragraphs')))).toEqual([]);
   });
 
