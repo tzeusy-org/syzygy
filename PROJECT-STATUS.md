@@ -533,13 +533,20 @@ a private repository reads no size, so its bands count files and its tier is Unk
 
 With the size and coverage version effective, Polaris has 39 requirements and 778 scenarios.
 
-[Atlas pages amendment 2.73](openspec/changes/dossier-atlas-pages) is agent-adopted in A-371.
-It replaces REQ-polaris-generation-034 from version 2.70, size and coverage (448 to 460 scenarios): an
-operator-agent render of a tree past the ranked tier (size tier `atlas`, more than 300 top-level units or more than
-300 manifest units) publishes atlas pages, one derived card per manifest unit no session read in depth, holding its
-path, rule, declared name or Unknown and a dependents floor or Unknown, and no size.
+[Example premise amendment 2.71](openspec/changes/dossier-example-premise) is agent-adopted in A-369.
+It replaces REQ-polaris-generation-034 from version 2.70, the size and coverage (448 to 451 scenarios):
+check reports a finding where the running example's first step cites no test, example or documentation file that the structure record holds
+and classes by its rules, so a path the record leaves out never counts; the render's re-check does not, so a stored draft that passed check
+still renders.
 
-With the atlas pages version effective, Polaris has 39 requirements and 790 scenarios.
+With the example premise version effective, Polaris has 39 requirements and 781 scenarios.
+
+[Declarative recognizers amendment 2.72](openspec/changes/dossier-declarative-recognizers) is agent-adopted in A-370.
+It replaces REQ-polaris-generation-034 from version 2.71, the example premise (451 to 457 scenarios):
+a third shape-pack format may declare, as data, the files and field whose entries are a reference table's rows, and check's report
+carries those tables, a file that fails to parse Unknown and its table incomplete; no shipped pack declares one, so no page byte moves.
+
+With the declarative recognizers version effective, Polaris has 39 requirements and 787 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

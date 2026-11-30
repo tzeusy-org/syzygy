@@ -50,6 +50,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/polaris-generation/generator-install-check.test.ts',
   'apps/three-surface-poc/src/polaris-generation/public-source-screening.test.ts',
   'apps/three-surface-poc/src/polaris-generation/redis-shaped-discovery.test.ts',
+  'apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts',
   'apps/three-surface-poc/src/polaris-generation/repo-corpus-isolation.test.ts',
   'apps/three-surface-poc/src/polaris-generation/repo-corpus.test.ts',
   'apps/three-surface-poc/src/polaris-generation/self-corpus.test.ts',

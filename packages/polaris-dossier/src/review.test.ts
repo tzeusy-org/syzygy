@@ -993,7 +993,7 @@ it('judges a v22 draft\'s analogy after its table cells, and a v14 draft\'s crit
     d.example = example;
   };
   const support = (packet: Doc): string => (packet.criteria as string[]).find((line) => line.startsWith('Support:'))!;
-  const built = await buildFidelityPacket(await opened(await prepared(undefined, v22({ title: 'One command', steps: ['p1', 'p2'] }))), deps());
+  const built = await buildFidelityPacket(await opened(await prepared(undefined, v22({ title: 'One command', steps: ['p2', 'p1'] }))), deps());
   if (!built.ok) throw new Error(built.reason);
   const later = support(JSON.parse(built.bytes));
   expect(later).toContain('is not supported. Judge an analogy\'s limit as it reads with its likeness: it is supported only where its spans show where that comparison stops holding for this project,');
@@ -1018,7 +1018,7 @@ it('carries a v22 draft\'s passesBy reason screened, a reason screening does not
     d.poles = [{ label: 'Core', sections: ['core-ideas'] }, { label: 'More', sections: ['more'] }, { label: 'Other', sections: ['other'] }];
     d.whySection = 'core-ideas';
     d.figurePlan = [{ home: { kind: 'overview' }, omitted: 'No picture here.' }, ...d.sections.map((section: Doc) => ({ home: { kind: 'section', target: section.id }, omitted: 'No picture here.' }))];
-    d.example = { title: 'One command', steps: ['p1', 'p2'], passesBy: [{ sectionId: 'more', reason: `Kept by ${token}` }, { sectionId: 'other', reason: 'Snapshots run apart from commands' }] };
+    d.example = { title: 'One command', steps: ['p2', 'p1'], passesBy: [{ sectionId: 'more', reason: `Kept by ${token}` }, { sectionId: 'other', reason: 'Snapshots run apart from commands' }] };
   });
   const built = await buildFidelityPacket(await opened(run), deps());
   if (!built.ok) throw new Error(built.reason);
