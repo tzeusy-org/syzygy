@@ -233,6 +233,22 @@ describe('glossary terms: a secret-shaped term or alias is withheld (version 2.7
   }
 });
 
+describe('glossary terms: a term screening cannot decide is withheld (version 2.76, fail closed)', () => {
+  it('withholds the entry whose term the screen throws on, and keeps the others', async () => {
+    const undecided = 'Undecided Term';
+    if (!SCREEN.ok) throw new Error('fixture screen refused');
+    const base = SCREEN.screen;
+    const throwing = { ...SCREEN, screen: { ...base, screenBody: (body: string, repositoryPath?: string) => {
+      if (body === undecided) throw new Error('screen failed');
+      return base.screenBody(body, repositoryPath);
+    } } };
+    const doc = glossed([item('u', { term: undecided }), item('io', { term: 'I/O' })], V25, 'I/O waits.');
+    const { files } = await rendered(A, doc, { loadScreen: async () => throwing });
+    expect([...files.get('glossary.html')!.matchAll(/<dt id="([^"]+)">/gu)].map((match) => match[1])).toEqual(['term-glossary/io']);
+    for (const [name, body] of files) expect(body.includes(undecided), name).toBe(false);
+  });
+});
+
 describe('glossary terms: check\'s findings (version 2.76)', () => {
   it('refuses a statement that declares a second term, naming the first span that is neither the term nor an alias', async () => {
     const doc = glossed([item('aof', { term: 'AOF', aliases: ['append-only file'], statement: 'The **AOF**, or **append-only file**, logs writes; a **fsync policy** decides when.' })]);
