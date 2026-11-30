@@ -54,6 +54,7 @@ import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 import { glossaryAdvice, glossaryTermFindings } from './glossary-terms.js';
+import { termOrderAdvice } from './term-order.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
 export type { BoundedCheckRecord, BoundedRecordOmits, RecordMeasure, MechanismAdvice, CheckFindingKind, CheckFinding, VerifiedQuotation, ExcludedQuotation, ReviewVisibility, CitedBlob, BlobRedaction, CheckStage, CheckCommand, CheckRefusal, CheckRecord, CheckReport, CheckResult, CheckRequest, CheckDeps } from './check-model.js';
 export { deriveFindings, draftRules, collectBlocks, collectCitations } from './check-derive.js';
@@ -449,9 +450,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   }
   // Version 2.74: after every finding version 2.73 reports but 2.57's identity screening, a v24 draft's figure-question findings and then its
   // page-view findings, read from the draft before its page scaffolding is stripped. A member that is not a string is the schema check's.
-  // Version 2.77: a v26 draft's are read against table v2 and the state of the deployment view this check derives from its own facts.
+  // Version 2.77: a v26 or v27 draft's are read against table v2 and the state of the deployment view this check derives from its own facts.
   if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings, deploymentView(manifestFacts).state));
-  // Version 2.76: after them, a v25 or v26 draft's `glossary-term` findings, before the identity screen's, which stay last.
+  // Version 2.76: after them, a v25, v26 or v27 draft's `glossary-term` findings, before the identity screen's, which stay last.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...glossaryTermFindings(walked));
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
@@ -576,6 +577,11 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   const topUnits = plan.command === 'check' && parseFault === null ? topUnitAdvice(figureDoc, checkSalience(treeFacts, importFacts, testNames)) : undefined;
   // Rule `glossary-coverage` version 1 (version 2.76): advice for every draft that parses, its names screened (fail closed).
   const glossary = plan.command === 'check' && parseFault === null && isRecord(doc) ? glossaryAdvice(doc, admitOf(screen)) : undefined;
+  // Rule `term-order` version 1 (version 2.78): advice for every draft that parses, read from the draft before its `introducedIn` members
+  // are stripped, each term and alias screened as the render screens it (a detector match or a screen that throws holds it).
+  // A terminology item is linked only where it is not a withheld item, by the predicate the render's glossary reads (R52-CODE note 1).
+  const termOrder = plan.command === 'check' && parseFault === null ? termOrderAdvice(paged, (value) => screen.screenBody(value) === 'secret-detector-match',
+    (item) => isWithheldElement(item, { citedBlobs, admitted, screen, consented: checked.contentClasses })) : undefined;
   const sourceExample = full && plan.command === 'check' && shapeValid && isRecord(doc)
     ? sourceExampleAdvice(doc) : undefined;
   // Version 2.33: a v14 draft with no schema finding has figure advice; a failure to compute it leaves the member out, never fails check.
@@ -614,6 +620,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     ...(walks === undefined ? {} : { walkAdvice: walks }),
     ...(coverageOfWalks === undefined ? {} : { walkCoverage: coverageOfWalks }),
     ...(glossary === undefined ? {} : { glossaryAdvice: glossary }),
+    ...(termOrder === undefined ? {} : { termOrderAdvice: termOrder }),
   }, identities.values) };
 }
 

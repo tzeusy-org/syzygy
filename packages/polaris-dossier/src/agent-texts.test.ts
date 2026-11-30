@@ -196,6 +196,8 @@ const REPORT_MEMBER_TEXT: Readonly<Record<string, 'body' | 'paths' | 'own'>> = {
   questionKindAdvice: 'paths', topUnitAdvice: 'paths', sourceExampleAdvice: 'own', figureAdvice: 'own', walkCoverage: 'own',
   // Version 2.76: the author's own names, each quotation taken out before they are read (REQ-034 2.76, design D6).
   glossaryAdvice: 'own',
+  // Version 2.78: entry and block ids and page paths alone, never a term, an alias or prose (REQ-034 2.78, design D5).
+  termOrderAdvice: 'own',
 };
 
 /** The report's shape, read from `check-model.ts` by the TypeScript parser: the `CheckReport` alias's text, and each named interface's
@@ -329,15 +331,15 @@ describe('agent texts (S11)', () => {
     expect(shape.faults).toEqual([]);
     expect(shape.alias).toBe('(CheckRecord | BoundedCheckRecord<CheckRecord>) & CheckReportMembers');
     expect(shape.members['CheckRecord']).toHaveLength(18);
-    expect(shape.members['CheckReportMembers']).toHaveLength(25);
+    expect(shape.members['CheckReportMembers']).toHaveLength(26);
     const names = [...shape.members['CheckRecord']!, ...shape.members['CheckReportMembers']!];
     expect(new Set(names).size).toBe(names.length);
     expect([...names].sort()).toEqual(Object.keys(REPORT_MEMBER_TEXT).sort());
     // The sweep fails on a member nobody classed, in any form (R103 note 4, mutant M3).
-    // Anchored on the interface's last member (version 2.76's `glossaryAdvice`); a replace that misses leaves the source unchanged and fails.
-    const last = '  readonly glossaryAdvice?: GlossaryAdvice;\n}\n';
+    // Anchored on the interface's last member (version 2.78's `termOrderAdvice`); a replace that misses leaves the source unchanged and fails.
+    const last = '  readonly termOrderAdvice?: TermOrderAdvice;\n}\n';
     expect(source.split(last)).toHaveLength(2);
-    const added = (line: string): string => source.replace(last, `  readonly glossaryAdvice?: GlossaryAdvice;\n${line}\n}\n`);
+    const added = (line: string): string => source.replace(last, `  readonly termOrderAdvice?: TermOrderAdvice;\n${line}\n}\n`);
     expect(reportShape(added('  harvestedTitles?: readonly string[];')).members['CheckReportMembers']).toContain('harvestedTitles');
     expect(reportShape(added('  readonly harvests?: unknown;')).members['CheckReportMembers']).toContain('harvests');
     expect(reportShape(added('  readonly [key: string]: unknown;')).faults).toHaveLength(1);
