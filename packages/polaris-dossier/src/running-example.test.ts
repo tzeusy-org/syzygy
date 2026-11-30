@@ -575,10 +575,12 @@ describe('the running example\'s premise: check (version 2.71)', () => {
   });
 });
 
-/** The render of the stored draft below by the code at main 753943173 (size and coverage 2.70, before this version's code): each
- * file's SHA-256, captured in a scratch worktree there with this file's premiseFindings import stubbed, run twice, identical
- * (2026-11-30). First captured at merge base 2f469ec2f (2.69); every file that moved lies in 2.70's stated changed-bytes
- * population (docs/evidence/syzygy-3efd-55/example-premise-pin-moves-2026-11-30.json). */
+/** The render of the stored draft below by the code of atlas pages 2.73 (syzygy-3efd.48) at 3b0b64cc9, over declarative recognizers 2.72,
+ * with example premise 2.71's landing merge 92d17e615 reverted (this file restored and stopped after the digests): each file's SHA-256,
+ * captured in a scratch worktree, run twice, identical (2026-11-30). Before that captured at main 753943173 (2.70) with this file's
+ * premiseFindings import stubbed, and first at merge base 2f469ec2f (2.69). The four files that moved over 2.70 lie in 2.73's stated
+ * changed-bytes population (docs/evidence/syzygy-3efd-48/atlas-pages-premise-pin-moves-2026-11-30.json), as 2.70's did in its own
+ * (docs/evidence/syzygy-3efd-55/example-premise-pin-moves-2026-11-30.json). */
 const STORED_RENDER_DIGESTS: Record<string, string> = {
   'appendix.html': '43e73142fbacf11a526a5f3bd2edba0448d082666a66a8174dcbfedd1a20f49c',
   'clarifications.html': '052cc3cc0a48427caef9623f4a9c8909467610df3a24a3c9f55817b302ad2d5e',
@@ -590,7 +592,7 @@ const STORED_RENDER_DIGESTS: Record<string, string> = {
   'find-by-task.html': '221324c0044839317ffeb7d3334b549f7823bee3d1c25872246b1699e8bc235c',
   'glossary.html': 'a5d997c9123965340ceaece34f7f5772513f23f8f708c328b398c67672e64b5b',
   'index.html': '172ebf0c0149b99163bedcf8d513d89e8c43944d22266c451fce929010b30a19',
-  'machine.json': '6517b1fcee649ae4b4c507d660e331ce1a50f487aa531fcaa1c673c976ec738d',
+  'machine.json': '10e2d442e5b799034aaaee2187074bb88b055cedab8fc7885cc9c50ef8e3e886',
   'maps/ci.html': '7b526d8570c0b7c2490e5cbee70b65078a2033038fa931597c4673b85da1e50f',
   'maps/directories.html': '7d314a2b91b8c8a1c210ef611bb5213bdc3db637a98ab402abed58ada3f54ba8',
   'maps/infrastructure.html': '66159edfaa8382d357bb4e17d29bc427aa67c502a7d025260ecf9d59072a99b6',
@@ -598,15 +600,15 @@ const STORED_RENDER_DIGESTS: Record<string, string> = {
   'name-index.html': 'ee0dc6e69baa934357e9b37c68227897ab418775a0350e5c424a65e6bfd79300',
   'poles/1.html': '4cb924d2d0edc7acedbe9067a4a6a066881037ca663c3d46c0b580c332a9ca2f',
   'reference/cliffs.html': 'bb82bff220b65659716a1110f6b83d860fdac597481facac56c1d2449a2f56c1',
-  'reference/coverage.html': 'f112eec90ce73fc8b8bfd51587076664e2129414a0ac75865defa23ebec08fbb',
+  'reference/coverage.html': '0a169221fe65b3218931576416a20c0a921940a95fe3554b6937121576aa0c26',
   'reference/docs-and-code.html': '092aee133ef6d92eed28adc16c5d0aac59d1daed716ca065274c3c4fc738755e',
   'reference/rough-edges.html': 'd0ee54c1d260edb389e9c7877d73e1d6cc4c79520af6911d03097fa31841938d',
   'reference/salience.html': '7626bfc378d9b2feac50d8910272b876f761aee121cc87094bea21c1f2107432',
   'reference/test-names.html': '3d1312061f0f466768b8bf0683c0e97517757c1ea0b5444a592ce587d24a61b7',
   'reference/timeline.html': 'da81edfb94955b684c3b564c2fb8402602ba8838f766add54b800bf201a7bde8',
   'review.html': '977b3d6b46bbffef7f2fea57a08b71629337df2f989d4251f8f0c6db8850c138',
-  'size-report.html': '8e4703508c26025fe0810d6bc4e25b6e7fe4edcdcdecf24125c6fa464819fa0e',
-  'size-report.json': '717f13010660433bbd3c93842b609b9fd0d8d083b0e60cd19633c8d937a769dc',
+  'size-report.html': '1d19c3697454e260df2d3e5a3283fb35687406a69046e39b045feb395764d81d',
+  'size-report.json': 'a70de9eb6553fa96528a60e340e0f8f25554a60ece3e5dcb1c8f9bdda58cf706',
   'sources/47ccc4f358cf6c8cd3456048.html': '0affe2eaf1000535a813b783adced13d7cc1cbbb42dfaa62bb549f1e7f67dbda',
   'sources/ede433473f8a3ff95b5ab686.html': 'efe4c14aee2686fc71026cbf2553f0bef3db98251eed283d56abff890d920224',
   'sources/index.html': 'd2c9e5725e14e4e4df8d082d563f18c0c847a342755f946813cfcc42f8b7e9bf',

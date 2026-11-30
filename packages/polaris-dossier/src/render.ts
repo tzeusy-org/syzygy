@@ -52,6 +52,7 @@ import { costLine, sessionUsage } from './session-usage.js';
 import { CLASS_NOT_CONSENTED, unconsentedClass, unconsentedText } from './class-gate.js';
 import { placementSubjectOf, screenLoaderOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { deriveSizeMap, sizedPaths, type SizeEntry, type SizeMap } from './size-coverage.js';
+import { deriveAtlas, type Atlas, type AtlasImports } from './atlas.js';
 import { readBriefRecord } from './run-dir.js';
 import { RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
@@ -297,7 +298,12 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // Version 2.84 (syzygy-5dhm.78): which of the ranking's top units the reading content cites, stated as a count on the review page.
   const topUnits = topUnitCoverage(figureDoc, salience);
   // Version 2.70 (syzygy-3efd.47): the pinned tree's size and coverage in first-party bytes, each size read from its object's header alone.
-  const sizeMap = await renderSizeMap(derivedStructure, reader, screen, figureDoc);
+  const sized = await renderSizeMap(derivedStructure, reader, screen, figureDoc);
+  const sizeMap = sized.sizeMap;
+  // Version 2.73 (syzygy-3efd.48): the atlas, decided and carded from the same listing, the size map, the render's manifest member and
+  // the rendered revision's stored import edges; it reads no blob.
+  const atlas: Atlas = deriveAtlas({ sizeMap, structure: derivedStructure, entries: sized.entries, screen: sized.screen, inspected: sized.inspected,
+    manifest: manifestFacts, imports: importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))) });
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
   const walks = walksAt(walked, bases.resolved);
   // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
@@ -308,7 +314,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
-  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -471,6 +477,37 @@ export function importFactsOfRecord(run: string, revision: number): RecordImport
   const scanned = typeof member['scanned'] === 'number' && Number.isSafeInteger(member['scanned']) && member['scanned'] >= 0 ? member['scanned'] : 0;
   return { state: 'derived', facts, sha256: importFactsDigest(member), scanned };
 }
+
+/** The listed `edges` of the rendered revision's `importFacts` member and its `scanned` (version 2.73, an atlas card's dependents). The
+ * record lies within the agent sessions' write reach, so every edge must hold its closed form, or the member is Unknown, never read in
+ * part: exactly the members `from`, `to` and `statements`; `statements` a positive safe integer; `from` and `to` two different
+ * `package.json` paths, each a path of the pinned tree (`tree`, where it could be listed); and no pair listed twice (R48 code review,
+ * note 3). Unknown too where the record cannot be read, holds no member, or holds one in state `unknown`. No file body is read. */
+export function importEdgesOfRecord(run: string, revision: number, tree: ReadonlySet<string> | null): AtlasImports {
+  let record: unknown;
+  try { record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return { state: 'unknown' }; }
+  if (!isCheckRecordOf(record, revision) || !isRecord(record) || !isRecord(record['importFacts'])) return { state: 'unknown' };
+  const member = record['importFacts'];
+  const scanned = member['scanned'];
+  if (member['state'] !== 'derived' || !Array.isArray(member['edges']) || typeof scanned !== 'number' || !Number.isSafeInteger(scanned) || scanned < 0) return { state: 'unknown' };
+  const edges: { from: string; to: string }[] = [];
+  const seen = new Set<string>();
+  for (const edge of member['edges'] as unknown[]) {
+    if (!isRecord(edge) || Object.keys(edge).sort().join(',') !== 'from,statements,to') return { state: 'unknown' };
+    const { from, to, statements } = edge;
+    if (!isImportUnitPath(from, tree) || !isImportUnitPath(to, tree) || from === to) return { state: 'unknown' };
+    if (typeof statements !== 'number' || !Number.isSafeInteger(statements) || statements < 1) return { state: 'unknown' };
+    const key = `${from}\u0000${to}`;
+    if (seen.has(key)) return { state: 'unknown' };
+    seen.add(key);
+    edges.push({ from, to });
+  }
+  return { state: 'derived', edges, scanned };
+}
+
+/** An import unit as an edge names it: a `package.json` path, of the pinned tree where the tree could be listed. */
+const isImportUnitPath = (value: unknown, tree: ReadonlySet<string> | null): value is string =>
+  typeof value === 'string' && (value === 'package.json' || value.endsWith('/package.json')) && (tree === null || tree.has(value));
 
 type ImportFactOfRecord = Extract<ImportFactsInput, { readonly state: 'derived' }>['facts'][number];
 const IMPORT_FACT_ID = /^_import-[1-9][0-9]*$/u;
@@ -708,7 +745,10 @@ export const redactedExtent = ({ withheld, lines }: { readonly withheld: number;
 
 /** The size map of version 2.70 at this render: the tree listed, the first-party sizes the rule may use read from their headers in one
  * call (a refused call leaves every size Unknown, never 0), and the draft's discovery account's `inspected` list where it can be read. */
-async function renderSizeMap(structure: Parameters<typeof deriveSizeMap>[0]['structure'], reader: Pick<PinnedObjectReader, 'listTree' | 'blobSizes'>, screen: DossierScreen, doc: Readonly<Record<string, unknown>>): Promise<SizeMap> {
+async function renderSizeMap(structure: Parameters<typeof deriveSizeMap>[0]['structure'], reader: Pick<PinnedObjectReader, 'listTree' | 'blobSizes'>, screen: DossierScreen, doc: Readonly<Record<string, unknown>>): Promise<{
+  readonly sizeMap: SizeMap; readonly entries: readonly SizeEntry[] | null; readonly inspected: readonly string[] | null;
+  readonly screen: { readonly screenPath: DossierScreen['screenPath']; readonly isSecretPath: (path: string) => boolean; readonly visibility: DossierScreen['visibility'] };
+}> {
   let entries: readonly SizeEntry[] | null = null;
   try { entries = await reader.listTree(); } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
   const discovery = isRecord(doc['discovery']) ? doc['discovery'] : undefined;
@@ -726,7 +766,7 @@ async function renderSizeMap(structure: Parameters<typeof deriveSizeMap>[0]['str
       } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
     }
   }
-  return deriveSizeMap({ structure, entries, sizes, screen: sizeScreen, inspected });
+  return { sizeMap: deriveSizeMap({ structure, entries, sizes, screen: sizeScreen, inspected }), entries, inspected, screen: sizeScreen };
 }
 
 /** A redacted body's provenance as the discovery row states it: the detectors that matched and the withheld line ranges, never the

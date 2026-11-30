@@ -2254,6 +2254,11 @@ describe('render: derived structure (version 2.3)', () => {
     });
     // No part's bytes hold a withheld size: the root part's files are all withheld, so its bytes are null.
     expect((sizeMap['parts'] as { part: string; bytes: unknown }[]).map((part) => [part.part, part.bytes])).toEqual([['(root files)', null], ['docs/', 49], ['src/', 288]]);
+    // Version 2.73 (syzygy-3efd.48): the fixture's tree holds no manifest, so every atlas condition is false and no atlas page is written.
+    expect((machine as Record<string, unknown>)['atlas']).toEqual({
+      format: 'polaris-dossier-atlas/1', state: 'not-triggered', rules: [{ rule: 'atlas-trigger', ruleVersion: 1 }, { rule: 'atlas-cards', ruleVersion: 1 }],
+      trigger: { words: 'atlas: the size tier is atlas or at least atlas; or more than 300 top-level units; or more than 300 manifest units', conditions: { tier: 'false', units: 'false', manifest: 'false' } },
+    });
   });
 
   it('renders every size Unknown, never 0, where the size read refuses (mutation round 1)', async () => {
@@ -3250,5 +3255,60 @@ describe('render: the worth-knowing callout (schema v13)', () => {
       for (const [file, page] of v10) if (file.endsWith('.html')) expect(v13.get(file)!.replaceAll(V13, V10), `${poles} ${file}`).toBe(page);
       for (const page of v13.values()) expect(page).not.toContain('worth-knowing');
     }
+  });
+});
+
+// Version 2.73 (syzygy-3efd.48, R48 code review note 1): the atlas through the real renderer, over a tree of more than 300 packages. The
+// tree is FILES and `libs/p001` to `libs/p301`, each one `package.json` naming itself; the npm recognizer reads the first 250 in path
+// order, no file under libs/ is inspected and no TypeScript file exists, so every expected figure is worked out by hand from that.
+describe('render: atlas pages (version 2.73)', () => {
+  const LIBS = Array.from({ length: 301 }, (_, i) => `libs/p${String(i + 1).padStart(3, '0')}`);
+  let atlasOrigin: string, atlasCommit: string;
+  beforeAll(() => {
+    atlasOrigin = tempDir('dossier-render-atlas-origin-');
+    const git = (...args: string[]): string => execFileSync('git', ['-C', atlasOrigin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+    git('init', '-q', '-b', 'main');
+    git('config', 'gc.auto', '0');
+    git('config', 'maintenance.auto', 'false');
+    const files: Record<string, string> = { ...FILES, ...Object.fromEntries(LIBS.map((dir) => [`${dir}/package.json`, `{ "name": "${dir.slice(5)}" }\n`])) };
+    for (const [file, body] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(atlasOrigin, file)), { recursive: true });
+      fs.writeFileSync(path.join(atlasOrigin, file), body);
+    }
+    git('add', '-A');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'fixture');
+    atlasCommit = git('rev-parse', 'HEAD');
+  });
+
+  it('derives the atlas from the render\'s own listing, screen, structure and manifest member, and publishes its pages', async () => {
+    const [savedOrigin, savedCommit] = [origin, commit];
+    let run: string;
+    try {
+      [origin, commit] = [atlasOrigin, atlasCommit];
+      // `.json` admitted, so the manifest member reads the package bodies and lists their names (afterEach restores the policy).
+      fixturePolicy = policy(['.c', '.txt', '.json']);
+      run = await prepared(draft(), false);
+    } finally {
+      [origin, commit] = [savedOrigin, savedCommit];
+    }
+    const result = await renderRun(run, renderDeps());
+    if (!result.ok) throw new Error(result.refusal.reason);
+    const files = readSite(result.report.site);
+    const atlas = JSON.parse(files.get('machine.json')!)['atlas'];
+    expect({ state: atlas.state, trigger: atlas.trigger.conditions, split: atlas.split, counts: atlas.counts, cardsNotListed: atlas.cardsNotListed }).toEqual({
+      state: 'derived', trigger: { tier: 'false', units: 'false', manifest: 'holds' }, split: 'derived',
+      counts: { units: 301, leftOut: 0, readInDepth: 0, cards: 301, namesUnknown: 51, namesWithheld: 0 }, cardsNotListed: 0,
+    });
+    expect(atlas.domains).toEqual([{ domain: 'libs/', cards: 301, cardsNotListed: 0, pages: ['atlas/1-1.html', 'atlas/1-2.html', 'atlas/1-3.html', 'atlas/1-4.html', 'atlas/1-5.html', 'atlas/1-6.html', 'atlas/1-7.html'] }]);
+    expect(atlas.cards[0]).toEqual({ id: '_atlas-1', domain: 'libs/', page: 'atlas/1-1.html', path: 'libs/p001/package.json', rule: 'npm-package-manifest', name: 'p001', nameState: 'declared', dependents: null });
+    expect(atlas.cards[300]).toMatchObject({ path: 'libs/p301/package.json', page: 'atlas/1-7.html', name: null, nameState: 'unknown' });
+    expect(files.get('atlas/1-1.html')).toContain('<code class="atlas-path" data-provenance="derived">libs/p001/package.json</code> <span class="atlas-name" data-provenance="derived" data-epistemic="inferred">p001</span>');
+    expect(files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/index.html">Atlas</a></li>');
+    expect(files.get('reference/coverage.html')).toContain('<p class="atlas-state">Atlas: published, by the manifest condition of rule atlas-trigger version 1.</p>');
+    const sizeReport = files.get('size-report.json')!;
+    for (const page of ['atlas/index.html', 'atlas/1-7.html']) expect(sizeReport).toContain(`"${page}"`);
+    const packet = buildDesignPacket({ run, runId: 'run-1', pinnedRevision: 'f'.repeat(40), audience: 'an operator', files });
+    if (!packet.ok) throw new Error(packet.reason);
+    expect(packet.pages).toEqual(expect.arrayContaining(['atlas/index.html', 'atlas/1-1.html', 'atlas/1-7.html']));
   });
 });
