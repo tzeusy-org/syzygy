@@ -532,6 +532,14 @@ size tier, partitions the files and maps their coverage as deep-read, derived-on
 a private repository reads no size, so its bands count files and its tier is Unknown.
 
 With the size and coverage version effective, Polaris has 39 requirements and 778 scenarios.
+
+[Atlas pages amendment 2.73](openspec/changes/dossier-atlas-pages) is agent-adopted in A-371.
+It replaces REQ-polaris-generation-034 from version 2.70, size and coverage (448 to 460 scenarios): an
+operator-agent render of a tree past the ranked tier (size tier `atlas`, more than 300 top-level units or more than
+300 manifest units) publishes atlas pages, one derived card per manifest unit no session read in depth, holding its
+path, rule, declared name or Unknown and a dependents floor or Unknown, and no size.
+
+With the atlas pages version effective, Polaris has 39 requirements and 790 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
