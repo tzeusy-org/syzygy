@@ -9,7 +9,9 @@ Usage: page_views_build_spec.py <worktree> <out>.
 2. Six paragraphs immediately after the paragraph that keeps a schema-v22 or earlier draft as version 2.66 checks and renders it (design
    D1 to D6): schema v24 and its three members; page-view table `polaris-dossier-page-views-v1`; the findings; the caption; brief v32;
    earlier schemas and the provider mode.
-3. Nine scenarios, last in the requirement.
+3. Eleven scenarios, last in the requirement.
+
+Repaired after review R-VIEWS-SPEC-1 (design, "Review R-VIEWS-SPEC-1"): B1 and notes 2 to 9 and 12 in the text below, note 11 in the delta.
 """
 import pathlib
 import sys
@@ -51,7 +53,8 @@ SCHEMA = (
     '`polaris-dossier-page-views-v1` (below), and MAY carry `viewOmitted`, the author\'s reason that the page draws no figure of the '
     'view its type owes. Each of the three is a string. A `question` and a `viewOmitted` each hold 1 to 300 Unicode code points, at '
     'least one of which is not white space, the bound a figure plan entry\'s `question` takes (version 2.33), white space being '
-    'U+0009 to U+000D and U+0020 and no other code point, so a no-break space is not white space; a `pageType` is one of the '
+    'U+0009 to U+000D and U+0020 and no other code point, so a no-break space is not white space, and wherever this version, a '
+    'finding\'s detail or brief v32 bounds them it counts these code points, never UTF-16 code units or graphemes; a `pageType` is one of the '
     'table\'s six type names, exactly. The overview takes no page type: what the overview owes is its hero, which version 2.20 '
     'states, and the table states nothing of it. A diagram\'s `question` is its own and need not be the figure plan\'s: the plan '
     'stays the author\'s scaffolding, read by check alone, and the `question` is published. `pageType` and `viewOmitted` are the '
@@ -62,8 +65,12 @@ SCHEMA = (
     'state for a schema-v23 draft holds for a schema-v24 draft, the state figure, the figure plan, the running example, the analogy '
     'and reading depth among them; wherever such a rule names schema v23, alone or in a list of schemas, it SHALL read it as naming '
     'schema v24 too, and the v24 schema document admits every member the v23 document does, where and as it does, and the three '
-    'members, each typed as a string and listed as required by none of the document\'s objects, so that the findings below, and not '
-    'the schema check, report a member that is absent, out of its bound or not one of the table\'s types. A value of one of the '
+    'members, each typed as a string and listed as required by none of the document\'s objects: `question` on each form a diagram '
+    'takes (the graph, containment, sequence, swimlane and state forms and the forms of the four HTML figure kinds), and '
+    '`pageType` and `viewOmitted` on the section object and the deep dive object, and on no other object, so that a `pageType` or '
+    'a `viewOmitted` on the draft\'s root, its `hero`, a subsection or a Pole, or a `question` on any object but a diagram, stays a '
+    '`schema` finding at its path, as a member a schema does not name is today; and so that the findings below, and not the schema '
+    'check, report a member that is absent, out of its bound or not one of the table\'s types. A value of one of the '
     'three that is not a string is a `schema` finding at that member\'s path, as the schema check reports it today, and draws none '
     'of the findings below.'
 )
@@ -76,12 +83,19 @@ TABLE = (
     '`state-machine`. `deployment`, a page that explains where the system runs, owes a deployment view, a figure of kind '
     '`placement`. `workflow`, a page that explains one workflow, owes a figure of kind `sequence` or `swimlane`, so each workflow '
     'given a page of its own has one. `alternatives`, a page that compares named alternatives, owes a figure of kind `matrix`. '
-    '`narrative`, any other page, owes no view. A page owes its view only where its own `disposition` is of kind `produced`, and '
+    '`narrative`, any other page, owes no view. A page in this table is a section or a deep dive of the draft, the place version '
+    '2.33\'s figure plan names, never the file it renders in: several sections may render in one file (a Pole\'s page, or '
+    '`index.html` where the draft has no `poles`), and a figure counts only for the section or deep dive its `home` names, so a '
+    'figure homed on a sibling section or on the overview is not a page\'s view even where it renders in the same file. A section '
+    'that a draft carrying `poles` lists in no Pole renders on no page (the reading ledger\'s unplaced unit) and owes no view, as '
+    'a section whose disposition is not `produced` owes none. A page owes its view only where its own `disposition` is of kind `produced`, and '
     'it has its view exactly where the draft holds at least one diagram whose `home` names that page, `{"kind": "section", '
     '"target": <its id>}` for a section and `{"kind": "deep-dive", "target": <its id>}` for a deep dive, whose `kind` is one its '
     'type lists and whose `disposition` is of kind `produced`. A diagram\'s kind is read as the draft writes it, so `lifecycle` and '
     '`state-machine` are the old names version 2.67 keeps as graph kinds, and a graph of a v24 draft, which takes the model of '
-    'version 2.24, is of the kind its diagram names whatever its `view` expands to. A figure homed on another page, the overview '
+    'version 2.24, is of the kind its diagram names whatever its `view` expands to. The table keeps `lifecycle` and '
+    '`state-machine` so that a draft written with them is read as it writes them; brief v32 names `state` in their place, as brief '
+    'v31 does (version 2.67), and asks for neither. A figure homed on another page, the overview '
     'among them, and a figure whose disposition is not `produced` are not the page\'s view. Which type a page is, whether its view '
     'answers what the page asks and whether an omission\'s reason holds are the author\'s to say, and no rule checks them. The six '
     'types, the kinds each lists and the words above are this table\'s; a change to any of them is a new table version, '
@@ -101,11 +115,11 @@ FINDINGS = (
     'version 2.5 names it and `<place>` naming a page as the figure-plan findings of version 2.33 name a place, `section <id>` or '
     '`deep dive <id>`. A finding of kind `figure-question` at `$.diagrams[<i>].question` for each diagram whose `question` is '
     'absent or is a string outside its bound, with the detail `` <diagram>: `question` is the one question the figure answers, 1 to '
-    '300 characters and not white space alone ``. A finding of kind `page-view` at `$.sections[<i>].pageType` or '
+    '300 code points and not white space alone ``. A finding of kind `page-view` at `$.sections[<i>].pageType` or '
     '`$.deepDives[<i>].pageType` for each page whose `pageType` is absent or is a string that names no type of the table, with the '
     'detail `` <place>: `pageType` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative ``; and one '
     'at `$.sections[<i>].viewOmitted` or `$.deepDives[<i>].viewOmitted` for each `viewOmitted` that is a string outside its bound, '
-    'with the detail `` <place>: `viewOmitted` says, in 1 to 300 characters and not white space alone, why the page has no figure '
+    'with the detail `` <place>: `viewOmitted` says, in 1 to 300 code points and not white space alone, why the page has no figure '
     'of its view ``. A page whose `pageType` names a type of the table and whose `viewOmitted` is absent or a string within its '
     'bound is then read against the table, and draws at most one finding of kind `page-view` more. Where the page owes a view, has '
     'none and carries no `viewOmitted`, the finding is at its `pageType`, with the detail `` <place>: page type <type> owes a figure of '
@@ -115,9 +129,15 @@ FINDINGS = (
     + '; '.join(f'`{kinds}` for `{t}`' for t, kinds in KINDS_LISTED.items())
     + '. Where the page carries `viewOmitted` and has its view, the finding is at its `viewOmitted`, with the detail `` <place>: the '
     'page draws the view its type owes; remove `viewOmitted` ``. Where the page carries `viewOmitted` and owes no view, being a '
-    '`narrative` page or one whose disposition is not `produced`, the finding is at its `viewOmitted`, with the detail `` <place>: '
+    '`narrative` page, one whose disposition is not `produced` or a section no Pole lists, the finding is at its `viewOmitted`, with the detail `` <place>: '
     'the page owes no view; remove `viewOmitted` ``. A page that owes a view and has none but carries a `viewOmitted` within its '
-    'bound draws no finding: that is the page\'s reasoned omission. These findings come after every finding this requirement '
+    'bound draws no finding: that is the page\'s reasoned omission. Nor does a page draw the finding at its `pageType` for a missing '
+    'view where a diagram that may be meant for it is malformed: where a diagram whose `home` names the page has a finding of kind '
+    '`schema` or `figure-kind` at its path or below it, or where any diagram has a finding at its `home` or below it, so that the '
+    'page it is meant for cannot be read, that diagram\'s own findings stand and the page draws no finding telling the author to '
+    'draw a figure, since Syzygy does not guess whether the author drew the view; the page\'s other findings above stand. No detail '
+    'of these findings quotes a `question`, a `viewOmitted` or any other text of the draft but an identity, a member\'s name and the '
+    'table\'s literals. These findings come after every finding this requirement '
     'reported before this version but the identity screening of version 2.57, which stays last: the `figure-question` findings in '
     'diagram order, then the `page-view` findings, the sections\' in section order and then the deep dives\' in deep-dive order, a '
     'page\'s finding at its `pageType` before its finding at its `viewOmitted`. A draft with such a finding does not proceed to '
@@ -143,21 +163,29 @@ CAPTION = (
     'gives the drawing wherever the drawing is named by it (`aria-labelledby`). The question is the author\'s and no claim: it takes '
     'no mark, citation, anchor or entry in a claim list, and `machine.json` gains no member for it. Nothing else renders it: a '
     'notice standing in a figure\'s place, a zoom link, an `as shown in` link, the name index and the contents name a figure as they '
-    'do today. A page holding at least one such caption SHALL carry, once, after the rules its figures\' kinds carry, the rule '
-    '`.figure-question{display:block;font-weight:normal;color:var(--muted)}`, and no other page carries it, so a page that holds no '
-    'figure of a v24 draft keeps its bytes. Syzygy builds the caption from its fixed tags and escaped text alone, and a page on '
+    'do today. For a v24 draft, every other figure Syzygy renders on the dossier\'s pages, none of which a diagram backs, SHALL hold '
+    'a fixed question in Syzygy\'s words, in the same span, immediately after the text its caption holds today and with nothing '
+    'after it: a code excerpt, verified or not, `What do these lines of the file say?`; the figure of the structure Syzygy derived '
+    'from the pinned tree, `What does the repository hold at its top level?`; a computed map of the top-level directories, `What '
+    'are the repository\'s top-level directories?`; a computed map of a place\'s packages and modules, `Which packages and modules '
+    'does this place declare?`; and a computed map of a CI workflow\'s jobs, `Which jobs does this workflow run, and what does each '
+    'need?`. Each is a literal of this version, no text of the draft or of the repository, and makes no claim. A figure of a draft '
+    'of schema v23 or earlier, and every figure of the provider mode, holds no question, so the rule that every figure states the '
+    'question it answers holds for a v24 draft alone. A page holding at least one caption with a question SHALL carry, once, '
+    'immediately after the rules its figures\' kinds carry and before every other rule its figures and parts add, the rule '
+    '`.figure-question{display:block;font-weight:normal;color:var(--muted)}`, and no other page carries it, so a page of a v24 draft '
+    'that holds no figure, and every page of an earlier draft, keeps its bytes. Syzygy builds the caption from its fixed tags and escaped text alone, and a page on '
     'which one renders carries no script.'
 )
 
 BRIEF_PARAGRAPH = (
-    'Give every diagram a `question`: the one question it answers, as a reader would ask it, in at most 300 characters. Syzygy '
+    'Give every diagram a `question`: the one question it answers, as a reader would ask it, in at most 300 code points. Syzygy '
     'prints it in the figure\'s caption, under its title; it may repeat the `figurePlan` question for the figure\'s place, which is '
     'never published. Give every section and deep dive a `pageType`, the type of page it is, from page-view table '
     '`polaris-dossier-page-views-v1`: `building-blocks`, the parts something is made of, owes a `containment`, `boundary` or '
-    '`dependency` figure; `runtime`, what happens when it runs, a `flow`, `sequence`, `swimlane`, `state`, `lifecycle` or '
-    '`state-machine`; `deployment`, where it runs, a `placement`; `workflow`, one workflow, a `sequence` or `swimlane`; '
+    '`dependency` figure; `runtime`, what happens when it runs, a `flow`, `sequence`, `swimlane` or `state`; `deployment`, where it runs, a `placement`; `workflow`, one workflow, a `sequence` or `swimlane`; '
     '`alternatives`, named alternatives compared, a `matrix`; and `narrative`, any other page, none. The view a page owes is a '
-    'produced diagram homed on that page. Where a page cannot draw it, say why in `viewOmitted`, in at most 300 characters. Check '
+    'produced diagram homed on that page. Where a page cannot draw it, say why in `viewOmitted`, in at most 300 code points. Check '
     'refuses a page that owes a view and has neither, and a `viewOmitted` on a page that draws its view or owes none. `pageType` and '
     '`viewOmitted` are never published; the overview has no page type and leads with its hero.'
 )
@@ -176,7 +204,7 @@ EARLIER = (
     'that the `field-version` findings above stand in place of the `schema` findings for `question`, `pageType` and `viewOmitted` '
     'where such a draft carries any of them. The provider mode is unaffected: the provider stages\' closed draft schema gains no '
     'member, and the rendered bytes the provider golden pins do not change. The three members, their bounds, the table, the '
-    'findings and their details, and the caption and its rule above are this version\'s, and a change to any of them is a change to '
+    'findings and their details, the caption, the fixed questions and the rule above are this version\'s, and a change to any of them is a change to '
     'this requirement.'
 )
 
@@ -196,7 +224,7 @@ SCENARIOS = f'''
 
 #### Scenario: A page without its view passes only with its reason
 
-- **WHEN** a schema-v24 draft's section `run`, of `pageType` `runtime`, is the home of one `sequence` whose disposition is of kind `omitted`, its deep dive `deploy`, of `pageType` `deployment`, is the home of no diagram, and the overview is the home of a produced `placement`
+- **WHEN** a schema-v24 draft's produced section `run`, of `pageType` `runtime`, is the home of one `sequence` whose disposition is of kind `omitted`, its produced deep dive `deploy`, of `pageType` `deployment`, is the home of no diagram, and the overview is the home of a produced `placement`
 - **THEN** check reports a finding of kind `page-view` at `$.sections[0].pageType` with the detail `` section run: page type runtime owes a figure of kind flow, sequence, swimlane, state, lifecycle or state-machine, {OWES} ``, then one at `$.deepDives[0].pageType` with the detail `` deep dive deploy: page type deployment owes a figure of kind placement, {OWES} ``
 - **AND** where `run` carries the `viewOmitted` `The runtime order is not declared in the repository.` and `deploy` the `viewOmitted` `No deployment is declared in this repository.`, check reports no finding of kind `page-view`, and no page, `machine.json` or published record holds either sentence
 
@@ -208,15 +236,26 @@ SCENARIOS = f'''
 #### Scenario: A page type, an omission or a question out of bounds is refused
 
 - **WHEN** a schema-v24 draft's first section, `p1`, carries no `pageType`, its second, `p2`, the `pageType` `hero`, its third, `p3`, of `pageType` `runtime` and the home of no diagram, a `viewOmitted` of 301 Unicode code points, and its fourth, `p4`, of `pageType` `narrative`, a `viewOmitted` of three spaces; its first diagram, `d1`, carries no `question`, its second, `d2`, the `question` `""`, and its third, `d3`, the `question` `7`, a number
-- **THEN** check reports, in this order after every other finding but the identity screening of version 2.57, a finding of kind `figure-question` at `$.diagrams[0].question` with the detail `` the diagram "d1": `question` is the one question the figure answers, 1 to 300 characters and not white space alone ``, one at `$.diagrams[1].question` naming `the diagram "d2"`, a finding of kind `page-view` at `$.sections[0].pageType` with the detail `` section p1: `pageType` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative ``, one at `$.sections[1].pageType` naming `section p2`, one at `$.sections[2].viewOmitted` with the detail `` section p3: `viewOmitted` says, in 1 to 300 characters and not white space alone, why the page has no figure of its view `` and one at `$.sections[3].viewOmitted` naming `section p4`, and no other finding of kind `page-view` for any of the four
+- **THEN** check reports, in this order after every other finding but the identity screening of version 2.57, a finding of kind `figure-question` at `$.diagrams[0].question` with the detail `` the diagram "d1": `question` is the one question the figure answers, 1 to 300 code points and not white space alone ``, one at `$.diagrams[1].question` naming `the diagram "d2"`, a finding of kind `page-view` at `$.sections[0].pageType` with the detail `` section p1: `pageType` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative ``, one at `$.sections[1].pageType` naming `section p2`, one at `$.sections[2].viewOmitted` with the detail `` section p3: `viewOmitted` says, in 1 to 300 code points and not white space alone, why the page has no figure of its view `` and one at `$.sections[3].viewOmitted` naming `section p4`, and no other finding of kind `page-view` for any of the four
 - **AND** `$.diagrams[2].question` is a `schema` finding and draws no finding of kind `figure-question`
-- **AND** a `question` or a `viewOmitted` of 300 code points, one of which is not white space, and one that is a single no-break space (U+00A0) each draw no finding
+- **AND** a `question` of 300 code points, one of which is not white space, and one that is a single no-break space (U+00A0) each draw no finding, and so does each as the `viewOmitted` of a produced section of `pageType` `runtime` that is the home of no diagram
 
 #### Scenario: Every figure shows its question in its caption
 
 - **WHEN** a schema-v24 draft that passes check holds, all produced and homed on one section, a `flow` whose `question` is `Which part calls <store> first?`, a `containment`, a `sequence`, a `state` and a `matrix`, each with a `question` of its own, and the draft is rendered in the operator-agent mode
 - **THEN** each of the five figures' `<figcaption>` holds its title, then `<span class="figure-question">`, its question escaped as HTML text and `</span>`, and ends there, the flow's ending `<span class="figure-question">Which part calls &lt;store&gt; first?</span></figcaption>`
 - **AND** the page holding them carries the rule `.figure-question{{display:block;font-weight:normal;color:var(--muted)}}` exactly once, a page of the same render that holds no figure carries it nowhere, and neither `machine.json`, a zoom link, an `as shown in` link, the name index nor the contents holds any of the five questions
+- **AND** a verified code excerpt among the section's paragraphs ends its caption `<span class="figure-question">What do these lines of the file say?</span></figcaption>`, and the derived figure, where the render derives the pinned tree, ends its caption `<span class="figure-question">What does the repository hold at its top level?</span></figcaption>`
+
+#### Scenario: A figure counts for its own page alone
+
+- **WHEN** a schema-v24 draft that otherwise passes check divides its sections into one Pole listing the produced sections `a`, of `pageType` `runtime` and the home of no diagram, and `b`, of `pageType` `narrative` and the home of a produced `flow`, so that both render in the one Pole page, and holds a produced section `c`, of `pageType` `deployment`, that no Pole lists and that is the home of no diagram
+- **THEN** check reports a finding of kind `page-view` at `$.sections[0].pageType` with the detail `` section a: page type runtime owes a figure of kind flow, sequence, swimlane, state, lifecycle or state-machine, {OWES} ``, and no finding of kind `page-view` for `b` or `c`
+
+#### Scenario: A malformed diagram is never answered with a guess about its page
+
+- **WHEN** a schema-v24 draft's produced section `run`, of `pageType` `runtime`, is the home of one diagram only, whose `kind` is `flowchart`, a kind no schema names; and, in a second draft, of none, a diagram's `home` instead naming the section `rnu`, which the draft does not hold
+- **THEN** check reports, for each draft, that diagram's own finding, a `schema` finding at or below `$.diagrams[0]` for the first and an `unresolved-reference` finding at `$.diagrams[0].home.target` for the second, and no finding of kind `page-view` at `$.sections[0].pageType`
 
 #### Scenario: A question a detector matches is withheld, and page scaffolding is never published
 

@@ -11,7 +11,9 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: no line amended in place, six paragraphs and nine scenarios added (`SEMANTIC-DELTA.md`).
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: no line amended in place, six paragraphs and eleven scenarios added (`SEMANTIC-DELTA.md`).
+
+[Inferred] The second criterion, "every rendered figure shows its question", holds for a draft of schema v24 alone: a draft of schema v23 or earlier keeps its bytes, so its figures show none, and the provider mode is unchanged. In a v24 draft it covers every figure on the dossier's pages: each diagram's own `question`, and a fixed question in Syzygy's words on each figure no diagram backs (code excerpts, the derived figure and the computed maps; design D2).
 
 ## Non-goals
 
@@ -21,3 +23,5 @@
 - checking that a page's type is the right one, that a figure answers its question or that an omission's reason holds: these are the author's and the reviewer's;
 - deriving a deployment view from compose, Kubernetes or Terraform (syzygy-3efd.42);
 - any provider-mode change.
+- a question on any figure of a v23 or earlier draft, or of the provider mode, or on the provider pipeline's draft preview (`draft-preview.ts`), which is not a dossier page;
+- a quotation guard on `question`, which follows the diagram title it sits beside (design, Residuals).
