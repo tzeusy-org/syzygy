@@ -10,7 +10,8 @@ import {
 import { isRecord, sha256 } from '@syzygy/support';
 import { collectBlocks, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
 import { figurePlanFindings, withoutFigurePlan } from './figure-plan.js';
-import { withoutPageScaffolding } from './page-views.js';
+import { pagesShowingDeploymentView, withoutPageScaffolding } from './page-views.js';
+import { deploymentView } from './deployment-view.js';
 import { levelFindings, viewLevelsAt, withoutLevels } from './view-level.js';
 import { codeMarkFindings, codeMarksAt, withoutCodeMarks } from './code-marks.js';
 import { heroRegionFindings, heroRegionsAt, withoutHeroRegions } from './hero-regions.js';
@@ -27,7 +28,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { ALIASES_FIELD, TERM_FIELD, hasTermForm, CONTAINMENT_KIND, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { ALIASES_FIELD, TERM_FIELD, hasTermForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -199,6 +200,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // A v14 draft renders exactly as the same draft without its figure plan (version 2.33); the plan's findings join the re-derivation.
   const planFindings = figurePlanFindings(doc);
   // A v24 draft renders exactly as the same draft without its pages' `pageType` and `viewOmitted` (version 2.74).
+  // A v26 draft's deployment pages that home no placement and carry no `viewOmitted` (version 2.77), read before the scaffolding goes; each
+  // shows the deployment view, or says this render did not derive it.
+  const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesShowingDeploymentView(doc) : undefined;
   doc = withoutPageScaffolding(withoutFigurePlan(doc));
   // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
   // other reader is handed the draft without them.
@@ -316,7 +320,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
-  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {

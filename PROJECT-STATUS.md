@@ -578,6 +578,16 @@ titles and links each glossary entry by them, never by its id; check refuses a s
 one, and its report carries `glossaryAdvice`. Brief v33 issues schema v25. Earlier drafts render as before.
 
 With the glossary terms version effective, Polaris has 39 requirements and 829 scenarios.
+
+[Deployment view amendment 2.77](openspec/changes/dossier-deployment-view) is agent-adopted in A-375.
+It replaces REQ-polaris-generation-034 from version 2.76, the glossary terms (499 to 510 scenarios): for a draft of
+schema v26, rule `deployment-view` version 1 draws one figure from what the repository's Compose files, Kubernetes
+manifests and Terraform configurations declare, on the infrastructure map and on each deployment page that draws no
+placement of its own, which page-view table v2 counts as that page's view; where nothing is declared the map says
+so, and where what is declared cannot be established the view is Unknown with its reason. Brief v34 issues schema
+v26. Earlier drafts render as before.
+
+With the deployment view version effective, Polaris has 39 requirements and 840 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

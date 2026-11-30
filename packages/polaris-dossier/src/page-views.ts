@@ -1,6 +1,6 @@
 import { isRecord } from '@syzygy/support';
 import { type CheckFinding, list } from './check-model.js';
-import { LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSIONS, PAGE_TYPE_FIELD, QUESTION_FIELD, VIEW_OMITTED_FIELD, hasPageViewForm } from './draft-schema.js';
+import { LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSIONS, PAGE_TYPE_FIELD, QUESTION_FIELD, VIEW_OMITTED_FIELD, hasDeploymentViewForm, hasPageViewForm } from './draft-schema.js';
 import { handleOr, isHandle } from './finding-names.js';
 
 /** A figure's question and a page's view (REQ-polaris-generation-034 version 2.74, schema v24, syzygy-3efd.41).
@@ -25,6 +25,14 @@ export const PAGE_VIEW_TABLE: Readonly<Record<string, readonly string[]>> = Obje
   narrative: Object.freeze([]),
 });
 const PAGE_TYPES: readonly string[] = Object.freeze(Object.keys(PAGE_VIEW_TABLE));
+/** Page-view table v2 (version 2.77, syzygy-3efd.42): table v1, every row unchanged, with one entry more, the derived view on the
+ * `deployment` row. Table v1 stays the table a v24 or v25 draft is read against; v2 is the table a v26 draft is read against. */
+export const PAGE_VIEW_TABLE_V2_ID = 'polaris-dossier-page-views-v2';
+/** The derived views of table v2, by page type: a view Syzygy draws itself, which is the row's view on a page that draws no figure of the
+ * row's kinds wherever its state is `drawn`. Only the `deployment` row names one. */
+export const PAGE_VIEW_DERIVED_V2: Readonly<Record<string, readonly string[]>> = Object.freeze({ deployment: Object.freeze(['deployment-view']) });
+/** The table a draft of `version` is read against: v2 for v26, v1 for v24 and v25, none for any other version. */
+export const pageViewTableOf = (version: unknown): string | null => (hasDeploymentViewForm(version) ? PAGE_VIEW_TABLE_V2_ID : hasPageViewForm(version) ? PAGE_VIEW_TABLE_ID : null);
 
 /** The bound a `question` and a `viewOmitted` take, a figure plan entry's `question` bound (version 2.33). */
 const TEXT_LIMIT = 300;
@@ -46,6 +54,7 @@ export const PAGE_VIEW_DETAIL = Object.freeze({
   missing: (place: string, type: string) => `${place}: page type ${type} owes a figure of kind ${kindsWords(PAGE_VIEW_TABLE[type]!)}, produced and homed on it; draw one, or say why it has none in \`viewOmitted\``,
   drawn: (place: string) => `${place}: the page draws the view its type owes; remove \`viewOmitted\``,
   owesNone: (place: string) => `${place}: the page owes no view; remove \`viewOmitted\``,
+  derived: (place: string) => `${place}: Syzygy draws the deployment view the repository declares on this page; remove \`viewOmitted\``,
 });
 
 /** A diagram as a finding names it (version 2.5): by its identity, or by its path where it has no well-formed one. */
@@ -63,11 +72,38 @@ const produced = (value: Doc): boolean => isRecord(value['disposition']) && valu
 /** Whether `at` is `path` or a path below it. */
 const atOrBelow = (at: string, path: string): boolean => at === path || at.startsWith(`${path}.`) || at.startsWith(`${path}[`);
 
+/** The pages of a v24, v25 or v26 draft that owe a view of `type`'s kinds and home no produced figure of them: each produced section a Pole lists
+ * (or every produced section where the draft carries no `poles`) and each produced deep dive whose `pageType` is `type`, in draft order.
+ * The pages that show the derived deployment view (version 2.77) are those of `deployment`; read before the scaffolding is removed. */
+export function pagesOwingView(doc: Doc, type: string): { readonly kind: 'section' | 'deep-dive'; readonly id: string }[] {
+  if (!hasPageViewForm(doc['schemaVersion'])) return [];
+  const kinds = PAGE_VIEW_TABLE[type] ?? [];
+  const poles = doc['poles'];
+  const listed = Array.isArray(poles) ? new Set(poles.flatMap((pole) => (isRecord(pole) ? list(pole['sections']) : []))) : undefined;
+  const diagrams = list(doc['diagrams']).filter(isRecord);
+  return pagesOf(doc).flatMap(({ page, home }) => {
+    const id = page['id'];
+    if (page[PAGE_TYPE_FIELD] !== type || typeof id !== 'string' || !produced(page) || (home === 'section' && listed !== undefined && !listed.has(id))) return [];
+    const has = diagrams.some((diagram) => isRecord(diagram['home']) && diagram['home']['kind'] === home && diagram['home']['target'] === id
+      && typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram));
+    return has ? [] : [{ kind: home, id }];
+  });
+}
+
+/** The pages of a v26 draft that show the deployment view (version 2.77, R42-CODE N7): its `deployment` pages that owe the view and carry no
+ * `viewOmitted`. Check passes such a page only where its view is `drawn`, so each holds the figure, or, where the render's view is not
+ * `drawn`, the sentence that says the render did not derive it; never nothing. A page with `viewOmitted` keeps its 2.74 notice alone. */
+export function pagesShowingDeploymentView(doc: Doc): { readonly kind: 'section' | 'deep-dive'; readonly id: string }[] {
+  const omitting = new Set(pagesOf(doc).filter(({ page }) => typeof page[VIEW_OMITTED_FIELD] === 'string').map(({ page, home }) => `${home} ${String(page['id'])}`));
+  return pagesOwingView(doc, 'deployment').filter((page) => !omitting.has(`${page.kind} ${page.id}`));
+}
+
 /** The findings of a v24 draft, in the requirement's order: the `figure-question` findings in diagram order, then the `page-view` findings,
  * the sections' and then the deep dives', a page's at its `pageType` before its at its `viewOmitted`. A member that is not a string is the
  * schema check's and draws none of them. `prior` is every finding check reported before them: a page draws no missing-view finding where
- * a diagram that may be meant for it is malformed (review R-VIEWS-SPEC-1 note 7). None in any other version. */
-export function pageViewFindings(doc: Doc, prior: readonly CheckFinding[]): CheckFinding[] {
+ * a diagram that may be meant for it is malformed (review R-VIEWS-SPEC-1 note 7). A v26 draft's are read against table v2: `deploymentViewState`
+ * is the state of the deployment view check derives from its own facts (version 2.77), read for a v26 draft alone. None in any other version. */
+export function pageViewFindings(doc: Doc, prior: readonly CheckFinding[], deploymentViewState?: string): CheckFinding[] {
   if (!hasPageViewForm(doc['schemaVersion'])) return [];
   const diagrams = list(doc['diagrams']).flatMap((diagram, i) => (isRecord(diagram) ? [{ diagram, i }] : []));
   // Any diagram's `home` with a finding at or below it: the page it is meant for cannot be read, so no page is told to draw one.
@@ -104,7 +140,10 @@ export function pageViewFindings(doc: Doc, prior: readonly CheckFinding[]): Chec
     });
     const has = owes && homedHere.some(({ diagram }) => typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram));
     const unread = homeUnread || homedHere.some(({ i }) => malformed(i));
-    if (owes && !has && !omits && !unread) out.push({ kind: 'page-view', at: `${at}.${PAGE_TYPE_FIELD}`, detail: PAGE_VIEW_DETAIL.missing(place, type as string) });
+    // A v26 draft (version 2.77): a page of a row naming a derived view, with no figure of its own, has its view where Syzygy draws it.
+    const derived = owes && !has && hasDeploymentViewForm(doc['schemaVersion']) && (PAGE_VIEW_DERIVED_V2[type as string] ?? []).length > 0 && deploymentViewState === 'drawn';
+    if (derived) { if (omits) out.push({ kind: 'page-view', at: `${at}.${VIEW_OMITTED_FIELD}`, detail: PAGE_VIEW_DETAIL.derived(place) }); }
+    else if (owes && !has && !omits && !unread) out.push({ kind: 'page-view', at: `${at}.${PAGE_TYPE_FIELD}`, detail: PAGE_VIEW_DETAIL.missing(place, type as string) });
     else if (omits && has) out.push({ kind: 'page-view', at: `${at}.${VIEW_OMITTED_FIELD}`, detail: PAGE_VIEW_DETAIL.drawn(place) });
     else if (omits && !owes) out.push({ kind: 'page-view', at: `${at}.${VIEW_OMITTED_FIELD}`, detail: PAGE_VIEW_DETAIL.owesNone(place) });
   }
