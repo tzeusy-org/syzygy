@@ -4120,7 +4120,7 @@ SIZECOV_REPLACES = (POLARIS_ID + "034",)
 SIZECOV_COUNT_SCOPE = "With the size and coverage"
 SIZECOV_COUNT_PREFIX = "With the size and coverage version effective, Polaris has "
 SIZECOV_SUBJECTS = {
-    SIZECOV_SPEC: "7820cc425eae12dbb0769d85aa5bdf1eb2f2b680db4f975986c54e16b7341ee1",
+    SIZECOV_SPEC: "8be643e4eb9bff3f2a3fc0307136e8f3cffd4310c0db46ad4d404dd717a34119",
 }
 SIZECOV_BOUND_PARTS = len(SIZECOV_SUBJECTS)
 
