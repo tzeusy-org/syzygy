@@ -11,21 +11,40 @@ import { isRecord, sha256 } from '@syzygy/support';
  * its pack changes.
  *
  * Version 2.69 (syzygy-3efd.44) adds a second format, whose one more member `pagePlan` lists the pages or sections a pack suggests for a
- * repository of its shape, and two packs of it, `cli@1` and `library@1`. The default and server packs keep format 1 and every byte. */
+ * repository of its shape, and two packs of it, `cli@1` and `library@1`. The default and server packs keep format 1 and every byte.
+ *
+ * Version 2.72 (syzygy-3efd.45) adds a third format, format 2 plus one more member `recognizers`: declarative recognizers, data that
+ * names a path pattern, a format and the field whose entries are a reference table's rows (`reference-tables.ts` interprets them). No
+ * shipped pack is of format 3. */
 
 export const SHAPE_PACK_FORMAT = 'polaris-dossier-shape-pack/1';
 export const SHAPE_PACK_FORMAT_V2 = 'polaris-dossier-shape-pack/2';
+export const SHAPE_PACK_FORMAT_V3 = 'polaris-dossier-shape-pack/3';
+
+/** A declarative recognizer (version 2.72): data, never code. */
+export interface ShapePackRecognizer {
+  readonly id: string;
+  /** Segments joined by `/`, each literal or holding one `*` that stands for at least one character other than `/`. */
+  readonly path: string;
+  readonly format: 'json' | 'toml' | 'yaml';
+  /** The member names from the document's root to the mapping whose entries are the rows; empty for the root. */
+  readonly rows: readonly string[];
+  readonly key: string;
+  readonly columns: readonly string[];
+}
 
 /** A dimension, or a page-plan entry (version 2.69), which takes the same shape: an identity, an order and one bullet's lines. */
 export interface ShapePackDimension { readonly id: string; readonly order: number; readonly lines: readonly string[] }
 export interface ShapePack {
-  readonly format: typeof SHAPE_PACK_FORMAT | typeof SHAPE_PACK_FORMAT_V2;
+  readonly format: typeof SHAPE_PACK_FORMAT | typeof SHAPE_PACK_FORMAT_V2 | typeof SHAPE_PACK_FORMAT_V3;
   readonly id: string;
   readonly version: number;
   readonly selectedBy: null | { readonly trait: string };
   readonly dimensions: readonly ShapePackDimension[];
   /** Format 2 only: the pages or sections the pack suggests, advice the authoring session reads and check never tests. */
   readonly pagePlan?: readonly ShapePackDimension[];
+  /** Format 3 only (version 2.72): the declarative recognizers, which reach check's report alone, never the brief. */
+  readonly recognizers?: readonly ShapePackRecognizer[];
 }
 
 /** The always-selected pack: four dimensions that suit any shape, the architecture dimension without the server form. */
@@ -97,7 +116,8 @@ const entries = (list: readonly ShapePackDimension[]) => list.map((entry) => ({ 
 /** The pack's encoding: its members in the schema's order, two-space JSON, one trailing newline. */
 export const encodeShapePack = (pack: ShapePack): string => `${JSON.stringify({
   format: pack.format, id: pack.id, version: pack.version, selectedBy: pack.selectedBy, dimensions: entries(pack.dimensions),
-  ...(pack.format === SHAPE_PACK_FORMAT_V2 ? { pagePlan: entries(pack.pagePlan ?? []) } : {}),
+  ...(pack.format !== SHAPE_PACK_FORMAT ? { pagePlan: entries(pack.pagePlan ?? []) } : {}),
+  ...(pack.format === SHAPE_PACK_FORMAT_V3 ? { recognizers: (pack.recognizers ?? []).map((r) => ({ id: r.id, path: r.path, format: r.format, rows: r.rows, key: r.key, columns: r.columns })) } : {}),
 }, null, 2)}\n`;
 export const shapePackIdentity = (pack: Pick<ShapePack, 'id' | 'version'>): string => `${pack.id}@${pack.version}`;
 export const shapePackSha256 = (pack: ShapePack): string => sha256(encodeShapePack(pack));
@@ -105,6 +125,44 @@ export const shapePackSha256 = (pack: ShapePack): string => sha256(encodeShapePa
 const PACK_ID = /^[a-z][a-z0-9-]*$/u;
 const PACK_KEYS = ['format', 'id', 'version', 'selectedBy', 'dimensions'];
 const PACK_KEYS_V2 = [...PACK_KEYS, 'pagePlan'];
+const PACK_KEYS_V3 = [...PACK_KEYS_V2, 'recognizers'];
+const RECOGNIZER_KEYS = ['id', 'path', 'format', 'rows', 'key', 'columns'];
+const RECOGNIZER_FORMATS: readonly string[] = ['json', 'toml', 'yaml'];
+const RECOGNIZER_LIMIT = 8;
+const CONTROL = /[\u0000-\u001f\u007f]/u;
+/** A member name a recognizer reads: 1 to 256 UTF-16 code units, no control character. */
+/** A recognizer's `id` or `key` (version 2.72): lower-case letters, digits and hyphens starting with a letter, 1 to 64 code units. */
+const recognizerName = (value: unknown): value is string => typeof value === 'string' && value.length <= 64 && PACK_ID.test(value);
+const memberName = (value: unknown): value is string => typeof value === 'string' && value.length >= 1 && value.length <= 256 && !CONTROL.test(value);
+
+/** Whether a string is a path pattern (version 2.72): 1 to 512 UTF-16 code units, no control character, segments joined by `/`, none
+ * empty, `.` or `..`, none holding more than one `*`. */
+export function isPathPattern(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length < 1 || value.length > 512 || CONTROL.test(value)) return false;
+  return value.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..' && segment.split('*').length <= 2);
+}
+
+/** Why a list of recognizers is not one, or undefined: one to eight, each with exactly its members in order and each member in its
+ * grammar, identities unique in the pack and columns unique in the recognizer. */
+function recognizersRefusal(list: unknown): string | undefined {
+  if (!Array.isArray(list) || list.length === 0 || list.length > RECOGNIZER_LIMIT) return `a shape pack of format ${SHAPE_PACK_FORMAT_V3} declares one to ${RECOGNIZER_LIMIT} recognizers`;
+  const seen = new Set<string>();
+  for (const [i, recognizer] of list.entries()) {
+    if (!isRecord(recognizer) || Object.keys(recognizer).join(',') !== RECOGNIZER_KEYS.join(',')) return `recognizer ${i} has exactly the members ${RECOGNIZER_KEYS.join(', ')}, in that order`;
+    if (!recognizerName(recognizer['id']) || seen.has(recognizer['id'])) return `recognizer ${i}'s id is a unique identity of 1 to 64 lower-case letters, digits and hyphens`;
+    seen.add(recognizer['id']);
+    if (!isPathPattern(recognizer['path'])) return `recognizer ${i}'s path is a path pattern: segments joined by "/", none empty, "." or "..", each holding at most one "*"`;
+    if (typeof recognizer['format'] !== 'string' || !RECOGNIZER_FORMATS.includes(recognizer['format'])) return `recognizer ${i}'s format is one of ${RECOGNIZER_FORMATS.join(', ')}`;
+    const rows = recognizer['rows'];
+    if (!Array.isArray(rows) || rows.length > RECOGNIZER_LIMIT || !rows.every(memberName)) return `recognizer ${i}'s rows is a list of at most ${RECOGNIZER_LIMIT} member names`;
+    if (!recognizerName(recognizer['key'])) return `recognizer ${i}'s key is 1 to 64 lower-case letters, digits and hyphens, starting with a letter`;
+    const columns = recognizer['columns'];
+    if (!Array.isArray(columns) || columns.length > RECOGNIZER_LIMIT || !columns.every(memberName) || new Set(columns).size !== columns.length) {
+      return `recognizer ${i}'s columns is a list of at most ${RECOGNIZER_LIMIT} distinct member names`;
+    }
+  }
+  return undefined;
+}
 const DIMENSION_KEYS = ['id', 'order', 'lines'];
 /** A dimension bullet: its first line opens an RS-11 bullet, every other line continues it. */
 const FIRST_LINE = /^ {2}- [A-Z][^\n]*$/u;
@@ -128,15 +186,18 @@ function entriesRefusal(list: unknown, what: string): string | undefined {
   return undefined;
 }
 
-/** Why a parsed document is not a shape pack of either format, or undefined when it is one. Checked: the members and their order (a
- * format-2 pack has `pagePlan` last), the format, the identity, a positive integer version, `selectedBy`, and each dimension's and
- * page-plan entry's identity (unique in its list), positive integer order and bullet lines. */
+/** Why a parsed document is not a shape pack of any format, or undefined when it is one. Checked: the members and their order (a
+ * format-2 pack has `pagePlan` last, a format-3 pack `pagePlan` then `recognizers`), the format, the identity, a positive integer
+ * version, `selectedBy`, each dimension's and page-plan entry's identity (unique in its list), positive integer order and bullet lines,
+ * and each recognizer's members in their grammar (version 2.72). */
 export function shapePackRefusal(value: unknown): string | undefined {
   if (!isRecord(value)) return 'a shape pack is a JSON object';
-  if (value['format'] !== SHAPE_PACK_FORMAT && value['format'] !== SHAPE_PACK_FORMAT_V2) return `a shape pack's format is ${SHAPE_PACK_FORMAT} or ${SHAPE_PACK_FORMAT_V2}`;
-  const keys = value['format'] === SHAPE_PACK_FORMAT ? PACK_KEYS : PACK_KEYS_V2;
+  if (value['format'] !== SHAPE_PACK_FORMAT && value['format'] !== SHAPE_PACK_FORMAT_V2 && value['format'] !== SHAPE_PACK_FORMAT_V3) {
+    return `a shape pack's format is ${SHAPE_PACK_FORMAT}, ${SHAPE_PACK_FORMAT_V2} or ${SHAPE_PACK_FORMAT_V3}`;
+  }
+  const keys = value['format'] === SHAPE_PACK_FORMAT ? PACK_KEYS : value['format'] === SHAPE_PACK_FORMAT_V2 ? PACK_KEYS_V2 : PACK_KEYS_V3;
   if (Object.keys(value).join(',') !== keys.join(',')) {
-    return `a shape pack${keys === PACK_KEYS ? '' : ` of format ${SHAPE_PACK_FORMAT_V2}`} has exactly the members ${keys.join(', ')}, in that order`;
+    return `a shape pack${keys === PACK_KEYS ? '' : ` of format ${value['format']}`} has exactly the members ${keys.join(', ')}, in that order`;
   }
   if (typeof value['id'] !== 'string' || !PACK_ID.test(value['id'])) return 'a shape pack\'s id is lower-case letters, digits and hyphens, starting with a letter';
   if (typeof value['version'] !== 'number' || !Number.isSafeInteger(value['version']) || value['version'] < 1) return 'a shape pack\'s version is a positive integer';
@@ -144,7 +205,8 @@ export function shapePackRefusal(value: unknown): string | undefined {
   if (selectedBy !== null && !(isRecord(selectedBy) && Object.keys(selectedBy).join(',') === 'trait' && typeof selectedBy['trait'] === 'string' && PACK_ID.test(selectedBy['trait']))) {
     return 'a shape pack\'s selectedBy is null or {"trait": <trait id>}';
   }
-  return entriesRefusal(value['dimensions'], 'dimension') ?? (keys === PACK_KEYS_V2 ? entriesRefusal(value['pagePlan'], 'page-plan entry') : undefined);
+  return entriesRefusal(value['dimensions'], 'dimension') ?? (keys === PACK_KEYS ? undefined : entriesRefusal(value['pagePlan'], 'page-plan entry'))
+    ?? (keys === PACK_KEYS_V3 ? recognizersRefusal(value['recognizers']) : undefined);
 }
 
 /** The packs this Syzygy ships, by identity. Each is checked against the schema when the module loads. */
@@ -161,11 +223,33 @@ export interface PackTraits { readonly serverEntry: boolean; readonly cliEntry: 
  * also reads. */
 export const TRAIT_OF: Readonly<Record<string, keyof PackTraits>> = { 'server-entry': 'serverEntry', 'cli-entry': 'cliEntry', 'library-entry': 'libraryEntry' };
 
-/** The selection: the default pack, then every pack whose trait holds, in identity code-unit order. Deterministic: the same traits give
- * the same packs. A trait profile that could not be derived (null) selects the default pack alone. */
-export function selectShapePacks(traits: PackTraits | null): readonly ShapePack[] {
+/** A pack set to select from in place of the shipped packs, under test only (version 2.72): each pack refused as a shipped pack is where
+ * it breaks a rule. No command, flag, environment variable or file read supplies one. */
+export function injectedPackSet(packs: readonly ShapePack[]): readonly ShapePack[] {
+  const refusal = injectedPacksRefusal(packs);
+  if (refusal !== undefined) throw new Error(refusal);
+  return packs;
+}
+
+/** Why an injected pack set is not one, or undefined: a list of packs, each passing `shapePackRefusal` over its own encoding. Check runs
+ * it on whatever its dependencies carry, so a malformed injected pack is a stated refusal, never a TypeError. */
+export function injectedPacksRefusal(packs: unknown): string | undefined {
+  if (!Array.isArray(packs)) return 'an injected pack set is a list of shape packs';
+  for (const [i, pack] of packs.entries()) {
+    let encoded: unknown;
+    try { encoded = JSON.parse(encodeShapePack(pack as ShapePack)); } catch { return `injected shape pack ${i} is not a shape pack`; }
+    const refusal = shapePackRefusal(encoded);
+    if (refusal !== undefined) return `injected shape pack ${i}: ${refusal}`;
+  }
+  return undefined;
+}
+
+/** The selection: the default pack, then every pack of the pack set (the shipped packs, or a set injected under test) whose trait holds,
+ * in identity code-unit order. Deterministic: the same traits give the same packs. A trait profile that could not be derived (null)
+ * selects the default pack alone. */
+export function selectShapePacks(traits: PackTraits | null, packSet: readonly ShapePack[] = [...SHIPPED_PACKS.values()]): readonly ShapePack[] {
   const holds = (trait: string): boolean => { const key = TRAIT_OF[trait]; return traits !== null && key !== undefined && traits[key]; };
-  const chosen = [...SHIPPED_PACKS.values()].filter((pack) => pack.selectedBy !== null && holds(pack.selectedBy.trait))
+  const chosen = packSet.filter((pack) => pack.selectedBy !== null && holds(pack.selectedBy.trait))
     .sort((a, b) => { const x = shapePackIdentity(a), y = shapePackIdentity(b); return x < y ? -1 : x > y ? 1 : 0; });
   return [DEFAULT_PACK, ...chosen];
 }
@@ -178,9 +262,10 @@ export function composeDimensions(packs: readonly ShapePack[]): readonly ShapePa
 
 /** The composed page plan (version 2.69), as the dimensions compose: from no entry, each pack's in selection order, a later entry
  * replacing one of the same `id`, ordered by `order`, then by `id`. A topic two packs suggest under one identity appears once. A
- * pack of format 1 contributes no entry, whatever it carries: its encoding has no page plan, so its digest would not cover one. */
+ * pack of format 1 contributes no entry, whatever it carries: its encoding has no page plan, so its digest would not cover one. A pack of
+ * format 3 (version 2.72) contributes its page plan as format 2 does. */
 export function composePagePlan(packs: readonly ShapePack[]): readonly ShapePackDimension[] {
-  return composeEntries(packs.map((pack) => (pack.format === SHAPE_PACK_FORMAT_V2 ? pack.pagePlan ?? [] : [])));
+  return composeEntries(packs.map((pack) => (pack.format !== SHAPE_PACK_FORMAT ? pack.pagePlan ?? [] : [])));
 }
 
 function composeEntries(lists: readonly (readonly ShapePackDimension[])[]): readonly ShapePackDimension[] {

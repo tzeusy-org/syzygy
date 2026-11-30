@@ -1,14 +1,14 @@
 # Design — page views (version 2.74)
 
-[Inferred] This is version 2.74 of REQ-polaris-generation-034, for syzygy-3efd.41 (pursuit 2026-11-21 wave 3, Q12 slice 2). It is drafted on `agent/syzygy-3efd.41-spec` over size and coverage 2.70 (`dossier-size-coverage`, row A-366) at `753943173`, and rebuilt over example premise 2.71 (`dossier-example-premise`, row A-369, tag `polaris-dossier-example-premise-v2.71`) once that landed on main at `92d17e615`.
+[Inferred] This is version 2.74 of REQ-polaris-generation-034, for syzygy-3efd.41 (pursuit 2026-11-21 wave 3, Q12 slice 2). It is drafted on `agent/syzygy-3efd.41-spec` over size and coverage 2.70 (`dossier-size-coverage`, row A-366) at `753943173`, and rebuilt over example premise 2.71 (`dossier-example-premise`, row A-369, tag `polaris-dossier-example-premise-v2.71`) once that landed on main at `92d17e615`, then over declarative recognizers 2.72 (`dossier-declarative-recognizers`, row A-370, tag `polaris-dossier-declarative-recognizers-v2.72`) once that landed at `72bd2086c`.
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] A sweep on 2026-11-30 of main and the 66 `origin/agent/*` branches committed since 2026-11-28 found REQ-034 versions up to 2.70 on main, 2.71 on `agent/syzygy-3efd.55` (`dossier-example-premise`) and 2.72 on `agent/syzygy-3efd.45` (`dossier-declarative-recognizers`). 2.73 is held by the lead for syzygy-3efd.48 and is on no branch yet. So this version takes 2.74.
 - [Observed] Neither 2.71 nor 2.72 names a draft schema after v23 or a brief after v31, so this version takes schema `polaris-dossier-local-draft-v24` and brief `polaris-dossier-brief-v32`. If 2.73 takes either, this version moves to the next.
-- [Observed] Drafted over 2.70; 2.71 landed on main before any review, so it was rebuilt over 2.71 by the build script's four predecessor constants alone, the semantic delta regenerated and the checker and counter rewired after 2.71. As 2.72 and 2.73 land it is rebuilt over each the same way, as 2.70 was rebuilt over 2.69.
+- [Observed] Drafted over 2.70; 2.71 landed on main before any review, so it was rebuilt over 2.71 by the build script's four predecessor constants alone, the semantic delta regenerated and the checker and counter rewired after 2.71. 2.72 then landed, also before review, and it was rebuilt over 2.72 the same way. When 2.73 lands it is rebuilt over it once more, as 2.70 was rebuilt over 2.69.
 - [Observed] The adoption row is A-372: the lead reserved A-370 for syzygy-3efd.45 (2.72) and A-371 for syzygy-3efd.48 (2.73), and gave schema v24 and brief v32 to this version, any schema or brief 2.73 needs taking the next ones (lead session, 2026-11-30).
-- [Observed] REQ-034 goes from 451 to 460 scenarios over 2.71. No line of the predecessor is amended in place.
+- [Observed] REQ-034 goes from 457 to 466 scenarios over 2.72. No line of the predecessor is amended in place.
 
 ## D2. A published question on every figure (the lead's agent decision)
 

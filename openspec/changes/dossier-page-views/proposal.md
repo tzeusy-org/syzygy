@@ -1,11 +1,11 @@
 # Dossier page views — version 2.74
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, drafted over size and coverage 2.70 and rebuilt over example premise 2.71 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, drafted over size and coverage 2.70 and rebuilt over example premise 2.71 and then declarative recognizers 2.72 (design D1).
 
 ## Why
 
 - [Observed] Bead syzygy-3efd.41 (pursuit 2026-11-21, Q12 slice 2) asks for a versioned table saying which view each page type owes (overview hero; building-block, runtime and deployment views; a sequence or swimlane per workflow; a matrix for named alternatives), each with an honest "omitted, with reason", and that every figure state the question it answers. Its acceptance criteria: a page missing a required view fails check unless it declares a reasoned omission; every rendered figure shows its question; the provider golden is byte-identical and `npm run check:all` passes.
-- [Observed] The effective REQ-034 (2.70, and 2.71 over it) has no page type and no view a page owes: a sweep of its text for "page type", "required view", "building-block", "runtime view", "deployment view", "per workflow" and "named alternatives" finds none. The one view a place owes is the overview's hero (version 2.20).
+- [Observed] The effective REQ-034 (2.70, and 2.71 and 2.72 over it) has no page type and no view a page owes: a sweep of its text for "page type", "required view", "building-block", "runtime view", "deployment view", "per workflow" and "named alternatives" finds none. The one view a place owes is the overview's hero (version 2.20).
 - [Observed] Version 2.33's figure plan carries a question per place, but it is never published: its falsifier names "a plan entry's text reaches a page or a published file" as a regression, and brief v22 says "The plan is not published." So no rendered figure shows its question today.
 - [Inferred] A reader who meets a figure without knowing what it answers reads it as decoration (Q12's "forbid decoration"), and a runtime page with no runtime view leaves its main question to prose alone.
 

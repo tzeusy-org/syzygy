@@ -8,11 +8,11 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-example-premise/proposed/polaris-generation/spec.md` (dossier example premise version 2.71, row A-369, tag `polaris-dossier-example-premise-v2.71`; sha256 `e6923546a60b283cf4bd781c4900e0bf86fc4cb9fe5453596febb157e24f11c4`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-page-views/proposed/polaris-generation/spec.md`, sha256 `b0fcfa66984b575dfec72e656036c51772ad7b7d76675417696f5f36e0eb94af`) replaces that text, composed after version 2.71. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.71's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-declarative-recognizers/proposed/polaris-generation/spec.md` (dossier declarative recognizers version 2.72, row A-370, tag `polaris-dossier-declarative-recognizers-v2.72`; sha256 `5d5da9c3a8430e354b1265e878ea3e7967d55efe8437650a50bfc6d4a8b6bf54`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-page-views/proposed/polaris-generation/spec.md`, sha256 `7a70907900183961a9bab1f7a33e294ac4e72c9d421462315a3a8f929699b60c`) replaces that text, composed after version 2.72. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.72's, byte for byte.
 
 ## Carried unchanged
 
-[Observed] Of the predecessor requirement's 3122 lines, 3122 appear byte for byte and in order in the new text; 0 lines are amended in place, 0 removed and 65 inserted. Below, each edit is one item, so a line edited in several places gives several items (0 items over 0 lines). All 451 predecessor scenarios are carried unchanged. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-41/page_views_build_spec.py`, which reproduces the spec byte for byte).
+[Observed] Of the predecessor requirement's 3164 lines, 3164 appear byte for byte and in order in the new text; 0 lines are amended in place, 0 removed and 65 inserted. Below, each edit is one item, so a line edited in several places gives several items (0 items over 0 lines). All 457 predecessor scenarios are carried unchanged. The new text was built from the predecessor bytes by a script that replaces or inserts only at anchors it asserts occur exactly once (`docs/evidence/syzygy-3efd-41/page_views_build_spec.py`, which reproduces the spec byte for byte).
 
 ## Amended in place
 

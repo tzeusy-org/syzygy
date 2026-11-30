@@ -18,11 +18,12 @@ V = '2.74'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
 # Drafted over size and coverage 2.70 (A-366) at 753943173; rebuilt over example premise 2.71 (A-369) once it landed on main
-# (92d17e615, 2026-11-30), and over 2.72 and 2.73 as each lands, by these four constants alone.
-PREDECESSOR = 'openspec/changes/dossier-example-premise/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier example premise'
-PRED_VERSION = '2.71'
-PRED_NAME = 'example premise'
+# (92d17e615, 2026-11-30), then over declarative recognizers 2.72 (A-370) once it landed (72bd2086c, 2026-11-30), and over 2.73 when
+# it lands, by these four constants alone.
+PREDECESSOR = 'openspec/changes/dossier-declarative-recognizers/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier declarative recognizers'
+PRED_VERSION = '2.72'
+PRED_NAME = 'declarative recognizers'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 lines = src.split('\n')
 assert lines[0].startswith(PRED_TITLE), lines[0]

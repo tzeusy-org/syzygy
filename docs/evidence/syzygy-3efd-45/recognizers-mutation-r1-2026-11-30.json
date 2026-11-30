@@ -1,0 +1,727 @@
+{
+ "format": "mutation-run/1",
+ "bead": "syzygy-3efd.45",
+ "date": "2026-11-30",
+ "ranAt": "cf5eb51fdcc3cdf4dfcd4a7d6e346e5bf0128775",
+ "command": "npx vitest run packages/polaris-dossier/src/reference-tables.test.ts packages/polaris-dossier/src/shape-packs.test.ts packages/polaris-dossier/src/manifest-facts.test.ts packages/polaris-dossier/src/manifest-infra-facts.test.ts packages/polaris-dossier/src/manifest-recognizers.test.ts apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts --reporter=json",
+ "round": 1,
+ "method": "Each mutant replaces old with new once in the named file, runs the six test files, and restores the file; the unmutated tree passed first (104 tests)",
+ "mutants": [
+  {
+   "id": "star-may-be-empty",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "actual.length > before.length + after.length",
+   "new": "actual.length >= before.length + after.length",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "match segment by segment, a star standing for at least one character and never a slash",
+     "message": "AssertionError: expected [ true, true, false, false, \u2026(12) ] to deeply equal [ true, false, false, false, \u2026(12) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "segment-count-ignored",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "  if (want.length !== have.length) return false;\n",
+   "new": "",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "match segment by segment, a star standing for at least one character and never a slash",
+     "message": "AssertionError: expected [ true, false, false, false, \u2026(12) ] to deeply equal [ true, false, false, false, \u2026(12) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "literal-case-folded",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "if (star < 0) return actual === segment;",
+   "new": "if (star < 0) return actual.toLowerCase() === segment.toLowerCase();",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "match segment by segment, a star standing for at least one character and never a slash",
+     "message": "AssertionError: expected [ true, false, false, false, \u2026(12) ] to deeply equal [ true, false, false, false, \u2026(12) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "row-mapping-not-read",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "path.every((name, i) => i === route.length || name === route[i])",
+   "new": "path.every((name, i) => name === route[i])",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "read-depth-short",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "path.length <= route.length + 1 &&",
+   "new": "path.length <= route.length &&",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "toml-duplicates-valid",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "{ json: false, toml: true, yaml: true }",
+   "new": "{ json: false, toml: false, yaml: true }",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(3) ] to deeply equal [ \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "yaml-duplicates-valid",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "{ json: false, toml: true, yaml: true }",
+   "new": "{ json: false, toml: true, yaml: false }",
+   "killed": false,
+   "failedTests": [],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "missing-member-not-fault",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "if (found === undefined) { walk.fieldType = true; node = undefined; break; }",
+   "new": "if (found === undefined) { node = undefined; break; }",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(3) ] to deeply equal [ \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "row-not-map-skipped",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "if (!walk.is(entry.value, 'map')) continue;",
+   "new": "if (entry.value.kind !== 'map') continue;",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "column-type-ignored",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "!walk.is(found.value, 'string') ? null",
+   "new": "found.value.kind !== 'string' ? null",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "null-root-fault-swapped",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "parseFault: parsed.beyond ? 'beyond-reader' : 'field-type' }",
+   "new": "parseFault: parsed.beyond ? 'field-type' : 'beyond-reader' }",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "beyond-before-field-type",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "  if (walk.fieldType) return { ok: false, parseFault: 'field-type' };\n  if (parsed.beyond || walk.beyond) return { ok: false, parseFault: 'beyond-reader' };",
+   "new": "  if (parsed.beyond || walk.beyond) return { ok: false, parseFault: 'beyond-reader' };\n  if (walk.fieldType) return { ok: false, parseFault: 'field-type' };",
+   "killed": false,
+   "failedTests": [],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "syntax-before-duplicate",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "  if (parsed.duplicates.some(isRead)) return { ok: false, parseFault: 'duplicate-key' };\n  if (parsed.syntax || (DUPLICATES_INVALID[recognizer.format] && parsed.duplicates.length > 0)) return { ok: false, parseFault: 'syntax' };",
+   "new": "  if (parsed.syntax || (DUPLICATES_INVALID[recognizer.format] && parsed.duplicates.length > 0)) return { ok: false, parseFault: 'syntax' };\n  if (parsed.duplicates.some(isRead)) return { ok: false, parseFault: 'duplicate-key' };",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(3) ] to deeply equal [ \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "empty-member-not-absent",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "  if (declared.length === 0) return undefined;\n",
+   "new": "",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "gives no member where no selected pack declares a recognizer, and one table per recognizer in selection order where packs do",
+     "message": "AssertionError: expected { \u2026(3) } to be undefined"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "nothing-set-apart",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "{ setsApart: true, readLimit: INFRA_READ_LIMIT }",
+   "new": "{ setsApart: false, readLimit: INFRA_READ_LIMIT }",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "Error: the reader double was asked for \"tests/commands/a.json\", which the dispositions do not read"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "read-limit-250",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "{ setsApart: true, readLimit: INFRA_READ_LIMIT }",
+   "new": "{ setsApart: true, readLimit: 250 }",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads at most 100 files and lists the 101st Unknown, over the read limit",
+     "message": "Error: the reader double was asked for \"src/x/f100.json\", which the dispositions do not read"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "value-length-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "value.length > MANIFEST_VALUE_LIMIT || ",
+   "new": "",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "value-control-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "CONTROL.test(value) || screen.screenBody",
+   "new": "screen.screenBody",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "value-detector-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": " || screen.screenBody(value) === 'secret-detector-match'",
+   "new": "",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "leaves out a row whose cell a detector matches as text, the value named nowhere",
+     "message": "AssertionError: expected [ +0, true, [ 'A', 'B' ] ] to deeply equal [ 1, false, [ 'B' ] ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "key-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "![row.key, ...row.cells].some(",
+   "new": "![...row.cells].some(",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "complete-ignores-secret",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "complete: disposed.secretPathsLeftOut === 0 && unknown === 0",
+   "new": "complete: unknown === 0",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "counts a table with a secret-matching candidate incomplete even when every file it read parsed",
+     "message": "AssertionError: expected [ 1, +0, +0, 1, true ] to deeply equal [ 1, +0, +0, 1, false ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "complete-ignores-unknown",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "disposed.secretPathsLeftOut === 0 && unknown === 0 && valuesLeftOut === 0",
+   "new": "disposed.secretPathsLeftOut === 0 && valuesLeftOut === 0",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ 9, 2, 7, true ] to deeply equal [ 9, 2, 7, false ]"
+    },
+    {
+     "test": "reads at most 100 files and lists the 101st Unknown, over the read limit",
+     "message": "AssertionError: expected [ 101, 100, 1, 100, 1, 100, true ] to deeply equal [ 101, 100, 1, 100, 1, 100, false ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "complete-ignores-values",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "unknown === 0 && valuesLeftOut === 0,",
+   "new": "unknown === 0,",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "leaves out a row whose cell a detector matches as text, the value named nowhere",
+     "message": "AssertionError: expected [ 1, true, [ 'B' ] ] to deeply equal [ 1, false, [ 'B' ] ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "files-unordered",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "const files = [...outcomes.filter((o) => o.read), ...outcomes.filter((o) => !o.read)].map((o) => o.entry);",
+   "new": "const files = outcomes.map((o) => o.entry);",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    },
+    {
+     "test": "reads at most 100 files and lists the 101st Unknown, over the read limit",
+     "message": "AssertionError: expected true to be false // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "rows-not-by-key",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": ".sort((a, b) => byCodeUnit(a.key, b.key) || byCodeUnit(a.path, b.path)",
+   "new": ".sort((a, b) => byCodeUnit(a.path, b.path)",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ { key: 'port', \u2026(3) }, \u2026(1) ] to deeply equal [ { key: 'host', \u2026(3) }, \u2026(1) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "rows-listed-100",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "export const REFERENCE_ROWS_LISTED = 1_000;",
+   "new": "export const REFERENCE_ROWS_LISTED = 1_001;",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "lists the first 1,000 rows of a table in key order and counts the rest",
+     "message": "AssertionError: expected [ 1001, +0, 'k0000', 'k0999', \u2026(1) ] to deeply equal [ 1000, 1, 'k0000', 'k0999', \u2026(1) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "files-listed-all",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "files: files.slice(0, INFRA_READ_LIMIT)",
+   "new": "files",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads at most 100 files and lists the 101st Unknown, over the read limit",
+     "message": "AssertionError: expected [ 101, 100, 1, 101, 1, 100, false ] to deeply equal [ 101, 100, 1, 100, 1, 100, false ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "row-lines-first-only",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "lines: [row.lines.first, row.lines.last] as const",
+   "new": "lines: [row.lines.first, row.lines.first] as const",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads the command files into the table the pack declares, every command once, in key order",
+     "message": "AssertionError: expected [ { pack: 'command-files@1', \u2026(17) } ] to deeply equal [ { pack: 'command-files@1', \u2026(17) } ]"
+    },
+    {
+     "test": "yields one row per entry of the rows mapping, cells in column order, a missing column null, an unnamed member never read",
+     "message": "AssertionError: expected { \u2026(3) } to deeply equal { \u2026(3) }"
+    },
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ \u2026(2) ] to deeply equal [ \u2026(2) ]"
+    },
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ { key: '/items', \u2026(3) }, \u2026(1) ] to deeply equal [ { key: '/items', \u2026(3) }, \u2026(1) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "facts-count-before-checks",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "facts: rows.length, valuesLeftOut",
+   "new": "facts: recognized.rows.length, valuesLeftOut",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "unparsed-fault-dropped",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "unknownReason: 'unparsed', parseFault: recognized.parseFault",
+   "new": "unknownReason: 'unparsed', parseFault: null",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    },
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(3) ] to deeply equal [ \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "pattern-two-stars",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "segment.split('*').length <= 2",
+   "new": "segment.split('*').length <= 3",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: src/**.json: expected undefined to be 'recognizer 0\\'s path is a path patter\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "pattern-dotdot",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "segment !== '.' && segment !== '..' && ",
+   "new": "segment !== '.' && ",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: src/../x.json: expected undefined to be 'recognizer 0\\'s path is a path patter\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "pattern-empty-segment",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "segment !== '' && segment !== '.'",
+   "new": "segment !== '.'",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: src//x.json: expected undefined to be 'recognizer 0\\'s path is a path patter\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "pattern-control",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "value.length > 512 || CONTROL.test(value)) return false;\n  return value.split",
+   "new": "value.length > 512) return false;\n  return value.split",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: src/\u0001.json: expected undefined to be 'recognizer 0\\'s path is a path patter\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "format-any",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "typeof recognizer['format'] !== 'string' || !RECOGNIZER_FORMATS.includes(recognizer['format'])",
+   "new": "typeof recognizer['format'] !== 'string'",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s format is one of json\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "columns-duplicates",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": " || new Set(columns).size !== columns.length",
+   "new": "",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s columns is a list of \u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "member-name-257",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "value.length <= 256 && !CONTROL",
+   "new": "value.length <= 257 && !CONTROL",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s rows is a list of at \u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "member-name-empty",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "value.length >= 1 && value.length <= 256",
+   "new": "value.length <= 256",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s columns is a list of \u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizers-unbounded",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "list.length === 0 || list.length > RECOGNIZER_LIMIT) return `a shape pack of format",
+   "new": "list.length === 0) return `a shape pack of format",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'a shape pack of format polaris-dossie\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizers-empty",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "if (!Array.isArray(list) || list.length === 0 || list.length > RECOGNIZER_LIMIT)",
+   "new": "if (!Array.isArray(list) || list.length > RECOGNIZER_LIMIT)",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'a shape pack of format polaris-dossie\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizer-ids-repeat",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "|| seen.has(recognizer['id'])) return `recognizer",
+   "new": ") return `recognizer",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 1\\'s id is a unique identi\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizer-key-grammar",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "typeof recognizer['key'] !== 'string' || !PACK_ID.test(recognizer['key'])",
+   "new": "typeof recognizer['key'] !== 'string'",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s key is lower-case let\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizer-keys-order",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "Object.keys(recognizer).join(',') !== RECOGNIZER_KEYS.join(',')",
+   "new": "Object.keys(recognizer).length !== RECOGNIZER_KEYS.length",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0 has exactly the members \u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "v3-not-checked",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "    ?? (keys === PACK_KEYS_V3 ? recognizersRefusal(value['recognizers']) : undefined);",
+   "new": ";",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'a shape pack of format polaris-dossie\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "encode-drops-recognizers",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "...(pack.format === SHAPE_PACK_FORMAT_V3 ? { recognizers:",
+   "new": "...(false ? { recognizers:",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "encodes a pack of format 3 with its recognizers last, and composes its page plan as format 2 does",
+     "message": "AssertionError: expected [ 'format', 'id', 'version', \u2026(3) ] to deeply equal [ 'format', 'id', 'version', \u2026(4) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "v3-plan-dropped",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "(pack.format !== SHAPE_PACK_FORMAT ? pack.pagePlan ?? [] : [])",
+   "new": "(pack.format === SHAPE_PACK_FORMAT_V2 ? pack.pagePlan ?? [] : [])",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "encodes a pack of format 3 with its recognizers last, and composes its page plan as format 2 does",
+     "message": "AssertionError: expected [] to deeply equal [ 'reference-page' ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "dispose-sets-apart-always",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "if (rule.setsApart && setApartPath(path))",
+   "new": "if (setApartPath(path))",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "records a workflow, its triggers, jobs and needs, and takes no workflow one directory deeper or with another case or extension",
+     "message": "AssertionError: expected [ 3, 1, 2, 8 ] to deeply equal [ 3, +0, 3, 10 ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "dispose-secret-after-set-apart",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "    if (secretOrUnder(path.split('/'), isSecretPath)) { secretPathsLeftOut++; continue; }\n    if (rule.setsApart && setApartPath(path)) { setApart++; continue; }",
+   "new": "    if (rule.setsApart && setApartPath(path)) { setApart++; continue; }\n    if (secretOrUnder(path.split('/'), isSecretPath)) { secretPathsLeftOut++; continue; }",
+   "killed": false,
+   "failedTests": [],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "admitted-redacted-parsed",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "  if (screened.kind === 'redacted') return unknown('redacted-body');\n",
+   "new": "",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names a body a screen double retains with lines withheld Unknown, redacted-body, and never parses it",
+     "message": "AssertionError: expected [ { path: 'package.json', \u2026(5) } ] to deeply equal [ { path: 'package.json', \u2026(5) } ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "admitted-limit-unchecked",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "  if (blob.bytes.byteLength > MANIFEST_BLOB_LIMIT) return unknown('too-large');\n",
+   "new": "",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "makes a refused read Unknown for that file alone: object-read-refused, too-large over the bound, not-utf8-text",
+     "message": "AssertionError: expected [ \u2026(6) ] to deeply equal [ \u2026(6) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  }
+ ],
+ "killed": 47,
+ "total": 50,
+ "survived": [
+  "yaml-duplicates-valid",
+  "beyond-before-field-type",
+  "dispose-secret-after-set-apart"
+ ]
+}
