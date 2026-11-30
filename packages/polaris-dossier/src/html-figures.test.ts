@@ -394,8 +394,9 @@ describe('HTML figure kinds: check (version 2.64)', () => {
 describe('HTML figure kinds: the published schema (version 2.64)', () => {
   it('admits each of the four kinds with its own members, and none carries nodes, edges or view', () => {
     const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    // Every v24 form also carries `question` (version 2.74), which this test leaves to the page-view tests.
     const arms = (document['properties']['diagrams']['items']['oneOf'] as Doc[]).filter((arm) => ['record', 'stack', 'timeline', 'matrix'].includes(arm['properties']?.['kind']?.['enum']?.[0]));
-    expect(arms.map((arm) => [arm['properties']['kind']['enum'][0], Object.keys(arm['properties']).filter((key) => !['id', 'title', 'home', 'kind', 'relationship', 'disposition'].includes(key))]))
+    expect(arms.map((arm) => [arm['properties']['kind']['enum'][0], Object.keys(arm['properties']).filter((key) => !['id', 'title', 'home', 'kind', 'relationship', 'disposition', 'question'].includes(key))]))
       .toEqual([['record', ['fields']], ['stack', ['layers']], ['timeline', ['events']], ['matrix', ['columns', 'rows']]]);
     expect(Object.keys(arms[2]!['properties']['events']['items']['properties'])).toEqual(['id', 'when', 'label', 'epistemic', 'citations']);
     expect(arms[3]!['properties']['rows']['items']['properties']['cells']).toMatchObject({ type: 'array', minItems: 2, maxItems: 5 });

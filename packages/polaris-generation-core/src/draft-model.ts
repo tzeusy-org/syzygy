@@ -89,6 +89,9 @@ export interface DraftDiagram {
    * is `sequence` or `swimlane`, or (v11, version 2.23) `containment`, whose `nodes` and `edges` are then empty. The provider pipeline
    * never sets it. */
   figure?: DraftFigure;
+  /** An operator-agent v24 diagram's question (REQ-polaris-generation-034 version 2.74, syzygy-3efd.41), screened as its title is: printed in
+   * its figure's caption and nowhere else. The provider pipeline never sets it. */
+  question?: string;
 }
 /** The figure kinds with records of their own (version 2.5), beside the six graph kinds; operator-agent drafts only. */
 export const FIGURE_KINDS = ['sequence', 'swimlane'] as const;

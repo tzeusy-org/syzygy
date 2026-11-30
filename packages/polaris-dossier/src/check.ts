@@ -39,6 +39,7 @@ import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFi
 import { hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
+import { pageViewFindings, withoutPageScaffolding } from './page-views.js';
 import { heroRegionFindings, withoutHeroRegions } from './hero-regions.js';
 import { htmlFigureFindings } from './html-figures.js';
 import { analogyFindings, exampleFindings, premiseFindings } from './running-example.js';
@@ -230,6 +231,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // draft without it. The frozen bytes keep it.
   const planned = plan.command === 'check' && parseFault === null && plansFigures(doc) ? doc : undefined;
   if (planned !== undefined) doc = withoutFigurePlan(planned);
+  // A v24 draft's pages' `pageType` and `viewOmitted` (version 2.74) are read by their own findings alone, below; every other reader is
+  // handed the draft without them. The frozen bytes keep them.
+  const paged = doc;
+  doc = withoutPageScaffolding(doc);
   // A v16 draft's walks (version 2.40) are read by their own findings alone; every other reader is handed the draft without them.
   // A v17 draft's view levels (version 2.50) likewise.
   const walked = doc;
@@ -432,6 +437,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     // counts only where the structure record holds its path: a cited blob screening admitted, named by no secret detector (fail closed).
     findings.push(...premiseFindings(walked, schemaPaths, premiseHeldPaths(citedBlobs, secretPathOf(screen))));
   }
+  // Version 2.74: after every finding version 2.73 reports but 2.57's identity screening, a v24 draft's figure-question findings and then its
+  // page-view findings, read from the draft before its page scaffolding is stripped. A member that is not a string is the schema check's.
+  if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings));
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.
