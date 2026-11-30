@@ -10,12 +10,13 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: five paragraphs and eight scenarios added, no line amended (`SEMANTIC-DELTA.md`).
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`: five paragraphs and thirteen scenarios added, no line amended (`SEMANTIC-DELTA.md`).
 
 - Draft schema `polaris-dossier-local-draft-v25`: each terminology item carries a required `term` and optional `aliases`; `id` stays the handle.
-- Check: `glossary-term` findings for a statement declaring a second term in bold, and for a term or alias another entry holds; `field-version` findings for the members in an earlier schema.
+- Check: `glossary-term` findings for a statement or scope declaring a second term in bold, and for a term or alias another entry holds; `field-version` findings for the members in an earlier schema.
 - Render: a v25 glossary titles each entry by its term inside `<dfn>`, with its aliases; prose links by the term and aliases, never the id.
-- Check's report: `glossaryAdvice`, rule `glossary-coverage` version 1, advice only: frequent undefined code names and capitalised names, and a floor of two entries per content page; for an older draft, a `termless` state.
+- The term-linking rules every render already follows (names and forms, boundaries, case, longest match, scopes, contexts never linked) are stated as clauses; they move no byte.
+- Check's report: `glossaryAdvice`, rule `glossary-coverage` version 1, advice only: frequent undefined code names and capitalised names in the author's own words, secret-screened before a 20-name cap, and a floor of two entries per content page; for an older draft a `termless` or `empty` state; `unknown` where it cannot be computed.
 - Brief v33 issues schema v25 and asks for terms.
 
 ## Non-goals
@@ -24,5 +25,5 @@
 - any change to how a draft of schema v23 or earlier checks or renders, beyond the `field-version` findings (design D5);
 - rewriting or migrating a stored draft's ids into terms;
 - rendering bold in statements: a bold span is read only to find a declared term;
-- a coverage rule over figures, captions, quotations or the understanding record: only the argument's block text is read (design D6);
+- a coverage rule over figures, captions, quotations or the understanding record: only the author's own words in the argument's block text are read, quotations taken out (design D6);
 - the provider mode.

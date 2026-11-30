@@ -4188,7 +4188,7 @@ GTERM_REPLACES = (POLARIS_ID + "034",)
 GTERM_COUNT_SCOPE = "With the glossary terms"
 GTERM_COUNT_PREFIX = "With the glossary terms version effective, Polaris has "
 GTERM_SUBJECTS = {
-    GTERM_SPEC: "90d6dfd235dd1241b6007b99e3bd381998236beb93d7e785ea16168e07135ffd",
+    GTERM_SPEC: "b4ff6efd34be2699b72c702ded21507af574fbe1619dfc32caf2d8f3c54962f8",
 }
 GTERM_BOUND_PARTS = len(GTERM_SUBJECTS)
 
@@ -18456,8 +18456,8 @@ def gterm_cases(tmp, base, witnesses, failures):
 
     ledger.write_text(pending + row)
     spec = tree / GTERM_SPEC
-    current_bound = "the first 20 are listed and the rest counted"
-    changed = "the first 25 are listed and the rest counted"
+    current_bound = "the first 20 are listed in `undefinedTerms`"
+    changed = "the first 25 are listed in `undefinedTerms`"
     assert original.count(current_bound) == 1
     spec.write_text(original.replace(current_bound, changed, 1))
     text, r1, r2 = gterm_binding(tree)

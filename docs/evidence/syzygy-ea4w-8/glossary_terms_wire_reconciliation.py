@@ -106,7 +106,7 @@ def amend(o: str, n: str) -> str:
 FIXUPS = {'check_spec_reconciliation': (
     ('    current_bound = "The first 2,000 cards in that order are listed"\n    changed = "The first 2,500 cards in that order are listed"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = gterm_binding(tree)',
-     '    current_bound = "the first 20 are listed and the rest counted"\n    changed = "the first 25 are listed and the rest counted"\n'
+     '    current_bound = "the first 20 are listed in `undefinedTerms`"\n    changed = "the first 25 are listed in `undefinedTerms`"\n'
      '    assert original.count(current_bound) == 1\n    spec.write_text(original.replace(current_bound, changed, 1))\n    text, r1, r2 = gterm_binding(tree)'),
 )}
 
