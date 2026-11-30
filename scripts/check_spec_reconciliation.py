@@ -106,6 +106,16 @@ Predicates, each printed with its denominator:
   Both files are bound bytes, regenerated (never written) by
   `scripts/build_polaris_dependency_unions.py`, so a difference is Unknown
   and needs a signed successor.
+- R8 adoption row pins: for each of the reviewed-version bindings (every
+  call of `_reviewed_version_binding`, read from this file, refused if one
+  does not parse), each ledger row it recognizes that pins a full commit
+  must hold, at that commit, every reviewed subject's bytes (its sha256
+  equal to the subject digest). The commit is read from the tree's own
+  object store, or this checker's for a scratch copy, with no fetch: a
+  commit the clone lacks is Unknown and fails, never passes. Rows outside
+  that population whose pin differs from a subject digest are exempted
+  only by exact name in `ROW_PIN_EXEMPTIONS`, each with its reason, and an
+  entry that no longer describes the ledger fails.
 
 The D10 declared-source2.0 amendment is separate from those ADDED-only
 additions. One explicit VIS-4 ledger row names its actual default source
@@ -12283,6 +12293,115 @@ def scoped_check_outcomes(root, report):
         check_outcomes(root, report)
 
 
+# --------------------------------------------------------------------------
+# R8: each reviewed-version adoption row's pinned commit holds its subjects.
+# --------------------------------------------------------------------------
+
+#: Every call of `_reviewed_version_binding` in this module, read from its own
+#: source: (rows function, version tag constant, subjects constant, label). R8
+#: refuses when a call site does not parse, so a new binding cannot fall out of
+#: the population unseen.
+_REVIEWED_CALL = re.compile(
+    r'return _reviewed_version_binding\(\s*root, (\w+)\(root\), \w+,\s*'
+    r'version_tag=(\w+), subjects_map=(\w+), spec=\w+,.*?label="([^"]+)",\s*\)', re.S)
+
+#: Ledger rows that pin a commit whose bytes differ from a subject digest this
+#: module holds, outside R8's population, each named exactly: (row, commit,
+#: path) -> (sha256 of the path at that commit, reason). R8 checks each entry
+#: still describes the ledger and the object store, and refuses a stale one;
+#: it is never a pattern, so no new row falls under it.
+ROW_PIN_EXEMPTIONS = {
+    ("A-331", "62791aa4454f2e8fef50fc1341e72c8aa29c3226", CAP1_ROOT_SPEC): (
+        "493c6a8c4dbb27a9c04c1fca3b6c07e9de0df74e68912829d205ed9a01accd4e",
+        "CAP1 root adjudication is bound by its own Git reading (`cap1_root_git`), not "
+        "`_reviewed_version_binding`: its subject digest names the candidate text with "
+        f"`{CAP1_ROOT_CANDIDATE_MARKER}`, and the row's commit holds it with "
+        f"`{CAP1_ROOT_VERSION_MARKER}`"),
+}
+
+
+def _reviewed_bindings():
+    """(rows function, tag, subjects, label) per reviewed-version binding, and the call-site count."""
+    text = Path(__file__).read_text(encoding="utf-8")
+    sites = len(re.findall(r"^    return _reviewed_version_binding\(", text, re.M))
+    found = [(globals()[rows], globals()[tag], globals()[subjects], label)
+             for rows, tag, subjects, label in _REVIEWED_CALL.findall(text)]
+    return found, sites
+
+
+@functools.lru_cache(maxsize=None)
+def _pinned_blob(git_root, oid, rel):
+    """('absent-commit', None), ('absent-path', None) or ('blob', sha256) for `rel` at `oid`.
+
+    Only local objects: no replacement objects and no lazy fetch, so a commit
+    this clone lacks is reported absent, never fetched.
+    """
+    env = {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
+    base = ["git", "-C", git_root, "-c", "core.hooksPath=/dev/null"]
+    if subprocess.run([*base, "cat-file", "-e", f"{oid}^{{commit}}"], env=env,
+                      capture_output=True).returncode:
+        return "absent-commit", None
+    blob = subprocess.run([*base, "cat-file", "blob", f"{oid}:{rel}"], env=env,
+                          capture_output=True)
+    if blob.returncode:
+        return "absent-path", None
+    return "blob", sha(blob.stdout)
+
+
+def _pin_git_root(root):
+    """The object store a pin is read from: the tree's own, or this checker's for a scratch copy.
+
+    A commit names its bytes, so any clone holding it gives the same answer;
+    a scratch copy of the inputs has no `.git` and reads the checker's clone.
+    """
+    return str(Path(root) if (Path(root) / ".git").exists() else ROOT)
+
+
+def check_row_pins(root, report):
+    findings = []
+    found, sites = _reviewed_bindings()
+    if len(found) != sites:
+        findings.append(f"{sites} `_reviewed_version_binding` call sites, {len(found)} read; "
+                        "the population is Unknown")
+    git_root = _pin_git_root(root)
+    pinned, pairs = 0, 0
+    for rows, _tag, subjects, label in found:
+        for row in rows(root):
+            commit = re.fullmatch(r"`([0-9a-f]{40})`", row[2]) if len(row) > 2 else None
+            if not commit:
+                continue
+            pinned += 1
+            oid = commit.group(1)
+            for rel, digest in subjects.items():
+                pairs += 1
+                state, got = _pinned_blob(git_root, oid, rel)
+                if state == "absent-commit":
+                    findings.append(f"{label}: {row[0]} pins `{oid}`, a commit this clone does not "
+                                    "hold; the pin is Unknown, never a pass")
+                elif state == "absent-path":
+                    findings.append(f"{label}: {row[0]} pins `{oid}`, which holds no `{rel}`")
+                elif got != digest:
+                    findings.append(f"{label}: {row[0]} pins `{oid}`, whose `{rel}` is sha256 "
+                                    f"{got}, not the reviewed subject {digest}")
+    rows_by_id = {}
+    for line in adoption_table_rows(root):
+        cells = [cell.strip() for cell in line.split("|")[1:-1]]
+        if cells:
+            rows_by_id.setdefault(cells[0], []).append(cells)
+    named = []
+    for (identity, oid, rel), (digest, reason) in ROW_PIN_EXEMPTIONS.items():
+        named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
+        rows_here = rows_by_id.get(identity, [])
+        if not any(len(cells) > 2 and cells[2] == f"`{oid}`" for cells in rows_here):
+            findings.append(f"exemption {identity} names `{oid}`, which no {identity} row pins")
+        elif _pinned_blob(git_root, oid, rel) != ("blob", digest):
+            findings.append(f"exemption {identity}: `{rel}` at `{oid}` is no longer the exempted bytes")
+    report.add("R8", "adoption row pins", pairs, findings,
+               note=(f"population: the {len(found)} reviewed-version bindings; {pinned} ledger rows "
+                     f"among them pin a commit, {pairs} (row, subject) pairs read from that commit; "
+                     f"outside it, by name: {'; '.join(named)}"))
+
+
 @_reverse_cache_scope()
 def run(root):
     report = Report()
@@ -12293,6 +12412,7 @@ def run(root):
         check_routes(root, pop, report)
         check_pins(root, report)
         check_unions(root, report)
+        check_row_pins(root, report)
     return report
 
 
@@ -12553,6 +12673,19 @@ def _tree_framing_mutant(root):
             (REGISTRY, POLICY, FAMILY_SPECS["PWB"]), package, "R6=0")
 
 
+def _repin(is_row, new_oid):
+    """Each row `is_row` recognizes, with its pinned commit replaced everywhere in the row by `new_oid(commit)`."""
+    def mutate(text):
+        out = []
+        for line in text.split("\n"):
+            cells = [cell.strip() for cell in line.split("|")[1:-1]]
+            if is_row(line) and len(cells) > 2 and re.fullmatch(r"`[0-9a-f]{40}`", cells[2]):
+                line = line.replace(cells[2][1:-1], new_oid(cells[2][1:-1]))
+            out.append(line)
+        return "\n".join(out)
+    return mutate
+
+
 def mutants(root):
     cap1, poc, base, und, pwb = CHILDREN
     union_act = und["successors"][0]
@@ -12560,6 +12693,19 @@ def mutants(root):
     poc_spec = FAMILY_SPECS["POC"]
     pwb_spec = FAMILY_SPECS["PWB"]
     return (
+        # R8: the newest reviewed-version row pinned to its spec commit's
+        # first parent (a row left on a pre-rebuild commit), to a commit no
+        # clone holds, and its named exemption made stale.
+        ("adoption-row-pin-predecessor", AGENT_ADOPTIONS,
+         _repin(is_dharv_row, lambda oid: subprocess.run(
+             ["git", "-C", str(ROOT), "rev-parse", f"{oid}^"], capture_output=True,
+             text=True, check=True).stdout.strip()),
+         "R8:not the reviewed subject"),
+        ("adoption-row-pin-unfetched", AGENT_ADOPTIONS,
+         _repin(is_dharv_row, lambda oid: "f" * 40),
+         "R8:a commit this clone does not hold"),
+        ("adoption-row-pin-exemption-stale", AGENT_ADOPTIONS,
+         _replace("| A-331 | ", "| A-331x | "), "R8:which no A-331 row pins"),
         ("stale-act-phrase", cap1["record"], _first_hex_flip(cap1["label"]),
          "R1"),
         ("stale-act-aggregate", AGGREGATE, _first_hex_flip(und["label"]), "R1"),
@@ -22847,8 +22993,8 @@ def _main(args):
         return 0
     report = run(ROOT)
     print("\n".join(report.lines))
-    ok = 7 - len(report.failed)
-    print(f"{ok} of 7 predicates without FAIL; "
+    ok = 8 - len(report.failed)
+    print(f"{ok} of 8 predicates without FAIL; "
           f"{'FAIL' if report.failed else 'PASS'} — counts derived, not "
           "asserted")
     return 1 if report.failed else 0
