@@ -17618,12 +17618,12 @@ def sizecov_cases(tmp, base, witnesses, failures):
                "an unrelated row does not claim this adoption", r1 + r2,
                text is None and not r1 and not r2, baseline=True)
 
-    # The row without an effective v2.68 predecessor is refused, and the census keeps the predecessor.
+    # The row without an effective v2.69 predecessor is refused, and the census keeps the predecessor.
     ledger.write_text(pending + row)
     text, r1, r2 = sizecov_binding(tree)
     after, after_findings = census(tree)
-    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.68", r1 + r2,
-           text is None and not r2 and any("prior v2.68 state figure errata" in finding for finding in r1)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.69", r1 + r2,
+           text is None and not r2 and any("prior v2.69 CLI and library packs" in finding for finding in r1)
            and after["POLARIS"] == prior)
 
     for name, old, new, detail in (
