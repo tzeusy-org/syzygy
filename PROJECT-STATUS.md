@@ -555,6 +555,13 @@ operator-agent render of a tree past the ranked tier (size tier `atlas`, more th
 path, rule, declared name or Unknown and a dependents floor or Unknown, and no size.
 
 With the atlas pages version effective, Polaris has 39 requirements and 799 scenarios.
+
+[Decision-record harvest amendment 2.75](openspec/changes/dossier-decision-harvest) is agent-adopted in A-373.
+It replaces REQ-polaris-generation-034 from version 2.73, the atlas pages (469 to 475 scenarios): a fourth shape-pack
+format declares harvesters as data, and check carries one harvest per harvester on its report as `harvests`, cited
+decision-record cards (title and status, governance-text) and docs-navigation Pole name seeds, all quoted data.
+
+With the decision-record harvest version effective, Polaris has 39 requirements and 805 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
