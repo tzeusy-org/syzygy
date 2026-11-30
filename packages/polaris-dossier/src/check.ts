@@ -29,7 +29,8 @@ import { derivedRecordFile, encodeDerivedRecord, secretPathOf } from './derived-
 import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsDigest, importFactsUnknown, type ImportFacts } from './import-facts.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
-import { declaresRecognizer, deriveReferenceTables, referenceTablesUnknown, type ReferenceTables } from './reference-tables.js';
+import { declaresRecognizer, deriveReferenceTablesCounted, referenceTablesUnknown, type ReferenceTables } from './reference-tables.js';
+import { declaresHarvester, deriveHarvests, harvestsUnknown, type Harvests } from './harvests.js';
 import { SHIPPED_PACKS, injectedPacksRefusal, selectShapePacks } from './shape-packs.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
 import { type Derived, type SubjectRules, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
@@ -39,6 +40,7 @@ import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFi
 import { hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
+import { pageViewFindings, withoutPageScaffolding } from './page-views.js';
 import { heroRegionFindings, withoutHeroRegions } from './hero-regions.js';
 import { htmlFigureFindings } from './html-figures.js';
 import { analogyFindings, exampleFindings, premiseFindings } from './running-example.js';
@@ -122,10 +124,10 @@ export interface SubjectPlan<R extends object, G> {
   readonly disclosures: readonly string[];
 }
 
-/** `screenCensus` (`census.ts`), `structureRecord` (`derive.ts`), `referenceTables` (`reference-tables.ts`, version 2.72), `readerAdvice` (`reader-advice.ts`), `reviewReach` (`review-reach.ts`) and `inventoryCoverageAdvice` (`inventory-coverage.ts`) and `questionKindAdvice` (`question-kinds.ts`) are on `check`'s report only: advice to the author, never written
+/** `screenCensus` (`census.ts`), `structureRecord` (`derive.ts`), `referenceTables` (`reference-tables.ts`, version 2.72), `harvests` (`harvests.ts`, version 2.75), `readerAdvice` (`reader-advice.ts`), `reviewReach` (`review-reach.ts`) and `inventoryCoverageAdvice` (`inventory-coverage.ts`) and `questionKindAdvice` (`question-kinds.ts`) are on `check`'s report only: advice to the author, never written
  * to the check record and never a finding. */
 /** The record part is the record written: the full record, or its bounded form (version 2.10), whose report adds `findingsLeftOut`. */
-export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly referenceTables?: ReferenceTables; readonly readerAdvice?: ReaderAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly topUnitAdvice?: TopUnitAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
+export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly referenceTables?: ReferenceTables; readonly harvests?: Harvests; readonly readerAdvice?: ReaderAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly topUnitAdvice?: TopUnitAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
 export type SubjectResult<R extends object> = Outcome<SubjectReport<R>, CheckRefusal>;
 
 const DRAFT_PLAN: SubjectPlan<CheckRecord, null> = {
@@ -231,6 +233,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // draft without it. The frozen bytes keep it.
   const planned = plan.command === 'check' && parseFault === null && plansFigures(doc) ? doc : undefined;
   if (planned !== undefined) doc = withoutFigurePlan(planned);
+  // A v24 draft's pages' `pageType` and `viewOmitted` (version 2.74) are read by their own findings alone, below; every other reader is
+  // handed the draft without them. The frozen bytes keep them.
+  const paged = doc;
+  doc = withoutPageScaffolding(doc);
   // A v16 draft's walks (version 2.40) are read by their own findings alone; every other reader is handed the draft without them.
   // A v17 draft's view levels (version 2.50) likewise.
   const walked = doc;
@@ -283,6 +289,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   let testNames: TestNames | undefined;
   // Reference tables (version 2.72): only where a selected pack declares a recognizer; no shipped pack does at that version.
   let referenceTables: ReferenceTables | undefined;
+  // Harvests (version 2.75): only where a selected pack declares a harvester; no shipped pack does at that version.
+  let harvests: Harvests | undefined;
   const packSet = deps.shapePacks ?? [...SHIPPED_PACKS.values()];
   let listedEntries: Awaited<ReturnType<typeof reader.listTree>> | undefined;
   if (plan.command === 'check') {
@@ -307,6 +315,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       testNames = testNamesUnknown(cause.reason);
       // No pack is selected without the structure record: where the pack set declares a recognizer, the member is Unknown, never omitted.
       if (packSet.some(declaresRecognizer)) referenceTables = referenceTablesUnknown(cause.reason);
+      if (packSet.some(declaresHarvester)) harvests = harvestsUnknown(cause.reason);
     }
     listedEntries = entries;
     if (entries !== undefined) {
@@ -330,9 +339,13 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       // record's traits; each admitted file through the manifest reader, whose object bound is 1 MiB, one call per file.
       if (structureRecord?.state === 'derived') {
         const { traits } = structureRecord;
-        referenceTables = await deriveReferenceTables(
-          selectShapePacks({ serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds }, packSet),
-          { entries, screen, consented: checked.contentClasses, read: async (filePath) => (await manifestReader.readBlobs([filePath]))[0]! });
+        const selected = selectShapePacks({ serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds }, packSet);
+        const packInputs = { entries, screen, consented: checked.contentClasses, read: async (filePath: string) => (await manifestReader.readBlobs([filePath]))[0]! };
+        const derivedTables = await deriveReferenceTablesCounted(selected, packInputs);
+        referenceTables = derivedTables.tables;
+        // Harvests (version 2.75, syzygy-3efd.46): after every table, from the same selection and reader, on the 400-file bound the
+        // tables drew on first.
+        harvests = await deriveHarvests(selected, packInputs, derivedTables.reads);
       }
     }
   }
@@ -433,6 +446,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     // counts only where the structure record holds its path: a cited blob screening admitted, named by no secret detector (fail closed).
     findings.push(...premiseFindings(walked, schemaPaths, premiseHeldPaths(citedBlobs, secretPathOf(screen))));
   }
+  // Version 2.74: after every finding version 2.73 reports but 2.57's identity screening, a v24 draft's figure-question findings and then its
+  // page-view findings, read from the draft before its page scaffolding is stripped. A member that is not a string is the schema check's.
+  if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings));
   // Version 2.76: after them, a v25 draft's `glossary-term` findings, before the identity screen's, which stay last.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...glossaryTermFindings(walked));
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
@@ -585,6 +601,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   return { ok: true, report: withoutWithheldIdentities({
     command: plan.command, run, checkFile, ...written, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
     ...(structureRecord === undefined ? {} : { structureRecord }), ...(referenceTables === undefined ? {} : { referenceTables }),
+    ...(harvests === undefined ? {} : { harvests }),
     ...(advice === undefined ? {} : { readerAdvice: advice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),
     ...(visibility === null ? {} : { reviewVisibility: visibility }),
     ...(coverage === undefined ? {} : { inventoryCoverageAdvice: coverage }),

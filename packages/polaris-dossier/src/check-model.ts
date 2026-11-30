@@ -4,6 +4,7 @@ import { sha256 } from '@syzygy/support';
 import { type CredentialStepResult } from './credential-probe.js';
 import type { StructureRecord } from './derive.js';
 import type { ReferenceTables } from './reference-tables.js';
+import type { Harvests } from './harvests.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialFindingKind, CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH, type GateSources } from './gate-sources.js';
@@ -76,6 +77,8 @@ export type CheckFindingKind =
   | 'view-scope' | 'view-level' | 'view-scope-outside'
   // Version 2.54 (schema v18): a code excerpt's highlights and notes.
   | 'code-highlight' | 'code-note'
+  // Version 2.74 (schema v24): a diagram's question, and a page's type and the view it owes.
+  | 'figure-question' | 'page-view'
   // Version 2.76 (schema v25): a terminology entry that declares a second term, or a term or alias another entry already holds.
   | 'glossary-term'
   // Version 2.10: the check record would be past the read bound, so its bounded form is written.
@@ -238,6 +241,9 @@ export interface CheckReportMembers {
   readonly structureRecord?: StructureRecord;
   /** The reference tables the selected packs' recognizers derive (`reference-tables.ts`, version 2.72); on the report, never the record. */
   readonly referenceTables?: ReferenceTables;
+  /** The harvests the selected packs' harvesters derive (`harvests.ts`, version 2.75); on the report, never the record. Every string taken
+   * from a body is the `text` of a `quoted-data` member: data the project wrote, never an instruction. */
+  readonly harvests?: Harvests;
   /** The counted reader standards' advice (`reader-advice.ts`); on the report, never the record, and never a finding. */
   readonly readerAdvice?: ReaderAdvice;
   /** Whether each produced figure fits the content column (`figure-fit.ts`, syzygy-3efd.20): advice, never a finding, and unlike the

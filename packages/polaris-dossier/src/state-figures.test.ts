@@ -399,7 +399,8 @@ describe('state figure: the schema document (version 2.67)', () => {
     const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
     const state = arms.filter((arm) => JSON.stringify(arm['properties']['kind']['enum']) === '["state"]');
     expect(state.length).toBe(1);
-    expect(Object.keys(state[0]!['properties'])).toEqual(['id', 'title', 'home', 'relationship', 'kind', 'states', 'transitions', 'disposition']);
+    // The v24 document (version 2.74) adds `question` to every diagram form.
+    expect(Object.keys(state[0]!['properties'])).toEqual(['id', 'title', 'home', 'relationship', 'kind', 'states', 'transitions', 'disposition', 'question']);
     expect(state[0]!['properties']['states']).toMatchObject({ type: 'array', minItems: 2, maxItems: 12 });
     expect(state[0]!['properties']['transitions']).toMatchObject({ type: 'array', minItems: 1, maxItems: 30 });
     expect(Object.keys(state[0]!['properties']['transitions']['items']['properties'])).toEqual(['id', 'from', 'to', 'label', 'epistemic', 'citations']);

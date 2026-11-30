@@ -174,6 +174,8 @@ const item = (id: string, over: Doc = {}): Doc => ({ id, label: 'inferred', stat
  * introduction is non-normative, which links no term). */
 const glossed = (terminology: Doc[], version = V25, prose?: string): Doc => {
   const doc = draftOf([], version);
+  // v25 is a v24 draft in every other respect (version 2.74): its one section takes a page type, `narrative`, which owes no view.
+  if (version === V25) doc['sections'][0].pageType = 'narrative';
   doc['understanding'] = { ...doc['understanding'], terminology };
   if (prose !== undefined) doc['sections'][0].paragraphs[0].text = prose;
   return doc;

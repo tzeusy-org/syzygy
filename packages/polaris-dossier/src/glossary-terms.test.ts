@@ -49,7 +49,11 @@ describe('glossary-term findings (version 2.76)', () => {
       { kind: 'field-version', at: '$.understanding.terminology[0].aliases', detail: '`aliases` needs draft schema polaris-dossier-local-draft-v25' },
       { kind: 'field-version', at: '$.understanding.terminology[2].aliases', detail: '`aliases` needs draft schema polaris-dossier-local-draft-v25' },
     ]);
-    expect(termFieldVersionFindings(draft([item('a', { term: 'A' })], [], 'polaris-dossier-local-draft-v24'))).toEqual([]);
+    expect(termFieldVersionFindings(draft([item('a', { term: 'A' })], [], 'polaris-dossier-local-draft-v24'))).toEqual([
+      { kind: 'field-version', at: '$.understanding.terminology[0].term', detail: '`term` needs draft schema polaris-dossier-local-draft-v25' },
+    ]);
+    // A draft of an unknown schema keeps its schema finding, never a field-version one.
+    expect(termFieldVersionFindings(draft([item('a', { term: 'A' })], [], 'polaris-dossier-local-draft-v26'))).toEqual([]);
     expect(termFieldVersionFindings(draft([item('a', { term: 'A' })]))).toEqual([]);
   });
 });
