@@ -555,6 +555,14 @@ operator-agent render of a tree past the ranked tier (size tier `atlas`, more th
 path, rule, declared name or Unknown and a dependents floor or Unknown, and no size.
 
 With the atlas pages version effective, Polaris has 39 requirements and 799 scenarios.
+
+[Page views amendment 2.74](openspec/changes/dossier-page-views) is agent-adopted in A-372.
+It replaces REQ-polaris-generation-034 from version 2.73, the atlas pages (469 to 480 scenarios): draft schema v24
+gives every diagram a `question`, printed in its figure's caption under its title, and every figure Syzygy draws itself
+a fixed one; every section and deep dive takes a `pageType` from page-view table `polaris-dossier-page-views-v1`, and
+a page that owes a view and draws none fails check unless `viewOmitted` says why; neither member is ever published.
+
+With the page views version effective, Polaris has 39 requirements and 810 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
