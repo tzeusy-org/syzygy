@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { deploymentView } from './deployment-view.js';
+import { COMPUTED_MAP_MAX_BOXES } from '@syzygy/polaris-generation-core/live';
+import { DEPLOYMENT_VIEW_MAX_BOXES, DEPLOYMENT_VIEW_RULE, deploymentView } from './deployment-view.js';
 import type { VerifiedBlob } from './git-object-reader.js';
 import { deriveManifestFacts, type ManifestFacts } from './manifest-facts.js';
+import { PAGE_VIEW_DERIVED_V2, PAGE_VIEW_TABLE, PAGE_VIEW_TABLE_ID, PAGE_VIEW_TABLE_V2_ID, pageViewTableOf } from './page-views.js';
 import { buildDossierScreen, type DossierScreen } from './screen.js';
 
 // syzygy-3efd.42 (REQ-polaris-generation-034 version 2.77): rule `deployment-view` version 1 over the manifestFacts member the bound policy's
@@ -103,7 +105,9 @@ describe('deployment view (rule deployment-view version 1, version 2.77)', () =>
     expect(deploymentView({ format: 'polaris-dossier-manifest-facts/2', state: 'unknown', why: 'x' } as ManifestFacts)).toEqual({ state: 'unknown', reason: 'manifests', boxes: [], arrows: [] });
     const unlisted = {
       format: 'polaris-dossier-manifest-facts/2', state: 'derived', screeningPolicy: { policyId: 'p', policyVersion: '2.0.0', sha256: '0'.repeat(64) },
-      recognizers: [], facts: [], factsNotListed: 1,
+      recognizers: ['compose-file', 'kubernetes-manifest', 'terraform-configuration'].map((rule) => ({ rule, ruleVersion: 1, label: 'inferred', candidates: 0,
+        secretPathsLeftOut: 0, setApart: 0, inferred: 0, unknown: 0, valuesLeftOut: 0, facts: 0, files: [], filesNotListed: 0 })),
+      facts: [], factsNotListed: 1,
       remainder: { files: 0, secretPathsLeftOut: 0, candidates: 0, notCandidates: 0, places: [], placesNotListed: 0, filesInPlacesNotListed: 0, notCandidatesInPlacesNotListed: 0 },
     } as unknown as ManifestFacts;
     expect(deploymentView(unlisted)).toEqual({ state: 'unknown', reason: 'not-listed', boxes: [], arrows: [] });
@@ -152,4 +156,40 @@ describe('deployment view (rule deployment-view version 1, version 2.77)', () =>
   it('reads a file counted and not listed as unread, whatever its Unknown count', () => {
     expect(deploymentView(handMember([], { candidates: 1, inferred: 1, filesNotListed: 1 }))).toEqual({ state: 'unknown', reason: 'unread', boxes: [], arrows: [] });
   });
+
+  it('fails closed where an entry of the three recognizers is missing: not established, never none declared (R42-CODE N2)', () => {
+    for (const missing of ['compose-file', 'kubernetes-manifest', 'terraform-configuration']) {
+      const whole = handMember([], {});
+      const member = { ...whole, recognizers: (whole as unknown as { recognizers: { rule: string }[] }).recognizers.filter((r) => r.rule !== missing) } as unknown as ManifestFacts;
+      expect(deploymentView(member), missing).toEqual({ state: 'unknown', reason: 'manifests', boxes: [], arrows: [] });
+    }
+    expect(deploymentView(handMember([], {}))).toEqual({ state: 'none-declared', reason: null, boxes: [], arrows: [] });
+  });
+
+  it('reads a value left out as Unknown on its own, with no other count set (R42-CODE N6)', () => {
+    expect(deploymentView(handMember([], { candidates: 1, inferred: 1, valuesLeftOut: 1 }))).toEqual({ state: 'unknown', reason: 'values-left-out', boxes: [], arrows: [] });
+    // With a box, the same count makes the view partial rather than whole.
+    expect(deploymentView(handMember([composeFact(1, 'service', { service: 'web' })], { candidates: 1, inferred: 1, valuesLeftOut: 1, facts: 1 })))
+      .toEqual({ state: 'drawn', reason: 'values-left-out', boxes: [{ id: '_manifest-1', label: 'service web' }], arrows: [] });
+  });
+
+  it('takes its bound and its rule from one place: 25 boxes, rule deployment-view version 1 (R42-CODE N3, N4)', () => {
+    expect(DEPLOYMENT_VIEW_MAX_BOXES).toBe(25);
+    expect(COMPUTED_MAP_MAX_BOXES).toBe(25);
+    expect(DEPLOYMENT_VIEW_RULE).toEqual({ id: 'deployment-view', version: 1 });
+  });
+
+  it('reads table v2 as table v1, every row and kind unchanged, with one derived view on the deployment row, for v26 alone (R42-CODE N4)', () => {
+    const V1_ROWS = {
+      'building-blocks': ['containment', 'boundary', 'dependency'], runtime: ['flow', 'sequence', 'swimlane', 'state', 'lifecycle', 'state-machine'],
+      deployment: ['placement'], workflow: ['sequence', 'swimlane'], alternatives: ['matrix'], narrative: [],
+    };
+    expect(Object.entries(PAGE_VIEW_TABLE)).toEqual(Object.entries(V1_ROWS));
+    expect(PAGE_VIEW_DERIVED_V2).toEqual({ deployment: ['deployment-view'] });
+    expect(PAGE_VIEW_DERIVED_V2['deployment']).toEqual([DEPLOYMENT_VIEW_RULE.id]);
+    expect([PAGE_VIEW_TABLE_ID, PAGE_VIEW_TABLE_V2_ID]).toEqual(['polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2']);
+    expect(['polaris-dossier-local-draft-v23', 'polaris-dossier-local-draft-v24', 'polaris-dossier-local-draft-v25', 'polaris-dossier-local-draft-v26', 'polaris-dossier-local-draft-v27']
+      .map(pageViewTableOf)).toEqual([null, 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2', null]);
+  });
 });
+

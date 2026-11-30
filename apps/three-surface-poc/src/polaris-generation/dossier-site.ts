@@ -5,7 +5,7 @@ import {
   CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
   generationSourceIdentity, generationSpanRange, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
-  type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
+  COMPUTED_MAP_MAX_BOXES, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
 import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutState, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderStateSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
@@ -1108,7 +1108,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const view = local?.deploymentView;
     if (view === undefined || !(local?.deploymentPages ?? []).some(page => page.kind === kind && page.id === id)) return '';
     const drawn = deploymentFigure(view, `_deployment-${kind}-${id}`, true);
-    return drawn === undefined ? '' : `${drawn.html}${deploymentPartial(view)}`;
+    // Check passed the page only where its view was drawn; a render that does not draw it says so, never nothing (R42-CODE N7).
+    return drawn === undefined ? deploymentNotDerived(view) : `${drawn.html}${deploymentPartial(view)}`;
   };
   // A v24 diagram's question (REQ-polaris-generation-034 version 2.74), after its title in its caption; each page holding one carries its rule.
   const figureQuestion = (d: DraftDiagram, _from: string): string => (d.question === undefined ? '' : questionSpan(d.question));
@@ -2249,7 +2250,7 @@ export const DERIVED_MAPS_LINE = `<p class="derived-maps">Computed maps: ${COMPU
  * and a map whose layers would lay out wider is stacked, a plain chain of three or more among them since syzygy-3efd.66. */
 export const MAP_SPACING = { ...READABLE_SPACING, stackWiderThan: 648 } as const;
 /** How many boxes a map drawing may hold, and how many directories, packages or modules one figure takes beside its place's box. */
-export const MAP_MAX_BOXES = 25;
+export const MAP_MAX_BOXES = COMPUTED_MAP_MAX_BOXES;
 const MAP_CHUNK = 12;
 const MAP_MAX_JOBS = 24;
 
@@ -2278,8 +2279,10 @@ export function mapFigure(map: string, index: string, caption: string, boxes: re
   const shown = (element: MapBox): string => escape(`${element.label}${element.epistemic === 'unknown' ? ' ?' : ''}`);
   const byId = new Map(boxes.map(box => [box.id, box]));
   const touched = new Set(arrows.flatMap(arrow => [arrow.from, arrow.to]));
-  const items = arrows.map(arrow => `<li class="${arrow.epistemic}"><span class="map-head">${shown(byId.get(arrow.from)!)}</span> ${shown(arrow)} ${shown(byId.get(arrow.to)!)}</li>`).join('')
-    + boxes.filter(box => !touched.has(box.id)).map(box => `<li class="${box.epistemic}"><span class="map-head">${shown(box)}</span></li>`).join('');
+  // In the one form no style rule reaches `li.inferred`, so an Inferred item ends with words that say so (R42-CODE N1).
+  const marked = (element: MapBox | MapArrow): string => (oneForm && element.epistemic === 'inferred' ? ' (inferred)' : '');
+  const items = arrows.map(arrow => `<li class="${arrow.epistemic}"><span class="map-head">${shown(byId.get(arrow.from)!)}</span> ${shown(arrow)} ${shown(byId.get(arrow.to)!)}${marked(arrow)}</li>`).join('')
+    + boxes.filter(box => !touched.has(box.id)).map(box => `<li class="${box.epistemic}"><span class="map-head">${shown(box)}</span>${marked(box)}</li>`).join('');
   const legend = figureLegend([...boxes, ...arrows].map(element => element.epistemic), boxes.length, arrows.length, 'derived by Syzygy');
   return {
     width,
@@ -2566,6 +2569,10 @@ function deploymentPartial(view: LocalDeploymentView): string {
   return view.reason === null || (view.state !== 'drawn' && view.state !== 'too-many') ? ''
     : `<p class="deployment-partial" data-epistemic="unknown">This view may be incomplete: ${DEPLOYMENT_VIEW_REASONS[view.reason]}.</p>`;
 }
+/** What a deployment page that check passed as served by the view holds where this render's view is not `drawn` (R42-CODE N7). */
+export const DEPLOYMENT_VIEW_NOT_DERIVED = 'The deployment view is Unknown at this render: check drew it from the tree, and this render did not derive it.';
+const deploymentNotDerived = (view: LocalDeploymentView): string =>
+  `<p class="deployment-omitted" data-deployment-view="${view.state}" data-epistemic="unknown">${DEPLOYMENT_VIEW_NOT_DERIVED}</p>`;
 /** What the infrastructure map says of a deployment view it does not draw, or the partial sentence where it draws one. */
 function deploymentNote(view: LocalDeploymentView): string {
   switch (view.state) {

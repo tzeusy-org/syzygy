@@ -24,7 +24,7 @@ const RENDERER_MODULE = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-p
 const NOW = Date.UTC(2026, 10, 23, 12, 0, 0);
 const LATER = NOW + 60_000;
 const RUN_ID = `run-${'e'.repeat(32)}`;
-const V24 = 'polaris-dossier-local-draft-v24', V26 = 'polaris-dossier-local-draft-v26';
+const V24 = 'polaris-dossier-local-draft-v24', V25 = 'polaris-dossier-local-draft-v25', V26 = 'polaris-dossier-local-draft-v26';
 
 const LIVE_POLICY = JSON.parse(fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json'), 'utf8'));
 const POLICY = new TextEncoder().encode(JSON.stringify({
@@ -40,6 +40,12 @@ const COMPOSE = 'services:\n  web:\n    image: nginx:1.27\n    ports:\n      - "
   + '    depends_on:\n      - db\n      - cache\n  db:\n    image: postgres:16\n';
 const KUBERNETES = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n---\napiVersion: v1\nkind: Service\n';
 const TERRAFORM = 'resource "aws_instance" "web" {\n  ami = "x"\n}\n\nmodule "vpc" {\n  source = "./modules/vpc"\n}\n';
+/** The spec's combined scenario: a Deployment and a Service, both named `api`, and the Terraform file. */
+const KUBERNETES_NAMED = 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: api\n';
+/** 26 Compose services, s01 to s26, each with no image and no dependency: one box past the bound. */
+const COMPOSE_26 = `services:\n${Array.from({ length: 26 }, (_, i) => `  s${String(i + 1).padStart(2, '0')}: {}\n`).join('')}`;
+/** A fake token assembled from pieces, as a directory name: a secret detector matches the path, so the file under it is never read. */
+const SECRET_DIR = ['gh', 'p_', 'k'.repeat(36)].join('');
 
 interface Pinned { readonly origin: string; readonly commit: string }
 function pinnedTree(files: Record<string, string>, gitlinks: readonly string[] = []): Pinned {
@@ -59,7 +65,7 @@ function pinnedTree(files: Record<string, string>, gitlinks: readonly string[] =
   return { origin, commit: git('rev-parse', 'HEAD') };
 }
 
-let A: Pinned, C: Pinned, K: Pinned, T: Pinned, U: Pinned, S: Pinned, P: Pinned;
+let A: Pinned, C: Pinned, K: Pinned, T: Pinned, U: Pinned, S: Pinned, P: Pinned, KT: Pinned, M: Pinned, W: Pinned, V: Pinned;
 let renderLocalDossier: DossierRenderer;
 beforeAll(async () => {
   renderLocalDossier = ((await import(RENDERER_MODULE)) as { renderLocalDossier: DossierRenderer }).renderLocalDossier;
@@ -73,6 +79,11 @@ beforeAll(async () => {
   S = pinnedTree({ ...TREE_A, 'tests/docker-compose.yml': COMPOSE });
   // The Compose tree with a second Compose file that does not parse: the view is drawn and partial.
   P = pinnedTree({ ...TREE_A, 'compose.yaml': COMPOSE, 'b/compose.yaml': 'services:\n  - web\n' });
+  // R42-CODE N5: the spec's combined tree, the too-many tree, and the withheld and values-left-out reasons end to end.
+  KT = pinnedTree({ ...TREE_A, 'deploy/app.yaml': KUBERNETES_NAMED, 'infra/main.tf': TERRAFORM });
+  M = pinnedTree({ ...TREE_A, 'compose.yaml': COMPOSE_26 });
+  W = pinnedTree({ ...TREE_A, [`${SECRET_DIR}/compose.yaml`]: COMPOSE });
+  V = pinnedTree({ ...TREE_A, 'compose.yaml': `services:\n  ${'s'.repeat(300)}:\n    image: a\n` });
 });
 
 const OK: GateState = { state: 'ok', record: 'FIXTURE-ACT' };
@@ -111,7 +122,7 @@ const draftOf = (diagrams: Doc[], version = V26): Doc => ({
   sessionId: 'authoring-session-1',
   title: 'Kestrel',
   introduction: { id: 'intro', label: 'non-normative', text: 'A tour of the tree.' },
-  understanding: Object.fromEntries(UNDERSTANDING.map((key) => [key, [{ id: `u-${key}`, label: 'inferred', ...(key === 'terminology' && version === V26 ? { term: 'Key store' } : {}), statement: 'A statement.', scope: 'The server.', citations: [cite(`u-${key}-c`)] }]])),
+  understanding: Object.fromEntries(UNDERSTANDING.map((key) => [key, [{ id: `u-${key}`, label: 'inferred', ...(key === 'terminology' && version !== V24 ? { term: 'Key store' } : {}), statement: 'A statement.', scope: 'The server.', citations: [cite(`u-${key}-c`)] }]])),
   sections: [{ id: 's1', title: 'Layout', paragraphs: [{ id: 'p1', label: 'inferred', basis: 'source', text: 'The server keeps keys in memory.', citations: [cite('c-p1', 2, 2)], quotations: [], children: [] }], disposition: { kind: 'produced', assetIds: ['s1'] } }],
   diagrams,
   deepDives: [],
@@ -288,7 +299,9 @@ describe('deployment view: render (version 2.77)', () => {
     // The same figure on the deployment page, after its own figures, indexed by the page; none on the narrative page's section.
     const page = files.get('index.html')!;
     const onPage = computedFigure(page, '_deployment-section-s2')!;
-    expect(listOf(onPage)).toEqual(listOf(figure));
+    // On the page, with no style rule to mark them, each item ends with words that say it is Inferred (R42-CODE N1); the map's do not.
+    expect(listOf(onPage)).toEqual(['service web: nginx:1.27 depends on service api: app/api:2 (inferred)', 'service api: app/api:2 depends on service db: postgres:16 (inferred)']);
+    expect(listOf(figure).some((item) => item.endsWith('(inferred)'))).toBe(false);
     // One form on the page: the drawing, then its text form, with no form switch and no map style rule on the page.
     expect(onPage).toContain('<div class="diagram-scroll"><svg');
     expect(onPage).toContain('</svg></div><ol class="deployment-list" id="diagram-text-_deployment-section-s2">');
@@ -358,7 +371,7 @@ describe('deployment view: render (version 2.77)', () => {
     const doc = viewDraft([section('s1', 'narrative')], [], [dive('d1', 'deployment')]);
     const { files } = await rendered(C, doc);
     const page = [...files.entries()].find(([, body]) => body.includes('id="deep-dive-d1"'))![1];
-    expect(listOf(computedFigure(page, '_deployment-deep-dive-d1')!)).toEqual(['service web: nginx:1.27 depends on service api: app/api:2', 'service api: app/api:2 depends on service db: postgres:16']);
+    expect(listOf(computedFigure(page, '_deployment-deep-dive-d1')!)).toEqual(['service web: nginx:1.27 depends on service api: app/api:2 (inferred)', 'service api: app/api:2 depends on service db: postgres:16 (inferred)']);
   });
 
   it('keeps a v24 draft\'s bytes: no figure on the map, its old ending, and no deploymentView member', async () => {
@@ -369,4 +382,64 @@ describe('deployment view: render (version 2.77)', () => {
     expect('deploymentView' in machine['computedMaps']).toBe(false);
     expect(machine['computedMaps']['infrastructure']['figures']).toBe(0);
   });
+
+  it('keeps a v25 draft\'s findings and bytes: table v1, no figure on the map and no deploymentView member', async () => {
+    expect(await findingsOf(C, deploymentDraft({}, [], V25))).toEqual({ outcome: 'findings', findings: [{ kind: 'page-view', at: '$.sections[1].pageType', detail: OWES('section s2', 'deployment', 'placement') }] });
+    const { files, machine } = await rendered(C, deploymentDraft(OMITTED, [], V25));
+    expect(files.get(MAP)).toContain(ENDING_EARLIER);
+    expect(files.get(MAP)).not.toContain('deployment-omitted');
+    expect([...files.values()].some((body) => body.includes('diagram-title-_deployment-') || body.includes('map-infrastructure-1'))).toBe(false);
+    expect('deploymentView' in machine['computedMaps']).toBe(false);
+  });
+
+  it('Kubernetes and Terraform in one tree: four boxes in path order, no arrow (R42-CODE N5)', async () => {
+    expect(await findingsOf(KT, deploymentDraft())).toEqual(PASSED);
+    const { files, machine } = await rendered(KT, deploymentDraft());
+    expect(listOf(computedFigure(files.get(MAP)!, 'map-infrastructure-1')!)).toEqual(['Deployment api', 'Service api', 'aws_instance web', 'module vpc']);
+    expect(listOf(computedFigure(files.get('index.html')!, '_deployment-section-s2')!)).toEqual(['Deployment api (inferred)', 'Service api (inferred)', 'aws_instance web (inferred)', 'module vpc (inferred)']);
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'drawn', reason: null, boxes: 4, arrows: 0 });
+  });
+
+  it('26 services: too many to draw, listed on the map, owed on the page, and published with 26 boxes and no arrow (R42-CODE N5)', async () => {
+    expect(await findingsOf(M, deploymentDraft())).toEqual({ outcome: 'findings', findings: [{ kind: 'page-view', at: '$.sections[1].pageType', detail: OWES('section s2', 'deployment', 'placement') }] });
+    const { files, machine } = await rendered(M, deploymentDraft(OMITTED));
+    const map = files.get(MAP)!;
+    expect(map).toContain('<p class="map-note">26 deployment boxes are declared: too many to draw in one figure, so they are listed below.</p>');
+    expect(computedFigure(map, 'map-infrastructure-1')).toBeUndefined();
+    for (let i = 1; i <= 26; i += 1) expect(map, `s${i}`).toContain(`s${String(i).padStart(2, '0')}`);
+    expect(files.get('index.html')).not.toContain('_deployment-');
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'too-many', reason: null, boxes: 26, arrows: 0 });
+    expect(machine['computedMaps']['infrastructure']['figures']).toBe(0);
+  });
+
+  it('a Compose file left out for its path: Unknown, withheld, the path named nowhere (R42-CODE N5)', async () => {
+    const { files, machine } = await rendered(W, deploymentDraft(OMITTED));
+    expect(files.get(MAP)).toContain('<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown: a candidate file of these rules is left out because its path matches a secret detector, and no fact recorded declares a service, an object, a resource or a module.</p>');
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'unknown', reason: 'withheld', boxes: 0, arrows: 0 });
+    expect([...files.values()].some((body) => body.includes(SECRET_DIR))).toBe(false);
+  });
+
+  it('a value left out: Unknown with its reason, and the deployment page owes its view (R42-CODE N5, N6)', async () => {
+    const { files, machine } = await rendered(V, deploymentDraft(OMITTED));
+    expect(files.get(MAP)).toContain('<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown: a value in a file of these rules was left out by the value check, so its fact is not recorded, and no fact recorded declares a service, an object, a resource or a module.</p>');
+    expect(files.get(MAP)).not.toContain('data-deployment-view="none-declared"');
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'unknown', reason: 'values-left-out', boxes: 0, arrows: 0 });
+    expect(await findingsOf(V, deploymentDraft())).toEqual({ outcome: 'findings', findings: [{ kind: 'page-view', at: '$.sections[1].pageType', detail: OWES('section s2', 'deployment', 'placement') }] });
+  });
+
+  it('a page check passed as served by the view says so where this render reads a member check did not (R42-CODE N7)', async () => {
+    // The render derives its own member, which no fixture can make differ from check's over one pinned tree and one bound policy (a
+    // different screen is refused at stage `screen`); so the renderer is handed the view a render that could not establish the member
+    // derives, with the pages render.ts listed from the draft, as if this render's read had failed.
+    const notDerived = '<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown at this render: check drew it from the tree, and this render did not derive it.</p>';
+    const failing = ((input: Parameters<DossierRenderer>[0]) => renderLocalDossier({ ...input, local: { ...input.local!,
+      deploymentView: { state: 'unknown', reason: 'manifests', boxes: [], arrows: [] } } })) as DossierRenderer;
+    const swapped = await rendered(C, deploymentDraft(), { renderer: failing });
+    expect(swapped.files.get('index.html')).toContain(notDerived);
+    expect(swapped.files.get('index.html')).not.toContain('diagram-title-_deployment-');
+    // A page that carries `viewOmitted` keeps its notice alone: check passed it only where the view was not drawn.
+    const omitting = await rendered(A, deploymentDraft(OMITTED));
+    expect(omitting.files.get('index.html')).not.toContain('at this render: check drew it');
+  });
 });
+

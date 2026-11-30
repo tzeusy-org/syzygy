@@ -90,6 +90,14 @@ export function pagesOwingView(doc: Doc, type: string): { readonly kind: 'sectio
   });
 }
 
+/** The pages of a v26 draft that show the deployment view (version 2.77, R42-CODE N7): its `deployment` pages that owe the view and carry no
+ * `viewOmitted`. Check passes such a page only where its view is `drawn`, so each holds the figure, or, where the render's view is not
+ * `drawn`, the sentence that says the render did not derive it; never nothing. A page with `viewOmitted` keeps its 2.74 notice alone. */
+export function pagesShowingDeploymentView(doc: Doc): { readonly kind: 'section' | 'deep-dive'; readonly id: string }[] {
+  const omitting = new Set(pagesOf(doc).filter(({ page }) => typeof page[VIEW_OMITTED_FIELD] === 'string').map(({ page, home }) => `${home} ${String(page['id'])}`));
+  return pagesOwingView(doc, 'deployment').filter((page) => !omitting.has(`${page.kind} ${page.id}`));
+}
+
 /** The findings of a v24 draft, in the requirement's order: the `figure-question` findings in diagram order, then the `page-view` findings,
  * the sections' and then the deep dives', a page's at its `pageType` before its at its `viewOmitted`. A member that is not a string is the
  * schema check's and draws none of them. `prior` is every finding check reported before them: a page draws no missing-view finding where

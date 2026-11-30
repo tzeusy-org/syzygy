@@ -1,4 +1,4 @@
-import type { LocalDeploymentView } from '@syzygy/polaris-generation-core/live';
+import { COMPUTED_MAP_MAX_BOXES, type LocalDeploymentView } from '@syzygy/polaris-generation-core/live';
 import { COMPOSE_FILE, KUBERNETES_MANIFEST, TERRAFORM_CONFIGURATION } from './derive-rules.js';
 import type { ManifestFacts } from './manifest-facts.js';
 
@@ -11,16 +11,19 @@ import type { ManifestFacts } from './manifest-facts.js';
 export const DEPLOYMENT_VIEW_RULE = { id: 'deployment-view', version: 1 } as const;
 /** The recognizers the view reads, in the member's order. */
 export const DEPLOYMENT_VIEW_RULES: readonly string[] = Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id, TERRAFORM_CONFIGURATION.id]);
-/** At most this many boxes are drawn: the bound of a computed map's figure (version 2.9). */
-export const DEPLOYMENT_VIEW_MAX_BOXES = 25;
+/** At most this many boxes are drawn: the bound of a computed map's figure (version 2.9), the renderer's own constant (R42-CODE N3). */
+export const DEPLOYMENT_VIEW_MAX_BOXES = COMPUTED_MAP_MAX_BOXES;
 
 type Fact = Extract<ManifestFacts, { state: 'derived' }>['facts'][number];
 const text = (fact: Fact, member: string): string => { const v = fact[member]; return typeof v === 'string' ? v : ''; };
 
-/** The view's reason (version 2.77): the first that applies, from the member and its entries of the three recognizers, or null. */
+/** The view's reason (version 2.77): the first that applies, from the member and its entries of the three recognizers, or null. A member
+ * that lacks the entry of any of the three is read as not established (`manifests`): absence is stated only where each of them ran
+ * (VIS-2, R42-CODE N2). */
 function reasonOf(member: ManifestFacts | undefined): LocalDeploymentView['reason'] {
   if (member === undefined || member.state !== 'derived') return 'manifests';
   const entries = member.recognizers.filter((r) => DEPLOYMENT_VIEW_RULES.includes(r.rule));
+  if (!DEPLOYMENT_VIEW_RULES.every((rule) => entries.some((r) => r.rule === rule))) return 'manifests';
   if (entries.some((r) => r.secretPathsLeftOut > 0)) return 'withheld';
   if (entries.some((r) => r.setApart > 0)) return 'set-apart';
   if (entries.some((r) => r.unknown > 0 || r.filesNotListed > 0)) return 'unread';

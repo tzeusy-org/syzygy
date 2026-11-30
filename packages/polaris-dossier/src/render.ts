@@ -10,7 +10,7 @@ import {
 import { isRecord, sha256 } from '@syzygy/support';
 import { collectBlocks, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
 import { figurePlanFindings, withoutFigurePlan } from './figure-plan.js';
-import { pagesOwingView, withoutPageScaffolding } from './page-views.js';
+import { pagesShowingDeploymentView, withoutPageScaffolding } from './page-views.js';
 import { deploymentView } from './deployment-view.js';
 import { levelFindings, viewLevelsAt, withoutLevels } from './view-level.js';
 import { codeMarkFindings, codeMarksAt, withoutCodeMarks } from './code-marks.js';
@@ -200,8 +200,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // A v14 draft renders exactly as the same draft without its figure plan (version 2.33); the plan's findings join the re-derivation.
   const planFindings = figurePlanFindings(doc);
   // A v24 draft renders exactly as the same draft without its pages' `pageType` and `viewOmitted` (version 2.74).
-  // A v26 draft's deployment pages that home no placement (version 2.77), read before the scaffolding goes; each shows the deployment view.
-  const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesOwingView(doc, 'deployment') : undefined;
+  // A v26 draft's deployment pages that home no placement and carry no `viewOmitted` (version 2.77), read before the scaffolding goes; each
+  // shows the deployment view, or says this render did not derive it.
+  const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesShowingDeploymentView(doc) : undefined;
   doc = withoutPageScaffolding(withoutFigurePlan(doc));
   // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
   // other reader is handed the draft without them.
