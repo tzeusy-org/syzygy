@@ -1778,7 +1778,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
             raise ScenarioCountError(f"{path} top-unit coverage count differs from its two source members")
         stferr_pred_figure = int(tuc[1]), int(tuc[2])
         if stferr_amendment(root) is None:
-            if any(line.startswith(((adoption.STFERR_COUNT_SCOPE, adoption.SIZECOV_COUNT_SCOPE), adoption.PAGEV_COUNT_SCOPE)) for line in lines):
+            if any(line.startswith((adoption.STFERR_COUNT_SCOPE, adoption.SIZECOV_COUNT_SCOPE, adoption.PAGEV_COUNT_SCOPE)) for line in lines):
                 raise ScenarioCountError(f"{path} declares a state figure errata count while it is not in force")
             return stferr_pred_figure
         stferr_lines = [line for line in lines if line.startswith(adoption.STFERR_COUNT_SCOPE)]

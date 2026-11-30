@@ -16855,7 +16855,7 @@ def rough_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -16941,7 +16941,7 @@ def walkadv_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17027,7 +17027,7 @@ def hpole_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17113,7 +17113,7 @@ def hfig_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17199,7 +17199,7 @@ def rdep_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17540,7 +17540,7 @@ def cleq_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17884,7 +17884,7 @@ def stferr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_stferr_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_stferr_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -17970,7 +17970,7 @@ def tuc_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18056,7 +18056,7 @@ def wcov_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_wcov_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_wcov_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18314,7 +18314,7 @@ def idscr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18497,7 +18497,7 @@ def cxerr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18583,7 +18583,7 @@ def vlerr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18669,7 +18669,7 @@ def codeex_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18755,7 +18755,7 @@ def walkerr_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18841,7 +18841,7 @@ def viewlvl_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -18927,7 +18927,7 @@ def impwit_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -19013,7 +19013,7 @@ def doccode_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line and not is_pagev_row(line)))
+                      if not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_pagev_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
