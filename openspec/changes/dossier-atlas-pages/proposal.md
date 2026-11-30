@@ -1,6 +1,6 @@
 # Dossier atlas pages — version 2.73
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over size and coverage 2.70.
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over size and coverage 2.70 and rebuilt over declarative recognizers 2.72 (design D10).
 
 ## Why
 

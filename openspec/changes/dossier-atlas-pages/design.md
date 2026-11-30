@@ -1,12 +1,12 @@
 # Design — atlas pages (version 2.73)
 
-[Inferred] This is version 2.73 of REQ-polaris-generation-034, for syzygy-3efd.48 (pursuit 2026-11-21 wave 4, Q10 slice 2). It is drafted on `agent/syzygy-3efd.48` over size and coverage 2.70 (`dossier-size-coverage`, row A-366, tag `polaris-dossier-size-coverage-v2.70`), the newest effective REQ-034 version on main at `753943173` (#1096), and repaired after review R-ATLAS-SPEC-1 (Review, below).
+[Inferred] This is version 2.73 of REQ-polaris-generation-034, for syzygy-3efd.48 (pursuit 2026-11-21 wave 4, Q10 slice 2). It is drafted on `agent/syzygy-3efd.48` over size and coverage 2.70 (`dossier-size-coverage`, row A-366, tag `polaris-dossier-size-coverage-v2.70`), the newest effective REQ-034 version on main at `753943173` (#1096), and repaired after review R-ATLAS-SPEC-1 (Review, below). Since 2.71 and 2.72 landed first, it is rebuilt over declarative recognizers 2.72 (D10).
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] A sweep on 2026-11-30 of every ref under `refs/remotes/origin` and `refs/tags` then fetched (672 refs) for the literal `version 2.73` under `openspec/` found none. The review swept 929 locally present objects of 1,809 advertised refs and found only this change; 438 `refs/pull/N` heads were absent locally and not swept. Row A-369 is on `agent/syzygy-3efd.55` alone (2.71); the team lead holds 2.72 and A-370 for syzygy-3efd.45, A-371 for this change and A-372 for syzygy-3efd.41 (2.74). So this change takes 2.73, row A-371 and tag `polaris-dossier-atlas-pages-v2.73`.
-- [Inferred] The landing order is 2.71, 2.72, then 2.73 (team lead, 2026-11-30). This text is built over 2.70 and will be rebuilt over 2.72 by the build script's predecessor constants alone once 2.71 and 2.72 land, with a script-derived proof that the rebuild moves no sentence this version adds or amends. Its anchors are the first words of 2.70's page paragraph and the four amended lines (D2, D3, D6, D8); a predecessor would have to change one of them to break the build.
-- [Observed] REQ-034 goes from 448 to 460 scenarios over 2.70; Polaris from 778 to 790 once adopted. No draft schema or brief version is taken (the team lead reserved schema v24 and brief v32 for syzygy-3efd.41).
+- [Inferred] The landing order is 2.71, 2.72, then 2.73 (team lead, 2026-11-30). This text is built over 2.70 and will be rebuilt over 2.72 by the build script's predecessor constants alone once 2.71 and 2.72 land, with a script-derived proof that the rebuild moves no sentence this version adds or amends. Its anchors are the first words of 2.70's page paragraph and the four amended lines (D2, D3, D6, D8); a predecessor would have to change one of them to break the build. [Observed, 2026-11-30] Done: D10.
+- [Observed] REQ-034 goes from 457 to 469 scenarios over 2.72; Polaris from 787 to 799 once adopted (over 2.70 it went from 448 to 460, and Polaris from 778 to 790; D10). No draft schema or brief version is taken (the team lead reserved schema v24 and brief v32 for syzygy-3efd.41).
 
 ## D2. What a card is, and why it is not a derived structural fact
 
@@ -72,6 +72,13 @@
 - [Inferred] Where the trigger holds, these also move: the atlas pages, one navigation item on every page, the index's item on `contents.html`, the `pages` lists of `machine.json` and `dossier.json`, the size report, and the rendered-design packet.
 - [Inferred] No finding, check record, brief, schema or provider-mode byte moves, and the provider golden is unchanged.
 - [Inferred] Pins of operator-agent renders that move are recaptured under the lead's rule: in a scratch worktree with the landing merge of the code reverted, twice, with every moved file in the population above.
+
+## D10. Rebuilt over declarative recognizers 2.72
+
+- [Observed] Example premise 2.71 (A-369, #1097) and declarative recognizers 2.72 (A-370, #1098) landed, so this version is rebuilt over 2.72, as D1 planned. The build script changes only its four predecessor constants; the delta script names 2.72, its row and its tag. The added and amended text is unchanged.
+- [Observed] The rebuild proof (`docs/evidence/syzygy-3efd-48/atlas_pages_rebuild_proof.py`) reads git objects alone. A three-way merge of 2.73-over-2.70 and 2.72 over 2.70 is clean and equals the rebuilt 2.73 once the header lines are taken from the rebuild. No line 2.73 amends is one 2.71 or 2.72 amends, and every rebuilt line that differs from 2.72 is one of this version's 78 added or amended lines or a header line. Its negative control is refused.
+  - Each "version 2.70" in a line this version adds names 2.70's own size and coverage rules, so none is renamed; the build script reads the predecessor's version only in its header.
+- [Observed] The reconciliation and the counter are rewired by replaying 2.72's wiring over 2.71 one version on (`atlas_pages_wire_over_2_72.py`), in place of `atlas_pages_wire_reconciliation.py`'s wiring over 2.70. The census is derived by `scripts/count_polaris_effective_scenarios.py`: REQ-034 457 to 469, Polaris 787 to 799.
 
 ## Review
 

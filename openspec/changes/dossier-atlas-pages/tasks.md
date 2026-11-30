@@ -7,4 +7,4 @@
 - [ ] Create the version tag `polaris-dossier-atlas-pages-v2.73` at the installing commit once it is on the default branch.
 - [x] One independent fresh-context review (CC-REV-4), arranged by the lead; raw retained, findings dispositioned in `design.md` and repaired.
 - [x] The code, on `agent/syzygy-3efd.48`, after the review; its code review (R48-CODE-REVIEW) retained in `docs/reviews/syzygy-3efd-48/` and dispositioned there.
-- [ ] Rebuild over declarative recognizers 2.72 once 2.71 and 2.72 land on main: the build script's predecessor constants alone, the semantic delta regenerated, the overlay rewired, with a script-derived proof that the rebuild is mechanical.
+- [x] Rebuild over declarative recognizers 2.72 once 2.71 and 2.72 land on main (design D10): the build script's predecessor constants alone, the semantic delta regenerated, the overlay rewired, with a script-derived proof that the rebuild is mechanical.
