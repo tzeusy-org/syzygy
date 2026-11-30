@@ -6,7 +6,7 @@ shallower reading depth than it.
 Built from the predecessor's bytes by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: term_order_build_spec.py <worktree> <out>.
 
-1. Three paragraphs immediately after the brief v33 paragraph of version 2.76 (design D1 to D6): schema v27, its member
+1. Three paragraphs immediately after the brief v34 paragraph of version 2.77 (design D1 to D6): schema v27, its member
    `introducedIn` and its `field-version` findings; rule `term-order` version 1 and the report member `termOrderAdvice`; brief v35.
 2. Twelve scenarios, last in the requirement.
 
@@ -15,8 +15,9 @@ reading ledger's (B2); matching is version 2.76's across every linked entry, in 
 Corrected after code review R52-CODE (design, Review): a withheld item is not linked and is counted in `notLinked` (note 1); a
 block nested in a non-normative block is read by its own label (note 2); the hero omission is named as not read (note 3).
 
-No line of the predecessor is amended. The predecessor is the effective text, glossary terms 2.76; when version 2.77 (syzygy-3efd.42,
-schema v26, brief v34) is adopted first, this script is rebuilt over it (design D7).
+No line of the predecessor is amended. The predecessor is the effective text, deployment view 2.77 (syzygy-3efd.42, schema v26,
+brief v34, adopted by A-375); first built over glossary terms 2.76 and rebuilt over 2.77 once it was adopted (design D7), the rebuild
+proved mechanical by term_order_rebuild_proof_over_2_77.py.
 """
 import pathlib
 import sys
@@ -24,10 +25,10 @@ import sys
 V = '2.78'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-PREDECESSOR = 'openspec/changes/dossier-glossary-terms/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier glossary terms'
-PRED_VERSION = '2.76'
-PRED_NAME = 'glossary terms'
+PREDECESSOR = 'openspec/changes/dossier-deployment-view/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier deployment view'
+PRED_VERSION = '2.77'
+PRED_NAME = 'deployment view'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 lines = src.split('\n')
 assert lines[0].startswith(PRED_TITLE), lines[0]
@@ -44,21 +45,21 @@ lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row 
             "is carried unchanged; the exact changes are in SEMANTIC-DELTA.md. Unmentioned effective requirements are unchanged.")
 
 SCHEMA = (
-    'A draft in schema `polaris-dossier-local-draft-v27` (version 2.78) is a schema-v25 draft in every respect but one: each item '
+    'A draft in schema `polaris-dossier-local-draft-v27` (version 2.78) is a schema-v26 draft in every respect but one: each item '
     'of `understanding.terminology`, Inferred or Unknown, MAY carry `introducedIn`, a string, the `id` of the block whose text '
     'introduces the item\'s term to a reader: the draft\'s `introduction`; an entry of the `paragraphs` of a section, of one of its '
     'subsections or of a deep dive; a subsection\'s `answer`; or a block nested in one of those, a child or a paragraph of a rich '
     'element. The member is the author\'s scaffolding, read by check alone: every other reader of the draft, the renderer, the '
     'review packet and the ledgers among them, is handed a v27 draft without it, so no page, no `machine.json` and no record '
-    'Syzygy publishes carries it, and a v27 draft renders exactly as the same draft in schema v25 renders, apart from any byte '
+    'Syzygy publishes carries it, and a v27 draft renders exactly as the same draft in schema v26 renders, apart from any byte '
     'that names the draft\'s schema or digest. A member that is not a string is a `schema` finding at '
     '`$.understanding.terminology[<i>].introducedIn`, as any member of the wrong type is; any string is admitted, and one that '
     'names no such block is the advice\'s, below, never a finding. In a draft of an earlier schema Syzygy SHALL report a finding '
     'of kind `field-version` at `$.understanding.terminology[<i>].introducedIn` for each item that carries the member, with the '
     'detail `` `introducedIn` needs draft schema polaris-dossier-local-draft-v27 ``, standing in place of the `schema` finding '
-    'version 2.76 reports at that path, every other finding version 2.76 reports for that draft being kept; these come '
-    'immediately after the `field-version` findings version 2.76 reports for `term` and `aliases`, in item order. A draft of '
-    'schema v25 or earlier SHALL be checked and rendered exactly as version 2.76 checks and renders it, the same findings and the '
+    'version 2.77 reports at that path, every other finding version 2.77 reports for that draft being kept; these come '
+    'immediately after the `field-version` findings version 2.77 reports for `term` and `aliases`, in item order. A draft of '
+    'schema v26 or earlier SHALL be checked and rendered exactly as version 2.77 checks and renders it, the same findings and the '
     'same bytes of every page, of `machine.json` and of every record check writes, except for those `field-version` findings '
     'where it carries the member; check\'s report alone gains the member below. The provider mode is unaffected: the provider '
     'stages\' closed draft schema gains no member, and the rendered bytes the provider golden pins do not change.'
@@ -119,18 +120,18 @@ ADVICE = (
 )
 
 BRIEF = (
-    'Brief v35 SHALL issue schema v27; it is brief v33 changed only in its version line, its draft-schema line, which names '
-    'schema v27 and that schema\'s digest, and one paragraph placed immediately after the terminology paragraph brief v33 '
+    'Brief v35 SHALL issue schema v27; it is brief v34 changed only in its version line, its draft-schema line, which names '
+    'schema v27 and that schema\'s digest, and one paragraph placed immediately after the terminology paragraph brief v34 '
     'carries, which reads: "Set `introducedIn` on each terminology item to the `id` of the block whose text first explains the '
     'term to a reader: the introduction, a subsection\'s answer, or a block of a section\'s, subsection\'s or deep dive\'s '
     '`paragraphs`. Introduce a term before the argument leans on it, and no deeper than the first block that uses it: a reader '
     'who stops after the first block of each section never sees the others. `introducedIn` is never published; check\'s report '
     'lists in `termOrderAdvice` each block that uses a term before the block that introduces it." Every statement above of what '
-    'brief v33 carries, equals or differs by holds of brief v35 apart from those three differences. The success report and the '
-    'brief record SHALL name brief v35, and brief v33 of the same run is byte for byte the brief version 2.76 writes.'
+    'brief v34 carries, equals or differs by holds of brief v35 apart from those three differences. The success report and the '
+    'brief record SHALL name brief v35, and brief v34 of the same run is byte for byte the brief version 2.77 writes.'
 )
 
-ANCHOR = 'Brief v33 SHALL issue schema v25;'
+ANCHOR = 'Brief v34 SHALL issue schema v26;'
 at = [k for k, line in enumerate(lines) if line.startswith(ANCHOR)]
 assert len(at) == 1, at
 k = at[0]
@@ -182,14 +183,14 @@ SCENARIOS = '''
 
 #### Scenario: An earlier draft says it cannot declare introductions, and one carrying the member is field-version
 
-- **WHEN** a v25 draft that passed check under version 2.76 is checked under this version
-- **THEN** it takes the findings version 2.76 gives it, and its report carries `termOrderAdvice` `{"rule": {"id": "term-order", "version": 1}, "state": "undeclared"}`
+- **WHEN** a v26 draft that passed check under version 2.77 is checked under this version
+- **THEN** it takes the findings version 2.77 gives it, and its report carries `termOrderAdvice` `{"rule": {"id": "term-order", "version": 1}, "state": "undeclared"}`
 - **AND** the same draft with `introducedIn` added to its first terminology item gets, immediately after any `field-version` findings for `term` and `aliases`, a finding of kind `field-version` at `$.understanding.terminology[0].introducedIn` with the detail `` `introducedIn` needs draft schema polaris-dossier-local-draft-v27 ``
 
 #### Scenario: No published byte carries the member
 
 - **WHEN** a v27 draft carrying `introducedIn` on every terminology item passes check and is rendered
-- **THEN** every page and `machine.json` are byte for byte those of the same draft in schema v25 without the member, apart from any byte that names the draft's schema or digest, and the provider golden's bytes do not change
+- **THEN** every page and `machine.json` are byte for byte those of the same draft in schema v26 without the member, apart from any byte that names the draft's schema or digest, and the provider golden's bytes do not change
 
 #### Scenario: A failed computation is Unknown and changes nothing else
 
@@ -200,7 +201,7 @@ SCENARIOS = '''
 #### Scenario: Brief v35 asks for introductions
 
 - **WHEN** an operator-agent run issues its brief under this version
-- **THEN** the brief is `polaris-dossier-brief-v35`, issuing schema `polaris-dossier-local-draft-v27`, and equals brief v33 for the same run except its version line, its draft-schema line and the one paragraph after its terminology paragraph, which asks for `introducedIn`
+- **THEN** the brief is `polaris-dossier-brief-v35`, issuing schema `polaris-dossier-local-draft-v27`, and equals brief v34 for the same run except its version line, its draft-schema line and the one paragraph after its terminology paragraph, which asks for `introducedIn`
 '''
 text = '\n'.join(lines).rstrip('\n') + '\n' + SCENARIOS
 out.write_text(text, encoding='utf-8')
