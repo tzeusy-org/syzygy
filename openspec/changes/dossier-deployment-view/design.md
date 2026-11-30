@@ -10,9 +10,10 @@ Each decision below is an agent decision under VIS-4 as amended by D10, recorded
   - draft schema v26 and brief v34, if they are needed.
 - [Observed] Versions 2.75 (syzygy-3efd.46, decision-record harvest) and 2.76 (syzygy-ea4w.8, glossary terms, schema v25, brief v33) hold the versions between. Neither had landed on main when this was drafted.
 - [Observed] So this text is built over page views 2.74 (A-372, `46aa4aaa2`), and rebuilt over each of 2.75 and 2.76 as it lands. The build script changes only its predecessor constants for that: `PREDECESSOR`, `PRED_*` and `ANCHOR`.
-- [Observed] Over 2.74, REQ-034 goes from 480 to 489 scenarios (+9), and Polaris from 810 to 819.
+- [Observed] Over 2.74, REQ-034 goes from 480 to 491 scenarios (+11), and Polaris from 810 to 821 (re-derived after review R-DEPLOY-SPEC-1, which added two scenarios; D9).
   - Both counts are by script: `grep -c '^#### Scenario:'` over the two spec files.
-  - After each rebuild, the figures are those of the version beneath plus nine.
+  - After each rebuild, the figures are those of the version beneath plus eleven.
+- [Inferred] Every schema literal of the predecessor comes from `PRED_SCHEMA`, so the text names only schemas its composition defines. A rebuild over a later predecessor changes these constants and retires every review bound to the earlier build (rule 10).
 
 ## D2. Schema v26 changes no member and is the switch
 
@@ -50,24 +51,29 @@ Each decision below is an agent decision under VIS-4 as amended by D10, recorded
   - Rejected for this version: a deployment page would then carry many figures, and "drawn" would need a rule across files.
   - Recorded as a residual.
 
-## D4. Four states, and absence only where Syzygy read everything (VIS-2)
+## D4. Four states, a reason, and absence only where Syzygy read everything (VIS-2)
 
 - `drawn`: 1 to 25 boxes.
 - `too-many`: more than 25 boxes.
-- `none-declared`: no box, and the member is established, every candidate file of the three rules was read and listed, and no fact is counted but not listed.
-- `unknown`: no box otherwise, with the first reason that applies:
+- `none-declared`: no box and no reason.
+- `unknown`: no box and a reason.
+- The reason is the first that applies, each read from named counts (amended after R-DEPLOY-SPEC-1 B1 and B2; D9):
   - `manifests`: the member is not established;
-  - `unread`: a candidate file is Unknown or not listed;
-  - `not-listed`: the member counts unlisted facts.
-- [Inferred] Saying "nothing is declared" where a Compose file failed to parse would be a false zero. So the omission sentence needs evidence that every possible declaration was read, and anything less is Unknown.
-- [Inferred] Where boxes exist but some candidate is Unknown, the view is still `drawn`. The coverage line already counts the Unknown files, and the map's existing sentence about facts counted and not listed already warns that a figure may lack some.
+  - `withheld`: an entry's `secretPathsLeftOut` is more than 0;
+  - `set-apart`: an entry's `setApart` is more than 0;
+  - `unread`: an entry's `unknown` or `filesNotListed` is more than 0;
+  - `values-left-out`: an entry's `valuesLeftOut` is more than 0;
+  - `not-listed`: the member's `factsNotListed` is more than 0.
+  - The entries are the three of `compose-file`, `kubernetes-manifest` and `terraform-configuration`. The list is the import rule's (version 2.39) over these three entries.
+- [Inferred] Saying "nothing is declared" where a Compose file failed to parse, was set apart, was left out for its path, or had its one service dropped by the value check would be a false zero. So the omission sentence needs a null reason, and anything less is Unknown, with its reason in words.
+- [Inferred] Where boxes exist and a reason is not null, the view is still `drawn` (or `too-many`), and it is partial. Both placements then carry `This view may be incomplete: <words>.` after the figure (R-DEPLOY-SPEC-1 N6), so a reader of the deployment page is told as plainly as a reader of the map.
 
 ## D5. Table v2, and how it interacts with v1
 
 - [Inferred] The page-view table is versioned data, so an entry that changes what counts as a page's view is a new table: `polaris-dossier-page-views-v2`.
   - Its six rows and their kinds are v1's, byte for byte and in order.
   - The `deployment` row adds a derived view, `deployment-view`.
-- [Inferred] Table v1 is not edited and stays in force for the drafts written to it (schema v24 and v25). Table v2 is read for schema v26 only.
+- [Inferred] Table v1 is not edited and stays in force for the drafts written to it (schema v24 and earlier that carry `pageType`; the rebuild over 2.76 makes that v25 and earlier). Table v2 is read for schema v26 only.
 - [Inferred] So "adding an entry" never reaches back into a v24 draft's findings. Both tables live side by side in the code as frozen data, and the schema version picks one.
 - [Observed] A sweep of every tracked `.ts`, `.py`, `.md` and `.json` file for `page-views-v1` and `PAGE_VIEW_TABLE` at `46aa4aaa2` finds the table id in:
   - `page-views.ts`, which defines it;
@@ -113,7 +119,7 @@ Each decision below is an agent decision under VIS-4 as amended by D10, recorded
 - [Inferred] Bytes move for a v26 draft only. The provider golden does not change: the provider mode has no computed map and no `pageType`.
 - [Inferred] Tests:
   - fixtures for a Compose file, a Kubernetes manifest and a Terraform configuration, and a tree with none, each with literal boxes, arrows and state;
-  - an unreadable Compose file, giving Unknown;
+  - an unreadable Compose file, giving Unknown `unread`; a set-apart file, a file left out for its path and a value left out, each giving its reason; a drawn view beside an unreadable file, giving the partial sentence;
   - 26 services, giving too-many;
   - the deployment page in its three cases;
   - a v24 draft over the same tree;
@@ -125,3 +131,30 @@ Each decision below is an agent decision under VIS-4 as amended by D10, recorded
 - [Inferred] One figure for the whole tree may mix a Compose stack, a Kubernetes manifest and a Terraform configuration that describe different environments. The boxes' labels say which kind each is. A per-file or per-environment view is a later version's.
 - [Inferred] Helm charts, Kustomize overlays, Nomad, Pulumi, CloudFormation and serverless manifests are not read: no recognizer of version 2.14 reads them.
 - [Inferred] A Kubernetes `Service` selecting a `Deployment` by labels is a relation the recognizer does not read, so it draws no arrow.
+
+## D9. Review R-DEPLOY-SPEC-1 (REVISE) and the rulings on it
+
+- [Observed] The review of `d2ad2a76d` returned REVISE with four blocking findings and seven notes. The raw is `docs/reviews/syzygy-3efd-42/R-DEPLOY-SPEC-1-RAW.md`. The lead ruled on each, as agent decisions recorded here.
+- B1, `valuesLeftOut`: `none-declared` requires every dropped count zero over the three entries, the import rule's list, and the member's `factsNotListed` zero; otherwise `unknown` with its reason (D4). Scenario added.
+- B2, unread candidates: the reasons `withheld` and `set-apart` are added and every reason names the counts it reads (D4). Scenario added, with the set-apart Compose file and the other two reasons in its AND clauses.
+- B3, the page copy and version 2.9's style rule:
+  - Decided: one form on a deployment page, its drawing followed by its text form, both always shown, so the page carries no map style rule and 2.9's sentence that only a map page carries one holds unchanged.
+  - The amendment is stated in the requirement as this version's change: 2.9's two forms switched by the container query hold on a map page, not on a deployment page.
+  - "Nowhere else in the page does anything change" is replaced by the enumerated list: the figure, the partial sentence, and the figure-question style rule where the figure's question is the first on the page.
+  - Alternative: carry `MAP_FORMS_CSS` and the width query on that page. Rejected, because 2.9's rule would then need a second exception and a deployment page would carry styles for a form switch it does not need.
+- B4, the index and the counts:
+  - The index is `map-infrastructure-1` on the map and `_deployment-section-<id>` or `_deployment-deep-dive-<id>` on a page. The requirement states every id it produces: `diagram-title-`, `diagram-text-`, the drawing's `aria-labelledby` and `aria-describedby`, and the marker `arrow-`.
+  - It cannot collide: a diagram's identity is a handle, whose first character is a letter or digit, so no draft figure's ids begin with `_` after their prefix. Section and deep-dive ids are kept apart by the two infixes.
+  - Counting: the copy is a map figure (2.9), not a figure of the draft. Figure fit, the reading ledger, the fidelity verdict, the name index and the contents do not count it; the size report measures the page as rendered, so the page's measures include it.
+  - [Inferred] The lead leaned to "counts where it renders, like any figure". This decides otherwise for every count but the size report, for three reasons:
+    - figure fit and the ledger are advice to the author about the author's figures, and this one is Syzygy's;
+    - counting it would make a draft's check record change when only the repository's infrastructure files change, while the draft is the same;
+    - the map's copy of the same figure is already not counted, by 2.9.
+  - The size report measures bytes, which do change, so it counts them.
+- N5: every schema literal now comes from `PRED_SCHEMA`; the head, the README, the proposal and the table paragraph say v24 or earlier (D1).
+- N6: the partial sentence on both placements (D4).
+- N7: a Kubernetes `Secret` gives a box of its kind and name alone, the two values 2.14's list already shows, and nothing of its data, which no recognizer reads. Stated in the rule and in the non-goals. The bead's "Secret objects are never shown" is met as "no Secret data is ever shown".
+- N8: the requirement quotes the tally `<b> boxes and <a> arrows, derived by Syzygy: 0 observed, <n> inferred, 0 unknown.` and says the legend lists the Inferred line style; the Compose scenario quotes the tally.
+- N9: Compose networks, volumes, environment values and env files, and Kubernetes selectors, `data`, `stringData` and `spec`, are named as fields the rule never reads, in the rule and in the non-goals.
+- N10: the delta script's docstring names the script itself.
+- N11: no repair; recorded by the reviewer.

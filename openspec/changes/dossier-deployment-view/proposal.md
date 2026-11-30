@@ -15,13 +15,13 @@
 
 ## What changes
 
-- [Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`. No line is amended in place; seven paragraphs and nine scenarios are added (`SEMANTIC-DELTA.md`).
+- [Observed] One MODIFIED requirement, REQ-polaris-generation-034, with its complete text in `proposed/polaris-generation/spec.md`. No line is amended in place; seven paragraphs and eleven scenarios are added (`SEMANTIC-DELTA.md`).
 - [Inferred] For a draft of schema v26:
   - rule `deployment-view` version 1 draws one figure from the declared Compose services and their `depends_on`, the Kubernetes objects, and the Terraform resources and modules, every element derived and Inferred;
   - the figure appears on the infrastructure map, and on each deployment page that draws no placement of its own;
   - page-view table v2 counts that figure as such a page's view;
   - where nothing is declared, the map says so;
-  - where what is declared cannot be read, the view is Unknown.
+  - where a candidate file was not read, or a fact not recorded, and nothing else declares a box, the view is Unknown with its reason; where boxes are drawn regardless, the figure says it may be incomplete.
 - [Inferred] Every acceptance criterion holds for a v26 draft:
   - criterion 1 is the first scenario;
   - criterion 2 is the third;
@@ -30,9 +30,10 @@
 ## Non-goals
 
 [Inferred] Left out of this version:
-- any relation the recognizers do not read, such as a Kubernetes `Service` selecting a `Deployment`, or a Terraform reference between resources;
+- any relation or field the recognizers do not read, such as a Kubernetes `Service` selecting a `Deployment`, a Terraform reference between resources, a Compose network or volume, or an environment value or env file;
+- any member of a Kubernetes `Secret` but its kind and name, which version 2.14's list already shows; its data is never read;
 - joining a box of one file to a box of another, or merging a Compose override into its base;
 - a figure per file or per environment;
 - Helm, Kustomize, Nomad, Pulumi, CloudFormation or any manifest no version-2.14 recognizer reads;
 - `makefile` and `cmake-lists` facts, which say what is built, not where it runs;
-- any change to a v25 or earlier draft, or to the provider mode.
+- any change to a v24 or earlier draft, or to the provider mode.

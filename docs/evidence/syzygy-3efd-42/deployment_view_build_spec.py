@@ -10,7 +10,8 @@ Usage: deployment_view_build_spec.py <worktree> <out>.
 2. Seven paragraphs immediately after the paragraph that keeps an earlier-schema draft as the predecessor checks and renders it (design
    D1 to D7): schema v26; rule `deployment-view` version 1; page-view table `polaris-dossier-page-views-v2`; where the view is drawn;
    the page-view findings under table v2; brief v34; earlier schemas and the provider mode.
-3. The scenarios, last in the requirement.
+3. The scenarios, last in the requirement. Every schema literal of the predecessor comes from its constants (`PRED_SCHEMA`); a rebuild
+   over a later predecessor changes the predecessor constants and retires every review of the earlier build (rule 10).
 """
 import pathlib
 import sys
@@ -44,7 +45,7 @@ lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row 
             "derived and Inferred, and the same figure on each produced page of `pageType` `deployment` that draws no placement of "
             "its own, which page-view table `polaris-dossier-page-views-v2` counts as that page's view. Where the tree declares "
             "nothing, the view is omitted with that reason, and where what it declares cannot be established, the view is Unknown, "
-            "never guessed. Brief v34 says so. A draft of schema v25 or earlier keeps its findings and its bytes. Every sentence and "
+            "never guessed. Brief v34 says so. A draft of schema " + PRED_SCHEMA + " or earlier keeps its findings and its bytes. Every sentence and "
             "scenario of the predecessor is carried unchanged; the exact changes are in SEMANTIC-DELTA.md. Unmentioned effective "
             "requirements are unchanged.")
 
@@ -52,11 +53,18 @@ INFRA_RULES = '`compose-file`, `kubernetes-manifest` and `terraform-configuratio
 NONE_SENTENCE = ('No deployment view is drawn: no Compose file, Kubernetes manifest or Terraform configuration of the tree declares a '
                  'service, an object, a resource or a module.')
 UNKNOWN_HEAD = 'The deployment view is Unknown:'
-UNKNOWN_REASONS = {
+PARTIAL_HEAD = 'This view may be incomplete:'
+# Each reason, in the order the rule tries them, with the words that state it; every reason but `manifests` takes NOT_DECLARED in the
+# Unknown sentence.
+REASONS = {
     'manifests': 'the infrastructure files of the tree are not established at this render',
-    'unread': 'a candidate file of these rules was not read for facts or is not listed, and none read declares a service, an object, a resource or a module',
-    'not-listed': 'facts of the manifest files are counted and not listed, and none listed declares a service, an object, a resource or a module',
+    'withheld': 'a candidate file of these rules is left out because its path matches a secret detector',
+    'set-apart': 'a candidate file of these rules is set apart as vendored, generated or test content',
+    'unread': 'a candidate file of these rules is Unknown, or is read and counted and not listed',
+    'values-left-out': 'a value in a file of these rules was left out by the value check, so its fact is not recorded',
+    'not-listed': 'facts of the manifest files are counted and not listed',
 }
+NOT_DECLARED = ', and no fact recorded declares a service, an object, a resource or a module'
 QUESTION = 'What does the repository declare it deploys, and what depends on what?'
 CAPTION = 'Deployment view: what the Compose, Kubernetes and Terraform files declare'
 
@@ -74,24 +82,33 @@ RULE = (
     f'Rule `deployment-view` version 1 (version {V}) is a projection, pure and Syzygy\'s own: from the declared manifest facts of '
     'version 2.7 as one derivation holds them (the render\'s member where it renders, the facts check derives where it checks), it '
     f'takes the listed facts of the three recognizers {INFRA_RULES} of version 2.14, and of no other recognizer (a make target or a '
-    'CMake target says what is built, not where it runs), and gives the deployment view: boxes, arrows and a state. Its boxes are, '
-    'in the order the facts are listed: one per `service` fact, labelled `service <service>`, or `service <service>: <image>` where '
-    'the same file lists exactly one `service-image` fact naming that service; one per `kubernetes-object` fact, labelled '
-    '`<kind> <name>`, or `<kind> with no name` where its name is null; one per `terraform-resource` fact, labelled `<type> <name>`; '
-    'and one per `terraform-module` fact, labelled `module <name>`. Its arrows are, in the order the facts are listed, one per '
-    '`service-depends-on` fact whose `from` and `to` each name a `service` fact of the same file, from the first box of that file '
-    'naming `from` to the first naming `to`, labelled `depends on`; a `service-depends-on` fact naming a service its file does not '
-    'declare draws no arrow and stays in the map\'s list. A `service-port` fact draws nothing and stays in the list. Every box and '
-    'arrow is Inferred, as the fact it is drawn from is, and carries that fact\'s identity as `data-manifest-id`: the view states '
-    'what files declare, never what is deployed, runs, is reachable or depends on what at run time, and never joins a box of one '
-    'file to a box of another. The view\'s state is exactly one of four. `drawn` where it has 1 to 25 boxes. `too-many` where it '
-    'has more than 25 boxes, the bound of a computed map\'s figure (version 2.9). `none-declared` where it has no box and the '
-    'member is established, every candidate file of the three recognizers was read for facts and is listed, and the member counts '
-    'no fact as not listed: the tree declares no deployment, so no view is drawn and none is guessed. `unknown` where it has no box '
-    'and any of those does not hold, with the first reason that applies: the member is not established (`manifests`); a candidate '
-    'file of the three recognizers is Unknown or is counted and not listed (`unread`); the member counts a fact as not listed '
-    '(`not-listed`). An absent declaration is `none-declared` only where Syzygy read every file that could declare one (VIS-2): '
-    'it is never inferred from silence. Two derivations of the same member give the same view.'
+    'CMake target says what is built, not where it runs), and gives the deployment view: boxes, arrows, a state and a reason. It '
+    'reads no field those recognizers do not read and no body: no Compose network, volume, environment value or env file, no '
+    'Kubernetes selector, `data`, `stringData` or `spec`, and no Terraform reference or argument but a module\'s `source`. Its '
+    'boxes are, in the order the facts are listed: one per `service` fact, labelled `service <service>`, or `service <service>: '
+    '<image>` where the same file lists exactly one `service-image` fact naming that service; one per `kubernetes-object` fact, '
+    'labelled `<kind> <name>`, or `<kind> with no name` where its name is null; one per `terraform-resource` fact, labelled '
+    '`<type> <name>`; and one per `terraform-module` fact, labelled `module <name>`. A `kubernetes-object` of kind `Secret` gives '
+    'a box of its kind and name alone, the two values version 2.14\'s list already shows, and nothing of its data, which no '
+    'recognizer reads. Its arrows are, in the order the facts are listed, one per `service-depends-on` fact whose `from` and `to` '
+    'each name a `service` fact of the same file, from the first box of that file naming `from` to the first naming `to`, '
+    'labelled `depends on`; a `service-depends-on` fact naming a service its file does not declare draws no arrow and stays in '
+    'the map\'s list. A `service-port` fact draws nothing and stays in the list. Every box and arrow is Inferred, as the fact it '
+    'is drawn from is, and carries that fact\'s identity as `data-manifest-id`: the view states what files declare, never what is '
+    'deployed, runs, is reachable or depends on what at run time, and never joins a box of one file to a box of another. Its '
+    'reason is the first of these that applies, read from the member and from its entries of the three recognizers: '
+    '`manifests` where the member is not established; `withheld` where an entry\'s `secretPathsLeftOut` is more than 0; '
+    '`set-apart` where an entry\'s `setApart` is more than 0; `unread` where an entry\'s `unknown` or `filesNotListed` is more '
+    'than 0; `values-left-out` where an entry\'s `valuesLeftOut` is more than 0; `not-listed` where the member\'s '
+    '`factsNotListed` is more than 0; and null where none applies. Its state is exactly one of four: `drawn` where it has 1 to 25 '
+    'boxes; `too-many` where it has more than 25 boxes, the bound of a computed map\'s figure (version 2.9); `none-declared` '
+    'where it has no box and its reason is null, so the member is established, over the three entries `secretPathsLeftOut`, '
+    '`setApart`, `unknown`, `valuesLeftOut` and `filesNotListed` are each 0, and the member\'s `factsNotListed` is 0: Syzygy '
+    'read every file that could declare a deployment and recorded every fact it read, and none declares one; and `unknown` where '
+    'it has no box and its reason is not null. An absent declaration is `none-declared` only where nothing could have hidden one '
+    '(VIS-2): it is never inferred from silence. A `drawn` or `too-many` view whose reason is not null is partial: what it shows '
+    'was declared, and something of the files it rests on was not read or not recorded. Two derivations of the same member give '
+    'the same view.'
 )
 
 TABLE = (
@@ -100,7 +117,7 @@ TABLE = (
     'v1\'s, in v1\'s order. The entry it adds is on the `deployment` row: the derived view `deployment-view`, which says that the '
     'deployment view of rule `deployment-view` version 1, where its state is `drawn`, is that row\'s view on a page that draws no '
     'figure of the row\'s kinds. No other row names a derived view. Table v1 is not changed by this version and stays the table a '
-    'draft of schema v24 or v25 is read against; table v2 is the table a v26 draft is read against. A change to a row, a kind or '
+    f'draft of schema {PRED_SCHEMA} or earlier that carries `pageType` is read against; table v2 is the table a v26 draft is read against. A change to a row, a kind or '
     'a derived view is a new table version, and a change to the rule is a new rule version, each by a change to this requirement.'
 )
 
@@ -109,27 +126,46 @@ DRAWN = (
     'coverage line, which for an earlier draft ends `No figure is drawn: no rule of this version draws one from these facts.`, '
     f'ends instead `The deployment view below is drawn by rule deployment-view version 1 from the facts of compose-file, '
     f'kubernetes-manifest and terraform-configuration.`; then, immediately before `<h2>Every declared fact</h2>`, where the state '
-    f'is `drawn`, one figure, drawn as a computed map\'s figure of version 2.9 is drawn (`data-visual-provenance="computed"`, '
-    f'`data-map="infrastructure"`, both forms, the legend `derived by Syzygy` and the tally), whose index is `map-infrastructure-1`, '
-    f'whose caption is `{CAPTION}` and whose fixed question, as version 2.74 gives one to each figure Syzygy draws itself, is '
-    f'`{QUESTION}`; where it is `too-many`, `<p class="map-note"><n> deployment boxes are declared: too many to draw in one figure, '
-    f'so they are listed below.</p>`; where it is `none-declared`, `<p class="deployment-omitted" data-deployment-view="none-declared">'
+    f'is `drawn`, one figure, drawn as version 2.9 draws a computed map\'s figure: `<figure class="computed-map" '
+    f'data-visual-provenance="computed" data-map="infrastructure">`, its drawing and its text form switched by the map\'s container '
+    f'query, its legend listing the line style of an Inferred element, and its tally reading `<b> boxes and <a> arrows, derived by '
+    f'Syzygy: 0 observed, <n> inferred, 0 unknown.`, `<b>` and `<a>` written as version 2.9 writes a count; its caption is '
+    f'`{CAPTION}` and its fixed question, as version 2.74 gives one to each figure Syzygy draws itself, is `{QUESTION}`; where it '
+    f'is `too-many`, `<p class="map-note"><n> deployment boxes are declared: too many to draw in one figure, so they are listed '
+    f'below.</p>`; where it is `none-declared`, `<p class="deployment-omitted" data-deployment-view="none-declared">'
     f'{NONE_SENTENCE}</p>`; and where it is `unknown`, `<p class="deployment-omitted" data-deployment-view="unknown" '
-    f'data-epistemic="unknown">{UNKNOWN_HEAD} <reason>.</p>`, `<reason>` being `{UNKNOWN_REASONS["manifests"]}` for `manifests`, '
-    f'`{UNKNOWN_REASONS["unread"]}` for `unread` and `{UNKNOWN_REASONS["not-listed"]}` for `not-listed`; where the member is not '
-    'established, that sentence follows the map\'s `Not established.` sentence. On each produced section or deep dive of `pageType` '
-    '`deployment` that has no figure of the `placement` kind table v2 lists for that row, produced and homed on it, and only where '
-    'the state is `drawn`, the same figure SHALL be drawn immediately after the figures whose home the page is, where the page\'s '
-    'own figures go, with the index `deployment-<id>`, `<id>` being the page\'s id, and the same caption, question, boxes, arrows, '
-    'marks and identities; nowhere else in the page does anything change. A page that draws a placement of its own shows that '
-    'figure and not the derived one, and no page of an earlier draft, and no page of any type but `deployment`, shows it. '
-    '`machine.json` SHALL carry, for a v26 draft, inside `computedMaps`, a member `deploymentView`: `{"rule": "deployment-view", '
-    '"ruleVersion": 1, "state", "boxes", "arrows"}`, `state` the view\'s state and `boxes` and `arrows` its counts (0 where it is '
-    'not `drawn` or `too-many`, the boxes it would hold where it is `too-many`, and no arrow then), and `computedMaps.infrastructure.'
-    'figures` counts the figure on the infrastructure map, 1 where the state is `drawn` and 0 otherwise. Which pages show the view '
-    'is not published as a member: the figure on a page is all that says so, and no page, `machine.json` or published record holds '
-    'a `pageType` value. The figure\'s labels are the facts\' values as the member holds them, which the member admits and value-'
-    'checks as version 2.7 states, so the figure shows nothing the infrastructure map\'s list does not.'
+    f'data-epistemic="unknown">{UNKNOWN_HEAD} <words>.</p>`, `<words>` being, for `manifests`, `{REASONS["manifests"]}`, and for '
+    f'each other reason its words followed by `{NOT_DECLARED}`: `{REASONS["withheld"]}` for `withheld`, `{REASONS["set-apart"]}` '
+    f'for `set-apart`, `{REASONS["unread"]}` for `unread`, `{REASONS["values-left-out"]}` for `values-left-out` and '
+    f'`{REASONS["not-listed"]}` for `not-listed`; where the member is not established, that sentence follows the map\'s `Not '
+    f'established.` sentence. Where the view is partial, `<p class="deployment-partial" data-epistemic="unknown">{PARTIAL_HEAD} '
+    f'<words>.</p>`, `<words>` its reason\'s words alone, follows the figure or the `too-many` note. On each produced section or '
+    'deep dive of `pageType` `deployment` that has no figure of the `placement` kind table v2 lists for that row, produced and '
+    'homed on it, and only where the state is `drawn`, the same figure SHALL be drawn immediately after the figures whose home '
+    'the page is, where the page\'s own figures go, with the same caption, question, boxes, arrows, legend, tally, marks and '
+    'identities, followed by the partial sentence where the view is partial. There it is drawn in one form: its drawing, in a '
+    '`<div class="diagram-scroll">`, followed by its text form, an `<ol class="deployment-list">` of the same items, both always '
+    'shown, so that the page needs no size query. This amends version 2.9\'s statement that a map figure\'s two forms are '
+    'switched by a container query, which holds on a map page and not on a deployment page; version 2.9\'s sentence that no page '
+    'but a map page carries a map style rule holds unchanged. A deployment page that shows the view changes in these bytes '
+    'alone: the figure, the partial sentence where it applies, and, where its figure\'s question is the first on the page, the '
+    'figure-question style rule version 2.74 gives a page holding one. The figure\'s index is `map-infrastructure-1` on the map, '
+    'and `_deployment-section-<id>` or `_deployment-deep-dive-<id>` on a section or deep dive whose id is `<id>`; as for every '
+    'map figure, the index gives the caption the id `diagram-title-<index>`, the text form the id `diagram-text-<index>`, the '
+    'drawing `aria-labelledby` and `aria-describedby` naming those two, and its arrowhead marker the id `arrow-<index>`. A '
+    'diagram\'s identity is a handle, whose first character is a letter or a digit, so an index beginning `_` is never a draft '
+    'figure\'s and none of these ids is one a draft figure on the page takes. A page that draws a placement of its own shows that '
+    'figure and not the derived one, and no page of an earlier draft, and no page of any type but `deployment`, shows it. The '
+    'copy on a deployment page is a map figure, as version 2.9 states one, and not a figure of the draft: check\'s figure fit '
+    'does not list it, the reading ledger does not count it, and it takes no entry in the fidelity verdict, the name index or '
+    'the contents; the size report measures each page as rendered, so the page\'s measures include it. `machine.json` SHALL '
+    'carry, for a v26 draft, inside `computedMaps`, a member `deploymentView`: `{"rule": "deployment-view", "ruleVersion": 1, '
+    '"state", "reason", "boxes", "arrows"}`, `state` and `reason` the view\'s, and `boxes` and `arrows` its counts (0 where it is '
+    'not `drawn` or `too-many`, the boxes it would hold where it is `too-many`, and no arrow then), and `computedMaps.'
+    'infrastructure.figures` counts the figure on the infrastructure map, 1 where the state is `drawn` and 0 otherwise. Which '
+    'pages show the view is not published as a member: the figure on a page is all that says so, and no page, `machine.json` or '
+    'published record holds a `pageType` value. The figure\'s labels are the facts\' values as the member holds them, which the '
+    'member admits and value-checks as version 2.7 states, so the figure shows nothing the infrastructure map\'s list does not.'
 )
 
 FINDINGS = (
@@ -183,36 +219,49 @@ SCENARIOS = f'''
 #### Scenario: A Compose file yields a deployment view whose every element is derived
 
 - **WHEN** a schema-v26 draft that passes check is rendered over a tree whose one candidate file of the three recognizers is `compose.yaml`, declaring the services `web`, with the image `nginx:1.25`, the port `8080:80` and a `depends_on` naming `db`, and `db`, with the image `postgres:16`
-- **THEN** the infrastructure map holds, immediately before `<h2>Every declared fact</h2>`, one figure with `data-visual-provenance="computed"` and `data-map="infrastructure"`, whose caption is `{CAPTION}` followed by `<span class="figure-question">{QUESTION}</span>`, with two boxes, `service web: nginx:1.25` and `service db: postgres:16`, and one arrow, `depends on`, from the first to the second, each box and the arrow Inferred and carrying the `data-manifest-id` of the fact it is drawn from, and the legend `derived by Syzygy`
-- **AND** its coverage line ends `The deployment view below is drawn by rule deployment-view version 1 from the facts of compose-file, kubernetes-manifest and terraform-configuration.`, `machine.json`'s `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "drawn", "boxes": 2, "arrows": 1}}` and `computedMaps.infrastructure.figures` is 1
+- **THEN** the infrastructure map holds, immediately before `<h2>Every declared fact</h2>`, one figure with `data-visual-provenance="computed"` and `data-map="infrastructure"`, whose caption is `{CAPTION}` followed by `<span class="figure-question">{QUESTION}</span>`, with two boxes, `service web: nginx:1.25` and `service db: postgres:16`, and one arrow, `depends on`, from the first to the second, each box and the arrow Inferred and carrying the `data-manifest-id` of the fact it is drawn from, and the tally `2 boxes and 1 arrow, derived by Syzygy: 0 observed, 3 inferred, 0 unknown.`
+- **AND** its coverage line ends `The deployment view below is drawn by rule deployment-view version 1 from the facts of compose-file, kubernetes-manifest and terraform-configuration.`, `machine.json`'s `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "drawn", "reason": null, "boxes": 2, "arrows": 1}}` and `computedMaps.infrastructure.figures` is 1
 - **AND** the port draws no box and stays in the map's list
 
 #### Scenario: A Kubernetes manifest and a Terraform configuration yield their objects, resources and modules
 
 - **WHEN** a schema-v26 draft that passes check is rendered over a tree whose candidate files of the three recognizers are a Kubernetes manifest at the path deploy/app.yaml, declaring a `Deployment` named `api` and a `Service` named `api`, and a Terraform configuration at the path infra/main.tf, declaring the resource `aws_instance` `web` and the module `vpc` from source `./modules/vpc`
-- **THEN** the infrastructure map's deployment figure holds four boxes, in this order, `Deployment api`, `Service api`, `aws_instance web` and `module vpc`, and no arrow, and `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "drawn", "boxes": 4, "arrows": 0}}`
+- **THEN** the infrastructure map's deployment figure holds four boxes, in this order, `Deployment api`, `Service api`, `aws_instance web` and `module vpc`, and no arrow, and `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "drawn", "reason": null, "boxes": 4, "arrows": 0}}`
 
 #### Scenario: A tree that declares nothing yields the reasoned omission
 
 - **WHEN** a schema-v26 draft that passes check, holding a produced section `dp` of `pageType` `deployment` that carries the `viewOmitted` `Nothing in the repository says where it runs.`, is rendered over a tree with no candidate file of `compose-file`, `kubernetes-manifest` or `terraform-configuration`
-- **THEN** the infrastructure map holds `<p class="deployment-omitted" data-deployment-view="none-declared">{NONE_SENTENCE}</p>` and no figure, `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "none-declared", "boxes": 0, "arrows": 0}}`, `computedMaps.infrastructure.figures` is 0, and no page holds a deployment figure
+- **THEN** the infrastructure map holds `<p class="deployment-omitted" data-deployment-view="none-declared">{NONE_SENTENCE}</p>` and no figure, `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "none-declared", "reason": null, "boxes": 0, "arrows": 0}}`, `computedMaps.infrastructure.figures` is 0, and no page holds a deployment figure
 - **AND** the same draft without the `viewOmitted` draws a finding of kind `page-view` at `$.sections[0].pageType` with the detail `` section dp: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted` ``
 
 #### Scenario: A declaration that cannot be read makes the view Unknown, never absent
 
 - **WHEN** a schema-v26 draft that passes check is rendered over a tree whose one candidate file of the three recognizers is a `compose.yaml` that the reader refuses (it uses an alias), so its file entry is Unknown and it lists no fact
-- **THEN** the infrastructure map holds `<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">{UNKNOWN_HEAD} {UNKNOWN_REASONS["unread"]}.</p>` and no figure, and `computedMaps.deploymentView.state` is `unknown`
+- **THEN** the infrastructure map holds `<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">{UNKNOWN_HEAD} {REASONS["unread"]}{NOT_DECLARED}.</p>` and no figure, and `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "unknown", "reason": "unread", "boxes": 0, "arrows": 0}}`
 - **AND** a produced section of `pageType` `deployment` that draws no `placement` and carries no `viewOmitted` draws the finding of kind `page-view` at its `pageType`, as where nothing is declared
+
+#### Scenario: A file Syzygy did not read, or a value it did not record, never yields an absent declaration
+
+- **WHEN** a schema-v26 draft that passes check is rendered over a tree whose one candidate file of the three recognizers is a `docker-compose.yml` under a `tests/` directory, which version 2.7 sets apart and does not read
+- **THEN** the infrastructure map holds `<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">{UNKNOWN_HEAD} {REASONS["set-apart"]}{NOT_DECLARED}.</p>`, no figure and no sentence that nothing is declared, and `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "unknown", "reason": "set-apart", "boxes": 0, "arrows": 0}}`
+- **AND** where the tree's one candidate is instead a `compose.yaml` whose one service's name is longer than the value bound of version 2.7, so no `service` fact is recorded and the entry's `valuesLeftOut` is 1, the map holds the same sentence with the words for `values-left-out` and `computedMaps.deploymentView.reason` is `values-left-out`
+- **AND** where the tree's one candidate is a `compose.yaml` whose path matches a secret detector, the reason is `withheld`
+
+#### Scenario: A view resting on a file that was not read says it may be incomplete
+
+- **WHEN** a schema-v26 draft that passes check, holding a produced section `dp` of `pageType` `deployment` that is the home of no diagram, is rendered over a tree holding the `compose.yaml` of the Compose scenario and a second `compose.yaml` under `b/` that the reader refuses
+- **THEN** the infrastructure map holds the deployment figure, followed by `<p class="deployment-partial" data-epistemic="unknown">{PARTIAL_HEAD} {REASONS["unread"]}.</p>`, and `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "drawn", "reason": "unread", "boxes": 2, "arrows": 1}}`
+- **AND** the page that renders `dp` holds the same figure followed by the same sentence
 
 #### Scenario: Too many declared boxes are listed, not drawn
 
 - **WHEN** a schema-v26 draft that passes check is rendered over a tree whose one candidate file of the three recognizers is a `compose.yaml` declaring 26 services and no image
-- **THEN** the infrastructure map holds `<p class="map-note">26 deployment boxes are declared: too many to draw in one figure, so they are listed below.</p>`, no figure, and all 26 `service` facts in its list, and `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "too-many", "boxes": 26, "arrows": 0}}`
+- **THEN** the infrastructure map holds `<p class="map-note">26 deployment boxes are declared: too many to draw in one figure, so they are listed below.</p>`, no figure, and all 26 `service` facts in its list, and `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "too-many", "reason": null, "boxes": 26, "arrows": 0}}`
 
 #### Scenario: A deployment page that draws no placement shows the derived view as its own
 
 - **WHEN** a schema-v26 draft holds a produced section `run` of `pageType` `runtime`, the home of a produced `flow`, and a produced section `dp` of `pageType` `deployment`, the home of no diagram and carrying no `viewOmitted`, and is checked and rendered over the tree of the Compose scenario
-- **THEN** check reports no finding of kind `page-view`, and the page that renders `dp` holds, immediately after the figures whose home `dp` is, the deployment figure with the index `deployment-dp`, the same caption, question, boxes, arrow and identities as the infrastructure map's, and the page that renders `run` holds no deployment figure
+- **THEN** check reports no finding of kind `page-view`, and the page that renders `dp` holds, immediately after the figures whose home `dp` is, the deployment figure whose caption has the id `diagram-title-_deployment-section-dp`, with the same caption, question, boxes, arrow, tally and identities as the infrastructure map's, drawn in one form, its drawing followed by `<ol class="deployment-list" id="diagram-text-_deployment-section-dp">`, and the page carries no map style rule, and the page that renders `run` holds no deployment figure
 - **AND** where `dp` instead carries the `viewOmitted` `Nothing is deployed.`, check reports a finding of kind `page-view` at `$.sections[1].viewOmitted` with the detail `` section dp: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted` ``
 - **AND** where `dp` is instead the home of a produced `placement`, its page shows that placement and no deployment figure, while the infrastructure map still holds its own
 
