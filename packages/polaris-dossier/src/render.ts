@@ -10,6 +10,7 @@ import {
 import { isRecord, sha256 } from '@syzygy/support';
 import { collectBlocks, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
 import { figurePlanFindings, withoutFigurePlan } from './figure-plan.js';
+import { withoutPageScaffolding } from './page-views.js';
 import { levelFindings, viewLevelsAt, withoutLevels } from './view-level.js';
 import { codeMarkFindings, codeMarksAt, withoutCodeMarks } from './code-marks.js';
 import { heroRegionFindings, heroRegionsAt, withoutHeroRegions } from './hero-regions.js';
@@ -26,7 +27,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { CONTAINMENT_KIND, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { CONTAINMENT_KIND, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -197,7 +198,8 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   }
   // A v14 draft renders exactly as the same draft without its figure plan (version 2.33); the plan's findings join the re-derivation.
   const planFindings = figurePlanFindings(doc);
-  doc = withoutFigurePlan(doc);
+  // A v24 draft renders exactly as the same draft without its pages' `pageType` and `viewOmitted` (version 2.74).
+  doc = withoutPageScaffolding(withoutFigurePlan(doc));
   // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
   // other reader is handed the draft without them.
   const walked = doc;
@@ -1126,6 +1128,9 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     return held ? WITHHELD_LABEL : title(container['title']);
   };
   const diagramRecords = list(doc['diagrams']).filter(isRecord);
+  // A v24 diagram's question (version 2.74), read as its title is: screened, and `Withheld item` where every element it draws is withheld.
+  const questionOf = (diagram: Readonly<Record<string, unknown>>, held: boolean): { readonly question?: string } =>
+    (hasPageViewForm(doc['schemaVersion']) && typeof diagram[QUESTION_FIELD] === 'string' ? { question: held ? WITHHELD_LABEL : title(diagram[QUESTION_FIELD]) } : {});
   // A v5 diagram names its page in `home` (syzygy-3efd.18). On a section it becomes the same diagram a v4 draft's `sectionId` gives, so
   // its page is byte-identical; on a deep dive it belongs to that deep dive's section; on the overview, to none.
   const diveSection = new Map(list(doc['deepDives']).filter(isRecord).map((dive) => [text(dive['id'])!, text(dive['sectionId'])!]));
@@ -1167,11 +1172,12 @@ export function buildLocalInput(inputs: BuildInputs): Built {
           : { kind, lanes: records('lanes').map(claimOf), steps: records('steps').map((step) => ({ ...claimOf(step), lane: text(step['lane'])! })) };
         return {
           id: text(diagram['id'])!, title: held ? WITHHELD_LABEL : title(diagram['title']), ...placement(diagram), kind, relationship: held ? WITHHELD_LABEL : title(diagram['relationship']),
-          nodes: [], edges: [], figure, disposition: disposition(diagram['disposition']),
+          nodes: [], edges: [], figure, disposition: disposition(diagram['disposition']), ...questionOf(diagram, held),
         };
       }
       return {
         id: text(diagram['id'])!, title: held ? WITHHELD_LABEL : title(diagram['title']), ...placement(diagram), kind: diagram['kind'] as DossierDraft['diagrams'][number]['kind'], relationship: held ? WITHHELD_LABEL : title(diagram['relationship']),
+        ...questionOf(diagram, held),
         nodes: list(diagram['nodes']).filter(isRecord).map((node) => {
           const { held: gone } = element('', node);
           return { id: text(node['id'])!, label: gone === undefined ? title(node['label']) : WITHHELD_LABEL, sourceIds: cites(text(node['id'])!, node), epistemic: markOf(node, gone) };

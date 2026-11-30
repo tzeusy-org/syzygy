@@ -99,14 +99,14 @@ describe('brief: issued', () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v31', schemaVersion: 'polaris-dossier-local-draft-v23',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v32', schemaVersion: 'polaris-dossier-local-draft-v24',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
     expect(brief).toContain('Repository role: observed-source (Inferred); governance-root material keeps this same repository identity.');
     expect(brief).toContain(`- Run: \`${RUN_ID}\``);
     expect(brief).toContain(`- Pinned revision: \`${REV}\` (label-in-run-json)`);
-    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v23\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
+    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v24\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
     expect(brief).toContain('Your draft names that revision in `pinnedRevision`');
     expect(brief).toContain('Write it to `drafts/next.json` in the run directory and run `syzygy dossier check <run>`;');
     // The one quotation form, with an example, and what quoted text without it is: the brief and the schema say the same.
@@ -129,8 +129,8 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v31', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
-      schemaVersion: 'polaris-dossier-local-draft-v23', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v32', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      schemaVersion: 'polaris-dossier-local-draft-v24', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
       deadline: { declared: 'PT1H', seconds: 3600, endsAt: '2026-10-07T13:00:00.000Z' },
       files: { brief: { name: 'brief.md', sha256: sha(brief) }, draftSchema: { name: 'draft.schema.json', sha256: sha(schema) } },
@@ -374,6 +374,8 @@ const DEPTH_PARAGRAPH = 'A reader can read each page for 30 seconds, for 5 minut
 // The running-example paragraph of brief v30 (version 2.66), copied from the requirement.
 const EXAMPLE_PARAGRAPH = 'Follow one running example through the dossier. In `example` give it a `title`, the case it follows, and 2 to 12 `steps`, each the `id` of one cited Inferred paragraph of a section or a subsection that tells the example at that point. Start from a real test or example of the project, keep the steps in the order of the pages, and give every page that holds a section at least one step, or, where the example does not honestly pass through a page, name one of its sections in `passesBy` with a short reason; never write a paragraph only to give a page a step. Syzygy links the steps in a ribbon at the top of each page that holds one. To explain a part by comparing it with something familiar, use an `analogy` element: `likeness`, the comparison, marked `non-normative`, and `limit`, an Inferred paragraph that cites the code showing where the comparison stops holding. An analogy helps a reader; it never says what the code does.';
 // The state-figure paragraph of brief v31 (version 2.67), copied from the requirement.
+// Brief v32's paragraph (version 2.74), as the requirement writes it.
+const PAGE_VIEW_PARAGRAPH = 'Give every diagram a `question`: the one question it answers, as a reader would ask it, in at most 300 characters. Syzygy prints it in the figure\'s caption, under its title; it may repeat the `figurePlan` question for the figure\'s place, which is never published. Give every section and deep dive a `pageType`, the type of page it is, from page-view table `polaris-dossier-page-views-v1`: `building-blocks`, the parts something is made of, owes a `containment`, `boundary` or `dependency` figure; `runtime`, what happens when it runs, a `flow`, `sequence`, `swimlane`, `state`, `lifecycle` or `state-machine`; `deployment`, where it runs, a `placement`; `workflow`, one workflow, a `sequence` or `swimlane`; `alternatives`, named alternatives compared, a `matrix`; and `narrative`, any other page, none. The view a page owes is a produced diagram homed on that page. Where a page cannot draw it, say why in `viewOmitted`, in at most 300 characters. Check refuses a page that owes a view and has neither, and a `viewOmitted` on a page that draws its view or owes none. `pageType` and `viewOmitted` are never published; the overview has no page type and leads with its hero.';
 const STATE_PARAGRAPH = 'Draw the states something can be in, and the transitions between them, as a diagram whose `kind` is `state`. List 2 to 12 `states`, top to bottom in the order a reader should meet them, each with `id`, `label`, `epistemic` and `citations` as a node has, and 1 to 30 `transitions`, each with `id`, `label`, `epistemic` and `citations` as an edge has, naming in `from` the state it leaves and in `to` the state it enters, the same state for one that stays where it is. The order is only the drawing\'s: say which state comes first in a label, with its citations. Syzygy draws a transition to the next state as a short arrow and every other one, a loop, one going back or one skipping ahead, on its own lane, numbered beside its label; on a narrow screen it lists the transitions. Every state is left or entered by a transition. A `state` figure cannot be the hero, a walk\'s figure or a view; `lifecycle` and `state-machine` are still accepted and draw as a graph, as before.';
 // The regions paragraph of brief v27 (version 2.59), copied from the requirement.
 const REGIONS_PARAGRAPH = 'Where your Poles explain the parts the hero draws, add `regions` to the figure form of `hero`: `[{"element": <the id of a node the hero draws>, "pole": <the label of the Pole whose pages explain that part, written exactly as that Pole\'s label>}, ...]`, 1 to 50 regions, one to a node. The overview then links that node\'s box in the hero, and its entry in the figure\'s list, to the Pole\'s page, and marks the box with the Pole\'s name and colour. A region states nothing itself: leave out a node no Pole explains.';
@@ -394,14 +396,14 @@ describe('brief: shape packs (version 2.4)', () => {
     const schemaSha = sha(read(run, 'draft.schema.json'));
     const lines = golden.split('\n');
     const swap = (from: string, to: string): void => { const at = lines.indexOf(from); expect(at).toBeGreaterThan(-1); lines[at] = to; };
-    swap('- Brief version: `polaris-dossier-brief-v10`', '- Brief version: `polaris-dossier-brief-v31`');
+    swap('- Brief version: `polaris-dossier-brief-v10`', '- Brief version: `polaris-dossier-brief-v32`');
     // Brief v31 (version 2.67) names readability guidance v6, whose rule that diagrams lead names the `state` figure.
     swap('## Readability (`polaris-dossier-readability-v5`)', '## Readability (`polaris-dossier-readability-v6`)');
     const lead = lines.findIndex((line) => line.startsWith('2. Diagrams lead, prose follows.'));
     expect(lines[lead]!.split('a `lifecycle` or `state-machine` for states').length).toBe(2);
     lines[lead] = lines[lead]!.replace('a `lifecycle` or `state-machine` for states', 'a `state` figure for states and the transitions between them');
     swap('- Draft schema: `polaris-dossier-local-draft-v5`, in `draft.schema.json` beside this brief (sha256 `36320b3ee0ce3a85ef4b9148db5aa5e7c4689a1746a6d6cf21110dfb99538dcc`)',
-      `- Draft schema: \`polaris-dossier-local-draft-v23\`, in \`draft.schema.json\` beside this brief (sha256 \`${schemaSha}\`)`);
+      `- Draft schema: \`polaris-dossier-local-draft-v24\`, in \`draft.schema.json\` beside this brief (sha256 \`${schemaSha}\`)`);
     const sections = lines.findIndex((line) => line.startsWith('Write one section per topic, in this order, each section\'s `id` the topic\'s id'));
     expect(sections).toBeGreaterThan(-1);
     // Brief v11 (version 2.4) added the thesis paragraph; brief v12 (version 2.5) the figure-kinds paragraph immediately after it.
@@ -435,6 +437,8 @@ describe('brief: shape packs (version 2.4)', () => {
     lines.splice(lines.indexOf(DEPTH_PARAGRAPH) + 2, 0, EXAMPLE_PARAGRAPH, '');
     // Brief v31 (version 2.67) added the state-figure paragraph immediately after the running-example paragraph.
     lines.splice(lines.indexOf(EXAMPLE_PARAGRAPH) + 2, 0, STATE_PARAGRAPH, '');
+    // Brief v32 (version 2.74) added the page-view paragraph immediately after the state-figure paragraph.
+    lines.splice(lines.indexOf(STATE_PARAGRAPH) + 2, 0, PAGE_VIEW_PARAGRAPH, '');
     expect(lines[lines.indexOf(CONTAINMENT_PARAGRAPH) - 2]!.startsWith('Name the dossier\'s hero in `hero`')).toBe(true);
     // Brief v21 (version 2.32) added the question-kinds paragraph immediately after the worth-knowing paragraph.
     lines.splice(lines.indexOf('## Task routes'), 0, QUESTION_KINDS_PARAGRAPH, '');
