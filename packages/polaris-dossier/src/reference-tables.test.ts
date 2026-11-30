@@ -125,6 +125,8 @@ describe('reference tables (version 2.72)', () => {
       'conf/dup.toml': '[other]\na = 1\na = 2\n[settings]\nx = { summary = "s" }\n',
       'conf/rootdup.toml': 'a = 1\na = 2\n[settings]\nx = { summary = "s" }\n',
       'conf/settings.toml': 'title = "t"\n[settings]\nport = { summary = "The port.", default = "8080" }\nhost = { summary = "The host." }\n',
+      'api/dupe.yaml': 'info:\n  a: 1\n  a: 2\npaths:\n  /a:\n    summary: a\n',
+      'api/mixed.yaml': 'openapi: 3.0.0\n---\nx: 1\n',
       'api/none.yaml': 'openapi: 3.0.0\n',
       'api/openapi.yaml': 'openapi: 3.0.0\npaths:\n  /users:\n    summary: List users\n  /items:\n    summary: List items\n',
       'api/two.yaml': 'paths:\n  /a:\n    summary: a\n---\npaths: {}\n',
@@ -139,7 +141,7 @@ describe('reference tables (version 2.72)', () => {
       { key: 'host', cells: ['The host.', null], path: 'conf/settings.toml', lines: [4, 4] },
       { key: 'port', cells: ['The port.', '8080'], path: 'conf/settings.toml', lines: [3, 3] },
     ]);
-    expect(routes!.files).toEqual([unknown('api/none.yaml', 'unparsed', 'field-type'), inferred('api/openapi.yaml', 2), unknown('api/two.yaml', 'unparsed', 'beyond-reader')]);
+    expect(routes!.files).toEqual([unknown('api/dupe.yaml', 'unparsed', 'syntax'), unknown('api/mixed.yaml', 'unparsed', 'field-type'), unknown('api/none.yaml', 'unparsed', 'field-type'), inferred('api/openapi.yaml', 2), unknown('api/two.yaml', 'unparsed', 'beyond-reader')]);
     expect(routes!.rows).toEqual([
       { key: '/items', cells: ['List items'], path: 'api/openapi.yaml', lines: [5, 6] },
       { key: '/users', cells: ['List users'], path: 'api/openapi.yaml', lines: [3, 4] },
@@ -156,8 +158,10 @@ describe('reference tables (version 2.72)', () => {
       'ok/commands/long.json': `{"M": {"note": "${'x'.repeat(257)}"}}\n`,
       'ok/commands/secret.json': `{"T": {"note": "${TOKEN}"}}\n`,
       'tests/commands/a.json': '{"U": {}}\n',
+      [`vendor/commands/${SECRET_DIR}.json`]: '{"W": {}}\n',
       'vendor/commands/a.json': '{"V": {}}\n',
     };
+    expect(V2.screenPath(`vendor/commands/${SECRET_DIR}.json`)).toBe('secret-detector-match');
     expect([V2.screenPath('.docker/commands/a.json'), V2.screenPath('governance/commands/a.json'), V2.screenPath('ok/commands/good.json')])
       .toEqual(['denied-path', 'unknown-extraction-class', undefined]);
     const f = fixture(tree, ['ok/commands/good.json', 'ok/commands/long.json', 'ok/commands/secret.json']);
@@ -166,7 +170,7 @@ describe('reference tables (version 2.72)', () => {
       inferred('ok/commands/good.json', 1, 2), inferred('ok/commands/long.json', 0, 1), unknown('ok/commands/secret.json', 'secret-detector-match'),
       unknown('.docker/commands/a.json', 'denied-path'), unknown('governance/commands/a.json', 'unknown-extraction-class'), unknown('ok/commands/link.json', 'symbolic-link'),
     ]);
-    expect([t.candidates, t.secretPathsLeftOut, t.setApart, t.inferred, t.unknown, t.valuesLeftOut, t.complete]).toEqual([9, 1, 2, 2, 4, 3, false]);
+    expect([t.candidates, t.secretPathsLeftOut, t.setApart, t.inferred, t.unknown, t.valuesLeftOut, t.complete]).toEqual([10, 2, 2, 2, 4, 3, false]);
     expect(t.rows).toEqual([{ key: 'K', cells: ['fine'], path: 'ok/commands/good.json', lines: [1, 1] }]);
     expect(f.asked).toEqual(['ok/commands/good.json', 'ok/commands/long.json', 'ok/commands/secret.json']);
     const text = JSON.stringify(t);
