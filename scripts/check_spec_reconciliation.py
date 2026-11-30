@@ -11258,14 +11258,6 @@ def check_routes(root, pop, report):
             declarations.append(match.groups() if match else None)
         selected = 1 if screening_state == "effective" else 0
         advice_state, _advice, _records, _subjects = p5_advice_binding(root)
-        if clip_binding(root)[0] is not None:
-            # The CLI and library packs's own sentence states the current total; the earlier sentences state theirs.
-            if scoped_route_lines(status, (CLIP_COUNT_SCOPE,)) != [
-                    f"{CLIP_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
-                findings.append(f"`{STATUS}` does not declare the exact CLI and library packs census")
-            want = (want[0], str(int(want[1]) - clip_delta(root, findings)))
-        elif scoped_route_lines(status, (CLIP_COUNT_SCOPE,)):
-            findings.append(f"`{STATUS}` declares a CLI and library packs census while it is not in force")
         if sizecov_binding(root)[0] is not None:
             # The size and coverage's own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (SIZECOV_COUNT_SCOPE,)) != [
@@ -11274,6 +11266,14 @@ def check_routes(root, pop, report):
             want = (want[0], str(int(want[1]) - sizecov_delta(root, findings)))
         elif scoped_route_lines(status, (SIZECOV_COUNT_SCOPE,)):
             findings.append(f"`{STATUS}` declares a size and coverage census while it is not in force")
+        if clip_binding(root)[0] is not None:
+            # The CLI and library packs's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CLIP_COUNT_SCOPE,)) != [
+                    f"{CLIP_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact CLI and library packs census")
+            want = (want[0], str(int(want[1]) - clip_delta(root, findings)))
+        elif scoped_route_lines(status, (CLIP_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a CLI and library packs census while it is not in force")
         if stferr_binding(root)[0] is not None:
             # The state figure errata's own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (STFERR_COUNT_SCOPE,)) != [
