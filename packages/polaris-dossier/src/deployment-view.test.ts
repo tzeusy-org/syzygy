@@ -69,8 +69,33 @@ describe('deployment view (rule deployment-view version 1, version 2.77)', () =>
 
   it('Unknown, never none declared, where a candidate file could not be read for facts', async () => {
     expect(deploymentView(await member({ 'compose.yaml': 'services:\n  - web\n' }))).toEqual({ state: 'unknown', reason: 'unread', boxes: [], arrows: [] });
-    // A box from another file still draws: the state is `drawn` wherever there is a box.
-    expect(deploymentView(await member({ 'compose.yaml': 'services:\n  - web\n', 'infra/main.tf': TERRAFORM })).state).toBe('drawn');
+  });
+
+  it('Unknown for a candidate set apart, one left out for its path, and a value left out, each with its reason', async () => {
+    expect(deploymentView(await member({ 'tests/docker-compose.yml': COMPOSE }))).toEqual({ state: 'unknown', reason: 'set-apart', boxes: [], arrows: [] });
+    // A fake token assembled from pieces, as a directory name: a secret detector matches the path, so the file is never read.
+    const secret = ['gh', 'p_', 'k'.repeat(36)].join('');
+    expect(deploymentView(await member({ [`${secret}/compose.yaml`]: COMPOSE }))).toEqual({ state: 'unknown', reason: 'withheld', boxes: [], arrows: [] });
+    // The one service's name is past the value bound, so no `service` fact is recorded.
+    expect(deploymentView(await member({ 'compose.yaml': `services:\n  ${'s'.repeat(300)}:\n    image: a\n` }))).toEqual({ state: 'unknown', reason: 'values-left-out', boxes: [], arrows: [] });
+  });
+
+  it('reads the reasons in order: a set-apart candidate before an unread one', async () => {
+    expect(deploymentView(await member({ 'tests/docker-compose.yml': COMPOSE, 'compose.yaml': 'services:\n  - web\n' })).reason).toBe('set-apart');
+  });
+
+  it('a drawn view resting on an unread file is partial: drawn, with its reason', async () => {
+    expect(deploymentView(await member({ 'b/compose.yaml': 'services:\n  - web\n', 'infra/main.tf': TERRAFORM }))).toEqual({
+      state: 'drawn', reason: 'unread', boxes: [{ id: '_manifest-1', label: 'aws_instance web' }, { id: '_manifest-2', label: 'module vpc' }], arrows: [],
+    });
+  });
+
+  it('reads the three recognizers alone: an unread Makefile or CMake file leaves an absent declaration absent', async () => {
+    const m = await member({ Makefile: 'build: $(\n', 'CMakeLists.txt': 'add_executable(\n' });
+    if (m.state !== 'derived') throw new Error('expected a derived member');
+    // Precondition: both files are Unknown to their own recognizers.
+    expect(m.recognizers.filter((r) => r.rule === 'makefile' || r.rule === 'cmake-lists').map((r) => [r.rule, r.unknown])).toEqual([['makefile', 1], ['cmake-lists', 1]]);
+    expect(deploymentView(m)).toEqual({ state: 'none-declared', reason: null, boxes: [], arrows: [] });
   });
 
   it('Unknown for `manifests` where no member is established, and for `not-listed` where facts are counted and not listed', () => {

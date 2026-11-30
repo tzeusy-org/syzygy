@@ -263,11 +263,12 @@ export type LocalManifestFacts =
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 
 /** The deployment view of rule `deployment-view` version 1 (REQ-polaris-generation-034 version 2.77): boxes and arrows projected from the
- * Compose, Kubernetes and Terraform facts of `manifestFacts`, each keeping its fact's identity, and one of four states. `reason` is set only
- * where the state is `unknown`; `arrows` is empty unless the state is `drawn`, and `boxes` empty unless it is `drawn` or `too-many`. */
+ * Compose, Kubernetes and Terraform facts of `manifestFacts`, each keeping its fact's identity, one of four states, and the first reason
+ * that applies, or null: with no box a reason makes the state `unknown`, and with boxes it makes the view partial. `arrows` is empty unless
+ * the state is `drawn`, and `boxes` empty unless it is `drawn` or `too-many`. */
 export interface LocalDeploymentView {
   readonly state: 'drawn' | 'too-many' | 'none-declared' | 'unknown';
-  readonly reason: 'manifests' | 'unread' | 'not-listed' | null;
+  readonly reason: 'manifests' | 'withheld' | 'set-apart' | 'unread' | 'values-left-out' | 'not-listed' | null;
   readonly boxes: readonly { readonly id: string; readonly label: string }[];
   readonly arrows: readonly { readonly id: string; readonly from: string; readonly to: string }[];
 }

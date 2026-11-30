@@ -58,7 +58,7 @@ function pinnedTree(files: Record<string, string>, gitlinks: readonly string[] =
   return { origin, commit: git('rev-parse', 'HEAD') };
 }
 
-let A: Pinned, C: Pinned, K: Pinned, T: Pinned, U: Pinned;
+let A: Pinned, C: Pinned, K: Pinned, T: Pinned, U: Pinned, S: Pinned, P: Pinned;
 let renderLocalDossier: DossierRenderer;
 beforeAll(async () => {
   renderLocalDossier = ((await import(RENDERER_MODULE)) as { renderLocalDossier: DossierRenderer }).renderLocalDossier;
@@ -68,6 +68,10 @@ beforeAll(async () => {
   T = pinnedTree({ ...TREE_A, 'infra/main.tf': TERRAFORM });
   // A Compose file that does not parse: its facts are Unknown, so the view is too.
   U = pinnedTree({ ...TREE_A, 'compose.yaml': 'services:\n  - web\n' });
+  // A Compose file under `tests/`, which version 2.7 sets apart and never reads.
+  S = pinnedTree({ ...TREE_A, 'tests/docker-compose.yml': COMPOSE });
+  // The Compose tree with a second Compose file that does not parse: the view is drawn and partial.
+  P = pinnedTree({ ...TREE_A, 'compose.yaml': COMPOSE, 'b/compose.yaml': 'services:\n  - web\n' });
 });
 
 const OK: GateState = { state: 'ok', record: 'FIXTURE-ACT' };
@@ -224,6 +228,8 @@ const computedFigure = (page: string, index: string): string | undefined => {
 };
 /** A figure's text form: each list item's text, tags removed. */
 const listOf = (figure: string): string[] => [...figure.matchAll(/<li class="inferred">(.*?)<\/li>/gu)].map((m) => m[1]!.replace(/<[^>]+>/gu, ''));
+/** The map forms' style rule, which only a map page carries (version 2.9). */
+const MAP_STYLE = '.map-forms{container-type:inline-size}';
 const manifestIds = (figure: string): string[] => [...new Set([...figure.matchAll(/data-manifest-id="([^"]+)"/gu)].map((m) => m[1]!))];
 
 describe('deployment view: check (version 2.77, table v2)', () => {
@@ -266,22 +272,31 @@ describe('deployment view: render (version 2.77)', () => {
     expect(map.indexOf('</figure>')).toBeLessThan(map.indexOf('<h2>Every declared fact</h2>'));
     // The same figure on the deployment page, after its own figures, indexed by the page; none on the narrative page's section.
     const page = files.get('index.html')!;
-    const onPage = computedFigure(page, 'deployment-s2')!;
+    const onPage = computedFigure(page, '_deployment-section-s2')!;
     expect(listOf(onPage)).toEqual(listOf(figure));
-    expect(page.indexOf('id="section-s2"')).toBeLessThan(page.indexOf('diagram-title-deployment-s2'));
-    expect(page).not.toContain('diagram-title-deployment-s1');
-    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'drawn', boxes: 3, arrows: 2 });
+    // One form on the page: the drawing, then its text form, with no form switch and no map style rule on the page.
+    expect(onPage).toContain('<div class="diagram-scroll"><svg');
+    expect(onPage).toContain('</svg></div><ol class="deployment-list" id="diagram-text-_deployment-section-s2">');
+    expect(onPage).toContain('aria-labelledby="diagram-title-_deployment-section-s2" aria-describedby="diagram-text-_deployment-section-s2"');
+    expect(onPage).not.toContain('map-forms');
+    expect(page).not.toContain(MAP_STYLE);
+    expect(map).toContain(MAP_STYLE);
+    expect(onPage).toContain('<p class="diagram-tally">3 boxes and 2 arrows, derived by Syzygy: 0 observed, 5 inferred, 0 unknown.</p>');
+    expect(page.indexOf('id="section-s2"')).toBeLessThan(page.indexOf('diagram-title-_deployment-section-s2'));
+    expect(page).not.toContain('diagram-title-_deployment-section-s1');
+    expect(page).not.toContain('deployment-partial');
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'drawn', reason: null, boxes: 3, arrows: 2 });
     expect(machine['computedMaps']['infrastructure']['figures']).toBe(1);
-    expect(JSON.stringify(machine)).not.toContain('deployment-s2');
+    expect(JSON.stringify(machine)).not.toContain('_deployment-');
   });
 
   it('Kubernetes and Terraform: one box per object, resource and module, and no arrow', async () => {
     const k = await rendered(K, deploymentDraft());
     expect(listOf(computedFigure(k.files.get(MAP)!, 'map-infrastructure-1')!)).toEqual(['Deployment api', 'Service with no name']);
-    expect(k.machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'drawn', boxes: 2, arrows: 0 });
+    expect(k.machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'drawn', reason: null, boxes: 2, arrows: 0 });
     const t = await rendered(T, deploymentDraft());
     expect(listOf(computedFigure(t.files.get(MAP)!, 'map-infrastructure-1')!)).toEqual(['aws_instance web', 'module vpc']);
-    expect(t.machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'drawn', boxes: 2, arrows: 0 });
+    expect(t.machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'drawn', reason: null, boxes: 2, arrows: 0 });
   });
 
   it('none declared: says so on the map, draws no figure anywhere, and publishes the state', async () => {
@@ -289,21 +304,38 @@ describe('deployment view: render (version 2.77)', () => {
     const map = files.get(MAP)!;
     expect(map).toContain('<p class="deployment-omitted" data-deployment-view="none-declared">No deployment view is drawn: no Compose file, Kubernetes manifest or Terraform configuration of the tree declares a service, an object, a resource or a module.</p><h2>Every declared fact</h2>');
     expect(computedFigure(map, 'map-infrastructure-1')).toBeUndefined();
-    expect(files.get('index.html')).not.toContain('diagram-title-deployment-');
-    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'none-declared', boxes: 0, arrows: 0 });
+    expect(files.get('index.html')).not.toContain('diagram-title-_deployment-');
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'none-declared', reason: null, boxes: 0, arrows: 0 });
     expect(machine['computedMaps']['infrastructure']['figures']).toBe(0);
   });
 
   it('Unknown: names the reason, never that nothing is declared', async () => {
     const { files, machine } = await rendered(U, deploymentDraft(OMITTED));
-    expect(files.get(MAP)).toContain('<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown: a candidate file of these rules was not read for facts or is not listed, and none read declares a service, an object, a resource or a module.</p>');
+    expect(files.get(MAP)).toContain('<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown: a candidate file of these rules is Unknown, or is read and counted and not listed, and no fact recorded declares a service, an object, a resource or a module.</p>');
     expect(files.get(MAP)).not.toContain('data-deployment-view="none-declared"');
-    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'unknown', boxes: 0, arrows: 0 });
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'unknown', reason: 'unread', boxes: 0, arrows: 0 });
+  });
+
+  it('a set-apart candidate and nothing else: Unknown with its reason, and the deployment page owes its view', async () => {
+    const { files, machine } = await rendered(S, deploymentDraft(OMITTED));
+    expect(files.get(MAP)).toContain('<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown: a candidate file of these rules is set apart as vendored, generated or test content, and no fact recorded declares a service, an object, a resource or a module.</p>');
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'unknown', reason: 'set-apart', boxes: 0, arrows: 0 });
+    expect(await findingsOf(S, deploymentDraft())).toEqual({ outcome: 'findings', findings: [{ kind: 'page-view', at: '$.sections[1].pageType', detail: OWES('section s2', 'deployment', 'placement') }] });
+  });
+
+  it('a partial view says it may be incomplete on the map and on the page, and still serves as the page\'s view', async () => {
+    expect(await findingsOf(P, deploymentDraft())).toEqual(PASSED);
+    const { files, machine } = await rendered(P, deploymentDraft());
+    const partial = '<p class="deployment-partial" data-epistemic="unknown">This view may be incomplete: a candidate file of these rules is Unknown, or is read and counted and not listed.</p>';
+    const map = files.get(MAP)!;
+    expect(map).toContain(`</figure>${partial}<h2>Every declared fact</h2>`);
+    expect(files.get('index.html')).toContain(`</figure>${partial}`);
+    expect(machine['computedMaps']['deploymentView']).toEqual({ rule: 'deployment-view', ruleVersion: 1, state: 'drawn', reason: 'unread', boxes: 3, arrows: 2 });
   });
 
   it('a page drawing its own placement shows it and not the derived figure', async () => {
     const { files } = await rendered(C, deploymentDraft({}, [PLACEMENT('f-place', on('s2'))]));
-    expect(files.get('index.html')).not.toContain('diagram-title-deployment-s2');
+    expect(files.get('index.html')).not.toContain('diagram-title-_deployment-section-s2');
     expect(computedFigure(files.get(MAP)!, 'map-infrastructure-1')).toBeDefined();
   });
 
@@ -311,7 +343,7 @@ describe('deployment view: render (version 2.77)', () => {
     const doc = viewDraft([section('s1', 'narrative')], [], [dive('d1', 'deployment')]);
     const { files } = await rendered(C, doc);
     const page = [...files.entries()].find(([, body]) => body.includes('id="deep-dive-d1"'))![1];
-    expect(listOf(computedFigure(page, 'deployment-d1')!)).toEqual(['service web: nginx:1.27 depends on service api: app/api:2', 'service api: app/api:2 depends on service db: postgres:16']);
+    expect(listOf(computedFigure(page, '_deployment-deep-dive-d1')!)).toEqual(['service web: nginx:1.27 depends on service api: app/api:2', 'service api: app/api:2 depends on service db: postgres:16']);
   });
 
   it('keeps a v24 draft\'s bytes: no figure on the map, its old ending, and no deploymentView member', async () => {

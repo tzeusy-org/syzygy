@@ -17,9 +17,23 @@ export const DEPLOYMENT_VIEW_MAX_BOXES = 25;
 type Fact = Extract<ManifestFacts, { state: 'derived' }>['facts'][number];
 const text = (fact: Fact, member: string): string => { const v = fact[member]; return typeof v === 'string' ? v : ''; };
 
-/** The view of `member`, or of no member (`undefined`, where none was derived). */
+/** The view's reason (version 2.77): the first that applies, from the member and its entries of the three recognizers, or null. */
+function reasonOf(member: ManifestFacts | undefined): LocalDeploymentView['reason'] {
+  if (member === undefined || member.state !== 'derived') return 'manifests';
+  const entries = member.recognizers.filter((r) => DEPLOYMENT_VIEW_RULES.includes(r.rule));
+  if (entries.some((r) => r.secretPathsLeftOut > 0)) return 'withheld';
+  if (entries.some((r) => r.setApart > 0)) return 'set-apart';
+  if (entries.some((r) => r.unknown > 0 || r.filesNotListed > 0)) return 'unread';
+  if (entries.some((r) => r.valuesLeftOut > 0)) return 'values-left-out';
+  if (member.factsNotListed > 0) return 'not-listed';
+  return null;
+}
+
+/** The view of `member`, or of no member (`undefined`, where none was derived). Its reason is set wherever one applies: with no box it makes
+ * the view Unknown, and with boxes it makes the view partial. `none-declared` only where no box and no reason (VIS-2). */
 export function deploymentView(member: ManifestFacts | undefined): LocalDeploymentView {
-  if (member === undefined || member.state !== 'derived') return { state: 'unknown', reason: 'manifests', boxes: [], arrows: [] };
+  const reason = reasonOf(member);
+  if (member === undefined || member.state !== 'derived') return { state: 'unknown', reason, boxes: [], arrows: [] };
   const facts = member.facts.filter((fact) => DEPLOYMENT_VIEW_RULES.includes(fact.rule));
   const images = (fact: Fact): Fact[] => facts.filter((other) => other.fact === 'service-image' && other.path === fact.path && text(other, 'service') === text(fact, 'service'));
   const boxes = facts.flatMap((fact): { id: string; label: string }[] => {
@@ -34,7 +48,7 @@ export function deploymentView(member: ManifestFacts | undefined): LocalDeployme
       default: return [];
     }
   });
-  if (boxes.length > DEPLOYMENT_VIEW_MAX_BOXES) return { state: 'too-many', reason: null, boxes, arrows: [] };
+  if (boxes.length > DEPLOYMENT_VIEW_MAX_BOXES) return { state: 'too-many', reason, boxes, arrows: [] };
   if (boxes.length > 0) {
     // The first `service` fact of the file naming each end; a `depends_on` naming no service of its file draws no arrow.
     const serviceBox = (path: string, name: string): string | undefined => facts.find((fact) => fact.fact === 'service' && fact.path === path && text(fact, 'service') === name)?.id;
@@ -43,11 +57,7 @@ export function deploymentView(member: ManifestFacts | undefined): LocalDeployme
       const from = serviceBox(fact.path, text(fact, 'from')), to = serviceBox(fact.path, text(fact, 'to'));
       return from === undefined || to === undefined ? [] : [{ id: fact.id, from, to }];
     });
-    return { state: 'drawn', reason: null, boxes, arrows };
+    return { state: 'drawn', reason, boxes, arrows };
   }
-  // No box: an absent declaration only where every file that could declare one was read and listed, and no fact is counted unlisted (VIS-2).
-  const recognizers = member.recognizers.filter((r) => DEPLOYMENT_VIEW_RULES.includes(r.rule));
-  if (recognizers.some((r) => r.unknown > 0 || r.filesNotListed > 0)) return { state: 'unknown', reason: 'unread', boxes: [], arrows: [] };
-  if (member.factsNotListed > 0) return { state: 'unknown', reason: 'not-listed', boxes: [], arrows: [] };
-  return { state: 'none-declared', reason: null, boxes: [], arrows: [] };
+  return reason === null ? { state: 'none-declared', reason, boxes: [], arrows: [] } : { state: 'unknown', reason, boxes: [], arrows: [] };
 }
