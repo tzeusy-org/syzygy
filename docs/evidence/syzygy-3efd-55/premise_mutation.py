@@ -20,11 +20,18 @@ CHECK = 'packages/polaris-dossier/src/check.ts'
 RENDER = 'packages/polaris-dossier/src/render.ts'
 PREMISE_FN = 'export function isPremisePath('
 FINDING_FN = 'export function premiseFindings('
+HELD_FN = 'export function premiseHeldPaths('
+VOG_FN = 'export function vendoredOrGeneratedPath('
 MUTANTS = [
-    ('vendored-kept', DERIVE, PREMISE_FN, 'outermostUnder(segments, VENDORED_PATH.segments) !== undefined || ', ''),
-    ('generated-segment-kept', DERIVE, PREMISE_FN, ' || outermostUnder(segments, GENERATED_PATH.segments) !== undefined) return false;', ') return false;'),
-    ('generated-name-kept', DERIVE, PREMISE_FN,
-     "if ((GENERATED_PATH.basenames as readonly string[]).includes(basename) || GENERATED_PATH.suffixes.some((suffix) => basename.endsWith(suffix))) return false;", ''),
+    ('vendored-or-generated-kept', DERIVE, PREMISE_FN, '  if (vendoredOrGeneratedPath(path)) return false;\n', ''),
+    ('vendored-segment-ignored', DERIVE, VOG_FN, 'return outermostUnder(segments, VENDORED_PATH.segments) !== undefined || ', 'return '),
+    ('generated-name-ignored', DERIVE, VOG_FN, '    || (GENERATED_PATH.basenames as readonly string[]).includes(basename) || GENERATED_PATH.suffixes.some((suffix) => basename.endsWith(suffix));', ';'),
+    ('held-ignored', DERIVE, PREMISE_FN, '  if (!held.has(path)) return false;\n', ''),
+    ('held-admits-excluded', DERIVE, HELD_FN, "blob.outcome === 'admitted' && ", ''),
+    ('held-admits-unnamed', DERIVE, HELD_FN, 'blob.path !== null && ', ''),
+    ('held-admits-secret-directory', DERIVE, HELD_FN, " && !secretOrUnder(blob.path.split('/'), isSecretPath)", ''),
+    ('check-holds-every-cited', CHECK, None, 'premiseHeldPaths(citedBlobs, secretPathOf(screen))', 'new Set(citedBlobs.flatMap((b) => (b.path === null ? [] : [b.path])))'),
+    ('pathless-citation-counts', EXAMPLE, FINDING_FN, "typeof cited === 'string' && isPremisePath(cited, held)", "typeof cited !== 'string' || isPremisePath(cited, held)"),
     ('test-path-ignored', DERIVE, PREMISE_FN, 'if (isTest(segments, basename) || underExample(segments)) return true;', 'if (underExample(segments)) return true;'),
     ('example-segment-ignored', DERIVE, PREMISE_FN, 'if (isTest(segments, basename) || underExample(segments)) return true;', 'if (isTest(segments, basename)) return true;'),
     ('docs-tree-ignored', DERIVE, PREMISE_FN, 'if (segments.length > 1 && (DOCS_TREE.topLevel as readonly string[]).includes(segments[0]!)) return true;', ''),
@@ -36,9 +43,9 @@ MUTANTS = [
     ('every-citation-required', EXAMPLE, FINDING_FN, 'if (paths.some((cited) =>', 'if (paths.every((cited) =>'),
     ('later-step-read', EXAMPLE, FINDING_FN, "const first = list(example['steps'])[0];", "const first = list(example['steps']).at(-1);"),
     ('v21-read', EXAMPLE, FINDING_FN, "if (!hasExampleForm(doc['schemaVersion']) || !isRecord(example)", "if (!isRecord(example)"),
-    ('check-omits-finding', CHECK, None, '    findings.push(...premiseFindings(walked, schemaPaths));\n', ''),
+    ('check-omits-finding', CHECK, None, '    findings.push(...premiseFindings(walked, schemaPaths, premiseHeldPaths(citedBlobs, secretPathOf(screen))));\n', ''),
     ('render-reports-finding', RENDER, None, 'findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));',
-     "findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths), ...(await import('./running-example.js')).premiseFindings(walked, schemaPaths));"),
+     "findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths), ...(await import('./running-example.js')).premiseFindings(walked, schemaPaths, new Set()));"),
 ]
 TESTS = ['packages/polaris-dossier/src/derive.test.ts', 'packages/polaris-dossier/src/running-example.test.ts']
 

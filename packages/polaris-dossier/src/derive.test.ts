@@ -274,6 +274,7 @@ describe('premiseHeldPaths', () => {
       { path: 'tests/secret.c', outcome: 'secret-detector-match' },
       { path: 'doc/x.bin', outcome: 'not-utf8-text' },
       { path: null, outcome: 'secret-detector-match' },
+      { path: null, outcome: 'admitted' },
       { path: 'tests/keys/a.c', outcome: 'admitted' },
       { path: 'id_rsa', outcome: 'admitted' },
     ], secret);
