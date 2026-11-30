@@ -26,7 +26,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { CONTAINMENT_KIND, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { ALIASES_FIELD, TERM_FIELD, hasTermForm, CONTAINMENT_KIND, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -1205,11 +1205,22 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     };
   };
   // A term drawn from a withheld item renders nowhere in the glossary (v1.5); the understanding page counts it as withheld.
-  const glossary = list(understanding['terminology']).filter((value) => !isRecord(value) || withheldNote(value) === undefined).map((value) => understandingItem('glossary', value));
+  // A v25 entry (version 2.76) is titled by its term, and carries it and its aliases; an earlier draft's entry is titled by its id, as before.
+  const termed = hasTermForm(doc['schemaVersion']);
+  const glossary = list(understanding['terminology']).filter((value) => !isRecord(value) || withheldNote(value) === undefined).map((value) => {
+    const entry = understandingItem('glossary', value);
+    const record = isRecord(value) ? value : {};
+    if (!termed || typeof record[TERM_FIELD] !== 'string') return entry;
+    const aliases = list(record[ALIASES_FIELD]).filter((alias): alias is string => typeof alias === 'string');
+    return { ...entry, title: record[TERM_FIELD], term: record[TERM_FIELD], ...(aliases.length === 0 ? {} : { aliases }) };
+  });
+  // A v25 terminology item is titled by its term on the understanding page too (version 2.76): no page shows its handle as its title.
+  const titledByTerm = (key: string, value: unknown, entry: LocalPageItem): LocalPageItem => (key === 'terminology' && termed && isRecord(value)
+    && typeof value[TERM_FIELD] === 'string' && withheldNote(value) === undefined ? { ...entry, title: value[TERM_FIELD] } : entry);
   const understandingPage: LocalPage = {
     path: 'understanding.html', title: 'Understanding',
     intro: 'The agent\'s understanding record, which it reports forming before it drafted the argument (that order is its own report). Every item is its self-reported understanding: Inferred where it cites the files it rests on, Unknown with its reason where it could not be established.',
-    groups: UNDERSTANDING_ITEMS.map((key) => ({ id: `understanding-${key}`, heading: UNDERSTANDING_HEADINGS[key], note: 'Self-reported by the agent; Inferred or Unknown.', empty: 'No entry.', items: list(understanding[key]).map((value) => understandingItem('understanding', value)) })),
+    groups: UNDERSTANDING_ITEMS.map((key) => ({ id: `understanding-${key}`, heading: UNDERSTANDING_HEADINGS[key], note: 'Self-reported by the agent; Inferred or Unknown.', empty: 'No entry.', items: list(understanding[key]).map((value) => titledByTerm(key, value, understandingItem('understanding', value))) })),
   };
   const discovery = isRecord(doc['discovery']) ? doc['discovery'] : {};
   const reported = (part: string): LocalPageItem[] => list(discovery[part]).filter(isRecord).map((entry, i) => ({

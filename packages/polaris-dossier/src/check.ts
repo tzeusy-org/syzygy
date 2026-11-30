@@ -50,6 +50,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
+import { glossaryAdvice, glossaryTermFindings } from './glossary-terms.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
 export type { BoundedCheckRecord, BoundedRecordOmits, RecordMeasure, MechanismAdvice, CheckFindingKind, CheckFinding, VerifiedQuotation, ExcludedQuotation, ReviewVisibility, CitedBlob, BlobRedaction, CheckStage, CheckCommand, CheckRefusal, CheckRecord, CheckReport, CheckResult, CheckRequest, CheckDeps } from './check-model.js';
 export { deriveFindings, draftRules, collectBlocks, collectCitations } from './check-derive.js';
@@ -432,6 +433,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     // counts only where the structure record holds its path: a cited blob screening admitted, named by no secret detector (fail closed).
     findings.push(...premiseFindings(walked, schemaPaths, premiseHeldPaths(citedBlobs, secretPathOf(screen))));
   }
+  // Version 2.76: after them, a v25 draft's `glossary-term` findings, before the identity screen's, which stay last.
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...glossaryTermFindings(walked));
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.
@@ -553,6 +556,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // The top units no reading content cites (version 2.84, syzygy-5dhm.78), ranked by rule `salience-rank` from the facts this check
   // derived: the tree's units, its import facts and its test names.
   const topUnits = plan.command === 'check' && parseFault === null ? topUnitAdvice(figureDoc, checkSalience(treeFacts, importFacts, testNames)) : undefined;
+  // Rule `glossary-coverage` version 1 (version 2.76): advice for every draft that parses, its names screened (fail closed).
+  const glossary = plan.command === 'check' && parseFault === null && isRecord(doc) ? glossaryAdvice(doc, admitOf(screen)) : undefined;
   const sourceExample = full && plan.command === 'check' && shapeValid && isRecord(doc)
     ? sourceExampleAdvice(doc) : undefined;
   // Version 2.33: a v14 draft with no schema finding has figure advice; a failure to compute it leaves the member out, never fails check.
@@ -589,6 +594,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     ...(figures === undefined ? {} : { figureAdvice: figures }),
     ...(walks === undefined ? {} : { walkAdvice: walks }),
     ...(coverageOfWalks === undefined ? {} : { walkCoverage: coverageOfWalks }),
+    ...(glossary === undefined ? {} : { glossaryAdvice: glossary }),
   }, identities.values) };
 }
 

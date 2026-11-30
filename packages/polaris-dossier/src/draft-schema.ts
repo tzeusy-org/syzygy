@@ -112,11 +112,15 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V22 = 'polaris-dossier-local-draft-v22';
  * `states` and `transitions` in place of a graph kind's members. Brief v31 issues it. A v22 or earlier draft still checks and renders as
  * before, and `lifecycle` and `state-machine` stay graph kinds in every schema. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V23 = 'polaris-dossier-local-draft-v23';
-/** The schema the brief issues: v23. */
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V23;
+/** v25 (REQ-polaris-generation-034 version 2.76, syzygy-ea4w.8): a schema-v23 draft whose terminology items carry `term`, the term as a
+ * reader writes it, and may carry `aliases`; the `id` stays a handle (glossary-terms.ts). Brief v33 issues it. A v23 or earlier draft
+ * still checks and renders as before. Until syzygy-3efd.41's v24 lands, v25 is built on v23 (design D8 of dossier-glossary-terms). */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V25 = 'polaris-dossier-local-draft-v25';
+/** The schema the brief issues: v25. */
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V25;
 export { CONTAINMENT_KIND, STATE_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23, LOCAL_DRAFT_SCHEMA_VERSION_V25] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
 const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
@@ -165,8 +169,10 @@ export const hasDepthForm = (version: unknown): boolean => version === LOCAL_DRA
 /** Whether a draft may carry `example` and analogies: v22 (version 2.66), and v23 (version 2.67, which reads every rule naming schema v22
  * as naming v23 too). */
 export const hasExampleForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V22 || hasStateForm(version);
-/** Whether a draft's diagrams may be state figures: v23 (version 2.67). */
-export const hasStateForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V23;
+/** Whether a draft's diagrams may be state figures: v23 (version 2.67), and v25 (version 2.76, a v23 draft in every other respect). */
+export const hasStateForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V23 || hasTermForm(version);
+/** Whether a draft's terminology items carry `term` and may carry `aliases`: v25 (version 2.76). */
+export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V25;
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
 /** Whether a draft is of a known version that has no system model and is not v13, so `model` or a diagram's `view` in it is field-version
@@ -641,7 +647,7 @@ export function draftSchemaDocument(parameters: DraftSchemaParameters): Record<s
     sections: withWalk(object.properties['sections'] as ArraySchema), deepDives: withWalk(object.properties['deepDives'] as ArraySchema) } } as unknown as DraftSchema;
   const html = { ...(planned as ObjectSchema), properties: { ...(planned as ObjectSchema).properties,
     diagrams: withHtmlKinds((planned as ObjectSchema).properties['diagrams'] as ArraySchema) } } as unknown as DraftSchema;
-  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', withStateKind(withExample({ root: withHeroRegions(html), defs: withExcerptMarks(defs) }, true)));
+  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', withTerms(withStateKind(withExample({ root: withHeroRegions(html), defs: withExcerptMarks(defs) }, true)), true));
 }
 
 /** The schema check reads a v20 draft against (version 2.64): the v14 to v19 check schema with the four HTML figure kinds. */
@@ -684,6 +690,43 @@ export const exampleDraftSchema = (parameters: DraftSchemaParameters): DraftSche
 
 /** The schema check reads a v23 draft against (version 2.67): the v22 check schema with the state kind. */
 export const stateDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withStateKind(exampleDraftSchema(parameters));
+
+/** The v25 term members (version 2.76). */
+export const TERM_FIELD = 'term';
+export const ALIASES_FIELD = 'aliases';
+export const TERM_MEMBERS = Object.freeze([TERM_FIELD, ALIASES_FIELD] as const);
+/** A term or alias: 1 to 80 code points (the unit the schema check counts); no backtick or asterisk; no code point of the general categories
+ * Cc, Cf, Zl or Zp; and no White_Space code point first or last. 1 to 5 aliases. */
+export const TERM_BOUNDS = Object.freeze({ codePoints: [1, 80] as const, aliases: [1, 5] as const });
+const TERM_CHAR = '[^`*\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]';
+const TERM_EDGE = '[^`*\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{White_Space}]';
+export const TERM_PATTERN = `^${TERM_EDGE}(?:${TERM_CHAR}*${TERM_EDGE})?$`;
+const termString: DraftSchema = { type: 'string', minLength: TERM_BOUNDS.codePoints[0], maxLength: TERM_BOUNDS.codePoints[1], pattern: TERM_PATTERN };
+export const TERM_DESCRIPTION = 'The term as a reader writes it, with its capitalization, spaces, hyphens and punctuation: Syzygy titles the entry by it '
+  + 'and links it where the prose uses it. 1 to 80 characters; no backtick, asterisk or control character. The `id` stays a handle, never shown.';
+export const ALIASES_DESCRIPTION = 'Optional. 1 to 5 other spellings of the same term a reader meets, such as its abbreviation or expansion.';
+
+/** A v25 schema (version 2.76): each terminology item carries `term` and may carry `aliases`; every other understanding item is unchanged. */
+function withTerms({ root, defs }: DraftSchemaWithDefs, described = false): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const understanding = top.properties['understanding'] as ObjectSchema;
+  const term: DraftSchema = described ? { ...termString, description: TERM_DESCRIPTION } as DraftSchema : termString;
+  const aliasList = list(termString, ...TERM_BOUNDS.aliases);
+  const aliases: DraftSchema = described ? { ...aliasList, description: ALIASES_DESCRIPTION } as DraftSchema : aliasList;
+  const terminologyItem: DraftSchema = { oneOf: [
+    object({ id: handle, label: one('inferred'), [TERM_FIELD]: term, [ALIASES_FIELD]: aliases, statement: text, scope: text, citations: citations(1) }, [ALIASES_FIELD]),
+    object({ id: handle, label: one('unknown'), reason, [TERM_FIELD]: term, [ALIASES_FIELD]: aliases, statement: text, scope: text, citations: citations(0) }, [ALIASES_FIELD]),
+  ] };
+  const terminology = understanding.properties['terminology'] as ArraySchema;
+  return {
+    defs: { ...defs, terminologyItem },
+    root: { ...top, properties: { ...top.properties, understanding: { ...understanding, properties: { ...understanding.properties,
+      terminology: { ...terminology, items: ref('terminologyItem') } } } } } as unknown as DraftSchema,
+  };
+}
+
+/** The schema check reads a v25 draft against (version 2.76): the v23 check schema with the terminology item's `term` and `aliases`. */
+export const termDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withTerms(stateDraftSchema(parameters));
 
 /** A v23 schema's diagrams (version 2.67): every v22 form, and one for the state kind, which shares a diagram's `id`, `title`, `home`,
  * `relationship` and `disposition` and carries `states` (2 to 12, each a node's claim) and `transitions` (1 to 30, each an edge's claim

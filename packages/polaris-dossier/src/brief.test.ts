@@ -82,6 +82,8 @@ const tree = (paths: readonly string[] = ['src/server.c']) => (): PinnedObjectRe
 const read = (run: string, name: string): string => fs.readFileSync(path.join(run, name), 'utf8');
 
 const TERMINOLOGY_ID_PARAGRAPH = 'For each term in `understanding.terminology`, write one item. Set its `id` to the term as a reader writes it, keeping capitalization and hyphens and replacing each space with one underscore. For example, use `append-only_file` for "append-only file" and `AOF` for "AOF". If the spelling has a literal underscore, the resulting ID is invalid, or the ID is already used elsewhere in the draft, choose a valid, unused ID and keep the exact term in the item\'s `statement`. For example, use an unused `io` as the ID for "I/O" and write "I/O" in the statement. Omit comma-separated lists. Keep `u-` if it is part of the term, as in `u-boot`, and do not add it as an ID prefix.';
+// The terminology paragraph of brief v33 (REQ-polaris-generation-034 version 2.76), copied from the requirement; it replaces brief v20's.
+const TERMINOLOGY_TERM_PARAGRAPH = 'For each term in `understanding.terminology`, write one item. Set `term` to the term exactly as a reader writes it, with its capitalization, spaces, hyphens and punctuation, such as `append-only file`, `AOF` or `I/O`: Syzygy titles the entry by its term and links it where your prose uses it. Set `id` to a short handle for the entry, such as `append-only-file`; Syzygy never shows the id. Give each entry one term: list another spelling of the same term, its abbreviation or its expansion, in `aliases`, and give any other term its own entry. Do not write bold in a statement or scope: Syzygy shows the asterisks as written, and check reads each `**\u2026**` span there as a term the entry declares, refusing one that is not the entry\'s term or an alias. Define the names a newcomer meets: each name in backticks, and each capitalised name of two to four words, that your argument uses three times or more, and at least two terms for each page of the argument. Check\'s report lists the frequent names no entry defines in `glossaryAdvice`.';
 
 describe('brief: issued', () => {
   it.each(['repository', 'clone', 'visibility'] as const)('refuses a changed %s declaration after the brief binds its source', async field => {
@@ -99,14 +101,14 @@ describe('brief: issued', () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v31', schemaVersion: 'polaris-dossier-local-draft-v23',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v33', schemaVersion: 'polaris-dossier-local-draft-v25',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
     expect(brief).toContain('Repository role: observed-source (Inferred); governance-root material keeps this same repository identity.');
     expect(brief).toContain(`- Run: \`${RUN_ID}\``);
     expect(brief).toContain(`- Pinned revision: \`${REV}\` (label-in-run-json)`);
-    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v23\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
+    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v25\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
     expect(brief).toContain('Your draft names that revision in `pinnedRevision`');
     expect(brief).toContain('Write it to `drafts/next.json` in the run directory and run `syzygy dossier check <run>`;');
     // The one quotation form, with an example, and what quoted text without it is: the brief and the schema say the same.
@@ -129,8 +131,8 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v31', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
-      schemaVersion: 'polaris-dossier-local-draft-v23', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v33', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      schemaVersion: 'polaris-dossier-local-draft-v25', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
       deadline: { declared: 'PT1H', seconds: 3600, endsAt: '2026-10-07T13:00:00.000Z' },
       files: { brief: { name: 'brief.md', sha256: sha(brief) }, draftSchema: { name: 'draft.schema.json', sha256: sha(schema) } },
@@ -142,7 +144,7 @@ describe('brief: issued', () => {
     for (const name of ['brief.md', 'draft.schema.json', 'brief.json']) expect(fs.statSync(path.join(run, name)).mode & 0o777).toBe(0o600);
   });
 
-  it('teaches the author one terminology item per term using its reader spelling', async () => {
+  it('teaches the author one terminology item per term, by its term as a reader writes it, and its aliases (brief v33, version 2.76)', async () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result.ok).toBe(true);
@@ -151,8 +153,10 @@ describe('brief: issued', () => {
     const understanding = brief.split('## The understanding record\n\n')[1]!.split('\n\n## Voice')[0]!;
     expect(understanding.split('\n\n')).toEqual([
       expect.stringContaining('Before the argument, write `understanding`'),
-      TERMINOLOGY_ID_PARAGRAPH,
+      TERMINOLOGY_TERM_PARAGRAPH,
     ]);
+    // Brief v20's paragraph, which v20 to v31 carry, asked for the reader's spelling in the id; v33 asks for it in `term`.
+    expect(brief).not.toContain(TERMINOLOGY_ID_PARAGRAPH);
   });
 
   it('asks for task routes after the Poles: eight to fifteen reader tasks, each step citing the file and lines (the index-and-task-routes change)', async () => {
@@ -394,14 +398,14 @@ describe('brief: shape packs (version 2.4)', () => {
     const schemaSha = sha(read(run, 'draft.schema.json'));
     const lines = golden.split('\n');
     const swap = (from: string, to: string): void => { const at = lines.indexOf(from); expect(at).toBeGreaterThan(-1); lines[at] = to; };
-    swap('- Brief version: `polaris-dossier-brief-v10`', '- Brief version: `polaris-dossier-brief-v31`');
+    swap('- Brief version: `polaris-dossier-brief-v10`', '- Brief version: `polaris-dossier-brief-v33`');
     // Brief v31 (version 2.67) names readability guidance v6, whose rule that diagrams lead names the `state` figure.
     swap('## Readability (`polaris-dossier-readability-v5`)', '## Readability (`polaris-dossier-readability-v6`)');
     const lead = lines.findIndex((line) => line.startsWith('2. Diagrams lead, prose follows.'));
     expect(lines[lead]!.split('a `lifecycle` or `state-machine` for states').length).toBe(2);
     lines[lead] = lines[lead]!.replace('a `lifecycle` or `state-machine` for states', 'a `state` figure for states and the transitions between them');
     swap('- Draft schema: `polaris-dossier-local-draft-v5`, in `draft.schema.json` beside this brief (sha256 `36320b3ee0ce3a85ef4b9148db5aa5e7c4689a1746a6d6cf21110dfb99538dcc`)',
-      `- Draft schema: \`polaris-dossier-local-draft-v23\`, in \`draft.schema.json\` beside this brief (sha256 \`${schemaSha}\`)`);
+      `- Draft schema: \`polaris-dossier-local-draft-v25\`, in \`draft.schema.json\` beside this brief (sha256 \`${schemaSha}\`)`);
     const sections = lines.findIndex((line) => line.startsWith('Write one section per topic, in this order, each section\'s `id` the topic\'s id'));
     expect(sections).toBeGreaterThan(-1);
     // Brief v11 (version 2.4) added the thesis paragraph; brief v12 (version 2.5) the figure-kinds paragraph immediately after it.
@@ -440,7 +444,8 @@ describe('brief: shape packs (version 2.4)', () => {
     lines.splice(lines.indexOf('## Task routes'), 0, QUESTION_KINDS_PARAGRAPH, '');
     const understandingParagraph = lines.indexOf('## The understanding record') + 2;
     expect(lines[understandingParagraph]).toContain('Before the argument, write `understanding`');
-    lines.splice(understandingParagraph + 2, 0, TERMINOLOGY_ID_PARAGRAPH, '');
+    // Brief v33 (version 2.76) replaced brief v20's terminology paragraph with the term paragraph.
+    lines.splice(understandingParagraph + 2, 0, TERMINOLOGY_TERM_PARAGRAPH, '');
     expect(brief).toBe(lines.join('\n'));
     expect(schemaSha).not.toBe('36320b3ee0ce3a85ef4b9148db5aa5e7c4689a1746a6d6cf21110dfb99538dcc');
     expect(record['readerStandards']).toEqual({ version: 'polaris-reader-standards-v1', sha256: V1_SHA });
