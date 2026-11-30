@@ -5,7 +5,7 @@
 - [x] Wire the overlay into `scripts/check_spec_reconciliation.py` (pending until its row) and `scripts/count_polaris_effective_scenarios.py`, with selftest cases.
 - [ ] Append the agent-adoption row (A-372, reserved by the lead) naming the installing commit, with its revert command.
 - [ ] Create the version tag `polaris-dossier-page-views-v2.74` at the installing commit once it is on the default branch.
-- [ ] One independent fresh-context review (CC-REV-4), arranged by the lead; raw retained, findings dispositioned in `design.md` and repaired.
+- [x] One independent fresh-context review (CC-REV-4), arranged by the lead: R-VIEWS-SPEC-1, REVISE over `1e2cc7d74`, raw retained, findings dispositioned in `design.md` and repaired.
 - [ ] The code, on `agent/syzygy-3efd.41`, after the review.
 - [x] Rebuild over 2.71 once it landed on main (2026-11-30): the build script's predecessor constants alone, the semantic delta regenerated, the overlay rewired after 2.71.
 - [x] Rebuild over 2.72 once it landed on main (2026-11-30), the same way, before the review.

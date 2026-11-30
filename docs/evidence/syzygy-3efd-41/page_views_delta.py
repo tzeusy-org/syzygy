@@ -54,6 +54,21 @@ for i, j in changed:
 added_paras = [nb[j] for j in inserted if nb[j].strip() and not nb[j].startswith('#### Scenario:') and not nb[j].startswith('- **')]
 scen = [nb[j][len('#### Scenario: '):] for j in inserted if nb[j].startswith('#### Scenario:')]
 sha = lambda b: hashlib.sha256(b).hexdigest()
+# The inserted lines as runs, each with the line it follows (R-VIEWS-SPEC-1 note 11): a run is a maximal set of consecutive new lines.
+runs = []
+for j in inserted:
+    if runs and runs[-1][-1] == j - 1:
+        runs[-1].append(j)
+    else:
+        runs.append([j])
+
+
+def site(k, run):
+    # The nearest line above the run that is not blank, so a run that follows a blank line is placed by its text.
+    at = next(i for i in range(run[0] - 1, -1, -1) if nb[i].strip())
+    words = ' '.join(nb[at].split(' ')[:16])
+    return (f'### Insertion site {k + 1} of {len(runs)}: after requirement line {at + 1}, which begins "{words}"'
+            f' ({len(run)} lines)')
 
 out = f'''# Version {V} semantic delta
 
@@ -61,7 +76,7 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). No line amended in place. Six paragraphs and nine scenarios added after the paragraph that keeps a schema-v22 or earlier draft as version 2.66 checks and renders it: draft schema `polaris-dossier-local-draft-v24`, which requires a `question` on every diagram and a `pageType` on every section and deep dive and admits `viewOmitted` on them, each a string, the two texts bounded as a figure plan entry's question is; page-view table `polaris-dossier-page-views-v1`, six page types and the figure kinds of the view each owes, the overview's hero left to version 2.20; the `figure-question` and `page-view` repair findings and their details and order, a page that owes a view passing without one only with a `viewOmitted`, and the `field-version` findings an earlier schema takes for the three members; the question printed in every figure's caption as a `figure-question` span, screened as the title is, with one stylesheet rule on a page that holds one, `pageType` and `viewOmitted` never published; brief v32; and earlier schemas and the provider mode unchanged. This changes what the text requires where it was silent: new findings, a new schema and brief, and new caption bytes for a v24 draft alone; no byte of a v23 or earlier draft's check or render, and no provider-mode byte, changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). No line amended in place. Six paragraphs added after the paragraph that keeps a schema-v22 or earlier draft as version 2.66 checks and renders it, and eleven scenarios added last: draft schema `polaris-dossier-local-draft-v24`, which requires a `question` on every diagram and a `pageType` on every section and deep dive and admits `viewOmitted` on them, each a string, the two texts bounded as a figure plan entry's question is; page-view table `polaris-dossier-page-views-v1`, six page types and the figure kinds of the view each owes, the overview's hero left to version 2.20; the `figure-question` and `page-view` repair findings and their details and order, a page that owes a view passing without one only with a `viewOmitted`, and the `field-version` findings an earlier schema takes for the three members; the question printed in every figure's caption as a `figure-question` span, screened as the title is, with one stylesheet rule on a page that holds one, `pageType` and `viewOmitted` never published; brief v32; and earlier schemas and the provider mode unchanged. This changes what the text requires where it was silent: new findings, a new schema and brief, and new caption bytes for a v24 draft alone; no byte of a v23 or earlier draft's check or render, and no provider-mode byte, changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
@@ -79,9 +94,9 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Added
 
-[Observed] {len(added_paras)} paragraph{'' if len(added_paras) == 1 else 's'} and {len(scen)} scenario{'' if len(scen) == 1 else 's'} {'is' if len(added_paras) + len(scen) == 1 else 'are'} inserted: {', '.join(f'"{x}"' for x in scen)}. Its lines, as inserted:
+[Observed] {len(added_paras)} paragraph{'' if len(added_paras) == 1 else 's'} and {len(scen)} scenario{'' if len(scen) == 1 else 's'} {'is' if len(added_paras) + len(scen) == 1 else 'are'} inserted: {', '.join(f'"{x}"' for x in scen)}. They are inserted at {len(runs)} site{'' if len(runs) == 1 else 's'}, each below with the line it follows (requirement lines counted from the `### Requirement:` line as line 1), and its lines as inserted:
 
-{chr(10).join('> ' + nb[j] if nb[j] else '>' for j in inserted)}
+{(chr(10) * 2).join(site(k, run) + chr(10) * 2 + chr(10).join('> ' + nb[j] if nb[j] else '>' for j in run) for k, run in enumerate(runs))}
 
 Every other new sentence is appended to or set inside an existing line and appears above as an amendment.
 
@@ -91,7 +106,7 @@ Every other new sentence is appended to or set inside an existing line and appea
 
 ## Effect on bytes
 
-[Inferred] As `design.md` D7 states: the code of syzygy-3efd.41, on its own branch, adds schema v24 and brief v32, the page-view table as frozen data, the `figure-question`, `page-view` and `field-version` findings, and the caption span and its rule. It moves the bytes of a v24 draft's check and render alone: the issued brief and schema document, the findings, and each figure's caption on a page with one, with the page's one rule. No byte of a v23 or earlier draft's findings, pages, `machine.json` or records moves, and no provider-mode byte moves.
+[Inferred] As `design.md` D7 states: the code of syzygy-3efd.41, on its own branch, adds schema v24 and brief v32, the page-view table as frozen data, the `figure-question`, `page-view` and `field-version` findings, and the caption span, the fixed questions of the figures Syzygy draws itself, and their rule. It moves the bytes of a v24 draft's check and render alone: the issued brief and schema document, the findings, and each figure's caption on a page with one, with the page's one rule. No byte of a v23 or earlier draft's findings, pages, `machine.json` or records moves, and no provider-mode byte moves.
 '''
 (W / 'openspec/changes/dossier-page-views/SEMANTIC-DELTA.md').write_text(out, encoding='utf-8')
 assert not removed, removed
