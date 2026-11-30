@@ -6,4 +6,4 @@
 - [x] Implement the finding in `packages/polaris-dossier/src/running-example.ts`, called from check alone, with literal conformance tests.
 - [x] Append the agent-adoption row naming the installing commit, with its revert command (A-369).
 - [ ] Create the version tag `polaris-dossier-example-premise-v2.71` at the installing commit.
-- [ ] One independent fresh-context review (CC-REV-4), arranged by the lead; raw retained, findings dispositioned in `design.md` and repaired.
+- [x] One independent fresh-context review (CC-REV-4), arranged by the lead; raw retained, findings dispositioned in `design.md` and repaired.
