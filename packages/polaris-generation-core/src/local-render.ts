@@ -310,9 +310,30 @@ export type LocalTestNames =
     readonly namesNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
-/** The rough-edge markers this render derived itself (REQ-polaris-generation-034 version 2.43): recognizer `rough-edge-marker` v1's
- * TODO, FIXME, HACK, deprecation and issue-reference markers in the admitted source files of the pinned tree, each Observed with its quoted
- * line, mapped to its unit by rule `top-level-unit`. */
+/** The size and coverage this render computed itself (REQ-polaris-generation-034 version 2.70): the pinned tree in first-party bytes by
+ * rule `first-party-bytes` version 1, its three coverage bands, the size tier rule `size-tier` version 1 picks and the parts rule
+ * `size-partition` version 1 gives. A private repository's files are counted and none is sized. Inferred. */
+export type LocalSizeState = 'complete' | 'partial' | 'unknown';
+export interface LocalSizeBand { readonly files: number | null; readonly bytes: number | null; readonly state: LocalSizeState }
+export interface LocalSizePart { readonly part: string; readonly files: number; readonly bytes: number | null; readonly state: LocalSizeState; readonly over: boolean }
+export type LocalSizeMap =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[];
+    readonly label: 'inferred';
+    readonly visibility: 'public' | 'private';
+    readonly tierBounds: string;
+    readonly files: number;
+    readonly setApart: { readonly vendored: number; readonly generated: number; readonly links: number; readonly submodules: number };
+    readonly total: { readonly bytes: number | null; readonly state: LocalSizeState };
+    readonly bands: { readonly 'deep-read': LocalSizeBand; readonly 'derived-only': LocalSizeBand; readonly withheld: LocalSizeBand };
+    readonly tier: { readonly tier: 'whole' | 'partitioned' | 'ranked' | 'atlas' | null; readonly floor: boolean; readonly units: number };
+    readonly partBound: number;
+    readonly parts: readonly LocalSizePart[];
+    readonly partsNotListed: number;
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 /** The salience ranking this render computed itself (REQ-polaris-generation-034 version 2.80): each top-level unit of the derived
  * structure scored by rule `salience-rank` version 1 over its inbound unit count from the check record's import facts, its file count and
  * its test-name count, with the formula's words, each term's state, and the rank the score gives. Inferred. */
@@ -378,6 +399,9 @@ export interface LocalRoughEdgeMarker {
   readonly epistemic: 'observed';
   readonly referenceContent: 'unknown' | null;
 }
+/** The rough-edge markers this render derived itself (REQ-polaris-generation-034 version 2.43): recognizer `rough-edge-marker` v1's
+ * TODO, FIXME, HACK, deprecation and issue-reference markers in the admitted source files of the pinned tree, each Observed with its quoted
+ * line, mapped to its unit by rule `top-level-unit`. */
 export type LocalRoughEdges =
   | {
     readonly format: string;
@@ -690,6 +714,9 @@ export interface LocalRenderInput {
   /** The salience ranking this render computed itself (version 2.80), from which the salience reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly salience?: LocalSalience;
+  /** The size and coverage this render computed itself (version 2.70), from which the size and coverage reference page is drawn. The page
+   * renders only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
+  readonly sizeMap?: LocalSizeMap;
   /** A schema-v9 draft's graph edges (REQ-polaris-generation-034 version 2.19), by edge id: each edge's relation and the witness state rule
    * `relation-witness` gives it at this render. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly edgeRelations?: ReadonlyMap<string, LocalEdgeRelation>;
