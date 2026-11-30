@@ -1,0 +1,95 @@
+{
+  "format": "pin-recapture-moves/1",
+  "bead": "syzygy-3efd.48",
+  "date": "2026-11-30",
+  "subject": {
+    "path": "packages/polaris-dossier/src/running-example.test.ts",
+    "oldCommit": "3b0b64cc9b5684c045b3c83faa61147cd682aaf4",
+    "newCommit": "19855706333dd3354e99d89b37a887d8074c5686",
+    "oldSha256": "9d70978469182e7ef1cd5ddd96db7332e7cb2e6a0633ecbe212e88017777d2b4",
+    "newSha256": "af105450f4ebbf1a5ffd787d5f10ec0edddb21b7f53c00e849b85bcc2a59849b"
+  },
+  "capture": {
+    "base": "3b0b64cc9b5684c045b3c83faa61147cd682aaf4",
+    "revertedMerge": "92d17e615579dd1e9b396e0a123579a94e8ca14e",
+    "how": "scratch worktree; this test file restored from the base and stopped after writing the digests; the five governance files the revert conflicted on kept at the base",
+    "runs": [
+      "2026-11-30T09:10:09Z",
+      "2026-11-30T09:10:12Z"
+    ],
+    "runsIdentical": true
+  },
+  "population": {
+    "spec": "openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md",
+    "at": "1de87a1d21ff05ff498aeea48340fc2a111164c1",
+    "sentence": "The bytes that change are, on every operator-agent render, `machine.json`'s `atlas` member and `reference/coverage.html`'s note and atlas line, with the size report's measures of them and, through them, the rendered-design packet; and, where the member is `derived`, the atlas pages; one item in every page's navigation; its item on `contents.html`; their paths in `machine.json`'s `pages` list; their entries, with their paths and reading depth, in `dossier.json`'s page list; the page count and byte totals the size report states; and, through them, the rendered-design packet."
+  },
+  "files": {
+    "old": 31,
+    "new": 31,
+    "unmoved": [
+      "appendix.html",
+      "clarifications.html",
+      "contents.html",
+      "derived-structure.json",
+      "discovery.html",
+      "dossier.json",
+      "executions.html",
+      "find-by-task.html",
+      "glossary.html",
+      "index.html",
+      "maps/ci.html",
+      "maps/directories.html",
+      "maps/infrastructure.html",
+      "maps/units.html",
+      "name-index.html",
+      "poles/1.html",
+      "reference/cliffs.html",
+      "reference/docs-and-code.html",
+      "reference/rough-edges.html",
+      "reference/salience.html",
+      "reference/test-names.html",
+      "reference/timeline.html",
+      "review.html",
+      "sources/47ccc4f358cf6c8cd3456048.html",
+      "sources/ede433473f8a3ff95b5ab686.html",
+      "sources/index.html",
+      "understanding.html"
+    ],
+    "changed": [
+      {
+        "file": "machine.json",
+        "change": "moved",
+        "inPopulation": true,
+        "as": "the `atlas` member"
+      },
+      {
+        "file": "reference/coverage.html",
+        "change": "moved",
+        "inPopulation": true,
+        "as": "its note and atlas line"
+      },
+      {
+        "file": "size-report.html",
+        "change": "moved",
+        "inPopulation": true,
+        "as": "the size report's measures"
+      },
+      {
+        "file": "size-report.json",
+        "change": "moved",
+        "inPopulation": true,
+        "as": "the size report's measures"
+      }
+    ]
+  },
+  "findings": [],
+  "verdict": "every moved file is in the population",
+  "negativeControl": {
+    "mutation": "index.html altered in the new map",
+    "findings": [
+      "index.html moved, outside 2.73's changed-bytes population for an atlas not derived"
+    ],
+    "refused": true
+  }
+}

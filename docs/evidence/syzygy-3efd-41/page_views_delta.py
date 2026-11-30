@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the page views version (over declarative recognizers 2.72) from the bytes of the predecessor and the new text. Usage: page_views_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the page views version (over atlas pages 2.73) from the bytes of the predecessor and the new text. Usage: page_views_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.74'
-PRED = 'openspec/changes/dossier-declarative-recognizers/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-page-views/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -65,7 +65,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier declarative recognizers version 2.72, row A-370, tag `polaris-dossier-declarative-recognizers-v2.72`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.72. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.72's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier atlas pages version 2.73, row A-371, tag `polaris-dossier-atlas-pages-v2.73`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.73. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.73's, byte for byte.
 
 ## Carried unchanged
 

@@ -1,4 +1,5 @@
-import type { LocalSizeBand, LocalSizeMap, LocalSizePart, LocalSizeState } from '@syzygy/polaris-generation-core/live';
+import type { LocalAtlas, LocalSizeBand, LocalSizeMap, LocalSizePart, LocalSizeState } from '@syzygy/polaris-generation-core/live';
+import { atlasLine } from './dossier-atlas.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
 /** The size and coverage reference page (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47): the pinned tree in first-party bytes,
@@ -44,18 +45,20 @@ function partRow(part: LocalSizePart): string {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** The page's main content: its section, from the member and the revision of the derived record the render holds. */
-export function sizeCoveragePage(member: LocalSizeMap, revision: string): string {
+/** The page's main content: its section, from the member and the revision of the derived record the render holds. Version 2.73: where the
+ * render holds the atlas member, the page states it in its atlas line, in both forms, and its note says the tier decides the atlas. */
+export function sizeCoveragePage(member: LocalSizeMap, revision: string, atlas?: LocalAtlas): string {
   const open = `<section id="size-coverage" data-reading-level="1" data-topics=""><h1>${SIZE_COVERAGE_PAGE.title}</h1>`;
+  const atlasState = atlas === undefined ? '' : atlasLine(atlas);
   if (member.state !== 'derived') {
-    return `${open}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="${UNKNOWN_REASON}"><span class="not-established">Not established.</span> ${escape(`The size and coverage of the tree at revision ${revision} is Unknown at this render: ${member.why}.`)}</p></section>`;
+    return `${open}${atlasState}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="${UNKNOWN_REASON}"><span class="not-established">Not established.</span> ${escape(`The size and coverage of the tree at revision ${revision} is Unknown at this render: ${member.why}.`)}</p></section>`;
   }
   const rules = member.rules.map((r) => `${r.rule} version ${r.ruleVersion}`).join(', ');
   const note = `<p class="map-note">${escape(`Computed by Syzygy at this render from the tree at revision ${revision}, by rules ${rules}, with no model and nothing fetched. `
     + (member.visibility === 'public' ? 'Each size is the one the clone\'s object store records for the file\'s blob, read from its header; no file body was read. ' : 'No file body was read. ')
     + 'Vendored and generated files, symbolic links and submodules are counted apart and are in no band, so they cannot flatter the coverage. '
     + 'The deep-read band is what the authoring session reports it inspected, and is Inferred; the derived-only band is every other first-party file the screen admits; the withheld band is what the run\'s screen excludes by path. '
-    + 'The tier chooses nothing yet: no session, scout, brief or page depends on it.'
+    + (atlas === undefined ? 'The tier chooses nothing yet: no session, scout, brief or page depends on it.' : 'The tier chooses nothing but whether atlas pages are published: no session, scout or brief depends on it.')
     + (member.visibility === 'private' ? ' This repository is private, so no size is read or shown: every figure here is a count of files, and the total and the tier are Unknown.' : ''))}</p>`;
   const { tier, floor } = member.tier;
   const tierLine = tier === null
@@ -71,7 +74,7 @@ export function sizeCoveragePage(member: LocalSizeMap, revision: string): string
   const partition = member.parts.length === 0
     ? '<h2>Partition</h2><p>The tree holds no first-party file, so there is no part.</p>'
     : `<h2>Partition</h2><div class="table-scroll"><table class="size-parts"><caption>${escape(caption)}</caption><thead><tr><th scope="col">Part</th><th scope="col">Files</th><th scope="col">Bytes</th></tr></thead><tbody>${member.parts.map(partRow).join('')}</tbody></table></div>`;
-  return `${open}${note}${tierLine}${bounds}${coverage}${apart}${partition}</section>`;
+  return `${open}${note}${tierLine}${bounds}${atlasState}${coverage}${apart}${partition}</section>`;
 }
 
 /** `machine.json`'s `sizeMap` member: the page and the member as the render computed it. */
