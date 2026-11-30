@@ -124,6 +124,7 @@
 - [Inferred] No shipped pack declares a recognizer (D7), and a pack is never read from a file at run time. So without a stated route the scenarios had no producible case (CC-SPEC-4; review finding 3, lead ruling).
 - [Inferred] Check selects from a pack set: the shipped packs, or, under test only, a set injected through check's dependencies (`CheckDeps.shapePacks`).
   - Each injected pack passes the shipped packs' refusal rules, and is selected only by the trait its `selectedBy` names. The default pack still comes first.
+  - Check runs those rules itself on whatever its dependencies carry, and refuses a malformed set with the stage `shape-packs` and the rule broken, before it derives anything from the tree. It does not rely on the caller having used `injectedPackSet` (code review note 2).
   - No command, flag, environment variable or file read supplies a pack, so no operator path gains a recognizer.
 
 ## D12. Bounds on reads, tables, rows and bytes
@@ -133,7 +134,7 @@
 - [Inferred] Tables: at most 16 per member. Further recognizers are counted in `tablesNotListed` and never read.
 - [Inferred] Rows: at most 1,000 listed across the member, tables in order. Each table counts its unlisted rows in `rowsNotListed` (review note 7).
 - [Inferred] Bytes, encoded as JSON without whitespace:
-  - a row holds at most 2,816 code units of strings (a key of 256, eight cells of 256, a path of 512), none a control character, so at most 3 bytes each, plus under 150 bytes of framing: under 8,600 bytes;
+  - a row holds at most 2,816 code units of strings (a key of 256, eight cells of 256, a path of 512), none a control character and none a lone surrogate, so at most 3 bytes each (a lone surrogate would be re-escaped in 6; code review finding 1), plus under 150 bytes of framing: under 8,600 bytes;
   - 1,000 rows take under 8,600,000 bytes;
   - a file entry's path is at most 512 code units, or a non-citable path's shown form, whose first 512 code units take at most 7 bytes each once escaped twice, plus a short suffix and under 150 bytes of framing: under 3,800 bytes;
   - 16 tables of 100 files take under 6,080,000 bytes;
@@ -144,6 +145,7 @@
 | Review | Over | Verdict | Findings | Raw |
 |---|---|---|---|---|
 | R-RECOG-SPEC-1, spec | `cd26daa86` | REVISE | 3 blocking, 10 notes (one positive, one mechanical) | `docs/reviews/syzygy-3efd-45/R-RECOG-SPEC-1-RAW.md` |
+| R45-CODE-REVIEW, code | `5c3d839ac` | REVISE | 1 blocking, 5 notes; four touch the spec, as errata inside 2.72 before adoption | `docs/reviews/syzygy-3efd-45/R45-CODE-REVIEW-RAW.md` |
 
 [Observed] The raw is retained byte-identical. Its summary line says 9 notes; it lists 10 (findings 4 to 13). The lead's rulings on each are agent decisions, recorded here as such.
 
@@ -160,3 +162,21 @@
 - 11 (TOML, YAML and path cases): two scenarios added, and scenario 1 fixes the two path cases. Census re-derived: REQ-034 444, Polaris 774 once the row lands.
 - 12 (positive, security): no change.
 - 13 (mechanical): the build and delta scripts re-run; the reconciliation pin moves to the new spec digest.
+
+### Code review, and the errata it made inside 2.72
+
+[Observed] R45-CODE-REVIEW found the reader secure against every hostile YAML input it tried. Its findings touch the spec in four places. Version 2.72 is not adopted yet, so these are errata inside it, with no new version: the spec is rebuilt by the same script, and the reconciliation pin moves to its new digest. The lead's rulings are agent decisions.
+
+- 1 (blocking, the byte bound): a JSON `\ud800` escape decodes to a lone surrogate, which passed the value checks and is re-escaped in 6 bytes, so a tree's rows and files reached 15,360,460 bytes in the review.
+  - Errata: a key or cell holding a lone surrogate is left out and counted in `valuesLeftOut`, beside the control-character rule. A lone surrogate is not Unicode text. With it gone, the 3-bytes-per-code-unit premise of D12 holds again.
+  - Tests:
+    - the refusal itself;
+    - a tree of the review's kind, which took 15,289,600 bytes with the check removed, now under 100,000;
+    - a scripted worst case of 16 tables, 1,000 rows and 1,600 files, measured between 13,000,000 and 15,000,000 bytes.
+- 2 (the `declares-any-v3` equivalence held only by convention): check now validates an injected set itself (D11). The survivor dies by a different test: the interpreter, given a format-3 pack with no `recognizers` member, yields no member.
+- 3 (an alias with no anchor): three fixtures, in a block value, a flow item and a key, each in an unread member.
+- 4 (a `rows` member named `#`): the readers write a list element's step as `#`, so a repeated name under a list element at that step counted as read.
+  - Errata: the duplicate clause now says so, naming `duplicate-key` for that case, rather than changing the shared readers' path form, which the manifest recognizers also read. A fixture pins both outcomes.
+- 5 (an empty YAML body): the shared 2.7 reader calls an empty or white-space body `syntax`, and a body of comments alone has no value (`field-type`).
+  - Errata: the clause now says both, rather than changing the reader the manifest recognizers share. A fixture pins both, with the empty TOML body (an empty table) and the empty JSON body (`syntax`).
+- 6 (TOML depth): the 64/65 pair is added for TOML, through arrays and through dotted keys.
