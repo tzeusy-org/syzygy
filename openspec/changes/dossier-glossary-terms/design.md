@@ -1,11 +1,11 @@
 # Design — glossary terms (version 2.76)
 
-[Inferred] This is version 2.76 of REQ-polaris-generation-034, for syzygy-ea4w.8. It is drafted on `agent/syzygy-ea4w.8` over atlas pages 2.73 (`dossier-atlas-pages`, row A-371, tag `polaris-dossier-atlas-pages-v2.73`), the newest effective REQ-034 version on main at `e8f3152b3` (#1100), and repaired after review R-GLOSSARY-SPEC-1 (Review, below).
+[Inferred] This is version 2.76 of REQ-polaris-generation-034, for syzygy-ea4w.8. It is drafted on `agent/syzygy-ea4w.8` over atlas pages 2.73 (`dossier-atlas-pages`, row A-371, tag `polaris-dossier-atlas-pages-v2.73`), the newest effective REQ-034 version on main at `e8f3152b3` (#1100), and repaired after review R-GLOSSARY-SPEC-1 (Review, below). On 2026-12-01, after page views 2.74 (A-372) and decision-record harvest 2.75 (A-373) landed, it was rebuilt over 2.75 (`dossier-decision-harvest`, tag `polaris-dossier-decision-harvest-v2.75`), the newest effective version on main at `10759ec70` (#1104) (D8).
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] The team lead reserved REQ-034 2.76, row A-374, draft schema v25 and brief v33 for this change; 2.74 (with schema v24 and brief v32) belongs to syzygy-3efd.41 and 2.75 to syzygy-3efd.46. A sweep on 2026-11-30 of every ref under `refs/remotes/origin` and `refs/tags` after a fetch (679 refs) for the literals `version 2.76`, `A-374`, `local-draft-v25` and `brief-v33` under `openspec/`, `.syzygy/` and `packages/` found none. The review swept 1,243 distinct trees, `refs/pull/*` among them, and found only this branch.
-- [Observed] REQ-034 goes from 469 to 482 scenarios over 2.73; Polaris from 799 to 812 once adopted over 2.73. Both figures move when the change is rebuilt over 2.74 and 2.75 (D8).
+- [Observed] REQ-034 goes from 486 to 499 scenarios over 2.75; Polaris from 816 to 829 once adopted (re-derived over decision-record harvest 2.75 at the rebuild of 2026-12-01; over 2.73 they were 469 to 482 and 799 to 812).
 
 ## D2. The term is a member of its own; the id stays a handle
 
@@ -31,7 +31,7 @@
 
 ## D5. Earlier drafts keep their bytes; the advisory is check's
 
-- [Inferred] The bead says old drafts "render with the id plus an advisory". The team lead's rule is that stored drafts on older schemas keep their bytes except as the spec states. An advisory on a page would move the bytes of every stored draft's glossary. So the decision, recorded here: an earlier draft renders exactly as version 2.73 renders it, its entries titled by the spelling made from the id, and the advisory is check's report member `glossaryAdvice` of state `termless`, or `empty` for an earlier draft with no terminology item (note 11), which reaches the author who can act on it and changes no page, record or finding. The team lead records this departure on the bead (note 14).
+- [Inferred] The bead says old drafts "render with the id plus an advisory". The team lead's rule is that stored drafts on older schemas keep their bytes except as the spec states. An advisory on a page would move the bytes of every stored draft's glossary. So the decision, recorded here: an earlier draft renders exactly as its predecessor (version 2.75 since the rebuild) renders it, its entries titled by the spelling made from the id, and the advisory is check's report member `glossaryAdvice` of state `termless`, or `empty` for an earlier draft with no terminology item (note 11), which reaches the author who can act on it and changes no page, record or finding. The team lead records this departure on the bead (note 14).
 - [Inferred] Alternative: a sentence on the glossary page of every earlier draft. Rejected: it moves every stored draft's pages, and the reader gains nothing they can act on.
 - [Inferred] The byte claim is scoped (note 12): an earlier draft's pages and `machine.json` keep every byte; its check record keeps every byte where it carries neither new member, and otherwise differs by the `field-version` findings alone.
 
@@ -52,9 +52,10 @@
 
 ## D8. Composition, landing order and bytes
 
-- [Inferred] The text is built over 2.73 by an anchored script (`docs/evidence/syzygy-ea4w-8/glossary_terms_build_spec.py`). Its one anchor is the first words of the brief v31 paragraph of version 2.67.
+- [Inferred] The text is built by an anchored script (`docs/evidence/syzygy-ea4w-8/glossary_terms_build_spec.py`). Drafted and reviewed over 2.73, with its anchor the first words of the brief v31 paragraph of version 2.67; rebuilt on 2026-12-01 over decision-record harvest 2.75, with its anchor the first words of the brief v32 paragraph of version 2.74, the place the brief v31 paragraph held, one version on.
+- [Observed] The rebuild moves thirteen phrases one version on, each naming the predecessor's schema (v23 to v24), brief (v31 to v32), version (2.73 and 2.71 to 2.75) or last `field-version` findings (version 2.67's state kind to version 2.74's `question`, `pageType` and `viewOmitted`), and no other byte: `glossary_terms_rebuild_proof_over_2_75.py` derives it from git objects, with two refused negative controls. The checker wiring is replayed from 2.75's (`glossary_terms_wire_over_2_75.py`). In the code, schema v25 is v24's check schema with `term` and `aliases`, `hasPageViewForm` and `hasStateForm` accept v25, and brief v33 is v32 with its three lines changed.
 - [Inferred] Landing order (team lead ruling on note 13): 2.74, then 2.75, then 2.76. This change's code never lands before 2.74. So before any v25 draft can be stored, the text is rebuilt over 2.74 and 2.75: v25 becomes "a schema-v24 draft plus `term` and `aliases`" and brief v33 "brief v32 changed in three places", with a script-derived proof that the rebuild moves no sentence this version adds beyond those names. No stored v25 draft ever means "v23 plus term".
-- [Inferred] Bytes: only a v25 draft's pages, `machine.json`, findings and check record differ from what version 2.73 gives the same draft written in an earlier schema. An earlier draft keeps its page and `machine.json` bytes (D5), and its check report gains `glossaryAdvice`. The provider golden does not move.
+- [Inferred] Bytes: only a v25 draft's pages, `machine.json`, findings and check record differ from what version 2.75 gives the same draft written in an earlier schema. An earlier draft keeps its page and `machine.json` bytes (D5), and its check report gains `glossaryAdvice`. The provider golden does not move.
 
 ## Review
 

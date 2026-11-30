@@ -6,7 +6,7 @@ frequent names no entry defines.
 Built from the predecessor's bytes by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: glossary_terms_build_spec.py <worktree> <out>.
 
-1. Five paragraphs immediately after the brief v31 paragraph of version 2.67 (design D1 to D7): schema v25 and its members; the
+1. Five paragraphs immediately after the brief v32 paragraph of version 2.74 (design D1 to D7): schema v25 and its members; the
    `glossary-term` findings and the `field-version` findings of an earlier schema; the rendering of a v25 glossary and of an earlier
    one, with the term-linking rules every render follows; rule `glossary-coverage` version 1 and the report member
    `glossaryAdvice`; brief v33.
@@ -16,8 +16,10 @@ Repaired after review R-GLOSSARY-SPEC-1 (design, Review): the linking rules are 
 quotations out (B2); withheld names are taken out before the cap (B3); a failed computation is Unknown (B4); aliases are escaped
 (B5); notes 6 to 16.
 
-No line of the predecessor is amended. The predecessor is the effective text, atlas pages 2.73; when versions 2.74 and 2.75 are
-adopted first, this script is rebuilt over them (design, Composition).
+No line of the predecessor is amended. The predecessor is the effective text, decision-record harvest 2.75 (over page views 2.74).
+Rebuilt over it from the build over atlas pages 2.73 (design D8): the predecessor constants, the anchor (the brief v32 paragraph, the
+place the brief v31 paragraph held, one version on), and the sentences that name the predecessor's schema, brief, version or last
+field-version findings, each moved one version on; `glossary_terms_rebuild_proof.py` beside this file proves no other byte moved.
 """
 import pathlib
 import sys
@@ -25,10 +27,10 @@ import sys
 V = '2.76'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-PREDECESSOR = 'openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier atlas pages'
-PRED_VERSION = '2.73'
-PRED_NAME = 'atlas pages'
+PREDECESSOR = 'openspec/changes/dossier-decision-harvest/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier decision-record harvest'
+PRED_VERSION = '2.75'
+PRED_NAME = 'decision-record harvest'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 lines = src.split('\n')
 assert lines[0].startswith(PRED_TITLE), lines[0]
@@ -50,7 +52,7 @@ lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row 
 TERM_FORM = '`polaris-dossier-local-draft-v25`'
 
 SCHEMA = (
-    'A draft in schema `polaris-dossier-local-draft-v25` (version 2.76) is a schema-v23 draft in every respect but one: each item '
+    'A draft in schema `polaris-dossier-local-draft-v25` (version 2.76) is a schema-v24 draft in every respect but one: each item '
     'of `understanding.terminology`, Inferred or Unknown, SHALL carry `term`, the term as a reader writes it, with its '
     'capitalization, spaces, hyphens and punctuation, and MAY carry `aliases`, a list of 1 to 5 other spellings of the same term '
     'that a reader meets, such as its abbreviation or its expansion. A term and each alias is a string of 1 to 80 Unicode code '
@@ -85,14 +87,14 @@ FINDINGS = (
     'U+000D, U+2028 or U+2029; the declared term is the text between the asterisks, and it is the item\'s own where it is the '
     'same term as the item\'s `term` or one of its `aliases`. An item takes at most one such finding, naming the first span that '
     'is not its own. `<term>` is the item\'s `term`, `<form>` the repeated value and `<declared>` the declared term, each written '
-    'as a JSON string, between straight double quotes with JSON\'s escapes. These findings come after every finding version 2.71 reports and before the '
+    'as a JSON string, between straight double quotes with JSON\'s escapes. These findings come after every finding version 2.75 reports and before the '
     'findings of the screening of identities, which stay last. A draft with such a finding does not proceed to review until a '
     'resubmitted revision passes. In a draft of an earlier schema Syzygy SHALL report a finding of kind `field-version` at '
     '`$.understanding.terminology[<i>].term` and at `$.understanding.terminology[<i>].aliases` for each item that carries the '
     'member, with the detail `` `term` needs draft schema polaris-dossier-local-draft-v25 `` or `` `aliases` needs draft schema '
-    'polaris-dossier-local-draft-v25 ``, each standing in place of the `schema` finding version 2.73 reports at the same path, '
-    'every other finding version 2.73 reports for that draft being kept; they come immediately after the `field-version` '
-    'findings version 2.67 reports for the state kind and its members, in item order and, within an item, `term` before '
+    'polaris-dossier-local-draft-v25 ``, each standing in place of the `schema` finding version 2.75 reports at the same path, '
+    'every other finding version 2.75 reports for that draft being kept; they come immediately after the `field-version` '
+    'findings version 2.74 reports for `question`, `pageType` and `viewOmitted`, in item order and, within an item, `term` before '
     '`aliases`.'
 )
 
@@ -123,9 +125,9 @@ RENDER = (
     'as text: a scope is the introduction, each section, each item of a worth-knowing callout, each task route and each deep '
     'dive, and a match inside a collapsed element links without using up its entry\'s first link in the scope around it. A link '
     'is `<a class="term" href="<the entry on glossary.html>" aria-label="<match>, glossary entry"><match><span class="term-pop" '
-    '...>`, `<match>` being the matched text as escaped. A form that holds `&lt;`, `&gt;`, `&quot;` or `&#39;` as written matches nothing and never links: its text is written escaped, as any prose is. A draft of schema v23 or earlier SHALL be rendered exactly as version '
-    '2.73 renders it, the same bytes of every page and of `machine.json`: its glossary still titles each entry by the spelling '
-    'Syzygy makes from its id. It SHALL be checked as version 2.73 checks it, the same findings and the same bytes of every record '
+    '...>`, `<match>` being the matched text as escaped. A form that holds `&lt;`, `&gt;`, `&quot;` or `&#39;` as written matches nothing and never links: its text is written escaped, as any prose is. A draft of schema v24 or earlier SHALL be rendered exactly as version '
+    '2.75 renders it, the same bytes of every page and of `machine.json`: its glossary still titles each entry by the spelling '
+    'Syzygy makes from its id. It SHALL be checked as version 2.75 checks it, the same findings and the same bytes of every record '
     'check writes, where it carries neither `term` nor `aliases`; where it carries either, its check record differs only by the '
     '`field-version` findings above. The provider mode is unaffected: the provider stages\' closed draft schema gains no member '
     'and the rendered bytes the provider golden pins do not change.'
@@ -173,7 +175,7 @@ ADVICE = (
 )
 
 BRIEF = (
-    'Brief v33 SHALL issue schema v25; it is brief v31 changed only in its version line, its draft-schema line, which names '
+    'Brief v33 SHALL issue schema v25; it is brief v32 changed only in its version line, its draft-schema line, which names '
     'schema v25 and that schema\'s digest, and the terminology paragraph that brief v20 placed after the paragraph under `## The '
     'understanding record`, which reads instead: "For each term in `understanding.terminology`, write one item. Set `term` to '
     'the term exactly as a reader writes it, with its capitalization, spaces, hyphens and punctuation, such as `append-only '
@@ -184,12 +186,12 @@ BRIEF = (
     'declares, refusing one that is not the entry\'s term or an alias. Define the names a newcomer meets: each name in '
     'backticks, and each capitalised name of two to four words, that your argument uses three times or more, and at least two '
     'terms for each page of the argument. Check\'s report lists the frequent names no entry defines in `glossaryAdvice`." Every '
-    'statement above of what brief v31 carries, equals or differs by holds of brief v33 apart from those three differences. The '
-    'success report and the brief record SHALL name brief v33, and brief v31 of the same run is byte for byte the brief version '
-    '2.73 writes.'
+    'statement above of what brief v32 carries, equals or differs by holds of brief v33 apart from those three differences. The '
+    'success report and the brief record SHALL name brief v33, and brief v32 of the same run is byte for byte the brief version '
+    '2.75 writes.'
 )
 
-ANCHOR = 'Brief v31 SHALL issue schema v23;'
+ANCHOR = 'Brief v32 SHALL issue schema v24;'
 at = [k for k, line in enumerate(lines) if line.startswith(ANCHOR)]
 assert len(at) == 1, at
 k = at[0]
@@ -235,8 +237,8 @@ SCENARIOS = '''
 
 #### Scenario: A stored draft keeps its glossary and is told why
 
-- **WHEN** a stored v23 draft that passed check under version 2.73, holding the terminology items `append-only_file` and `AOF`, is checked and rendered under this version
-- **THEN** it takes the findings version 2.73 gives it, none, and every page and `machine.json` render as version 2.73 renders them, its glossary titled `append-only file` and `AOF` as before
+- **WHEN** a stored v23 draft that passed check under version 2.75, holding the terminology items `append-only_file` and `AOF`, is checked and rendered under this version
+- **THEN** it takes the findings version 2.75 gives it, none, and every page and `machine.json` render as version 2.75 renders them, its glossary titled `append-only file` and `AOF` as before
 - **AND** check's report carries `glossaryAdvice` `{"rule": {"id": "glossary-coverage", "version": 1}, "state": "termless", "entries": 2}`, its check record holds no `glossaryAdvice`, and a stored v23 draft with no terminology item gets `{"rule": {"id": "glossary-coverage", "version": 1}, "state": "empty"}`
 
 #### Scenario: Frequent names no entry defines are advised
@@ -263,7 +265,7 @@ SCENARIOS = '''
 #### Scenario: Brief v33 asks for terms
 
 - **WHEN** a local-agent run writes its brief from version 2.76
-- **THEN** the brief is `polaris-dossier-brief-v33`, issuing schema `polaris-dossier-local-draft-v25`, and equals brief v31 for the same run except its version line, its draft-schema line and its terminology paragraph, which asks for `term`, `aliases`, one term to an entry and no bold
+- **THEN** the brief is `polaris-dossier-brief-v33`, issuing schema `polaris-dossier-local-draft-v25`, and equals brief v32 for the same run except its version line, its draft-schema line and its terminology paragraph, which asks for `term`, `aliases`, one term to an entry and no bold
 - **AND** the success report and the brief record name brief v33
 
 #### Scenario: No provider-mode byte changes for glossary terms

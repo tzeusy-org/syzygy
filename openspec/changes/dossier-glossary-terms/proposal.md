@@ -1,6 +1,6 @@
 # Dossier glossary terms — version 2.76
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over atlas pages 2.73, the newest effective REQ-034 on main, and to be rebuilt over 2.74 and 2.75 as they land (design D8).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, drafted over atlas pages 2.73 and rebuilt over decision-record harvest 2.75 (over page views 2.74), the newest effective REQ-034 on main, once both landed (design D8).
 
 ## Why
 

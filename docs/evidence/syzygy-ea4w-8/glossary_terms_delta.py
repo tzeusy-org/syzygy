@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the glossary terms version (over atlas pages 2.73) from the bytes of the predecessor and the new text. Usage: glossary_terms_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the glossary terms version (over decision-record harvest 2.75) from the bytes of the predecessor and the new text. Usage: glossary_terms_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.76'
-PRED = 'openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-decision-harvest/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-glossary-terms/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -61,11 +61,11 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). No line is amended in place. Five paragraphs and thirteen scenarios added after the brief v31 paragraph of version 2.67: draft schema `polaris-dossier-local-draft-v25`, a v23 draft whose terminology items carry a required `term` and optional `aliases` (1 to 80 code points, no control, format or separator code point), the id staying a handle never shown; the `glossary-term` findings (a statement or scope declaring a second term in bold, a term or alias another entry or the same entry already holds) and the `field-version` findings of an earlier schema; the rendering of a v25 glossary by its escaped terms and aliases, with the term-linking rules every render already follows stated as clauses (names and forms, boundaries, case, longest match, scopes and the contexts never linked), an earlier draft rendering byte for byte as version 2.73 renders it; rule `glossary-coverage` version 1 and the check report member `glossaryAdvice`, advice never a finding, listing the frequent code names and capitalised names in the author's own words (quotations taken out) that no entry defines, withholding any a secret detector matches before a 20-name cap, comparing the entry count with a floor of two per content page, giving an earlier draft a `termless` or `empty` state and a failed computation an `unknown` state; and brief v33. This changes what the text requires where it was silent: a new draft schema, new findings for that schema only, a new report member and a new brief; the linking clauses state the existing render's behavior and move no byte.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). No line is amended in place. Five paragraphs and thirteen scenarios added after the brief v32 paragraph of version 2.74: draft schema `polaris-dossier-local-draft-v25`, a v24 draft whose terminology items carry a required `term` and optional `aliases` (1 to 80 code points, no control, format or separator code point), the id staying a handle never shown; the `glossary-term` findings (a statement or scope declaring a second term in bold, a term or alias another entry or the same entry already holds) and the `field-version` findings of an earlier schema; the rendering of a v25 glossary by its escaped terms and aliases, with the term-linking rules every render already follows stated as clauses (names and forms, boundaries, case, longest match, scopes and the contexts never linked), an earlier draft rendering byte for byte as version 2.75 renders it; rule `glossary-coverage` version 1 and the check report member `glossaryAdvice`, advice never a finding, listing the frequent code names and capitalised names in the author's own words (quotations taken out) that no entry defines, withholding any a secret detector matches before a 20-name cap, comparing the entry count with a floor of two per content page, giving an earlier draft a `termless` or `empty` state and a failed computation an `unknown` state; and brief v33. This changes what the text requires where it was silent: a new draft schema, new findings for that schema only, a new report member and a new brief; the linking clauses state the existing render's behavior and move no byte.
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier atlas pages version 2.73, row A-371, tag `polaris-dossier-atlas-pages-v2.73`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.73. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.73's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier decision-record harvest version 2.75, row A-373, tag `polaris-dossier-decision-harvest-v2.75`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.75. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.75's, byte for byte.
 
 ## Carried unchanged
 
@@ -91,7 +91,7 @@ Every other new sentence is appended to or set inside an existing line and appea
 
 ## Effect on bytes
 
-[Inferred] As `design.md` D8 states: the code of syzygy-ea4w.8 adds schema v25, its findings, the term rendering, rule `glossary-coverage` and brief v33. Only a v25 draft's pages, `machine.json`, findings and check record differ from what version 2.73 gives the same draft written in v23; a draft of an earlier schema keeps every byte but takes the `field-version` findings where it carries the new members, and its check report gains `glossaryAdvice`. No provider-mode byte moves.
+[Inferred] As `design.md` D8 states: the code of syzygy-ea4w.8 adds schema v25, its findings, the term rendering, rule `glossary-coverage` and brief v33. Only a v25 draft's pages, `machine.json`, findings and check record differ from what version 2.75 gives the same draft written in v24; a draft of an earlier schema keeps every byte but takes the `field-version` findings where it carries the new members, and its check report gains `glossaryAdvice`. No provider-mode byte moves.
 '''
 (W / 'openspec/changes/dossier-glossary-terms/SEMANTIC-DELTA.md').write_text(out, encoding='utf-8')
 assert not removed, removed
