@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { withoutPageScaffolding } from './page-views.js';
+import { packetDraftView } from './review-packet.js';
 import { introductionFieldVersionFindings, termOrderAdvice } from './term-order.js';
 
 // Term order (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): rule `term-order` version 1 over a draft alone. Every expected
@@ -166,5 +168,22 @@ describe('term order: blocks, places and depths (version 2.78)', () => {
     const doc = scenario('Writes go to the AOF and the RDB.', 'Nothing else.', [item('rdb', { term: 'RDB', introducedIn: 'p-store' }), AOF()]);
     const early = (termOrderAdvice(doc, NONE) as Doc)['early'] as Doc[];
     expect(early.map((use) => use['entry'])).toEqual(['rdb', 'aof']);
+  });
+});
+
+describe('term order: the member is the author\'s scaffolding (version 2.78)', () => {
+  it('hands every other reader, the review packet among them, a v27 draft without a string introducedIn, and keeps any other member', () => {
+    const doc = scenario('Writes go to the AOF.', 'Nothing else.', [AOF({ introducedIn: 'SENTINEL-INTRODUCTION' }), item('io', { term: 'I/O', introducedIn: 7 }), item('rdb', { term: 'RDB' })]);
+    const stripped = withoutPageScaffolding(doc) as Doc;
+    expect(stripped['understanding'].terminology).toEqual([
+      { id: 'aof', label: 'inferred', term: 'append-only file', statement: 'A term.', scope: 'The server.', citations: [], aliases: ['AOF'] },
+      { id: 'io', label: 'inferred', term: 'I/O', statement: 'A term.', scope: 'The server.', citations: [], introducedIn: 7 },
+      { id: 'rdb', label: 'inferred', term: 'RDB', statement: 'A term.', scope: 'The server.', citations: [] },
+    ]);
+    expect(JSON.stringify(packetDraftView(doc))).not.toContain('SENTINEL');
+    // A v25 draft keeps the member, for its field-version finding.
+    expect((withoutPageScaffolding({ ...doc, schemaVersion: V25 }) as Doc)['understanding'].terminology[0].introducedIn).toBe('SENTINEL-INTRODUCTION');
+    // The draft itself is not changed.
+    expect(doc['understanding'].terminology[0].introducedIn).toBe('SENTINEL-INTRODUCTION');
   });
 });
