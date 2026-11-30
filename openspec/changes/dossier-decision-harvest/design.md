@@ -12,6 +12,7 @@
 - [Inferred] It is built over 2.72, the newest version on main. The landing order is 2.73, then 2.74, then 2.75. Each one that lands first means this version is rebuilt over it: its build script changes the four predecessor constants, and a scripted proof shows the rebuild was mechanical, as 2.70, 2.71 and 2.72 were rebuilt.
 - [Observed] Over 2.72, REQ-034 went from 457 to 463 scenarios and Polaris from 787 to 793 (five scenarios at first, a sixth after review finding 13). *Superseded 2026-11-30 by the rebuild over 2.73:* over 2.73 (469 scenarios), REQ-034 goes from 469 to 475 and Polaris from 799 to 805 once the row lands. The REQ-034 figures are counted from the spec files by script (`#### Scenario:` headings: 457, 469, 475); the Polaris figure is the counter's 799 with 2.75 pending, plus the six.
 - [Observed] Rebuilt over 2.73 (2026-11-30): the build script's predecessor constants and the delta script moved to 2.73, the wiring was replayed by `decision_harvest_wire_over_2_73.py`, and `decision_harvest_rebuild_proof.py` proved the rebuild mechanical (record `decision-harvest-rebuild-proof-over-2.73-2026-11-30.json`). 2.74 lands before this version, so it is rebuilt once more over 2.74.
+- [Observed] Rebuilt over 2.74 (2026-11-30, after #1101): the build script's predecessor constants and the delta script moved to 2.74, the wiring was replayed by `decision_harvest_wire_over_2_74.py`, and `decision_harvest_rebuild_proof_over_2_74.py` proved the rebuild mechanical with a refused negative control (record `decision-harvest-rebuild-proof-over-2.74-2026-11-30.json`). Over 2.74 (480 scenarios), REQ-034 goes from 480 to 486 and Polaris from 810 to 816 once the row lands; the counter reads 816 with the row in place. The delta script's sentence placing the six scenarios "after version 2.73's last scenario" was wrong at both rebuilds: they stand after 2.72's last recognizer scenario, right before "Code-read thesis marked", and the sentence now says so.
 - [Inferred] No draft schema or brief changes, so the reserved schema v25 and brief v33 are not taken.
 
 ## D2. A fourth format, carrying harvesters beside recognizers
@@ -180,7 +181,7 @@
 - 17 (withholding judgment): kept; D3 cites `vision.md`:188–189 and the v3 policy's `ownerDecision`.
 - 18 (`!!python/name:`): stated in scenario 4 and as a known limit in D5.
 - 19 (delta script usage line): fixed.
-- Census re-derived: REQ-034 463 and Polaris 793 once the row lands (over 2.72; over 2.73 since the rebuild: 475 and 805, D1).
+- Census re-derived: REQ-034 463 and Polaris 793 once the row lands (over 2.72; over 2.73 since the first rebuild: 475 and 805; over 2.74 since the second: 486 and 816, D1).
 
 
 ## Code review R46-CODE

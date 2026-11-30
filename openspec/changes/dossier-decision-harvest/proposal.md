@@ -1,6 +1,6 @@
 # Dossier decision-record harvest — version 2.75
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over atlas pages 2.73 (design D1): first drafted and reviewed over declarative recognizers 2.72, and rebuilt over 2.73 when it landed first.
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over page views 2.74 (design D1): first drafted and reviewed over declarative recognizers 2.72, and rebuilt over 2.73 and then 2.74 as each landed first.
 
 ## Why
 
@@ -16,7 +16,7 @@
 - the candidates, the class gate, the reading rules and the faults (D3 to D5);
 - the report member `harvests` and its bounds (D6, D8).
 
-Six scenarios follow version 2.73's last (D9). The Case, Observable, Oracle and Falsifier lines each gain one clause. REQ-034 goes from 469 to 475 scenarios, and Polaris from 799 to 805.
+Six scenarios follow version 2.72's last recognizer scenario (D9). The Case, Observable, Oracle and Falsifier lines each gain one clause. REQ-034 goes from 480 to 486 scenarios, and Polaris from 810 to 816.
 
 ## Non-goals
 
