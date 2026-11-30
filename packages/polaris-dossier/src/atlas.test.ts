@@ -1,6 +1,10 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { tempDir } from '@syzygy/test-kit';
 import { deriveAtlas, type Atlas, type AtlasImports, type AtlasInputs } from './atlas.js';
 import type { ManifestFacts } from './manifest-facts.js';
+import { importEdgesOfRecord } from './render.js';
 import type { SalienceStructure } from './salience.js';
 import type { SizeEntry, SizeMap } from './size-coverage.js';
 
@@ -226,5 +230,22 @@ describe('rule atlas-cards version 1', () => {
   it('returns the Unknown form, never throws, where the computation fails', () => {
     const atlas = deriveAtlas(inputs({ screen: { screenPath: () => undefined, isSecretPath: () => { throw new RangeError('x'); } } }));
     expect(atlas).toEqual({ format: 'polaris-dossier-atlas/1', state: 'unknown', rules: [{ rule: 'atlas-trigger', ruleVersion: 1 }, { rule: 'atlas-cards', ruleVersion: 1 }], trigger: null, why: 'the atlas could not be computed (RangeError)' });
+  });
+});
+
+describe('the stored import edges an atlas card counts its dependents from', () => {
+  it('reads the listed edges and scanned of the revision\'s record, and Unknown from anything else', () => {
+    const run = tempDir('dossier-atlas-edges-');
+    const write = (record: unknown): void => { fs.mkdirSync(path.join(run, 'checks'), { recursive: true }); fs.writeFileSync(path.join(run, 'checks', 'rev-0.json'), JSON.stringify(record)); };
+    const member = { format: 'polaris-dossier-import-facts/1', state: 'derived', scanned: 3, edges: [{ from: 'a/package.json', to: 'b/package.json' }] };
+    expect(importEdgesOfRecord(run, 0)).toEqual({ state: 'unknown' });
+    write({ format: 'polaris-dossier-check/1', revision: 1, importFacts: member });
+    expect(importEdgesOfRecord(run, 0)).toEqual({ state: 'unknown' });
+    write({ format: 'polaris-dossier-check/1', revision: 0, importFacts: member });
+    expect(importEdgesOfRecord(run, 0)).toEqual({ state: 'derived', scanned: 3, edges: [{ from: 'a/package.json', to: 'b/package.json' }] });
+    for (const edit of [{ state: 'unknown' }, { scanned: -1 }, { scanned: 1.5 }, { scanned: '3' }, { edges: 'x' }, { edges: [{ from: 'a', to: 4 }] }, { edges: [{ from: null, to: 'b' }] }, { edges: [null] }]) {
+      write({ format: 'polaris-dossier-check/1', revision: 0, importFacts: { ...member, ...edit } });
+      expect(importEdgesOfRecord(run, 0), JSON.stringify(edit)).toEqual({ state: 'unknown' });
+    }
   });
 });
