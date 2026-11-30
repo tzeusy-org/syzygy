@@ -92,10 +92,13 @@ describe('term order: the scenarios (version 2.78)', () => {
     const earlier = { ...scenario('Writes go to the AOF.'), schemaVersion: V25 };
     expect(advise(earlier, NONE)).toEqual({ rule: RULE, state: 'undeclared' });
     expect(advise({ ...earlier, schemaVersion: 'polaris-dossier-local-draft-v26' }, NONE)).toEqual({ rule: RULE, state: 'undeclared' });
+    expect(advise({ ...earlier, schemaVersion: 'polaris-dossier-local-draft-v28' }, NONE)).toEqual({ rule: RULE, state: 'undeclared' });
     expect(advise([1, 2], NONE)).toEqual({ rule: RULE, state: 'undeclared' });
     expect(introductionFieldVersionFindings(earlier)).toEqual([{ kind: 'field-version', at: '$.understanding.terminology[0].introducedIn', detail: '`introducedIn` needs draft schema polaris-dossier-local-draft-v27' }]);
     expect(introductionFieldVersionFindings(scenario('x'))).toEqual([]);
-    expect(introductionFieldVersionFindings({ ...earlier, schemaVersion: 'polaris-dossier-local-draft-v26' })).toEqual([]);
+    // v26 (version 2.77) is the schema before v27: the member is field-version there too; v28, unknown, takes none.
+    expect(introductionFieldVersionFindings({ ...earlier, schemaVersion: 'polaris-dossier-local-draft-v26' })).toEqual([{ kind: 'field-version', at: '$.understanding.terminology[0].introducedIn', detail: '`introducedIn` needs draft schema polaris-dossier-local-draft-v27' }]);
+    expect(introductionFieldVersionFindings({ ...earlier, schemaVersion: 'polaris-dossier-local-draft-v28' })).toEqual([]);
   });
 
   it('is unknown where computing it fails', () => {

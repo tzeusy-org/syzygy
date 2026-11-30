@@ -41,6 +41,7 @@ import { hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
 import { pageViewFindings, withoutPageScaffolding } from './page-views.js';
+import { deploymentView } from './deployment-view.js';
 import { heroRegionFindings, withoutHeroRegions } from './hero-regions.js';
 import { htmlFigureFindings } from './html-figures.js';
 import { analogyFindings, exampleFindings, premiseFindings } from './running-example.js';
@@ -449,8 +450,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   }
   // Version 2.74: after every finding version 2.73 reports but 2.57's identity screening, a v24 draft's figure-question findings and then its
   // page-view findings, read from the draft before its page scaffolding is stripped. A member that is not a string is the schema check's.
-  if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings));
-  // Version 2.76: after them, a v25 draft's `glossary-term` findings, before the identity screen's, which stay last.
+  // Version 2.77: a v26 draft's are read against table v2 and the state of the deployment view this check derives from its own facts.
+  if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings, deploymentView(manifestFacts).state));
+  // Version 2.76: after them, a v25 or v26 draft's `glossary-term` findings, before the identity screen's, which stay last.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...glossaryTermFindings(walked));
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never

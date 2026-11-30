@@ -41,7 +41,10 @@ import { issuedBriefStatement } from './launch-statements.js';
  * step guard compares at every later step (R-POLARIS-DOSSIER-S3-GATES-2 finding 6), and the reader standards' version and digest. It lies within the agent sessions' write reach, so read back it is
  * Inferred. */
 
-/** v32 (REQ-polaris-generation-034 version 2.74, syzygy-3efd.41): brief v31 with draft schema v24 and the one page-view paragraph
+/** v34 (REQ-polaris-generation-034 version 2.77, syzygy-3efd.42): brief v33 with draft schema v26, the page-view paragraph brief v32 added
+ * naming page-view table `polaris-dossier-page-views-v2` (`PAGE_VIEW_PARAGRAPH_V34`), the one deployment-view paragraph
+ * (`DEPLOYMENT_VIEW_PARAGRAPH`) immediately after it, and this line changed.
+ * v32 (REQ-polaris-generation-034 version 2.74, syzygy-3efd.41): brief v31 with draft schema v24 and the one page-view paragraph
  * (`PAGE_VIEW_PARAGRAPH`) immediately after the state-figure paragraph, and this line changed.
  * v31 (REQ-polaris-generation-034 version 2.67, syzygy-3efd.63): brief v30 with draft schema v23, readability guidance v6 (its rule that
  * diagrams lead names the `state` figure) and the one state-figure paragraph (`STATE_PARAGRAPH`) immediately after the running-example
@@ -79,8 +82,8 @@ import { issuedBriefStatement } from './launch-statements.js';
  * (`FIGURE_KINDS_PARAGRAPH`) immediately after the thesis-basis paragraph. v11 (version 2.4) added schema v6 and `THESIS_BASIS_PARAGRAPH`.
  * v33 (REQ-polaris-generation-034 version 2.76, syzygy-ea4w.8): brief v32 issuing draft schema v25, its version line, draft-schema line and
  * the terminology paragraph brief v20 added changed (`term`, `aliases`, one term to an entry, no bold), and nothing else.
- * v35 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): brief v33 issuing draft schema v27, its version line, draft-schema line
- * and one paragraph (`INTRODUCED_IN_PARAGRAPH`) immediately after the terminology paragraph, and nothing else. v34 is reserved for 2.77. */
+ * v35 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): brief v34 issuing draft schema v27, its version line, draft-schema line
+ * and one paragraph (`INTRODUCED_IN_PARAGRAPH`) immediately after the terminology paragraph, and nothing else. */
 export const BRIEF_VERSION = 'polaris-dossier-brief-v35';
 /** The paragraph brief v35 places immediately after the terminology paragraph (version 2.78), the requirement's text verbatim. */
 export const INTRODUCED_IN_PARAGRAPH = 'Set `introducedIn` on each terminology item to the `id` of the block whose text first explains the term to a reader: the '
@@ -119,6 +122,15 @@ export const EXAMPLE_PARAGRAPH = 'Follow one running example through the dossier
 export const STATE_PARAGRAPH = 'Draw the states something can be in, and the transitions between them, as a diagram whose `kind` is `state`. List 2 to 12 `states`, top to bottom in the order a reader should meet them, each with `id`, `label`, `epistemic` and `citations` as a node has, and 1 to 30 `transitions`, each with `id`, `label`, `epistemic` and `citations` as an edge has, naming in `from` the state it leaves and in `to` the state it enters, the same state for one that stays where it is. The order is only the drawing\'s: say which state comes first in a label, with its citations. Syzygy draws a transition to the next state as a short arrow and every other one, a loop, one going back or one skipping ahead, on its own lane, numbered beside its label; on a narrow screen it lists the transitions. Every state is left or entered by a transition. A `state` figure cannot be the hero, a walk\'s figure or a view; `lifecycle` and `state-machine` are still accepted and draw as a graph, as before.';
 /** Brief v32's one paragraph (version 2.74), immediately after the state-figure paragraph. */
 export const PAGE_VIEW_PARAGRAPH = 'Give every diagram a `question`: the one question it answers, as a reader would ask it, in at most 300 code points. Syzygy prints it in the figure\'s caption, under its title; it may repeat the `figurePlan` question for the figure\'s place, which is never published. Give every section and deep dive a `pageType`, the type of page it is, from page-view table `polaris-dossier-page-views-v1`: `building-blocks`, the parts something is made of, owes a `containment`, `boundary` or `dependency` figure; `runtime`, what happens when it runs, a `flow`, `sequence`, `swimlane` or `state`; `deployment`, where it runs, a `placement`; `workflow`, one workflow, a `sequence` or `swimlane`; `alternatives`, named alternatives compared, a `matrix`; and `narrative`, any other page, none. The view a page owes is a produced diagram homed on that page. Where a page cannot draw it, say why in `viewOmitted`, in at most 300 code points. Check refuses a page that owes a view and has neither, and a `viewOmitted` on a page that draws its view or owes none. `pageType` and `viewOmitted` are never published; the overview has no page type and leads with its hero.';
+/** Brief v34's page-view paragraph (version 2.77): brief v32's, naming page-view table v2 in place of v1. */
+export const PAGE_VIEW_PARAGRAPH_V34 = PAGE_VIEW_PARAGRAPH.replace('polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2');
+/** Brief v34's one paragraph (version 2.77), immediately after its page-view paragraph. */
+export const DEPLOYMENT_VIEW_PARAGRAPH = 'Where the repository declares its deployment in Compose files, Kubernetes manifests or Terraform configurations, Syzygy '
+  + 'draws a deployment view from those declarations on the infrastructure map, and on each page whose `pageType` is '
+  + '`deployment` and that draws no `placement` of its own; that page then has its view, so give it no `viewOmitted`. A '
+  + '`placement` you draw replaces it on your page. Where the repository declares nothing, or what it declares cannot be read, '
+  + 'Syzygy draws none and says why on the infrastructure map: then draw a `placement` from what the repository says, or say in '
+  + '`viewOmitted` why the page has none.';
 /** The paragraph brief v28 adds immediately after the regions paragraph, in the requirement's words (version 2.64). */
 export const HTML_FIGURE_KINDS_PARAGRAPH = 'A diagram\'s `kind` may also be `record`, `stack`, `timeline` or `matrix`. Syzygy renders these as page text, not as a drawing, so they reflow on a narrow screen. Each takes its own members in place of `nodes` and `edges`, and each of its elements has `id`, `label`, `epistemic` and `citations` as a node has. Use a `record` for the layout of one record, message, header or row: 1 to 32 `fields`, first to last, with any size or offset in the field\'s label. Use a `stack` for layers that each rest on or serve the one below: 2 to 12 `layers`, top first. Use a `timeline` for events in the order they happen: 2 to 30 `events`, first to last, each also with `when`, such as `2024-03` or `v2.0`, which is part of the event\'s claim, so its citations must support it as they support its label. Use a `matrix` to compare two to five things on one to twenty criteria: the things in `columns`, left to right, and the criteria in `rows`, top to bottom, each row with `cells`, one for each column in column order, each a claim with its own citations. The order of every list is a claim its elements\' citations must support. None of these kinds can be the hero or a walk\'s figure.';
 /** The paragraph brief v27 adds immediately after the excerpt paragraph, in the requirement's words (version 2.59). */
@@ -300,7 +312,9 @@ export function renderBrief(input: BriefInput): string {
     '',
     STATE_PARAGRAPH,
     '',
-    PAGE_VIEW_PARAGRAPH,
+    PAGE_VIEW_PARAGRAPH_V34,
+    '',
+    DEPLOYMENT_VIEW_PARAGRAPH,
     '',
     '## Poles',
     '',
