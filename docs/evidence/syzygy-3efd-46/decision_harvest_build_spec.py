@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build, over declarative recognizers 2.72, the MODIFIED REQ-polaris-generation-034 of version 2.75, in which a shape pack may declare
+"""Build, over atlas pages 2.73, the MODIFIED REQ-polaris-generation-034 of version 2.75, in which a shape pack may declare
 harvesters as data: one harvests a repository's own decision records as cited cards classed governance-text, the other reads a docs
 site's navigation file and seeds Pole names in the project's vocabulary (syzygy-3efd.46, pursuit 2026-11-21 Q9 S4).
 
@@ -9,7 +9,7 @@ Usage: decision_harvest_build_spec.py <worktree> <out>.
 1. Three paragraphs right after the predecessor's report paragraph that begins "Check's report, and no check record, SHALL carry the
    tables as its member" (design.md D2 to D7): the fourth pack format and a harvester's members; the candidates, the class gate, the
    reading rules and the faults; and the report member.
-2. Six scenarios right before the scenario "Code-read thesis marked", after version 2.72's last (design.md D9).
+2. Six scenarios right before the scenario "Code-read thesis marked", after version 2.73's last (design.md D9).
 3. In place: the Case, Observable, Oracle and Falsifier lines gain one clause each for the harvesters, after the recognizers' own.
 """
 import pathlib
@@ -18,10 +18,10 @@ import sys
 V = '2.75'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-PREDECESSOR = 'openspec/changes/dossier-declarative-recognizers/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier declarative recognizers'
-PRED_VERSION = '2.72'
-PRED_NAME = 'declarative recognizers'
+PREDECESSOR = 'openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier atlas pages'
+PRED_VERSION = '2.73'
+PRED_NAME = 'atlas pages'
 ANCHOR = "Check's report, and no check record, SHALL carry the tables as its member"
 NEXT_SCENARIO = '#### Scenario: Code-read thesis marked'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
