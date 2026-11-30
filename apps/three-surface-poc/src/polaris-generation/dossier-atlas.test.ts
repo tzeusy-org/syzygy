@@ -18,6 +18,15 @@ const derived: LocalDerivedStructure = {
   tree: { files: 1, rootFiles: 1, unitsListed: 0, unitFiles: 0, unitsNotListed: 0, secretPathsLeftOut: 0, submodules: 0 }, countsMatch: true,
 };
 const SIZE_MAP: LocalSizeMap = { format: 'polaris-dossier-size-map/1', state: 'unknown', why: 'w' };
+// A derived size map, for the note the size and coverage page writes in that form alone.
+const DERIVED_SIZE_MAP: LocalSizeMap = {
+  format: 'polaris-dossier-size-map/1', state: 'derived',
+  rules: [{ rule: 'first-party-bytes', ruleVersion: 1 }, { rule: 'size-tier', ruleVersion: 1 }, { rule: 'size-partition', ruleVersion: 1 }],
+  label: 'inferred', visibility: 'public', tierBounds: 'b', files: 1, setApart: { vendored: 0, generated: 0, links: 0, submodules: 0 },
+  total: { bytes: 10, state: 'complete' },
+  bands: { 'deep-read': { files: 1, bytes: 10, state: 'complete' }, 'derived-only': { files: 0, bytes: 0, state: 'complete' }, withheld: { files: 0, bytes: 0, state: 'complete' } },
+  tier: { tier: 'whole', floor: false, units: 1 }, partBound: 1000000, parts: [], partsNotListed: 0,
+};
 const SALIENCE: LocalSalience = { format: 'polaris-dossier-salience/1', state: 'unknown', why: 'w' };
 const site = (atlas: LocalAtlas | undefined, sizeMap: LocalSizeMap = SIZE_MAP) => {
   const input = readingInput();
@@ -102,6 +111,10 @@ describe('the atlas pages (version 2.73)', () => {
   it('links the index after the size and coverage page on contents.html, and states the atlas on that page', () => {
     expect(files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/index.html">Atlas</a></li>');
     expect(files.get('reference/coverage.html')).toContain('<p class="atlas-state">Atlas: published, by the manifest condition of rule atlas-trigger version 1.</p>');
+    const derivedPage = site(MEMBER, DERIVED_SIZE_MAP).get('reference/coverage.html')!;
+    expect(derivedPage).toContain('The tier chooses nothing but whether atlas pages are published: no session, scout or brief depends on it.');
+    expect(derivedPage).not.toContain('The tier chooses nothing yet');
+    expect(derivedPage).toMatch(/<p class="size-bounds">.*?<\/p><p class="atlas-state">Atlas: published, by the manifest condition of rule atlas-trigger version 1.<\/p>/u);
   });
 
   it('carries the member exactly in machine.json and the pages in its pages list', () => {
@@ -127,6 +140,10 @@ describe('the atlas pages (version 2.73)', () => {
     expect(files2.get('atlas/1-1.html')).toContain('<span class="atlas-name" data-provenance="derived" data-epistemic="unknown" data-unknown-reason="missing-evidence">Name: withheld.</span>');
     expect(files2.get('atlas/2-1.html')).toBeUndefined();
   });
+
+  it('counts the units read in depth that the bound leaves unlisted (mutation round 1)', () => {
+    expect(site({ ...MEMBER, readInDepthNotListed: 3 }).get('atlas/index.html')).toContain('<code>libs/p001/package.json</code> p001</li><li>3 more are counted and not listed.</li></ul>');
+  });
 });
 
 describe('the atlas when it is not published', () => {
@@ -149,6 +166,7 @@ describe('the atlas when it is not published', () => {
   it('keeps the coverage page\'s 2.70 bytes for an input without the member', () => {
     const page = site(undefined).get('reference/coverage.html')!;
     expect(page).not.toContain('atlas-state');
+    expect(site(undefined, DERIVED_SIZE_MAP).get('reference/coverage.html')).toContain('The tier chooses nothing yet: no session, scout, brief or page depends on it.');
     expect(JSON.parse(site(undefined).get('machine.json')!)).not.toHaveProperty('atlas');
   });
 });

@@ -130,6 +130,14 @@ describe('rule atlas-trigger version 1', () => {
     expect(atlas).toMatchObject({
       state: 'unknown',
       why: 'the tier condition is undecided (the size map is Unknown: w); the unit condition is undecided (the size map is Unknown); the manifest condition is undecided (the pinned tree could not be listed)',
+      trigger: { words: WORDS, conditions: { tier: 'undecided', units: 'undecided', manifest: 'undecided' } },
+    });
+  });
+
+  it('is Unknown, never derived, where the tier holds and the tree cannot be listed (mutation round 1)', () => {
+    expect(deriveAtlas(inputs({ sizeMap: sizeMapOf('atlas', 1), entries: null }))).toMatchObject({
+      state: 'unknown', why: 'the pinned tree could not be listed, so no manifest unit can be found',
+      trigger: { words: WORDS, conditions: { tier: 'holds', units: 'false', manifest: 'undecided' } },
     });
   });
 
@@ -206,7 +214,7 @@ describe('rule atlas-cards version 1', () => {
     const entries = [blob('package.json'), blob('apps/web/package.json'), blob('zz/package.json')];
     const atlas = derived(deriveAtlas(inputs({ sizeMap: sizeMapOf('atlas', 3), entries, structure: structureOf(['apps'], 1), inspected: [], manifest: manifestOf([]) })));
     expect(atlas.domains.map((d) => d.domain)).toEqual(['Repository root', 'apps/', 'Top-level directories not listed']);
-    expect(atlas.cards.map((c) => [c.domain, c.page])).toEqual([['Repository root', 'atlas/1-1.html'], ['apps/', 'atlas/2-1.html'], ['Top-level directories not listed', 'atlas/3-1.html']]);
+    expect(atlas.cards.map((c) => [c.id, c.domain, c.page])).toEqual([['_atlas-1', 'Repository root', 'atlas/1-1.html'], ['_atlas-2', 'apps/', 'atlas/2-1.html'], ['_atlas-3', 'Top-level directories not listed', 'atlas/3-1.html']]);
   });
 
   it('lists 2000 cards and keeps a domain the bound empties (Scenario: Past two thousand cards the rest are counted)', () => {
@@ -247,5 +255,44 @@ describe('the stored import edges an atlas card counts its dependents from', () 
       write({ format: 'polaris-dossier-check/1', revision: 0, importFacts: { ...member, ...edit } });
       expect(importEdgesOfRecord(run, 0), JSON.stringify(edit)).toEqual({ state: 'unknown' });
     }
+  });
+});
+
+describe('rules atlas-trigger and atlas-cards version 1, mutation round 1', () => {
+  const atlasOf = (entries: readonly SizeEntry[], over: Partial<AtlasInputs> = {}) =>
+    derived(deriveAtlas(inputs({ sizeMap: sizeMapOf('atlas', 1), entries, structure: structureOf([]), inspected: [], manifest: manifestOf([]), ...over })));
+
+  it('counts the four package recognizers alone, never a workflow', () => {
+    expect(atlasOf([blob('package.json'), blob('Cargo.toml'), blob('pyproject.toml'), blob('go.mod'), blob('.github/workflows/ci.yml')]).counts.units).toBe(4);
+  });
+
+  it('leaves out a secret-matching candidate under a set-apart directory, and counts it, before setting it apart', () => {
+    const atlas = atlasOf([blob('package.json'), blob('vendor/hush/package.json')], { screen: { screenPath: () => undefined, isSecretPath: (p) => p === 'vendor/hush' } });
+    expect(atlas.counts).toMatchObject({ units: 2, leftOut: 1, cards: 1 });
+  });
+
+  it('orders units by path whatever the listing order', () => {
+    expect(atlasOf([blob('c/package.json'), blob('a/package.json'), blob('b/package.json')]).cards.map((c) => c.path)).toEqual(['a/package.json', 'b/package.json', 'c/package.json']);
+  });
+
+  it('gives a deep-read file at the root to the root unit', () => {
+    const atlas = atlasOf([blob('package.json'), blob('x.ts'), blob('a/package.json')], { inspected: ['x.ts'] });
+    expect(atlas.readInDepth.map((u) => u.path)).toEqual(['package.json']);
+    expect(atlas.cards.map((c) => c.path)).toEqual(['a/package.json']);
+  });
+
+  it('names a unit by its first package or module fact of the same rule and path, never another fact or rule', () => {
+    const fact = (id: number, fact: string, rule: string, path: string, name: string) => ({ id: `_manifest-${id}`, fact, rule, ruleVersion: 1, path, lines: [1, 1], name, epistemic: 'inferred' });
+    const manifest = { state: 'derived', facts: [
+      fact(1, 'dependency', 'npm-package-manifest', 'a/package.json', 'left-pad'),
+      fact(2, 'package', 'npm-package-manifest', 'a/package.json', 'first'),
+      fact(3, 'package', 'npm-package-manifest', 'a/package.json', 'second'),
+      fact(4, 'package', 'npm-package-manifest', 'b/Cargo.toml', 'wrong-rule'),
+      fact(5, 'package', 'cargo-manifest', 'b/Cargo.toml', 'crate'),
+      fact(6, 'module', 'go-module-manifest', 'c/go.mod', 'example.com/c'),
+    ] } as unknown as ManifestFacts;
+    const atlas = atlasOf([blob('a/package.json'), blob('b/Cargo.toml'), blob('c/go.mod'), blob('d/package.json')], { manifest });
+    expect(atlas.cards.map((c) => [c.path, c.name, c.nameState])).toEqual([
+      ['a/package.json', 'first', 'declared'], ['b/Cargo.toml', 'crate', 'declared'], ['c/go.mod', 'example.com/c', 'declared'], ['d/package.json', null, 'unknown']]);
   });
 });
