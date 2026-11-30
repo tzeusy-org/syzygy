@@ -11,7 +11,7 @@
 - a draft of an earlier schema checks and renders as before, with a `field-version` finding where it carries the member;
 - brief v35 issues the schema.
 
-REQ-034 gains eleven scenarios, going from 499 to 510, and Polaris goes from 829 to 840.
+REQ-034 gains twelve scenarios, going from 499 to 511, and Polaris goes from 829 to 841.
 
 | File | What it holds |
 |---|---|

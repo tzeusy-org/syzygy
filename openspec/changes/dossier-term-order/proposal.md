@@ -14,13 +14,13 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034. Its complete text is in `proposed/polaris-generation/spec.md`. The change adds three paragraphs and eleven scenarios and amends no line (`SEMANTIC-DELTA.md`).
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034. Its complete text is in `proposed/polaris-generation/spec.md`. The change adds three paragraphs and twelve scenarios and amends no line (`SEMANTIC-DELTA.md`).
 
 - Draft schema `polaris-dossier-local-draft-v27`: each terminology item may carry `introducedIn`, the `id` of the block that introduces its term.
   - Check reads it; nothing publishes it.
   - It is a `field-version` finding in an earlier schema.
 - Check's report gains `termOrderAdvice`, from rule `term-order` version 1. It is advice only, never a finding.
-  - It lists each block that uses a term before the term's introduction in the reading ledger's order (`before`), or at a shallower reading depth than the introduction (`shallower`).
+  - It lists each block that uses a term before the term's introduction in the reading ledger's order (`before`), or at a shallower reading depth than the introduction (`shallower`). A `shallower` use is a use before the introduction for a reader who stops at that depth, which is how this change reads the bead's acceptance criterion 1 (design D4).
   - It also lists introductions that name no block (`unresolved`) and introducing blocks that never use their term (`unused`).
   - It counts entries whose term a secret detector matches (`withheld`).
   - An earlier draft gets `undeclared`; a failed computation gets `unknown`.
