@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
 import { findBrowserExecutable, launchBrowser, type Browser } from '../cdp-browser.js';
 import { renderLocalDossier } from './dossier-site.js';
-import { decodeRenderInput, figureShapes, snapshotFigures } from './figure-snapshot.js';
+import { captureFigure, decodeRenderInput, figureShapes, snapshotFigures } from './figure-snapshot.js';
 
 const executable = findBrowserExecutable();
 const FIXTURE = new URL('../../../../scripts/fixtures/figure-readability/rust-cli-render-input.json', import.meta.url);
@@ -42,6 +42,7 @@ it.skipIf(executable === undefined)('renders the stored figure to a PNG named by
     // The drawing is 248 by 526 px (a stacked four-box chain), and the clip adds 16 px a side.
     expect(pngSize(first.png)).toEqual([280, 558]);
     expect(await page.evaluate('document.scripts.length')).toBe(0);
+    expect(await page.evaluate('innerWidth')).toBe(1440);
     const { image, ...model } = first.model;
     expect(image).toMatch(/^[0-9a-f]{64}$/u);
     expect(model).toEqual({
@@ -64,6 +65,11 @@ it.skipIf(executable === undefined)('renders the stored figure to a PNG named by
       arrows: [{ from: 'Arguments', to: 'Directory walk' }, { from: 'Directory walk', to: 'Matcher' }, { from: 'Matcher', to: 'Printer' }, { from: 'Arguments', to: 'Matcher' }],
     });
     expect(score.outcome === 'scored' && [score.boxes.recall.value, score.boxes.precision.value, score.arrows.recall.value, score.arrows.precision.value]).toEqual([1, 1, 1, 1]);
+    // A drawing the page does not show (its text form at a narrow width) is not captured; nor is an empty clip.
+    await page.evaluate(`document.querySelector('#figure-main .diagram-scroll svg').style.display = 'none'`);
+    expect(await captureFigure(page, 'main', 0)).toBeUndefined();
+    await page.evaluate(`document.querySelector('#figure-main .diagram-scroll').style.display = 'none'`);
+    expect(await captureFigure(page, 'main')).toBeUndefined();
     // A figure no page draws has no snapshot, with its reason.
     expect(await snapshotFigures(page, site, files, [{ figure: 'absent', boxes: [], arrows: [] }])).toEqual([{ figure: 'absent', page: null, missing: 'no-page' }]);
   } finally {

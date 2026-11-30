@@ -89,6 +89,18 @@ describe('gradeTranscription', () => {
     });
   });
 
+  it('refuses a model whose two boxes share an id', () => {
+    const model = { ...MODEL, boxes: [...MODEL.boxes, { id: 'n1', label: 'Audit log' }] };
+    expect(gradeTranscription(model, reading(ALL_BOXES, ALL_ARROWS))).toEqual({
+      format: 'polaris-figure-readability-score/1', outcome: 'refused', refusals: ['model: two boxes share an id'],
+    });
+  });
+
+  it('lists extra and missing items in code-unit order', () => {
+    const score = gradeTranscription(MODEL, reading(['Zeta', 'Alpha', 'Web client'], []));
+    expect(score.outcome === 'scored' && [score.boxes.extra, score.boxes.missing]).toEqual([['alpha', 'zeta'], ['api gateway', 'ledger store']]);
+  });
+
   it('refuses more than 500 boxes', () => {
     const boxes = Array.from({ length: 501 }, (_, i) => `box ${i}`);
     expect(gradeTranscription(MODEL, reading(boxes, []))).toEqual({
