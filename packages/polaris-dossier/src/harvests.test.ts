@@ -149,6 +149,31 @@ describe('decision-record harvester (version 2.75)', () => {
     expect(h.cards).toEqual([{ path: 'docs/adr/a.md', class: 'governance-text', label: 'inferred', title: { role: 'quoted-data', text: 'A', line: 1 }, status: null }]);
   });
 
+  // Mutation round 1 survivors (syzygy-3efd.46): the gate's place, `complete` over a withheld record alone, and reads shared by harvests.
+  it('sets a vendored candidate apart before the class gate, so the gate never counts it', async () => {
+    const tree: Tree = { 'vendor/docs/0001-x.txt': 'x\n', 'site/docs/0002-y.txt': 'y\n' };
+    const h = records(await derive([packOf('adr', [{ id: 'decisions', kind: 'decision-records', path: '*/docs/*' }])], fixture(tree, [])));
+    // The unvendored text file is one the policy does not place, so the gate counts it withheld.
+    expect([h.candidates, h.setApart, h.otherClass, h.withheld, h.files]).toEqual([2, 1, 0, 1, []]);
+  });
+
+  it('is never complete over a withheld record, even where every record read yields its card', async () => {
+    const tree: Tree = { 'docs/adr/0001-record-architecture-decisions.md': '# 1. Record\n', 'docs/adr/0002-x.md': '# 2. X\n' };
+    const h = records(await derive([packOf('adr', [ADR])], fixture(tree, ['docs/adr/0002-x.md'])));
+    expect([h.withheld, h.inferred, h.unknown, h.valuesLeftOut, h.cards.length, h.complete]).toEqual([1, 1, 0, 0, 1, false]);
+  });
+
+  it('draws two harvests on the one bound in turn: past 395 reads the first reads 3 and the second 2', async () => {
+    const tree: Tree = {};
+    for (let i = 0; i < 3; i++) tree[`docs/adr/000${i}-a.md`] = `# A${i}\n`;
+    for (let i = 0; i < 3; i++) tree[`docs/rfc/000${i}-b.md`] = `# B${i}\n`;
+    const pack = packOf('adr', [ADR, { id: 'rfcs', kind: 'decision-records', path: 'docs/rfc/*.md' }]);
+    const f = fixture(tree, [...Object.keys(tree).filter((p) => p.startsWith('docs/adr/')), 'docs/rfc/0000-b.md', 'docs/rfc/0001-b.md']);
+    const h = await derive([pack], f, 395);
+    expect(h.harvests.map((x) => [x.inferred, x.unknown])).toEqual([[3, 0], [2, 1]]);
+    expect(h.harvests[1]!.files.at(-1)).toEqual(unknown('docs/rfc/0002-b.md', 'over-read-limit'));
+  });
+
   it('is complete, with no card, over records whose candidates match nothing; candidates 0 is the sign', async () => {
     const h = records(await derive([packOf('adr', [ADR])], fixture({ 'docs/other/a.md': '# A\n' }, [])));
     expect([h.candidates, h.files, h.cards, h.complete]).toEqual([0, [], [], true]);
@@ -170,6 +195,7 @@ describe('Markdown reading of a decision record (version 2.75)', () => {
     expect(readDecisionRecord('---\n# Hidden\n...\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 4 }, status: null });
     expect(readDecisionRecord('---\n# Hidden\n')).toEqual({ ok: false, parseFault: 'no-title' });
     expect(readDecisionRecord('<!--\n# Hidden\n-->\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 4 }, status: null });
+    expect(readDecisionRecord('# Hidden <!--\n-->\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 3 }, status: null });
     expect(readDecisionRecord('<!-- one line --> # x\n# Shown\n')).toEqual({ ok: true, title: { text: 'Shown', line: 2 }, status: null });
     expect(readDecisionRecord('# Shown\n~~~~\n## Status\n~~~~\nAccepted\n')).toEqual({ ok: true, title: { text: 'Shown', line: 1 }, status: null });
     expect(readDecisionRecord(`${FENCE}\n# Hidden\n`)).toEqual({ ok: false, parseFault: 'no-title' });
@@ -228,6 +254,11 @@ describe('docs-navigation harvester (version 2.75)', () => {
     expect(readNavigation('nav = ["a.md", { A = "a.md" }]\n', { format: 'toml', rows: ['nav'] })).toEqual({ ok: true, entries: ['untitled', { name: 'A' }] });
     expect(readNavigation(`{"nav": [{"A": ${'['.repeat(64)}${']'.repeat(64)}}]}`, { format: 'json', rows: ['nav'] })).toEqual({ ok: false, parseFault: 'beyond-reader' });
     expect(readNavigation(`{"nav": [{"A": ${'['.repeat(62)}${']'.repeat(62)}}]}`, { format: 'json', rows: ['nav'] })).toEqual({ ok: true, entries: [{ name: 'A' }] });
+    // A repeated name in the mapping that stands where the list should be is no mapping on the way: the fault is the list's type.
+    expect(readNavigation('{"nav": {"A": "a", "A": "b"}}', { format: 'json', rows: ['nav'] })).toEqual({ ok: false, parseFault: 'field-type' });
+    // A field-type fault comes before a form the reader does not read.
+    expect(readNavigation('nav = { A = "a" }\nd = 1979-05-27\n', { format: 'toml', rows: ['nav'] })).toEqual({ ok: false, parseFault: 'field-type' });
+    expect(readNavigation('nav = ["a.md"]\nd = 1979-05-27\n', { format: 'toml', rows: ['nav'] })).toEqual({ ok: false, parseFault: 'beyond-reader' });
     expect(readNavigation('["a.md", {"A": "a.md"}]', { format: 'json', rows: [] })).toEqual({ ok: true, entries: ['untitled', { name: 'A' }] });
   });
 

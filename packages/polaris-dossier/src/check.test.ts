@@ -1563,6 +1563,25 @@ describe('check: the command', () => {
     expect(bothKeys[bothKeys.indexOf('referenceTables') + 1]).toBe('harvests');
   });
 
+  it('derives the harvests on the 400-file bound the tables drew on first (mutation round 1)', async () => {
+    const run = await briefedRun();
+    const extra: Record<string, string> = {};
+    for (let t = 0; t < 4; t++) for (let i = 0; i < 100; i++) extra[`cmd/t${t}/f${String(i).padStart(3, '0')}.json`] = '{}\n';
+    const withMany = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const inner = withNav(options);
+      return { ...inner, algorithm: inner.algorithm,
+        readBlobs: async (paths) => Promise.all(paths.map(async (p) => (p in extra
+          ? { path: p, mode: '100644', id: 'd'.repeat(40), bytes: new TextEncoder().encode(extra[p]!) } : (await inner.readBlobs([p]))[0]!))),
+        listTree: async () => [...await inner.listTree(), ...Object.keys(extra).map((p) => ({ path: p, mode: '100644', id: 'd'.repeat(40) }))] } as PinnedObjectReader;
+    };
+    const recognizers = [0, 1, 2, 3].map((t) => ({ id: `t${t}`, path: `cmd/t${t}/*.json`, format: 'json' as const, rows: [], key: 'name', columns: [] }));
+    writeDraft(run, valid());
+    const full = report(await checkDraft(run, {}, navDeps({ openReader: withMany, shapePacks: injectedPackSet([{ ...harvestPack, recognizers }]) })));
+    expect(full.referenceTables?.state === 'derived' ? full.referenceTables.tables.map((t) => t.inferred) : undefined).toEqual([100, 100, 100, 100]);
+    expect(full.harvests?.state === 'derived' ? full.harvests.harvests[0]!.files : undefined)
+      .toEqual([{ path: 'mkdocs.yml', epistemic: 'unknown', unknownReason: 'over-read-limit', parseFault: null, facts: null, valuesLeftOut: null }]);
+  });
+
   it('carries the Unknown harvests member where the tree cannot be listed and the pack set declares a harvester', async () => {
     const run = await briefedRun();
     let listings = 0;
