@@ -76,6 +76,8 @@ export type CheckFindingKind =
   | 'view-scope' | 'view-level' | 'view-scope-outside'
   // Version 2.54 (schema v18): a code excerpt's highlights and notes.
   | 'code-highlight' | 'code-note'
+  // Version 2.74 (schema v24): a diagram's question, and a page's type and the view it owes.
+  | 'figure-question' | 'page-view'
   // Version 2.10: the check record would be past the read bound, so its bounded form is written.
   | 'check-record-bound';
 

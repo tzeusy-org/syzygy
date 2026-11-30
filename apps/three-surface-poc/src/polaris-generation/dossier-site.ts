@@ -742,11 +742,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         return `<details class="details"${attrs}><summary>${escape(e.summary)}${count}</summary>${inner}</details>`;
       }
       case 'code': {
-        const caption = `<figcaption><span class="code-language">${escape(e.language)}</span> <span class="code-path">${escape(e.path)}, lines ${e.startLine}–${e.endLine}</span></figcaption>`;
+        const caption = `<figcaption><span class="code-language">${escape(e.language)}</span> <span class="code-path">${escape(e.path)}, lines ${e.startLine}–${e.endLine}</span>${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.code) : ''}</figcaption>`;
         const located = e.parts.filter((part): part is Extract<LocalSegment, { kind: 'quotation' }> => part.kind === 'quotation');
         if (located.length !== e.parts.length) {
           // A withheld excerpt's range is the agent's, never checked against the blob, and says so (REQ-polaris-generation-034).
-          const unverified = `<figcaption><span class="code-language">${escape(e.language)}</span> <span class="code-path">${escape(e.path)}, lines ${e.startLine}–${e.endLine} as the agent gave them, unverified</span></figcaption>`;
+          const unverified = `<figcaption><span class="code-language">${escape(e.language)}</span> <span class="code-path">${escape(e.path)}, lines ${e.startLine}–${e.endLine} as the agent gave them, unverified</span>${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.code) : ''}</figcaption>`;
           return claim('figure', id, 'unknown', `${unverified}<p><span class="quote-withheld" data-unknown-reason="excluded-content">[code excerpt withheld: the file it cites is excluded by screening]</span> ${mark(from, 'unknown')}</p>`,
             ` class="code-excerpt"${attrs}${curated} data-unknown-reason="excluded-content"`, 'excluded-content');
         }
@@ -1087,7 +1087,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const walked = local === undefined ? undefined : walkOf(from, d, index, isBase, drawnBase === undefined ? undefined : id => baseDecoration(drawnBase, id), held, asHero);
     const drawing = walked === undefined ? svg : `${walked.wrapper}${svg}${walked.layer}</div>`;
     drawnFigures.add(d.id);
-    return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
+    return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
   };
   // A v7 sequence or swimlane (REQ-polaris-generation-034 version 2.5): the figure a graph figure with its home takes, holding its drawing and
   // its phone form, of which the stylesheet displays one by the width of the `figure-forms` box. Each participant, lane and step is a claim
@@ -1098,6 +1098,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // The pages that render a state figure's two forms (version 2.67), with the laid-out widths each draws: they alone carry a width rule for
   // each, and the badges' and the key's rules.
   const stateWidths = new Map<string, Set<number>>();
+  // A v24 diagram's question (REQ-polaris-generation-034 version 2.74), after its title in its caption; each page holding one carries its rule.
+  const figureQuestion = (d: DraftDiagram, _from: string): string => (d.question === undefined ? '' : questionSpan(d.question));
+  // A v24 draft's figures that no diagram backs each hold a fixed question in Syzygy's words (version 2.74, R-VIEWS-SPEC-1 B1).
+  const asked = local?.figureQuestions === true;
   // The pages that render a figure of the four HTML kinds (version 2.64), with the kinds each renders, which alone carry their rules.
   const htmlFigurePages = new Map<string, Set<HtmlFigureKind>>();
   // The pages that render a subsection (version 2.16), which alone carry the subsection and contents-list style rules.
@@ -1183,7 +1187,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const drawing = !zoomed ? svg : `<div class="walk-figure zoom-only">${svg}<div class="walk-layer">${layout.boxes.map((box, k) =>
       `<span class="walk-node" style="${containmentBoxStyle(box)}">${zooms[k] === undefined ? '' : zoomLink(preorder[k]!.group.label, zooms[k]!)}</span>`).join('')}</div></div>`;
     drawnFigures.add(d.id);
-    return `<figure${curated} data-figure-kind="${CONTAINMENT_KIND}"${drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption>${drawnBase === undefined ? '' : baseChip(drawnBase, from)}<p class="diagram-relationship"><span class="eyebrow">${CONTAINMENT_KIND}</span> ${escape(d.relationship)}</p>`
+    return `<figure${curated} data-figure-kind="${CONTAINMENT_KIND}"${drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${drawnBase === undefined ? '' : baseChip(drawnBase, from)}<p class="diagram-relationship"><span class="eyebrow">${CONTAINMENT_KIND}</span> ${escape(d.relationship)}</p>`
       + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div><ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
       + `${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${listed}${witnessed}${drawnBase === undefined ? '' : baseHiddenItems(drawnBase)}</ul>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid({ kind: CONTAINMENT_KIND, groups: [...groups] }))}</pre></details></details></figure>`;
   };
@@ -1232,7 +1236,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // A sequence or swimlane is a fragment target as a graph figure is (the index-and-task-routes change).
     if (local !== undefined) figureHomes.push({ id: d.id, title: d.title, home: { page: from, fragment: `figure-${d.id}`, label: 'Figure' } });
     const ids = figureIds(index);
-    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
+    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
       + `<div class="figure-forms" data-figure-width="${width}"><div class="diagram-scroll figure-drawing">${svg}</div><ol class="figure-stepper">${stepper}</ol></div>`
       + `${figureLegend(all.map(element => element.epistemic), 0, 0, 'as marked', tallyHead, figure.kind === 'swimlane')}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${ownerList}</ul><ol>${useList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid(figure))}</pre></details></details></figure>`;
   };
@@ -1280,7 +1284,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     figureStructures.push({ index, entry: { diagram: d.id, kind: figure.kind, page: from, ...entry } });
     if (local !== undefined) figureHomes.push({ id: d.id, title: d.title, home: { page: from, fragment: `figure-${d.id}`, label: 'Figure' } });
     const ids = figureIds(index);
-    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
+    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
       + `<div class="figure-html">${form}</div>${figureLegend(all.map(element => element.epistemic), 0, 0, 'as marked', tallyHead)}`
       + `<details><summary>Read every component and relationship</summary>${ids.textOpen}${list}${ids.textClose}</details></figure>`;
   };
@@ -1417,7 +1421,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
@@ -1434,7 +1438,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // --- entry page
   const from = 'index.html';
   // The structure Syzygy derived from the pinned tree (version 2.3), in its own region at the end of the landing page's main content.
-  const derivedRegion = local?.derivedStructure === undefined ? '' : renderDerivedRegion(local.derivedStructure, maps !== undefined);
+  const derivedRegion = local?.derivedStructure === undefined ? '' : renderDerivedRegion(local.derivedStructure, maps !== undefined, asked);
   // The open questions: on the overview for a provider run; for an operator-agent run, on the appendix (v1.5), drawn there.
   const openQuestionClaims = (at: string): string => withheld ? '' : draft.unresolved.map((item, index) => claim('aside', `unresolved/${index + 1}`, 'unknown',
     `<strong>${escape(item.question)}</strong>: ${escape(item.reason)} ${marking('unknown')} <span class="asset-references">(${assetReferences(at, item.references)})</span>`)).join('');
@@ -1733,7 +1737,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   let mapFigures: { readonly directories: number; readonly units: number; readonly ci: number; readonly infrastructure: number } | undefined;
   if (maps !== undefined) {
     const drawn = {
-      directories: directoryMap(maps.derived, maps.manifests), units: unitMap(maps.manifests, maps.derived), ci: ciMap(maps.manifests, maps.derived),
+      directories: directoryMap(maps.derived, maps.manifests, asked), units: unitMap(maps.manifests, maps.derived, asked), ci: ciMap(maps.manifests, maps.derived, asked),
       infrastructure: infrastructureMap(maps.manifests, maps.derived),
     };
     for (const m of COMPUTED_MAPS) {
@@ -2007,6 +2011,19 @@ const CONTAINMENT_QUERY_CSS = tokens.containmentFormWidths.map(w => `@container 
 const FIGURE_FORMS_CSS = '.figure-forms{container-type:inline-size}';
 /** The figure-kind style rules a page carries (versions 2.5 and 2.23): the stepper's where a sequence or swimlane renders its two forms,
  * the outline's where a containment does, and neither where none does, so a page without a containment keeps its bytes. */
+/** The rule a page holding a v24 figure's question carries once, after its figures' kinds' rules (version 2.74). */
+export const FIGURE_QUESTION_CSS = '.figure-question{display:block;font-weight:normal;color:var(--muted)}';
+const QUESTION_SPAN_OPEN = '<span class="figure-question">';
+/** A figure's question as its caption holds it, escaped as HTML text. */
+const questionSpan = (question: string): string => `${QUESTION_SPAN_OPEN}${escape(question)}</span>`;
+/** The fixed questions of the figures Syzygy draws itself in a v24 draft's dossier (version 2.74), by kind: literals of the requirement. */
+export const FIXED_FIGURE_QUESTIONS = Object.freeze({
+  code: 'What do these lines of the file say?',
+  derived: 'What does the repository hold at its top level?',
+  directories: 'What are the repository\'s top-level directories?',
+  units: 'Which packages and modules does this place declare?',
+  ci: 'Which jobs does this workflow run, and what does each need?',
+});
 export function figureKindsCss(stepper: boolean, containment: boolean, stateWidths: readonly number[] = []): string {
   const kinds = !containment ? (stepper ? FIGURE_KINDS_CSS : '')
     : stepper ? `${FIGURE_KINDS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}` : `${FIGURE_FORMS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}`;
@@ -2151,7 +2168,7 @@ const unknownWords: Readonly<Record<'missing' | 'unusable' | 'unknown', string>>
 /** The derived-structure region (REQ-polaris-generation-034 version 2.3): the figure Syzygy computes from the kept record, never from the
  * draft, with its caption, note, drawing, legend and tally, and every fact in a collapsed list; or, with no record in force, the heading
  * and the Unknown sentence alone. Every value here is Syzygy's; every path is escaped text. */
-export function renderDerivedRegion(derived: LocalDerivedStructure, mapsLine = false): string {
+export function renderDerivedRegion(derived: LocalDerivedStructure, mapsLine = false, asked = false): string {
   const head = '<section id="derived-structure" data-reading-level="1" data-topics=""><h2>Derived by Syzygy: top-level directories</h2>';
   // Version 2.9: the region ends, inside it, with the line linking the computed maps wherever the render draws them.
   const end = `${mapsLine ? DERIVED_MAPS_LINE : ''}</section>`;
@@ -2171,7 +2188,7 @@ export function renderDerivedRegion(derived: LocalDerivedStructure, mapsLine = f
   const notes = `${notDrawn === 0 ? '' : `<p class="derived-more">${notDrawn === 1 ? '1 more top-level directory is' : `${notDrawn} more top-level directories are`} listed below and not drawn.</p>`}`
     + `${derived.unitsNotListed === 0 ? '' : `<p class="derived-more">${derived.unitsNotListed === 1 ? '1 more top-level directory is' : `${derived.unitsNotListed} more top-level directories are`} counted and not listed.</p>`}`;
   const legend = figureLegend([...nodes, ...edges].map(element => element.epistemic), nodes.length, edges.length, 'derived by Syzygy');
-  return `${head}<figure class="derived-figure" data-visual-provenance="computed" data-derived-record="${record}"><figcaption id="diagram-title-derived">Derived by Syzygy from the pinned tree</figcaption>`
+  return `${head}<figure class="derived-figure" data-visual-provenance="computed" data-derived-record="${record}"><figcaption id="diagram-title-derived">Derived by Syzygy from the pinned tree${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.derived) : ''}</figcaption>`
     + `${derivedNote(derived)}<div class="diagram-scroll">${svg}</div>${notes}${legend}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived">${derivedEntries(derived)}</ul></details></figure>${end}`;
 }
 
@@ -2232,7 +2249,7 @@ export interface MapBox { readonly id: string; readonly label: string; readonly 
 export interface MapArrow extends MapBox { readonly from: string; readonly to: string }
 
 /** One map figure: caption, the two forms, legend and tally. Throws where it would hold more than `MAP_MAX_BOXES` boxes or is not inert. */
-export function mapFigure(map: string, index: string, caption: string, boxes: readonly MapBox[], arrows: readonly MapArrow[]): { readonly html: string; readonly width: number } {
+export function mapFigure(map: string, index: string, caption: string, boxes: readonly MapBox[], arrows: readonly MapArrow[], question?: string): { readonly html: string; readonly width: number } {
   if (boxes.length === 0 || boxes.length > MAP_MAX_BOXES) throw new DossierRenderError('not-renderable');
   const attributes = new Map([...boxes, ...arrows].map(element => [element.id, element.attributes]));
   const diagram = { nodes: boxes, edges: arrows };
@@ -2247,7 +2264,7 @@ export function mapFigure(map: string, index: string, caption: string, boxes: re
   const legend = figureLegend([...boxes, ...arrows].map(element => element.epistemic), boxes.length, arrows.length, 'derived by Syzygy');
   return {
     width,
-    html: `<figure class="computed-map" data-visual-provenance="computed" data-map="${map}"><figcaption id="diagram-title-${index}">${escape(caption)}</figcaption>`
+    html: `<figure class="computed-map" data-visual-provenance="computed" data-map="${map}"><figcaption id="diagram-title-${index}">${escape(caption)}${question === undefined ? '' : questionSpan(question)}</figcaption>`
       + `<div class="map-forms" data-figure-width="${width}"><div class="diagram-scroll map-drawing">${svg}</div><ol class="map-list" id="diagram-text-${index}">${items}</ol></div>${legend}</figure>`,
   };
 }
@@ -2287,7 +2304,7 @@ const mapSection = (map: string, title: string, body: string): string => `<secti
 
 /** The directory map: the derived structure the region states, with the coverage the render re-derives from the tree, and after it the
  * render's member's coverage remainder (infrastructure recognizers), which rests on the member alone. */
-export function directoryMap(derived: LocalDerivedStructure, member: LocalManifestFacts): MapPage {
+export function directoryMap(derived: LocalDerivedStructure, member: LocalManifestFacts, asked = false): MapPage {
   const remainder = coverageRemainder(member, derived.revision);
   if (derived.state !== 'derived') return { main: `${mapSection('directories', 'Directory map', derivedUnknownSentence(derived))}${remainder}`, widths: [], figures: 0 };
   const t = derived.tree;
@@ -2311,7 +2328,7 @@ export function directoryMap(derived: LocalDerivedStructure, member: LocalManife
       const arrow = contains.get(fact.id);
       return arrow === undefined ? [] : [{ id: arrow.id, from: root.id, to: fact.id, label: 'contains', epistemic: arrow.epistemic, attributes: derivedIdAttributes(arrow) }];
     });
-    return mapFigure('directories', `map-directories-${k + 1}`, `Top-level directories ${k * MAP_CHUNK + 1} to ${k * MAP_CHUNK + chunk.length} of ${units.length}, by path`, boxes, arrows);
+    return mapFigure('directories', `map-directories-${k + 1}`, `Top-level directories ${k * MAP_CHUNK + 1} to ${k * MAP_CHUNK + chunk.length} of ${units.length}, by path`, boxes, arrows, asked ? FIXED_FIGURE_QUESTIONS.directories : undefined);
   });
   return {
     main: `${mapSection('directories', 'Directory map', `${derivedNote(derived)}${coverage}${figures.map(f => f.html).join('')}<h2>Every derived fact</h2><ul class="derived-facts">${derivedEntries(derived)}</ul>`)}${remainder}`,
@@ -2437,7 +2454,7 @@ function manifestPage(map: 'units' | 'ci' | 'infrastructure', title: string, mem
 const PLACES_SENTENCE = 'Places are path-derived: each package or module sits under the top-level directory its manifest\'s path begins with, and may move on refactor. Arrows between packages are not drawn: no rule of this version states that a dependency names a package of this tree.';
 
 /** The unit map: each listed `package` and `module` fact placed in the root or the top-level directory its path begins with. */
-export function unitMap(member: LocalManifestFacts, derived: LocalDerivedStructure): MapPage {
+export function unitMap(member: LocalManifestFacts, derived: LocalDerivedStructure, asked = false): MapPage {
   const revision = derived.revision;
   if (member.state !== 'derived') return { main: mapSection('units', 'Unit map', manifestUnknown(revision)), widths: [], figures: 0 };
   const facts = member.facts.filter(fact => UNIT_MAP_RULES.includes(fact.rule));
@@ -2455,7 +2472,7 @@ export function unitMap(member: LocalManifestFacts, derived: LocalDerivedStructu
     return chunks(here, MAP_CHUNK).map((chunk, k) => mapFigure('units', `map-units-${p + 1}-${k + 1}`,
       `${name}: packages and modules ${k * MAP_CHUNK + 1} to ${k * MAP_CHUNK + chunk.length} of ${here.length}, as their manifests declare, placed by path`,
       [placeBox, ...chunk.map(fact => ({ id: fact.id, label: value(fact, 'name'), epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(fact.id)}"` }))],
-      chunk.map(fact => ({ id: `${fact.id}/declares`, from: placeBox.id, to: fact.id, label: 'declares', epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(fact.id)}"` }))));
+      chunk.map(fact => ({ id: `${fact.id}/declares`, from: placeBox.id, to: fact.id, label: 'declares', epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(fact.id)}"` })), asked ? FIXED_FIGURE_QUESTIONS.units : undefined));
   });
   const files = recognizersOf(member, UNIT_MAP_RULES).flatMap(r => r.files.filter(file => file.epistemic === 'inferred').map(file => ({ rule: r.rule, file })));
   const list = files.map(({ rule, file }) => {
@@ -2472,7 +2489,7 @@ export function unitMap(member: LocalManifestFacts, derived: LocalDerivedStructu
 }
 
 /** The CI pipeline map: for each workflow file read for facts, its name and triggers, a figure of its jobs and what each needs, and its list. */
-export function ciMap(member: LocalManifestFacts, derived: LocalDerivedStructure): MapPage {
+export function ciMap(member: LocalManifestFacts, derived: LocalDerivedStructure, asked = false): MapPage {
   const revision = derived.revision;
   if (member.state !== 'derived') return { main: mapSection('ci', 'CI pipeline map', manifestUnknown(revision)), widths: [], figures: 0 };
   const facts = member.facts.filter(fact => CI_MAP_RULES.includes(fact.rule));
@@ -2494,7 +2511,7 @@ export function ciMap(member: LocalManifestFacts, derived: LocalDerivedStructure
       const arrows: MapArrow[] = own.filter(fact => fact.fact === 'job-needs' && boxOf.has(value(fact, 'to')) && boxOf.has(value(fact, 'from')))
         .map(fact => ({ id: fact.id, from: boxOf.get(value(fact, 'from'))!, to: boxOf.get(value(fact, 'to'))!, label: 'needs', epistemic: 'inferred', attributes: ` data-manifest-id="${escape(fact.id)}"` }));
       const drawn = mapFigure('ci', `map-ci-${w + 1}`, `${file.path}: jobs and what each needs, as declared`,
-        jobs.map(job => ({ id: job.id, label: value(job, 'job'), epistemic: 'inferred', attributes: ` data-manifest-id="${escape(job.id)}"` })), arrows);
+        jobs.map(job => ({ id: job.id, label: value(job, 'job'), epistemic: 'inferred', attributes: ` data-manifest-id="${escape(job.id)}"` })), arrows, asked ? FIXED_FIGURE_QUESTIONS.ci : undefined);
       widths.push(drawn.width);
       figure = drawn.html;
     }

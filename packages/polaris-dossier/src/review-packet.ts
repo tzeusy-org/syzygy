@@ -8,6 +8,7 @@ import { collectCitations, declaredSessionId, nextRevision } from './check.js';
 import { NotARegularFileError, isCheckRecordOf, readBoundedFile, readCheckRecord } from './check-record-read.js';
 import { DRAFT_MAX_BYTES } from './check-model.js';
 import { withoutFigurePlan } from './figure-plan.js';
+import { withoutPageScaffolding } from './page-views.js';
 import { withoutLevels } from './view-level.js';
 import { withoutCodeMarks } from './code-marks.js';
 import { withoutHeroRegions } from './hero-regions.js';
@@ -123,7 +124,7 @@ function withheldDiagramUnits(draft: Readonly<Record<string, unknown>>, screen: 
  * exchange; nor a v14 draft's figure plan, which check alone reads (version 2.33); nor a v16 draft's walks, which enter no fidelity entry
  * (version 2.40). */
 export function packetDraftView(draftDoc: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
-  const { discovery: _readAccount, ...draftView } = withoutHeroRegions(withoutCodeMarks(withoutLevels(withoutWalks(withoutFigurePlan(draftDoc)))));
+  const { discovery: _readAccount, ...draftView } = withoutHeroRegions(withoutCodeMarks(withoutLevels(withoutWalks(withoutPageScaffolding(withoutFigurePlan(draftDoc))))));
   return draftView;
 }
 
