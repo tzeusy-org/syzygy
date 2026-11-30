@@ -15,13 +15,17 @@ CK = 'packages/polaris-dossier/src/check.ts'
 RD = 'packages/polaris-dossier/src/render.ts'
 BR = 'packages/polaris-dossier/src/brief.ts'
 SITE = 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts'
-METHOD = 'Each mutant replaces old with new once in the named file at ranAt, runs the six test files, and restores the file'
+CORE = 'packages/polaris-generation-core/src/local-render.ts'
+METHOD = 'Each mutant replaces old with new once in the named file at ranAt, runs the listed test files, and restores the file'
 MUTANTS = [
     # The rule.
     ('dv-reads-makefile', DV, "Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id, TERRAFORM_CONFIGURATION.id]);", "Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id, TERRAFORM_CONFIGURATION.id, 'makefile']);"),
     ('dv-drops-terraform', DV, "Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id, TERRAFORM_CONFIGURATION.id]);", "Object.freeze([COMPOSE_FILE.id, KUBERNETES_MANIFEST.id]);"),
-    ('dv-bound-26', DV, "export const DEPLOYMENT_VIEW_MAX_BOXES = 25;", "export const DEPLOYMENT_VIEW_MAX_BOXES = 26;"),
-    ('dv-bound-24', DV, "export const DEPLOYMENT_VIEW_MAX_BOXES = 25;", "export const DEPLOYMENT_VIEW_MAX_BOXES = 24;"),
+    ('dv-bound-26', CORE, "export const COMPUTED_MAP_MAX_BOXES = 25;", "export const COMPUTED_MAP_MAX_BOXES = 26;"),
+    ('dv-bound-24', CORE, "export const COMPUTED_MAP_MAX_BOXES = 25;", "export const COMPUTED_MAP_MAX_BOXES = 24;"),
+    ('dv-bound-own', DV, "export const DEPLOYMENT_VIEW_MAX_BOXES = COMPUTED_MAP_MAX_BOXES;", "export const DEPLOYMENT_VIEW_MAX_BOXES = 26;"),
+    ('dv-entries-not-required', DV, "  if (!DEPLOYMENT_VIEW_RULES.every((rule) => entries.some((r) => r.rule === rule))) return 'manifests';\n", ""),
+    ('dv-entries-any', DV, "if (!DEPLOYMENT_VIEW_RULES.every((rule) => entries.some((r) => r.rule === rule))) return 'manifests';", "if (entries.length === 0) return 'manifests';"),
     ('dv-image-any-file', DV, "other.fact === 'service-image' && other.path === fact.path && ", "other.fact === 'service-image' && "),
     ('dv-image-any-service', DV, " && text(other, 'service') === text(fact, 'service'));", ");"),
     ('dv-image-dropped', DV, "label: image.length === 1 ? `service ${text(fact, 'service')}: ${text(image[0]!, 'image')}` : `service ${text(fact, 'service')}` }];", "label: `service ${text(fact, 'service')}` }];"),
@@ -48,27 +52,35 @@ MUTANTS = [
     ('dv-partial-dropped', DV, "    return { state: 'drawn', reason, boxes, arrows };", "    return { state: 'drawn', reason: null, boxes, arrows };"),
     ('dv-none-despite-reason', DV, "  return reason === null ? { state: 'none-declared', reason, boxes: [], arrows: [] } : ", "  return true ? { state: 'none-declared', reason, boxes: [], arrows: [] } : "),
     # Table v2 and the findings.
-    ('pv-v2-for-v24', DS, "export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26;", "export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26 || version === LOCAL_DRAFT_SCHEMA_VERSION_V24;"),
+    ('pv-v2-for-v25', DS, "export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26;", "export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26 || version === LOCAL_DRAFT_SCHEMA_VERSION_V25;"),
+    ('ds-v26-not-v25', DS, "export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V25 || hasDeploymentViewForm(version);", "export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V25;"),
     ('pv-derived-any-state', PV, " && deploymentViewState === 'drawn';", ";"),
     ('pv-derived-dropped', PV, "    if (derived) { if (omits) out.push(", "    if (false) { if (omits) out.push("),
     ('pv-derived-omit-silent', PV, "    if (derived) { if (omits) out.push({ kind: 'page-view', at: `${at}.${VIEW_OMITTED_FIELD}`, detail: PAGE_VIEW_DETAIL.derived(place) }); }", "    if (derived) { /* none */ }"),
     ('pv-derived-detail', PV, "Syzygy draws the deployment view the repository declares on this page; remove", "Syzygy draws the deployment view on this page; remove"),
     ('pv-derived-any-row', PV, "(PAGE_VIEW_DERIVED_V2[type as string] ?? []).length > 0 && ", ""),
     ('ck-state-not-passed', CK, "findings.push(...pageViewFindings(paged, findings, deploymentView(manifestFacts).state));", "findings.push(...pageViewFindings(paged, findings));"),
-    ('ds-v26-unread', DS, "LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V26] as const);", "LOCAL_DRAFT_SCHEMA_VERSION_V24] as const);"),
-    ('ds-issues-v24', DS, "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V26;", "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V24;"),
+    ('ds-v26-unread', DS, "LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSION_V26] as const);", "LOCAL_DRAFT_SCHEMA_VERSION_V25] as const);"),
+    ('ds-issues-v25', DS, "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V26;", "export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V25;"),
     ('ds-table-v1-named', DS, "from page-view table polaris-dossier-page-views-v2:", "from page-view table polaris-dossier-page-views-v1:"),
     ('pv-pages-unproduced', PV, "if (page[PAGE_TYPE_FIELD] !== type || typeof id !== 'string' || !produced(page) || ", "if (page[PAGE_TYPE_FIELD] !== type || typeof id !== 'string' || "),
     ('pv-pages-own-placement', PV, "    return has ? [] : [{ kind: home, id }];", "    return [{ kind: home, id }];"),
     ('pv-pages-any-type', PV, "if (page[PAGE_TYPE_FIELD] !== type || typeof id !== 'string'", "if (typeof id !== 'string'"),
     ('pv-pages-no-dives', PV, "  return pagesOf(doc).flatMap(({ page, home }) => {", "  return pagesOf(doc).filter(({ home }) => home === 'section').flatMap(({ page, home }) => {"),
     # The render.
-    ('rd-view-for-v24', RD, "const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesOwingView(doc, 'deployment') : undefined;", "const deploymentPages = pagesOwingView(doc, 'deployment');"),
+    ('rd-view-for-v25', RD, "const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesShowingDeploymentView(doc) : undefined;", "const deploymentPages = pagesShowingDeploymentView(doc);"),
+    ('pv-showing-omitting', PV, "  return pagesOwingView(doc, 'deployment').filter((page) => !omitting.has(`${page.kind} ${page.id}`));", "  return pagesOwingView(doc, 'deployment');"),
+    ('site-not-derived-silent', SITE, "return drawn === undefined ? deploymentNotDerived(view) : `${drawn.html}${deploymentPartial(view)}`;", "return drawn === undefined ? '' : `${drawn.html}${deploymentPartial(view)}`;"),
+    ('site-not-derived-unmarked', SITE, "`<p class=\"deployment-omitted\" data-deployment-view=\"${view.state}\" data-epistemic=\"unknown\">${DEPLOYMENT_VIEW_NOT_DERIVED}</p>`", "`<p class=\"deployment-omitted\" data-deployment-view=\"${view.state}\">${DEPLOYMENT_VIEW_NOT_DERIVED}</p>`"),
+    ('site-not-derived-words', SITE, "check drew it from the tree, and this render did not derive it.';", "it is not drawn here.';"),
+    ('site-inferred-unmarked', SITE, "(oneForm && element.epistemic === 'inferred' ? ' (inferred)' : '')", "''"),
+    ('site-inferred-on-map', SITE, "(oneForm && element.epistemic === 'inferred' ? ' (inferred)' : '')", "(element.epistemic === 'inferred' ? ' (inferred)' : '')"),
+    ('site-inferred-arrows-unmarked', SITE, "${shown(byId.get(arrow.to)!)}${marked(arrow)}</li>", "${shown(byId.get(arrow.to)!)}</li>"),
     ('site-page-figure-dropped', SITE, "      + deploymentOn('section', section.id);", "      + '';"),
     ('site-dive-figure-dropped', SITE, "      + deploymentOn('deep-dive', dive.id);", "      + '';"),
     ('site-page-two-forms', SITE, "const drawn = deploymentFigure(view, `_deployment-${kind}-${id}`, true);", "const drawn = deploymentFigure(view, `_deployment-${kind}-${id}`);"),
     ('site-page-index', SITE, "const drawn = deploymentFigure(view, `_deployment-${kind}-${id}`, true);", "const drawn = deploymentFigure(view, `deployment-${id}`, true);"),
-    ('site-page-partial-dropped', SITE, "return drawn === undefined ? '' : `${drawn.html}${deploymentPartial(view)}`;", "return drawn === undefined ? '' : drawn.html;"),
+    ('site-page-partial-dropped', SITE, "return drawn === undefined ? deploymentNotDerived(view) : `${drawn.html}${deploymentPartial(view)}`;", "return drawn === undefined ? deploymentNotDerived(view) : drawn.html;"),
     ('site-map-partial-dropped', SITE, "    case 'drawn': return deploymentPartial(view);", "    case 'drawn': return '';"),
     ('site-one-form-list-hidden', SITE, "<ol class=\"deployment-list\" id=\"diagram-text-${index}\">", "<ol class=\"map-list\" id=\"diagram-text-${index}\">"),
     ('site-not-declared-dropped', SITE, "${reason === 'manifests' ? '' : DEPLOYMENT_VIEW_NOT_DECLARED}", ""),
