@@ -104,6 +104,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/polaris-dossier/src/gate-label-row.test.ts',
   'packages/polaris-dossier/src/gate-parts.test.ts',
   'packages/polaris-dossier/src/git-object-reader.test.ts',
+  'packages/polaris-dossier/src/glossary-terms-check.test.ts',
   'packages/polaris-dossier/src/hero-regions.test.ts',
   'packages/polaris-dossier/src/html-figures.test.ts',
   'packages/polaris-dossier/src/imports-corroboration.test.ts',

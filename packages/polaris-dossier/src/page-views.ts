@@ -26,12 +26,12 @@ export const PAGE_VIEW_TABLE: Readonly<Record<string, readonly string[]>> = Obje
 });
 const PAGE_TYPES: readonly string[] = Object.freeze(Object.keys(PAGE_VIEW_TABLE));
 /** Page-view table v2 (version 2.77, syzygy-3efd.42): table v1, every row unchanged, with one entry more, the derived view on the
- * `deployment` row. Table v1 stays the table a v24 draft is read against; v2 is the table a v26 draft is read against. */
+ * `deployment` row. Table v1 stays the table a v24 or v25 draft is read against; v2 is the table a v26 draft is read against. */
 export const PAGE_VIEW_TABLE_V2_ID = 'polaris-dossier-page-views-v2';
 /** The derived views of table v2, by page type: a view Syzygy draws itself, which is the row's view on a page that draws no figure of the
  * row's kinds wherever its state is `drawn`. Only the `deployment` row names one. */
 export const PAGE_VIEW_DERIVED_V2: Readonly<Record<string, readonly string[]>> = Object.freeze({ deployment: Object.freeze(['deployment-view']) });
-/** The table a draft of `version` is read against: v2 for v26, v1 for v24, none for any other version. */
+/** The table a draft of `version` is read against: v2 for v26, v1 for v24 and v25, none for any other version. */
 export const pageViewTableOf = (version: unknown): string | null => (hasDeploymentViewForm(version) ? PAGE_VIEW_TABLE_V2_ID : hasPageViewForm(version) ? PAGE_VIEW_TABLE_ID : null);
 
 /** The bound a `question` and a `viewOmitted` take, a figure plan entry's `question` bound (version 2.33). */
@@ -72,7 +72,7 @@ const produced = (value: Doc): boolean => isRecord(value['disposition']) && valu
 /** Whether `at` is `path` or a path below it. */
 const atOrBelow = (at: string, path: string): boolean => at === path || at.startsWith(`${path}.`) || at.startsWith(`${path}[`);
 
-/** The pages of a v24 or v26 draft that owe a view of `type`'s kinds and home no produced figure of them: each produced section a Pole lists
+/** The pages of a v24, v25 or v26 draft that owe a view of `type`'s kinds and home no produced figure of them: each produced section a Pole lists
  * (or every produced section where the draft carries no `poles`) and each produced deep dive whose `pageType` is `type`, in draft order.
  * The pages that show the derived deployment view (version 2.77) are those of `deployment`; read before the scaffolding is removed. */
 export function pagesOwingView(doc: Doc, type: string): { readonly kind: 'section' | 'deep-dive'; readonly id: string }[] {

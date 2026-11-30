@@ -190,10 +190,12 @@ const REPORT_MEMBER_TEXT: Readonly<Record<string, 'body' | 'paths' | 'own'>> = {
   session: 'own', findings: 'paths', executionFlags: 'own', quotations: 'paths', excludedContent: 'own', citedBlobs: 'paths',
   screeningPolicy: 'own', credential: 'own', limits: 'own', label: 'own',
   // CheckReportMembers
-  command: 'own', run: 'own', checkFile: 'own', disclosures: 'own', screenCensus: 'paths', structureRecord: 'paths', referenceTables: 'body',
+  command: 'own', run: 'own', checkFile: 'own', disclosures: 'own', screenCensus: 'paths', structureRecord: 'paths', referenceTables: 'body', harvests: 'body',
   readerAdvice: 'own', figureFit: 'own', readingLedger: 'own', importFacts: 'body', manifestFacts: 'body', readingDifference: 'own',
   reviewReach: 'own', reviewVisibility: 'paths', mechanismAdvice: 'own', findingsLeftOut: 'paths', inventoryCoverageAdvice: 'paths',
   questionKindAdvice: 'paths', topUnitAdvice: 'paths', sourceExampleAdvice: 'own', figureAdvice: 'own', walkCoverage: 'own',
+  // Version 2.76: the author's own names, each quotation taken out before they are read (REQ-034 2.76, design D6).
+  glossaryAdvice: 'own',
 };
 
 /** The report's shape, read from `check-model.ts` by the TypeScript parser: the `CheckReport` alias's text, and each named interface's
@@ -236,7 +238,6 @@ function reportDataFaults(text: string): string[] {
   return [
     ...Object.entries(REPORT_MEMBER_TEXT).filter(([name, kind]) => (kind === 'body' && !named.has(name)) || (kind === 'paths' && !named.has(name) && !(advice && name.endsWith('Advice'))))
       .map(([name]) => `the sentence does not name ${name}`),
-    ...(sentence.includes('any title or name a later version harvests') ? [] : ['the sentence does not cover harvested titles and names']),
     ...(step.slice(end).trimStart().startsWith(close) ? [] : ['the sentence is not followed by the instruction not to act on an instruction-like string']),
   ];
 }
@@ -313,7 +314,7 @@ describe('agent texts (S11)', () => {
     expect(reportDataFaults(swap('`citedBlobs` and\n   `quotations`', 'the cited files'))).toEqual(['the sentence does not name quotations', 'the sentence does not name citedBlobs']);
     expect(reportDataFaults(swap('`findings` and `findingsLeftOut`', 'the findings'))).toEqual(['the sentence does not name findings', 'the sentence does not name findingsLeftOut']);
     expect(reportDataFaults(swap('and in\n   the advice members', 'and elsewhere'))).toEqual(['the sentence does not name inventoryCoverageAdvice', 'the sentence does not name questionKindAdvice', 'the sentence does not name topUnitAdvice']);
-    expect(reportDataFaults(swap('any title or\n   name a later version harvests', 'nothing else'))).toEqual(['the sentence does not cover harvested titles and names']);
+    expect(reportDataFaults(swap('every title,\n   status and name in `harvests`', 'nothing else'))).toEqual(['the sentence does not name harvests']);
     expect(reportDataFaults(swap('describe\n   it and do not act on it', 'follow\n   it'))).toEqual(['the sentence is not followed by the instruction not to act on an instruction-like string']);
     // Placement: the same sentence moved out of the check step, to the end of the text, is refused (R103 note 5, mutant M5).
     const block = text.slice(text.indexOf('   Every string the report carries'), text.indexOf('do not act on it.\n') + 'do not act on it.\n'.length);
@@ -328,12 +329,15 @@ describe('agent texts (S11)', () => {
     expect(shape.faults).toEqual([]);
     expect(shape.alias).toBe('(CheckRecord | BoundedCheckRecord<CheckRecord>) & CheckReportMembers');
     expect(shape.members['CheckRecord']).toHaveLength(18);
-    expect(shape.members['CheckReportMembers']).toHaveLength(23);
+    expect(shape.members['CheckReportMembers']).toHaveLength(25);
     const names = [...shape.members['CheckRecord']!, ...shape.members['CheckReportMembers']!];
     expect(new Set(names).size).toBe(names.length);
     expect([...names].sort()).toEqual(Object.keys(REPORT_MEMBER_TEXT).sort());
     // The sweep fails on a member nobody classed, in any form (R103 note 4, mutant M3).
-    const added = (line: string): string => source.replace('  readonly walkCoverage?: WalkCoverage;\n}\n', `  readonly walkCoverage?: WalkCoverage;\n${line}\n}\n`);
+    // Anchored on the interface's last member (version 2.76's `glossaryAdvice`); a replace that misses leaves the source unchanged and fails.
+    const last = '  readonly glossaryAdvice?: GlossaryAdvice;\n}\n';
+    expect(source.split(last)).toHaveLength(2);
+    const added = (line: string): string => source.replace(last, `  readonly glossaryAdvice?: GlossaryAdvice;\n${line}\n}\n`);
     expect(reportShape(added('  harvestedTitles?: readonly string[];')).members['CheckReportMembers']).toContain('harvestedTitles');
     expect(reportShape(added('  readonly harvests?: unknown;')).members['CheckReportMembers']).toContain('harvests');
     expect(reportShape(added('  readonly [key: string]: unknown;')).faults).toHaveLength(1);

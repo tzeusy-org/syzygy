@@ -569,12 +569,16 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // Agent prose links a glossary term's first use in each section to its entry, shown on hover or focus (syzygy-pdja.1). Never a quotation
   // or a source page: only agent text passes here, and source bytes never mint an element. Case follows the term, or its capitalised form.
   const glossaryByForm = new Map<string, LocalPageItem>();
+  // A glossary entry's title (version 2.76): a v25 entry's term as written, then its aliases; an earlier entry's spelling made from its id.
+  const glossaryTitle = (term: LocalPageItem): string => term.term === undefined ? `<dfn>${escape(glossaryDisplayName(term.title ?? term.id))}</dfn>`
+    : `<dfn>${escape(term.term)}</dfn>${term.aliases === undefined || term.aliases.length === 0 ? '' : ` <span class="term-aliases">(also ${term.aliases.map(escape).join(', ')})</span>`}`;
   if (local !== undefined && !withheld) {
     for (const term of local.glossary) {
-      const name = term.title ?? term.id;
       // A term the understanding record marks Unknown keeps its reason on the glossary page, its one home, and links nothing.
       if (term.marking !== 'inferred') continue;
-      for (const base of glossaryNameForms(name)) {
+      // A v25 entry (version 2.76) is linked by its term, then each alias, never by its id; an earlier entry by the spellings of its id.
+      const names = term.term !== undefined ? [...new Set([term.term, ...(term.aliases ?? [])])] : glossaryNameForms(term.title ?? term.id);
+      for (const base of names) {
         const [first = '', ...rest] = [...base];
         const capitalised = `${first.toUpperCase()}${rest.join('')}`;
         // The record's ids are often lower case where prose writes an acronym (`aof`, AOF).
@@ -1642,7 +1646,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const glossary = local !== undefined
     ? withheld ? '<p>The draft layer is Unknown, so the agent\'s terminology is not shown.</p>'
       : local.glossary.length === 0 ? '<p>The understanding record states no terms, so this glossary is empty.</p>'
-      : `<dl class="glossary">${local.glossary.map(term => `<dt id="term-${escape(term.id)}"><dfn>${escape(glossaryDisplayName(term.title ?? term.id))}</dfn></dt>${item('glossary.html', 'dd', { ...term, title: null })}`).join('')}</dl>`
+      : `<dl class="glossary">${local.glossary.map(term => `<dt id="term-${escape(term.id)}">${glossaryTitle(term)}</dt>${item('glossary.html', 'dd', { ...term, title: null })}`).join('')}</dl>`
     : !Array.isArray(entries)
     ? claim('p', 'glossary/not-generated', 'unknown', `No inventory was produced before the run stopped (${escape(stop!.shown)}), so this glossary is empty. ${marking('unknown')}`)
     : terms.length === 0
@@ -1655,7 +1659,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const nameIndex = local === undefined ? [] : buildNameIndex({
     // In reading order, whatever order the pages were drawn in: the introduction, the sections, the deep dives, the task routes.
     blocks: [0, 1, 2, 3].flatMap(stage => indexed.filter(block => block.rank === stage)),
-    terms: withheld ? [] : local.glossary.map(term => ({ id: term.id, name: term.title ?? term.id })),
+    // A v25 entry's term is its title as written (version 2.76); an earlier entry's handle takes its display spelling, as before.
+    terms: withheld ? [] : local.glossary.map(term => (term.term !== undefined ? { id: term.id, name: term.term, verbatim: true, ...(term.aliases === undefined ? {} : { aliases: term.aliases }) } : { id: term.id, name: term.title ?? term.id })),
     units: local.derivedStructure?.state === 'derived' ? local.derivedStructure.facts.flatMap(fact => fact.fact === 'top-level-unit' && fact.epistemic === 'observed' ? [fact.path] : []) : [],
     paths: [...new Set(quotable.map(source => source.path))].map(path => {
       const pieces = quotable.filter(source => source.path === path);

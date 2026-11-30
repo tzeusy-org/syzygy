@@ -563,6 +563,21 @@ a fixed one; every section and deep dive takes a `pageType` from page-view table
 a page that owes a view and draws none fails check unless `viewOmitted` says why; neither member is ever published.
 
 With the page views version effective, Polaris has 39 requirements and 810 scenarios.
+
+[Decision-record harvest amendment 2.75](openspec/changes/dossier-decision-harvest) is agent-adopted in A-373.
+It replaces REQ-polaris-generation-034 from version 2.74, the page views (480 to 486 scenarios): a fourth shape-pack
+format declares harvesters as data, and check carries one harvest per harvester on its report as `harvests`, cited
+decision-record cards (title and status, governance-text) and docs-navigation Pole name seeds, all quoted data.
+
+With the decision-record harvest version effective, Polaris has 39 requirements and 816 scenarios.
+
+[Glossary terms amendment 2.76](openspec/changes/dossier-glossary-terms) is agent-adopted in A-374.
+It replaces REQ-polaris-generation-034 from version 2.75, the decision-record harvest (486 to 499 scenarios): draft
+schema v25 gives each terminology item `term`, the term as a reader writes it, and optional `aliases`; a v25 render
+titles and links each glossary entry by them, never by its id; check refuses a second declared term or a repeated
+one, and its report carries `glossaryAdvice`. Brief v33 issues schema v25. Earlier drafts render as before.
+
+With the glossary terms version effective, Polaris has 39 requirements and 829 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
