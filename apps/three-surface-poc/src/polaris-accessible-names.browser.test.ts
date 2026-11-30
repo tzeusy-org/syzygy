@@ -217,6 +217,7 @@ describe('PWB-REQ-016 whole-surface page list (pure)', () => {
       setViewport: unexpected,
       press: unexpected,
       mouseMove: unexpected,
+      emulateMedia: unexpected,
       axTree: unexpected,
       close: unexpected,
     };
@@ -392,6 +393,7 @@ describe.skipIf(executable === undefined)('PWB-REQ-016 names and headings in a r
           setViewport: tab.setViewport.bind(tab),
           press: tab.press.bind(tab),
           mouseMove: tab.mouseMove.bind(tab),
+          emulateMedia: tab.emulateMedia.bind(tab),
           axTree: tab.axTree.bind(tab),
           close: tab.close.bind(tab),
         };

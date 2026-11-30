@@ -104,6 +104,8 @@ export const DOSSIER_STYLE = {
   length: {
     none: '0',
     full: '100%',
+    /** The widest a hero Pole name may run in a box that also holds a zoom link, which keeps the top right (version 2.59). */
+    heroPoleNameBesideZoom: 'calc(100% - 2em)',
     mobile: '800px',
     definitionBreakpoint: '40rem',
     legacyDiagramLimit: '860px',
@@ -113,6 +115,8 @@ export const DOSSIER_STYLE = {
     sourceLineNumber: '6ch',
     sourceLineLabelInset: '.35ch',
     visuallyHidden: '1px',
+    // Below this width of its box a matrix shows one block per row (version 2.64).
+    matrixBlocks: '480px',
     poleMarker: '.6em',
     stepMarker: '1.8rem',
     termPopupMeasure: '22rem',
@@ -196,6 +200,11 @@ export const DOSSIER_STYLE = {
     alternateProse: '"Iowan Old Style","Charter","Palatino Linotype","Book Antiqua",Georgia,serif',
     prose: 'ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
     code: 'ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace',
+  },
+  /** The line styles of an Inferred and an Unknown mark, as the drawings' own lines carry them (a state figure's badges, version 2.67). */
+  dash: {
+    inferred: '6 4',
+    unknown: '2 4',
   },
   figureFormWidths: [408, 592, 776, 960],
   /** A containment's laid-out widths (version 2.23): one to five columns, so it may also be 224 px wide. */

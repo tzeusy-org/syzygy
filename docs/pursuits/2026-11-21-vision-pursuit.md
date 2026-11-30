@@ -371,3 +371,132 @@ Three review rounds; the raw texts are kept beside the owner packet. Corrected i
   computation throw and pins that check is unchanged, closing the gap above.
 - Mutation run round 3 at those repairs (record `docs/evidence/syzygy-3efd-34/walk-coverage-code-mutation-r3-2026-11-29.json`):
   29 of 30 killed, the one survivor the base-edge mutant argued equivalent above.
+
+## Delivery: syzygy-3efd.62, HTML figure kinds
+
+`[Observed]` Code on `agent/syzygy-3efd.62`, stated by REQ-polaris-generation-034 version 2.64
+(row A-357, tag `polaris-dossier-html-figure-kinds-v2.64`, on `agent/syzygy-3efd.62-spec`; drafted
+as 2.62 with row A-354, and moved when main took 2.62 for the cliffs change):
+
+- Draft schema v20 and brief v28: a diagram may be a `record` (fields), a `stack` (layers), a
+  `timeline` (events, each with a `when`, claim text as its label is) or a `matrix` (columns, and rows of cells). Each
+  element is a claim as a node is: checked, screened, withheld, review-reached and listed once.
+- Check reports `figure-kind` for the four, `figure-matrix` where a row's cells miss the column
+  count, and `field-version` for any of them in a v19 or earlier draft. A v20 figure plan entry
+  may name them; figure fit lists none (they fit by construction); figure advice reads none.
+- The site renders each as inert page text in a `figure-html` box: ordered lists with `role="list"` for
+  the record, stack and timeline, and a table for the matrix, named by its caption, whose header
+  cells carry `scope` and every part its ARIA role. Below 480 px the matrix shows one block per row by a container query, its head
+  row clipped but kept for assistive technology. No drawing, no script; rules are carried per
+  page and per kind. The provider golden is unchanged.
+- Tests: an integration file with literal markup for each kind, its tallies, list, machine
+  form and stylesheet gating, the schema refusals and findings, withholding, the v19 reading and
+  the v19-equals-v20 render; a browser test over the reflow scenario's hard fixture (a 120-letter label and `when`, a
+  32-field record, a five-column 20-row matrix) at 1440 and 390 px and with the box at 480 and
+  479 px for no sideways scroll, the matrix
+  forms and its accessibility tree (each cell in its row header's row, under its column header).
+- Mutation runs (records `docs/evidence/syzygy-3efd-62/html-figures-mutation-r1-2026-11-29.json`
+  and `docs/evidence/syzygy-3efd-62/html-figures-mutation-r2-2026-11-29.json`): round 1, 52 of
+  55 killed; its three survivors closed by tests; round 2, 54 of 55, the one survivor (render's
+  re-report of `figure-matrix`) argued equivalent, as 2.59's is; round 3, over the review
+  alignment (code comments name the version, a comment-only change since) (record `docs/evidence/syzygy-3efd-62/html-figures-mutation-r3-2026-11-29.json`),
+  11 of 11, each by an assertion.
+- Spec repairs found while implementing (spec head `b8823c82a`): the matrix scenario's tally
+  counted six elements where it holds five, and a plan entry may now name the four kinds.
+- Spec review R-FIGKINDS-SPEC-1 said REVISE (4 blocking, 9 notes). All thirteen are
+  repaired in 2.64 and dispositioned in the package's design, and the code follows them: `when`
+  is claim text; the lists carry their role and the table its name; `figure-matrix` stays before
+  2.57's identity screening; the finding order is explicit. One more scenario detail was
+  corrected while aligning the code: the members scenario now uses the rule's own words.
+
+## Delivery: syzygy-3efd.54, the running example and the analogy
+
+`[Observed]` Code on `agent/syzygy-3efd.54`, stated by REQ-polaris-generation-034 version 2.66
+(row A-359, rebuilt over salience ranking 2.80), and based on the reading-depth code of
+`agent/syzygy-3efd.51`:
+
+- Draft schema v22 and brief v30: a draft may name one running example, `example`, with a short
+  `title`, 2 to 12 `steps` (each the identity of a cited Inferred paragraph a section or a
+  subsection holds directly) and, optional, `passesBy` (1 to 20 entries naming a section whose
+  page the example does not pass through, with a reason). A section, deep dive, subsection or
+  collapsible section may hold an `analogy` element: a non-normative `likeness` and an Inferred
+  `limit` that cites where the comparison stops holding. Every v21 rule holds for v22, reading
+  depth among them.
+- Check reports `analogy` findings, then `example` findings (a step naming no step's paragraph
+  is an `unresolved-reference`; a repeated, uncited or undrawn step; steps against the pages'
+  order; a passed-by section on no page, on a stepped page or a second entry for one page; and,
+  when nothing else is wrong, each page holding a section with neither a step nor an entry),
+  after every finding of 2.80 and before 2.57's identity screening, which now screens `steps`.
+  Render re-derives both. The example title is a short label, screened as one.
+- The site draws the ribbon immediately after the reading legend on each page that draws a
+  step's paragraph or holds a passed-by section: the title, one link per step (the steps on this
+  page by weight and underline, the others relative to the page), and on a page passed by a
+  sentence saying so on the authoring session's report. No reason reaches a page or
+  `machine.json`. The ribbon renders nowhere when a step's paragraph is drawn on no page or on
+  another page, or when the draft layer is withheld; it adds no `id`, no script and no claim.
+  The analogy renders as an aside framed in Syzygy's words, its likeness a framing block and its
+  limit an Inferred claim with its source; reading depth wraps it as one block, so an Unknown
+  limit promotes it. Each page carries the ribbon and analogy rules only where it holds one.
+- The fidelity packet's support criterion for a v22 draft judges an analogy's limit with its
+  likeness, right after its table-cell sentence, and where the draft names `passesBy` says each
+  reason is the author's unverified statement. A v21 or earlier packet is unchanged.
+- Tests: an integration file through check and render with the scenarios' literal findings,
+  ribbons and the v21-equals-v22 render; a renderer-input file for the reviewed markings, the
+  withheld step, the Unknown draft layer, a step drawn off its page, the passed-by page, the
+  analogy markup, its depth and its rules; a fidelity-packet test; and a browser test at 1440 and
+  390 px with no script: no sideways scroll for page or ribbon, the step items' weight and
+  underline, `Step 3` landing on `e3` across pages, and `Step 3` on `poles/1.html#depth-1`
+  showing `e3`'s depth-3 wrapper. The provider golden is unchanged.
+- Mutation run: round 1 (record `docs/evidence/syzygy-3efd-54/running-example-mutation-r1-2026-11-29.json`), 62 of
+  74 killed; nine survivors closed by tests (analogy claims checked as blocks, the title read as a
+  short label, a step resting on sources, analogies in subsections and collapsible sections, the
+  likeness before the limit, no element as a step, the limit drawn, the ribbon wrapping at twelve
+  steps); round 2 at the merged reading-depth head (record
+  `docs/evidence/syzygy-3efd-54/running-example-mutation-r2-2026-11-29.json`), 71 of 74, the three
+  survivors argued equivalent in the record (a version guard behind a schema finding, a draft-layer
+  guard behind the narrative test, and folded blocks no step can name). The driver ran from the
+  session's scratch directory; each record stores every mutant's fragments and its commit.
+- Code review 1 (`docs/reviews/syzygy-3efd-54/R54-CODE-REVIEW-RAW.md`) said REVISE, two blocking
+  findings and seven notes, each dispositioned beside it. An analogy's halves are claim blocks only in
+  a v22 draft; the first of round 2's equivalents was wrong (a v7 subsection has no schema finding);
+  a `passesBy` reason is screened into the fidelity packet, failing closed. Round 3 (record
+  `docs/evidence/syzygy-3efd-54/running-example-mutation-r3-2026-11-29.json`) kills 9 of 11, the two
+  survivors the remaining equivalents, one argument restated to cover both callers.
+- Decided where the spec is open: the claim list names "an analogy's likeness and limit" after
+  a card's body; a passed-by sentence sits inside the ribbon's `nav`, after its list, as the
+  stated form gives it.
+
+## Delivery: syzygy-3efd.44, the CLI and library packs
+
+- [Observed] Version 2.4's shape-pack clause shipped exactly two packs and one trait rule and fixed
+  a pack's members, so the slice needed a spec: REQ-034 2.69, `openspec/changes/dossier-cli-library-packs/`,
+  built by an anchored script over state figure errata 2.68 (first over 2.83, then 2.84, each of
+  which landed first) and adopted in row A-365. Its spec review, R-PACKS-SPEC-1, said REVISE (3
+  blocking, 13 notes), and its code review, R44-CODE-REVIEW, CONFIRM WITH EXCEPTIONS (0 blocking,
+  7 notes); the dispositions are in its `design.md`.
+- What it adds:
+  - a second pack format with a `pagePlan` member; `default@1` and `server@1` keep format 1 and
+    every byte;
+  - `cli@1`, selected by `cli-entry@1`, a program entry by Cargo's, Python's or Go's own names
+    (a `main.rs` in `src`, a `.rs` file in `src/bin`, a `main.rs` one directory below `src/bin`,
+    a `__main__.py`, a top-level `main.go`, a `main.go` one directory below `cmd`): it keeps
+    the default interfaces and adds the command line, configuration, and a three-entry plan;
+  - `library@1`, selected by `library-entry@1` (a `lib.rs` in `src`, or the `__init__.py` of a
+    package directly in `src`): public API and embedding, and a three-entry plan.
+- Neither new pack replaces a dimension, so beside `server@1` a service keeps every server
+  dimension and its API and protocol question.
+- Page plans compose by identity, as dimensions do. The two packs share none: a crate with a
+  binary and a library gets a first run, then a first use. The plan sits at the end of the
+  composed standards' Structure section, so the brief record's digest and the design packet's
+  recomposition cover it.
+- The brief record and check's structure record name both traits. The brief's version and the
+  brief record's format do not move. A server tree's brief is still `polaris-reader-standards-v1`
+  byte for byte, and the provider golden is unchanged.
+- Proven on the synthetic shapes of syzygy-3efd.23:
+  - the Rust CLI selects `cli@1`, the Python library `library@1`, and the Go service `cli@1`
+    for its program entry;
+  - the other six shapes select the default alone, the notebook pipeline among them (its
+    package is not in the `src` layout).
+- Mutation records are in `docs/evidence/syzygy-3efd-44/`.
+- Left for syzygy-3efd.45: declarative recognizers and packs read from files at run time; for
+  syzygy-3efd.99: the corpus survey of the two new traits.

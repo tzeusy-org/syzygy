@@ -15,7 +15,8 @@ import {
   PACKET_DIGEST_FILE, PACKET_FILE, REVIEW_CHECKS, isReviewKind, latestReviewSession, reviewCheck, reviewPromptRecordName, verdictFileName,
   writePacket, type ReviewCheckResult, type ReviewDeps, type ReviewKind,
 } from './review.js';
-import type { ScreenLoader } from './screen.js';
+import { placementSubjectOf, screenLoaderOf, type ScreenLoader } from './screen.js';
+import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictSubmission } from './verdict-screen.js';
 import { RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { readBoundedFile, readFileAsSized } from './check-record-read.js';
 import { RUN_TREE_BOUNDS, readBoundedText, readCause } from './run-tree-read.js';
@@ -485,6 +486,9 @@ export async function readStdinBytes(maxBytes: number, stream: AsyncIterable<unk
   return new Uint8Array(Buffer.concat(chunks));
 }
 
+/** The refusal of a verdict on standard input that the screen withholds: fixed words, never the value. */
+export const AWAIT_WITHHELD_REASON = 'standard input carries a string or member name a secret detector matches, or that screening cannot decide; Syzygy wrote a fixed document in its place, carrying none of its bytes, and checks nothing: write the verdict again without it';
+
 const SUBMIT_JSON_LIMITS = Object.freeze({ maxBytes: DRAFT_MAX_BYTES, maxNodes: 500_000, maxDepth: 16 });
 
 /** Write the role's own file inside the session directory from standard input, by rename so a check never reads half a file. Null when
@@ -494,7 +498,8 @@ const SUBMIT_JSON_LIMITS = Object.freeze({ maxBytes: DRAFT_MAX_BYTES, maxNodes: 
  * its findings (the spec's order: Syzygy writes the content, then checks it). */
 async function writeFromStdin(
   realDir: string, role: Role, name: string, readStdin: (maxBytes: number) => Promise<Uint8Array | null>,
-): Promise<string | null> {
+  admits?: (value: string) => 'admitted' | 'matched' | 'undecided',
+): Promise<string | null | 'withheld'> {
   let target: string;
   if (role.role === 'inventory') {
     if (name !== INVENTORY_SUBMIT_FILE) return `with --stdin an inventory session submits ${INVENTORY_SUBMIT_FILE}, nothing else`;
@@ -513,17 +518,23 @@ async function writeFromStdin(
   let text: string;
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return 'standard input is not UTF-8 text; nothing is written'; }
   if (text.trim() === '') return 'standard input is empty: pass the file\'s JSON as the command\'s standard input';
-  try { parseBoundedJson(text, SUBMIT_JSON_LIMITS); } catch { return `standard input is not one bounded JSON document; nothing is written, and ${name} stays as it was`; }
+  let value: unknown;
+  try { value = parseBoundedJson(text, SUBMIT_JSON_LIMITS); } catch { return `standard input is not one bounded JSON document; nothing is written, and ${name} stays as it was`; }
+  // A review verdict is screened before Syzygy writes it into the run tree (review R-VERDICTSCR-SPEC-1 finding 2): its text whole and
+  // every string and member name, with the run's secret detectors alone. Where anything is withheld the fixed document is written in its
+  // place, carrying none of its bytes.
+  const withheld = admits !== undefined && withheldVerdictSubmission(bytes, value, admits);
+  const written = withheld ? WITHHELD_VERDICT_BYTES : bytes;
   const pending = path.join(path.dirname(target), `.${path.basename(target)}.stdin`);
   try {
     // Never follow a link left at the pending name: remove it, then create the file exclusively.
     fs.rmSync(pending, { force: true });
-    fs.writeFileSync(pending, bytes, { mode: 0o600, flag: 'wx' });
+    fs.writeFileSync(pending, written, { mode: 0o600, flag: 'wx' });
     fs.renameSync(pending, target);
   } catch (cause) {
     return `${name} could not be written (${errno(cause)})`;
   }
-  return null;
+  return withheld ? 'withheld' : null;
 }
 
 /** `syzygy dossier await <session directory>/ [--round N] [--submit <file>] [--wait-minutes M]`. */
@@ -572,7 +583,14 @@ export async function awaitSession(directoryArg: string, request: AwaitRequest, 
     if (latest !== role.session) return refuse('submit', `${name} is no longer the latest ${role.role === 'inventory' ? 'inventory' : role.kind} session, so its file is not checked`);
     if (request.stdin === true) {
       // The session holds no write permission: Syzygy writes the role's own file from standard input, then checks it.
-      const stdinRefusal = await writeFromStdin(realDir, role, request.submit, deps.readStdin ?? ((maxBytes) => readStdinBytes(maxBytes)));
+      let admits: ((value: string) => 'admitted' | 'matched' | 'undecided') | undefined;
+      if (role.role === 'review') {
+        const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, startedAt)(placementSubjectOf(opened.subject));
+        if (!screenLoad.ok) return refuse('screen', `the screen cannot be loaded, so nothing is written: ${screenLoad.why}`);
+        admits = detectorsOnly(screenLoad.screen);
+      }
+      const stdinRefusal = await writeFromStdin(realDir, role, request.submit, deps.readStdin ?? ((maxBytes) => readStdinBytes(maxBytes)), admits);
+      if (stdinRefusal === 'withheld') return refuse('screen', AWAIT_WITHHELD_REASON);
       if (stdinRefusal !== null) return refuse('submit', stdinRefusal);
     }
     const file = realOrNull(path.resolve(realDir, request.submit));

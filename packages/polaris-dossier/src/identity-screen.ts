@@ -10,11 +10,12 @@ import type { CheckFinding } from './check-model.js';
  * member (a label, a reason, a unit's name) is not an identity: the rules that read it screen it where they show it, as before. */
 
 /** Every member name that any draft schema types as a handle or a list of handles (an identity, or a reference to one), and `sessionId`,
- * the draft's own session identifier (`SESSION_ID_PATTERN`), which the check record and the report carry. A test derives the set from the
+ * the draft's own session identifier (`SESSION_ID_PATTERN`), which the check record and the report carry. `steps` joined with a v22 running
+ * example's list of handles (version 2.66): every other `steps` list holds objects, so it screens a string directly in such a list alone. A test derives the set from the
  * published schema document and its earlier forms and fails when it names a member this list does not, so a member a later schema adds
  * is screened here too. */
 export const IDENTITY_MEMBERS: ReadonlySet<string> = new Set(['assetIds', 'block', 'blockId', 'element', 'elements', 'entryId', 'executionIds', 'figure',
-  'from', 'id', 'lane', 'parent', 'quotations', 'relationships', 'repeatsDiagram', 'scope', 'sectionId', 'sections', 'sessionId', 'target', 'to', 'whySection']);
+  'from', 'id', 'lane', 'parent', 'quotations', 'relationships', 'repeatsDiagram', 'scope', 'sectionId', 'sections', 'sessionId', 'steps', 'target', 'to', 'whySection']);
 
 /** The detail of the finding: fixed words, never the value. */
 export const IDENTITY_WITHHELD_DETAIL = 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another';

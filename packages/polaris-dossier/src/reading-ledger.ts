@@ -4,7 +4,7 @@ import { isRecord } from '@syzygy/support';
 import { readCheckRecord } from './check-record-read.js';
 import type { FigureFit } from './figure-fit.js';
 import { containerProseWords, proseWords, type ReaderAdvice, type ReaderStandardId } from './reader-advice.js';
-import { hasHomeForm, heroOf } from './draft-schema.js';
+import { hasDepthForm, hasHomeForm, hasSubsectionForm, heroOf, WORTH_KNOWING_FIELD } from './draft-schema.js';
 import { readRunRecord } from './run-record.js';
 import { REVISION_FILE, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
@@ -26,10 +26,13 @@ export const LEDGER_STANDARDS: readonly ReaderStandardId[] = ['RS-13', 'RS-14', 
 
 export type AdvisoryCounts = Readonly<Record<ReaderStandardId, number>>;
 export interface FigureFitCounts { readonly notFittingAt1440: number; readonly notFittingAt390: number; readonly unknown: number }
-/** The numbers a page, and the draft, carry. */
+/** One reading depth's words and minutes (version 2.65): the words the entry's units place at that depth or a shallower one. */
+export interface LedgerDepth { readonly depth: 1 | 2 | 3; readonly proseWords: number; readonly readingMinutes: number }
+/** The numbers a page, and the draft, carry. `depths` is a v21 draft's alone (version 2.65), immediately after `readingMinutes`. */
 export interface LedgerNumbers {
   readonly proseWords: number;
   readonly readingMinutes: number;
+  readonly depths?: readonly LedgerDepth[];
   readonly figures: number;
   readonly advisories: AdvisoryCounts;
   readonly figureFit: FigureFitCounts;
@@ -47,6 +50,27 @@ const list = (value: unknown): readonly unknown[] => (Array.isArray(value) ? val
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 const produced = (value: unknown): value is Readonly<Record<string, unknown>> => isRecord(value) && isRecord(value['disposition']) && value['disposition']['kind'] === 'produced';
 const minutes = (words: number): number => Math.ceil(words / WORDS_PER_MINUTE);
+/** Whether a block is labelled Unknown by the draft, or holds a child so labelled (version 2.65). */
+const holdsUnknown = (entry: unknown): boolean => isRecord(entry) && (entry['label'] === 'unknown'
+  || list(entry['children']).some((child) => isRecord(child) && child['label'] === 'unknown'));
+
+/** A produced section's own prose words by the depth its units place them at, from the draft alone (version 2.65): depth 1 its first own
+ * block, each block marked worth knowing, each subsection answer and each own or subsection block labelled Unknown or holding a child so
+ * labelled; depth 2 its other own blocks; depth 3 its subsections' other blocks. The three sum to `containerProseWords`. */
+function sectionDepthWords(doc: Readonly<Record<string, unknown>>, section: Readonly<Record<string, unknown>>): [number, number, number] {
+  const out: [number, number, number] = [0, 0, 0];
+  list(section['paragraphs']).forEach((entry, k) => {
+    const lifted = k === 0 || holdsUnknown(entry) || (isRecord(entry) && entry[WORTH_KNOWING_FIELD] === true);
+    out[lifted ? 0 : 1] += proseWords(entry);
+  });
+  if (!hasSubsectionForm(doc['schemaVersion'])) return out;
+  for (const subsection of list(section['subsections'])) {
+    if (!isRecord(subsection)) continue;
+    out[0] += proseWords(subsection['answer']);
+    for (const entry of list(subsection['paragraphs'])) out[holdsUnknown(entry) ? 0 : 2] += proseWords(entry);
+  }
+  return out;
+}
 /** A deep dive's page: its identity with every code point outside `A-Z`, `a-z`, `0-9`, `_`, `.` and `-` replaced by one `_`, the rule
  * by which the renderer names that page (`deepDivePath`); a surrogate pair is one code point, and so is a lone surrogate (version 2.8). */
 export const deepDivePage = (id: string): string => `deep-dives/${id.replace(/[^A-Za-z0-9_.-]/gu, '_')}.html`;
@@ -54,12 +78,43 @@ export const deepDivePage = (id: string): string => `deep-dives/${id.replace(/[^
 /** One page's or the draft's tally, filled as units, figures and advice are placed. */
 class Tally {
   proseWords = 0;
+  /** The words placed at depth 1, 2 and 3, each depth's own (version 2.65); summed to each depth when written. */
+  readonly depthWords: [number, number, number] = [0, 0, 0];
   figures = 0;
   readonly advisories: Record<ReaderStandardId, number> = { 'RS-13': 0, 'RS-14': 0, 'RS-16': 0, 'RS-17': 0, 'RS-19': 0 };
   readonly figureFit = { notFittingAt1440: 0, notFittingAt390: 0, unknown: 0 };
-  numbers(): LedgerNumbers {
-    return { proseWords: this.proseWords, readingMinutes: minutes(this.proseWords), figures: this.figures, advisories: { ...this.advisories }, figureFit: { ...this.figureFit } };
+  add(words: readonly [number, number, number]): void {
+    this.proseWords += words[0] + words[1] + words[2];
+    words.forEach((count, d) => { this.depthWords[d]! += count; });
   }
+  numbers(withDepths: boolean): LedgerNumbers {
+    const [one, two, three] = this.depthWords;
+    const depths = [one, one + two, one + two + three].map((words, d) => ({ depth: (d + 1) as 1 | 2 | 3, proseWords: words, readingMinutes: minutes(words) }));
+    return { proseWords: this.proseWords, readingMinutes: minutes(this.proseWords), ...(withDepths ? { depths } : {}), figures: this.figures,
+      advisories: { ...this.advisories }, figureFit: { ...this.figureFit } };
+  }
+}
+
+/** Where a draft's sections lay out, from the draft alone: each Pole's page, `poles/<k>.html`, or none for a Pole that lists only the why
+ * section; and the page of section `i`, none when it is not produced, the landing page without Poles or for the why section, else the
+ * page of the first Pole that lists it, or none (an unplaced unit). The ledger places units by it, and a v22 running example its steps
+ * (version 2.66, running-example.ts). */
+export function sectionPlacement(doc: Readonly<Record<string, unknown>>): { readonly polePages: readonly (string | null)[]; readonly sectionPage: (i: number) => string | null } {
+  const sections = list(doc['sections']);
+  const hasPoles = Array.isArray(doc['poles']);
+  const why = text(doc['whySection']);
+  const poleSections = list(doc['poles']).map((pole) => (isRecord(pole) ? list(pole['sections']).flatMap((id) => (typeof id === 'string' ? [id] : [])) : []));
+  const polePages = poleSections.map((ids, k) => (ids.some((id) => id !== why) ? `poles/${k + 1}.html` : null));
+  const sectionPage = (i: number): string | null => {
+    const section = sections[i];
+    if (!produced(section)) return null;
+    const id = text(section['id']);
+    if (!hasPoles) return 'index.html';
+    if (id !== undefined && id === why) return 'index.html';
+    const k = id === undefined ? -1 : poleSections.findIndex((ids) => ids.includes(id));
+    return k < 0 ? null : polePages[k]!;
+  };
+  return { polePages, sectionPage };
 }
 
 /** The ledger of one parsed draft, with the check's reader advice and figure fit over the same draft. */
@@ -72,31 +127,17 @@ export function readingLedger(subject: unknown, fit: FigureFit, advice: ReaderAd
     return entry;
   };
   const draft = new Tally();
+  const withDepths = hasDepthForm(doc['schemaVersion']);
   let unplacedUnits = 0;
   page('index.html');
 
   // Pages: the landing page, then each Pole's, then each produced deep dive's, in that order.
   const sections = list(doc['sections']);
   const dives = list(doc['deepDives']);
-  const hasPoles = Array.isArray(doc['poles']);
-  const why = text(doc['whySection']);
-  const poleSections = list(doc['poles']).map((pole) => (isRecord(pole) ? list(pole['sections']).flatMap((id) => (typeof id === 'string' ? [id] : [])) : []));
-  const polePages = poleSections.map((ids, k) => (ids.some((id) => id !== why) ? `poles/${k + 1}.html` : null));
+  const { polePages, sectionPage } = sectionPlacement(doc);
   for (const name of polePages) if (name !== null) page(name);
   const divePages = dives.map((dive) => (produced(dive) ? deepDivePage(text(dive['id']) ?? '') : null));
   for (const name of divePages) if (name !== null) page(name);
-
-  /** The page of section `i`: none when it is not produced; the landing page without Poles, or for the why section; else the page of the
-   * first Pole that lists it, or none (an unplaced unit). */
-  const sectionPage = (i: number): string | null => {
-    const section = sections[i];
-    if (!produced(section)) return null;
-    const id = text(section['id']);
-    if (!hasPoles) return 'index.html';
-    if (id !== undefined && id === why) return 'index.html';
-    const k = id === undefined ? -1 : poleSections.findIndex((ids) => ids.includes(id));
-    return k < 0 ? null : polePages[k]!;
-  };
   const sectionIndex = (id: string | undefined): number => (id === undefined ? -1 : sections.findIndex((section) => isRecord(section) && section['id'] === id));
   const pageOfSectionId = (id: string | undefined): string | null => { const i = sectionIndex(id); return i < 0 ? null : sectionPage(i); };
   const sectionPages = sections.map((_, i) => sectionPage(i));
@@ -109,29 +150,30 @@ export function readingLedger(subject: unknown, fit: FigureFit, advice: ReaderAd
   ] as const;
   for (const [unit, block] of overviewBlocks) {
     if (!isRecord(block)) continue;
-    const words = proseWords(block);
+    const words: [number, number, number] = [proseWords(block), 0, 0];
     const landing = page('index.html');
     landing.units.push(unit);
-    landing.tally.proseWords += words;
-    draft.proseWords += words;
+    landing.tally.add(words);
+    draft.add(words);
   }
   sections.forEach((section, i) => {
     if (!produced(section)) return;
-    const words = containerProseWords(doc, section, 'sections');
-    draft.proseWords += words;
+    const words = sectionDepthWords(doc, section);
+    draft.add(words);
     const at = sectionPages[i]!;
     if (at === null) { unplacedUnits += 1; return; }
     const entry = page(at);
     entry.units.push(`section:${text(section['id']) ?? ''}`);
-    entry.tally.proseWords += words;
+    entry.tally.add(words);
   });
   dives.forEach((dive, i) => {
     if (!produced(dive)) return;
-    const words = containerProseWords(doc, dive, 'deepDives');
-    draft.proseWords += words;
+    // A deep dive's page carries no depth, so every word of it is at depth 1 (version 2.65).
+    const words: [number, number, number] = [containerProseWords(doc, dive, 'deepDives'), 0, 0];
+    draft.add(words);
     const entry = page(divePages[i]!);
     entry.units.push(`deep-dive:${text(dive['id']) ?? ''}`);
-    entry.tally.proseWords += words;
+    entry.tally.add(words);
   });
 
   // Figures: a produced diagram, on the page of its home (v5 and later) or of its `sectionId` section. A figure homed on a deep dive with
@@ -187,8 +229,8 @@ export function readingLedger(subject: unknown, fit: FigureFit, advice: ReaderAd
   return {
     format: READING_LEDGER_FORMAT,
     wordsPerMinute: WORDS_PER_MINUTE,
-    pages: [...pages].map(([name, entry]) => ({ page: name, units: entry.units, ...entry.tally.numbers() })),
-    draft: { ...draft.numbers(), unplacedUnits },
+    pages: [...pages].map(([name, entry]) => ({ page: name, units: entry.units, ...entry.tally.numbers(withDepths) })),
+    draft: { ...draft.numbers(withDepths), unplacedUnits },
   };
 }
 
@@ -286,7 +328,8 @@ export function compareLedgers(before: ReadingLedger, after: ReadingLedger): { r
     return { page: entry.page, change: unchanged(delta) ? 'unchanged' : 'changed', before: numbers(was), after: numbers(entry), delta };
   });
   for (const entry of before.pages) if (!later.has(entry.page)) pages.push({ page: entry.page, change: 'removed', before: numbers(entry), after: null, delta: null });
-  return { pages, draft: { before: before.draft, after: after.draft, delta: { ...minus(after.draft, before.draft), unplacedUnits: after.draft.unplacedUnits - before.draft.unplacedUnits } } };
+  // `depths` (version 2.65) is never read here: the difference compares the numbers it compared before that version.
+  return { pages, draft: { before: { ...numbers(before.draft), unplacedUnits: before.draft.unplacedUnits }, after: { ...numbers(after.draft), unplacedUnits: after.draft.unplacedUnits }, delta: { ...minus(after.draft, before.draft), unplacedUnits: after.draft.unplacedUnits - before.draft.unplacedUnits } } };
 }
 
 /** The previous run's ledger: among the other run directories of the state root whose run record names this repository identity, each

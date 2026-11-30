@@ -259,8 +259,23 @@ describe('fixture directories a killed run left behind (syzygy-bpyt.4.10)', () =
     const survivors = [`${FIXTURE_PREFIX}p${process.pid}-n${NS}-AbCdEf`, `${FIXTURE_PREFIX}AbCdEf`, `${FIXTURE_PREFIX}template-AbCdEf`];
     make(tmp, `${FIXTURE_PREFIX}p${dead}-n${NS}-AbCdEf`, `${FIXTURE_PREFIX}template-p${dead}-n${NS}-AbCdEf`, ...survivors);
     vi.stubEnv('TMPDIR', tmp);
+    vi.stubEnv('SYZYGY_VITEST_RUN_PARENT', undefined);
     removeFixturesOfKilledRuns();
     expect(entries(tmp)).toEqual([...survivors].sort());
+  });
+
+  sweeping('sweeps the directory that holds the run root, not the run root itself, inside a Vitest run (syzygy-3efd.98)', async () => {
+    const parent = newTmp();
+    const root = newTmp();
+    const dead = await deadPid();
+    const live = `${FIXTURE_PREFIX}p${process.pid}-n${NS}-AbCdEf`;
+    make(parent, `${FIXTURE_PREFIX}p${dead}-n${NS}-AbCdEf`, live);
+    make(root, `${FIXTURE_PREFIX}p${dead}-n${NS}-GhIjKl`);
+    vi.stubEnv('TMPDIR', root);
+    vi.stubEnv('SYZYGY_VITEST_RUN_PARENT', parent);
+    removeFixturesOfKilledRuns();
+    expect(entries(parent)).toEqual([live]);
+    expect(entries(root)).toEqual([`${FIXTURE_PREFIX}p${dead}-n${NS}-GhIjKl`]);
   });
 
   sweeping('asks the operating system for the temp directory, so it sweeps the same directory the copies are made in when TMPDIR is unset', async () => {
@@ -269,6 +284,7 @@ describe('fixture directories a killed run left behind (syzygy-bpyt.4.10)', () =
     const live = `${FIXTURE_PREFIX}p${process.pid}-n${NS}-AbCdEf`;
     make(tmp, `${FIXTURE_PREFIX}p${dead}-n${NS}-AbCdEf`, live);
     vi.stubEnv('TMPDIR', undefined);
+    vi.stubEnv('SYZYGY_VITEST_RUN_PARENT', undefined);
     vi.resetModules();
     vi.doMock('node:os', async (importOriginal) => ({ ...(await importOriginal<typeof import('node:os')>()), tmpdir: () => tmp }));
     try {
@@ -281,7 +297,7 @@ describe('fixture directories a killed run left behind (syzygy-bpyt.4.10)', () =
     expect(entries(tmp)).toEqual([live]);
   });
 
-  it('is registered as the one global setup of every tier project and of no other entry', async () => {
+  it('is registered, with the run root census, as the global setups of every tier project and of no other entry', async () => {
     const config = (await import(/* @vite-ignore */ new URL('../../../vitest.config.ts', import.meta.url).href)).default as {
       readonly test: { readonly globalSetup?: unknown; readonly projects: readonly { readonly test: { readonly name: string; readonly globalSetup?: readonly string[] } }[] };
     };
@@ -290,8 +306,9 @@ describe('fixture directories a killed run left behind (syzygy-bpyt.4.10)', () =
     expect(withSetup.map((project) => project.test.name)).toEqual(['unit', 'integration', 'e2e', 'live']);
     expect(config.test.projects).toHaveLength(4);
     for (const { test } of withSetup) {
-      expect(test.globalSetup, test.name).toHaveLength(1);
+      expect(test.globalSetup, test.name).toHaveLength(2);
       expect(test.globalSetup?.[0]?.endsWith('/apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts'), test.name).toBe(true);
+      expect(test.globalSetup?.[1]?.endsWith('/vitest.run-tmpdir.global-setup.ts'), test.name).toBe(true);
     }
   }, 30_000); // importing the config timed out at the 5 s default at load 95 (3f08143c)
 });

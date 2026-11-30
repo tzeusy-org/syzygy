@@ -121,6 +121,45 @@ export function figureKindsInput(): { readonly local: LocalRenderInput; readonly
   }] } as unknown as LocalRenderInput['draft'] } };
 }
 
+/** The state figure of REQ-polaris-generation-034 version 2.67's first state-figure scenario (syzygy-3efd.63) on the reading dossier's first
+ * section: the states `idle`, `running` and `done`, a step, a self-loop, a back edge and a second step, every element Inferred. */
+export function stateFigureInput(): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
+  const { local, sources } = readingInput();
+  const sourceIds = [READING_SOURCE.sourceId];
+  const el = (id: string, label: string) => ({ id, label, sourceIds, epistemic: 'inferred' });
+  const move = (id: string, from: string, to: string, label: string) => ({ ...el(id, label), from, to });
+  const draft = local.draft as unknown as Record<string, unknown>;
+  return { sources, local: { ...local, draft: { ...draft, diagrams: [{
+    id: 'run', sectionId: 'one', kind: 'state', title: 'Figure run', relationship: 'How a job moves between its states.', disposition: { kind: 'produced', assetIds: [] }, nodes: [], edges: [],
+    figure: { kind: 'state', states: [el('idle', 'Idle'), el('running', 'Running'), el('done', 'Done')],
+      transitions: [move('t1', 'idle', 'running', 'Start pressed'), move('t2', 'running', 'running', 'Tick'), move('t3', 'running', 'idle', 'Reset'), move('t4', 'running', 'done', 'Finished')] },
+  }] } as unknown as LocalRenderInput['draft'] } };
+}
+
+/** The four HTML figure kinds (REQ-polaris-generation-034 version 2.64, syzygy-3efd.62) on the reading dossier's first section: the fixture
+ * of the requirement's reflow scenario. The record `header`, stack `layers`, timeline `history` and matrix `stores` of its first two
+ * scenarios, then its hard cases: a record `wide` of 32 fields whose first label is 120 unbroken letters, a timeline `eras` whose first
+ * `when` is 120 unbroken letters, and a matrix `grid` of five columns and 20 rows of five cells. */
+export function htmlFiguresInput(): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
+  const { local, sources } = readingInput();
+  const sourceIds = [READING_SOURCE.sourceId];
+  const el = (id: string, label: string, epistemic = 'inferred') => ({ id, label, sourceIds, epistemic });
+  const kinded = (id: string, kind: string, title: string, figure: Record<string, unknown>) => ({ id, sectionId: 'one', kind, title, relationship: `how ${id} reads`,
+    disposition: { kind: 'produced', assetIds: [] }, nodes: [], edges: [], figure: { kind, ...figure } });
+  const draft = local.draft as unknown as Record<string, unknown>;
+  return { sources, local: { ...local, draft: { ...draft, diagrams: [
+    kinded('header', 'record', 'Header', { fields: [el('f-magic', 'magic (4 bytes)'), el('f-length', 'length (2 bytes)'), el('f-flags', 'flags', 'unknown')] }),
+    kinded('layers', 'stack', 'Layers', { layers: [el('l-cli', 'CLI'), el('l-core', 'Core')] }),
+    kinded('history', 'timeline', 'History', { events: [{ ...el('e-1', 'First release'), when: 'v1.0' }, { ...el('e-2', 'Plugins'), when: 'v2.0' }] }),
+    kinded('stores', 'matrix', 'Stores', { columns: [el('k-sqlite', 'SQLite'), el('k-pg', 'Postgres')],
+      rows: [{ ...el('r-writers', 'Concurrent writers'), cells: [el('x-one', 'One'), el('x-many', 'Many')] }] }),
+    kinded('wide', 'record', 'Wide', { fields: Array.from({ length: 32 }, (_, k) => el(`w-${k}`, k === 0 ? 'a'.repeat(120) : `field ${k}`)) }),
+    kinded('eras', 'timeline', 'Eras', { events: [{ ...el('t-1', 'Founding'), when: 'b'.repeat(120) }, { ...el('t-2', 'Growth'), when: '2024-03' }] }),
+    kinded('grid', 'matrix', 'Grid', { columns: Array.from({ length: 5 }, (_, c) => el(`g-c${c}`, `Option ${c + 1}`)),
+      rows: Array.from({ length: 20 }, (_, r) => ({ ...el(`g-r${r}`, `Criterion ${r + 1}`), cells: Array.from({ length: 5 }, (_, c) => el(`g-${r}-${c}`, `Answer ${r + 1}.${c + 1}`)) })) }),
+  ] } as unknown as LocalRenderInput['draft'] } };
+}
+
 /** A figure walk (REQ-polaris-generation-034 version 2.40, syzygy-3efd.88) over the reading dossier's flow on section one: the five-node chain
  * `a` to `e`, its node `b` citing lines 1 to 1 of the reading source and `d` withheld, walked in three steps, `b`, `e` and `d`, each with the
  * section's one paragraph `forms`. */
@@ -241,6 +280,24 @@ export function poleHueInput(): ReturnType<typeof readingInput> {
     deepDives: draft.deepDives.map(d => d.id === 'words-detail' ? { ...d, paragraphs: [...d.paragraphs, cards(d.id)] } : d),
     diagrams: [...draft.diagrams, figure('dive-figure', 'two', { kind: 'deep-dive', id: 'words-detail' }), figure('overview-figure', '', { kind: 'overview' })],
   } as unknown as LocalRenderInput['draft'] } };
+}
+
+/** The hero's regions (version 2.59, syzygy-3efd.61): `poleHueInput`'s overview figure as the hero, its node p a region of the Pole `Words`
+ * (index 1, its own page `poles/2.html`) and its node q a region of `Why it exists` (index 0, the why section's Pole, with no page). */
+export function heroPolesInput(): ReturnType<typeof readingInput> {
+  const { local, sources } = poleHueInput();
+  return { sources, local: { ...local, hero: { form: 'figure', diagram: 'overview-figure' },
+    heroRegions: new Map([['overview-figure-p', 1], ['overview-figure-q', 0]]) } };
+}
+
+/** A hero box with both a Pole link and a zoom link (version 2.59, review R-HEROPOLES-SPEC-1 finding 4): `heroPolesInput` with the deep
+ * dive's figure a container view of node p, so p's box also holds a zoom link, and Pole 2 renamed to a label far wider than p's box. */
+export function heroPolesZoomInput(): ReturnType<typeof readingInput> {
+  const { local, sources } = heroPolesInput();
+  const poles = local.poles!;
+  return { sources, local: { ...local,
+    poles: { ...poles, poles: poles.poles.map((pole, i) => (i === 1 ? { ...pole, label: 'Words, names and the long vocabulary of every layer' } : pole)) },
+    viewLevels: new Map([['dive-figure', { level: 'container', scope: 'overview-figure-p' }]]) } };
 }
 
 function lineCitationFixture(body: string, introduction: readonly { start: number; end: number }[], forms: readonly { start: number; end: number }[]) {
@@ -378,4 +435,122 @@ export function codeExcerptInput(split = false, variant: ExcerptVariant = 'lf'):
     sourceAnchors: new Map([...local.sourceAnchors, [pool.sourceId, anchor(pool)]]),
     draft: { ...draft, sections: [one, ...sections.slice(1)] } as unknown as LocalRenderInput['draft'],
     codeMarks: new Map([['x', { highlights: [...shape.highlights], notes: [{ line: 12, block: 'p-pool' }, { line: 18, block: 'p-free' }] }]]) } };
+}
+
+/** Reading depth (REQ-polaris-generation-034 version 2.65, syzygy-3efd.51) over the reading dossier, its sections replaced by one, `s1`, with
+ * a deep dive `dd`. `plain` is the first depth scenario: own paragraphs `p1` and `p2`, a produced flow `f1`, and a subsection `q1` whose
+ * answer `a1` and one paragraph `p3` are Inferred. `promoted` is the second, its markings those the render gives once a counted review has
+ * judged `p1`, `p3`, `p4` and `p6` supported and not `p5`: own paragraphs `p1`, `p2` (Unknown) and `p5` (Unknown, not supported), an
+ * omitted `f2`, a produced `f3` with one Unknown node, and `q1`'s paragraphs `p3` (one Unknown child), `p4`, a table `t1` with one Unknown
+ * cell and `p6`; `withheld` is `promoted` with `p4` a withheld item. The review repairs of #1083 add five variants of `plain`: `callout`
+ * marks `p1` worth knowing; `notices` adds an unresolved `fu` and a produced `fd` homed on the deep dive `gone`, which has no page; `shared`
+ * makes `f1`'s first node `m` an Unknown element of the model that a second flow `f4` also draws; `term` writes the Unknown glossary term
+ * `mystery` into `p2` and adds `p7`, which uses the Inferred term `replica`; and `framing` makes `p2` a non-normative block a secret detector matched and adds `p8`, a
+ * non-normative block it did not. `depth` false renders the same draft as
+ * schema v20 does. */
+export type DepthVariant = 'plain' | 'promoted' | 'withheld' | 'callout' | 'notices' | 'shared' | 'term' | 'framing';
+export function depthInput(variant: DepthVariant = 'plain', depth = true): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
+  const { local, sources } = readingInput();
+  const sourceIds = [READING_SOURCE.sourceId];
+  const paragraph = (id: string, children: readonly unknown[] = []) => ({ id, text: 'x', sourceIds, children });
+  const unknown = (text: string) => ({ ...claim(text), marking: 'unknown' as const, unknownReason: 'missing-evidence' });
+  const blocks = new Map<string, unknown>([
+    ['introduction', claim('intro')], ['a1', claim('The answer stands alone.')], ['p1', claim('The point of the section.')], ['p2', claim('A second paragraph.')],
+    ['p3', claim('A subsection paragraph.')], ['d1', claim('Deeper words.')],
+  ]);
+  const node = (id: string, epistemic = 'inferred') => ({ id, label: `Node ${id}`, epistemic, sourceIds });
+  const flow = (id: string, nodes: readonly ReturnType<typeof node>[]) => ({ id, sectionId: 's1', kind: 'flow', title: `Flow ${id}`, relationship: `how ${id} runs`,
+    disposition: { kind: 'produced', assetIds: [] }, nodes, edges: [{ id: `${id}-edge`, from: nodes[0]!.id, to: nodes[1]!.id, label: 'next', epistemic: 'inferred', sourceIds }] });
+  let own: unknown[] = [paragraph('p1'), paragraph('p2')];
+  let subsection: unknown[] = [paragraph('p3')];
+  let diagrams: unknown[] = [flow('f1', [node('f1-a'), node('f1-b')])];
+  if (variant === 'promoted' || variant === 'withheld') {
+    blocks.set('p2', unknown('Nothing says.'));
+    blocks.set('p5', unknown('Not supported.'));
+    blocks.set('p3c', unknown('No source says how.'));
+    blocks.set('p4', variant === 'withheld'
+      ? { ...unknown('Withheld item'), unknownReason: 'excluded-content', withheld: { sources: 1, named: [] } } : claim('A fourth paragraph.'));
+    blocks.set('t1', claim('A table.'));
+    blocks.set('t1-a', claim('Known.'));
+    blocks.set('t1-b', unknown('Not known.'));
+    blocks.set('p6', claim('A sixth paragraph.'));
+    own = [paragraph('p1'), paragraph('p2'), paragraph('p5')];
+    subsection = [paragraph('p3', [paragraph('p3c')]), paragraph('p4'),
+      { ...paragraph('t1'), element: { kind: 'table', caption: 'Table', columns: ['Kind'], rowHeaders: false, rows: [{ id: 'r1', cells: [paragraph('t1-a')] }, { id: 'r2', cells: [paragraph('t1-b')] }] } },
+      paragraph('p6')];
+    diagrams = [{ id: 'f2', sectionId: 's1', kind: 'flow', title: 'Flow f2', relationship: 'how f2 runs', nodes: [], edges: [],
+      disposition: { kind: 'omitted', reason: 'No source shows it.', references: [] } }, flow('f3', [node('f3-a'), node('f3-b', 'unknown')])];
+  }
+  const dives: unknown[] = [{ id: 'dd', title: 'Inside section one', sectionId: 's1', paragraphs: [paragraph('d1')], disposition: { kind: 'produced', assetIds: [] } }];
+  let extra: Partial<LocalRenderInput> = {};
+  if (variant === 'callout') extra = { worthKnowing: { blockIds: ['p1'], nonePoles: [] } };
+  if (variant === 'notices') {
+    diagrams = [...diagrams, { id: 'fu', sectionId: 's1', kind: 'flow', title: 'Flow fu', relationship: 'how fu runs', nodes: [], edges: [],
+      disposition: { kind: 'unresolved', reason: 'No renderer for it.', references: [] } },
+    { ...flow('fd', [node('fd-a'), node('fd-b')]), home: { kind: 'deep-dive', id: 'gone' } }];
+    dives.push({ id: 'gone', title: 'A dive not written', sectionId: 's1', paragraphs: [], disposition: { kind: 'omitted', reason: 'No source shows it.', references: [] } });
+  }
+  if (variant === 'shared') {
+    diagrams = [flow('f1', [node('m', 'unknown'), node('f1-b')]), flow('f4', [node('m', 'unknown'), node('f4-b')])];
+    extra = { model: { elements: [{ id: 'm', type: 'module', parent: null, views: ['f1', 'f4'] }], relationships: [] } };
+  }
+  if (variant === 'term') {
+    blocks.set('p2', claim('The mystery remains.'));
+    blocks.set('p7', claim('A replica follows.'));
+    own = [...own, paragraph('p7')];
+  }
+  if (variant === 'framing') {
+    blocks.set('p2', { ...claim('[withheld: a secret detector matches this text]'), marking: 'non-normative', secretMatched: true });
+    blocks.set('p8', { ...claim('A comparison, framed.'), marking: 'non-normative' });
+    own = [...own, paragraph('p8')];
+  }
+  const draft = local.draft as unknown as Record<string, unknown>;
+  return { sources, local: { ...local, ...extra, blocks: blocks as LocalRenderInput['blocks'], citationLines: new Map(), ...(depth ? { readingDepth: true as const } : {}),
+    draft: { ...draft, unresolved: [], diagrams,
+      sections: [{ ...section('s1', 'Section one', own), subsections: [{ id: 'q1', title: 'What is the question?', answer: { id: 'a1', text: 'x', sourceIds }, paragraphs: subsection }] }],
+      deepDives: dives,
+    } as unknown as LocalRenderInput['draft'] } };
+}
+
+/** The running example (REQ-polaris-generation-034 version 2.66, syzygy-3efd.54) over the reading dossier, its sections replaced by the
+ * first running-example scenario's, as render.ts hands them to the site once a counted review has judged every block supported: Poles
+ * `Storage` (`store`) and `Why` (the why section `why` alone); `why` holds `e1`, `store` holds `e2` and the subsections `q1` (holding `e3`)
+ * and `q2` (none), each answered. `example` is the render input's `runningExample`, absent where undefined. `analogy` adds to `store`, after
+ * `e2`, the analogy `a1` of the non-normative likeness `l1` and the Inferred limit `m1`; `extra` adds the section `find` as a third Pole,
+ * `Search`. `withheld` renders `e2` as a withheld item; `depth` renders under reading depth. */
+export function exampleInput(options: {
+  readonly example?: NonNullable<LocalRenderInput['runningExample']>; readonly analogy?: boolean; readonly extra?: boolean; readonly withheld?: boolean;
+  readonly depth?: boolean; readonly unknownLimit?: boolean;
+} = {}): { readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } {
+  const { local, sources } = readingInput();
+  const sourceIds = [READING_SOURCE.sourceId];
+  const paragraph = (id: string) => ({ id, text: 'x', sourceIds, children: [] });
+  const blocks = new Map<string, unknown>([
+    ['introduction', claim('intro')], ['e1', claim('A note is written once.')], ['e2', claim('The store appends the note.')], ['e3', claim('The note lands in the log.')],
+    ['qa1', claim('In the log.')], ['qa2', claim('On save.')], ['f1', claim('Search reads the index.')],
+  ]);
+  if (options.withheld === true) blocks.set('e2', { ...claim('Withheld item'), marking: 'unknown', unknownReason: 'excluded-content', withheld: { sources: 1, named: [] } });
+  const store: unknown[] = [paragraph('e2')];
+  if (options.analogy === true) {
+    blocks.set('l1', { ...claim('Like a ledger kept in ink.'), marking: 'non-normative' });
+    blocks.set('m1', options.unknownLimit === true ? { ...claim('Nothing says where.'), marking: 'unknown', unknownReason: 'missing-evidence' } : claim('Unlike ink, the log is compacted.'));
+    store.push({ id: 'a1', text: '', sourceIds: [], children: [], element: { kind: 'analogy', likeness: { id: 'l1', text: 'x', sourceIds: [] }, limit: { id: 'm1', text: 'x', sourceIds } } });
+  }
+  const answer = (id: string) => ({ id, text: 'x', sourceIds });
+  const sections = [
+    section('why', 'Why it exists', [paragraph('e1')]),
+    { ...section('store', 'Storage', store), subsections: [
+      { id: 'q1', title: 'Where is a note kept?', answer: answer('qa1'), paragraphs: [paragraph('e3')] },
+      { id: 'q2', title: 'When is a note written?', answer: answer('qa2'), paragraphs: [] },
+    ] },
+    ...(options.extra === true ? [section('find', 'Search', [paragraph('f1')])] : []),
+  ];
+  const draft = local.draft as unknown as Record<string, unknown>;
+  return { sources, local: {
+    ...local, blocks: blocks as LocalRenderInput['blocks'], citationLines: new Map(),
+    ...(options.depth === false ? {} : { readingDepth: true as const }),
+    ...(options.example === undefined ? {} : { runningExample: options.example }),
+    poles: { whySection: 'why', poles: [{ label: 'Storage', sections: ['store'] }, { label: 'Why', sections: ['why'] }, ...(options.extra === true ? [{ label: 'Search', sections: ['find'] }] : [])] },
+    draft: { ...draft, unresolved: [], diagrams: [], sections, deepDives: [] } as unknown as LocalRenderInput['draft'],
+  } };
 }

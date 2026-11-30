@@ -16,6 +16,9 @@ import { RUN_LAYOUT } from './state-directory.js';
 import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
 import { DESIGN_PACKET_DISCLOSURES, PACKET_DISCLOSURES, buildFidelityPacket, buildStoredDesignPacket, parseSubject, writePacket } from './review-packet.js';
 import { derivedBlocking, nextVerdictNumber, standingBySubject, validateVerdict } from './review-verdict.js';
+import { placementSubjectOf, screenLoaderOf } from './screen.js';
+import { withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
+import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictText, withheldVerdictValues } from './verdict-screen.js';
 import { isWithheldItem } from './withheld-items.js';
 import { BoundedJsonError } from '@syzygy/polaris-generation-core/live';
 import { NotARegularFileError, readBoundedFile } from './check-record-read.js';
@@ -175,7 +178,23 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
     basis = 'the verdict\'s own rows: a blocking finding, an entry neither represented nor justifiably omitted, an entry not accurate, or a block not supported';
     counts = `only once the launch form of fidelity session ${session} is recorded, and only while the packet rebuilt then has the digest this verdict names`;
   }
-  const named = verdict !== undefined && typeof verdict['packetSha256'] === 'string' ? verdict['packetSha256'] : null;
+  // After every other problem (syzygy-3efd.96, review R96): every string of the verdict and every member name that a secret detector
+  // matches, or that screening cannot decide, is a `schema` problem naming no value. The screen is the run's own, the one the packet was
+  // built under, asked through its detectors alone.
+  const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, now)(placementSubjectOf(opened.subject));
+  if (!screenLoad.ok) return refuse('screen', `the screen cannot be loaded, so no verdict is checked: ${screenLoad.why}`, undefined, run);
+  // A verdict that is not one bounded JSON object is screened as text, whole (review R-VERDICTSCR-SPEC-1 finding 1).
+  const admit = detectorsOnly(screenLoad.screen);
+  const screened = verdict === undefined ? { problems: withheldVerdictText(bytes, admit), values: new Map<string, WithheldReason>() } : withheldVerdictValues(verdict, admit);
+  for (const problem of screened.problems) problems.push(problem);
+  const withheld = screened.values;
+  const textWithheld = verdict === undefined && screened.problems.length > 0;
+  // Only the values the record takes from the verdict are scrubbed, never the record's own member names: each problem's path and detail,
+  // with fixed words in each withheld value's place, and the declared identifiers, `null` where withheld (a reader comparing them never
+  // takes the fixed words for one). An identifier under a withheld member name was never read, so it is withheld too.
+  const kept = (member: string, value: string | null): string | null => (value === null || withheld.has(value) || withheld.has(member) ? null : value);
+  const shown = withheld.size === 0 ? problems : problems.map((problem) => ({ ...problem, at: withoutWithheldIdentities(problem.at, withheld), detail: withoutWithheldIdentities(problem.detail, withheld) }));
+  const named = kept('packetSha256', verdict !== undefined && typeof verdict['packetSha256'] === 'string' ? verdict['packetSha256'] : null);
   const blocking = verdict === undefined || problems.some((problem) => problem.kind === 'schema') ? null : blockingOf(verdict);
   const declared = verdict !== undefined && (verdict['readiness'] === 'ready' || verdict['readiness'] === 'not-ready') ? verdict['readiness'] : null;
 
@@ -184,6 +203,8 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   const frozen = path.join(RUN_LAYOUT.reviews, verdictFileName(kind, number));
   const checkFile = path.join(run, REVIEW_CHECKS, verdictFileName(kind, number));
   const outcome = problems.length === 0 ? 'validated' : 'refused';
+  // A verdict with a withheld value is frozen as a fixed document carrying none of its bytes, and the record names those bytes.
+  const frozenBytes = withheld.size === 0 && !textWithheld ? bytes : WITHHELD_VERDICT_BYTES;
   const record: ReviewCheckRecord = {
     format: REVIEW_CHECK_FORMAT,
     runId,
@@ -191,20 +212,20 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
     number,
     checkedAt: isoOf(now),
     outcome,
-    verdict: { file: frozen, sha256: sha256(bytes), bytes: bytes.byteLength, packetSha256Named: named },
+    verdict: { file: frozen, sha256: sha256(frozenBytes), bytes: frozenBytes.byteLength, packetSha256Named: named },
     packet,
     session: {
-      number: session, sessionId: verdict === undefined ? null : declaredSessionId(verdict), declaredBy: 'the review session', label: 'Inferred',
+      number: session, sessionId: verdict === undefined ? null : kept('sessionId', declaredSessionId(verdict)), declaredBy: 'the review session', label: 'Inferred',
       distinctFrom,
     },
-    problems,
+    problems: shown,
     readiness: { declared, blocking, basis, declaredBy: 'the review session', label: 'Inferred' },
     counts: outcome === 'validated' ? counts : 'never: the verdict failed validation',
     label: 'Inferred',
   };
   try {
     fs.mkdirSync(checks, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(run, frozen), bytes, { mode: 0o600, flag: 'wx' });
+    fs.writeFileSync(path.join(run, frozen), frozenBytes, { mode: 0o600, flag: 'wx' });
     fs.writeFileSync(checkFile, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
   } catch (cause) {
     return refuse('write', `verdict ${number} could not be frozen or its result written (${errno(cause)})`, undefined, run);

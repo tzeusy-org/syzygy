@@ -1,0 +1,390 @@
+{
+  "format": "spec-rebuild-proof/1",
+  "bead": "syzygy-3efd.48",
+  "date": "2026-11-30",
+  "claim": "REQ-polaris-generation-034 version 2.73, rebuilt over 2.72, is 2.72's text plus exactly the lines 2.73 adds or amends over 2.70, with the title and opening paragraph the build script writes and its predecessor's version number read from the build script's constant; nothing else moved",
+  "preRebuildCommit": "679229c1e60e5bf028af3a6dc22274bca4f1e5e3",
+  "rebuiltCommit": "1de87a1d21ff05ff498aeea48340fc2a111164c1",
+  "subjects": {
+    "P69 size and coverage 2.70": {
+      "path": "openspec/changes/dossier-size-coverage/proposed/polaris-generation/spec.md",
+      "at": "679229c1e60e5bf028af3a6dc22274bca4f1e5e3",
+      "sha256": "8be643e4eb9bff3f2a3fc0307136e8f3cffd4310c0db46ad4d404dd717a34119"
+    },
+    "R 2.73 over 2.70 (pre-rebuild install)": {
+      "path": "openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md",
+      "at": "679229c1e60e5bf028af3a6dc22274bca4f1e5e3",
+      "sha256": "36a9aeaeb0d8284b64feefde65b128ecf6cbaad258ec2e5a39e8164405df6085"
+    },
+    "P70 declarative recognizers 2.72": {
+      "path": "openspec/changes/dossier-declarative-recognizers/proposed/polaris-generation/spec.md",
+      "at": "1de87a1d21ff05ff498aeea48340fc2a111164c1",
+      "sha256": "5d5da9c3a8430e354b1265e878ea3e7967d55efe8437650a50bfc6d4a8b6bf54"
+    },
+    "N 2.73 over 2.72 (rebuilt install)": {
+      "path": "openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md",
+      "at": "1de87a1d21ff05ff498aeea48340fc2a111164c1",
+      "sha256": "5fb7f92d1f78a8709ce8bbc2f3e580b3105c3337c2bc7cbfb049c230c6d5b03a"
+    }
+  },
+  "method": "a three-way line merge of R and P70 over their common base P69 (`git merge-file -p`), with the two header lines the build script writes (line 1, the title, and line 3, the opening paragraph) taken from N on all three inputs, and in R each sentence this version adds that names its predecessor's version written with the new one (here there is none: see OLD_V below), so they cannot conflict. The merge must be clean and must equal N byte for byte. Every line where N differs from P70 is then classed: a line 2.73 adds or amends (it differs from P69 in R, after that version substitution), or a header line; any other line is a finding. One step comes before the merge, where 2.71 or 2.72 amends a line 2.73 also amends, so a line merge alone conflicts there: for each P69 line that R and P70 both replace one for one, each by a single character insertion at a different offset, both insertions are applied to the P69 line, and that combined line stands in for the line on both sides; any other doubly amended line is left for the merge to refuse. A line merge also refuses changes that touch, so a line R alone amends, beside such a combined line, is written into P70 where P70 keeps P69's line; it is counted. Each combined line is classed as amended by both. Every line where P70 differs from P69 must be carried into N unchanged. The negative control reruns the same classification with one line N carries from P70 altered by one word, and must be refused.",
+  "threeWayMergeExit": 0,
+  "mergeEqualsRebuilt": true,
+  "counts": {
+    "linesP69": 3108,
+    "linesP70": 3170,
+    "linesR": 3182,
+    "linesN": 3244,
+    "linesChangedBy2.71And2.72OverP69": 68,
+    "linesChangedBy2.73OverP69": 78,
+    "versionNameLinesRenamed": 0,
+    "linesAmendedByBoth": 0,
+    "linesAmendedBy2.73BesideThem": 0,
+    "rebuiltOverP70.header": 2,
+    "rebuiltOverP70.added-or-amended-by-2.73": 78,
+    "rebuiltOverP70.amended-by-2.73-on-a-line-2.71-or-2.72-amends": 0,
+    "rebuiltOverP70.other": 0
+  },
+  "versionNameLines": [],
+  "differingLinesOverP70ByClass": {
+    "header": [
+      {
+        "line": 1,
+        "text": "# Dossier atlas pages: derived-only cards for the units no session read in depth",
+        "predecessorText": "# Dossier declarative recognizers: reference tables a shape pack declares as data"
+      },
+      {
+        "line": 3,
+        "text": "Candidate version 2.73; binds nothing until its agent adoption row in AGENT-ADOPTIONS.md and its version tag. One MODIFIED requirement, REQ-polaris-generation-034, whose complete text below replaces the effective text that the declarative recognizers version 2.72 gave it. An operator-agent render of a tree past the ranked tier (a size tier of `atlas`, more than 300 top-level units, or more than 300 manifest units) publishes atlas pages: one card for each manifest file of the four package rules, found by its path alone, that the authoring session reports it read nowhere in depth, holding only what Syzygy derives, its manifest's path, its rule, the name a listed fact declares or Unknown, and how many units' TypeScript files import it, grouped by top-level directory and fifty to a page, so that every such unit is on exactly one page. Cards hold no prose but a declared name that passed the value checks, and no size, in either visibility; a unit whose path a secret detector matches is counted and never shown; a trigger that cannot be decided is Unknown, never false, and the size and coverage page says so. Four lines of the predecessor are amended in place and every other sentence and scenario is carried unchanged; the exact changes are in SEMANTIC-DELTA.md. Unmentioned effective requirements are unchanged.",
+        "predecessorText": "Candidate version 2.72; binds nothing until its agent adoption row in AGENT-ADOPTIONS.md and its version tag. One MODIFIED requirement, REQ-polaris-generation-034, whose complete text below replaces the effective text that the example premise version 2.71 gave it. A shape pack may declare recognizers as data: a path pattern, a format (JSON, TOML or YAML) and the field whose entries are rows, with the members each row's cells are read from. A third pack format carries them. Where a selected pack declares one, check derives a reference table per recognizer, such as the commands, routes or configuration keys a repository declares in files, through the same screened reader, dispositions and faults as the manifest recognizers, and carries the tables on its report as advice. A file that fails to parse is named and Unknown and makes its table incomplete, never an empty table; no secret-matching path is read or parsed; a YAML alias, anchor, tag or merge key is refused, and parsing builds no typed object and runs no code. Check selects from the shipped packs, or under test from an injected pack set, the one route by which a pack of format 3 reaches it. No shipped pack declares a recognizer at this version, so no brief, check record, page or provider-mode byte changes. Every other sentence and scenario of the predecessor is carried unchanged; the exact changes are in SEMANTIC-DELTA.md. Unmentioned effective requirements are unchanged."
+      }
+    ],
+    "added-or-amended-by-2.73": [
+      {
+        "line": 44,
+        "text": "In the operator-agent mode Syzygy SHALL render on the landing page one figure that it computes itself from the pinned tree, and SHALL render the elements of that figure as derived structural facts, labelled Observed where their currency bound holds (owner decision `pursuit-2026-11-21-observed-derived`, option A, recorded 2026-11-21T03:53:58+00:00, which reads trust-and-evidence.md's \"a deterministic claim with a resolvable evidence link\" as covering such a fact and amends no doctrine). A derived structural fact states what one declared, versioned, deterministic rule matched in the paths and modes of the pinned revision's tree entries, and no more: it states no interpretation, purpose, quality or runtime behaviour, and no rule reads a file body, a size or an object identifier (the declared manifest facts of version 2.7, below, are not derived structural facts: their recognizers read admitted bodies, and no page renders them but the unit map and the CI pipeline map of version 2.9, below, which label them Inferred; nor are the size and coverage rules of version 2.70, below, which read, for a public repository alone, the sizes its object store records for its first-party blobs, and no size of a private repository's blob; nor are the atlas cards of version 2.73, below, whose units are found by path alone and whose names and dependents rest on declared manifest facts and import facts and are Inferred). At this version the one rule whose facts render is `top-level-unit`, version 1. Over the entries of the pinned tree, it leaves out every entry whose mode is not a blob mode (100644, 100755 or 120000), a submodule (160000) among them, and every blob entry whose path, or any of whose directory prefixes, a secret detector of the bound screening policy matches, read as a path or as text; such a blob entry is counted once, in the record's `secretPathsLeftOut`, and named nowhere. Of the blob entries left, one whose path has one segment is a file at the root, and one whose path has two or more segments belongs to the top-level directory its first segment names, whatever other rule excludes or withholds its blob: a withheld path that the policy permits naming may be named (as this requirement already allows), so a directory whose files are all withheld on a ground other than a secret detector is still a fact. Its facts are: `tree-root`, the repository root (path `.`) with its count of files at the root; `top-level-unit`, one top-level directory (its path) with its count of files under it; and `contains`, that the root contains that top-level directory. A count is a count of tree entries. No fact is computed from, or states, any blob's size or object identifier, so for a private repository no fact derives from the size or object identifier of a blob excluded or withheld on any ground (the declared-source policy's code-structure rule), and neither the record nor any page carries one."
+      },
+      {
+        "line": 284,
+        "text": "Rule `size-tier` version 1 picks one of four tiers, in this order of size: `whole`, where a session can read everything; `partitioned`, where the tree is read in parts; `ranked`, where the most central units are read deeply and the rest given derived-only cards; and `atlas`, where the tree needs pages of its own per domain. From the first-party total B and the unit count U, the number of top-level units the derived structure lists by rule `top-level-unit` version 1 plus the number it does not list, it picks the first tier whose two bounds both hold, in these words, which the code publishes as a constant and the page prints: `whole: B <= 1000000 bytes and U <= 12; partitioned: B <= 8000000 bytes and U <= 60; ranked: B <= 40000000 bytes and U <= 300; atlas: otherwise`. The bounds are Inferred until measured: they say where Syzygy draws the lines, never that a repository needs a strategy. Where the total is `partial` the tier is a floor, stated as `at least <tier>`; where it is `unknown`, as in every private repository holding a first-party file, the tier is Unknown, never `whole`. At version 2.70 a tier chooses nothing: no session, scout, brief, page or finding depends on it; from version 2.73 it is one of the three conditions of rule `atlas-trigger` version 1, below, which decides whether atlas pages are published, and it chooses nothing else."
+      },
+      {
+        "line": 290,
+        "text": "Where a render holds the member, it SHALL publish one reference page, `reference/coverage.html`, titled `Size and coverage`, linked in the reading order and on `contents.html` immediately after the salience page where that is published, and otherwise in the place the salience page would take, and opening with the legend the salience page opens with. Its section `<section id=\"size-coverage\" data-reading-level=\"1\" data-topics=\"\">` holds: a note naming the revision, the three rules and their versions, that each size is the one the object store records and no file body was read, that vendored and generated files, symbolic links and submodules are counted apart and in no band, that the deep-read band is what the authoring session reports it inspected and is Inferred, that the tier chooses nothing but whether atlas pages are published (version 2.73), and, for a private repository, that no size is read or shown and every figure is a count of files; the line `Tier: ` followed by the tier, `at least ` and the tier, or `Unknown` marked `data-epistemic=\"unknown\"`, and the line `Bounds: <code>` the bounds `</code>`; from version 2.73, the atlas line of rule `atlas-trigger` version 1, below; under `<h2>Coverage</h2>` a table with one row per band in the order deep-read, derived-only, withheld, then a row `First-party total`, with the column headers `Band`, `Files`, `Bytes` and `Share`, the bytes written with no separator, a share being the band's bytes over the total's as a percentage rounded half up to one decimal place where both are `complete` and the total is not 0, and otherwise `Unknown`, a floor written `at least <n>`, and a null shown as `Unknown` in a cell marked `data-epistemic=\"unknown\"` with RFC2-24 reason `source-uncaptured-or-unreachable`, never as 0; then the sentence `Set apart, in no band: <v> vendored, <g> generated, <l> symbolic link(s) and <s> submodule(s).`; and under `<h2>Partition</h2>` a table of the listed parts with the column headers `Part`, `Files` and `Bytes`, an over part's row marked `data-size-over=\"true\"` with the words `over the bound` in its bytes cell, and a caption saying how many parts are listed and, where any are not, how many are not. Nothing on the page is a link but the legend's view switch, and the page holds no script. Where the member is `unknown` the section holds only its heading, the atlas line from version 2.73, and a `Not established.` sentence marked `data-epistemic=\"unknown\"` saying that the size and coverage of the tree at that revision is Unknown at this render because of the member's `why`. `machine.json` SHALL carry, outside `reviewStatus`, a member `sizeMap` holding `\"page\": \"reference/coverage.html\"` and the member's own members exactly. The bytes that change are those of every operator-agent render: the new page; one item in every page's navigation; its item on `contents.html`; its path in `machine.json`'s `pages` list, beside the `sizeMap` member; its entry, with its path and reading depth, in `dossier.json`'s page list; and the page count and byte totals the size report states. No other byte of any other page changes, and every provider-mode render publishes no such page, item or member, so the provider golden's bytes are those the replaced version renders."
+      },
+      {
+        "line": 291,
+        "text": ""
+      },
+      {
+        "line": 292,
+        "text": "From version 2.73 each render in the operator-agent mode SHALL also decide, by rule `atlas-trigger` version 1, whether the tree takes atlas pages, and, where it does, SHALL publish them by rule `atlas-cards` version 1. Both rules are pure functions of the pinned tree's entries, as the render lists them for its `sizeMap` member, that member, the derived structure, the render's member of declared manifest facts (version 2.9), the `importFacts` member of the check record of the draft revision it renders, read as rule `relation-witness` version 2 reads it, the run's screen and the draft's discovery account: they read no blob, no size and no file body, call no model and fetch nothing, and the same inputs give the same bytes. A manifest unit is one candidate of rule `npm-package-manifest`, `cargo-manifest`, `python-project-manifest` or `go-module-manifest` version 1, a blob entry of the pinned tree whose path that rule's path rule names, as version 2.7 defines its candidates, that the rule does not set apart (`setApart`, by the vendored-path, generated-path or tests-path rule); each such entry is one unit, its path the entry's path and its directory that path's directory, `.` for a manifest at the root. Units are found by path alone, from the tree listing, never from the facts the manifest member lists, so neither the 250 files a recognizer reads nor the 1,000 facts the member lists bounds them: a unit whose file was not read, or whose facts are not listed, is still a unit. Rule `atlas-trigger` version 1 weighs three conditions. The tier condition holds where the `sizeMap` tier is `atlas`, with or without `floor`, is false where the tier is another and `floor` is false, and is undecided otherwise: where the member is `unknown`, its tier null, as in every private repository holding a first-party file, or its tier a floor below `atlas`. The unit condition holds where the `sizeMap` member's `tier.units` exceeds 300, the ranked tier's unit bound, so that no first-party total could give a lower tier, is false where it is 300 or fewer, and is undecided where the member is `unknown`; in a public repository whose sizes are all known it holds only where the tier condition holds, so it decides anything only where the tier is null or a floor. The manifest condition holds where the manifest units number more than 300, is false where they number 300 or fewer, and is undecided where the pinned tree cannot be listed. Its count is every manifest unit, those a secret detector matches included: a unit left out of the cards is counted here as it is counted in `leftOut`, so no unit can lie outside the count, and its false arm needs no completeness test of the manifest member. The trigger holds where any condition holds; it is false where all three are false; and otherwise it is Unknown, never false (VIS-2), and the render publishes no atlas page, since whether the tree needs them is not established. The words, which the code publishes as a constant and the page prints, are: `atlas: the size tier is atlas or at least atlas; or more than 300 top-level units; or more than 300 manifest units`. In a private repository no size of any blob is read for the trigger, as for the tier (version 2.70), so the tier condition is undecided and the trigger holds only by a count, and is otherwise Unknown. The 300s are Inferred until measured, as the tier's bounds are: they say where Syzygy draws the line, never that a repository needs an atlas. The size and coverage page states the result in its atlas line, `<p class=\"atlas-state\">`: `Atlas: published, by the <conditions> of rule atlas-trigger version 1.`, `<conditions>` being `tier condition`, `unit condition` and `manifest condition` for those that hold, in that order, joined by ` and `; `Atlas: not published, since every condition of rule atlas-trigger version 1 is false.`; or, marked `data-epistemic=\"unknown\"` with RFC2-24 reason `missing-evidence`, `Atlas: Unknown, so not published: <why>.`, `<why>` the member's `why`. The line holds no link, as no element of that page but the legend's view switch is one."
+      },
+      {
+        "line": 293,
+        "text": ""
+      },
+      {
+        "line": 294,
+        "text": "Rule `atlas-cards` version 1 places each manifest unit in exactly one of three classes, in this order. It is left out where its path or any of its directory prefixes, read as a path or as text, is matched by a secret detector of the run's screen, as the recognizer counts such a candidate in `secretPathsLeftOut`: it is counted in `leftOut` and named on no page, in no card, list or member field. It is read in depth where some deep-read file belongs to it. Otherwise it takes a card. The deep-read files are those rule `first-party-bytes` version 1 places in the `deep-read` band, by path, exactly as version 2.70 places them. A deep-read file belongs to the manifest unit whose directory is the longest that holds it, a directory holding every file under it and `.` every file of the tree, and, where several units share that directory, to each of them; a file no unit's directory holds belongs to none. Since the units are found by path, a file is never given to a shallower unit because the nearer one's facts are not listed. The split is Inferred, as the band is, since it rests on the authoring session's own report of what it inspected, and a unit read in depth is one whose files the session reports it inspected, never one shown to be understood. Where the `deep-read` band's `files` is null, because the draft holds no readable discovery account, the split is Unknown: every unit not left out takes a card and none is read in depth. A card holds what Syzygy derives and nothing else: the unit's path, from the tree listing; its rule; its name; and its dependents. Its name is the `name` of the first listed `package` or `module` fact of the render's member whose rule is the unit's and whose `path` is the unit's path, in the member's fact order, a value of a manifest body that the value checks of version 2.7 passed, and Inferred; where the member lists no such fact, because the file was not read, is Unknown, declares no name, or its facts lie past `factsNotListed`, the name is Unknown, null and never a guess; and where the name, read as a path, is matched by a secret detector of the run's screen, the name is withheld, null and counted in `namesWithheld`, the card showing its path and rule alone. A unit's dependents, for a unit of rule `npm-package-manifest`, are the number of distinct `from` values among the listed entries of the `importFacts` member's `edges` whose `to` equals the unit's path and whose `from` does not, each `from` being the path of a `package.json` the import rules gave a unit (version 2.39), whether or not it is a manifest unit, carded or listed here. A count of dependents is a floor, written `at least <n>`, `at least 0` included, since the import rules read TypeScript files alone and a dependent of another language is not read, nor is an entry past `edgesNotListed`; it is Unknown, null and never 0 (VIS-2), for a unit of any other rule, whose language no import rule of this version reads, and for every unit where the record holds no `importFacts` member, where that member is `unknown` or where its `scanned` is 0. A card holds no size, no line count, no object identifier, no word of the draft and no other unit's name, in either visibility: no prose but its declared name. Each card lies in one domain: `Repository root` for a unit whose path has one segment; `<segment>/` for a unit whose path's first segment is a top-level directory for which the derived structure holds a `top-level-unit` fact; and `Top-level directories not listed` for any other, as for a unit under a directory the structure counts and does not list. A top-level directory a secret detector matches is named by no `top-level-unit` fact, and every unit under it is left out, so it is never a domain. Domains are ordered the root first, then the listed directories by their segment in code-unit order, then the group not listed, so at most 252 domains exist (the root, the derived structure's 250 listed directories and the group); the cards of a domain are ordered by path in code-unit order, each path being one unit's. The first 2,000 cards in that order are listed and the rest counted in `cardsNotListed`, and in their domain's own count, so a domain whose every card lies past the bound is still a domain, with no page; the units read in depth are ordered by path, the first 2,000 listed and the rest counted in `readInDepthNotListed`. A domain's listed cards fill its pages in order, 50 to a page, its last page holding the rest, so every listed card is on exactly one page, at most 40 pages hold 50 cards and at most 291 domain pages exist, and each listed unit read in depth is named once, on the atlas index alone."
+      },
+      {
+        "line": 295,
+        "text": ""
+      },
+      {
+        "line": 296,
+        "text": "The render SHALL hold the result as the member `atlas`, of format `polaris-dossier-atlas/1`: `{\"format\", \"state\": \"derived\", \"rules\": [{\"rule\": \"atlas-trigger\", \"ruleVersion\": 1}, {\"rule\": \"atlas-cards\", \"ruleVersion\": 1}], \"label\": \"inferred\", \"trigger\": {\"words\", \"conditions\": {\"tier\", \"units\", \"manifest\"}}, \"split\", \"counts\": {\"units\", \"leftOut\", \"readInDepth\", \"cards\", \"namesUnknown\", \"namesWithheld\"}, \"domains\", \"cards\", \"cardsNotListed\", \"readInDepth\", \"readInDepthNotListed\", \"pages\"}`, `words` the trigger's words above exactly, each condition `holds`, `false` or `undecided`, `split` `derived` or `unknown`, and `counts` counting every manifest unit, those left out, those read in depth, those carded and, of the carded, those whose name is Unknown and those whose name is withheld, listed or not, so that `units` = `leftOut` + `readInDepth` + `cards`; where `split` is `unknown`, `readInDepth` is null, never 0 (VIS-2), and `units` = `leftOut` + `cards`. `domains` holds one row `{\"domain\", \"cards\", \"cardsNotListed\", \"pages\"}` per domain holding a card, listed or not, in domain order, `cards` counting all its cards and `pages` its page paths in order, empty where none of its cards is listed; `cards` one row `{\"id\", \"domain\", \"page\", \"path\", \"rule\", \"name\", \"nameState\", \"dependents\"}` per listed card in order, `id` being `_atlas-<k>`, `<k>` counting the listed cards from 1, `page` the path of the page holding it, `nameState` `declared`, `unknown` or `withheld` and `name` null for the last two, and `dependents` a count or null; `readInDepth` one row `{\"path\", \"rule\", \"name\", \"nameState\"}` per listed unit read in depth; and `pages` the index's path and then every domain page's, in order. Where the trigger is false the member is `{\"format\", \"state\": \"not-triggered\", \"rules\", \"trigger\"}`, and where it is Unknown, or the render cannot derive it, `{\"format\", \"state\": \"unknown\", \"rules\", \"trigger\", \"why\"}`, `trigger` null where the render could not weigh the conditions, `why` naming the undecided conditions, as `the tier condition is undecided (the size tier is Unknown)`, or the failure, as `the atlas could not be computed (<error name>)`; neither of those two forms lists a unit, a count or a page. A path in the member is the raw repository path, escaped only as JSON escapes a string. The render derives the member itself, from what it already holds; check does not write it, and no reader takes it from a stored record. A private repository's member, like any other, holds no size and no byte figure in any field."
+      },
+      {
+        "line": 297,
+        "text": ""
+      },
+      {
+        "line": 298,
+        "text": "Where the member is `derived`, the render SHALL publish the atlas index, `atlas/index.html`, titled `Atlas`, and one page per page path of each domain, `atlas/<k>-<p>.html`, `<k>` counting the domains from 1 in their order and `<p>` that domain's pages from 1, titled `Atlas: <domain>, page <p> of <q>`, `<q>` the domain's page count. Each is a page of the site as every other page is, at reading depth 1: it carries the pages' navigation, the run's one sentence and the link to the appendix, no script and the pages' content security policy, is measured by the size report and is carried in the rendered-design packet as every file of the render is. No page of a draft can take an atlas path: Syzygy names every page of a draft itself, under `deep-dives/` and its other fixed paths, from identities whose `/` it replaces, never under `atlas/`, so no collision arises and none is checked. The index is linked in the reading order and on `contents.html` immediately after `reference/coverage.html`; a domain page is linked from the index and from its neighbours alone. The index's main content is `<section id=\"atlas\" data-reading-level=\"1\" data-topics=\"\">`, holding: its heading; its note, naming the revision, the two rules and their versions, that units are found by their manifest paths alone, that each card holds only what Syzygy derives, with no prose but a declared name and no size, that a unit read in depth is one the authoring session reports it inspected and is Inferred, and that a count of dependents is a floor read from TypeScript imports alone; the line `Trigger: <code>` the trigger's words `</code>`, followed by the conditions that hold, as the atlas line names them; the coverage line `<p class=\"atlas-coverage\" data-epistemic=\"inferred\">` reading `Manifest units: <u>. Read in depth, as the authoring session reports: <r>. Carded: <c>, <x> of them counted and not listed; names Unknown on <n> cards and withheld on <w>. Left out and not named, because a secret detector matches their path: <s>.`, each count a numeral after its words; where the split is `unknown`, in place of the read-in-depth sentence, the split sentence, `Read in depth: Unknown, since the draft holds no readable discovery account, so every unit is carded.`, marked `data-epistemic=\"unknown\"` with RFC2-24 reason `missing-evidence`; under `<h2>Domains</h2>` a table with the column headers `Domain`, `Cards`, `Not listed` and `Pages`, one row per domain in order, its pages cell linking each of its pages by its number, or `None` where it has none; and under `<h2>Read in depth</h2>` a list with one item per listed unit read in depth, `<li data-provenance=\"derived\" data-epistemic=\"inferred\"><code><path></code> <name></li>`, `<name>` being the name or, where it is Unknown or withheld, `(name Unknown)` or `(name withheld)`, then, where `readInDepthNotListed` is not zero, `<li><n> more are counted and not listed.</li>`; or, where the split is `unknown`, no such heading or list. A domain page's main content is `<section id=\"atlas-domain\" data-reading-level=\"1\" data-topics=\"\">`, holding its heading, the page's title; a line linking the index and, where they exist, the domain's previous and next pages; where the split is `unknown`, the split sentence, marked as on the index; and `<ul class=\"atlas-cards\">` with one item per card of the page, in order, `<li class=\"atlas-card\" data-atlas-id=\"<id>\" data-provenance=\"derived\" data-epistemic=\"inferred\">` holding `<code class=\"atlas-path\" data-provenance=\"derived\"><path></code>`, `<span class=\"atlas-name\" data-provenance=\"derived\" data-epistemic=\"<mark>\">` reading the name, `<mark>` being `inferred`, or `Name: Unknown.` or `Name: withheld.`, `<mark>` being `unknown`, with RFC2-24 reason `missing-evidence`, `<span class=\"atlas-rule\" data-provenance=\"derived\">Declared by rule <rule> version 1.</span>` and `<span class=\"atlas-dependents\" data-provenance=\"derived\" data-epistemic=\"<mark>\">` reading `Dependents: at least <n>.`, `<mark>` being `inferred`, or `Dependents: Unknown.`, `<mark>` being `unknown`, with RFC2-24 reason `missing-evidence`, never `0`; every name and path is escaped as HTML text and never cut. No atlas page holds a figure, so check's figure fit, the reading ledger and the fidelity verdict take nothing from it. `machine.json` SHALL carry, outside `reviewStatus`, the member `atlas` exactly, on every operator-agent render, whatever its state. The bytes that change are, on every operator-agent render, `machine.json`'s `atlas` member and `reference/coverage.html`'s note and atlas line, with the size report's measures of them and, through them, the rendered-design packet; and, where the member is `derived`, the atlas pages; one item in every page's navigation; its item on `contents.html`; their paths in `machine.json`'s `pages` list; their entries, with their paths and reading depth, in `dossier.json`'s page list; the page count and byte totals the size report states; and, through them, the rendered-design packet. No other byte of any other page changes, and every provider-mode render publishes no atlas page, item, line or member, so the provider golden's bytes are those the replaced version renders."
+      },
+      {
+        "line": 745,
+        "text": "- **THEN** neither the record, `machine.json` (its `sizeMap` member of version 2.70 and its `atlas` member of version 2.73 included) nor any page (`reference/coverage.html` and the atlas pages of version 2.73 included) carries a size or object identifier of any blob, and no fact states one"
+      },
+      {
+        "line": 3179,
+        "text": "#### Scenario: Three hundred and twenty packages take atlas pages, each on exactly one page"
+      },
+      {
+        "line": 3180,
+        "text": ""
+      },
+      {
+        "line": 3181,
+        "text": "- **WHEN** a public repository's tree holds one top-level directory `libs/`, under it 320 directories `libs/p001/` to `libs/p320/`, each holding a `package.json` that declares the package `p001` to `p320` and nothing else, and a file `src/index.ts`, every size known and the tier `partitioned`, and the draft's discovery lists `libs/p001/src/index.ts` among its `inspected` paths"
+      },
+      {
+        "line": 3182,
+        "text": "- **THEN** the manifest condition holds, the tier and unit conditions are false, and the member `atlas` is `derived` with `counts` `{\"units\": 320, \"leftOut\": 0, \"readInDepth\": 1, \"cards\": 319, \"namesUnknown\": 70, \"namesWithheld\": 0}`: rule `npm-package-manifest` reads the first 250 files in path order, so the cards of `p002` to `p250` show their names and the 70 cards of `p251` to `p320`, whose files are `over-read-limit`, read `Name: Unknown.`"
+      },
+      {
+        "line": 3183,
+        "text": "- **AND** one domain, `libs/`, holds 319 cards on 7 pages, `atlas/1-1.html` to `atlas/1-7.html`, the first six holding 50 cards and the seventh 19, every card of `p002` to `p320` on exactly one of them, and the index lists `libs/p001/` under `Read in depth` and on no domain page"
+      },
+      {
+        "line": 3184,
+        "text": "- **AND** every card, and each of its path, name, rule and dependents elements, carries `data-provenance=\"derived\"`, no atlas page holds a figure or a script, the index follows `reference/coverage.html` in the reading order and on `contents.html`, and that page's atlas line reads `Atlas: published, by the manifest condition of rule atlas-trigger version 1.`"
+      },
+      {
+        "line": 3185,
+        "text": ""
+      },
+      {
+        "line": 3186,
+        "text": "#### Scenario: The atlas tier alone triggers atlas pages"
+      },
+      {
+        "line": 3187,
+        "text": ""
+      },
+      {
+        "line": 3188,
+        "text": "- **WHEN** a public repository's first-party total is 45000000 bytes over 10 top-level units, every size known, and its tree holds 4 manifest units, none of whose files the discovery lists as inspected"
+      },
+      {
+        "line": 3189,
+        "text": "- **THEN** the tier condition holds, the unit and manifest conditions are false, the index's trigger line names the tier condition alone, and the 4 units take 4 cards"
+      },
+      {
+        "line": 3190,
+        "text": ""
+      },
+      {
+        "line": 3191,
+        "text": "#### Scenario: A small tree takes no atlas"
+      },
+      {
+        "line": 3192,
+        "text": ""
+      },
+      {
+        "line": 3193,
+        "text": "- **WHEN** a public repository's tier is `whole`, every size known, with 5 top-level units and 3 manifest units"
+      },
+      {
+        "line": 3194,
+        "text": "- **THEN** the member is `{\"format\": \"polaris-dossier-atlas/1\", \"state\": \"not-triggered\", \"rules\", \"trigger\"}` with every condition `false`, the size and coverage page reads `Atlas: not published, since every condition of rule atlas-trigger version 1 is false.`, and no atlas page, navigation item, `contents.html` item or `pages` entry is published"
+      },
+      {
+        "line": 3195,
+        "text": ""
+      },
+      {
+        "line": 3196,
+        "text": "#### Scenario: A private repository's atlas rests on its counts and shows no size"
+      },
+      {
+        "line": 3197,
+        "text": ""
+      },
+      {
+        "line": 3198,
+        "text": "- **WHEN** the tree of the three-hundred-and-twenty-package scenario is rendered for a repository whose visibility is private"
+      },
+      {
+        "line": 3199,
+        "text": "- **THEN** the tier condition is `undecided`, the manifest condition holds, and the same 319 cards on the same 7 pages are published, and no blob's size is read for the trigger or the cards, nor held by any atlas page or field of the member"
+      },
+      {
+        "line": 3200,
+        "text": "- **AND** where instead a private repository holds 20 top-level units and 12 manifest units, the member is `unknown` with the tier condition `undecided` and the other two `false`, its `why` naming the tier condition, no atlas page is published, and the size and coverage page's atlas line reads `Atlas: Unknown, so not published: ` and that `why`, marked `data-epistemic=\"unknown\"`"
+      },
+      {
+        "line": 3201,
+        "text": ""
+      },
+      {
+        "line": 3202,
+        "text": "#### Scenario: A name a secret detector matches as a path is withheld"
+      },
+      {
+        "line": 3203,
+        "text": ""
+      },
+      {
+        "line": 3204,
+        "text": "- **WHEN** in the three-hundred-and-twenty-package scenario the `package.json` of `libs/p002/` declares a name that no secret detector of the run's screen matches read as text, so that the value checks keep it, and that one of them matches read as a path"
+      },
+      {
+        "line": 3205,
+        "text": "- **THEN** the card of `libs/p002/` shows its path and rule and reads `Name: withheld.`, marked `unknown`, its `name` null and its `nameState` `withheld`, `counts.namesWithheld` is 1, and no atlas page, card, list or member field holds that name"
+      },
+      {
+        "line": 3206,
+        "text": ""
+      },
+      {
+        "line": 3207,
+        "text": "#### Scenario: A secret-matching top-level directory is never a domain"
+      },
+      {
+        "line": 3208,
+        "text": ""
+      },
+      {
+        "line": 3209,
+        "text": "- **WHEN** a tree that triggers the atlas also holds a top-level directory whose path a secret detector of the run's screen matches, holding 3 `package.json` files"
+      },
+      {
+        "line": 3210,
+        "text": "- **THEN** those 3 units are counted in `counts.leftOut` and `counts.units`, take no card and are in no list, and no domain row, page heading, page title, `domains` entry or other field of the member, page or `machine.json` holds that directory's name"
+      },
+      {
+        "line": 3211,
+        "text": ""
+      },
+      {
+        "line": 3212,
+        "text": "#### Scenario: Units a secret detector hides still count toward the trigger"
+      },
+      {
+        "line": 3213,
+        "text": ""
+      },
+      {
+        "line": 3214,
+        "text": "- **WHEN** a public repository's tier is `whole`, every size known, with 5 top-level units, and its tree holds 295 `package.json` files whose paths no secret detector matches and 10 whose paths one does"
+      },
+      {
+        "line": 3215,
+        "text": "- **THEN** the tree holds 305 manifest units, the manifest condition holds and the atlas is published, its `counts.leftOut` being 10 and its `counts.cards` 295 less those read in depth, so a unit hidden from the cards is never hidden from the count"
+      },
+      {
+        "line": 3216,
+        "text": ""
+      },
+      {
+        "line": 3217,
+        "text": "#### Scenario: Dependents are a floor, or Unknown, never zero"
+      },
+      {
+        "line": 3218,
+        "text": ""
+      },
+      {
+        "line": 3219,
+        "text": "- **WHEN** in the three-hundred-and-twenty-package scenario the `importFacts` member of the rendered revision's record holds two `edges`, to the `package.json` of `libs/p004/`, one from the `package.json` of `libs/p002/` with 3 statements and one from that of `libs/p003/` with 1, and the tree also holds `tools/cli/Cargo.toml`, the derived structure listing `tools/`"
+      },
+      {
+        "line": 3220,
+        "text": "- **THEN** the card of `libs/p004/` reads `Dependents: at least 2.`, the card of `libs/p005/` reads `Dependents: at least 0.`, both marked `inferred`, and the card of `tools/cli/`, in the domain `tools/`, reads `Dependents: Unknown.`, marked `unknown`, its `dependents` null"
+      },
+      {
+        "line": 3221,
+        "text": "- **AND** where instead the record holds no `importFacts` member, every card reads `Dependents: Unknown.` and no `dependents` field holds 0"
+      },
+      {
+        "line": 3222,
+        "text": ""
+      },
+      {
+        "line": 3223,
+        "text": "#### Scenario: With no discovery account every unit is carded and the split is Unknown"
+      },
+      {
+        "line": 3224,
+        "text": ""
+      },
+      {
+        "line": 3225,
+        "text": "- **WHEN** the tree of the three-hundred-and-twenty-package scenario is rendered from a draft that holds no readable discovery account"
+      },
+      {
+        "line": 3226,
+        "text": "- **THEN** `split` is `unknown`, `counts.readInDepth` is null, never 0, `counts.cards` is 320 and `libs/p001/` takes a card"
+      },
+      {
+        "line": 3227,
+        "text": "- **AND** the index and each of the 7 domain pages hold the sentence `Read in depth: Unknown, since the draft holds no readable discovery account, so every unit is carded.` marked `data-epistemic=\"unknown\"`, and the index holds no `Read in depth` list"
+      },
+      {
+        "line": 3228,
+        "text": ""
+      },
+      {
+        "line": 3229,
+        "text": "#### Scenario: Domains follow the derived structure's listing"
+      },
+      {
+        "line": 3230,
+        "text": ""
+      },
+      {
+        "line": 3231,
+        "text": "- **WHEN** a tree that triggers the atlas holds a `package.json` at the root, units under `apps/`, which the derived structure lists, and a unit under a top-level directory the derived structure counts in `unitsNotListed`"
+      },
+      {
+        "line": 3232,
+        "text": "- **THEN** the domains are `Repository root`, `apps/` and `Top-level directories not listed`, in that order, the last holding that unit's card, and no domain is named by a directory the derived structure does not list"
+      },
+      {
+        "line": 3233,
+        "text": ""
+      },
+      {
+        "line": 3234,
+        "text": "#### Scenario: Past two thousand cards the rest are counted, and their domain is kept"
+      },
+      {
+        "line": 3235,
+        "text": ""
+      },
+      {
+        "line": 3236,
+        "text": "- **WHEN** a public repository's tree holds 2100 `package.json` files under `libs/` and 5 under `tools/`, both listed by the derived structure, none read in depth and none left out"
+      },
+      {
+        "line": 3237,
+        "text": "- **THEN** `cards` lists 2000 rows, all of `libs/`, on 40 pages, `cardsNotListed` is 105, `counts.cards` is 2105, and the coverage line reads `Carded: 2105, 105 of them counted and not listed;` followed by the names counts"
+      },
+      {
+        "line": 3238,
+        "text": "- **AND** `domains` holds the row of `libs/` with `cards` 2100 and `cardsNotListed` 100, and the row of `tools/` with `cards` 5, `cardsNotListed` 5 and no page, which the index's `Domains` table shows with `None` in its pages cell"
+      },
+      {
+        "line": 3239,
+        "text": ""
+      },
+      {
+        "line": 3240,
+        "text": "#### Scenario: No provider-mode byte changes for the atlas"
+      },
+      {
+        "line": 3241,
+        "text": ""
+      },
+      {
+        "line": 3242,
+        "text": "- **WHEN** a provider-mode render runs"
+      },
+      {
+        "line": 3243,
+        "text": "- **THEN** the provider golden's bytes are unchanged and no atlas page, navigation item, atlas line or `atlas` member is published"
+      },
+      {
+        "line": 3244,
+        "text": ""
+      }
+    ],
+    "amended-by-2.73-on-a-line-2.71-or-2.72-amends": [],
+    "other": []
+  },
+  "findings": [],
+  "verdict": "mechanical",
+  "negativeControl": {
+    "mutation": "rebuilt line 72: 'may also declare' to 'may also state'",
+    "findings": [
+      "the clean merge of 2.73-over-2.70 and 2.72 differs from the rebuilt 2.73",
+      "1 rebuilt line(s) neither 2.72's nor 2.73's own",
+      "1 line(s) 2.71 and 2.72 add or amend are not in the rebuilt 2.73"
+    ],
+    "refused": true
+  }
+}

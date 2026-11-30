@@ -59,6 +59,49 @@ export const MANIFEST_NAMES = {
  * `top-level-unit` and `contains`, the containment the path itself states. */
 export const TOP_LEVEL_UNIT = { id: 'top-level-unit', version: 1 } as const;
 
+/** The salience ranking (REQ-polaris-generation-034 version 2.80, syzygy-5dhm.77): every top-level unit of the derived structure scored by
+ * one published formula over three signals Syzygy computes from the pinned tree alone, and ranked by that score. Its weights and its
+ * tie-break are part of the rule, and the formula's words are rendered with the table. A rank states where the formula puts a unit, never
+ * that a unit matters or does not. */
+export const SALIENCE_RANK = {
+  id: 'salience-rank', version: 1,
+  weights: { inbound: 4, files: 1, tests: 2 },
+} as const;
+
+/** First-party bytes (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47): the regular blobs (modes 100644, 100755) that rules
+ * `vendored-path` and `generated-path` do not set apart, each sized as the object store's header records it, no body read, and each placed
+ * in one coverage band: `withheld` where the run's screen excludes its path, `deep-read` where the discovery account lists it as inspected,
+ * `derived-only` otherwise. A private repository's withheld file is counted, never sized. */
+export const FIRST_PARTY_BYTES = { id: 'first-party-bytes', version: 1 } as const;
+
+/** The size tier (version 2.70): the first tier whose byte bound and unit bound both hold. The bounds are Inferred until measured, and at
+ * this version the tier chooses nothing. */
+export const SIZE_TIER = {
+  id: 'size-tier', version: 1,
+  tiers: [
+    { tier: 'whole', bytes: 1_000_000, units: 12 },
+    { tier: 'partitioned', bytes: 8_000_000, units: 60 },
+    { tier: 'ranked', bytes: 40_000_000, units: 300 },
+  ],
+  otherwise: 'atlas',
+  words: 'whole: B <= 1000000 bytes and U <= 12; partitioned: B <= 8000000 bytes and U <= 60; ranked: B <= 40000000 bytes and U <= 300; atlas: otherwise',
+} as const;
+
+/** The partition (version 2.70): parts of at most `bound` first-party bytes where the tree's directories allow, at most `listed` listed. */
+export const SIZE_PARTITION = { id: 'size-partition', version: 1, bound: 1_000_000, listed: 500 } as const;
+
+/** The atlas trigger (REQ-polaris-generation-034 version 2.73, syzygy-3efd.48): three conditions, each holding, false or undecided, over
+ * the size tier, the top-level unit count and the manifest unit count; the trigger holds where any holds, is false where all are false,
+ * and is otherwise Unknown, never false. The 300s are the ranked tier's unit bound, Inferred until measured. */
+export const ATLAS_TRIGGER = {
+  id: 'atlas-trigger', version: 1, bound: 300,
+  words: 'atlas: the size tier is atlas or at least atlas; or more than 300 top-level units; or more than 300 manifest units',
+} as const;
+
+/** The atlas cards (version 2.73): one card per manifest unit, found by path alone, that no deep-read file belongs to, 50 to a page and
+ * at most 2,000 listed; the units read in depth are listed to the same bound. */
+export const ATLAS_CARDS = { id: 'atlas-cards', version: 1, perPage: 50, listed: 2_000 } as const;
+
 /** A server entry (REQ-polaris-generation-034 version 2.4, syzygy-3efd.43): a blob whose basename is one of these, compared exactly,
  * outside vendored, generated and test paths and with no example, sample or demo directory segment. A heuristic over names, like every
  * rule here: it states what matched, never that the project is a server. It selects the server shape pack. */
@@ -68,6 +111,17 @@ export const SERVER_ENTRY = {
     'server.ex', 'server.php', 'Procfile', 'openapi.json', 'openapi.yaml', 'openapi.yml', 'swagger.json', 'swagger.yaml', 'swagger.yml'],
   exampleSegments: ['example', 'examples', 'sample', 'samples', 'demo', 'demos'],
 } as const;
+
+/** A program entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads, every name compared
+ * exactly: a `main.rs` whose parent directory is `src`; a `.rs` file directly in a `bin` directory directly in a `src` directory; a
+ * `main.rs` one directory below such a `bin`; a `__main__.py`; a top-level `main.go`; or a `main.go` one directory below a `cmd`. It
+ * selects the command-line shape pack, and states what matched, never that the project is a command-line tool. */
+export const CLI_ENTRY = { id: 'cli-entry', version: 1 } as const;
+
+/** A library entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads: a `lib.rs` whose parent
+ * directory is `src`, or an `__init__.py` whose parent directory lies directly in a directory named `src` (the `src` layout). It
+ * selects the library shape pack, and states what matched, never that the project is a library. */
+export const LIBRARY_ENTRY = { id: 'library-entry', version: 1 } as const;
 
 /** An entry point, as check can test one for a `code-reading` thesis (REQ-polaris-generation-034 version 2.4, syzygy-3efd.56): a cited path
  * whose language by extension is none of these, outside vendored, generated, test and docs-tree paths, with no example, sample or demo
@@ -196,5 +250,5 @@ export const CHANGELOG_HEADING = {
   },
 } as const;
 
-export const DERIVE_RULES: readonly DeriveRuleId[] = [VENDORED_PATH, GENERATED_PATH, LANGUAGE_BY_EXTENSION, DOCS_TREE, TESTS_PATH, MANIFEST_NAMES, TOP_LEVEL_UNIT, SERVER_ENTRY]
+export const DERIVE_RULES: readonly DeriveRuleId[] = [VENDORED_PATH, GENERATED_PATH, LANGUAGE_BY_EXTENSION, DOCS_TREE, TESTS_PATH, MANIFEST_NAMES, TOP_LEVEL_UNIT, SERVER_ENTRY, CLI_ENTRY, LIBRARY_ENTRY]
   .map(({ id, version }) => ({ id, version }));

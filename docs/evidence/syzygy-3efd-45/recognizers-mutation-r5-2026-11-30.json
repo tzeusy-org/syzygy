@@ -1,0 +1,1855 @@
+{
+ "format": "mutation-run/1",
+ "bead": "syzygy-3efd.45",
+ "date": "2026-11-30",
+ "ranAt": "1a6434424844738842227916ba3010ae57a604ab",
+ "command": "npx vitest run packages/polaris-dossier/src/reference-tables.test.ts packages/polaris-dossier/src/shape-packs.test.ts packages/polaris-dossier/src/manifest-facts.test.ts packages/polaris-dossier/src/manifest-infra-facts.test.ts packages/polaris-dossier/src/manifest-recognizers.test.ts apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts --reporter=json",
+ "round": 5,
+ "method": "Each mutant replaces old with new once in the named file, runs the test files it names (the six, and check.test.ts for a check.ts mutant), and restores the file; the unmutated tree passed all seven first (452 tests)",
+ "mutants": [
+  {
+   "id": "star-may-be-empty",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "actual.length > before.length + after.length",
+   "new": "actual.length >= before.length + after.length",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "match segment by segment, a star standing for at least one character and never a slash",
+     "message": "AssertionError: expected [ true, true, false, false, \u2026(12) ] to deeply equal [ true, false, false, false, \u2026(12) ]"
+    },
+    {
+     "test": "never matches a star to no character or a path one segment deeper (scenario 1)",
+     "message": "Error: the reader double was asked for \"src/x/.json\", which the dispositions do not read"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "segment-count-ignored",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "  if (want.length !== have.length) return false;\n",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "match segment by segment, a star standing for at least one character and never a slash",
+     "message": "AssertionError: expected [ true, false, false, false, \u2026(12) ] to deeply equal [ true, false, false, false, \u2026(12) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "literal-case-folded",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "if (star < 0) return actual === segment;",
+   "new": "if (star < 0) return actual.toLowerCase() === segment.toLowerCase();",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "match segment by segment, a star standing for at least one character and never a slash",
+     "message": "AssertionError: expected [ true, false, false, false, \u2026(12) ] to deeply equal [ true, false, false, false, \u2026(12) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "row-mapping-not-read",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "path.every((name, i) => i === route.length || name === route[i])",
+   "new": "path.every((name, i) => name === route[i])",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "read-depth-short",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "path.length <= route.length + 1 &&",
+   "new": "path.length <= route.length &&",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "toml-duplicates-valid",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "{ json: false, toml: true, yaml: true }",
+   "new": "{ json: false, toml: false, yaml: true }",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(3) ] to deeply equal [ \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "yaml-duplicates-valid",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "{ json: false, toml: true, yaml: true }",
+   "new": "{ json: false, toml: true, yaml: false }",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(5) ] to deeply equal [ \u2026(5) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "missing-member-not-fault",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "if (found === undefined) { walk.fieldType = true; node = undefined; break; }",
+   "new": "if (found === undefined) { node = undefined; break; }",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(5) ] to deeply equal [ \u2026(5) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "row-not-map-skipped",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "if (!walk.is(entry.value, 'map')) continue;",
+   "new": "if (entry.value.kind !== 'map') continue;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "column-type-ignored",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "!walk.is(found.value, 'string') ? null",
+   "new": "found.value.kind !== 'string' ? null",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    },
+    {
+     "test": "makes an explicit null column a field-type fault, never a cell (scenario 2)",
+     "message": "AssertionError: expected [ Array(2) ] to deeply equal [ Array(2) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "null-root-fault-swapped",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "parseFault: parsed.beyond ? 'beyond-reader' : 'field-type' }",
+   "new": "parseFault: parsed.beyond ? 'field-type' : 'beyond-reader' }",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    },
+    {
+     "test": "gives syntax for an empty or white-space YAML body and field-type for one of comments alone; an empty TOML body is a table (code review 5)",
+     "message": "AssertionError: expected [ { ok: false, \u2026(1) }, \u2026(3) ] to deeply equal [ { ok: false, \u2026(1) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "beyond-before-field-type",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "  if (walk.fieldType) return { ok: false, parseFault: 'field-type' };\n  if (parsed.beyond || walk.beyond || deep) return { ok: false, parseFault: 'beyond-reader' };",
+   "new": "  if (parsed.beyond || walk.beyond || deep) return { ok: false, parseFault: 'beyond-reader' };\n  if (walk.fieldType) return { ok: false, parseFault: 'field-type' };",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(5) ] to deeply equal [ \u2026(5) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "syntax-before-duplicate",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "  if (parsed.duplicates.some(isRead)) return { ok: false, parseFault: 'duplicate-key' };\n  if (parsed.syntax || (DUPLICATES_INVALID[recognizer.format] && parsed.duplicates.length > 0)) return { ok: false, parseFault: 'syntax' };",
+   "new": "  if (parsed.syntax || (DUPLICATES_INVALID[recognizer.format] && parsed.duplicates.length > 0)) return { ok: false, parseFault: 'syntax' };\n  if (parsed.duplicates.some(isRead)) return { ok: false, parseFault: 'duplicate-key' };",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(3) ] to deeply equal [ \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "empty-member-not-absent",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "  if (declared.length === 0) return undefined;\n",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "gives no member where no selected pack declares a recognizer, and one table per recognizer in selection order where packs do",
+     "message": "AssertionError: expected { \u2026(5) } to be undefined"
+    },
+    {
+     "test": "gives no member for a pack of format 3 that carries no recognizers, as a caller may hand one to the interpreter",
+     "message": "AssertionError: expected { \u2026(5) } to be undefined"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "nothing-set-apart",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "{ setsApart: true, readLimit: Math.min(",
+   "new": "{ setsApart: false, readLimit: Math.min(",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "Error: the reader double was asked for \"tests/commands/a.json\", which the dispositions do not read"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "read-limit-250",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "readLimit: Math.min(INFRA_READ_LIMIT, REFERENCE_READ_LIMIT - reads)",
+   "new": "readLimit: Math.min(250, REFERENCE_READ_LIMIT - reads)",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads at most 100 files and lists the 101st Unknown, over the read limit",
+     "message": "Error: the reader double was asked for \"src/x/f100.json\", which the dispositions do not read"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "total-reads-unbounded",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "readLimit: Math.min(INFRA_READ_LIMIT, REFERENCE_READ_LIMIT - reads)",
+   "new": "readLimit: INFRA_READ_LIMIT",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads at most 400 files across the recognizers, a candidate past it Unknown over the read limit and never read",
+     "message": "Error: the reader double was asked for \"d4/f000.json\", which the dispositions do not read"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "total-reads-401",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "export const REFERENCE_READ_LIMIT = 400;",
+   "new": "export const REFERENCE_READ_LIMIT = 401;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads at most 400 files across the recognizers, a candidate past it Unknown over the read limit and never read",
+     "message": "Error: the reader double was asked for \"d4/f000.json\", which the dispositions do not read"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "reads-not-counted",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "    reads += disposed.toRead.length;\n",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads at most 400 files across the recognizers, a candidate past it Unknown over the read limit and never read",
+     "message": "Error: the reader double was asked for \"d4/f000.json\", which the dispositions do not read"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "tables-17",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "export const REFERENCE_TABLES_LISTED = 16;",
+   "new": "export const REFERENCE_TABLES_LISTED = 17;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "derives at most 16 tables, counting the further recognizers in tablesNotListed and never reading for them",
+     "message": "AssertionError: expected [ 17, +0, 't16', 17 ] to deeply equal [ 16, 1, 't15', 16 ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "tables-not-counted",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "tablesNotListed: declared.length - tables.length",
+   "new": "tablesNotListed: 0",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "derives at most 16 tables, counting the further recognizers in tablesNotListed and never reading for them",
+     "message": "AssertionError: expected [ 16, +0, 't15', 16 ] to deeply equal [ 16, 1, 't15', 16 ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "rows-per-table",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "const shown = Math.min(rows.length, REFERENCE_ROWS_LISTED - listed);",
+   "new": "const shown = Math.min(rows.length, REFERENCE_ROWS_LISTED);",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "lists 1,000 rows across the member, tables in order, each table counting the rest of its rows",
+     "message": "AssertionError: expected [ [ 600, +0, true ], \u2026(2) ] to deeply equal [ [ 600, +0, true ], \u2026(2) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "rows-not-counted",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "rowsNotListed: rows.length - shown,",
+   "new": "rowsNotListed: 0,",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "lists the first 1,000 rows of a table in key order and counts the rest",
+     "message": "AssertionError: expected [ 1000, +0, 'k0000', 'k0999', \u2026(1) ] to deeply equal [ 1000, 1, 'k0000', 'k0999', \u2026(1) ]"
+    },
+    {
+     "test": "lists 1,000 rows across the member, tables in order, each table counting the rest of its rows",
+     "message": "AssertionError: expected [ [ 600, +0, true ], \u2026(2) ] to deeply equal [ [ 600, +0, true ], \u2026(2) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "depth-65",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "export const REFERENCE_DEPTH_LIMIT = 64;",
+   "new": "export const REFERENCE_DEPTH_LIMIT = 65;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads a value 64 levels below the root and refuses one 65 levels below as beyond-reader, in JSON and YAML",
+     "message": "AssertionError: expected [ true, \u2026(3) ] to deeply equal [ true, { ok: false, \u2026(1) }, \u2026(2) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "depth-63",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "export const REFERENCE_DEPTH_LIMIT = 64;",
+   "new": "export const REFERENCE_DEPTH_LIMIT = 63;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads a value 64 levels below the root and refuses one 65 levels below as beyond-reader, in JSON and YAML",
+     "message": "AssertionError: expected [ false, { ok: false, \u2026(1) }, \u2026(2) ] to deeply equal [ true, { ok: false, \u2026(1) }, \u2026(2) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "depth-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "if (parsed.beyond || walk.beyond || deep) return",
+   "new": "if (parsed.beyond || walk.beyond) return",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads a value 64 levels below the root and refuses one 65 levels below as beyond-reader, in JSON and YAML",
+     "message": "AssertionError: expected [ true, \u2026(3) ] to deeply equal [ true, { ok: false, \u2026(1) }, \u2026(2) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "depth-arrays-skipped",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": ": node.kind === 'array' ? node.items : []",
+   "new": ": []",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads a value 64 levels below the root and refuses one 65 levels below as beyond-reader, in JSON and YAML",
+     "message": "AssertionError: expected [ true, \u2026(1) ] to deeply equal [ true, { ok: false, \u2026(1) } ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "state-dropped",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "format: REFERENCE_TABLES_FORMAT, state: 'derived',",
+   "new": "format: REFERENCE_TABLES_FORMAT,",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "yields one row per entry of the rows mapping, cells in column order, a missing column null, an unnamed member never read",
+     "message": "AssertionError: expected { \u2026(4) } to deeply equal { \u2026(5) }"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "unknown-why-bare",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "why: `the pinned tree could not be listed (${reason})`",
+   "new": "why: reason",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "gives the Unknown form where the pinned tree could not be listed",
+     "message": "AssertionError: expected { \u2026(3) } to deeply equal { \u2026(3) }"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "declares-any-v3",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "pack.format === SHAPE_PACK_FORMAT_V3 && (pack.recognizers ?? []).length > 0",
+   "new": "pack.format === SHAPE_PACK_FORMAT_V3",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "gives no member for a pack of format 3 that carries no recognizers, as a caller may hand one to the interpreter",
+     "message": "Error: promise rejected \"TypeError: Cannot read properties of unde\u2026\" instead of resolving"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "value-length-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "value.length > MANIFEST_VALUE_LIMIT || ",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "value-control-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "CONTROL.test(value) || LONE_SURROGATE",
+   "new": "LONE_SURROGATE",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "value-detector-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": " || screen.screenBody(value) === 'secret-detector-match'",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "leaves out a row whose cell a detector matches as text, the value named nowhere",
+     "message": "AssertionError: expected [ +0, true, [ 'A', 'B' ] ] to deeply equal [ 1, false, [ 'B' ] ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "key-unchecked",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "![row.key, ...row.cells].some(",
+   "new": "![...row.cells].some(",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    },
+    {
+     "test": "leaves out a row whose key or cell holds a lone surrogate, which is not Unicode text, and keeps a paired one (code review 1)",
+     "message": "AssertionError: expected [ 2, false, \u2026(1) ] to deeply equal [ 3, false, [ [ 'C', [ 'c\ud83d\ude00' ] ] ] ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "complete-ignores-secret",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "complete: disposed.secretPathsLeftOut === 0 && unknown === 0",
+   "new": "complete: unknown === 0",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "counts a table with a secret-matching candidate incomplete even when every file it read parsed",
+     "message": "AssertionError: expected [ 1, +0, +0, 1, true ] to deeply equal [ 1, +0, +0, 1, false ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "complete-ignores-unknown",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "disposed.secretPathsLeftOut === 0 && unknown === 0 && valuesLeftOut === 0",
+   "new": "disposed.secretPathsLeftOut === 0 && valuesLeftOut === 0",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ 9, 2, 7, true ] to deeply equal [ 9, 2, 7, false ]"
+    },
+    {
+     "test": "reads at most 100 files and lists the 101st Unknown, over the read limit",
+     "message": "AssertionError: expected [ 101, 100, 1, 100, 1, 100, true ] to deeply equal [ 101, 100, 1, 100, 1, 100, false ]"
+    },
+    {
+     "test": "makes an explicit null column a field-type fault, never a cell (scenario 2)",
+     "message": "AssertionError: expected [ [ { key: 'B', \u2026(3) } ], true ] to deeply equal [ [ { key: 'B', \u2026(3) } ], false ]"
+    },
+    {
+     "test": "spans a TOML entry from its header to the last line of a key under it, contiguous or not (scenario 5)",
+     "message": "AssertionError: expected true to be false // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "complete-ignores-values",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "unknown === 0 && valuesLeftOut === 0,",
+   "new": "unknown === 0,",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "leaves out a row whose cell a detector matches as text, the value named nowhere",
+     "message": "AssertionError: expected [ 1, true, [ 'B' ] ] to deeply equal [ 1, false, [ 'B' ] ]"
+    },
+    {
+     "test": "leaves out a row whose key or cell holds a lone surrogate, which is not Unicode text, and keeps a paired one (code review 1)",
+     "message": "AssertionError: expected [ 3, true, [ [ 'C', [ 'c\ud83d\ude00' ] ] ] ] to deeply equal [ 3, false, [ [ 'C', [ 'c\ud83d\ude00' ] ] ] ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "files-unordered",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "const files = [...outcomes.filter((o) => o.read), ...outcomes.filter((o) => !o.read)].map((o) => o.entry);",
+   "new": "const files = outcomes.map((o) => o.entry);",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    },
+    {
+     "test": "reads at most 100 files and lists the 101st Unknown, over the read limit",
+     "message": "AssertionError: expected true to be false // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "rows-not-by-key",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": ".sort((a, b) => byCodeUnit(a.key, b.key) || byCodeUnit(a.path, b.path)",
+   "new": ".sort((a, b) => byCodeUnit(a.path, b.path)",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ { key: 'port', \u2026(3) }, \u2026(1) ] to deeply equal [ { key: 'host', \u2026(3) }, \u2026(1) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "rows-listed-100",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "export const REFERENCE_ROWS_LISTED = 1_000;",
+   "new": "export const REFERENCE_ROWS_LISTED = 1_001;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "lists the first 1,000 rows of a table in key order and counts the rest",
+     "message": "AssertionError: expected [ 1001, +0, 'k0000', 'k0999', \u2026(1) ] to deeply equal [ 1000, 1, 'k0000', 'k0999', \u2026(1) ]"
+    },
+    {
+     "test": "lists 1,000 rows across the member, tables in order, each table counting the rest of its rows",
+     "message": "AssertionError: expected [ [ 600, +0, true ], \u2026(2) ] to deeply equal [ [ 600, +0, true ], \u2026(2) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "files-listed-all",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "files: files.slice(0, INFRA_READ_LIMIT)",
+   "new": "files",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads at most 100 files and lists the 101st Unknown, over the read limit",
+     "message": "AssertionError: expected [ 101, 100, 1, 101, 1, 100, false ] to deeply equal [ 101, 100, 1, 100, 1, 100, false ]"
+    },
+    {
+     "test": "measures, by script, a worst-case member under the 15,000,000-byte bound of its rows and files (code review 1)",
+     "message": "AssertionError: expected [ Array(16) ] to deeply equal [ 100, 100, 100, 100, 100, 100, \u2026(10) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "row-lines-first-only",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "lines: [row.lines.first, row.lines.last] as const",
+   "new": "lines: [row.lines.first, row.lines.first] as const",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "reads the command files into the table the pack declares, every command once, in key order",
+     "message": "AssertionError: expected [ { pack: 'command-files@1', \u2026(17) } ] to deeply equal [ { pack: 'command-files@1', \u2026(17) } ]"
+    },
+    {
+     "test": "yields one row per entry of the rows mapping, cells in column order, a missing column null, an unnamed member never read",
+     "message": "AssertionError: expected { \u2026(5) } to deeply equal { \u2026(5) }"
+    },
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ \u2026(2) ] to deeply equal [ \u2026(2) ]"
+    },
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ { key: '/items', \u2026(3) }, \u2026(1) ] to deeply equal [ { key: '/items', \u2026(3) }, \u2026(1) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "facts-count-before-checks",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "facts: rows.length, valuesLeftOut",
+   "new": "facts: recognized.rows.length, valuesLeftOut",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ] to deeply equal [ { \u2026(6) }, { \u2026(6) }, { \u2026(6) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "unparsed-fault-dropped",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "unknownReason: 'unparsed', parseFault: recognized.parseFault",
+   "new": "unknownReason: 'unparsed', parseFault: null",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names every file that fails to parse Unknown with its fault, so the table is incomplete and never empty for a failure",
+     "message": "AssertionError: expected [ { \u2026(6) }, \u2026(8) ] to deeply equal [ { \u2026(6) }, \u2026(8) ]"
+    },
+    {
+     "test": "reads TOML and YAML down the named members, with their own fault rules",
+     "message": "AssertionError: expected [ \u2026(3) ] to deeply equal [ \u2026(3) ]"
+    },
+    {
+     "test": "makes an explicit null column a field-type fault, never a cell (scenario 2)",
+     "message": "AssertionError: expected [ Array(2) ] to deeply equal [ Array(2) ]"
+    },
+    {
+     "test": "spans a TOML entry from its header to the last line of a key under it, contiguous or not (scenario 5)",
+     "message": "AssertionError: expected [ \u2026(2) ] to deeply equal [ \u2026(2) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "pattern-two-stars",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "segment.split('*').length <= 2",
+   "new": "segment.split('*').length <= 3",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: src/**.json: expected undefined to be 'recognizer 0\\'s path is a path patter\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "pattern-dotdot",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "segment !== '.' && segment !== '..' && ",
+   "new": "segment !== '.' && ",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: src/../x.json: expected undefined to be 'recognizer 0\\'s path is a path patter\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "pattern-empty-segment",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "segment !== '' && segment !== '.'",
+   "new": "segment !== '.'",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: src//x.json: expected undefined to be 'recognizer 0\\'s path is a path patter\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "pattern-control",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "value.length > 512 || CONTROL.test(value)) return false;\n  return value.split",
+   "new": "value.length > 512) return false;\n  return value.split",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: src/\u0001.json: expected undefined to be 'recognizer 0\\'s path is a path patter\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "format-any",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "typeof recognizer['format'] !== 'string' || !RECOGNIZER_FORMATS.includes(recognizer['format'])",
+   "new": "typeof recognizer['format'] !== 'string'",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s format is one of json\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "columns-duplicates",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": " || new Set(columns).size !== columns.length",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s columns is a list of \u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "member-name-257",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "value.length <= 256 && !CONTROL",
+   "new": "value.length <= 257 && !CONTROL",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s rows is a list of at \u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "member-name-empty",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "value.length >= 1 && value.length <= 256",
+   "new": "value.length <= 256",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s columns is a list of \u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizers-unbounded",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "list.length === 0 || list.length > RECOGNIZER_LIMIT) return `a shape pack of format",
+   "new": "list.length === 0) return `a shape pack of format",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'a shape pack of format polaris-dossie\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizers-empty",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "if (!Array.isArray(list) || list.length === 0 || list.length > RECOGNIZER_LIMIT)",
+   "new": "if (!Array.isArray(list) || list.length > RECOGNIZER_LIMIT)",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "selects from an injected pack set by its trait, the default pack first, and refuses an injected pack out of its grammar",
+     "message": "AssertionError: expected [Function] to throw an error"
+    },
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'a shape pack of format polaris-dossie\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizer-ids-repeat",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "|| seen.has(recognizer['id'])) return `recognizer",
+   "new": ") return `recognizer",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 1\\'s id is a unique identi\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizer-key-grammar",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "if (!recognizerName(recognizer['key']))",
+   "new": "if (typeof recognizer['key'] !== 'string')",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s key is 1 to 64 lower-\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizer-name-65",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "value.length <= 64 && PACK_ID.test(value)",
+   "new": "value.length <= 65 && PACK_ID.test(value)",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s key is 1 to 64 lower-\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizer-id-grammar",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "if (!recognizerName(recognizer['id']) || seen.has",
+   "new": "if (typeof recognizer['id'] !== 'string' || seen.has",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0\\'s id is a unique identi\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "injected-unchecked",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "  if (refusal !== undefined) throw new Error(refusal);\n  return packs;",
+   "new": "  return packs;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "selects from an injected pack set by its trait, the default pack first, and refuses an injected pack out of its grammar",
+     "message": "AssertionError: expected [Function] to throw an error"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "selection-ignores-set",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "const chosen = packSet.filter(",
+   "new": "const chosen = [...SHIPPED_PACKS.values()].filter(",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "selects from an injected pack set by its trait, the default pack first, and refuses an injected pack out of its grammar",
+     "message": "AssertionError: expected [ 'default', 'server' ] to deeply equal [ 'default', 'kv' ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "check-set-ignored",
+   "file": "packages/polaris-dossier/src/check.ts",
+   "old": "traits.libraryEntry.holds }, packSet),",
+   "new": "traits.libraryEntry.holds }),",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts",
+    "packages/polaris-dossier/src/check.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "derives an injected pack's reference tables on check's report, selected by its trait, and none from the shipped packs (version 2.72)",
+     "message": "AssertionError: expected undefined to match object { \u2026(3) }"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "check-unknown-dropped",
+   "file": "packages/polaris-dossier/src/check.ts",
+   "old": "      if (packSet.some(declaresRecognizer)) referenceTables = referenceTablesUnknown(cause.reason);\n",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts",
+    "packages/polaris-dossier/src/check.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "carries the Unknown member, never an omitted or empty one, where the tree cannot be listed and the pack set declares a recognizer",
+     "message": "AssertionError: expected undefined to deeply equal { \u2026(3) }"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "check-unknown-always",
+   "file": "packages/polaris-dossier/src/check.ts",
+   "old": "if (packSet.some(declaresRecognizer)) referenceTables",
+   "new": "referenceTables",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts",
+    "packages/polaris-dossier/src/check.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "carries the Unknown member, never an omitted or empty one, where the tree cannot be listed and the pack set declares a recognizer",
+     "message": "AssertionError: expected { \u2026(3) } to be undefined"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "check-unknown-as-empty",
+   "file": "packages/polaris-dossier/src/check.ts",
+   "old": "referenceTables = referenceTablesUnknown(cause.reason);",
+   "new": "referenceTables = { format: 'polaris-dossier-reference-tables/1', state: 'derived', screeningPolicy: { policyId: '', policyVersion: '', sha256: '' }, tables: [], tablesNotListed: 0 };",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts",
+    "packages/polaris-dossier/src/check.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "carries the Unknown member, never an omitted or empty one, where the tree cannot be listed and the pack set declares a recognizer",
+     "message": "AssertionError: expected { \u2026(5) } to deeply equal { \u2026(3) }"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "lone-surrogate-admitted",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": " || LONE_SURROGATE.test(value) || ",
+   "new": " || ",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "leaves out a row whose key or cell holds a lone surrogate, which is not Unicode text, and keeps a paired one (code review 1)",
+     "message": "AssertionError: expected [ +0, true, \u2026(1) ] to deeply equal [ 3, false, [ [ 'C', [ 'c\ud83d\ude00' ] ] ] ]"
+    },
+    {
+     "test": "keeps a tree of the review's kind, over the bound before the repair, far under it: every lone-surrogate row is left out (code review 1)",
+     "message": "AssertionError: expected [ 20, +0, 1000 ] to deeply equal [ 20, 1200, +0 ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "lone-surrogate-any-unit",
+   "file": "packages/polaris-dossier/src/reference-tables.ts",
+   "old": "const LONE_SURROGATE = /[\\ud800-\\udfff]/u;",
+   "new": "const LONE_SURROGATE = /[\\ud800-\\udbff]/u;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "leaves out a row whose key or cell holds a lone surrogate, which is not Unicode text, and keeps a paired one (code review 1)",
+     "message": "AssertionError: expected [ 2, false, \u2026(1) ] to deeply equal [ 3, false, [ [ 'C', [ 'c\ud83d\ude00' ] ] ] ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "yaml-block-alias-read",
+   "file": "packages/polaris-dossier/src/manifest-yaml.ts",
+   "old": "    } else if (c === '*') {\n      beyond = true;",
+   "new": "    } else if (c === '*') {\n      beyond = beyond;",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "refuses an alias with no anchor anywhere, read member or not, in a block value, a flow item and a key (code review 3)",
+     "message": "AssertionError: expected [ \u2026(4) ] to deeply equal [ { ok: false, \u2026(1) }, \u2026(3) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "injected-encode-unguarded",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "    try { encoded = JSON.parse(encodeShapePack(pack as ShapePack)); } catch { return `injected shape pack ${i} is not a shape pack`; }",
+   "new": "    encoded = JSON.parse(encodeShapePack(pack as ShapePack));",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "selects from an injected pack set by its trait, the default pack first, and refuses an injected pack out of its grammar",
+     "message": "TypeError: Cannot read properties of null (reading 'format')"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "injected-not-list",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "  if (!Array.isArray(packs)) return 'an injected pack set is a list of shape packs';\n",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "selects from an injected pack set by its trait, the default pack first, and refuses an injected pack out of its grammar",
+     "message": "TypeError: packs.entries is not a function or its return value is not iterable"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "check-packs-unvalidated",
+   "file": "packages/polaris-dossier/src/check.ts",
+   "old": "    if (packRefusal !== undefined) return refuse('shape-packs', packRefusal);\n",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts",
+    "packages/polaris-dossier/src/check.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "refuses an injected pack out of its grammar itself, a stated refusal and never a TypeError, and selects the default pack first",
+     "message": "AssertionError: expected undefined to deeply equal [ 'shape-packs', \u2026(1) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "check-default-set",
+   "file": "packages/polaris-dossier/src/check.ts",
+   "old": "const packSet = deps.shapePacks ?? [...SHIPPED_PACKS.values()];",
+   "new": "const packSet = [...SHIPPED_PACKS.values()];",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts",
+    "packages/polaris-dossier/src/check.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "derives an injected pack's reference tables on check's report, selected by its trait, and none from the shipped packs (version 2.72)",
+     "message": "AssertionError: expected undefined to match object { \u2026(3) }"
+    },
+    {
+     "test": "carries the Unknown member, never an omitted or empty one, where the tree cannot be listed and the pack set declares a recognizer",
+     "message": "AssertionError: expected undefined to deeply equal { \u2026(3) }"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "recognizer-keys-order",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "Object.keys(recognizer).join(',') !== RECOGNIZER_KEYS.join(',')",
+   "new": "Object.keys(recognizer).length !== RECOGNIZER_KEYS.length",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'recognizer 0 has exactly the members \u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "v3-not-checked",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "    ?? (keys === PACK_KEYS_V3 ? recognizersRefusal(value['recognizers']) : undefined);",
+   "new": ";",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "selects from an injected pack set by its trait, the default pack first, and refuses an injected pack out of its grammar",
+     "message": "AssertionError: expected [Function] to throw an error"
+    },
+    {
+     "test": "accepts a pack of format 3 and refuses one out of its grammar",
+     "message": "AssertionError: expected undefined to be 'a shape pack of format polaris-dossie\u2026' // Object.is equality"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "encode-drops-recognizers",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "...(pack.format === SHAPE_PACK_FORMAT_V3 ? { recognizers:",
+   "new": "...(false ? { recognizers:",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "selects from an injected pack set by its trait, the default pack first, and refuses an injected pack out of its grammar",
+     "message": "Error: injected shape pack 0: a shape pack of format polaris-dossier-shape-pack/3 has exactly the members format, id, version, selectedBy, dimensions, pagePlan, recognizers, in that order"
+    },
+    {
+     "test": "encodes a pack of format 3 with its recognizers last, and composes its page plan as format 2 does",
+     "message": "AssertionError: expected [ 'format', 'id', 'version', \u2026(3) ] to deeply equal [ 'format', 'id', 'version', \u2026(4) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "v3-plan-dropped",
+   "file": "packages/polaris-dossier/src/shape-packs.ts",
+   "old": "(pack.format !== SHAPE_PACK_FORMAT ? pack.pagePlan ?? [] : [])",
+   "new": "(pack.format === SHAPE_PACK_FORMAT_V2 ? pack.pagePlan ?? [] : [])",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "encodes a pack of format 3 with its recognizers last, and composes its page plan as format 2 does",
+     "message": "AssertionError: expected [] to deeply equal [ 'reference-page' ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "dispose-sets-apart-always",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "if (rule.setsApart && setApartPath(path))",
+   "new": "if (setApartPath(path))",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "records a workflow, its triggers, jobs and needs, and takes no workflow one directory deeper or with another case or extension",
+     "message": "AssertionError: expected [ 3, 1, 2, 8 ] to deeply equal [ 3, +0, 3, 10 ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "dispose-secret-after-set-apart",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "    if (secretOrUnder(path.split('/'), isSecretPath)) { secretPathsLeftOut++; continue; }\n    if (rule.setsApart && setApartPath(path)) { setApart++; continue; }",
+   "new": "    if (rule.setsApart && setApartPath(path)) { setApart++; continue; }\n    if (secretOrUnder(path.split('/'), isSecretPath)) { secretPathsLeftOut++; continue; }",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "never reads or parses a secret-matching, set-apart or withheld candidate, and leaves out a refused row",
+     "message": "AssertionError: expected [ 10, 1, 3, 2, 4, 3, false ] to deeply equal [ 10, 2, 2, 2, 4, 3, false ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "admitted-redacted-parsed",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "  if (screened.kind === 'redacted') return unknown('redacted-body');\n",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "names a body a screen double retains with lines withheld Unknown, redacted-body, and never parses it",
+     "message": "AssertionError: expected [ { path: 'package.json', \u2026(5) } ] to deeply equal [ { path: 'package.json', \u2026(5) } ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "admitted-limit-unchecked",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "  if (blob.bytes.byteLength > MANIFEST_BLOB_LIMIT) return unknown('too-large');\n",
+   "new": "",
+   "tests": [
+    "packages/polaris-dossier/src/reference-tables.test.ts",
+    "packages/polaris-dossier/src/shape-packs.test.ts",
+    "packages/polaris-dossier/src/manifest-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-infra-facts.test.ts",
+    "packages/polaris-dossier/src/manifest-recognizers.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/reference-tables-redis-shaped.test.ts"
+   ],
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "makes a refused read Unknown for that file alone: object-read-refused, too-large over the bound, not-utf8-text",
+     "message": "AssertionError: expected [ \u2026(6) ] to deeply equal [ \u2026(6) ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  }
+ ],
+ "killed": 79,
+ "total": 79,
+ "survived": [],
+ "driver": "recognizers-mutation-driver-r5.py.txt"
+}

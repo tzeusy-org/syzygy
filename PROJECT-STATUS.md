@@ -451,6 +451,118 @@ lets the hero's regions name the Poles that explain them, check refuses a region
 boxes link to their Poles' pages with each Pole's colour and name, with no script.
 
 With the hero Poles version effective, Polaris has 39 requirements and 702 scenarios.
+
+[HTML figure kinds amendment 2.64](openspec/changes/dossier-html-figure-kinds) is agent-adopted in A-357.
+It replaces REQ-polaris-generation-034 from version 2.59, the hero Poles (378 to 386 scenarios): draft schema v20
+lets a figure be a record layout, a stack, a timeline or a comparison matrix, rendered as page text with no script,
+three ordered lists and a table with scoped header cells that reflow so no figure scrolls sideways.
+
+With the HTML figure kinds version effective, Polaris has 39 requirements and 710 scenarios.
+
+[Reading depth amendment 2.65](openspec/changes/dossier-reading-depth) is agent-adopted in A-358.
+It replaces REQ-polaris-generation-034 from version 2.64, the HTML figure kinds (386 to 392 scenarios): draft schema
+v21 gives each block of a section a reading depth by its place, 30 seconds, 5 minutes or everything, promotes an
+Unknown to 30 seconds, and switches the depth by CSS alone, with no script.
+
+With the reading depth version effective, Polaris has 39 requirements and 716 scenarios.
+
+[Salience ranking amendment 2.80](openspec/changes/dossier-salience) is agent-adopted in A-360.
+It replaces REQ-polaris-generation-034 from version 2.65, the reading depth (392 to 399 scenarios): each
+operator-agent render ranks the top-level units by rule `salience-rank` (4 × units importing it + bits(files) +
+2 × bits(test names), an Unknown term adding nothing) and publishes `reference/salience.html` with the formula printed.
+
+With the salience ranking version effective, Polaris has 39 requirements and 723 scenarios.
+
+[Verdict screening amendment 2.63](openspec/changes/dossier-verdict-screening) is agent-adopted in A-355.
+It replaces REQ-polaris-generation-035 over its coverage-hold version 2.28 (46 to 52 scenarios), in force only while
+2.28 is: review-check screens every string and member name of a fidelity or design verdict, or its whole text where it
+is not one bounded JSON object, with the run's secret detectors; a match, or a case screening cannot decide, refuses
+the verdict, which is frozen as a fixed document carrying none of its bytes. Await screens a verdict it writes from
+standard input the same way.
+
+With the verdict screening version effective, Polaris has 39 requirements and 729 scenarios.
+
+[Running example amendment 2.66](openspec/changes/dossier-running-example) is agent-adopted in A-359.
+It replaces REQ-polaris-generation-034 from version 2.80, the salience ranking (399 to 409 scenarios): draft schema
+v22 names one running example told in cited steps across the pages, linked by a slim ribbon with no script, and an
+analogy element pairing a non-normative comparison with a cited limit saying where it stops holding.
+
+With the running example version effective, Polaris has 39 requirements and 739 scenarios.
+
+[State figures amendment 2.67](openspec/changes/dossier-state-figures) is agent-adopted in A-362.
+It replaces REQ-polaris-generation-034 from version 2.66, the running example (409 to 420 scenarios): draft schema
+v23 adds a state figure, its self-loops, back edges and skips each on a lane of its own with no script, and keeps
+`lifecycle` and `state-machine` as graph kinds, the old names for a figure of states, so every stored draft renders as before.
+
+With the state figures version effective, Polaris has 39 requirements and 750 scenarios.
+
+[Claim-ledger equality amendment 2.83](openspec/changes/dossier-claim-ledger-equality) is agent-adopted in A-361.
+It replaces REQ-polaris-generation-034 from version 2.67, the state figures (420 to 425 scenarios): check can
+compare the claim ledgers of two revisions of a draft, equal across a rewording, a reordering, a merge and a split,
+and reporting every change to a citation, marking, quotation, figure, excerpt, running example or Unknown, an
+analogy's likeness and limit read as claims; no command runs it yet.
+
+With the claim-ledger equality version effective, Polaris has 39 requirements and 755 scenarios.
+
+[Top-unit coverage amendment 2.84](openspec/changes/dossier-top-unit-coverage) is agent-adopted in A-363.
+It replaces REQ-polaris-generation-034 from version 2.83, the claim-ledger equality (425 to 432 scenarios): check
+advises, by rule `top-unit-coverage`, each of the ten top-ranked units no reading content cites and the author has not
+declined, and each operator-agent render states the top-ten coverage as a count on `review.html`.
+
+With the top-unit coverage version effective, Polaris has 39 requirements and 762 scenarios.
+
+[State figure errata amendment 2.68](openspec/changes/dossier-state-figures-errata) is agent-adopted in A-364.
+It replaces REQ-polaris-generation-034 from version 2.84, the top-unit coverage (432 scenarios, unchanged):
+errata over state figures 2.67 and running example 2.66, naming the graph record as a `view` where a draft takes the 2.24 model, the three files in
+which a v23 copy of a v20 draft differs by reading depth, and the analogy's halves in a v22 draft's packet.
+
+With the state figure errata version effective, Polaris has 39 requirements and 762 scenarios.
+
+[CLI and library packs amendment 2.69](openspec/changes/dossier-cli-library-packs) is agent-adopted in A-365.
+It replaces REQ-polaris-generation-034 from version 2.68, the state figure errata (432 to 438 scenarios):
+two more shape packs, `cli@1` and `library@1`, of a second pack format with a page plan, selected by the exact path traits `cli-entry` and
+`library-entry`; a composed plan reaches the brief at the end of the reader standards' Structure section, and the brief stays v29.
+
+With the CLI and library packs version effective, Polaris has 39 requirements and 768 scenarios.
+
+[Size and coverage amendment 2.70](openspec/changes/dossier-size-coverage) is agent-adopted in A-366.
+It replaces REQ-polaris-generation-034 from version 2.69, CLI and library packs (438 to 448 scenarios): each
+operator-agent render measures the pinned tree in first-party bytes, vendored and generated code set apart, picks a
+size tier, partitions the files and maps their coverage as deep-read, derived-only and withheld, Unknown never 0;
+a private repository reads no size, so its bands count files and its tier is Unknown.
+
+With the size and coverage version effective, Polaris has 39 requirements and 778 scenarios.
+
+[Example premise amendment 2.71](openspec/changes/dossier-example-premise) is agent-adopted in A-369.
+It replaces REQ-polaris-generation-034 from version 2.70, the size and coverage (448 to 451 scenarios):
+check reports a finding where the running example's first step cites no test, example or documentation file that the structure record holds
+and classes by its rules, so a path the record leaves out never counts; the render's re-check does not, so a stored draft that passed check
+still renders.
+
+With the example premise version effective, Polaris has 39 requirements and 781 scenarios.
+
+[Declarative recognizers amendment 2.72](openspec/changes/dossier-declarative-recognizers) is agent-adopted in A-370.
+It replaces REQ-polaris-generation-034 from version 2.71, the example premise (451 to 457 scenarios):
+a third shape-pack format may declare, as data, the files and field whose entries are a reference table's rows, and check's report
+carries those tables, a file that fails to parse Unknown and its table incomplete; no shipped pack declares one, so no page byte moves.
+
+With the declarative recognizers version effective, Polaris has 39 requirements and 787 scenarios.
+
+[Atlas pages amendment 2.73](openspec/changes/dossier-atlas-pages) is agent-adopted in A-371.
+It replaces REQ-polaris-generation-034 from version 2.72, the declarative recognizers (457 to 469 scenarios): an
+operator-agent render of a tree past the ranked tier (size tier `atlas`, more than 300 top-level units or more than
+300 manifest units) publishes atlas pages, one derived card per manifest unit no session read in depth, holding its
+path, rule, declared name or Unknown and a dependents floor or Unknown, and no size.
+
+With the atlas pages version effective, Polaris has 39 requirements and 799 scenarios.
+
+[Page views amendment 2.74](openspec/changes/dossier-page-views) is agent-adopted in A-372.
+It replaces REQ-polaris-generation-034 from version 2.73, the atlas pages (469 to 480 scenarios): draft schema v24
+gives every diagram a `question`, printed in its figure's caption under its title, and every figure Syzygy draws itself
+a fixed one; every section and deep dive takes a `pageType` from page-view table `polaris-dossier-page-views-v1`, and
+a page that owes a view and draws none fails check unless `viewOmitted` says why; neither member is ever published.
+
+With the page views version effective, Polaris has 39 requirements and 810 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

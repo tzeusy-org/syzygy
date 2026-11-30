@@ -1,0 +1,124 @@
+{
+  "commit": "f2f4e30784eceb8da5f7057df7b93a1840aecd93",
+  "script": "docs/evidence/syzygy-5dhm-77/salience_reconcile_mutation.py",
+  "baseline": {
+    "python3 scripts/check_spec_reconciliation.py --check": {
+      "exit": 0
+    },
+    "python3 scripts/count_polaris_effective_scenarios.py": {
+      "exit": 0
+    }
+  },
+  "mutants": [
+    {
+      "mutant": "status-count-off",
+      "path": "PROJECT-STATUS.md",
+      "old": "Polaris has 39 requirements and 723 scenarios.",
+      "new": "Polaris has 39 requirements and 722 scenarios.",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "does not declare the exact salience ranking census",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "status-count-off-counter",
+      "path": "PROJECT-STATUS.md",
+      "old": "Polaris has 39 requirements and 723 scenarios.",
+      "new": "Polaris has 39 requirements and 722 scenarios.",
+      "command": "python3 scripts/count_polaris_effective_scenarios.py",
+      "expected": "salience ranking count differs",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "status-route-old-id",
+      "path": "PROJECT-STATUS.md",
+      "old": "is agent-adopted in A-360.",
+      "new": "is agent-adopted in A-359.",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "does not route salience ranking v2.80",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "index-old-tag",
+      "path": "openspec/README.md",
+      "old": "`polaris-dossier-salience-v2.80`",
+      "new": "`polaris-dossier-salience-v2.70`",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "does not route salience ranking v2.80",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "spec-one-byte",
+      "path": "openspec/changes/dossier-salience/proposed/polaris-generation/spec.md",
+      "old": "# Dossier salience ranking",
+      "new": "# Dossier salience rankinh",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "differs from the reviewed v2.80 subject",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "row-old-tag",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "| `polaris-dossier-salience-v2.80` |",
+      "new": "| `polaris-dossier-salience-v2.70` |",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "calls salience ranking v2.80 adopted while it is not in force",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "row-test-is-choice",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "for line in adoption_table_rows(root) if is_sal_row(line)]",
+      "new": "for line in adoption_table_rows(root) if is_choice_row(line)]",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "salience ranking: malformed adoption identity",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "census-skips-sal",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "                a, extra_a = compose_figure_by_id(a, sal_amendment, SAL_REPLACES)\n                b, extra_b = compose_figure_by_name(b, sal_amendment, SAL_REPLACES)\n",
+      "new": "                extra_a = extra_b = []\n",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "FAIL  R3",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "expected-skips-sal",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "        n_scen += sal_delta(root, findings)\n",
+      "new": "        pass\n",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "FAIL  R3",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "projection-skips-sal",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "                                                                                                    findings.append(\"POLARIS salience ranking: selected census projections disagree\")\n                                                                                                selected_population = by_id\n",
+      "new": "                                                                                                    findings.append(\"POLARIS salience ranking: selected census projections disagree\")\n",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "selected census differs",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "status-want-unadjusted",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "            want = (want[0], str(int(want[1]) - sal_delta(root, findings)))\n",
+      "new": "",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "FAIL  R5",
+      "exit": 1,
+      "outcome": "killed"
+    }
+  ]
+}
