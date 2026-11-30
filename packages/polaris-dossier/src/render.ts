@@ -303,7 +303,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // Version 2.73 (syzygy-3efd.48): the atlas, decided and carded from the same listing, the size map, the render's manifest member and
   // the rendered revision's stored import edges; it reads no blob.
   const atlas: Atlas = deriveAtlas({ sizeMap, structure: derivedStructure, entries: sized.entries, screen: sized.screen, inspected: sized.inspected,
-    manifest: manifestFacts, imports: importEdgesOfRecord(run, draftRev.revision) });
+    manifest: manifestFacts, imports: importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))) });
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
   const walks = walksAt(walked, bases.resolved);
   // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
@@ -480,8 +480,10 @@ export function importFactsOfRecord(run: string, revision: number): RecordImport
 
 /** The listed `edges` of the rendered revision's `importFacts` member and its `scanned` (version 2.73, an atlas card's dependents). The
  * record lies within the agent sessions' write reach, so every edge must hold its closed form, or the member is Unknown, never read in
- * part; Unknown too where the record cannot be read, holds no member, or holds one in state `unknown`. No file body is read. */
-export function importEdgesOfRecord(run: string, revision: number): AtlasImports {
+ * part: exactly the members `from`, `to` and `statements`; `statements` a positive safe integer; `from` and `to` two different
+ * `package.json` paths, each a path of the pinned tree (`tree`, where it could be listed); and no pair listed twice (R48 code review,
+ * note 3). Unknown too where the record cannot be read, holds no member, or holds one in state `unknown`. No file body is read. */
+export function importEdgesOfRecord(run: string, revision: number, tree: ReadonlySet<string> | null): AtlasImports {
   let record: unknown;
   try { record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return { state: 'unknown' }; }
   if (!isCheckRecordOf(record, revision) || !isRecord(record) || !isRecord(record['importFacts'])) return { state: 'unknown' };
@@ -489,12 +491,23 @@ export function importEdgesOfRecord(run: string, revision: number): AtlasImports
   const scanned = member['scanned'];
   if (member['state'] !== 'derived' || !Array.isArray(member['edges']) || typeof scanned !== 'number' || !Number.isSafeInteger(scanned) || scanned < 0) return { state: 'unknown' };
   const edges: { from: string; to: string }[] = [];
+  const seen = new Set<string>();
   for (const edge of member['edges'] as unknown[]) {
-    if (!isRecord(edge) || typeof edge['from'] !== 'string' || typeof edge['to'] !== 'string') return { state: 'unknown' };
-    edges.push({ from: edge['from'], to: edge['to'] });
+    if (!isRecord(edge) || Object.keys(edge).sort().join(',') !== 'from,statements,to') return { state: 'unknown' };
+    const { from, to, statements } = edge;
+    if (!isImportUnitPath(from, tree) || !isImportUnitPath(to, tree) || from === to) return { state: 'unknown' };
+    if (typeof statements !== 'number' || !Number.isSafeInteger(statements) || statements < 1) return { state: 'unknown' };
+    const key = `${from}\u0000${to}`;
+    if (seen.has(key)) return { state: 'unknown' };
+    seen.add(key);
+    edges.push({ from, to });
   }
   return { state: 'derived', edges, scanned };
 }
+
+/** An import unit as an edge names it: a `package.json` path, of the pinned tree where the tree could be listed. */
+const isImportUnitPath = (value: unknown, tree: ReadonlySet<string> | null): value is string =>
+  typeof value === 'string' && (value === 'package.json' || value.endsWith('/package.json')) && (tree === null || tree.has(value));
 
 type ImportFactOfRecord = Extract<ImportFactsInput, { readonly state: 'derived' }>['facts'][number];
 const IMPORT_FACT_ID = /^_import-[1-9][0-9]*$/u;

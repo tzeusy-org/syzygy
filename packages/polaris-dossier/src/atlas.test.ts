@@ -242,19 +242,46 @@ describe('rule atlas-cards version 1', () => {
 });
 
 describe('the stored import edges an atlas card counts its dependents from', () => {
-  it('reads the listed edges and scanned of the revision\'s record, and Unknown from anything else', () => {
+  const TREE = new Set(['a/package.json', 'b/package.json', 'c/package.json']);
+  const EDGE = { from: 'a/package.json', to: 'b/package.json', statements: 2 };
+  const member = { format: 'polaris-dossier-import-facts/1', state: 'derived', scanned: 3, edges: [EDGE] };
+  const setup = () => {
     const run = tempDir('dossier-atlas-edges-');
     const write = (record: unknown): void => { fs.mkdirSync(path.join(run, 'checks'), { recursive: true }); fs.writeFileSync(path.join(run, 'checks', 'rev-0.json'), JSON.stringify(record)); };
-    const member = { format: 'polaris-dossier-import-facts/1', state: 'derived', scanned: 3, edges: [{ from: 'a/package.json', to: 'b/package.json' }] };
-    expect(importEdgesOfRecord(run, 0)).toEqual({ state: 'unknown' });
+    return { run, write };
+  };
+
+  it('reads the listed edges and scanned of the revision\'s record, and Unknown from anything else', () => {
+    const { run, write } = setup();
+    expect(importEdgesOfRecord(run, 0, TREE)).toEqual({ state: 'unknown' });
     write({ format: 'polaris-dossier-check/1', revision: 1, importFacts: member });
-    expect(importEdgesOfRecord(run, 0)).toEqual({ state: 'unknown' });
+    expect(importEdgesOfRecord(run, 0, TREE)).toEqual({ state: 'unknown' });
     write({ format: 'polaris-dossier-check/1', revision: 0, importFacts: member });
-    expect(importEdgesOfRecord(run, 0)).toEqual({ state: 'derived', scanned: 3, edges: [{ from: 'a/package.json', to: 'b/package.json' }] });
-    for (const edit of [{ state: 'unknown' }, { scanned: -1 }, { scanned: 1.5 }, { scanned: '3' }, { edges: 'x' }, { edges: [{ from: 'a', to: 4 }] }, { edges: [{ from: null, to: 'b' }] }, { edges: [null] }]) {
+    expect(importEdgesOfRecord(run, 0, TREE)).toEqual({ state: 'derived', scanned: 3, edges: [{ from: 'a/package.json', to: 'b/package.json' }] });
+    expect(importEdgesOfRecord(run, 0, null)).toEqual({ state: 'derived', scanned: 3, edges: [{ from: 'a/package.json', to: 'b/package.json' }] });
+    write({ format: 'polaris-dossier-check/1', revision: 0, importFacts: { ...member, edges: [{ from: 'package.json', to: 'c/package.json', statements: 1 }] } });
+    expect(importEdgesOfRecord(run, 0, new Set(['package.json', 'c/package.json']))).toMatchObject({ state: 'derived' });
+    for (const edit of [{ state: 'unknown' }, { scanned: -1 }, { scanned: 1.5 }, { scanned: '3' }, { edges: 'x' }, { edges: [null] }]) {
       write({ format: 'polaris-dossier-check/1', revision: 0, importFacts: { ...member, ...edit } });
-      expect(importEdgesOfRecord(run, 0), JSON.stringify(edit)).toEqual({ state: 'unknown' });
+      expect(importEdgesOfRecord(run, 0, TREE), JSON.stringify(edit)).toEqual({ state: 'unknown' });
     }
+  });
+
+  it('refuses the whole member for any edge out of its closed form (R48 code review, note 3)', () => {
+    const { run, write } = setup();
+    const refused: Record<string, unknown>[] = [
+      { ...EDGE, to: 4 }, { ...EDGE, from: null },
+      { from: EDGE.from, to: EDGE.to }, { ...EDGE, extra: 1 },
+      { ...EDGE, statements: 0 }, { ...EDGE, statements: 1.5 }, { ...EDGE, statements: '2' },
+      { ...EDGE, to: 'b/src/index.ts' }, { ...EDGE, from: 'a/package.jsonx' }, { ...EDGE, to: 'b/notpackage.json' },
+      { ...EDGE, to: 'd/package.json' }, { ...EDGE, to: 'a/package.json' },
+    ];
+    for (const edge of refused) {
+      write({ format: 'polaris-dossier-check/1', revision: 0, importFacts: { ...member, edges: [{ from: 'c/package.json', to: 'b/package.json', statements: 1 }, edge] } });
+      expect(importEdgesOfRecord(run, 0, TREE), JSON.stringify(edge)).toEqual({ state: 'unknown' });
+    }
+    write({ format: 'polaris-dossier-check/1', revision: 0, importFacts: { ...member, edges: [EDGE, { ...EDGE, statements: 5 }] } });
+    expect(importEdgesOfRecord(run, 0, TREE)).toEqual({ state: 'unknown' });
   });
 });
 
