@@ -1,6 +1,6 @@
 # Dossier deployment view — version 2.77
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10. It was drafted over page views 2.74, is rebuilt over the decision-record harvest 2.75, and will be rebuilt over 2.76 when it lands (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10. It was drafted over page views 2.74 and rebuilt over the decision-record harvest 2.75 and then the glossary terms 2.76 (design D1).
 
 ## Why
 
@@ -36,4 +36,4 @@
 - a figure per file or per environment;
 - Helm, Kustomize, Nomad, Pulumi, CloudFormation or any manifest no version-2.14 recognizer reads;
 - `makefile` and `cmake-lists` facts, which say what is built, not where it runs;
-- any change to a v24 or earlier draft, or to the provider mode.
+- any change to a v25 or earlier draft, or to the provider mode.

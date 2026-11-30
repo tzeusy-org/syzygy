@@ -19,14 +19,15 @@ import sys
 V = '2.77'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-# Drafted over page views 2.74 (A-372) on main at 46aa4aaa2 and rebuilt over the decision-record harvest 2.75 (syzygy-3efd.46) at
-# 10759ec70; 2.76 (syzygy-ea4w.8, schema v25, brief v33) holds the version between, so the rebuild over it changes these constants alone.
-PREDECESSOR = 'openspec/changes/dossier-decision-harvest/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier decision-record harvest'
-PRED_VERSION = '2.75'
-PRED_NAME = 'decision-record harvest'
-PRED_SCHEMA = 'v24'
-PRED_BRIEF = 'v32'
+# Drafted over page views 2.74 (A-372) on main at 46aa4aaa2, rebuilt over the decision-record harvest 2.75 (syzygy-3efd.46) at 10759ec70
+# and over the glossary terms 2.76 (syzygy-ea4w.8, schema v25, brief v33) at 19c2dac61; each rebuild changed these constants alone.
+# Brief v33 carries brief v32's page-view paragraph unchanged, so brief v34's paragraph still follows it.
+PREDECESSOR = 'openspec/changes/dossier-glossary-terms/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier glossary terms'
+PRED_VERSION = '2.76'
+PRED_NAME = 'glossary terms'
+PRED_SCHEMA = 'v25'
+PRED_BRIEF = 'v33'
 # The paragraph that keeps an earlier draft as the predecessor checks and renders it; the new text goes immediately after it.
 ANCHOR = 'A draft in schema v23 or earlier SHALL be checked and rendered exactly as this requirement checked and rendered it before version 2.74'
 # The paragraph of the predecessor's brief that brief v34's paragraph follows.
@@ -143,12 +144,17 @@ DRAWN = (
     'deep dive of `pageType` `deployment` that has no figure of the `placement` kind table v2 lists for that row, produced and '
     'homed on it, and only where the state is `drawn`, the same figure SHALL be drawn immediately after the figures whose home '
     'the page is, where the page\'s own figures go, with the same caption, question, boxes, arrows, legend, tally, marks and '
-    'identities, followed by the partial sentence where the view is partial. There it is drawn in one form: its drawing, in a '
-    '`<div class="diagram-scroll">`, followed by its text form, an `<ol class="deployment-list">` of the same items, both always '
-    'shown, so that the page needs no size query. This amends version 2.9\'s statement that a map figure\'s two forms are '
+    'identities, followed by the partial sentence where the view is partial. Such a page that carries no `viewOmitted` passes '
+    'check only where check\'s view is `drawn`; where the render\'s view is not `drawn` there (the render read a member check did '
+    'not), the page SHALL hold in that place, instead of the figure, `<p class="deployment-omitted" data-deployment-view="<state>" '
+    'data-epistemic="unknown">The deployment view is Unknown at this render: check drew it from the tree, and this render did not '
+    'derive it.</p>`, `<state>` the render\'s state, and never nothing. There the figure is drawn in one form: its drawing, in a '
+    '`<div class="diagram-scroll">`, followed by its text form, an `<ol class="deployment-list">` of the same items, each ending '
+    'with the words ` (inferred)`, since no rule on that page marks an Inferred item, both always shown, so that the page needs '
+    'no size query. This amends version 2.9\'s statement that a map figure\'s two forms are '
     'switched by a container query, which holds on a map page and not on a deployment page; version 2.9\'s sentence that no page '
     'but a map page carries a map style rule holds unchanged. A deployment page that shows the view changes in these bytes '
-    'alone: the figure, the partial sentence where it applies, and, where its figure\'s question is the first on the page, the '
+    'alone: the figure, the partial sentence where it applies, that Unknown sentence where it applies, and, where its figure\'s question is the first on the page, the '
     'figure-question style rule version 2.74 gives a page holding one. The figure\'s index is `map-infrastructure-1` on the map, '
     'and `_deployment-section-<id>` or `_deployment-deep-dive-<id>` on a section or deep dive whose id is `<id>`; as for every '
     'map figure, the index gives the caption the id `diagram-title-<index>`, the text form the id `diagram-text-<index>`, the '
@@ -261,7 +267,8 @@ SCENARIOS = f'''
 #### Scenario: A deployment page that draws no placement shows the derived view as its own
 
 - **WHEN** a schema-v26 draft holds a produced section `run` of `pageType` `runtime`, the home of a produced `flow`, and a produced section `dp` of `pageType` `deployment`, the home of no diagram and carrying no `viewOmitted`, and is checked and rendered over the tree of the Compose scenario
-- **THEN** check reports no finding of kind `page-view`, and the page that renders `dp` holds, immediately after the figures whose home `dp` is, the deployment figure whose caption has the id `diagram-title-_deployment-section-dp`, with the same caption, question, boxes, arrow, tally and identities as the infrastructure map's, drawn in one form, its drawing followed by `<ol class="deployment-list" id="diagram-text-_deployment-section-dp">`, and the page carries no map style rule, and the page that renders `run` holds no deployment figure
+- **THEN** check reports no finding of kind `page-view`, and the page that renders `dp` holds, immediately after the figures whose home `dp` is, the deployment figure whose caption has the id `diagram-title-_deployment-section-dp`, with the same caption, question, boxes, arrow, tally and identities as the infrastructure map's, drawn in one form, its drawing followed by `<ol class="deployment-list" id="diagram-text-_deployment-section-dp">`, each of whose items ends with ` (inferred)`, and the page carries no map style rule, and the page that renders `run` holds no deployment figure
+- **AND** where the render instead reads a member that is not `derived`, while check read the derived one, the page that renders `dp` holds, in place of the figure, `<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown at this render: check drew it from the tree, and this render did not derive it.</p>`
 - **AND** where `dp` instead carries the `viewOmitted` `Nothing is deployed.`, check reports a finding of kind `page-view` at `$.sections[1].viewOmitted` with the detail `` section dp: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted` ``
 - **AND** where `dp` is instead the home of a produced `placement`, its page shows that placement and no deployment figure, while the infrastructure map still holds its own
 

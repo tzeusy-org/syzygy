@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the deployment view version (over the decision-record harvest 2.75) from the bytes of the predecessor and the new text. Usage: deployment_view_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the deployment view version (over the glossary terms 2.76) from the bytes of the predecessor and the new text. Usage: deployment_view_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,10 +7,10 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.77'
-# The predecessor and its labels: the rebuild over 2.76 changes these constants alone.
-PRED_LABEL = 'dossier decision-record harvest version 2.75, row A-373, tag `polaris-dossier-decision-harvest-v2.75`'
-PRED_V = '2.75'
-PRED = 'openspec/changes/dossier-decision-harvest/proposed/polaris-generation/spec.md'
+# The predecessor and its labels: each rebuild (2.75, 2.76) changed these constants alone.
+PRED_LABEL = 'dossier glossary terms version 2.76, row A-374, tag `polaris-dossier-glossary-terms-v2.76`'
+PRED_V = '2.76'
+PRED = 'openspec/changes/dossier-glossary-terms/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-deployment-view/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
