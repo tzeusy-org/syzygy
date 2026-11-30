@@ -1,6 +1,6 @@
 # Design — declarative recognizers (version 2.72)
 
-[Inferred] This is version 2.72 of REQ-polaris-generation-034, for syzygy-3efd.45 (pursuit 2026-11-21, Q9 slice 3). It is drafted on `agent/syzygy-3efd.45` over main's newest effective REQ-034, CLI and library packs 2.69. Its code follows on the same branch, in separate commits.
+[Inferred] This is version 2.72 of REQ-polaris-generation-034, for syzygy-3efd.45 (pursuit 2026-11-21, Q9 slice 3). It is drafted on `agent/syzygy-3efd.45` over main's newest effective REQ-034, first the CLI and library packs 2.69 and, since #1096 and #1097 landed size and coverage 2.70 and example premise 2.71 first, the example premise 2.71 (D13). Its code follows on the same branch, in separate commits.
 
 ## D1. The version label, the predecessor and the numbers
 
@@ -8,7 +8,7 @@
 - [Observed] The lead holds 2.71 for syzygy-3efd.55 and reserves 2.81 and 2.82. So this change takes 2.72 and the tag `polaris-dossier-declarative-recognizers-v2.72`.
 - [Observed] Rows A-366 to A-369 are held by other lanes, so its row will be the next one free when it lands (A-370 at the time of writing).
 - [Inferred] It is built over 2.69, the newest version on main. Versions 2.70 and 2.71 are on branches. Whichever lands first, the others are rebuilt over it by their anchored scripts and rewired, as 2.69 was over 2.84 and 2.68.
-- [Observed] REQ-034 goes from 438 to 444 scenarios, and Polaris from 768 to 774, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands.
+- [Observed] REQ-034 goes from 451 to 457 scenarios, and Polaris from 781 to 787, as `scripts/count_polaris_effective_scenarios.py` counts once the row lands; over 2.69 it went from 438 to 444, and Polaris from 768 to 774 (D13).
 
 ## D2. A third format, not an optional member
 
@@ -96,7 +96,7 @@
 
 ## D9. Composition and bytes
 
-- [Observed] `docs/evidence/syzygy-3efd-45/declarative_recognizers_build_spec.py` builds the spec from 2.69's bytes by anchored insertion. `declarative_recognizers_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte except the four validation lines, which gain one clause each.
+- [Observed] `docs/evidence/syzygy-3efd-45/declarative_recognizers_build_spec.py` builds the spec from its predecessor's bytes by anchored insertion, 2.69's at first and 2.71's since the rebuild (D13). `declarative_recognizers_delta.py` writes `SEMANTIC-DELTA.md` from both. Every predecessor line is carried byte for byte except the four validation lines, which gain one clause each.
 - [Observed] `declarative_recognizers_wire_reconciliation.py` wires the overlay by replaying #1092 (`efb06da29^1` to `efb06da29`), which wired 2.69 after 2.68, one version on.
   - #1092's replay had renamed the wrong selftest mutant directory: `clip_cases` used 2.68's name and `stferr_cases` 2.69's.
   - The replay sets each of the three versions' cases to its own name. These are names of scratch directories only.
@@ -139,6 +139,12 @@
   - a file entry's path is at most 512 code units, or a non-citable path's shown form, whose first 512 code units take at most 7 bytes each once escaped twice, plus a short suffix and under 150 bytes of framing: under 3,800 bytes;
   - 16 tables of 100 files take under 6,080,000 bytes;
   - together under 15,000,000 bytes. Table headers (a pattern of 512 code units and eight column names of 256) add under 150,000 bytes.
+
+## D13. Rebuilt over example premise 2.71
+
+- [Observed] Size and coverage 2.70 (A-366, #1096) and example premise 2.71 (A-369, #1097) landed first, so this version is rebuilt over 2.71. The build script changes only its four predecessor constants; the delta script names 2.71, its row and its tag. The added and amended text is unchanged: the semantic delta still lists 42 inserted lines and the same four amended lines, now over 2.71's 3,122 lines.
+- [Observed] The rebuild proof (`docs/evidence/syzygy-3efd-45/declarative_recognizers_rebuild_proof.py`) reads git objects alone. A three-way merge of 2.72-over-2.69 and 2.71 over 2.69 is clean and equals the rebuilt 2.72 once the header lines are taken from the rebuild, and every rebuilt line that differs from 2.71 is a line this version adds or a header line. Its negative control is refused.
+- [Observed] The reconciliation and the counter are rewired by replaying 2.71's own wiring over 2.70 one version on (`declarative_recognizers_wire_over_2_71.py`), in place of `declarative_recognizers_wire_reconciliation.py`'s wiring over 2.69. The census is derived by `scripts/count_polaris_effective_scenarios.py`: REQ-034 451 to 457, Polaris 781 to 787.
 
 ## Review
 

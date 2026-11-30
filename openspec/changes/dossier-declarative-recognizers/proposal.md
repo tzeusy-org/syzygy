@@ -1,6 +1,6 @@
 # Dossier declarative recognizers — version 2.72
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over CLI and library packs 2.69 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over example premise 2.71 (design D1, D13).
 
 ## Why
 

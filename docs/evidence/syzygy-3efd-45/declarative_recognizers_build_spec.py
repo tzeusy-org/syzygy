@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build, over CLI and library packs 2.69, the MODIFIED REQ-polaris-generation-034 in which a shape pack may declare recognizers as
+"""Build, over example premise 2.71, the MODIFIED REQ-polaris-generation-034 in which a shape pack may declare recognizers as
 data, a path pattern and a field of a JSON, TOML or YAML file, that yield reference tables on check's report (syzygy-3efd.45, pursuit
 2026-11-21 Q9 S3).
 
@@ -19,10 +19,10 @@ import sys
 V = '2.72'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-PREDECESSOR = 'openspec/changes/dossier-cli-library-packs/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier CLI and library packs'
-PRED_VERSION = '2.69'
-PRED_NAME = 'CLI and library packs'
+PREDECESSOR = 'openspec/changes/dossier-example-premise/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier example premise'
+PRED_VERSION = '2.71'
+PRED_NAME = 'example premise'
 ANCHOR = 'The page plan SHALL compose as the dimensions do:'
 SCENARIO_ANCHOR = '#### Scenario: Excluded paths and near misses hold no trait'
 NEXT_SCENARIO = '#### Scenario: Code-read thesis marked'
