@@ -29,8 +29,8 @@ import { derivedRecordFile, encodeDerivedRecord, secretPathOf } from './derived-
 import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsDigest, importFactsUnknown, type ImportFacts } from './import-facts.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
-import { deriveReferenceTables, type ReferenceTables } from './reference-tables.js';
-import { selectShapePacks } from './shape-packs.js';
+import { declaresRecognizer, deriveReferenceTables, referenceTablesUnknown, type ReferenceTables } from './reference-tables.js';
+import { SHIPPED_PACKS, selectShapePacks } from './shape-packs.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
 import { type Derived, type SubjectRules, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
@@ -277,6 +277,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   let testNames: TestNames | undefined;
   // Reference tables (version 2.72): only where a selected pack declares a recognizer; no shipped pack does at that version.
   let referenceTables: ReferenceTables | undefined;
+  const packSet = deps.shapePacks ?? [...SHIPPED_PACKS.values()];
   let listedEntries: Awaited<ReturnType<typeof reader.listTree>> | undefined;
   if (plan.command === 'check') {
     // `capturedAt` is the instant this check listed the tree: taken once the listing returns, or once it is refused.
@@ -298,6 +299,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       manifestFacts = manifestFactsUnknown(cause.reason);
       importFacts = importFactsUnknown(cause.reason);
       testNames = testNamesUnknown(cause.reason);
+      // No pack is selected without the structure record: where the pack set declares a recognizer, the member is Unknown, never omitted.
+      if (packSet.some(declaresRecognizer)) referenceTables = referenceTablesUnknown(cause.reason);
     }
     listedEntries = entries;
     if (entries !== undefined) {
@@ -322,7 +325,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       if (structureRecord?.state === 'derived') {
         const { traits } = structureRecord;
         referenceTables = await deriveReferenceTables(
-          selectShapePacks({ serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds }),
+          selectShapePacks({ serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds }, packSet),
           { entries, screen, consented: checked.contentClasses, read: async (filePath) => (await manifestReader.readBlobs([filePath]))[0]! });
       }
     }

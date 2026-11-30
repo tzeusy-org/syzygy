@@ -131,6 +131,8 @@ const RECOGNIZER_FORMATS: readonly string[] = ['json', 'toml', 'yaml'];
 const RECOGNIZER_LIMIT = 8;
 const CONTROL = /[\u0000-\u001f\u007f]/u;
 /** A member name a recognizer reads: 1 to 256 UTF-16 code units, no control character. */
+/** A recognizer's `id` or `key` (version 2.72): lower-case letters, digits and hyphens starting with a letter, 1 to 64 code units. */
+const recognizerName = (value: unknown): value is string => typeof value === 'string' && value.length <= 64 && PACK_ID.test(value);
 const memberName = (value: unknown): value is string => typeof value === 'string' && value.length >= 1 && value.length <= 256 && !CONTROL.test(value);
 
 /** Whether a string is a path pattern (version 2.72): 1 to 512 UTF-16 code units, no control character, segments joined by `/`, none
@@ -147,13 +149,13 @@ function recognizersRefusal(list: unknown): string | undefined {
   const seen = new Set<string>();
   for (const [i, recognizer] of list.entries()) {
     if (!isRecord(recognizer) || Object.keys(recognizer).join(',') !== RECOGNIZER_KEYS.join(',')) return `recognizer ${i} has exactly the members ${RECOGNIZER_KEYS.join(', ')}, in that order`;
-    if (typeof recognizer['id'] !== 'string' || !PACK_ID.test(recognizer['id']) || seen.has(recognizer['id'])) return `recognizer ${i}'s id is a unique identity of lower-case letters, digits and hyphens`;
+    if (!recognizerName(recognizer['id']) || seen.has(recognizer['id'])) return `recognizer ${i}'s id is a unique identity of 1 to 64 lower-case letters, digits and hyphens`;
     seen.add(recognizer['id']);
     if (!isPathPattern(recognizer['path'])) return `recognizer ${i}'s path is a path pattern: segments joined by "/", none empty, "." or "..", each holding at most one "*"`;
     if (typeof recognizer['format'] !== 'string' || !RECOGNIZER_FORMATS.includes(recognizer['format'])) return `recognizer ${i}'s format is one of ${RECOGNIZER_FORMATS.join(', ')}`;
     const rows = recognizer['rows'];
     if (!Array.isArray(rows) || rows.length > RECOGNIZER_LIMIT || !rows.every(memberName)) return `recognizer ${i}'s rows is a list of at most ${RECOGNIZER_LIMIT} member names`;
-    if (typeof recognizer['key'] !== 'string' || !PACK_ID.test(recognizer['key'])) return `recognizer ${i}'s key is lower-case letters, digits and hyphens, starting with a letter`;
+    if (!recognizerName(recognizer['key'])) return `recognizer ${i}'s key is 1 to 64 lower-case letters, digits and hyphens, starting with a letter`;
     const columns = recognizer['columns'];
     if (!Array.isArray(columns) || columns.length > RECOGNIZER_LIMIT || !columns.every(memberName) || new Set(columns).size !== columns.length) {
       return `recognizer ${i}'s columns is a list of at most ${RECOGNIZER_LIMIT} distinct member names`;
@@ -221,11 +223,22 @@ export interface PackTraits { readonly serverEntry: boolean; readonly cliEntry: 
  * also reads. */
 export const TRAIT_OF: Readonly<Record<string, keyof PackTraits>> = { 'server-entry': 'serverEntry', 'cli-entry': 'cliEntry', 'library-entry': 'libraryEntry' };
 
-/** The selection: the default pack, then every pack whose trait holds, in identity code-unit order. Deterministic: the same traits give
- * the same packs. A trait profile that could not be derived (null) selects the default pack alone. */
-export function selectShapePacks(traits: PackTraits | null): readonly ShapePack[] {
+/** A pack set to select from in place of the shipped packs, under test only (version 2.72): each pack refused as a shipped pack is where
+ * it breaks a rule. No command, flag, environment variable or file read supplies one. */
+export function injectedPackSet(packs: readonly ShapePack[]): readonly ShapePack[] {
+  for (const pack of packs) {
+    const refusal = shapePackRefusal(JSON.parse(encodeShapePack(pack)));
+    if (refusal !== undefined) throw new Error(`shape pack ${shapePackIdentity(pack)}: ${refusal}`);
+  }
+  return packs;
+}
+
+/** The selection: the default pack, then every pack of the pack set (the shipped packs, or a set injected under test) whose trait holds,
+ * in identity code-unit order. Deterministic: the same traits give the same packs. A trait profile that could not be derived (null)
+ * selects the default pack alone. */
+export function selectShapePacks(traits: PackTraits | null, packSet: readonly ShapePack[] = [...SHIPPED_PACKS.values()]): readonly ShapePack[] {
   const holds = (trait: string): boolean => { const key = TRAIT_OF[trait]; return traits !== null && key !== undefined && traits[key]; };
-  const chosen = [...SHIPPED_PACKS.values()].filter((pack) => pack.selectedBy !== null && holds(pack.selectedBy.trait))
+  const chosen = packSet.filter((pack) => pack.selectedBy !== null && holds(pack.selectedBy.trait))
     .sort((a, b) => { const x = shapePackIdentity(a), y = shapePackIdentity(b); return x < y ? -1 : x > y ? 1 : 0; });
   return [DEFAULT_PACK, ...chosen];
 }

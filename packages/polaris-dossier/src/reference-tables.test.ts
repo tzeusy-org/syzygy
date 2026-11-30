@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { VerifiedBlob } from './git-object-reader.js';
-import { deriveReferenceTables, matchesPathPattern, type ReferenceTables } from './reference-tables.js';
+import { deriveReferenceTables, matchesPathPattern, recognizeRows, referenceTablesUnknown, type DerivedReferenceTables } from './reference-tables.js';
 import { buildDossierScreen, type DossierScreen } from './screen.js';
 import { DEFAULT_PACK, SHIPPED_PACKS, composePagePlan, encodeShapePack, shapePackRefusal, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
 
@@ -43,7 +43,7 @@ const packOf = (id: string, recognizers: readonly ShapePackRecognizer[]): ShapeP
   recognizers,
 });
 const recognizer = (over: Partial<ShapePackRecognizer>): ShapePackRecognizer => ({ id: 'table', path: 'src/x/*.json', format: 'json', rows: [], key: 'name', columns: ['summary', 'group', 'since'], ...over });
-const derive = async (packs: readonly ShapePack[], f: ReturnType<typeof fixture>, screen: DossierScreen = V2): Promise<ReferenceTables> => {
+const derive = async (packs: readonly ShapePack[], f: ReturnType<typeof fixture>, screen: DossierScreen = V2): Promise<DerivedReferenceTables> => {
   const tables = await deriveReferenceTables(packs, { entries: f.entries, screen, consented: null, read: f.read });
   if (tables === undefined) throw new Error('expected reference tables');
   return tables;
@@ -71,7 +71,7 @@ describe('reference tables (version 2.72)', () => {
     const f = fixture({ 'src/x/get.json': GET, 'src/x/set.json': SET, 'src/x/README.md': '# x\n', 'src/server.c': 'int main;\n' }, ['src/x/get.json', 'src/x/set.json']);
     const tables = await derive([packOf('kv', [recognizer({})])], f);
     expect(tables).toEqual({
-      format: 'polaris-dossier-reference-tables/1',
+      format: 'polaris-dossier-reference-tables/1', state: 'derived',
       screeningPolicy: { policyId: V2.policyId, policyVersion: V2.policyVersion, sha256: V2.policySha256 },
       tables: [{
         pack: 'kv@1', recognizer: 'table', path: 'src/x/*.json', format: 'json', label: 'inferred', key: 'name', columns: ['summary', 'group', 'since'],
@@ -83,6 +83,7 @@ describe('reference tables (version 2.72)', () => {
         ],
         rowsNotListed: 0,
       }],
+      tablesNotListed: 0,
     });
     expect(f.asked).toEqual(['src/x/get.json', 'src/x/set.json']);
   });
@@ -211,6 +212,107 @@ describe('reference tables (version 2.72)', () => {
     const tables = await derive([DEFAULT_PACK, packOf('b', [recognizer({ id: 'two' }), recognizer({ id: 'one' })]), packOf('a', [recognizer({ id: 'three' })])], fixture({ 'src/x/get.json': GET }, ['src/x/get.json']));
     expect(tables.tables.map((t) => `${t.pack}/${t.recognizer}`)).toEqual(['b@1/two', 'b@1/one', 'a@1/three']);
   });
+
+  it('never matches a star to no character or a path one segment deeper (scenario 1)', async () => {
+    const f = fixture({ 'src/x/get.json': GET, 'src/x/.json': '{"Z": {}}\n', 'src/x/y/get.json': '{"Y": {}}\n' }, ['src/x/get.json']);
+    const t = (await derive([packOf('kv', [recognizer({})])], f)).tables[0]!;
+    expect([t.candidates, t.rows.map((r) => r.key)]).toEqual([1, ['GET']]);
+    expect(f.asked).toEqual(['src/x/get.json']);
+  });
+
+  it('makes an explicit null column a field-type fault, never a cell (scenario 2)', async () => {
+    const tree: Tree = { 'src/x/a.json': '{"A": {"since": null}}\n', 'src/x/b.json': '{"B": {"group": "g"}}\n' };
+    const t = (await derive([packOf('kv', [recognizer({})])], fixture(tree, Object.keys(tree)))).tables[0]!;
+    expect(t.files).toEqual([unknown('src/x/a.json', 'unparsed', 'field-type'), inferred('src/x/b.json', 1)]);
+    expect([t.rows, t.complete]).toEqual([[{ key: 'B', cells: [null, 'g', null], path: 'src/x/b.json', lines: [1, 1] }], false]);
+    const y = { format: 'yaml' as const, rows: [], columns: ['since'] };
+    expect([recognizeRows('A:\n  since: ~\n', y), recognizeRows('A:\n  since: null\n', y), recognizeRows('A:\n  other: 1\n', y)])
+      .toEqual([{ ok: false, parseFault: 'field-type' }, { ok: false, parseFault: 'field-type' }, { ok: true, rows: [{ key: 'A', cells: [null], lines: { first: 1, last: 2 } }] }]);
+  });
+
+  it('gives a complete table with no row where every candidate declares no row, its candidates counted (empty means no row read)', async () => {
+    const t = (await derive([packOf('kv', [recognizer({})])], fixture({ 'src/x/a.json': '{}\n' }, ['src/x/a.json']))).tables[0]!;
+    expect([t.candidates, t.inferred, t.rows.length, t.complete]).toEqual([1, 1, 0, true]);
+    const none = (await derive([packOf('kv', [recognizer({})])], fixture({ 'src/y/a.json': '{}\n' }, []))).tables[0]!;
+    expect([none.candidates, none.rows.length, none.complete]).toEqual([0, 0, true]);
+  });
+
+  it('spans a TOML entry from its header to the last line of a key under it, contiguous or not (scenario 5)', async () => {
+    const app = '[settings.port]\nsummary = "the port"\n\n[other]\nx = 1\n\n[settings.port.limits]\nmax = 9\n';
+    const dates = '[settings.since]\nsummary = "s"\nadded = 1979-05-27\n';
+    const f = fixture({ 'config/app.toml': app, 'config/dates.toml': dates }, ['config/app.toml', 'config/dates.toml']);
+    const t = (await derive([packOf('cfg', [recognizer({ id: 'settings', path: 'config/*.toml', format: 'toml', rows: ['settings'], key: 'setting', columns: ['summary'] })])], f)).tables[0]!;
+    expect(t.rows).toEqual([{ key: 'port', cells: ['the port'], path: 'config/app.toml', lines: [1, 8] }]);
+    expect(t.files).toEqual([inferred('config/app.toml', 1), unknown('config/dates.toml', 'unparsed', 'beyond-reader')]);
+    expect(t.complete).toBe(false);
+    const dotted = recognizeRows('[settings]\nport.summary = "p"\nhost = { summary = "h" }\nport.x = 2\n', { format: 'toml', rows: ['settings'], columns: ['summary'] });
+    expect(dotted).toEqual({ ok: true, rows: [{ key: 'port', cells: ['p'], lines: { first: 2, last: 4 } }, { key: 'host', cells: ['h'], lines: { first: 3, last: 3 } }] });
+  });
+
+  it('refuses a YAML alias, anchor, tag or merge key as beyond-reader, read member or not, and builds no typed object (scenario 6)', async () => {
+    const tree: Tree = {
+      'api/plain.yaml': 'paths:\n  /a:\n    summary: a\n',
+      'api/alias.yaml': 'paths:\n  /b: &b\n    summary: b\n  /c: *b\n',
+      'api/tagged.yaml': 'paths:\n  /d:\n    summary: d\n    run: !!python/object:os.system\n      cmd: x\n',
+      'api/core.yaml': 'paths:\n  /f:\n    summary: !!str f\n',
+      'api/merge.yaml': 'paths:\n  /e:\n    <<: {summary: e}\n',
+      'api/custom.yaml': 'paths:\n  /g:\n    summary: g\nother: !thing x\n',
+      'api/directive.yaml': '%YAML 1.2\n---\npaths:\n  /h:\n    summary: h\n',
+    };
+    const f = fixture(tree, Object.keys(tree));
+    const t = (await derive([packOf('api', [recognizer({ id: 'routes', path: 'api/*.yaml', format: 'yaml', rows: ['paths'], key: 'route', columns: ['summary'] })])], f)).tables[0]!;
+    expect(t.files).toEqual([
+      unknown('api/alias.yaml', 'unparsed', 'beyond-reader'), unknown('api/core.yaml', 'unparsed', 'beyond-reader'),
+      unknown('api/custom.yaml', 'unparsed', 'beyond-reader'), unknown('api/directive.yaml', 'unparsed', 'beyond-reader'),
+      unknown('api/merge.yaml', 'unparsed', 'beyond-reader'), inferred('api/plain.yaml', 1), unknown('api/tagged.yaml', 'unparsed', 'beyond-reader'),
+    ]);
+    expect([t.rows, t.complete]).toEqual([[{ key: '/a', cells: ['a'], path: 'api/plain.yaml', lines: [2, 3] }], false]);
+  });
+
+  it('reads a value 64 levels below the root and refuses one 65 levels below as beyond-reader, in JSON and YAML', () => {
+    const json = (levels: number) => '{"R": ' + '{"a": '.repeat(levels - 1) + '1' + '}'.repeat(levels - 1) + '}';
+    const yaml = (levels: number) => Array.from({ length: levels }, (_, i) => ' '.repeat(i) + (i === 0 ? 'R:' : 'a:')).join('\n') + ' 1\n';
+    const j = { format: 'json' as const, rows: [], columns: [] }, y = { format: 'yaml' as const, rows: [], columns: [] };
+    expect([recognizeRows(json(64), j).ok, recognizeRows(json(65), j), recognizeRows(yaml(64), y).ok, recognizeRows(yaml(65), y)])
+      .toEqual([true, { ok: false, parseFault: 'beyond-reader' }, true, { ok: false, parseFault: 'beyond-reader' }]);
+  });
+
+  it('lets two recognizers read one path, each on its own', async () => {
+    const f = fixture({ 'src/x/get.json': GET }, ['src/x/get.json']);
+    const tables = await derive([packOf('kv', [recognizer({ id: 'one' }), recognizer({ id: 'two', path: 'src/*/get.json', columns: [] })])], f);
+    expect(tables.tables.map((t) => [t.recognizer, t.rows.map((r) => [r.key, r.cells])])).toEqual([['one', [['GET', ['Returns the value.', 'string', '1.0.0']]]], ['two', [['GET', []]]]]);
+    expect(f.asked).toEqual(['src/x/get.json', 'src/x/get.json']);
+  });
+
+  it('reads at most 400 files across the recognizers, a candidate past it Unknown over the read limit and never read', async () => {
+    const tree: Tree = {};
+    for (let d = 0; d < 5; d++) for (let i = 0; i < 100; i++) tree[`d${d}/f${String(i).padStart(3, '0')}.json`] = `{"K": {}}\n`;
+    const read = Object.keys(tree).filter((p) => !p.startsWith('d4/'));
+    const f = fixture(tree, read);
+    const tables = await derive([packOf('kv', Array.from({ length: 5 }, (_, d) => recognizer({ id: `t${d}`, path: `d${d}/*.json`, columns: [] })))], f);
+    expect(tables.tables.map((t) => [t.inferred, t.unknown, t.complete])).toEqual([[100, 0, true], [100, 0, true], [100, 0, true], [100, 0, true], [0, 100, false]]);
+    expect(tables.tables[4]!.files[0]).toEqual(unknown('d4/f000.json', 'over-read-limit'));
+    expect(f.asked.length).toBe(400);
+  });
+
+  it('lists 1,000 rows across the member, tables in order, each table counting the rest of its rows', async () => {
+    const members = (n: number, p: string) => `{${Array.from({ length: n }, (_, i) => `"${p}${String(i).padStart(4, '0')}": {}`).join(', ')}}\n`;
+    const f = fixture({ 'a/x.json': members(600, 'a'), 'b/x.json': members(600, 'b'), 'c/x.json': members(1, 'c') }, ['a/x.json', 'b/x.json', 'c/x.json']);
+    const tables = await derive([packOf('kv', ['a', 'b', 'c'].map((d) => recognizer({ id: d, path: `${d}/x.json`, columns: [] })))], f);
+    expect(tables.tables.map((t) => [t.rows.length, t.rowsNotListed, t.complete])).toEqual([[600, 0, true], [400, 200, true], [0, 1, true]]);
+  });
+
+  it('derives at most 16 tables, counting the further recognizers in tablesNotListed and never reading for them', async () => {
+    const f = fixture({ 'src/x/get.json': GET }, ['src/x/get.json']);
+    const ids = Array.from({ length: 17 }, (_, i) => `t${String(i).padStart(2, '0')}`);
+    const packs = [packOf('a', ids.slice(0, 8).map((id) => recognizer({ id }))), packOf('b', ids.slice(8, 16).map((id) => recognizer({ id }))), packOf('c', [recognizer({ id: ids[16]! })])];
+    const tables = await derive(packs, f);
+    expect([tables.tables.length, tables.tablesNotListed, tables.tables.at(-1)!.recognizer, f.asked.length]).toEqual([16, 1, 't15', 16]);
+  });
+
+  it('gives the Unknown form where the pinned tree could not be listed', () => {
+    expect(referenceTablesUnknown('tree-list-refused')).toEqual({ format: 'polaris-dossier-reference-tables/1', state: 'unknown', why: 'the pinned tree could not be listed (tree-list-refused)' });
+  });
 });
 
 describe('shape pack format 3', () => {
@@ -239,7 +341,10 @@ describe('shape pack format 3', () => {
     expect(rec((r) => { r['columns'] = ['a', 'a']; })).toBe('recognizer 0\'s columns is a list of at most 8 distinct member names');
     expect(rec((r) => { r['columns'] = ['']; })).toBe('recognizer 0\'s columns is a list of at most 8 distinct member names');
     expect(rec((r) => { r['rows'] = ['x'.repeat(257)]; })).toBe('recognizer 0\'s rows is a list of at most 8 member names');
-    expect(rec((r) => { r['key'] = 'Name'; })).toBe('recognizer 0\'s key is lower-case letters, digits and hyphens, starting with a letter');
-    expect(mutate((doc) => { doc['recognizers'] = [recognizer({}), recognizer({})]; })).toBe('recognizer 1\'s id is a unique identity of lower-case letters, digits and hyphens');
+    expect(rec((r) => { r['key'] = 'Name'; })).toBe('recognizer 0\'s key is 1 to 64 lower-case letters, digits and hyphens, starting with a letter');
+    expect(rec((r) => { r['key'] = 'k'.repeat(65); })).toBe('recognizer 0\'s key is 1 to 64 lower-case letters, digits and hyphens, starting with a letter');
+    expect(rec((r) => { r['id'] = 'i'.repeat(65); })).toBe('recognizer 0\'s id is a unique identity of 1 to 64 lower-case letters, digits and hyphens');
+    expect([rec((r) => { r['id'] = 'i'.repeat(64); r['key'] = 'k'.repeat(64); }), rec((r) => { r['columns'] = []; })]).toEqual([undefined, undefined]);
+    expect(mutate((doc) => { doc['recognizers'] = [recognizer({}), recognizer({})]; })).toBe('recognizer 1\'s id is a unique identity of 1 to 64 lower-case letters, digits and hyphens');
   });
 });

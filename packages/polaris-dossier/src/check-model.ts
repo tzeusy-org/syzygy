@@ -1,7 +1,9 @@
 import * as path from 'node:path';
+import type { ShapePack } from './shape-packs.js';
 import { sha256 } from '@syzygy/support';
 import { type CredentialStepResult } from './credential-probe.js';
 import type { StructureRecord } from './derive.js';
+import type { ReferenceTables } from './reference-tables.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialFindingKind, CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH, type GateSources } from './gate-sources.js';
@@ -231,6 +233,8 @@ export interface CheckReportMembers {
   readonly screenCensus?: ScreenCensusReport;
   /** What the pinned tree's paths and modes alone show (`derive.ts`); on the report, never the record, and never a finding. */
   readonly structureRecord?: StructureRecord;
+  /** The reference tables the selected packs' recognizers derive (`reference-tables.ts`, version 2.72); on the report, never the record. */
+  readonly referenceTables?: ReferenceTables;
   /** The counted reader standards' advice (`reader-advice.ts`); on the report, never the record, and never a finding. */
   readonly readerAdvice?: ReaderAdvice;
   /** Whether each produced figure fits the content column (`figure-fit.ts`, syzygy-3efd.20): advice, never a finding, and unlike the
@@ -298,6 +302,9 @@ export interface CheckDeps {
   /** How a check record's encoded text is measured against the read bound (version 2.10); `measureCheckRecord` by default. Injected only
    * by tests, to reach the value and depth arms, which no subject within its own bounds is shown to reach. */
   readonly measureRecord?: (text: string) => RecordMeasure;
+  /** The pack set check selects shape packs from (version 2.72); the shipped packs by default. Injected only by tests, through
+   * `injectedPackSet`: the one route by which a pack of format 3 reaches check. No command, flag or file read supplies one. */
+  readonly shapePacks?: readonly ShapePack[];
   /** The reader of the inventory of record, which the coverage advice compares the draft with (syzygy-5dhm.28); without it that advice
    * is Unknown. A port, not an import: `inventory.ts` imports the check. */
   readonly inventoryOfRecord?: InventoryOfRecordReader;

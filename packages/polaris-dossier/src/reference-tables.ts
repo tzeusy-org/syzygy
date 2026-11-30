@@ -19,8 +19,14 @@ import { secretPathOf } from './screen.js';
 import { SHAPE_PACK_FORMAT_V3, shapePackIdentity, type ShapePack, type ShapePackRecognizer } from './shape-packs.js';
 
 export const REFERENCE_TABLES_FORMAT = 'polaris-dossier-reference-tables/1';
-/** How many rows a table lists; the rest are counted in `rowsNotListed`. */
+/** How many rows the member lists in all, tables in their order; each table counts the rest of its rows in `rowsNotListed`. */
 export const REFERENCE_ROWS_LISTED = 1_000;
+/** How many tables the member derives; the selected packs' further recognizers are counted in `tablesNotListed` and never read. */
+export const REFERENCE_TABLES_LISTED = 16;
+/** How many files one check's recognizers read in all; a candidate past it is `over-read-limit`, as one past a recognizer's 100th. */
+export const REFERENCE_READ_LIMIT = 400;
+/** How deep below the root a value may lie, the root's own members at level 1; deeper is `beyond-reader`. */
+export const REFERENCE_DEPTH_LIMIT = 64;
 
 export interface ReferenceRow {
   readonly key: string;
@@ -51,10 +57,27 @@ export interface ReferenceTable {
   readonly rows: readonly ReferenceRow[];
   readonly rowsNotListed: number;
 }
-export interface ReferenceTables {
+export type ReferenceTables = {
   readonly format: typeof REFERENCE_TABLES_FORMAT;
+  readonly state: 'derived';
   readonly screeningPolicy: { readonly policyId: string; readonly policyVersion: string; readonly sha256: string };
   readonly tables: readonly ReferenceTable[];
+  readonly tablesNotListed: number;
+} | { readonly format: typeof REFERENCE_TABLES_FORMAT; readonly state: 'unknown'; readonly why: string };
+
+export type DerivedReferenceTables = Extract<ReferenceTables, { readonly state: 'derived' }>;
+
+/** The member where the pinned tree could not be listed: no pack is selected, and the member is Unknown, never omitted or empty. */
+export const referenceTablesUnknown = (reason: string): ReferenceTables =>
+  ({ format: REFERENCE_TABLES_FORMAT, state: 'unknown', why: `the pinned tree could not be listed (${reason})` });
+
+/** Whether a pack declares a recognizer: the packs whose pack set makes `referenceTables` Unknown where the tree cannot be listed. */
+export const declaresRecognizer = (pack: ShapePack): boolean => pack.format === SHAPE_PACK_FORMAT_V3 && (pack.recognizers ?? []).length > 0;
+
+/** Whether a value lies more than `REFERENCE_DEPTH_LIMIT` levels below the root. */
+function tooDeep(node: MNode, level: number): boolean {
+  const children = node.kind === 'map' ? node.entries.map((entry) => entry.value) : node.kind === 'array' ? node.items : [];
+  return children.some((child) => level + 1 > REFERENCE_DEPTH_LIMIT || tooDeep(child, level + 1));
 }
 
 /** Whether `path` matches a path pattern: as many segments, each equal to a literal pattern segment, or, for a segment with a `*`,
@@ -90,6 +113,7 @@ export function recognizeRows(text: string, recognizer: Pick<ShapePackRecognizer
   if (parsed.duplicates.some(isRead)) return { ok: false, parseFault: 'duplicate-key' };
   if (parsed.syntax || (DUPLICATES_INVALID[recognizer.format] && parsed.duplicates.length > 0)) return { ok: false, parseFault: 'syntax' };
   if (parsed.root === null) return { ok: false, parseFault: parsed.beyond ? 'beyond-reader' : 'field-type' };
+  const deep = tooDeep(parsed.root, 0);
   const walk = new FieldWalk();
   const rows: RawRow[] = [];
   let node: MNode | undefined = parsed.root;
@@ -112,7 +136,7 @@ export function recognizeRows(text: string, recognizer: Pick<ShapePackRecognizer
     }
   }
   if (walk.fieldType) return { ok: false, parseFault: 'field-type' };
-  if (parsed.beyond || walk.beyond) return { ok: false, parseFault: 'beyond-reader' };
+  if (parsed.beyond || walk.beyond || deep) return { ok: false, parseFault: 'beyond-reader' };
   return { ok: true, rows };
 }
 
@@ -121,19 +145,22 @@ const CONTROL = /[\u0000-\u001f\u007f]/u;
 
 interface Outcome { readonly entry: ManifestFileEntry; readonly read: boolean; readonly rows: readonly ReferenceRow[] }
 
-/** The reference tables of every recognizer the selected packs declare, in selection order and each pack's `recognizers` order; or
- * undefined where none declares one, so check's report carries no member. */
-export async function deriveReferenceTables(packs: readonly ShapePack[], inputs: ManifestInputs): Promise<ReferenceTables | undefined> {
-  const declared = packs.flatMap((pack) => (pack.format === SHAPE_PACK_FORMAT_V3 ? (pack.recognizers ?? []).map((recognizer) => ({ pack, recognizer })) : []));
+/** The reference tables of every recognizer the selected packs declare, in selection order and each pack's `recognizers` order, the
+ * first `REFERENCE_TABLES_LISTED` derived; or undefined where none declares one, so check's report carries no member. Two recognizers
+ * may match one path: each reads it on its own, and every read counts toward `REFERENCE_READ_LIMIT`. */
+export async function deriveReferenceTables(packs: readonly ShapePack[], inputs: ManifestInputs): Promise<DerivedReferenceTables | undefined> {
+  const declared = packs.flatMap((pack) => (declaresRecognizer(pack) ? pack.recognizers!.map((recognizer) => ({ pack, recognizer })) : []));
   if (declared.length === 0) return undefined;
   const { screen } = inputs;
   const isSecretPath = secretPathOf(screen);
   const refusedValue = (value: string): boolean => value.length > MANIFEST_VALUE_LIMIT || CONTROL.test(value) || screen.screenBody(value) === 'secret-detector-match';
   const blobs = [...inputs.entries].filter((entry) => BLOB_MODES.has(entry.mode)).sort((a, b) => byCodeUnit(a.path, b.path));
   const tables: ReferenceTable[] = [];
-  for (const { pack, recognizer } of declared) {
+  let reads = 0, listed = 0;
+  for (const { pack, recognizer } of declared.slice(0, REFERENCE_TABLES_LISTED)) {
     const candidates = blobs.filter((entry) => matchesPathPattern(recognizer.path, entry.path));
-    const disposed = disposeCandidates(candidates, { setsApart: true, readLimit: INFRA_READ_LIMIT }, inputs, isSecretPath);
+    const disposed = disposeCandidates(candidates, { setsApart: true, readLimit: Math.min(INFRA_READ_LIMIT, REFERENCE_READ_LIMIT - reads) }, inputs, isSecretPath);
+    reads += disposed.toRead.length;
     const outcomes: Outcome[] = disposed.unread.map((entry) => ({ entry, read: false, rows: [] }));
     // One read per file, in path order, one after another: a refused read makes that file Unknown and no other.
     for (const entry of disposed.toRead) {
@@ -154,14 +181,20 @@ export async function deriveReferenceTables(packs: readonly ShapePack[], inputs:
     const valuesLeftOut = files.reduce((total, file) => total + (file.valuesLeftOut ?? 0), 0);
     const rows = outcomes.flatMap((o) => o.rows)
       .sort((a, b) => byCodeUnit(a.key, b.key) || byCodeUnit(a.path, b.path) || a.lines[0] - b.lines[0]);
+    const shown = Math.min(rows.length, REFERENCE_ROWS_LISTED - listed);
+    listed += shown;
     tables.push({
       pack: shapePackIdentity(pack), recognizer: recognizer.id, path: recognizer.path, format: recognizer.format, label: 'inferred',
       key: recognizer.key, columns: recognizer.columns,
       candidates: candidates.length, secretPathsLeftOut: disposed.secretPathsLeftOut, setApart: disposed.setApart, inferred, unknown, valuesLeftOut,
       complete: disposed.secretPathsLeftOut === 0 && unknown === 0 && valuesLeftOut === 0,
       files: files.slice(0, INFRA_READ_LIMIT), filesNotListed: Math.max(0, files.length - INFRA_READ_LIMIT),
-      rows: rows.slice(0, REFERENCE_ROWS_LISTED), rowsNotListed: Math.max(0, rows.length - REFERENCE_ROWS_LISTED),
+      rows: rows.slice(0, shown), rowsNotListed: rows.length - shown,
     });
   }
-  return { format: REFERENCE_TABLES_FORMAT, screeningPolicy: { policyId: screen.policyId, policyVersion: screen.policyVersion, sha256: screen.policySha256 }, tables };
+  return {
+    format: REFERENCE_TABLES_FORMAT, state: 'derived',
+    screeningPolicy: { policyId: screen.policyId, policyVersion: screen.policyVersion, sha256: screen.policySha256 },
+    tables, tablesNotListed: declared.length - tables.length,
+  };
 }

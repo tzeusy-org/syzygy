@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { tempDir } from '@syzygy/test-kit';
 import { openPinnedObjectReader } from '@syzygy/polaris-dossier/git-object-reader';
-import { deriveReferenceTables, type ReferenceTables } from '@syzygy/polaris-dossier/reference-tables';
+import { deriveReferenceTables, type DerivedReferenceTables } from '@syzygy/polaris-dossier/reference-tables';
 import { buildDossierScreen } from '@syzygy/polaris-dossier/screen';
 import { shapePackRefusal, type ShapePack } from '@syzygy/polaris-dossier/shape-packs';
 import { rmSync } from 'node:fs';
@@ -21,10 +21,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../../../..');
 const POLICY = new Uint8Array(readFileSync(join(ROOT, '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json')));
 
-let scratch = '', tables: ReferenceTables | undefined, pack: ShapePack, without: ReferenceTables | undefined;
+let scratch = '', tables: DerivedReferenceTables | undefined, pack: ShapePack, without: DerivedReferenceTables | undefined;
 beforeAll(async () => {
   scratch = tempDir('syzygy-reference-tables-');
-  const run = async (commandFiles: boolean): Promise<ReferenceTables | undefined> => {
+  const run = async (commandFiles: boolean): Promise<DerivedReferenceTables | undefined> => {
     const dir = join(scratch, commandFiles ? 'with' : 'without');
     const fixture = buildRedisShapedFixture(dir, { commandFiles });
     const reader = openPinnedObjectReader({ gitDir: join(dir, '.git'), revision: fixture.commit, maxObjectBytes: 1_048_576 });
