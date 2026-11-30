@@ -106,16 +106,20 @@ Predicates, each printed with its denominator:
   Both files are bound bytes, regenerated (never written) by
   `scripts/build_polaris_dependency_unions.py`, so a difference is Unknown
   and needs a signed successor.
-- R8 adoption row pins: for each of the reviewed-version bindings (every
-  call of `_reviewed_version_binding`, read from this file, refused if one
-  does not parse), each ledger row it recognizes that pins a full commit
-  must hold, at that commit, every reviewed subject's bytes (its sha256
-  equal to the subject digest). The commit is read from the tree's own
-  object store, or this checker's for a scratch copy, with no fetch: a
-  commit the clone lacks is Unknown and fails, never passes. Rows outside
-  that population whose pin differs from a subject digest are exempted
-  only by exact name in `ROW_PIN_EXEMPTIONS`, each with its reason, and an
-  entry that no longer describes the ledger fails.
+- R8 adoption row pins: for each reviewed-version binding (every call of
+  `_reviewed_version_binding` in this file, in any statement form, found by
+  `ast`; R8 fails when a call does not read as one, or when the bindings
+  examined differ from the calls found), each ledger row the binding's
+  recognizer accepts that pins a full commit must hold, at that commit,
+  every reviewed subject's bytes (its sha256 equal to the subject digest).
+  The objects are read by one `git cat-file --batch` from the tree's own
+  object store, or this checker's clone for a scratch copy, with no fetch:
+  a commit the clone lacks, or a listed blob it has not fetched, is Unknown
+  and fails, never passes. Ledger rows outside that population are not
+  read; R8 reports their count beside the population (report only). One
+  such row whose pin differs from a subject digest is recorded by exact
+  name in `ROW_PIN_OUTSIDE`, with its reason; R8 fails when the record no
+  longer describes the ledger.
 
 The D10 declared-source2.0 amendment is separate from those ADDED-only
 additions. One explicit VIS-4 ledger row names its actual default source
@@ -12523,20 +12527,13 @@ def scoped_check_outcomes(root, report):
 # R8: each reviewed-version adoption row's pinned commit holds its subjects.
 # --------------------------------------------------------------------------
 
-#: Every call of `_reviewed_version_binding` in this module, read from its own
-#: source: (rows function, version tag constant, subjects constant, label). R8
-#: refuses when a call site does not parse, so a new binding cannot fall out of
-#: the population unseen.
-_REVIEWED_CALL = re.compile(
-    r'return _reviewed_version_binding\(\s*root, (\w+)\(root\), \w+,\s*'
-    r'version_tag=(\w+), subjects_map=(\w+), spec=\w+,.*?label="([^"]+)",\s*\)', re.S)
-
-#: Ledger rows that pin a commit whose bytes differ from a subject digest this
-#: module holds, outside R8's population, each named exactly: (row, commit,
-#: path) -> (sha256 of the path at that commit, reason). R8 checks each entry
-#: still describes the ledger and the object store, and refuses a stale one;
-#: it is never a pattern, so no new row falls under it.
-ROW_PIN_EXEMPTIONS = {
+#: Ledger rows outside R8's population that pin a commit whose bytes differ
+#: from a subject digest this module holds, each recorded by exact name with
+#: its reason: (row, commit, path) -> (sha256 of the path at that commit,
+#: reason). R8 reads no other row outside its population, so an entry is a
+#: recorded explanation, never an exemption from a sweep; R8 fails when one no
+#: longer describes the ledger and the object store.
+ROW_PIN_OUTSIDE = {
     ("A-331", "62791aa4454f2e8fef50fc1341e72c8aa29c3226", CAP1_ROOT_SPEC): (
         "493c6a8c4dbb27a9c04c1fca3b6c07e9de0df74e68912829d205ed9a01accd4e",
         "CAP1 root adjudication is bound by its own Git reading (`cap1_root_git`), not "
@@ -12546,32 +12543,119 @@ ROW_PIN_EXEMPTIONS = {
 }
 
 
-def _reviewed_bindings():
-    """(rows function, tag, subjects, label) per reviewed-version binding, and the call-site count."""
-    text = Path(__file__).read_text(encoding="utf-8")
-    sites = len(re.findall(r"^    return _reviewed_version_binding\(", text, re.M))
-    found = [(globals()[rows], globals()[tag], globals()[subjects], label)
-             for rows, tag, subjects, label in _REVIEWED_CALL.findall(text)]
-    return found, sites
+def _reviewed_calls(source):
+    """Every call of `_reviewed_version_binding` in `source`, in any statement form, by `ast`.
+
+    Returns (population, sites): one (version tag constant, subjects constant,
+    label) per call whose `version_tag` and `subjects_map` are plain names and
+    whose `label` is a string literal, and the number of calls. A call that
+    does not read so is counted in `sites` and missing from the population,
+    which R8 refuses.
+    """
+    import ast
+    population, sites = [], 0
+    for node in ast.walk(ast.parse(source)):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "_reviewed_version_binding"):
+            continue
+        sites += 1
+        keywords = {keyword.arg: keyword.value for keyword in node.keywords}
+        tag, subjects, label = (keywords.get(k) for k in ("version_tag", "subjects_map", "label"))
+        if (isinstance(tag, ast.Name) and isinstance(subjects, ast.Name)
+                and isinstance(label, ast.Constant) and isinstance(label.value, str)):
+            population.append((tag.id, subjects.id, label.value))
+    return population, sites
+
+
+def _names_in(code):
+    """Every global name a code object or any code nested in it loads."""
+    names = set(code.co_names)
+    for const in code.co_consts:
+        if isinstance(const, type(code)):
+            names |= _names_in(const)
+    return names
 
 
 @functools.lru_cache(maxsize=None)
-def _pinned_blob(git_root, oid, rel):
-    """('absent-commit', None), ('absent-path', None) or ('blob', sha256) for `rel` at `oid`.
+def _reviewed_bindings():
+    """This module's reviewed-version bindings as (tag, subjects, label), and its call-site count.
 
-    Only local objects: no replacement objects and no lazy fetch, so a commit
-    this clone lacks is reported absent, never fetched.
+    Only the functions whose code (or code nested in them) loads the name
+    `_reviewed_version_binding` are parsed, each from its own source, so the
+    whole file is never parsed; a function defined in this module, memoized
+    or not, is found whatever its name. Parsed once per process.
     """
-    env = {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
-    base = ["git", "-C", git_root, "-c", "core.hooksPath=/dev/null"]
-    if subprocess.run([*base, "cat-file", "-e", f"{oid}^{{commit}}"], env=env,
-                      capture_output=True).returncode:
-        return "absent-commit", None
-    blob = subprocess.run([*base, "cat-file", "blob", f"{oid}:{rel}"], env=env,
-                          capture_output=True)
-    if blob.returncode:
-        return "absent-path", None
-    return "blob", sha(blob.stdout)
+    import inspect
+    import textwrap
+    population, sites = [], 0
+    for value in list(globals().values()):
+        function = inspect.unwrap(getattr(value, "unmemoized", value))
+        if (inspect.isfunction(function) and function.__module__ == __name__
+                and "_reviewed_version_binding" in _names_in(function.__code__)):
+            names, count = _reviewed_calls(textwrap.dedent(inspect.getsource(function)))
+            population += names
+            sites += count
+    return tuple((globals()[tag], globals()[subjects], label) for tag, subjects, label in population), sites
+
+
+def _is_reviewed_row(line):
+    """A ledger row some reviewed-version binding recognizes, by the recognizer every one of them uses."""
+    return any(_is_reviewed_version_row(line, tag, subjects) for tag, subjects, _l in _reviewed_bindings()[0])
+
+
+#: (object store, commit, path) -> ('absent-commit' | 'unfetched' | 'absent-path', None) or
+#: ('blob', sha256): what one `git cat-file --batch` read found, kept for the process.
+_PIN_READS = {}
+
+
+def _git_env():
+    """Local objects only: no replacement objects and no lazy fetch of a missing one."""
+    return {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
+
+
+def _read_pins(git_root, wanted):
+    """Fill `_PIN_READS` for every (commit, path) in `wanted` with one `git cat-file --batch`.
+
+    Each pair asks two objects, `<commit>^{commit}` and `<commit>:<path>`. A
+    commit the store lacks is 'absent-commit'. A path the commit's tree does
+    not list is 'absent-path'; one it lists whose blob the store lacks (a
+    blobless clone) is 'unfetched'. Both of the last are told apart by one
+    `ls-tree`, only for a pair whose blob is missing.
+    """
+    todo = sorted({pair for pair in wanted if (git_root, *pair) not in _PIN_READS})
+    if not todo:
+        return
+    request = "".join(f"{oid}^{{commit}}\n{oid}:{rel}\n" for oid, rel in todo).encode("utf-8")
+    try:
+        out = subprocess.run(["git", "-C", git_root, "cat-file", "--batch"], input=request,
+                             env=_git_env(), capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        out = b""
+    at, answers = 0, []
+    for _ in range(2 * len(todo)):
+        end = out.find(b"\n", at)
+        if end < 0:
+            answers.append(None)
+            continue
+        header = out[at:end].split(b" ")
+        at = end + 1
+        if header[-1] == b"missing" or len(header) != 3:
+            answers.append(None)
+            continue
+        size = int(header[2])
+        answers.append(out[at:at + size])
+        at += size + 1
+    for index, (oid, rel) in enumerate(todo):
+        commit, blob = answers[2 * index], answers[2 * index + 1]
+        if commit is None:
+            result = ("absent-commit", None)
+        elif blob is not None:
+            result = ("blob", sha(blob))
+        else:
+            listed = subprocess.run(["git", "-C", git_root, "ls-tree", "-z", "--name-only", oid, "--", rel],
+                                    env=_git_env(), capture_output=True).stdout
+            result = ("unfetched", None) if listed.rstrip(b"\0") == rel.encode("utf-8") else ("absent-path", None)
+        _PIN_READS[(git_root, oid, rel)] = result
 
 
 #: The clone this checker file sits in, fixed at import: `ROOT` is rebound to a
@@ -12589,55 +12673,60 @@ def _pin_git_root(root):
     return str(Path(root) if (Path(root) / ".git").exists() else _CHECKER_CLONE)
 
 
-def _is_reviewed_row(line):
-    """A ledger row some reviewed-version binding recognizes (each `x_rows` has its `is_x_row`)."""
-    found = _REVIEWED_CALL.findall(Path(__file__).read_text(encoding="utf-8"))
-    return any(globals()["is_" + rows[:-len("_rows")] + "_row"](line) for rows, *_ in found)
-
-
 def check_row_pins(root, report):
     findings = []
-    found, sites = _reviewed_bindings()
-    if len(found) != sites:
-        findings.append(f"{sites} `_reviewed_version_binding` call sites, {len(found)} read; "
-                        "the population is Unknown")
+    population, sites = _reviewed_bindings()
     git_root = _pin_git_root(root)
-    pinned, pairs = 0, 0
-    for rows, _tag, subjects, label in found:
-        for row in rows(root):
-            commit = re.fullmatch(r"`([0-9a-f]{40})`", row[2]) if len(row) > 2 else None
-            if not commit:
-                continue
-            pinned += 1
-            oid = commit.group(1)
-            for rel, digest in subjects.items():
-                pairs += 1
-                state, got = _pinned_blob(git_root, oid, rel)
-                if state == "absent-commit":
-                    findings.append(f"{label}: {row[0]} pins `{oid}`, a commit this clone does not "
-                                    "hold; the pin is Unknown, never a pass")
-                elif state == "absent-path":
-                    findings.append(f"{label}: {row[0]} pins `{oid}`, which holds no `{rel}`")
-                elif got != digest:
-                    findings.append(f"{label}: {row[0]} pins `{oid}`, whose `{rel}` is sha256 "
-                                    f"{got}, not the reviewed subject {digest}")
-    rows_by_id = {}
-    for line in adoption_table_rows(root):
-        cells = [cell.strip() for cell in line.split("|")[1:-1]]
-        if cells:
-            rows_by_id.setdefault(cells[0], []).append(cells)
+    ledger = [[cell.strip() for cell in line.split("|")[1:-1]] + [line]
+              for line in adoption_table_rows(root)]
+    pinning = [cells for cells in ledger if len(cells) > 3 and re.fullmatch(r"`[0-9a-f]{40}`", cells[2])]
+    work, examined = [], 0
+    for tag, subjects, label in population:
+        examined += 1
+        for cells in pinning:
+            if _is_reviewed_version_row(cells[-1], tag, subjects):
+                work.append((label, cells[0], cells[2][1:-1], subjects))
+    outside = [(identity, oid, rel) for identity, oid, rel in ROW_PIN_OUTSIDE]
+    _read_pins(git_root, [(oid, rel) for _l, _i, oid, subjects in work for rel in subjects]
+               + [(oid, rel) for _i, oid, rel in outside])
+    if examined != sites or len(population) != sites:
+        findings.append(f"{sites} `_reviewed_version_binding` call sites, {len(population)} read and "
+                        f"{examined} examined; the population is Unknown")
+    pairs = 0
+    in_population = set()
+    for label, identity, oid, subjects in work:
+        in_population.add((identity, oid))
+        for rel, digest in subjects.items():
+            pairs += 1
+            state, got = _PIN_READS[(git_root, oid, rel)]
+            if state == "absent-commit":
+                findings.append(f"{label}: {identity} pins `{oid}`, a commit this clone does not "
+                                "hold; the pin is Unknown, never a pass")
+            elif state == "unfetched":
+                findings.append(f"{label}: {identity} pins `{oid}`, whose `{rel}` blob this clone has "
+                                "not fetched; the pin is Unknown, never a pass")
+            elif state == "absent-path":
+                findings.append(f"{label}: {identity} pins `{oid}`, which holds no `{rel}`")
+            elif got != digest:
+                findings.append(f"{label}: {identity} pins `{oid}`, whose `{rel}` is sha256 "
+                                f"{got}, not the reviewed subject {digest}")
     named = []
-    for (identity, oid, rel), (digest, reason) in ROW_PIN_EXEMPTIONS.items():
+    for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
-        rows_here = rows_by_id.get(identity, [])
-        if not any(len(cells) > 2 and cells[2] == f"`{oid}`" for cells in rows_here):
-            findings.append(f"exemption {identity} names `{oid}`, which no {identity} row pins")
-        elif _pinned_blob(git_root, oid, rel) != ("blob", digest):
-            findings.append(f"exemption {identity}: `{rel}` at `{oid}` is no longer the exempted bytes")
+        if not any(cells[0] == identity and cells[2] == f"`{oid}`" for cells in pinning):
+            findings.append(f"recorded outside: {identity} names `{oid}`, which no {identity} row pins")
+        elif (identity, oid) in in_population:
+            findings.append(f"recorded outside: {identity} is in the population")
+        elif _PIN_READS[(git_root, oid, rel)] != ("blob", digest):
+            findings.append(f"recorded outside: `{rel}` at `{oid}` is no longer the recorded bytes")
+    unread = len({(cells[0], cells[2][1:-1]) for cells in pinning} - in_population)
     report.add("R8", "adoption row pins", pairs, findings,
-               note=(f"population: the {len(found)} reviewed-version bindings; {pinned} ledger rows "
-                     f"among them pin a commit, {pairs} (row, subject) pairs read from that commit; "
-                     f"outside it, by name: {'; '.join(named)}"))
+               note=(f"population: the {len(population)} reviewed-version bindings of {sites} "
+                     f"`_reviewed_version_binding` call sites; {len(in_population)} ledger rows among them "
+                     f"pin a commit, {pairs} (row, subject) pairs read from that commit; of the "
+                     f"{len(pinning)} ledger rows that pin a full commit, "
+                     f"{unread} are outside the population and not read (report only); recorded outside it, "
+                     f"by name: {'; '.join(named)}"))
 
 
 @_reverse_cache_scope()
@@ -12913,13 +13002,13 @@ def _tree_framing_mutant(root):
             (REGISTRY, POLICY, FAMILY_SPECS["PWB"]), package, "R6=0")
 
 
-def _repin(new_oid):
-    """The ledger's last reviewed-version row that pins a full commit, with that commit replaced
-    everywhere in the row by `new_oid(commit)`: the newest such row the tree holds, whichever
-    history the selftest has projected it to."""
+def _repin(new_oid, newest=True):
+    """The ledger's last (or, with `newest` false, first) reviewed-version row that pins a full
+    commit, with that commit replaced everywhere in the row by `new_oid(commit)`: the newest or
+    oldest such row the tree holds, whichever history the selftest has projected it to."""
     def mutate(text):
         lines = text.split("\n")
-        for at in range(len(lines) - 1, -1, -1):
+        for at in (range(len(lines) - 1, -1, -1) if newest else range(len(lines))):
             cells = [cell.strip() for cell in lines[at].split("|")[1:-1]]
             if (len(cells) > 2 and re.fullmatch(r"`[0-9a-f]{40}`", cells[2])
                     and _is_reviewed_row(lines[at])):
@@ -12944,11 +13033,16 @@ def mutants(root):
              ["git", "-C", str(_CHECKER_CLONE), "rev-parse", f"{oid}^"], capture_output=True,
              text=True, check=True).stdout.strip()),
          "R8:not the reviewed subject"),
+        ("adoption-row-pin-oldest-predecessor", AGENT_ADOPTIONS,
+         _repin(lambda oid: subprocess.run(
+             ["git", "-C", str(_CHECKER_CLONE), "rev-parse", f"{oid}^"], capture_output=True,
+             text=True, check=True).stdout.strip(), newest=False),
+         "R8:not the reviewed subject"),
         ("adoption-row-pin-unfetched", AGENT_ADOPTIONS,
          _repin(lambda oid: "f" * 40),
          "R8:a commit this clone does not hold"),
         ("adoption-row-pin-exemption-stale", AGENT_ADOPTIONS,
-         _replace("| A-331 | ", "| A-331x | "), "R8:which no A-331 row pins"),
+         _replace("| A-331 | ", "| A-331x | "), "R8:recorded outside: A-331 names"),
         ("stale-act-phrase", cap1["record"], _first_hex_flip(cap1["label"]),
          "R1"),
         ("stale-act-aggregate", AGGREGATE, _first_hex_flip(und["label"]), "R1"),
@@ -23168,6 +23262,7 @@ def _entry_kind_cases(tmp, base, witnesses, failures):
         if got:
             failures.append(f"{name}: must read as before and pass; {got}")
     _fifo_control(tmp, base, witnesses, failures)
+    _r8_cases(tmp, base, witnesses, failures)
     _after_refusal_cases(tmp, base, witnesses, failures)
 
 
@@ -23258,6 +23353,115 @@ def _after_refusal_cases(tmp, base, witnesses, failures):
                           "outcome": "SURVIVED" if got else "killed"})
         if got:
             failures.append(f"{name}: expected {wanted}; {got}")
+
+
+#: R8's code mutants: (name, fragment of this file, its replacement, the
+#: ledger fixture, what the unmutated R8 reports on it). Each replays R8 from
+#: this file's source with the one fragment replaced, over its fixture, and is
+#: killed when R8's findings there differ from the unmutated R8's.
+R8_CODE_MUTANTS = (
+    ("r8-code-skip-one-binding",
+     "    for tag, subjects, label in population:\n        examined += 1\n",
+     "    for tag, subjects, label in population[1:]:\n        examined += 1\n",
+     None, "the population is Unknown"),
+    ("r8-code-absent-commit-passes",
+     '            if state == "absent-commit":\n                findings.append(',
+     '            if state == "absent-commit":\n                continue\n            if False:\n                findings.append(',
+     "unfetched", "a commit this clone does not hold"),
+    ("r8-code-reads-the-working-tree",
+     "            state, got = _PIN_READS[(git_root, oid, rel)]\n",
+     "            state, got = (\"blob\", sha(read_bytes(root, rel) or b\"\"))\n",
+     "predecessor", "not the reviewed subject"),
+    ("r8-code-wrong-subject-path",
+     "            state, got = _PIN_READS[(git_root, oid, rel)]\n",
+     "            state, got = _PIN_READS.get((git_root, oid, CAP1_ROOT_SPEC), (\"absent-path\", None))\n",
+     None, "<no finding>"),
+    ("r8-code-discovery-misses-memoized-bindings",
+     '        function = inspect.unwrap(getattr(value, "unmemoized", value))\n',
+     '        function = value\n',
+     "predecessor", "not the reviewed subject"),
+    ("r8-code-call-count-dropped",
+     "            continue\n        sites += 1\n",
+     "            continue\n",
+     "source", "3 call sites, 2 read"),
+)
+
+#: A module text with three calls, one per statement form, the last with a
+#: label R8 cannot read: R8 must count three call sites and read two.
+R8_CALL_FORMS = '''
+def a_binding(root):
+    return _reviewed_version_binding(root, [], None, version_tag=A_TAG, subjects_map=A_SUBJECTS,
+                                     spec=A_SPEC, label="a")
+
+
+def b_binding(root):
+    text, records, subjects = _reviewed_version_binding(
+        root, rows, None, version_tag=B_TAG, subjects_map=B_SUBJECTS, spec=B_SPEC, label="b")
+    return text
+
+
+def c_binding(root):
+    out = _reviewed_version_binding(root, [], None, version_tag=C_TAG, subjects_map=C_SUBJECTS,
+                                    spec=C_SPEC, label=f"c{1}")
+    return out
+'''
+
+
+def _r8_cases(tmp, base, witnesses, failures):
+    """R8's statement-form control and its code mutants (rule 6, syzygy-3efd.104)."""
+    import types
+    population, sites = _reviewed_calls(R8_CALL_FORMS)
+    got = [] if (sites, [label for _t, _s, label in population]) == (3, ["a", "b"]) else [
+        f"{sites} call sites, labels {[label for _t, _s, label in population]}"]
+    witnesses.append({"mutant": "r8-control-call-forms", "path": "<scripted control>",
+                      "old": "<no call>", "new": "<return, assignment and unreadable calls>",
+                      "expected": "3 call sites, 2 read", "failed": got,
+                      "outcome": "BROKEN" if got else "held"})
+    if got:
+        failures.append(f"r8-control-call-forms: {got}")
+    source = Path(__file__).read_text(encoding="utf-8")
+    parent = lambda oid: subprocess.run(  # noqa: E731
+        ["git", "-C", str(_CHECKER_CLONE), "rev-parse", f"{oid}^"], capture_output=True,
+        text=True, check=True).stdout.strip()
+    fixtures = {None: None, "unfetched": _repin(lambda oid: "f" * 40),
+                "predecessor": _repin(parent)}
+    for name, old, new, fixture, finding in R8_CODE_MUTANTS:
+        commit = subprocess.run(["git", "-C", str(_CHECKER_CLONE), "rev-parse", "HEAD"],
+                                capture_output=True, text=True).stdout.strip()
+        if source.count(old) != 1:
+            failures.append(f"{name}: the fragment is not in this file exactly once")
+            continue
+        module = types.ModuleType(f"r8_mutant_{name.replace('-', '_')}")
+        module.__file__ = __file__
+        exec(compile(source.replace(old, new, 1), __file__, "exec"), module.__dict__)
+        if fixture == "source":
+            mutated = module._reviewed_calls(R8_CALL_FORMS)
+            clean = _reviewed_calls(R8_CALL_FORMS)
+            before, after = (clean[1], len(clean[0])), (mutated[1], len(mutated[0]))
+        else:
+            tree = Path(tmp) / name
+            shutil.copytree(base, tree)
+            if fixtures[fixture] is not None:
+                ledger = tree / AGENT_ADOPTIONS
+                ledger.write_text(fixtures[fixture](ledger.read_text(encoding="utf-8")), encoding="utf-8")
+
+            def findings(mod):
+                report = mod.Report()
+                try:
+                    mod.check_row_pins(tree, report)
+                except Exception as exc:  # a mutant that raises is caught by the selftest too
+                    return [f"raised {type(exc).__name__}"]
+                return report.findings["R8"]
+            here = types.SimpleNamespace(Report=Report, check_row_pins=check_row_pins)
+            before, after = findings(here), findings(module)
+        killed = before != after
+        witnesses.append({"mutant": name, "path": "scripts/check_spec_reconciliation.py",
+                          "old": old, "new": new, "commit": commit,
+                          "expected": f"R8 differs from the unmutated R8 ({finding})",
+                          "failed": ["R8"] if killed else [],
+                          "outcome": "killed" if killed else "SURVIVED"})
+        if not killed:
+            failures.append(f"{name}: R8 under the mutant reads as unmutated")
 
 
 def _fifo_control(tmp, base, witnesses, failures):
