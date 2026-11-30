@@ -117,6 +117,10 @@ export interface LocalPageItem {
   readonly details: readonly string[];
   /** Sources with a page that the item cites. */
   readonly sourceIds: readonly string[];
+  /** A v25 glossary entry's term as the draft writes it (REQ-polaris-generation-034 version 2.76): the entry is titled and linked by it and
+   * its `aliases`, never by its id. Absent for every other item, so an earlier draft renders as before. */
+  readonly term?: string;
+  readonly aliases?: readonly string[];
 }
 
 export interface LocalPageGroup {

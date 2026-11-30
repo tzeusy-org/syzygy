@@ -134,16 +134,23 @@ export function leadInQuotationSpans(text: string, leadIn: string = QUOTE_LEAD_I
   return scanLeadIns(text, leadIn).flatMap(({ found, open, close }) => (found.terminated ? [{ inner: found.inner, open, close }] : []));
 }
 
-function scanLeadIns(text: string, leadIn: string): { found: LeadInQuotation; open: number; close: number }[] {
-  const out: { found: LeadInQuotation; open: number; close: number }[] = [];
+/** Where each quotation of `leadInQuotations` sits, by the same rule, as the range a reader of the author's own words takes out: a
+ * terminated quotation from its opening to just past its closing straight quote, an unterminated one from its opening quote to the next
+ * lead-in or the end of the text. A lead-in without a quote takes out nothing. Ranges are in text order and never overlap. */
+export function leadInQuotedRanges(text: string, leadIn: string = QUOTE_LEAD_IN): { readonly start: number; readonly end: number }[] {
+  return scanLeadIns(text, leadIn).flatMap(({ open, close, limit }) => (open === -1 ? [] : [{ start: open, end: close === -1 ? limit : close + 1 }]));
+}
+
+function scanLeadIns(text: string, leadIn: string): { found: LeadInQuotation; open: number; close: number; limit: number }[] {
+  const out: { found: LeadInQuotation; open: number; close: number; limit: number }[] = [];
   for (let at = text.indexOf(leadIn); at !== -1;) {
     const open = /^\s*"/u.exec(text.slice(at + leadIn.length));
-    if (open === null) { out.push({ found: { terminated: false, kind: 'lead-in-without-quote' }, open: -1, close: -1 }); at = text.indexOf(leadIn, at + leadIn.length); continue; }
+    if (open === null) { out.push({ found: { terminated: false, kind: 'lead-in-without-quote' }, open: -1, close: -1, limit: -1 }); at = text.indexOf(leadIn, at + leadIn.length); continue; }
     const start = at + leadIn.length + open[0].length - 1;
     const next = text.indexOf(leadIn, start);
     const limit = next === -1 ? text.length : next;
     const last = text.lastIndexOf('"', limit - 1);
-    out.push(last <= start ? { found: { terminated: false, kind: 'quotation-unterminated' }, open: start, close: -1 } : { found: { terminated: true, inner: text.slice(start + 1, last) }, open: start, close: last });
+    out.push(last <= start ? { found: { terminated: false, kind: 'quotation-unterminated' }, open: start, close: -1, limit } : { found: { terminated: true, inner: text.slice(start + 1, last) }, open: start, close: last, limit });
     at = next;
   }
   return out;

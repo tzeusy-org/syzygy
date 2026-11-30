@@ -19,6 +19,7 @@ import { CLASS_NOT_CONSENTED, unconsentedClass } from './class-gate.js';
 import type { FigureFit, FigureLayout } from './figure-fit.js';
 import type { ReadingDifference, ReadingLedger } from './reading-ledger.js';
 import type { ImportFacts } from './import-facts.js';
+import type { GlossaryAdvice } from './glossary-terms.js';
 import type { ManifestFacts } from './manifest-facts.js';
 import type { InventoryCoverageAdvice, InventoryOfRecordReader } from './inventory-coverage.js';
 import type { QuestionKindAdvice } from './question-kinds.js';
@@ -78,6 +79,8 @@ export type CheckFindingKind =
   | 'code-highlight' | 'code-note'
   // Version 2.74 (schema v24): a diagram's question, and a page's type and the view it owes.
   | 'figure-question' | 'page-view'
+  // Version 2.76 (schema v25): a terminology entry that declares a second term, or a term or alias another entry already holds.
+  | 'glossary-term'
   // Version 2.10: the check record would be past the read bound, so its bounded form is written.
   | 'check-record-bound';
 
@@ -284,6 +287,9 @@ export interface CheckReportMembers {
   /** A v16 to v18 draft's walk coverage (`walk-coverage.ts`, version 2.58): on the report alone, never a record, and never a finding;
    * absent for any other draft, for such a draft with a schema finding, and where computing it failed. */
   readonly walkCoverage?: WalkCoverage;
+  /** Rule `glossary-coverage` version 1 (`glossary-terms.ts`, version 2.76): advice on the report alone for every draft that parses, never a
+   * record, a page or a finding; `unknown` where computing it failed. It reads the author's own words, each quotation taken out. */
+  readonly glossaryAdvice?: GlossaryAdvice;
 }
 
 /** `file` is null where the run file could not be written, `inRun` then the count this check computed for it. */

@@ -570,6 +570,14 @@ format declares harvesters as data, and check carries one harvest per harvester 
 decision-record cards (title and status, governance-text) and docs-navigation Pole name seeds, all quoted data.
 
 With the decision-record harvest version effective, Polaris has 39 requirements and 816 scenarios.
+
+[Glossary terms amendment 2.76](openspec/changes/dossier-glossary-terms) is agent-adopted in A-374.
+It replaces REQ-polaris-generation-034 from version 2.75, the decision-record harvest (486 to 499 scenarios): draft
+schema v25 gives each terminology item `term`, the term as a reader writes it, and optional `aliases`; a v25 render
+titles and links each glossary entry by them, never by its id; check refuses a second declared term or a repeated
+one, and its report carries `glossaryAdvice`. Brief v33 issues schema v25. Earlier drafts render as before.
+
+With the glossary terms version effective, Polaris has 39 requirements and 829 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
