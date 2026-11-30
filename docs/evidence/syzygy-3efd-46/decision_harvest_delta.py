@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the decision-record harvest version (over declarative recognizers 2.72) from the bytes of the predecessor and the new text. Usage: declarative_recognizers_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the decision-record harvest version (over declarative recognizers 2.72) from the bytes of the predecessor and the new text. Usage: decision_harvest_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -61,7 +61,7 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Three paragraphs added after the reference-tables report paragraph of version 2.72, and five scenarios after version 2.72's last scenario, with four carried lines amended in place (the Case, Observable, Oracle and Falsifier lines cover the new behaviour): a fourth shape-pack format whose `harvesters` declare, as data, a decision-record harvester (a path pattern over Markdown records) or a docs-navigation harvester (a path pattern, a format and the field whose entries are the navigation's top-level entries); their candidates and dispositions, which are the recognizers' of version 2.72 with one more, a class gate admitting only paths the bound screening policy places in `governance-text`; the reading rules for a record's title and Status and for a navigation's entries; and the report member `harvests`. This changes what the text requires: where a selected pack declares a harvester, check's report carries cited decision cards classed governance-text and Pole name seeds; a path of another class, a withheld, excluded or redacted body and a secret-matching path yield nothing. No pack this Syzygy ships declares one, so no brief, brief record, check record, page, `machine.json` or provider-mode byte changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Three paragraphs added after the reference-tables report paragraph of version 2.72, and six scenarios after version 2.72's last scenario, with four carried lines amended in place (the Case, Observable, Oracle and Falsifier lines cover the new behaviour): a fourth shape-pack format whose `harvesters` declare, as data, a decision-record harvester (a path pattern over Markdown records) or a docs-navigation harvester (a path pattern, a format and the field whose entries are the navigation's top-level entries); their candidates and dispositions, which are the recognizers' of version 2.72 with one more, a class gate right after the set-apart rule that reads only paths the bound screening policy places in `governance-text` and counts every other path, as `withheld` where the policy cannot place it, never naming it; the shared 400-read bound, drawn on by the reference tables first; the reading rules for a record's title and Status and for a navigation's entries; and the report member `harvests`. This changes what the text requires: where a selected pack declares a harvester, check's report carries cited decision cards classed governance-text and Pole name seeds; a path of another class, a withheld, excluded or redacted body and a secret-matching path yield nothing, and a withheld candidate makes its harvest incomplete; every harvested string appears only as the text of a member marked `quoted-data`. No pack this Syzygy ships declares one, so no brief, brief record, check record, page, `machine.json` or provider-mode byte changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
@@ -75,7 +75,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 [Observed] The title and preamble (file head, not requirement text) name version {V}. In the requirement, each changed line, with the displaced words and the words that replace them:
 
-{chr(10).join(amend) or '- None: no line of the requirement is amended; the three paragraphs and five scenarios are new lines.'}
+{chr(10).join(amend) or '- None: no line of the requirement is amended; the three paragraphs and six scenarios are new lines.'}
 
 ## Added
 

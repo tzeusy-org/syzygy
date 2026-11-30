@@ -16,7 +16,7 @@
 - the candidates, the class gate, the reading rules and the faults (D3 to D5);
 - the report member `harvests` and its bounds (D6, D8).
 
-Five scenarios follow version 2.72's last (D9). The Case, Observable, Oracle and Falsifier lines each gain one clause. REQ-034 goes from 457 to 462 scenarios, and Polaris from 787 to 792.
+Six scenarios follow version 2.72's last (D9). The Case, Observable, Oracle and Falsifier lines each gain one clause. REQ-034 goes from 457 to 463 scenarios, and Polaris from 787 to 793.
 
 ## Non-goals
 
@@ -24,5 +24,5 @@ Five scenarios follow version 2.72's last (D9). The Case, Observable, Oracle and
 - any shipped pack declaring a harvester, and so any harvest on a real run: a later version, staged with corpus evidence (D7);
 - a card or seed on any page, figure, brief, check record or `machine.json`: they are advice on check's report. A card reaches a page only as a quotation the author's draft makes, verified and classed as every quotation is;
 - a record the policy withholds, such as one under a `decisions` directory: harvesting it would need a policy change, which this version does not make (D3);
-- MADR front matter, a status written other than under a `Status` heading, nested navigation entries, and a navigation file in any format but JSON, TOML and YAML (so no `sidebars.js`, which is code);
+- MADR front matter, a status written other than under a `Status` heading, `.rst` and AsciiDoc records, nested navigation entries, and a navigation file in any format but JSON, TOML and YAML (so no `sidebars.js`, which is code);
 - any draft schema, brief version, rendered page or provider-mode byte.

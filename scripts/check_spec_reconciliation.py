@@ -4171,7 +4171,7 @@ DHARV_REPLACES = (POLARIS_ID + "034",)
 DHARV_COUNT_SCOPE = "With the decision-record harvest"
 DHARV_COUNT_PREFIX = "With the decision-record harvest version effective, Polaris has "
 DHARV_SUBJECTS = {
-    DHARV_SPEC: "3d8522eac7128e9f99f7184e58f67519ff59e5851419a3b911d42dbbc847b0b9",
+    DHARV_SPEC: "5eaeefc3e95b72f6f238b17b45489f3dafa453b5b569d9178d30e2cbb3cd06af",
 }
 DHARV_BOUND_PARTS = len(DHARV_SUBJECTS)
 
