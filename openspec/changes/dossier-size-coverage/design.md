@@ -105,3 +105,5 @@
 | D4 | Note (delta) | Testing the bare substring `conf` is fragile | Repaired: the scenario and the tests check the path segment `conf/` |
 
 [Observed] The naming fix in `be2146ebd` (a directory names a part only where it holds a file no detector matches) was self-found by check:all on the code after the reviewed commit `9fdb70f18`. The review judged it in its delta section.
+
+[Observed] After the rebuild over 2.69, a script compared the code's 2.66 byte-identity pins before and after 2.70 (`docs/evidence/syzygy-3efd-47/size-coverage-pin-moves-2026-11-30.json`). Every file that moved was in the sentence "The bytes that change are those of every operator-agent render: …" except `dossier.json`. Its page list gains the new page's entry, its path and reading depth, and that entry is its whole difference. That sentence now names it; this was self-found after the reviewed commit, and no other sentence or scenario changed.
