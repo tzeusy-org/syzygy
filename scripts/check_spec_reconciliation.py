@@ -18592,7 +18592,7 @@ def pagev_cases(tmp, base, witnesses, failures):
 
 
 def depview_cases(tmp, base, witnesses, failures):
-    """Guard the deployment view' row, its predecessor, its checked spec bytes and its retirement.
+    """Guard the deployment view's row, its predecessor, its checked spec bytes and its retirement.
 
     The selftest base is projected onto the history before the v2.36 source-example advice, so the
     v2.74 page views this version stands on is not effective there either, and the deployment view
@@ -18603,7 +18603,7 @@ def depview_cases(tmp, base, witnesses, failures):
         return
 
     def record(name, rel, old, new, expected, found, held, baseline=False):
-        mutant = f"page-views-{name}"
+        mutant = f"deployment-view-{name}"
         witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
                           "expected": expected, "failed": found,
                           "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
