@@ -10,11 +10,14 @@
  * `escape` emits. It is not a general SVG or XML parser.
  */
 
-const ELEMENTS = new Set(['svg', 'defs', 'marker', 'g', 'rect', 'path', 'text', 'tspan', 'title']);
+// A state figure's numbered badge (version 2.67) is a `circle`: a static shape with a centre and a radius, as inert as a `rect`.
+const ELEMENTS = new Set(['svg', 'defs', 'marker', 'g', 'rect', 'path', 'text', 'tspan', 'title', 'circle']);
 /** Exactly the attributes `renderDiagramSvg` emits (diagram-layout.ts). */
 const ATTRIBUTES = new Set([
   'xmlns', 'viewBox', 'role', 'aria-labelledby', 'aria-describedby', 'id', 'class',
   'x', 'y', 'dy', 'width', 'height', 'rx', 'd',
+  // A state figure's badge (version 2.67): its centre and radius, numbers the layout computes.
+  'cx', 'cy', 'r',
   'refX', 'refY', 'markerWidth', 'markerHeight', 'orient', 'marker-end', 'text-anchor',
   // The derived figure's element identities (version 2.3): inert data, an identity Syzygy wrote (`_tree-root`, `_tree-unit-<k>`, ...).
   'data-derived-id',

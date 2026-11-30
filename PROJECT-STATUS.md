@@ -518,13 +518,20 @@ which a v23 copy of a v20 draft differs by reading depth, and the analogy's halv
 
 With the state figure errata version effective, Polaris has 39 requirements and 762 scenarios.
 
+[CLI and library packs amendment 2.69](openspec/changes/dossier-cli-library-packs) is agent-adopted in A-365.
+It replaces REQ-polaris-generation-034 from version 2.68, the state figure errata (432 to 438 scenarios):
+two more shape packs, `cli@1` and `library@1`, of a second pack format with a page plan, selected by the exact path traits `cli-entry` and
+`library-entry`; a composed plan reaches the brief at the end of the reader standards' Structure section, and the brief stays v29.
+
+With the CLI and library packs version effective, Polaris has 39 requirements and 768 scenarios.
+
 [Size and coverage amendment 2.70](openspec/changes/dossier-size-coverage) is agent-adopted in A-366.
-It replaces REQ-polaris-generation-034 from version 2.68, the state figure errata (432 to 442 scenarios): each
+It replaces REQ-polaris-generation-034 from version 2.69, CLI and library packs (438 to 448 scenarios): each
 operator-agent render measures the pinned tree in first-party bytes, vendored and generated code set apart, picks a
 size tier, partitions the files and maps their coverage as deep-read, derived-only and withheld, Unknown never 0;
 a private repository reads no size, so its bands count files and its tier is Unknown.
 
-With the size and coverage version effective, Polaris has 39 requirements and 772 scenarios.
+With the size and coverage version effective, Polaris has 39 requirements and 778 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

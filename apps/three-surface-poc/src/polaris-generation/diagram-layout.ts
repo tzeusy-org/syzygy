@@ -798,6 +798,98 @@ export function renderSwimlaneSvg(figure: { readonly lanes: readonly FigureClaim
   return figureSvg(index, layout.width, layout.height, `${bands}${order}${heads}${steps}`, true);
 }
 
+
+/**
+ * A state figure (REQ-polaris-generation-034 version 2.67, schema v23), read from identities, references and counts alone, never from a
+ * label's width. State i is a 176 x 56 box at x = 24 and y = 24 + 104 i. A transition whose `to` is the state after its `from`, with no
+ * earlier transition the step between the same two, is a step: a straight arrow at x = 112 from y = 80 + 104 i to y = 128 + 104 i, its
+ * badge at (112, 104 + 104 i). Every other transition takes the next lane, j, at x = 224 + 20 j: it leaves its `from` box's right side at
+ * y = 44 + 104 a, runs to its lane, along it to y = 60 + 104 b and back to the `to` box, its badge midway on the lane. The key starts at
+ * K = 224 + 20 L, row k's badge at (K + 9, 34 + 40 k) and its label from x = K + 26. W = 464 + 20 L, H = max(104 n, 40 t + 40). The layout
+ * throws where a count is outside its bounds (2 to 12 states, 1 to 30 transitions), an identity repeats, a reference names no state or a
+ * state is met by no transition: the figure is then not drawn, and its fit is Unknown.
+ */
+const STATE_PITCH = 104;
+const STATE_LANE_X = 224;
+const STATE_LANE_PITCH = 20;
+const STATE_STEP_X = MARGIN + FIGURE_COLUMN / 2;
+const STATE_BOX_RIGHT = MARGIN + FIGURE_COLUMN;
+const STATE_KEY_PITCH = 40;
+const STATE_KEY_LABEL = 26;
+/** The room a key line has after K + 26: 24 characters of the 13 px figure text at 7.9 px each, 190 px, with 24 px to spare. */
+const STATE_KEY_ROOM = 214;
+const STATE_BADGE = 9;
+
+interface StateEnd { readonly id: string; readonly from: string; readonly to: string }
+export interface StateLayout {
+  readonly width: number; readonly height: number; readonly lanes: number;
+  readonly states: readonly FigureBox[];
+  /** Each transition in draft order: a step or the lane it takes, its path, ending at the box it enters, and its badge's centre. */
+  readonly transitions: readonly { readonly id: string; readonly lane: number | null; readonly d: string; readonly badge: { readonly x: number; readonly y: number } }[];
+  /** The key's left edge K, and each row's badge centre and label start, in draft order. */
+  readonly key: { readonly x: number; readonly rows: readonly { readonly id: string; readonly badge: { readonly x: number; readonly y: number }; readonly labelX: number; readonly top: number }[] };
+}
+
+// Test seam: exported for the tests; production code reaches it only inside this file and `dossier-site.ts`.
+export function layoutState(states: readonly { readonly id: string }[], transitions: readonly StateEnd[]): StateLayout {
+  const index = new Map<string, number>();
+  if (states.length < 2 || states.length > 12 || transitions.length < 1 || transitions.length > 30) throw new Error('figure-count');
+  states.forEach((state, i) => {
+    if (index.has(state.id)) throw new Error('duplicate-node');
+    index.set(state.id, i);
+  });
+  const met = new Set<number>();
+  const stepped = new Set<number>();
+  let lanes = 0;
+  const laid = transitions.map(transition => {
+    const a = index.get(transition.from), b = index.get(transition.to);
+    if (a === undefined || b === undefined) throw new Error('unknown-node');
+    met.add(a).add(b);
+    if (b === a + 1 && !stepped.has(a)) {
+      stepped.add(a);
+      const top = MARGIN + FIGURE_BOX + STATE_PITCH * a;
+      return { id: transition.id, lane: null, d: `M ${num(STATE_STEP_X)} ${num(top)} L ${num(STATE_STEP_X)} ${num(top + 48)}`, badge: { x: STATE_STEP_X, y: top + 24 } };
+    }
+    const lane = lanes++;
+    const x = STATE_LANE_X + STATE_LANE_PITCH * lane, leave = 44 + STATE_PITCH * a, enter = 60 + STATE_PITCH * b;
+    return { id: transition.id, lane, d: `M ${num(STATE_BOX_RIGHT)} ${num(leave)} L ${num(x)} ${num(leave)} L ${num(x)} ${num(enter)} L ${num(STATE_BOX_RIGHT)} ${num(enter)}`,
+      badge: { x, y: (leave + enter) / 2 } };
+  });
+  if (states.some((_, i) => !met.has(i))) throw new Error('figure-unused');
+  const keyX = STATE_LANE_X + STATE_LANE_PITCH * lanes;
+  return {
+    width: keyX + STATE_KEY_LABEL + STATE_KEY_ROOM, height: Math.max(STATE_PITCH * states.length, STATE_KEY_PITCH * transitions.length + 40), lanes,
+    states: states.map((state, i) => ({ id: state.id, x: MARGIN, y: MARGIN + STATE_PITCH * i })),
+    transitions: laid,
+    key: { x: keyX, rows: transitions.map((transition, k) => ({ id: transition.id, badge: { x: keyX + STATE_BADGE, y: 34 + STATE_KEY_PITCH * k }, labelX: keyX + STATE_KEY_LABEL, top: MARGIN + STATE_KEY_PITCH * k })) },
+  };
+}
+
+const stateBadge = (at: { readonly x: number; readonly y: number }, n: number): string =>
+  `<circle class="badge" cx="${num(at.x)}" cy="${num(at.y)}" r="${STATE_BADGE}"/><text class="badge-number" x="${num(at.x)}" y="${num(at.y + 4)}" text-anchor="middle">${n}</text>`;
+
+/** A state figure as static SVG: the transitions' lines, each in its own marking's group with its badge, then the state boxes, then the
+ * key, a row per transition with its badge and its label's lines (wrapped at 22 characters, an Unknown one's last line ending ` ?`). Each
+ * box, transition and key row carries a `<title>` of its whole label and marking. Every text passes through `escape`; the caller must still
+ * pass the result through `assertInertSvg`. */
+export function renderStateSvg(figure: { readonly states: readonly FigureClaim[]; readonly transitions: readonly (FigureClaim & { readonly from: string; readonly to: string })[] },
+  index: number | string, escape: (value: string) => string): string {
+  const layout = layoutState(figure.states, figure.transitions);
+  const title = (element: FigureClaim): string => `<title>${escape(element.label)} (${element.epistemic})</title>`;
+  const lines = figure.transitions.map((transition, k) => {
+    const at = layout.transitions[k]!;
+    return `<g class="edge ${transition.epistemic}">${title(transition)}<path d="${at.d}" marker-end="url(#arrow-${index})"/>${stateBadge(at.badge, k + 1)}</g>`;
+  }).join('');
+  const boxes = figure.states.map((state, i) => figureBox(state, layout.states[i]!, escape)).join('');
+  const key = figure.transitions.map((transition, k) => {
+    const row = layout.key.rows[k]!;
+    const text = figureLines(transition, MESSAGE_CHARS);
+    const baseline = row.badge.y + 5 - (text.length - 1) * 8;
+    return `<g class="key-row ${transition.epistemic}">${title(transition)}${stateBadge(row.badge, k + 1)}<text x="${num(row.labelX)}" y="${num(baseline)}">`
+      + `${text.map((line, i) => `<tspan x="${num(row.labelX)}" dy="${i === 0 ? 0 : 16}">${escape(line)}</tspan>`).join('')}</text></g>`;
+  }).join('');
+  return figureSvg(index, layout.width, layout.height, `${lines}${boxes}${key}`);
+}
 /**
  * A containment (REQ-polaris-generation-034 version 2.23, schema v11): groups drawn as boxes within boxes, read from the tree and its counts
  * alone, never from a label's width. With n top-level groups, column i is 176 px wide at x = 24 + 184 i and W = 40 + 184 n. A group at level

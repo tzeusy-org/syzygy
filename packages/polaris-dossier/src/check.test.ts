@@ -1288,7 +1288,7 @@ describe('check: the command', () => {
     const printed = JSON.parse(a.out.join(''));
     expect(printed.structureRecord).toEqual({
       state: 'derived',
-      rules: ['vendored-path@1', 'generated-path@1', 'language-by-extension@1', 'docs-tree@1', 'tests-path@1', 'manifest-names@1', 'top-level-unit@1', 'server-entry@1'],
+      rules: ['vendored-path@1', 'generated-path@1', 'language-by-extension@1', 'docs-tree@1', 'tests-path@1', 'manifest-names@1', 'top-level-unit@1', 'server-entry@1', 'cli-entry@1', 'library-entry@1'],
       files: 9, secretPathsLeftOut: 1, submodules: 0,
       units: [{ unit: '"docs"', files: 2 }, { unit: '"src"', files: 4 }], unitsNotListed: 0, rootFiles: 2,
       vendored: { rule: 'vendored-path@1', files: 0, listed: [], notListed: 0 },
@@ -1299,6 +1299,8 @@ describe('check: the command', () => {
         tests: { rule: 'tests-path@1', files: 0 },
         packages: { rule: 'manifest-names@1', shape: 'no-package-manifest', listed: [], notListed: 0 },
         serverEntry: { rule: 'server-entry@1', holds: false, listed: [], notListed: 0 },
+        cliEntry: { rule: 'cli-entry@1', holds: false, listed: [], notListed: 0 },
+        libraryEntry: { rule: 'library-entry@1', holds: false, listed: [], notListed: 0 },
       },
       note: expect.stringContaining('Derived by Syzygy from the paths and modes of the pinned tree alone'),
     });
@@ -2312,11 +2314,11 @@ describe('check: the worth-knowing mark (schema v13)', () => {
     }
   });
 
-  it('refuses a draft naming v23, a number another change holds and this code does not implement, as an unknown version, never as v10 or v13', async () => {
-    for (const version of ['polaris-dossier-local-draft-v23']) {
+  it('refuses a draft naming v24, a number another change holds and this code does not implement, as an unknown version, never as v10 or v13', async () => {
+    for (const version of ['polaris-dossier-local-draft-v24']) {
       const result = await findingsOf(drafted(version, (d) => { d.hero = HERO_OMITTED; d.sections[0].paragraphs[0].worthKnowing = true; }));
       expect(result.outcome, version).toBe('findings');
-      expect(listed(result).filter(({ at }) => at === '$.schemaVersion'), version).toEqual([{ kind: 'schema', at: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21, polaris-dossier-local-draft-v22' }]);
+      expect(listed(result).filter(({ at }) => at === '$.schemaVersion'), version).toEqual([{ kind: 'schema', at: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21, polaris-dossier-local-draft-v22, polaris-dossier-local-draft-v23' }]);
     }
   });
   // Version 2.37 (syzygy-5dhm.43): the choice floor on check's report, from the understanding record, never in the check record.
@@ -2572,11 +2574,11 @@ describe('check: source-example advice', () => {
     expect(JSON.stringify(refused)).not.toContain('sourceExampleAdvice');
   });
 
-  it('omits advice for an earlier schema, unsupported v23 and the bounded check', async () => {
+  it('omits advice for an earlier schema, unsupported v24 and the bounded check', async () => {
     const earlier = report(await runCheck(drafted(draft => { draft.schemaVersion = 'polaris-dossier-local-draft-v10'; })));
     expect(earlier.findings).toEqual([]);
     expect(earlier).not.toHaveProperty('sourceExampleAdvice');
-    const unsupported = report(await runCheck(drafted(draft => { draft.schemaVersion = 'polaris-dossier-local-draft-v23'; })));
+    const unsupported = report(await runCheck(drafted(draft => { draft.schemaVersion = 'polaris-dossier-local-draft-v24'; })));
     expect(unsupported.findings).toContainEqual(expect.objectContaining({ kind: 'schema', at: '$.schemaVersion' }));
     expect(unsupported).not.toHaveProperty('sourceExampleAdvice');
 

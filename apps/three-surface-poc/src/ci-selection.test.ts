@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DOSSIER_CORPUS_MANIFEST, dossierCorpusReaders } from '../../../ci-reader-inventory.js';
+import { DOSSIER_CORPUS_MANIFESTS, dossierCorpusReaders } from '../../../ci-reader-inventory.js';
 import {
   DECLARED_READERS, FULL_RUN_TRIGGERS, ROOTED, WALKS, matchesPullRequestCheckout, namesPath, parseGitPathList, parseNameStatus,
   planSelection as select, readerTokens, type ChangedPath,
@@ -217,7 +217,7 @@ describe('tracked dossier corpus reader inputs', () => {
     overrides: ReadonlyMap<string, Uint8Array | undefined> = new Map(),
     otherModules: ReadonlyMap<string, string> = new Map(),
   ) => {
-    const paths = new Set([reader, implementation, DOSSIER_CORPUS_MANIFEST]);
+    const paths = new Set<string>([reader, implementation, ...DOSSIER_CORPUS_MANIFESTS]);
     return select(changed, () => otherModules, (modules) => dossierCorpusReaders(modules, (path) => {
       if (overrides.has(path)) return overrides.get(path);
       return paths.has(path) ? fromCheckout(path) : undefined;
@@ -226,7 +226,7 @@ describe('tracked dossier corpus reader inputs', () => {
   const fullReason = (path: string) => `tracked test reader (${reader}): ${path}`;
 
   it('runs full for direct inputs and every matching member, including a newly tracked path', () => {
-    for (const path of [DOSSIER_CORPUS_MANIFEST, costs, '.claude/skills/polaris-dossier/SKILL.md', `${references}/new-reference.md`]) {
+    for (const path of [...DOSSIER_CORPUS_MANIFESTS, costs, '.claude/skills/polaris-dossier/SKILL.md', `${references}/new-reference.md`]) {
       expect(withInventory([M('A', path)]), path).toMatchObject({ mode: 'full', reasons: [fullReason(path)] });
     }
   });
@@ -266,11 +266,15 @@ describe('tracked dossier corpus reader inputs', () => {
 
   it('names a malformed or unavailable declaration rather than choosing a narrow plan', () => {
     const changed = [M('M', 'docs/other.md')];
-    const malformed = JSON.parse(fromCheckout(DOSSIER_CORPUS_MANIFEST).toString('utf8'));
-    malformed.mechanismVersion.members[0].path = 'docs/*/outside.md';
-    for (const bytes of [undefined, Buffer.from([0xff]), Buffer.from('{'), Buffer.from(JSON.stringify(malformed))]) {
-      expect(withInventory(changed, new Map([[DOSSIER_CORPUS_MANIFEST, bytes]])).reasons)
-        .toEqual(['Tracked dossier corpus reader manifest could not be read exactly']);
+    for (const manifest of DOSSIER_CORPUS_MANIFESTS) {
+      const malformed = JSON.parse(fromCheckout(manifest).toString('utf8'));
+      malformed.mechanismVersion.members[0].path = 'docs/*/outside.md';
+      const otherFormat = JSON.parse(fromCheckout(manifest).toString('utf8'));
+      otherFormat.format = 'polaris-dossier-corpus/3';
+      for (const bytes of [undefined, Buffer.from([0xff]), Buffer.from('{'), Buffer.from(JSON.stringify(malformed)), Buffer.from(JSON.stringify(otherFormat))]) {
+        expect(withInventory(changed, new Map([[manifest, bytes]])).reasons, manifest)
+          .toEqual(['Tracked dossier corpus reader manifest could not be read exactly']);
+      }
     }
   });
 });
