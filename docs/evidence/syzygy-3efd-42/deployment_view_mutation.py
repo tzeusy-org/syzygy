@@ -32,7 +32,7 @@ MUTANTS = [
     ('dv-module-dropped', DV, "      case 'terraform-module': return [{ id: fact.id, label: `module ${text(fact, 'name')}` }];\n", ""),
     ('dv-module-word', DV, "label: `module ${text(fact, 'name')}`", "label: `${text(fact, 'name')}`"),
     ('dv-port-boxed', DV, "      default: return [];", "      case 'service-port': return [{ id: fact.id, label: text(fact, 'port') }];\n      default: return [];"),
-    ('dv-too-many-drawn', DV, "  if (boxes.length > DEPLOYMENT_VIEW_MAX_BOXES) return { state: 'too-many', reason: null, boxes, arrows: [] };\n", ""),
+    ('dv-too-many-drawn', DV, "  if (boxes.length > DEPLOYMENT_VIEW_MAX_BOXES) return { state: 'too-many', reason, boxes, arrows: [] };\n", ""),
     ('dv-arrow-any-file', DV, "facts.find((fact) => fact.fact === 'service' && fact.path === path && ", "facts.find((fact) => fact.fact === 'service' && "),
     ('dv-arrow-reversed', DV, "[{ id: fact.id, from, to }]", "[{ id: fact.id, from: to, to: from }]"),
     ('dv-arrow-undeclared-drawn', DV, "return from === undefined || to === undefined ? [] : [{ id: fact.id, from, to }];", "return from === undefined ? [] : [{ id: fact.id, from, to: to ?? from }];"),
