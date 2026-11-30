@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the decision-record harvest version (over atlas pages 2.73) from the bytes of the predecessor and the new text. Usage: decision_harvest_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the decision-record harvest version (over page views 2.74) from the bytes of the predecessor and the new text. Usage: decision_harvest_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
@@ -7,7 +7,7 @@ import sys
 
 W = pathlib.Path(sys.argv[1])
 V = '2.75'
-PRED = 'openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md'
+PRED = 'openspec/changes/dossier-page-views/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-decision-harvest/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -61,11 +61,11 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Three paragraphs added after the reference-tables report paragraph of version 2.72, and six scenarios after version 2.73's last scenario, with four carried lines amended in place (the Case, Observable, Oracle and Falsifier lines cover the new behaviour): a fourth shape-pack format whose `harvesters` declare, as data, a decision-record harvester (a path pattern over Markdown records) or a docs-navigation harvester (a path pattern, a format and the field whose entries are the navigation's top-level entries); their candidates and dispositions, which are the recognizers' of version 2.72 with one more, a class gate right after the set-apart rule that reads only paths the bound screening policy places in `governance-text` and counts every other path, as `withheld` where the policy cannot place it, never naming it; the shared 400-read bound, drawn on by the reference tables first; the reading rules for a record's title and Status and for a navigation's entries; and the report member `harvests`. This changes what the text requires: where a selected pack declares a harvester, check's report carries cited decision cards classed governance-text and Pole name seeds; a path of another class, a withheld, excluded or redacted body and a secret-matching path yield nothing, and a withheld candidate makes its harvest incomplete; every harvested string appears only as the text of a member marked `quoted-data`. No pack this Syzygy ships declares one, so no brief, brief record, check record, page, `machine.json` or provider-mode byte changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Three paragraphs added after the reference-tables report paragraph of version 2.72, and six scenarios after version 2.72's last recognizer scenario, with four carried lines amended in place (the Case, Observable, Oracle and Falsifier lines cover the new behaviour): a fourth shape-pack format whose `harvesters` declare, as data, a decision-record harvester (a path pattern over Markdown records) or a docs-navigation harvester (a path pattern, a format and the field whose entries are the navigation's top-level entries); their candidates and dispositions, which are the recognizers' of version 2.72 with one more, a class gate right after the set-apart rule that reads only paths the bound screening policy places in `governance-text` and counts every other path, as `withheld` where the policy cannot place it, never naming it; the shared 400-read bound, drawn on by the reference tables first; the reading rules for a record's title and Status and for a navigation's entries; and the report member `harvests`. This changes what the text requires: where a selected pack declares a harvester, check's report carries cited decision cards classed governance-text and Pole name seeds; a path of another class, a withheld, excluded or redacted body and a secret-matching path yield nothing, and a withheld candidate makes its harvest incomplete; every harvested string appears only as the text of a member marked `quoted-data`. No pack this Syzygy ships declares one, so no brief, brief record, check record, page, `machine.json` or provider-mode byte changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier atlas pages version 2.73, row A-371, tag `polaris-dossier-atlas-pages-v2.73`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.73. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.73's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier page views version 2.74, row A-372, tag `polaris-dossier-page-views-v2.74`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.74. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.73's, byte for byte.
 
 ## Carried unchanged
 
