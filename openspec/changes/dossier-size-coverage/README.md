@@ -11,12 +11,12 @@
 |---|---|
 | `proposal.md` | Why, what changes, non-goals |
 | `design.md` | The label and numbers, each decision with its alternatives, composition and bytes, residuals |
-| `SEMANTIC-DELTA.md` | Exactly what changes against the version 2.68 text (state figure errata), generated from the bytes |
+| `SEMANTIC-DELTA.md` | Exactly what changes against the version 2.69 text (CLI and library packs), generated from the bytes |
 | `proposed/polaris-generation/spec.md` | The complete MODIFIED requirement |
-| `GOVERNING-DEPENDENCIES.json` | The union of its warrants (checked by `scripts/check_spec_reconciliation.py` R4); version 2.68's, unchanged |
+| `GOVERNING-DEPENDENCIES.json` | The union of its warrants (checked by `scripts/check_spec_reconciliation.py` R4); version 2.69's, unchanged |
 | `tasks.md` | Delivery |
 
-[Observed] `scripts/check_spec_reconciliation.py` composes this version after 2.68 only once two conditions hold. First, one seven-column ledger row carries its tag, names the installing commit, links the spec at that commit and gives a revert. Second, the spec still hashes to the bytes the row binds. Until then the version is pending and the effective REQ-034 is version 2.68's.
+[Observed] `scripts/check_spec_reconciliation.py` composes this version after 2.69 only once two conditions hold. First, one seven-column ledger row carries its tag, names the installing commit, links the spec at that commit and gives a revert. Second, the spec still hashes to the bytes the row binds. Until then the version is pending and the effective REQ-034 is version 2.69's.
 
 ## Rollback after a veto
 
@@ -25,4 +25,4 @@
 3. Then revert the commits the row names, with its recorded command.
 4. Append a new row recording the veto. A vetoed change is not adopted again without the owner.
 
-With the veto row in place, the checker reads the version 2.68 text as effective again.
+With the veto row in place, the checker reads the version 2.69 text as effective again.

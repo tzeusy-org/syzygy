@@ -1,12 +1,12 @@
 # Design — size and coverage (version 2.70)
 
-[Inferred] This is version 2.70 of REQ-polaris-generation-034, for syzygy-3efd.47 (pursuit 2026-11-21 wave 4, Q10 slice 1). It is drafted on `agent/syzygy-3efd.47-spec` over state figure errata 2.68 (`dossier-state-figures-errata`, row A-364, tag `polaris-dossier-state-figures-errata-v2.68`), the newest REQ-034 version on main at `9ea1105a7`.
+[Inferred] This is version 2.70 of REQ-polaris-generation-034, for syzygy-3efd.47 (pursuit 2026-11-21 wave 4, Q10 slice 1). It is drafted on `agent/syzygy-3efd.47-spec` over state figure errata 2.68 (`dossier-state-figures-errata`, row A-364, tag `polaris-dossier-state-figures-errata-v2.68`), the newest REQ-034 version on main at `9ea1105a7`, and rebuilt on 2026-11-30 over CLI and library packs 2.69 (`dossier-cli-library-packs`, row A-365, tag `polaris-dossier-cli-library-packs-v2.69`) once that landed on main (#1092).
 
 ## D1. The version label, the predecessor and the numbers
 
 - [Observed] A sweep of main and all 499 `origin` branches on 2026-11-29 found REQ-034 versions up to 2.84 on main, 2.69 claimed by the CLI and library packs change (`dossier-cli-library-packs`, syzygy-3efd.44, rows up to A-365 on `agent/syzygy-3efd.44-spec`), and 2.81 and 2.82 given to other lanes (row A-361's note). No ref names 2.70. So this change takes 2.70, row A-366 and tag `polaris-dossier-size-coverage-v2.70`. The review re-ran the sweep over 504 refs and found the same.
-- [Observed] Built over 2.68, the effective text on main. If 2.69 lands first, this version is rebuilt over it by the build script's four predecessor constants. Its anchors are the first sentence of 2.84's review-page paragraph and the two amended lines (D2, D4); 2.69 would have to change one of them to break the build.
-- [Observed] REQ-034 goes from 432 to 442 scenarios. No draft schema or brief version is taken.
+- [Observed] Built over 2.68, the effective text on main when drafted and reviewed. 2.69 landed first, so on 2026-11-30 this version was rebuilt over it by the build script's four predecessor constants alone. A line diff shows the rebuilt text differs from the reviewed one by exactly the lines 2.69 changes in 2.68, apart from the title and the opening paragraph, so no sentence this version adds or amends moved. Its anchors are the first sentence of 2.84's review-page paragraph and the two amended lines (D2, D4); 2.69 would have to change one of them to break the build.
+- [Observed] REQ-034 goes from 438 to 448 scenarios (432 to 442 as reviewed over 2.68). No draft schema or brief version is taken.
 
 ## D2. First-party bytes: what is counted, and how a size is read
 

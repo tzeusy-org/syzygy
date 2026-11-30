@@ -7,3 +7,4 @@
 - [ ] Create the version tag `polaris-dossier-size-coverage-v2.70` at the installing commit once it is on the default branch.
 - [x] One independent fresh-context review (CC-REV-4), arranged by the lead; raw retained (`docs/reviews/syzygy-3efd-47/R-SIZECOV-SPEC-1-RAW.md`), findings dispositioned in `design.md` and repaired.
 - [ ] The code, on `agent/syzygy-3efd.47`, after the review.
+- [x] Rebuild over CLI and library packs 2.69 once it landed on main (2026-11-30): the build script's predecessor constants alone, the semantic delta regenerated, the overlay rewired after 2.69, census 448 and 778.
