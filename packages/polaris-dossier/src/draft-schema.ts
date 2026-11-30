@@ -697,11 +697,11 @@ export const stateDraftSchema = (parameters: DraftSchemaParameters): DraftSchema
 export const QUESTION_FIELD = 'question';
 export const PAGE_TYPE_FIELD = 'pageType';
 export const VIEW_OMITTED_FIELD = 'viewOmitted';
-export const QUESTION_DESCRIPTION = 'Required. The one question the figure answers, as a reader would ask it: 1 to 300 characters, not white space alone. '
+export const QUESTION_DESCRIPTION = 'Required. The one question the figure answers, as a reader would ask it: 1 to 300 code points, not white space alone. '
   + 'Syzygy prints it in the figure\'s caption, under its title.';
 export const PAGE_TYPE_DESCRIPTION = 'Required. The type of page this is, from page-view table polaris-dossier-page-views-v1: building-blocks, runtime, '
   + 'deployment, workflow, alternatives or narrative. Read by check alone and never published.';
-export const VIEW_OMITTED_DESCRIPTION = 'Optional. Why this page draws no figure of the view its type owes: 1 to 300 characters, not white space alone. '
+export const VIEW_OMITTED_DESCRIPTION = 'Optional. Why this page draws no figure of the view its type owes: 1 to 300 code points, not white space alone. '
   + 'Read by check alone and never published.';
 /** Any string: the bounds and the table are the `figure-question` and `page-view` findings' (page-views.ts), so the schema check reports a
  * member that is not a string and nothing else. */

@@ -439,7 +439,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   }
   // Version 2.74: after every finding version 2.73 reports but 2.57's identity screening, a v24 draft's figure-question findings and then its
   // page-view findings, read from the draft before its page scaffolding is stripped. A member that is not a string is the schema check's.
-  if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged));
+  if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings));
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.

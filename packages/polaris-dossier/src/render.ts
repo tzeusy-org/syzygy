@@ -1372,6 +1372,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       // in its section, as it renders there unmarked, so the callout never carries an Unknown or withheld claim under "Worth knowing".
       // A v21 draft takes reading depth (version 2.65): its sections render each part at its depth, with the switch in the legend.
       ...(hasDepthForm(doc['schemaVersion']) ? { readingDepth: true as const } : {}),
+      ...(hasPageViewForm(doc['schemaVersion']) ? { figureQuestions: true as const } : {}),
       // A v22 draft's running example (version 2.66): where check placed every step on a page, its title, screened as a short label is,
       // and its steps' and passed-by sections' pages. The reasons are never read.
       ...runningExampleOf(doc, screen),

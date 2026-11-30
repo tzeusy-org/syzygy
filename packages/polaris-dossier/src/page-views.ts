@@ -40,9 +40,9 @@ export const isBoundedText = (value: string): boolean => {
 const kindsWords = (kinds: readonly string[]): string => (kinds.length === 1 ? kinds[0]! : `${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}`);
 
 export const PAGE_VIEW_DETAIL = Object.freeze({
-  question: (diagram: string) => `${diagram}: \`question\` is the one question the figure answers, 1 to 300 characters and not white space alone`,
+  question: (diagram: string) => `${diagram}: \`question\` is the one question the figure answers, 1 to 300 code points and not white space alone`,
   pageType: (place: string) => `${place}: \`pageType\` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative`,
-  viewOmitted: (place: string) => `${place}: \`viewOmitted\` says, in 1 to 300 characters and not white space alone, why the page has no figure of its view`,
+  viewOmitted: (place: string) => `${place}: \`viewOmitted\` says, in 1 to 300 code points and not white space alone, why the page has no figure of its view`,
   missing: (place: string, type: string) => `${place}: page type ${type} owes a figure of kind ${kindsWords(PAGE_VIEW_TABLE[type]!)}, produced and homed on it; draw one, or say why it has none in \`viewOmitted\``,
   drawn: (place: string) => `${place}: the page draws the view its type owes; remove \`viewOmitted\``,
   owesNone: (place: string) => `${place}: the page owes no view; remove \`viewOmitted\``,
@@ -60,12 +60,23 @@ function pagesOf(doc: Doc): { readonly page: Doc; readonly at: string; readonly 
 
 const produced = (value: Doc): boolean => isRecord(value['disposition']) && value['disposition']['kind'] === 'produced';
 
+/** Whether `at` is `path` or a path below it. */
+const atOrBelow = (at: string, path: string): boolean => at === path || at.startsWith(`${path}.`) || at.startsWith(`${path}[`);
+
 /** The findings of a v24 draft, in the requirement's order: the `figure-question` findings in diagram order, then the `page-view` findings,
  * the sections' and then the deep dives', a page's at its `pageType` before its at its `viewOmitted`. A member that is not a string is the
- * schema check's and draws none of them. None in any other version. */
-export function pageViewFindings(doc: Doc): CheckFinding[] {
+ * schema check's and draws none of them. `prior` is every finding check reported before them: a page draws no missing-view finding where
+ * a diagram that may be meant for it is malformed (review R-VIEWS-SPEC-1 note 7). None in any other version. */
+export function pageViewFindings(doc: Doc, prior: readonly CheckFinding[]): CheckFinding[] {
   if (!hasPageViewForm(doc['schemaVersion'])) return [];
   const diagrams = list(doc['diagrams']).flatMap((diagram, i) => (isRecord(diagram) ? [{ diagram, i }] : []));
+  // Any diagram's `home` with a finding at or below it: the page it is meant for cannot be read, so no page is told to draw one.
+  const homeUnread = diagrams.some(({ i }) => prior.some((finding) => atOrBelow(finding.at, `$.diagrams[${i}].home`)));
+  // A diagram with a `schema` or `figure-kind` finding at or below it.
+  const malformed = (i: number): boolean => prior.some((finding) => (finding.kind === 'schema' || finding.kind === 'figure-kind') && atOrBelow(finding.at, `$.diagrams[${i}]`));
+  // In a draft carrying `poles`, a section no Pole lists renders on no page and owes no view (note 2).
+  const poles = doc['poles'];
+  const listed = Array.isArray(poles) ? new Set(poles.flatMap((pole) => (isRecord(pole) ? list(pole['sections']) : []))) : undefined;
   const out: CheckFinding[] = [];
   for (const { diagram, i } of diagrams) {
     const question = diagram[QUESTION_FIELD];
@@ -86,13 +97,14 @@ export function pageViewFindings(doc: Doc): CheckFinding[] {
     }
     if (!typed || (omits && typeof omitted !== 'string')) continue;
     const kinds = PAGE_VIEW_TABLE[type as string]!;
-    const owes = kinds.length > 0 && produced(page);
-    const has = owes && diagrams.some(({ diagram }) => {
+    const owes = kinds.length > 0 && produced(page) && (home !== 'section' || listed === undefined || listed.has(page['id']));
+    const homedHere = diagrams.filter(({ diagram }) => {
       const target = isRecord(diagram['home']) ? diagram['home'] : undefined;
-      return target !== undefined && target['kind'] === home && typeof page['id'] === 'string' && target['target'] === page['id']
-        && typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram);
+      return target !== undefined && target['kind'] === home && typeof page['id'] === 'string' && target['target'] === page['id'];
     });
-    if (owes && !has && !omits) out.push({ kind: 'page-view', at: `${at}.${PAGE_TYPE_FIELD}`, detail: PAGE_VIEW_DETAIL.missing(place, type as string) });
+    const has = owes && homedHere.some(({ diagram }) => typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram));
+    const unread = homeUnread || homedHere.some(({ i }) => malformed(i));
+    if (owes && !has && !omits && !unread) out.push({ kind: 'page-view', at: `${at}.${PAGE_TYPE_FIELD}`, detail: PAGE_VIEW_DETAIL.missing(place, type as string) });
     else if (omits && has) out.push({ kind: 'page-view', at: `${at}.${VIEW_OMITTED_FIELD}`, detail: PAGE_VIEW_DETAIL.drawn(place) });
     else if (omits && !owes) out.push({ kind: 'page-view', at: `${at}.${VIEW_OMITTED_FIELD}`, detail: PAGE_VIEW_DETAIL.owesNone(place) });
   }

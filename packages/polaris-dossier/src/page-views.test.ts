@@ -212,11 +212,11 @@ function viewDraft(sections: Doc[], diagrams: Doc[], deepDives: Doc[] = [], vers
     ...deepDives.map((d) => ({ home: { kind: 'deep-dive', target: d['id'] }, omitted: 'The page explains it in words.' }))];
   return doc;
 }
-const kindsOf = (findings: readonly { readonly kind: string }[], ...kinds: string[]) => findings.filter((f) => kinds.includes(f.kind));
+const kindsOf = <F extends { readonly kind: string }>(findings: readonly F[], ...kinds: string[]): F[] => findings.filter((f) => kinds.includes(f.kind));
 const OWES = (place: string, type: string, kinds: string): string => `${place}: page type ${type} owes a figure of kind ${kinds}, produced and homed on it; draw one, or say why it has none in \`viewOmitted\``;
-const QUESTION_DETAIL = (diagram: string): string => `${diagram}: \`question\` is the one question the figure answers, 1 to 300 characters and not white space alone`;
+const QUESTION_DETAIL = (diagram: string): string => `${diagram}: \`question\` is the one question the figure answers, 1 to 300 code points and not white space alone`;
 const TYPE_DETAIL = (place: string): string => `${place}: \`pageType\` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative`;
-const OMIT_DETAIL = (place: string): string => `${place}: \`viewOmitted\` says, in 1 to 300 characters and not white space alone, why the page has no figure of its view`;
+const OMIT_DETAIL = (place: string): string => `${place}: \`viewOmitted\` says, in 1 to 300 code points and not white space alone, why the page has no figure of its view`;
 
 describe('page views: a schema-v24 draft that passes (version 2.74)', () => {
   it('passes check where every page draws the view its type owes, or owes none', async () => {
@@ -270,6 +270,39 @@ describe('page views: a missing view (version 2.74)', () => {
     expect(kindsOf((await findingsOf(A, viewDraft([section('s1', 'narrative'), omitted], []))).findings, 'page-view')).toEqual([]);
   });
 
+  it('counts a figure for its own section alone, and asks no view of a section no Pole lists (R-VIEWS-SPEC-1 note 2)', async () => {
+    const doc = viewDraft([section('a', 'runtime'), section('b', 'narrative'), section('c', 'deployment')], [FLOW('f', on('b'))]);
+    doc['poles'] = [{ label: 'How it runs', sections: ['a', 'b'] }];
+    expect(kindsOf((await findingsOf(A, doc)).findings, 'page-view')).toEqual([
+      { kind: 'page-view', at: '$.sections[0].pageType', detail: OWES('section a', 'runtime', 'flow, sequence, swimlane, state, lifecycle or state-machine') }]);
+    // Listed, the same section owes its view; and an omission on an unlisted section is refused as on a page that owes none.
+    doc['poles'] = [{ label: 'How it runs', sections: ['a', 'b', 'c'] }];
+    expect(kindsOf((await findingsOf(A, doc)).findings, 'page-view').map((f) => f.at)).toEqual(['$.sections[0].pageType', '$.sections[2].pageType']);
+    doc['poles'] = [{ label: 'How it runs', sections: ['a', 'b'] }];
+    doc['sections'][2]['viewOmitted'] = 'Nothing is deployed.';
+    expect(kindsOf((await findingsOf(A, doc)).findings, 'page-view').slice(1)).toEqual([
+      { kind: 'page-view', at: '$.sections[2].viewOmitted', detail: 'section c: the page owes no view; remove `viewOmitted`' }]);
+  });
+
+  it('never tells a page to draw a figure where a diagram that may be meant for it is malformed (R-VIEWS-SPEC-1 note 7)', async () => {
+    const unknownKind = viewDraft([section('run', 'runtime')], [{ ...SEQ('q', on('run')), kind: 'flowchart' }]);
+    const one = (await findingsOf(A, unknownKind)).findings;
+    expect(one.some((f) => f.kind === 'schema' && f.at.startsWith('$.diagrams[0]'))).toBe(true);
+    expect(kindsOf(one, 'page-view')).toEqual([]);
+    const wrongMembers = viewDraft([section('run', 'runtime')], [{ ...FLOW('f', on('run')), transitions: [move('x1', 'e-a', 'e-b', 'Odd')] }]);
+    const two = (await findingsOf(A, wrongMembers)).findings;
+    expect(kindsOf(two, 'figure-kind').map((f) => f.at)).toEqual(['$.diagrams[0].transitions']);
+    expect(kindsOf(two, 'page-view')).toEqual([]);
+    const unresolved = viewDraft([section('run', 'runtime'), section('dp', 'deployment')], [SEQ('q', on('rnu'))]);
+    const three = (await findingsOf(A, unresolved)).findings;
+    expect(three.filter((f) => f.at.startsWith('$.diagrams[0].home')).map((f) => [f.kind, f.at])).toEqual([['unresolved-reference', '$.diagrams[0].home.target']]);
+    expect(kindsOf(three, 'page-view')).toEqual([]);
+    // A malformed diagram on another page does not excuse this one.
+    const elsewhere = viewDraft([section('run', 'runtime'), section('nr', 'narrative')], [{ ...SEQ('q', on('nr')), kind: 'flowchart' }]);
+    expect(kindsOf((await findingsOf(A, elsewhere)).findings, 'page-view')).toEqual([
+      { kind: 'page-view', at: '$.sections[0].pageType', detail: OWES('section run', 'runtime', 'flow, sequence, swimlane, state, lifecycle or state-machine') }]);
+  });
+
   it('names a deep dive as a deep dive, after every section, and takes a figure homed on it as its view', async () => {
     const doc = viewDraft([section('s1', 'runtime')], [STATE('st', on('d2', 'deep-dive'))], [dive('d1', 'deployment'), dive('d2', 'runtime')]);
     expect(kindsOf((await findingsOf(A, doc)).findings, 'page-view')).toEqual([
@@ -301,11 +334,11 @@ describe('page views: a page type, an omission or a question out of bounds (vers
     const { findings } = await findingsOf(A, doc);
     const mine = kindsOf(findings, 'figure-question', 'page-view');
     expect(mine).toEqual([
-      { kind: 'figure-question', at: '$.diagrams[0].question', detail: 'the diagram "d1": `question` is the one question the figure answers, 1 to 300 characters and not white space alone' },
+      { kind: 'figure-question', at: '$.diagrams[0].question', detail: 'the diagram "d1": `question` is the one question the figure answers, 1 to 300 code points and not white space alone' },
       { kind: 'figure-question', at: '$.diagrams[1].question', detail: QUESTION_DETAIL('the diagram "d2"') },
       { kind: 'page-view', at: '$.sections[1].pageType', detail: 'section p1: `pageType` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative' },
       { kind: 'page-view', at: '$.sections[2].pageType', detail: TYPE_DETAIL('section p2') },
-      { kind: 'page-view', at: '$.sections[3].viewOmitted', detail: 'section p3: `viewOmitted` says, in 1 to 300 characters and not white space alone, why the page has no figure of its view' },
+      { kind: 'page-view', at: '$.sections[3].viewOmitted', detail: 'section p3: `viewOmitted` says, in 1 to 300 code points and not white space alone, why the page has no figure of its view' },
       { kind: 'page-view', at: '$.sections[4].viewOmitted', detail: OMIT_DETAIL('section p4') },
     ]);
     expect(findings.slice(-mine.length)).toEqual(mine);
@@ -398,13 +431,31 @@ describe('page views: every figure shows its question in its caption (version 2.
     expect(figureOf(page, 'f')).toContain('<span class="figure-question">Which part calls &lt;store&gt; first?</span></figcaption>');
     expect(page.split(RULE).length - 1).toBe(1);
     expect(page.indexOf(RULE)).toBeGreaterThan(page.indexOf('.figure-html'));
-    for (const [other, body] of files) if (other !== name) expect(body, other).not.toContain('figure-question');
+    // A page with no figure carries neither a question nor the rule; every other page's own figures are Syzygy's (see the next test).
+    for (const [other, body] of files) if (other !== name && !body.includes('<figcaption')) expect(body, other).not.toContain('figure-question');
     // The question is in its caption alone: nowhere else on any page, nor in machine.json.
     for (const question of QUESTIONS) expect([...files.values()].join('').split(question).length - 1, question).toBe(1);
     for (const question of ['Which part calls', 'What does the repository hold?', 'Who asks the server for a key?', 'When is the job busy?', 'Which store takes many writers?']) {
       expect(JSON.stringify(machine), question).not.toContain(question);
     }
     expect(page).not.toMatch(/<script/iu);
+  });
+
+  it('gives each figure Syzygy draws itself its fixed question, and none in a v23 draft (R-VIEWS-SPEC-1 B1)', async () => {
+    const excerpt = { kind: 'code', id: 'x', citation: { id: 'c-x', path: 'README.md', startLine: 1, endLine: 2 } };
+    const doc = viewDraft([section('s1', 'narrative', { paragraphs: [paragraph('p-s1'), excerpt] })], []);
+    const { files } = await rendered(A, doc);
+    const all = [...files.values()].join('');
+    expect(all).toContain('<span class="figure-question">What do these lines of the file say?</span></figcaption>');
+    expect(all).toContain('Derived by Syzygy from the pinned tree<span class="figure-question">What does the repository hold at its top level?</span></figcaption>');
+    for (const [name, body] of files) {
+      if (!body.includes('<figcaption')) continue;
+      const captions = [...body.matchAll(/<figcaption[^>]*>(.*?)<\/figcaption>/gu)].map((m) => m[1]!);
+      for (const caption of captions) expect(caption, name).toMatch(/<span class="figure-question">[^<]+<\/span>$/u);
+      expect(body.split('.figure-question{').length - 1, name).toBe(1);
+    }
+    const older = await rendered(A, { ...viewDraft([section('s1', undefined, { paragraphs: [paragraph('p-s1'), excerpt] })], [], [], V23) });
+    for (const [name, body] of older.files) expect(body, name).not.toContain('figure-question');
   });
 
   it('holds the question in a hero figure\'s caption too', async () => {
@@ -453,7 +504,7 @@ describe('page views: the published schema (version 2.74)', () => {
     const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
     expect(arms.length).toBeGreaterThan(0);
     for (const arm of arms) {
-      expect(arm['properties']['question']).toEqual({ type: 'string', description: 'Required. The one question the figure answers, as a reader would ask it: 1 to 300 characters, not white space alone. Syzygy prints it in the figure\'s caption, under its title.' });
+      expect(arm['properties']['question']).toEqual({ type: 'string', description: 'Required. The one question the figure answers, as a reader would ask it: 1 to 300 code points, not white space alone. Syzygy prints it in the figure\'s caption, under its title.' });
       expect(arm['required']).not.toContain('question');
     }
     for (const member of ['sections', 'deepDives']) {
