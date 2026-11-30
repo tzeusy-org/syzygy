@@ -8,7 +8,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-page-views/proposed/polaris-generation/spec.md` (dossier page views version 2.74, row A-372, tag `polaris-dossier-page-views-v2.74`; sha256 `1cb50d865941620be6c0040ef31ace807a4f7f98a77def1e44306b1c35062c7a`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-deployment-view/proposed/polaris-generation/spec.md`, sha256 `1e31d538781d9005fd18f6240d41135638b7f609d4e51deed9fd1e717cfb033b`) replaces that text, composed after version 2.74. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.74's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `openspec/changes/dossier-page-views/proposed/polaris-generation/spec.md` (dossier page views version 2.74, row A-372, tag `polaris-dossier-page-views-v2.74`; sha256 `1cb50d865941620be6c0040ef31ace807a4f7f98a77def1e44306b1c35062c7a`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`openspec/changes/dossier-deployment-view/proposed/polaris-generation/spec.md`, sha256 `7a12968281de826637a474b655b7d6a44a9ca5f4792150d4ef888676ed26d42e`) replaces that text, composed after version 2.74. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.74's, byte for byte.
 
 ## Carried unchanged
 
@@ -52,7 +52,7 @@ Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (th
 >
 > #### Scenario: A Kubernetes manifest and a Terraform configuration yield their objects, resources and modules
 >
-> - **WHEN** a schema-v26 draft that passes check is rendered over a tree whose candidate files of the three recognizers are `deploy/app.yaml`, a Kubernetes manifest declaring a `Deployment` named `api` and a `Service` named `api`, and `infra/main.tf`, declaring the resource `aws_instance` `web` and the module `vpc` from source `./modules/vpc`
+> - **WHEN** a schema-v26 draft that passes check is rendered over a tree whose candidate files of the three recognizers are a Kubernetes manifest at the path deploy/app.yaml, declaring a `Deployment` named `api` and a `Service` named `api`, and a Terraform configuration at the path infra/main.tf, declaring the resource `aws_instance` `web` and the module `vpc` from source `./modules/vpc`
 > - **THEN** the infrastructure map's deployment figure holds four boxes, in this order, `Deployment api`, `Service api`, `aws_instance web` and `module vpc`, and no arrow, and `computedMaps.deploymentView` is `{"rule": "deployment-view", "ruleVersion": 1, "state": "drawn", "boxes": 4, "arrows": 0}`
 >
 > #### Scenario: A tree that declares nothing yields the reasoned omission

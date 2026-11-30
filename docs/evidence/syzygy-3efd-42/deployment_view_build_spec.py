@@ -189,7 +189,7 @@ SCENARIOS = f'''
 
 #### Scenario: A Kubernetes manifest and a Terraform configuration yield their objects, resources and modules
 
-- **WHEN** a schema-v26 draft that passes check is rendered over a tree whose candidate files of the three recognizers are `deploy/app.yaml`, a Kubernetes manifest declaring a `Deployment` named `api` and a `Service` named `api`, and `infra/main.tf`, declaring the resource `aws_instance` `web` and the module `vpc` from source `./modules/vpc`
+- **WHEN** a schema-v26 draft that passes check is rendered over a tree whose candidate files of the three recognizers are a Kubernetes manifest at the path deploy/app.yaml, declaring a `Deployment` named `api` and a `Service` named `api`, and a Terraform configuration at the path infra/main.tf, declaring the resource `aws_instance` `web` and the module `vpc` from source `./modules/vpc`
 - **THEN** the infrastructure map's deployment figure holds four boxes, in this order, `Deployment api`, `Service api`, `aws_instance web` and `module vpc`, and no arrow, and `computedMaps.deploymentView` is `{{"rule": "deployment-view", "ruleVersion": 1, "state": "drawn", "boxes": 4, "arrows": 0}}`
 
 #### Scenario: A tree that declares nothing yields the reasoned omission
