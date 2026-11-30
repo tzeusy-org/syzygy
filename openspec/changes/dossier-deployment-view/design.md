@@ -1,0 +1,127 @@
+# Design — dossier deployment view (version 2.77)
+
+Each decision below is an agent decision under VIS-4 as amended by D10, recorded here with its alternatives.
+
+## D1. The version label, the predecessor and the numbers
+
+- [Observed] The lead reserved these slots for bead syzygy-3efd.42 on 2026-11-30:
+  - REQ-polaris-generation-034 version 2.77;
+  - row A-375;
+  - draft schema v26 and brief v34, if they are needed.
+- [Observed] Versions 2.75 (syzygy-3efd.46, decision-record harvest) and 2.76 (syzygy-ea4w.8, glossary terms, schema v25, brief v33) hold the versions between. Neither had landed on main when this was drafted.
+- [Observed] So this text is built over page views 2.74 (A-372, `46aa4aaa2`), and rebuilt over each of 2.75 and 2.76 as it lands. The build script changes only its predecessor constants for that: `PREDECESSOR`, `PRED_*` and `ANCHOR`.
+- [Observed] Over 2.74, REQ-034 goes from 480 to 489 scenarios (+9), and Polaris from 810 to 819.
+  - Both counts are by script: `grep -c '^#### Scenario:'` over the two spec files.
+  - After each rebuild, the figures are those of the version beneath plus nine.
+
+## D2. Schema v26 changes no member and is the switch
+
+- [Inferred] The view needs no new author input. The facts it rests on are Syzygy's own (version 2.7 and the infrastructure recognizers of 2.14), and so is the table entry that counts it. But it changes a v26 draft's findings, because a deployment page with no placement then passes, and it changes the render's bytes: the infrastructure map's figure and line, a deployment page's figure and `computedMaps.deploymentView`.
+- [Inferred] The project's rule since 2.33 is that a draft keeps the findings and bytes it was written to get. So the change needs a version switch.
+- [Inferred] Schema v26 is that switch. It is the predecessor schema with only its version constant changed, plus the table named in the `pageType` description. Brief v34 issues it.
+- Alternatives:
+  - (a) Apply to every v24 or later draft. That changes the findings and bytes of drafts written to 2.74's text. Rejected.
+  - (b) Switch on the render alone, with no schema bump. Then check and render would read different tables for the same draft. Rejected.
+  - (c) A new optional member such as `useDerivedView`. That asks the author for something Syzygy can decide from declared facts. Rejected.
+
+## D3. Rule `deployment-view` version 1: what it draws
+
+- [Inferred] It reads three of the five infrastructure recognizers:
+  - `compose-file`;
+  - `kubernetes-manifest`;
+  - `terraform-configuration`.
+- [Inferred] It leaves out `makefile` and `cmake-lists`, because a make target or a CMake target says what is built, not where it runs. Q12's deployment view is "where it runs".
+- Boxes are drawn from the facts:
+  - `service` gives `service <service>`, with `: <image>` where its file lists exactly one image for it;
+  - `kubernetes-object` gives `<kind> <name>`, or `<kind> with no name`;
+  - `terraform-resource` gives `<type> <name>`;
+  - `terraform-module` gives `module <name>`.
+- [Inferred] Arrows come only from `service-depends-on`, within one file and between two declared services. They mean what the file declares, never what happens at run time.
+- [Inferred] No box of one file joins another file's. A Compose service and a Kubernetes object of the same name may be the same thing, but nothing declares that. Joining them would be the guess the bead forbids.
+- [Inferred] Ports draw nothing and stay in the map's list. A port box would double the figure's size and add no relation.
+- [Inferred] The view is one figure, not one per file.
+  - It answers the deployment page's one question.
+  - It is the same figure on the map page and on a deployment page.
+  - It keeps check's decision (drawn or not) to a single count.
+- [Inferred] The bound is the computed-map bound of version 2.9: at most 25 boxes in a drawing. Over the bound, the boxes are listed and not drawn, as the CI pipeline map lists a workflow with too many jobs, so nothing is cut silently.
+  - [Observed] Version 2.9 also says "a large map is a sequence of figures, never one shrunk drawing".
+  - [Inferred] Splitting the view into a sequence of figures would split it at arbitrary box counts. It would then no longer be one view a page can show. Listing keeps it whole.
+- Alternative: one figure per declaring file, as the CI pipeline map does per workflow.
+  - Rejected for this version: a deployment page would then carry many figures, and "drawn" would need a rule across files.
+  - Recorded as a residual.
+
+## D4. Four states, and absence only where Syzygy read everything (VIS-2)
+
+- `drawn`: 1 to 25 boxes.
+- `too-many`: more than 25 boxes.
+- `none-declared`: no box, and the member is established, every candidate file of the three rules was read and listed, and no fact is counted but not listed.
+- `unknown`: no box otherwise, with the first reason that applies:
+  - `manifests`: the member is not established;
+  - `unread`: a candidate file is Unknown or not listed;
+  - `not-listed`: the member counts unlisted facts.
+- [Inferred] Saying "nothing is declared" where a Compose file failed to parse would be a false zero. So the omission sentence needs evidence that every possible declaration was read, and anything less is Unknown.
+- [Inferred] Where boxes exist but some candidate is Unknown, the view is still `drawn`. The coverage line already counts the Unknown files, and the map's existing sentence about facts counted and not listed already warns that a figure may lack some.
+
+## D5. Table v2, and how it interacts with v1
+
+- [Inferred] The page-view table is versioned data, so an entry that changes what counts as a page's view is a new table: `polaris-dossier-page-views-v2`.
+  - Its six rows and their kinds are v1's, byte for byte and in order.
+  - The `deployment` row adds a derived view, `deployment-view`.
+- [Inferred] Table v1 is not edited and stays in force for the drafts written to it (schema v24 and v25). Table v2 is read for schema v26 only.
+- [Inferred] So "adding an entry" never reaches back into a v24 draft's findings. Both tables live side by side in the code as frozen data, and the schema version picks one.
+- [Observed] A sweep of every tracked `.ts`, `.py`, `.md` and `.json` file for `page-views-v1` and `PAGE_VIEW_TABLE` at `46aa4aaa2` finds the table id in:
+  - `page-views.ts`, which defines it;
+  - `draft-schema.ts`, in the comment for v24 and the `pageType` description;
+  - `brief.ts`, in the page-view paragraph, and `brief.test.ts`;
+  - the 2.74 change package and its build scripts;
+  - PROJECT-STATUS and the openspec index;
+  - row A-372.
+- [Observed] No reader outside those publishes the id: the table is never in `machine.json` or a page.
+- [Inferred] The code therefore keeps `PAGE_VIEW_TABLE_ID`/`PAGE_VIEW_TABLE` as v1, adds v2 beside them, and makes the v26 schema description and brief v34 name v2.
+- Alternative: edit v1 in place. Rejected, because a table's identifier would then name two contents.
+
+## D6. Where the view is drawn
+
+- [Inferred] On the infrastructure map, which version 2.14 left without a figure "a later version's". The figure goes immediately before the fact list, as the CI map's figures precede their lists. Its coverage line says which rule drew it.
+- [Inferred] On a produced deployment page with no placement of its own, where the state is `drawn`. It goes where the page's own figures go, so the page leads with the view it owes.
+  - A placement the author draws replaces it, because the author's view is curated and may say more.
+  - Only that page type shows it.
+- [Inferred] The figure's labels are the member's admitted and value-checked fact values, which the map's list already prints. So the figure adds no text the dossier did not already publish.
+- [Inferred] The figure on a page does show that the page is a deployment page, which is the purpose of the view. No `pageType` value is printed anywhere, and `machine.json` lists no pages for it.
+- [Inferred] `computedMaps.deploymentView` gives a reader of `machine.json` the state and counts, Unknown included.
+
+## D7. Findings
+
+- [Inferred] Check and render read the same facts: the same tree, the same bound policy and the same recognizers (version 2.7).
+  - Check computes the state from the facts it derives, and never records it. The render recomputes it from its member.
+  - A draft that passes check because the view is drawn therefore renders with the view drawn.
+- [Inferred] One new detail:
+  - Rule: a `viewOmitted` on a deployment page that the derived view already serves is refused.
+  - Detail: `` <place>: Syzygy draws the deployment view the repository declares on this page; remove `viewOmitted` ``.
+  - Why it is its own detail: 2.74's "the page draws the view its type owes" would wrongly suggest the author drew it.
+- [Inferred] Where the state is not `drawn`, the page owes its view exactly as in 2.74. The author draws a placement from what the repository says, or gives the reason.
+
+## D8. Bytes
+
+- [Inferred] The code (`agent/syzygy-3efd.42`, after review) adds:
+  - schema v26 and brief v34;
+  - `deployment-view.ts` in `packages/polaris-dossier`, a pure function over manifest facts giving boxes, arrows and state, used by check and by the render;
+  - table v2 as frozen data beside v1 in `page-views.ts`, and the v26 reading in `pageViewFindings`;
+  - the derived view's model in the local render data, so the site draws it and computes nothing;
+  - the figure and sentences on the infrastructure map, and the figure on a deployment page, in `dossier-site.ts`;
+  - `computedMaps.deploymentView`.
+- [Inferred] Bytes move for a v26 draft only. The provider golden does not change: the provider mode has no computed map and no `pageType`.
+- [Inferred] Tests:
+  - fixtures for a Compose file, a Kubernetes manifest and a Terraform configuration, and a tree with none, each with literal boxes, arrows and state;
+  - an unreadable Compose file, giving Unknown;
+  - 26 services, giving too-many;
+  - the deployment page in its three cases;
+  - a v24 draft over the same tree;
+  - brief v34.
+
+## Residuals
+
+- [Inferred] A Compose override file (`compose.override.yaml`) declares its services again, and they draw boxes of their own. The view does not merge an override into its base file, because merging is Compose's run-time semantics and not a declaration.
+- [Inferred] One figure for the whole tree may mix a Compose stack, a Kubernetes manifest and a Terraform configuration that describe different environments. The boxes' labels say which kind each is. A per-file or per-environment view is a later version's.
+- [Inferred] Helm charts, Kustomize overlays, Nomad, Pulumi, CloudFormation and serverless manifests are not read: no recognizer of version 2.14 reads them.
+- [Inferred] A Kubernetes `Service` selecting a `Deployment` by labels is a relation the recognizer does not read, so it draws no arrow.
