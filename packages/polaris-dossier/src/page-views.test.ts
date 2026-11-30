@@ -10,6 +10,7 @@ import { issueBrief } from './brief.js';
 import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { renderRun, type DossierRenderer, type RenderDeps } from './render.js';
+import { measureDraft } from './rerender-measure.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 import { buildDossierScreen } from './screen.js';
@@ -186,6 +187,10 @@ const STATE = (id: string, home: Doc, question: unknown = `Which states does ${i
 const MATRIX = (id: string, home: Doc, question: unknown = `Which store fits ${id}?`): Doc => withQuestion(kinded(id, 'matrix', {
   columns: [part(`${id}-k1`, 'SQLite'), part(`${id}-k2`, 'Postgres')],
   rows: [{ ...part(`${id}-r1`, 'Concurrent writers'), cells: [part(`${id}-x1`, 'One'), part(`${id}-x2`, 'Many')] }] }, home), question);
+const SWIM = (id: string, home: Doc, question: unknown = `Who does what in ${id}?`): Doc => withQuestion(kinded(id, 'swimlane', {
+  lanes: [part(`${id}-l1`, 'Developer'), part(`${id}-l2`, 'CI')], steps: [{ ...part(`${id}-s1`, 'Push'), lane: `${id}-l1` }, { ...part(`${id}-s2`, 'Test'), lane: `${id}-l2` }] }, home), question);
+const DEP = (id: string, home: Doc, question: unknown = `What does ${id} need?`): Doc => withQuestion(kinded(id, 'dependency', { view: { elements: ['e-a', 'e-host'], relationships: ['r-ah'] } }, home), question);
+const RECORD = (id: string, home: Doc, question: unknown = `What does ${id} hold?`): Doc => withQuestion(kinded(id, 'record', { fields: [part(`${id}-f1`, 'magic (4 bytes)'), part(`${id}-f2`, 'length (2 bytes)')] }, home), question);
 /** Leaves a diagram's `question` out: a default parameter takes `undefined` as its default. */
 const ABSENT = Symbol('absent');
 function withQuestion(diagram: Doc, question: unknown): Doc {
@@ -250,6 +255,18 @@ describe('page views: a missing view (version 2.74)', () => {
     ]);
   });
 
+  it('runs the scenario "Each page type owes its view" with its own fixture, both arms (R41-CODE note 3)', async () => {
+    const pages = [section('s1', 'building-blocks'), section('s2', 'runtime'), section('s3', 'deployment'), section('s4', 'workflow'), section('s5', 'alternatives'), section('s6', 'narrative')];
+    const owed = [BOXES('d1', on('s1')), SEQ('d2', on('s2')), PLACEMENT('d3', on('s3')), SWIM('d4', on('s4')), MATRIX('d5', on('s5'))];
+    expect(await findingsOf(A, viewDraft(pages, owed))).toEqual(PASSED);
+    const wrong = [FLOW('d1', on('s1')), SEQ('d2', on('s2')), DEP('d3', on('s3')), SWIM('d4', on('s4')), RECORD('d5', on('s5'))];
+    expect(kindsOf((await findingsOf(A, viewDraft(pages, wrong))).findings, 'page-view')).toEqual([
+      { kind: 'page-view', at: '$.sections[0].pageType', detail: 'section s1: page type building-blocks owes a figure of kind containment, boundary or dependency, produced and homed on it; draw one, or say why it has none in `viewOmitted`' },
+      { kind: 'page-view', at: '$.sections[2].pageType', detail: 'section s3: page type deployment owes a figure of kind placement, produced and homed on it; draw one, or say why it has none in `viewOmitted`' },
+      { kind: 'page-view', at: '$.sections[4].pageType', detail: 'section s5: page type alternatives owes a figure of kind matrix, produced and homed on it; draw one, or say why it has none in `viewOmitted`' },
+    ]);
+  });
+
   it('counts no figure that is not produced, homed on another page or on the overview, or of a kind the type does not list', async () => {
     const cases: [string, Doc[]][] = [
       ['not produced', [{ ...FLOW('f', on('s1')), disposition: NOT_PRODUCED }]],
@@ -311,6 +328,14 @@ describe('page views: a missing view (version 2.74)', () => {
     const three = (await findingsOf(A, unresolved)).findings;
     expect(three.filter((f) => f.at.startsWith('$.diagrams[0].home')).map((f) => [f.kind, f.at])).toEqual([['unresolved-reference', '$.diagrams[0].home.target']]);
     expect(kindsOf(three, 'page-view')).toEqual([]);
+    // A diagram with no `home` at all: its finding is at `.home`, so no page is told to draw one (R41-CODE, the reviewer's unverified case).
+    const { home: _home, ...unhomed } = SEQ('q', on('run'));
+    const four = (await findingsOf(A, viewDraft([section('run', 'runtime')], [unhomed]))).findings;
+    expect(four.filter((f) => f.at.startsWith('$.diagrams[0]') && f.kind !== 'figure-question').map((f) => [f.kind, f.at])).toEqual([['schema', '$.diagrams[0].home'], ['diagram-home', '$.diagrams[0]']]);
+    expect(kindsOf(four, 'page-view')).toEqual([]);
+    const five = (await findingsOf(A, viewDraft([section('run', 'runtime')], [{ ...unhomed, kind: 'flowchart' }]))).findings;
+    expect(five.some((f) => f.kind === 'schema' && f.at === '$.diagrams[0].home')).toBe(true);
+    expect(kindsOf(five, 'page-view')).toEqual([]);
     // A malformed diagram on another page does not excuse this one.
     const elsewhere = viewDraft([section('run', 'runtime'), section('nr', 'narrative')], [{ ...SEQ('q', on('nr')), kind: 'flowchart' }]);
     expect(kindsOf((await findingsOf(A, elsewhere)).findings, 'page-view')).toEqual([
@@ -389,6 +414,39 @@ describe('page views: a page type, an omission or a question out of bounds (vers
       { kind: 'figure-question', at: '$.diagrams[0].question', detail: QUESTION_DETAIL('the diagram $.diagrams[0]') },
       { kind: 'page-view', at: '$.sections[1].pageType', detail: TYPE_DETAIL('section $.sections[1]') },
     ]);
+  });
+});
+
+describe('page views: a member on an object that does not take it (version 2.74, R41-CODE note 2)', () => {
+  it('reports a page type or omission on the root, a subsection or a Pole, and a question off a diagram, as a member no schema names', async () => {
+    const base = (): Doc => viewDraft([section('run', 'runtime')], [SEQ('q', on('run'))]);
+    const sub = { id: 'ss', title: 'Sub', answer: 'An answer.', paragraphs: [paragraph('p-ss')] };
+    const cases: [string, (doc: Doc) => void, string][] = [
+      ['pageType on the root', (doc) => { doc['pageType'] = 'runtime'; }, '$.pageType'],
+      ['viewOmitted on the root', (doc) => { doc['viewOmitted'] = 'Nothing runs.'; }, '$.viewOmitted'],
+      ['pageType on a subsection', (doc) => { doc['sections'][0]['subsections'] = [{ ...sub, pageType: 'runtime' }, { ...sub, id: 'st', paragraphs: [paragraph('p-st')] }]; }, '$.sections[0].subsections[0].pageType'],
+      ['viewOmitted on a Pole', (doc) => { doc['poles'] = [{ label: 'How it runs', sections: ['run'], viewOmitted: 'Nothing runs.' }]; }, '$.poles[0].viewOmitted'],
+      ['question on a section', (doc) => { doc['sections'][0]['question'] = 'What runs?'; }, '$.sections[0].question'],
+      ['question on the root', (doc) => { doc['question'] = 'What runs?'; }, '$.question'],
+    ];
+    for (const [name, put, at] of cases) {
+      const doc = base();
+      put(doc);
+      const { findings } = await findingsOf(A, doc);
+      expect(findings.filter((f) => f.at === at), name).toEqual([{ kind: 'schema', at, detail: 'is not a field of this form' }]);
+      expect(kindsOf(findings, 'page-view', 'figure-question'), name).toEqual([]);
+    }
+  });
+
+  it('reports a page type on the hero as any member the hero does not name: the hero finding, as before version 2.74', async () => {
+    const HERO = { kind: 'hero', at: '$.hero', detail: '`hero` is exactly one of {"figure": <diagram id>} and {"omitted": <claim block>}' };
+    for (const member of ['pageType', 'viewOmitted', 'foo']) {
+      const doc = viewDraft([section('run', 'runtime')], [SEQ('q', on('run'))]);
+      doc['hero'] = { ...doc['hero'], [member]: 'runtime' };
+      const { findings } = await findingsOf(A, doc);
+      expect(findings.filter((f) => f.at === '$.hero' || f.at.startsWith('$.hero.')), member).toEqual([HERO]);
+      expect(kindsOf(findings, 'page-view'), member).toEqual([]);
+    }
   });
 });
 
@@ -502,6 +560,16 @@ describe('page views: a withheld question and unpublished scaffolding (version 2
     expect(figureOf(page, 'st')).toContain('<span class="figure-question">[withheld: a secret detector matches this text]</span></figcaption>');
     expect(figureOf(page, 'h')).toContain('>Withheld item<span class="figure-question">Withheld item</span></figcaption>');
     expect(page).not.toContain('What is hidden?');
+  });
+
+  it('measures a draft with its pages\' types and omissions as the same draft without them (R41-CODE note 4)', () => {
+    const encode = (doc: Doc): Uint8Array => new TextEncoder().encode(JSON.stringify({ ...doc, pinnedRevision: A.commit }));
+    const typed = viewDraft([section('s1', 'runtime')], [FLOW('f', on('s1'))], [dive('d1', 'deployment', { viewOmitted: 'Nothing is deployed.' })]);
+    const bare = structuredClone(typed);
+    for (const page of [...bare['sections'], ...bare['deepDives']]) { delete page['pageType']; delete page['viewOmitted']; }
+    const measured = measureDraft(encode(typed), () => 2000);
+    expect(measured.outcome).toBe('measured');
+    expect(measured).toEqual(measureDraft(encode(bare), () => 2000));
   });
 
   it('publishes the same bytes whatever a page\'s type and omission say', async () => {

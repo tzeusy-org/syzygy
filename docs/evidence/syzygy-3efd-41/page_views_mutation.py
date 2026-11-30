@@ -13,6 +13,7 @@ CD = 'packages/polaris-dossier/src/check-derive.ts'
 CK = 'packages/polaris-dossier/src/check.ts'
 RD = 'packages/polaris-dossier/src/render.ts'
 BR = 'packages/polaris-dossier/src/brief.ts'
+RM = 'packages/polaris-dossier/src/rerender-measure.ts'
 SITE = 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts'
 METHOD = 'Each mutant replaces old with new once in the named file at ranAt, runs the five test files, and restores the file'
 MUTANTS = [
@@ -113,10 +114,21 @@ MUTANTS = [
     ('site-map-question-dropped', SITE, "${escape(caption)}${question === undefined ? '' : questionSpan(question)}</figcaption>", "${escape(caption)}</figcaption>"),
     ('rd-flag-dropped', RD, "      ...(hasPageViewForm(doc['schemaVersion']) ? { figureQuestions: true as const } : {}),\n", ""),
     ('site-rule-inline', SITE, "'.figure-question{display:block;font-weight:normal;color:var(--muted)}'", "'.figure-question{display:inline;font-weight:normal;color:var(--muted)}'"),
+    # Review R41-CODE repairs (round 3 runs these alone, MUT_ONLY).
+    ('ds-section-takes-question', DS, "[VIEW_OMITTED_FIELD]: member(VIEW_OMITTED_DESCRIPTION) }) }) as unknown as ArraySchema;", "[VIEW_OMITTED_FIELD]: member(VIEW_OMITTED_DESCRIPTION), [QUESTION_FIELD]: member(QUESTION_DESCRIPTION) }) }) as unknown as ArraySchema;"),
+    ('ds-root-takes-pagetype', DS, "return { defs, root: { ...top, properties: { ...top.properties, diagrams:", "return { defs, root: { ...top, properties: { ...top.properties, [PAGE_TYPE_FIELD]: member(PAGE_TYPE_DESCRIPTION), diagrams:"),
+    ('pv-deployment-takes-dependency', PV, "  deployment: Object.freeze(['placement']),", "  deployment: Object.freeze(['placement', 'dependency']),"),
+    ('pv-home-arm-target-only', PV, "atOrBelow(finding.at, `$.diagrams[${i}].home`)));", "atOrBelow(finding.at, `$.diagrams[${i}].home.target`)));"),
+    ('rm-unstripped', RM, "withoutWalks(withoutPageScaffolding(withoutFigurePlan(doc)))", "withoutWalks(withoutFigurePlan(doc))"),
 ]
+ONLY = [m for m in os.environ.get('MUT_ONLY', '').split(',') if m]
+if ONLY:
+    MUTANTS = [m for m in MUTANTS if m[0] in ONLY]
+    assert len(MUTANTS) == len(ONLY), 'MUT_ONLY names an unknown mutant'
 EQUIVALENT = {
     'ck-unstripped': 'check hands its stripped draft to deriveFindings, the ledgers and the records, and each reads a section or deep dive by the members it names (id, title, paragraphs, subsections, disposition, walk), never by enumerating its members; the schema check admits any string at pageType and viewOmitted, so with them left in place every finding and record is the same. The strip is the requirement\'s "every other reader is handed a v24 draft without them", kept as a guard for a later reader; the reader that does enumerate members, the review packet, is pinned by the packet test',
     'rd-unstripped': 'render builds DossierDraft from named members of each section and deep dive and re-derives findings over a draft whose schema admits any string at pageType and viewOmitted, so the pages, machine.json and records are the same bytes with them left in place; the byte-identity test pins the outcome, and the strip stays as the requirement\'s guard',
+    'rm-unstripped': 'measureDraft checks the shape against the draft\'s own schema, which for v24 admits any string at pageType and viewOmitted, and then hands the draft to figureFit and readingLedger, which read a section or deep dive by the members they name, never by enumerating its members; the probe test "measures a draft with its pages\' types and omissions as the same draft without them" passes under this mutant, so the measure is the same',
     'rd-question-any-version': 'a draft of schema v23 or earlier that carries `question` draws a field-version finding, so it never passes check and render refuses it before reading a diagram; no rendered draft of an earlier schema can carry a question for the ungated reading to show',
 }
 def run_tests():
@@ -170,7 +182,7 @@ def main():
     record = {
         'format': 'mutation-run/1', 'bead': 'syzygy-3efd.41', 'date': '2026-11-30', 'ranAt': commit, 'subject': subject,
         'command': 'npx vitest run ' + ' '.join(TESTS) + ' --reporter=json',
-        'round': int(os.environ.get('MUT_ROUND', '1')), 'method': METHOD,
+        'round': int(os.environ.get('MUT_ROUND', '1')), 'method': METHOD, **({'selection': ONLY} if ONLY else {}),
         'mutants': out, 'killed': sum(m['killed'] for m in out),
         'killedByAssertion': sum(1 for m in out if m['killed'] and any(f['message'].startswith('AssertionError') for f in m['failedTests'])),
         'total': len(out),
