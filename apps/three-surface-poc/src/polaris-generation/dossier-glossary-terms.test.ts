@@ -48,6 +48,8 @@ describe('glossary terms: a v25 entry is shown by its term (version 2.76)', () =
     const names = (JSON.parse(files.get('machine.json')!) as { nameIndex: { names: { kind: string; name: string }[] } }).nameIndex.names;
     expect(names.filter(name => name.kind === 'term').map(name => name.name)).toEqual(['old name', 'snake_case']);
     expect(files.get('name-index.html')!).toContain('<span class="index-name">snake_case</span>');
+    // The glossary's dfn holds the term as written too: an underscore is never written as a space.
+    expect(files.get('glossary.html')!).toContain('<dt id="term-glossary/snake"><dfn>snake_case</dfn></dt>');
     // No page shows the handle but where the draft's own prose writes it.
     for (const [path, html] of files) {
       if (!path.endsWith('.html')) continue;
@@ -68,6 +70,9 @@ describe('glossary terms: a v25 entry is shown by its term (version 2.76)', () =
     const files = render([termed('file', 'file'), termed('aof', 'append-only file'), termed('io', 'I/O')],
       { forms: 'The append-only file grows; each file is small. I/O-bound work waits on I/O. Another file.' });
     expect(links(section(files, 'one'))).toEqual(['append-only file -> aof', 'file -> file', 'I/O -> io']);
+    // Where a shorter form is a prefix of a longer one at the same position, the longer is taken.
+    const prefix = render([termed('event', 'event'), termed('loop', 'event loop')], { forms: 'The event loop runs; an event fires.' });
+    expect(links(section(prefix, 'one'))).toEqual(['event loop -> loop', 'event -> event']);
   });
 
   it('links by the five forms of the term and of each alias, case for case, and the earlier entry takes a shared form', () => {

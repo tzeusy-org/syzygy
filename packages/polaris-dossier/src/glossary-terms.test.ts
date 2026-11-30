@@ -71,6 +71,12 @@ describe('rule glossary-coverage version 1 (version 2.76)', () => {
     });
   });
 
+  it('is below the floor only under twice the content pages', () => {
+    const two = glossaryAdvice(draft([item('a', { term: 'A' }), item('b', { term: 'B' })]), ADMIT);
+    expect(two).toMatchObject({ entries: 2, contentPages: 1, floor: 2, belowFloor: false });
+    expect(glossaryAdvice(draft([item('a', { term: 'A' })], [], V25, { poles: [{}] }), ADMIT)).toMatchObject({ contentPages: 2, floor: 4, belowFloor: true });
+  });
+
   it('reads no quotation, and no name across one', () => {
     const quoted = 'As built, The project states: "the Build Graph is rebuilt" and more.';
     const advice = glossaryAdvice(draft([item('a', { term: 'A' })], [quoted, quoted, quoted]), ADMIT);
