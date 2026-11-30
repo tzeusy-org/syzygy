@@ -4188,7 +4188,7 @@ GTERM_REPLACES = (POLARIS_ID + "034",)
 GTERM_COUNT_SCOPE = "With the glossary terms"
 GTERM_COUNT_PREFIX = "With the glossary terms version effective, Polaris has "
 GTERM_SUBJECTS = {
-    GTERM_SPEC: "a590794cd9a1dd9ef2a88ef3e437121ea8ae2a97d84f4954525bac12d6c1b98a",
+    GTERM_SPEC: "69f64ffdbc2a7d8df18f9349e81b519a1cdc2c97cc5f28ee914443d7871bc12b",
 }
 GTERM_BOUND_PARTS = len(GTERM_SUBJECTS)
 

@@ -64,7 +64,7 @@ SCHEMA = (
     'never shown as the term or as any part of one. `term` and `aliases` are the item\'s own text, as its `statement` and '
     '`scope` are, and never identities: the screening of identities (version 2.57) reads neither, and every '
     'rule that screens, withholds or leaves out an understanding item\'s text holds for them, so the term and aliases of a '
-    'withheld item render nowhere and enter no form, as its statement does. To fold a term, an alias or a name is to normalize it '
+    'withheld item render nowhere and enter no form, as its statement does. A term or alias that a secret detector of the run\'s screen matches, or that screening cannot decide, is withheld as a statement is, and it withholds its item from the glossary: the item gives no glossary entry, Index name or link form, the understanding page titles it with the text `[withheld: a secret detector matches this text]`, and no page or `machine.json` holds the value; check is unchanged by it (fail closed, SEC-5). To fold a term, an alias or a name is to normalize it '
     'to Unicode NFC, map it to lower case by the Unicode default case mapping, write each maximal run of White_Space code points '
     'in it as one space (U+0020) and remove a space at its start or end; two of them are the same term where their folded forms '
     'are equal.'
@@ -85,7 +85,7 @@ FINDINGS = (
     'U+000D, U+2028 or U+2029; the declared term is the text between the asterisks, and it is the item\'s own where it is the '
     'same term as the item\'s `term` or one of its `aliases`. An item takes at most one such finding, naming the first span that '
     'is not its own. `<term>` is the item\'s `term`, `<form>` the repeated value and `<declared>` the declared term, each written '
-    'as version 2.5 writes a participant\'s identity. These findings come after every finding version 2.71 reports and before the '
+    'as a JSON string, between straight double quotes with JSON\'s escapes. These findings come after every finding version 2.71 reports and before the '
     'findings of the screening of identities, which stay last. A draft with such a finding does not proceed to review until a '
     'resubmitted revision passes. In a draft of an earlier schema Syzygy SHALL report a finding of kind `field-version` at '
     '`$.understanding.terminology[<i>].term` and at `$.understanding.terminology[<i>].aliases` for each item that carries the '
@@ -104,7 +104,7 @@ RENDER = (
     'wherever a page writes them, each of `&`, `<`, `>`, `"` and `\'` as `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&#39;`, in the '
     '`<dfn>`, the aliases\' span, a term link\'s text and its `aria-label`, and the Index. Every place a render writes an '
     'entry\'s title holds its term, as written: the glossary page, the understanding page\'s terminology group, the Index, whose `term` names an entry by its title (the '
-    'index-and-task-routes change), and `machine.json`. In every render, of any schema, agent prose links a glossary term by '
+    'index-and-task-routes change), and `machine.json`. The Index lists as naming a v25 entry each block whose text holds its term or one of its aliases, matched as the Index matches a glossary name (as a whole word, in any case, with or without an `s` after it), never its id or a spelling with a hyphen written as a space; an earlier entry is matched as before. In every render, of any schema, agent prose links a glossary term by '
     'these rules, which state the linking every render has made since the glossary first linked terms. The entries that link are '
     'the glossary\'s Inferred entries as rendered, never an Unknown or withheld one, and none while the draft layer is Unknown. '
     'Each entry gives its names: for a v25 draft its term, then each of its aliases in order; for a draft of an earlier schema '
@@ -123,7 +123,7 @@ RENDER = (
     'as text: a scope is the introduction, each section, each item of a worth-knowing callout, each task route and each deep '
     'dive, and a match inside a collapsed element links without using up its entry\'s first link in the scope around it. A link '
     'is `<a class="term" href="<the entry on glossary.html>" aria-label="<match>, glossary entry"><match><span class="term-pop" '
-    '...>`, `<match>` being the matched text as escaped. A draft of schema v23 or earlier SHALL be rendered exactly as version '
+    '...>`, `<match>` being the matched text as escaped. A form that holds `&lt;`, `&gt;`, `&quot;` or `&#39;` as written matches nothing and never links: its text is written escaped, as any prose is. A draft of schema v23 or earlier SHALL be rendered exactly as version '
     '2.73 renders it, the same bytes of every page and of `machine.json`: its glossary still titles each entry by the spelling '
     'Syzygy makes from its id. It SHALL be checked as version 2.73 checks it, the same findings and the same bytes of every record '
     'check writes, where it carries neither `term` nor `aliases`; where it carries either, its check record differs only by the '
@@ -134,7 +134,7 @@ RENDER = (
 ADVICE = (
     'From version 2.76 the report of `syzygy dossier check`, for every draft that parses, SHALL carry the member '
     '`glossaryAdvice`, computed by rule `glossary-coverage` version 1. It is advice, never a finding: it changes no finding, '
-    'outcome or exit code, and is written into no check record, page or `machine.json`. For a draft of an earlier schema it is '
+    'outcome or exit code, and is written into no check record, page or `machine.json`. For a draft of an earlier schema, or of a schema version Syzygy does not know, it is '
     '`{"rule": {"id": "glossary-coverage", "version": 1}, "state": "termless", "entries": <n>}` where the draft holds n '
     'terminology items, n at least 1, saying that its glossary shows each term by a spelling made from its id and that schema v25 '
     'gives each entry its term; and `{"rule", "state": "empty"}` where it holds none, saying that its glossary is empty and that '
@@ -206,13 +206,14 @@ SCENARIOS = '''
 #### Scenario: A term and its aliases are escaped
 
 - **WHEN** a v25 draft's Inferred terminology item `rd` has `term` `R&D` and `aliases` [`<R&D>`], and a section's text reads "Spend on R&D grows."
-- **THEN** `glossary.html` holds `<dt id="term-glossary/rd"><dfn>R&amp;D</dfn> <span class="term-aliases">(also &lt;R&amp;D&gt;)</span></dt>`, the section's `R&amp;D` is a link whose `aria-label` is `R&amp;D, glossary entry`, and no page holds an unescaped `<R&D>`
+- **THEN** `glossary.html` holds `<dt id="term-glossary/rd"><dfn>R&amp;D</dfn> <span class="term-aliases">(also &lt;R&amp;D&gt;)</span></dt>`, the section's `R&amp;D` is a link whose `aria-label` is `R&amp;D, glossary entry`, the Index holds `<span class="index-name">R&amp;D</span>`, and no page holds an unescaped `<R&D>`
+- **AND** where instead the item's `term`, or one of its aliases, is a value a secret detector of the run's screen matches, check reports what it reports without that value, and the item has no glossary entry, Index name or link form, the understanding page titles it `[withheld: a secret detector matches this text]`, and no page or `machine.json` holds the value
 
 #### Scenario: The longest form links, and a punctuated term keeps its boundaries
 
-- **WHEN** a v25 draft's Inferred items are `file`, with `term` `file`, then `aof`, with `term` `append-only file`, then `io`, with `term` `I/O`, and one section's text reads "The append-only file grows; each file is small. I/O-bound work waits on I/O."
-- **THEN** in that section `append-only file` links to `aof`, the following `file` links to `file`, the `I/O` of `I/O-bound` links to nothing, and the last `I/O` links to `io`
-- **AND** a second `file` later in the same section is left as text, and the same text inside a `<code>` element, a heading or a table cell links nothing
+- **WHEN** a v25 draft's Inferred items are `ao`, with `term` `append-only`, then `aof`, with `term` `append-only file`, then `io`, with `term` `I/O`, and one section's text reads "The append-only file grows; each append-only log is small. I/O-bound work waits on I/O."
+- **THEN** in that section `append-only file` links to `aof`, never `append-only` to `ao`, the following `append-only` links to `ao`, the `I/O` of `I/O-bound` links to nothing, and the last `I/O` links to `io`
+- **AND** a second `append-only` later in the same section is left as text, and the same text inside a `<code>` element, a heading or a table cell links nothing
 
 #### Scenario: A statement that declares a second term is refused
 

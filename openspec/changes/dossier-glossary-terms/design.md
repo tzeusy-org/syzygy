@@ -79,6 +79,23 @@ R-GLOSSARY-SPEC-1, a fresh-context review of `8ff27c756`, verdict REVISE, five b
 | N15 bold | Repaired: brief v33 says not to write bold and why; residual corrected |
 | N16 class | Repaired: `own` (D6) |
 
+## Code review
+
+REA8-CODE, a fresh-context review of the code at `985c0ebcf`, verdict REVISE, two blocking findings and eight notes. The raw is retained verbatim at `docs/reviews/syzygy-ea4w-8/REA8-CODE-REVIEW-RAW.md`. Rulings are the team lead's agent decisions.
+
+| Finding | Disposition |
+|---|---|
+| B1 secret term or alias rendered | Repaired: render screens `term` and each alias as it screens a statement, failing closed on a throw; a matched item gives no glossary entry, Index name or link form, and the understanding page titles it with the withheld text. Check is unchanged (it screens no statement either). The clause and the escape scenario state it; tests with the secret as term and as alias assert no output holds it |
+| B2 longest form untested | Repaired: a true prefix pair (`append-only` before `append-only file`) in the scenario and a test, killing the length-sort mutant. Two forms of equal length that both match at one position are one string, held by its first entry, so the order among equal lengths changes no link; no tie test can observe it |
+| N3 entity-like term | Stated: a form holding `&lt;`, `&gt;`, `&quot;` or `&#39;` as written never links (it fails safe as text); a test pins it |
+| N4 landing order | Held: 2.74 (#1101), then 2.75, then a rebuild over 2.75 before A-374 binds |
+| N5 scanner re-implemented | Repaired: `ownPieces` takes check's own scanner's ranges (`leadInQuotedRanges`, beside `leadInQuotations` in `quote-locate.ts`); a test ties the two |
+| N6 missing tests | Repaired: a check-level Unknown advice with findings, outcome and record unchanged; the provider stages' closed schemas carry neither member, at their versions; a Pole counted in `contentPages` |
+| N7 Index escape | Repaired: the Index's escaped term asserted, and in the scenario |
+| N8 unknown version | Stated: a draft naming a schema version Syzygy does not know takes the earlier-schema states (`termless` or `empty`) |
+| N9 detail form | Repaired: the clause says each value is written as a JSON string |
+| N10 Index block matching | Repaired and stated: the Index finds a v25 entry in a block by its term or an alias, never a hyphen-as-space spelling; an earlier entry as before. Only v25 output moves |
+
 ## Residuals
 
 - [Inferred] A statement or scope that writes bold anyway shows its asterisks, since prose renders no bold; brief v33 tells authors not to write it. Rendering bold is out of scope.
