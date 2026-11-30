@@ -9,6 +9,12 @@ a new commit.
 
 ## 1. The charter (cheap; this directory)
 
+**Status:** repaired in `CHARTER.md` after administration 1. The owner chose
+to split G3 (2026-11-30): the V0 goal ends when the dispatched item is
+materialized, with its evidence and no verdict; the reconciliation verdict is
+named and sequenced as V1, outside the first spec. Prerequisites 1 to 5 in the
+charter are the §2 items below.
+
 The charter itself causes B2, B3, B5, E2, P2, P3 and P5, and the E4 routing
 of candidate 3.
 
