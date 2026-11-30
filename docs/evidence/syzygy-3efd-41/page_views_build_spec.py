@@ -17,12 +17,12 @@ import sys
 V = '2.74'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
-# Built over size and coverage 2.70 (A-366), the effective text on main at 753943173; rebuilt over 2.71 to 2.73 as each lands, by these
-# four constants alone.
-PREDECESSOR = 'openspec/changes/dossier-size-coverage/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier size and coverage'
-PRED_VERSION = '2.70'
-PRED_NAME = 'size and coverage'
+# Drafted over size and coverage 2.70 (A-366) at 753943173; rebuilt over example premise 2.71 (A-369) once it landed on main
+# (92d17e615, 2026-11-30), and over 2.72 and 2.73 as each lands, by these four constants alone.
+PREDECESSOR = 'openspec/changes/dossier-example-premise/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Dossier example premise'
+PRED_VERSION = '2.71'
+PRED_NAME = 'example premise'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 lines = src.split('\n')
 assert lines[0].startswith(PRED_TITLE), lines[0]

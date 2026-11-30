@@ -2,6 +2,7 @@ import { handle, checkShape } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
 import type { CheckFinding } from './check-model.js';
 import { ANALOGY_KIND, EXAMPLE_FIELD, hasExampleForm } from './draft-schema.js';
+import { isPremisePath } from './derive.js';
 import { sectionPlacement } from './reading-ledger.js';
 
 /** The running example and the analogy (REQ-polaris-generation-034 version 2.66, schema v22, syzygy-3efd.54). A v22 draft may name one
@@ -40,6 +41,7 @@ export const EXAMPLE_DETAIL = Object.freeze({
   passedStepped: (section: string): string => `${section}: a page the example passes by holds none of its steps`,
   passedTwice: (section: string): string => `${section}: one entry for each page passed by`,
   coverage: (page: string): string => `${page}: every page that holds a section carries a step of the running example or is declared passed by`,
+  premise: (block: string): string => `${block}: the premise, the running example's first step, cites a test, an example or a documentation file of the project`,
 });
 
 /** Each analogy of a draft and its path, in draft order: the sections' before the deep dives', each place's own `paragraphs` in order, a
@@ -167,4 +169,22 @@ export function exampleFindings(doc: Doc, schemaPaths: ReadonlySet<string>): Che
   const holding = [...new Set(sections.map((_, i) => sectionPage(i)).filter((page): page is string => page !== null))].sort((a, b) => pageRank(a) - pageRank(b));
   for (const page of holding) if (!steppedPages.has(page) && !passedPages.has(page)) out.push({ kind: 'example', at: `$.${EXAMPLE_FIELD}.steps`, detail: EXAMPLE_DETAIL.coverage(page) });
   return out;
+}
+
+/** A v22 draft's premise finding (version 2.71, syzygy-3efd.55), check's alone: where it carries `example`, no schema finding stands at or
+ * below `$.example`, and `steps[0]` names a step's paragraph that draws none of version 2.66's step findings (so it is a cited Inferred
+ * paragraph resting on sources, on a page), one finding at `$.example.steps[0]` where none of that paragraph's citations names a premise
+ * file (`isPremisePath`): one the structure record holds (`held`, from `premiseHeldPaths`) and classes a test, an example or a
+ * documentation file. A citation with no string path, or a path the record leaves out, names none. The render's re-check never reports
+ * it, so a stored draft that passed check still renders. */
+export function premiseFindings(doc: Doc, schemaPaths: ReadonlySet<string>, held: ReadonlySet<string>): CheckFinding[] {
+  const example = doc[EXAMPLE_FIELD];
+  if (!hasExampleForm(doc['schemaVersion']) || !isRecord(example) || schemaAtOrBelow(schemaPaths, `$.${EXAMPLE_FIELD}`)) return [];
+  const first = list(example['steps'])[0];
+  const found = typeof first === 'string' ? stepParagraphs(doc).get(first) : undefined;
+  if (found === undefined || !citedInferred(found.block) || sectionPlacement(doc).sectionPage(found.section) === null) return [];
+  const paths = list(found.block['citations']).map((citation) => (isRecord(citation) ? citation['path'] : undefined));
+  if (paths.some((cited) => typeof cited === 'string' && isPremisePath(cited, held))) return [];
+  const at = `$.${EXAMPLE_FIELD}.steps[0]`;
+  return [{ kind: 'example', at, detail: EXAMPLE_DETAIL.premise(named(first, at)) }];
 }

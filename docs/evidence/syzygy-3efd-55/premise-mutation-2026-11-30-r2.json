@@ -1,0 +1,215 @@
+{
+  "bead": "syzygy-3efd.55",
+  "subject": "REQ-polaris-generation-034 version 2.71 premise rule",
+  "commit": "8b3eb3139b6a72f1a5e1ebb99e0d892e066794e4",
+  "date": "2026-11-30",
+  "tests": [
+    "packages/polaris-dossier/src/derive.test.ts",
+    "packages/polaris-dossier/src/running-example.test.ts"
+  ],
+  "results": [
+    {
+      "mutant": "none",
+      "outcome": "baseline-passed",
+      "tests": "Tests  119 passed (119)"
+    },
+    {
+      "mutant": "vendored-or-generated-kept",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function isPremisePath(",
+      "old": "  if (vendoredOrGeneratedPath(path)) return false;\n",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  7 failed | 112 passed (119)"
+    },
+    {
+      "mutant": "vendored-segment-ignored",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function vendoredOrGeneratedPath(",
+      "old": "return outermostUnder(segments, VENDORED_PATH.segments) !== undefined || ",
+      "new": "return ",
+      "outcome": "killed",
+      "tests": "Tests  4 failed | 115 passed (119)"
+    },
+    {
+      "mutant": "generated-name-ignored",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function vendoredOrGeneratedPath(",
+      "old": "    || (GENERATED_PATH.basenames as readonly string[]).includes(basename) || GENERATED_PATH.suffixes.some((suffix) => basename.endsWith(suffix));",
+      "new": ";",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 117 passed (119)"
+    },
+    {
+      "mutant": "held-ignored",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function isPremisePath(",
+      "old": "  if (!held.has(path)) return false;\n",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  4 failed | 115 passed (119)"
+    },
+    {
+      "mutant": "held-admits-excluded",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function premiseHeldPaths(",
+      "old": "blob.outcome === 'admitted' && ",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 117 passed (119)"
+    },
+    {
+      "mutant": "held-admits-unnamed",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function premiseHeldPaths(",
+      "old": "blob.path !== null && ",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "held-admits-secret-directory",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function premiseHeldPaths(",
+      "old": " && !secretOrUnder(blob.path.split('/'), isSecretPath)",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "check-holds-every-cited",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "within": null,
+      "old": "premiseHeldPaths(citedBlobs, secretPathOf(screen))",
+      "new": "new Set(citedBlobs.flatMap((b) => (b.path === null ? [] : [b.path])))",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "pathless-citation-counts",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "within": "export function premiseFindings(",
+      "old": "typeof cited === 'string' && isPremisePath(cited, held)",
+      "new": "typeof cited !== 'string' || isPremisePath(cited, held)",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "test-path-ignored",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function isPremisePath(",
+      "old": "if (isTest(segments, basename) || underExample(segments)) return true;",
+      "new": "if (underExample(segments)) return true;",
+      "outcome": "killed",
+      "tests": "Tests  8 failed | 111 passed (119)"
+    },
+    {
+      "mutant": "example-segment-ignored",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function isPremisePath(",
+      "old": "if (isTest(segments, basename) || underExample(segments)) return true;",
+      "new": "if (isTest(segments, basename)) return true;",
+      "outcome": "killed",
+      "tests": "Tests  4 failed | 115 passed (119)"
+    },
+    {
+      "mutant": "docs-tree-ignored",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function isPremisePath(",
+      "old": "if (segments.length > 1 && (DOCS_TREE.topLevel as readonly string[]).includes(segments[0]!)) return true;",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  4 failed | 115 passed (119)"
+    },
+    {
+      "mutant": "docs-tree-single-segment",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": "export function isPremisePath(",
+      "old": "if (segments.length > 1 && (DOCS_TREE",
+      "new": "if (segments.length > 0 && (DOCS_TREE",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "documentation-language-ignored",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": null,
+      "old": "const PREMISE_DOCUMENT_LANGUAGES = ['Markdown', 'reStructuredText', 'AsciiDoc'] as const;",
+      "new": "const PREMISE_DOCUMENT_LANGUAGES = [] as const;",
+      "outcome": "killed",
+      "tests": "Tests  14 failed | 105 passed (119)"
+    },
+    {
+      "mutant": "plain-text-documentation",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "within": null,
+      "old": "const PREMISE_DOCUMENT_LANGUAGES = ['Markdown', 'reStructuredText', 'AsciiDoc'] as const;",
+      "new": "const PREMISE_DOCUMENT_LANGUAGES = ['Markdown', 'reStructuredText', 'AsciiDoc', 'Plain text'] as const;",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "uncited-step-reported",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "within": "export function premiseFindings(",
+      "old": "if (found === undefined || !citedInferred(found.block) || ",
+      "new": "if (found === undefined || ",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "undrawn-step-reported",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "within": "export function premiseFindings(",
+      "old": " || sectionPlacement(doc).sectionPage(found.section) === null) return [];",
+      "new": ") return [];",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "every-citation-required",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "within": "export function premiseFindings(",
+      "old": "if (paths.some((cited) =>",
+      "new": "if (paths.every((cited) =>",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 117 passed (119)"
+    },
+    {
+      "mutant": "later-step-read",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "within": "export function premiseFindings(",
+      "old": "const first = list(example['steps'])[0];",
+      "new": "const first = list(example['steps']).at(-1);",
+      "outcome": "killed",
+      "tests": "Tests  6 failed | 113 passed (119)"
+    },
+    {
+      "mutant": "v21-read",
+      "file": "packages/polaris-dossier/src/running-example.ts",
+      "within": "export function premiseFindings(",
+      "old": "if (!hasExampleForm(doc['schemaVersion']) || !isRecord(example)",
+      "new": "if (!isRecord(example)",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 118 passed (119)"
+    },
+    {
+      "mutant": "check-omits-finding",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "within": null,
+      "old": "    findings.push(...premiseFindings(walked, schemaPaths, premiseHeldPaths(citedBlobs, secretPathOf(screen))));\n",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  5 failed | 114 passed (119)"
+    },
+    {
+      "mutant": "render-reports-finding",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "within": null,
+      "old": "findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));",
+      "new": "findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths), ...(await import('./running-example.js')).premiseFindings(walked, schemaPaths, new Set()));",
+      "outcome": "killed",
+      "tests": "Tests  5 failed | 114 passed (119)"
+    }
+  ]
+}
