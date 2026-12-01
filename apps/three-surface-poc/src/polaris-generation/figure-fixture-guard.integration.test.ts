@@ -38,6 +38,19 @@ describe('the render script input guard', () => {
     expect(execFileSync('git', ['-C', ROOT, 'ls-files', '--', FIXTURE], { encoding: 'utf8' })).toBe(`${FIXTURE}\n`);
   });
 
+  it('reads an edited fixture as modified, in a scratch repository', () => {
+    const repo = join(scratch, 'repo'), dir = join(repo, 'scripts/fixtures/figure-readability');
+    mkdirSync(dir, { recursive: true });
+    const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
+    git('init', '-q');
+    writeFileSync(join(dir, 'a.json'), '{}\n');
+    git('add', '.');
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'fixture');
+    expect(fixtureFacts(repo, 'scripts/fixtures/figure-readability/a.json', repo)).toMatchObject({ tracked: ['scripts/fixtures/figure-readability/a.json'], modified: false });
+    writeFileSync(join(dir, 'a.json'), '{"edited":true}\n');
+    expect(fixtureFacts(repo, 'scripts/fixtures/figure-readability/a.json', repo).modified).toBe(true);
+  });
+
   it('refuses a run directory, outside the checkout, with exit 2 and no output', () => {
     const input = join(scratch, 'run-1.agents', 'render-input.json');
     expect(run(input)).toMatchObject({ status: 2, stdout: '', wrote: false });

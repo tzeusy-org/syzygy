@@ -1,0 +1,217 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.65",
+  "date": "2026-12-01",
+  "ranAt": "961bf45940d7fa37cfa8dcbd9d419623cd690a7c",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/figure-fixture-guard.integration.test.ts": "b97a8c1bfb7f6adee3d0d9bcf5a74c937049f79581e668c60ed2eb97981cfa44",
+    "apps/three-surface-poc/src/polaris-generation/figure-fixture-guard.test.ts": "fec41a32b4b8247b4f59954104b2aec7cf8257f69be86f93d9b824396f0d26c1",
+    "apps/three-surface-poc/src/polaris-generation/figure-snapshot.browser.test.ts": "c8d5c5026d82c55c9c87b45d9d75e4f06e6e04947e03cba8226f4543cda7de13",
+    "apps/three-surface-poc/src/polaris-generation/figure-snapshot.test.ts": "ab4fb523441518ca9325402fc30c850d1595914382d4c81a724caa07be18e8cb",
+    "apps/three-surface-poc/src/polaris-generation/figure-snapshot.ts": "11256b3aa22d10dfa1a4ed2d5c94ae5902e218c0909d0a3e7a240631c7bdd3ef",
+    "packages/polaris-dossier/src/figure-readability.test.ts": "c72b4c622c3aafdad744010bae3a862cc552e8c76b92f375086fed66ff419050",
+    "scripts/figure_fixture_guard.mjs": "d37bd7d79b5ac2358986cfa6b4608f2fadc5d157a082ac4a9ac1b04fe522acd5",
+    "scripts/render_figure_pngs.mjs": "c4d256580e6992c4877127301645d10813e5c3239b975c5af6779fdc74fff0e2"
+  },
+  "command": "npx vitest run packages/polaris-dossier/src/figure-readability.test.ts apps/three-surface-poc/src/polaris-generation/figure-snapshot.test.ts apps/three-surface-poc/src/polaris-generation/figure-snapshot.browser.test.ts apps/three-surface-poc/src/polaris-generation/figure-fixture-guard.test.ts apps/three-surface-poc/src/polaris-generation/figure-fixture-guard.integration.test.ts --reporter=json",
+  "round": 2,
+  "method": "Each mutant replaces old with new once in the named file at ranAt, runs the listed test files, and restores the file",
+  "selection": [
+    "sn-page-any-file",
+    "sn-page-substring",
+    "fg-missing-ok",
+    "fg-symlink-ok",
+    "fg-any-directory",
+    "fg-nested-ok",
+    "fg-any-extension",
+    "fg-untracked-ok",
+    "fg-modified-ok",
+    "fg-modified-never",
+    "fg-lexical-real",
+    "sc-guard-dropped"
+  ],
+  "mutants": [
+    {
+      "id": "sn-page-any-file",
+      "file": "apps/three-surface-poc/src/polaris-generation/figure-snapshot.ts",
+      "old": ".filter((path) => path.endsWith('.html')).sort()",
+      "new": ".sort()",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "finds the first page in path order that holds the figure",
+          "message": "AssertionError: expected '0.json' to be 'b.html' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "sn-page-substring",
+      "file": "apps/three-surface-poc/src/polaris-generation/figure-snapshot.ts",
+      "old": "const needle = `id=\"${figureElementId(figure)}\"`;",
+      "new": "const needle = figureElementId(figure);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "finds the first page in path order that holds the figure",
+          "message": "AssertionError: expected 'a.html' to be 'b.html' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "fg-missing-ok",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "  if (facts.realPath === null) return `${requested}: no such file`;\n",
+      "new": "  if (facts.realPath === null) return null;\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a missing file and an untracked file in the checkout",
+          "message": "AssertionError: expected { status: 2, …(3) } to match object { status: 2, …(2) }"
+        },
+        {
+          "test": "refuses a missing file, an untracked file, a modified file and a non-JSON file",
+          "message": "AssertionError: expected null to be 'scripts/fixtures/figure-readability/r…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "fg-symlink-ok",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "  if (relative !== facts.lexical) return `${requested}: resolves through a symbolic link to ${relative}`;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a symbolic link to the fixture itself",
+          "message": "AssertionError: expected { status: 2, …(3) } to match object { status: 2, stdout: '', wrote: false }"
+        },
+        {
+          "test": "refuses a symbolic link, even one inside the fixture directory",
+          "message": "AssertionError: expected 'scripts/fixtures/figure-readability/l…' to be 'scripts/fixtures/figure-readability/l…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "fg-any-directory",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "relative.split('/').includes('..') || path.posix.dirname(relative) !== FIXTURE_DIRECTORY",
+      "new": "relative.split('/').includes('..')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a missing file and an untracked file in the checkout",
+          "message": "AssertionError: expected { status: 2, …(3) } to match object { status: 2, …(2) }"
+        },
+        {
+          "test": "refuses a run directory",
+          "message": "AssertionError: expected 'run-2026-11-30.agents/draft/render-in…' to be 'run-2026-11-30.agents/draft/render-in…' // Object.is equality"
+        },
+        {
+          "test": "refuses a file nested below the fixture directory",
+          "message": "AssertionError: expected null to be 'scripts/fixtures/figure-readability/m…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "fg-nested-ok",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "path.posix.dirname(relative) !== FIXTURE_DIRECTORY",
+      "new": "!relative.startsWith(`${FIXTURE_DIRECTORY}/`)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a file nested below the fixture directory",
+          "message": "AssertionError: expected null to be 'scripts/fixtures/figure-readability/m…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "fg-any-extension",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "  if (!relative.endsWith('.json')) return `${requested}: not a .json fixture`;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a missing file, an untracked file, a modified file and a non-JSON file",
+          "message": "AssertionError: expected null to be 'scripts/fixtures/figure-readability/n…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "fg-untracked-ok",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "  if (!facts.tracked.includes(relative)) return",
+      "new": "  if (false) return",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a missing file, an untracked file, a modified file and a non-JSON file",
+          "message": "AssertionError: expected null to be 'scripts/fixtures/figure-readability/r…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "fg-modified-ok",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "  if (facts.modified) return `${requested}: differs from its committed bytes`;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a missing file, an untracked file, a modified file and a non-JSON file",
+          "message": "AssertionError: expected null to be 'scripts/fixtures/figure-readability/r…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "fg-modified-never",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "&& git('status', '--porcelain', '--', lexical).length > 0;",
+      "new": "&& false;",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "fg-lexical-real",
+      "file": "scripts/figure_fixture_guard.mjs",
+      "old": "const lexical = path.relative(realRoot, absolute)",
+      "new": "const lexical = path.relative(realRoot, realPath ?? absolute)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a symbolic link to the fixture itself",
+          "message": "AssertionError: expected { status: 2, …(3) } to match object { status: 2, stdout: '', wrote: false }"
+        }
+      ]
+    },
+    {
+      "id": "sc-guard-dropped",
+      "file": "scripts/render_figure_pngs.mjs",
+      "old": "  if (refusal !== null) throw new Error(`refused: ${refusal}`);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "refuses a run directory, outside the checkout, with exit 2 and no output",
+          "message": "AssertionError: expected 'render_figure_pngs: Cannot read prope…' to match /…/render-input\\.json: not directly under scripts\\"
+        },
+        {
+          "test": "refuses a symbolic link to the fixture itself",
+          "message": "AssertionError: expected { status: 2, …(3) } to match object { status: 2, stdout: '', wrote: false }"
+        },
+        {
+          "test": "refuses a missing file and an untracked file in the checkout",
+          "message": "AssertionError: expected { status: 2, …(3) } to match object { status: 2, …(2) }"
+        }
+      ]
+    }
+  ],
+  "killed": 11,
+  "killedByAssertion": 11,
+  "total": 12,
+  "equivalent": 0,
+  "survivedNotEquivalent": [
+    "fg-modified-never"
+  ]
+}
