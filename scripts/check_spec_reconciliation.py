@@ -13037,7 +13037,9 @@ def mutants(root):
          _repin(lambda oid: subprocess.run(
              ["git", "-C", str(_CHECKER_CLONE), "rev-parse", f"{oid}^"], capture_output=True,
              text=True, check=True).stdout.strip(), newest=False),
-         "R8:not the reviewed subject"),
+         # The oldest row's parent may predate the subject's path ("holds no"),
+         # or hold other bytes ("not the reviewed subject"); both name the pin.
+         "R8:pins `"),
         ("adoption-row-pin-unfetched", AGENT_ADOPTIONS,
          _repin(lambda oid: "f" * 40),
          "R8:a commit this clone does not hold"),
