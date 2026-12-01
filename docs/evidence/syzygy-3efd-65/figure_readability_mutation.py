@@ -6,10 +6,14 @@ import hashlib, json, os, subprocess, sys, tempfile
 WT = '/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-3efd.65'
 OUT = sys.argv[1]
 TESTS = ['packages/polaris-dossier/src/figure-readability.test.ts', 'apps/three-surface-poc/src/polaris-generation/figure-snapshot.test.ts',
-         'apps/three-surface-poc/src/polaris-generation/figure-snapshot.browser.test.ts']
+         'apps/three-surface-poc/src/polaris-generation/figure-snapshot.browser.test.ts',
+         'apps/three-surface-poc/src/polaris-generation/figure-fixture-guard.test.ts',
+         'apps/three-surface-poc/src/polaris-generation/figure-fixture-guard.integration.test.ts']
 GR = 'packages/polaris-dossier/src/figure-readability.ts'
 SN = 'apps/three-surface-poc/src/polaris-generation/figure-snapshot.ts'
 CDP = 'apps/three-surface-poc/src/cdp-browser.ts'
+FG = 'scripts/figure_fixture_guard.mjs'
+SC = 'scripts/render_figure_pngs.mjs'
 METHOD = 'Each mutant replaces old with new once in the named file at ranAt, runs the listed test files, and restores the file'
 MUTANTS = [
     # The grader.
@@ -58,6 +62,17 @@ MUTANTS = [
     # The harness.
     ('cdp-scale-2', CDP, "{ format: 'png', clip: { ...clip, scale: 1 }, captureBeyondViewport: true, fromSurface: true }", "{ format: 'png', clip: { ...clip, scale: 2 }, captureBeyondViewport: true, fromSurface: true }"),
     ('cdp-jpeg', CDP, "{ format: 'png', clip: { ...clip, scale: 1 }", "{ format: 'jpeg', clip: { ...clip, scale: 1 }"),
+    # The input guard (round 2).
+    ('fg-missing-ok', FG, "  if (facts.realPath === null) return `${requested}: no such file`;\n", "  if (facts.realPath === null) return null;\n"),
+    ('fg-symlink-ok', FG, "  if (relative !== facts.lexical) return `${requested}: resolves through a symbolic link to ${relative}`;\n", ""),
+    ('fg-any-directory', FG, "relative.split('/').includes('..') || path.posix.dirname(relative) !== FIXTURE_DIRECTORY", "relative.split('/').includes('..')"),
+    ('fg-nested-ok', FG, "path.posix.dirname(relative) !== FIXTURE_DIRECTORY", "!relative.startsWith(`${FIXTURE_DIRECTORY}/`)"),
+    ('fg-any-extension', FG, "  if (!relative.endsWith('.json')) return `${requested}: not a .json fixture`;\n", ""),
+    ('fg-untracked-ok', FG, "  if (!facts.tracked.includes(relative)) return", "  if (false) return"),
+    ('fg-modified-ok', FG, "  if (facts.modified) return `${requested}: differs from its committed bytes`;\n", ""),
+    ('fg-modified-never', FG, "&& git('status', '--porcelain', '--', lexical).length > 0;", "&& false;"),
+    ('fg-lexical-real', FG, "const lexical = path.relative(realRoot, absolute)", "const lexical = path.relative(realRoot, realPath ?? absolute)"),
+    ('sc-guard-dropped', SC, "  if (refusal !== null) throw new Error(`refused: ${refusal}`);\n", ""),
 ]
 ONLY = [m for m in os.environ.get('MUT_ONLY', '').split(',') if m]
 if ONLY:

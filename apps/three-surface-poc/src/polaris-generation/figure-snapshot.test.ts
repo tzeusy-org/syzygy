@@ -54,6 +54,9 @@ describe('figure shapes and pages', () => {
     const files = new Map<string, string>([['b.html', '<figure id="figure-main">'], ['a.html', '<figure id="figure-main">'], ['c.json', 'id="figure-main"'], ['d.html', 'figure-main']]);
     expect(figurePage(files, 'main')).toBe('a.html');
     expect(figurePage(files, 'other')).toBeUndefined();
+    // A non-page file sorting first, and a page naming the figure without its element id, are both passed over.
+    const decoys = new Map<string, string>([['0.json', 'id="figure-main"'], ['a.html', '<a href="#figure-main">'], ['b.html', '<figure id="figure-main">']]);
+    expect(figurePage(decoys, 'main')).toBe('b.html');
     expect(figurePage(renderLocalDossier(shapeInput(RUST_CLI)).files, 'main')).toBe('index.html');
   });
 

@@ -4,8 +4,9 @@
 // and the grader packages/polaris-dossier/src/figure-readability.ts.
 //
 //   node scripts/render_figure_pngs.mjs --render <render-input.json> --out <directory> [--width <px>]
-//       render a stored dossier render input (format polaris-figure-render-input/1, such as
-//       scripts/fixtures/figure-readability/rust-cli-render-input.json) with this checkout's renderer, open each figure's page from disk in
+//       render a committed figure fixture (format polaris-figure-render-input/1: a git-tracked, unmodified .json directly under
+//       scripts/fixtures/figure-readability/, such as rust-cli-render-input.json; any other path is refused before it is read, see
+//       scripts/figure_fixture_guard.mjs) with this checkout's renderer, open each figure's page from disk in
 //       the local browser harness, and write <figure>.png and <figure>.model.json (polaris-figure-model/1) into the directory, which must
 //       not exist yet. Prints one JSON summary. Exit 0 when every figure was captured, 1 when any was not, 2 on any other error
 //   node scripts/render_figure_pngs.mjs --grade <model.json> <transcription.json>
@@ -18,6 +19,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fixtureFacts, fixtureRefusal } from './figure_fixture_guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = (relative) => import(pathToFileURL(path.join(ROOT, relative)).href);
@@ -35,6 +37,8 @@ function readBounded(file) {
 }
 
 async function render(inputFile, out, width) {
+  const refusal = fixtureRefusal(inputFile, fixtureFacts(ROOT, inputFile));
+  if (refusal !== null) throw new Error(`refused: ${refusal}`);
   const snapshot = await dist('apps/three-surface-poc/dist/polaris-generation/figure-snapshot.js');
   const { renderLocalDossier } = await dist('apps/three-surface-poc/dist/polaris-generation/dossier-site.js');
   const { findBrowserExecutable, launchBrowser } = await dist('apps/three-surface-poc/dist/cdp-browser.js');

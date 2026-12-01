@@ -47,6 +47,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/polaris-generation/dossier-render.test.ts',
   'apps/three-surface-poc/src/polaris-generation/dossier-trigger-isolation.test.ts',
   'apps/three-surface-poc/src/polaris-generation/dossier-trigger.test.ts',
+  'apps/three-surface-poc/src/polaris-generation/figure-fixture-guard.integration.test.ts',
   'apps/three-surface-poc/src/polaris-generation/generator-install-check.test.ts',
   'apps/three-surface-poc/src/polaris-generation/public-source-screening.test.ts',
   'apps/three-surface-poc/src/polaris-generation/redis-shaped-discovery.test.ts',

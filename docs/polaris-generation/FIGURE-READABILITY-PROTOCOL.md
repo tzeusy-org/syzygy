@@ -5,6 +5,19 @@ Protocol `polaris-figure-readability-protocol/1`, for pursuit 2026-11-21 Q11 S5
 changes no adopted requirement and binds no render. No product page or command
 calls it.
 
+## Why there is no specification change
+
+Agent ruling, 2026-12-01 (`syzygy-3efd.65`; proposed by the implementing
+session, confirmed by the coordinating session): the offline steps are a local
+experiment tool with no product surface. They change no check, render, brief,
+schema or page, so no requirement's bytes change and no adoption row is
+written. The precedent is the blind first-screen rating
+(`FIRST-SCREEN-RATING-PROTOCOL.md`, `syzygy-5dhm.76`). That protocol is "an
+experiment's procedure, not a specification", with its scorer in
+`packages/polaris-dossier` and its command in `scripts/`. A reader step that
+sends images to a provider would be a different question: see the open owner
+question below.
+
 ## What it measures
 
 The question is whether a figure can actually be read. A reader who sees only
@@ -44,7 +57,14 @@ Run `npm run build` first: the script loads both from this checkout's `dist`.
 node scripts/render_figure_pngs.mjs --render scripts/fixtures/figure-readability/rust-cli-render-input.json --out <new directory>
 ```
 
-The input is a stored render input, in format
+The input must be a committed figure fixture: a git-tracked `.json` file,
+directly under `scripts/fixtures/figure-readability/`, unmodified from HEAD, and
+named by a path that resolves there without a symbolic link. The script refuses
+any other path with exit 2 before it reads a byte, so it cannot read a
+`run-*.agents/` directory, a live run, or a file a session wrote. The guard is
+`scripts/figure_fixture_guard.mjs`.
+
+The fixture is a stored render input, in format
 `polaris-figure-render-input/1`. That is a dossier's render input as JSON, with
 each Map written as `{"$map": [[key, value], ...]}`. The committed one is the
 rust-cli synthetic shape. A unit test pins that it is byte for byte that shape
@@ -140,6 +160,12 @@ only the run's own rendered-design reviewer:
 - the content travels as an inert HTML-entity view over the REQ-048 tool route;
 - the clause names no image, and no session outside the run's review roles.
 
+The clause, quoted from that specification: "Exclusively for URL-supervised
+rendered-design delivery, the host SHALL issue a whole-original-packet view
+with exactly seven members: format equal to
+`polaris-dossier-url-design-inert-view/1`, encoding equal to
+`html-entities-five/1`, …".
+
 So sending a figure PNG to a reader model is not covered by that clause.
 `FIRST-SCREEN-RATING-PROTOCOL.md` states a rule of its own ("Send its
 screenshot only to the provider that run declared"), but that rule is part of
@@ -154,5 +180,6 @@ treated as the owner's:
 > from committed synthetic fixtures, which hold no repository's content,
 > exempt?
 
-The answer is recorded in the residuals of `syzygy-3efd.65`. Until it is
+The question is posted on `syzygy-3efd.65` and will be listed for the owner.
+The answer will be recorded there. Until it is
 answered, only a human reader may run the reader step.
