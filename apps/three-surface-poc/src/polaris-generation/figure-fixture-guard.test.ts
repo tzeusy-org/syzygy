@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 // syzygy-3efd.65: the render script reads only a committed figure fixture. The rule, with literal facts; the checkout-backed facts and the
@@ -48,5 +49,20 @@ describe('fixtureRefusal', () => {
     expect(fixtureRefusal(FIXTURE, facts({ modified: true }))).toBe(`${FIXTURE}: differs from its committed bytes`);
     const text = 'scripts/fixtures/figure-readability/notes.txt';
     expect(fixtureRefusal(text, facts({ realPath: `/repo/${text}`, lexical: text, tracked: [text] }))).toBe(`${text}: not a .json fixture`);
+  });
+});
+
+// R65-CODE notes 1 and 2: the script's render reads the admitted fixture from HEAD's blob, and never opens the input path itself. Read as
+// text, since running it needs a build and a browser.
+describe('the render script wiring', () => {
+  it('renders the blob the guard admitted, never the path it was given', () => {
+    const script = readFileSync(new URL('../../../../scripts/render_figure_pngs.mjs', import.meta.url), 'utf8');
+    const render = script.slice(script.indexOf('async function render('), script.indexOf('function readJson('));
+    expect(render).toContain('const refusal = fixtureRefusal(inputFile, facts);\n  if (refusal !== null) throw new Error(`refused: ${refusal}`);');
+    expect(render).toContain('const text = readCommittedFixture(facts.root, facts.lexical, MAX_INPUT_BYTES);');
+    expect(render).toContain('snapshot.decodeRenderInput(text)');
+    expect(render).not.toContain('readBounded(');
+    expect(render).not.toContain('readFileSync(inputFile');
+    expect(render.indexOf('fixtureRefusal(')).toBeLessThan(render.indexOf('readCommittedFixture('));
   });
 });

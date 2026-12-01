@@ -73,6 +73,17 @@ MUTANTS = [
     ('fg-modified-never', FG, "&& git('status', '--porcelain', '--', lexical).length > 0;", "&& false;"),
     ('fg-lexical-real', FG, "const lexical = path.relative(realRoot, absolute)", "const lexical = path.relative(realRoot, realPath ?? absolute)"),
     ('sc-guard-dropped', SC, "  if (refusal !== null) throw new Error(`refused: ${refusal}`);\n", ""),
+    # R65-CODE repairs (round 4).
+    ('r4-render-reads-worktree', SC, "  const text = readCommittedFixture(facts.root, facts.lexical, MAX_INPUT_BYTES);", "  const text = fs.readFileSync(inputFile, 'utf8');"),
+    ('r4-blob-type-unchecked', FG, "  if (git('cat-file', '-t', spec).trim() !== 'blob') throw new Error(`${lexical}: not a blob at HEAD`);\n", ""),
+    ('r4-blob-size-unchecked', FG, "  if (!(size <= maxBytes)) throw new Error(`${lexical}: ${size} bytes at HEAD, over ${maxBytes}`);\n", ""),
+    ('r4-blob-from-worktree', FG, "  return git('cat-file', 'blob', spec);", "  return fs.readFileSync(path.join(root, lexical), 'utf8');"),
+    ('r4-grade-quotes', SC, "  try { return JSON.parse(text); } catch { throw new Error(`${file}: not JSON`); }", "  return JSON.parse(text);"),
+    ('r4-grade-read-raw', SC, "  try { text = readBounded(file); } catch { throw new Error(`${file}: unreadable, or over ${MAX_INPUT_BYTES} bytes`); }", "  text = readBounded(file);"),
+    ('r4-pair-arrow-string', GR, "const pair = (from: string, to: string): string => JSON.stringify([fold(from), fold(to)]);", "const pair = (from: string, to: string): string => `${fold(from)} -> ${fold(to)}`;"),
+    ('r4-arrow-ids-dup-ok', GR, "  } else if (new Set(arrows.map((arrow) => (arrow as Record<string, string>)['id'])).size !== arrows.length) {", "  } else if (false) {"),
+    ('r4-label-max-dropped', GR, " && value.length <= LABEL_MAX;", ";"),
+    ('r4-clip-shifted', SN, "width: box.width + ${2 * margin} - (x - left), height: box.height + ${2 * margin} - (y - top) };", "width: box.width + ${2 * margin}, height: box.height + ${2 * margin} };"),
 ]
 ONLY = [m for m in os.environ.get('MUT_ONLY', '').split(',') if m]
 if ONLY:

@@ -94,6 +94,10 @@ describe('the render script input guard', () => {
     }
   });
 
+  it('reads only a blob', () => {
+    expect(() => guard.readCommittedFixture(repo, 'scripts', 1024)).toThrow('scripts: not a blob at HEAD');
+  });
+
   it('refuses a committed blob over the byte bound before reading it', () => {
     expect(() => guard.readCommittedFixture(repo, A, 5)).toThrow(`${A}: 19 bytes at HEAD, over 5`);
   });
