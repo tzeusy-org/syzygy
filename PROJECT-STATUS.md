@@ -588,6 +588,15 @@ so, and where what is declared cannot be established the view is Unknown with it
 v26. Earlier drafts render as before.
 
 With the deployment view version effective, Polaris has 39 requirements and 840 scenarios.
+
+[Term order amendment 2.78](openspec/changes/dossier-term-order) is agent-adopted in A-376.
+It replaces REQ-polaris-generation-034 from version 2.77, the deployment view (510 to 522 scenarios): in draft
+schema v27 each terminology item may name, in `introducedIn`, the block that introduces its term; the member is
+read by check alone and never published. Check's report carries `termOrderAdvice`, which lists each block that uses
+a term before that block in the reading order or at a shallower depth; it is advice, never a finding. Brief v35
+issues schema v27. Earlier drafts check and render as before.
+
+With the term order version effective, Polaris has 39 requirements and 852 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and

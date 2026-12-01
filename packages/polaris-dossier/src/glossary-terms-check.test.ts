@@ -292,7 +292,8 @@ describe('glossary terms: a stored draft and check\'s advice (version 2.76)', ()
     const { run, report } = await reportOf(A, doc);
     expect([report['outcome'], report['findings']]).toEqual(['passed', []]);
     expect(report['glossaryAdvice']).toEqual({ rule: RULE, state: 'termless', entries: 2 });
-    expect(Object.keys(report).at(-1)).toBe('glossaryAdvice');
+    // Version 2.78's term-order advice follows it, the report's last member.
+    expect(Object.keys(report).slice(-2)).toEqual(['glossaryAdvice', 'termOrderAdvice']);
     expect(fs.readFileSync(path.join(run, 'checks', 'rev-0.json'), 'utf8').includes('glossaryAdvice')).toBe(false);
     const { files } = await rendered(A, doc);
     expect([...files.get('glossary.html')!.matchAll(/<dt id="[^"]+">.*?<\/dt>/gu)].map((match) => match[0])).toEqual([

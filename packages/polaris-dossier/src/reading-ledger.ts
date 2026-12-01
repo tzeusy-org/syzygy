@@ -54,21 +54,31 @@ const minutes = (words: number): number => Math.ceil(words / WORDS_PER_MINUTE);
 const holdsUnknown = (entry: unknown): boolean => isRecord(entry) && (entry['label'] === 'unknown'
   || list(entry['children']).some((child) => isRecord(child) && child['label'] === 'unknown'));
 
-/** A produced section's own prose words by the depth its units place them at, from the draft alone (version 2.65): depth 1 its first own
- * block, each block marked worth knowing, each subsection answer and each own or subsection block labelled Unknown or holding a child so
- * labelled; depth 2 its other own blocks; depth 3 its subsections' other blocks. The three sum to `containerProseWords`. */
-function sectionDepthWords(doc: Readonly<Record<string, unknown>>, section: Readonly<Record<string, unknown>>): [number, number, number] {
-  const out: [number, number, number] = [0, 0, 0];
+/** A produced section's top-level blocks in reading order, each with the depth the ledger places its words at, from the draft alone
+ * (version 2.65): its own `paragraphs` in order, then each subsection's `answer` and `paragraphs` (version 2.16, a subsection-form draft
+ * alone). Depth 1 its first own block, each block marked worth knowing, each subsection answer and each own or subsection block labelled
+ * Unknown or holding a child so labelled; depth 2 its other own blocks; depth 3 its subsections' other blocks. The ledger's words and
+ * rule `term-order`'s depths (version 2.78) both read it, so the two never hold two depth models of one draft. */
+export function sectionBlockDepths(doc: Readonly<Record<string, unknown>>, section: Readonly<Record<string, unknown>>): { readonly block: unknown; readonly depth: 1 | 2 | 3 }[] {
+  const out: { block: unknown; depth: 1 | 2 | 3 }[] = [];
   list(section['paragraphs']).forEach((entry, k) => {
     const lifted = k === 0 || holdsUnknown(entry) || (isRecord(entry) && entry[WORTH_KNOWING_FIELD] === true);
-    out[lifted ? 0 : 1] += proseWords(entry);
+    out.push({ block: entry, depth: lifted ? 1 : 2 });
   });
   if (!hasSubsectionForm(doc['schemaVersion'])) return out;
   for (const subsection of list(section['subsections'])) {
     if (!isRecord(subsection)) continue;
-    out[0] += proseWords(subsection['answer']);
-    for (const entry of list(subsection['paragraphs'])) out[holdsUnknown(entry) ? 0 : 2] += proseWords(entry);
+    out.push({ block: subsection['answer'], depth: 1 });
+    for (const entry of list(subsection['paragraphs'])) out.push({ block: entry, depth: holdsUnknown(entry) ? 1 : 3 });
   }
+  return out;
+}
+
+/** A produced section's own prose words by the depth its units place them at (`sectionBlockDepths`). The three sum to
+ * `containerProseWords`. */
+function sectionDepthWords(doc: Readonly<Record<string, unknown>>, section: Readonly<Record<string, unknown>>): [number, number, number] {
+  const out: [number, number, number] = [0, 0, 0];
+  for (const { block, depth } of sectionBlockDepths(doc, section)) out[(depth - 1) as 0 | 1 | 2] += proseWords(block);
   return out;
 }
 /** A deep dive's page: its identity with every code point outside `A-Z`, `a-z`, `0-9`, `_`, `.` and `-` replaced by one `_`, the rule
