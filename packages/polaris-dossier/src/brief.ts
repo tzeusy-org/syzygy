@@ -81,8 +81,16 @@ import { issuedBriefStatement } from './launch-statements.js';
  * changed, and nothing else. v12 (REQ-polaris-generation-034 version 2.5): brief v11 with draft schema v7 and the one figure-kinds paragraph
  * (`FIGURE_KINDS_PARAGRAPH`) immediately after the thesis-basis paragraph. v11 (version 2.4) added schema v6 and `THESIS_BASIS_PARAGRAPH`.
  * v33 (REQ-polaris-generation-034 version 2.76, syzygy-ea4w.8): brief v32 issuing draft schema v25, its version line, draft-schema line and
- * the terminology paragraph brief v20 added changed (`term`, `aliases`, one term to an entry, no bold), and nothing else. */
-export const BRIEF_VERSION = 'polaris-dossier-brief-v34';
+ * the terminology paragraph brief v20 added changed (`term`, `aliases`, one term to an entry, no bold), and nothing else.
+ * v35 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): brief v34 issuing draft schema v27, its version line, draft-schema line
+ * and one paragraph (`INTRODUCED_IN_PARAGRAPH`) immediately after the terminology paragraph, and nothing else. */
+export const BRIEF_VERSION = 'polaris-dossier-brief-v35';
+/** The paragraph brief v35 places immediately after the terminology paragraph (version 2.78), the requirement's text verbatim. */
+export const INTRODUCED_IN_PARAGRAPH = 'Set `introducedIn` on each terminology item to the `id` of the block whose text first explains the term to a reader: the '
+  + 'introduction, a subsection\'s answer, or a block of a section\'s, subsection\'s or deep dive\'s `paragraphs`. Introduce a term before the argument '
+  + 'leans on it, and no deeper than the first block that uses it: a reader who stops after the first block of each section never sees the '
+  + 'others. `introducedIn` is never published; check\'s report lists in `termOrderAdvice` each block that uses a term before the block that '
+  + 'introduces it.';
 const HERO_PARAGRAPH = 'Name the dossier\'s hero in `hero`: `{"figure": "<diagram id>"}` for one diagram whose `home` is `{"kind": "overview"}` and whose `kind` is `flow`, `lifecycle`, `state-machine`, `boundary`, `dependency` or `placement`, showing the project\'s main parts and what surrounds them. Syzygy draws it first on the overview, after the introduction and any open questions. Where no such figure would be true, write `{"omitted": <block>}` instead, one inferred or unknown block saying why; the overview shows that reason where the figure would stand. A draft that does neither is refused.';
 
 /** The containment paragraph brief v17 places immediately after the hero paragraph (REQ-polaris-generation-034 version 2.23). Brief v17
@@ -325,6 +333,8 @@ export function renderBrief(input: BriefInput): string {
     `Before the argument, write \`understanding\`: the subject's ${UNDERSTANDING_ITEMS.map((item) => `\`${item}\``).join(', ')}. Each holds at least one item. An item is \`inferred\`, with its statement, its scope and at least one citation, or \`unknown\`, with a reason from the list below and the citations you considered, if any; an item you cannot establish is an \`unknown\` entry, never left out. Syzygy checks each item as it checks a claim block and renders the record as your self-reported understanding, labelled Inferred; that you formed it before drafting the argument is your report.`,
     '',
     'For each term in `understanding.terminology`, write one item. Set `term` to the term exactly as a reader writes it, with its capitalization, spaces, hyphens and punctuation, such as `append-only file`, `AOF` or `I/O`: Syzygy titles the entry by its term and links it where your prose uses it. Set `id` to a short handle for the entry, such as `append-only-file`; Syzygy never shows the id. Give each entry one term: list another spelling of the same term, its abbreviation or its expansion, in `aliases`, and give any other term its own entry. Do not write bold in a statement or scope: Syzygy shows the asterisks as written, and check reads each `**…**` span there as a term the entry declares, refusing one that is not the entry\'s term or an alias. Define the names a newcomer meets: each name in backticks, and each capitalised name of two to four words, that your argument uses three times or more, and at least two terms for each page of the argument. Check\'s report lists the frequent names no entry defines in `glossaryAdvice`.',
+    '',
+    INTRODUCED_IN_PARAGRAPH,
     '',
     '## Voice',
     '',

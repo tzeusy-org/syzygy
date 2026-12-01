@@ -200,7 +200,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // A v14 draft renders exactly as the same draft without its figure plan (version 2.33); the plan's findings join the re-derivation.
   const planFindings = figurePlanFindings(doc);
   // A v24 draft renders exactly as the same draft without its pages' `pageType` and `viewOmitted` (version 2.74).
-  // A v26 draft's deployment pages that home no placement and carry no `viewOmitted` (version 2.77), read before the scaffolding goes; each
+  // A v26 or v27 draft's deployment pages that home no placement and carry no `viewOmitted` (version 2.77), read before the scaffolding goes; each
   // shows the deployment view, or says this render did not derive it.
   const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesShowingDeploymentView(doc) : undefined;
   doc = withoutPageScaffolding(withoutFigurePlan(doc));

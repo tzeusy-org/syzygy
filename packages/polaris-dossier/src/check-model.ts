@@ -20,6 +20,7 @@ import type { FigureFit, FigureLayout } from './figure-fit.js';
 import type { ReadingDifference, ReadingLedger } from './reading-ledger.js';
 import type { ImportFacts } from './import-facts.js';
 import type { GlossaryAdvice } from './glossary-terms.js';
+import type { TermOrderAdvice } from './term-order.js';
 import type { ManifestFacts } from './manifest-facts.js';
 import type { InventoryCoverageAdvice, InventoryOfRecordReader } from './inventory-coverage.js';
 import type { QuestionKindAdvice } from './question-kinds.js';
@@ -290,6 +291,9 @@ export interface CheckReportMembers {
   /** Rule `glossary-coverage` version 1 (`glossary-terms.ts`, version 2.76): advice on the report alone for every draft that parses, never a
    * record, a page or a finding; `unknown` where computing it failed. It reads the author's own words, each quotation taken out. */
   readonly glossaryAdvice?: GlossaryAdvice;
+  /** Rule `term-order` version 1 (`term-order.ts`, version 2.78): advice on the report alone for every draft that parses, never a record, a
+   * page or a finding; `undeclared` for any draft but a v27 one, `unknown` where computing it failed. */
+  readonly termOrderAdvice?: TermOrderAdvice;
 }
 
 /** `file` is null where the run file could not be written, `inRun` then the count this check computed for it. */

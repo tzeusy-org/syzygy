@@ -188,8 +188,8 @@ describe('deployment view (rule deployment-view version 1, version 2.77)', () =>
     expect(PAGE_VIEW_DERIVED_V2).toEqual({ deployment: ['deployment-view'] });
     expect(PAGE_VIEW_DERIVED_V2['deployment']).toEqual([DEPLOYMENT_VIEW_RULE.id]);
     expect([PAGE_VIEW_TABLE_ID, PAGE_VIEW_TABLE_V2_ID]).toEqual(['polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2']);
-    expect(['polaris-dossier-local-draft-v23', 'polaris-dossier-local-draft-v24', 'polaris-dossier-local-draft-v25', 'polaris-dossier-local-draft-v26', 'polaris-dossier-local-draft-v27']
-      .map(pageViewTableOf)).toEqual([null, 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2', null]);
+    expect(['polaris-dossier-local-draft-v23', 'polaris-dossier-local-draft-v24', 'polaris-dossier-local-draft-v25', 'polaris-dossier-local-draft-v26', 'polaris-dossier-local-draft-v27', 'polaris-dossier-local-draft-v28']
+      .map(pageViewTableOf)).toEqual([null, 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2', 'polaris-dossier-page-views-v2', null]);
   });
 });
 
