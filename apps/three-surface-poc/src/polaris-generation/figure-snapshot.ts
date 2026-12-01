@@ -41,13 +41,14 @@ export function figurePage(files: ReadonlyMap<string, string | Uint8Array>, figu
 }
 
 /** Page script (it runs in the browser harness only, never in a rendered page) giving the document-space box of the figure's drawn SVG,
- * widened by `margin` px a side, or null where the figure is absent or shows its text form instead. */
+ * widened by `margin` px a side and cut at the document's left and top edges, or null where the figure is absent or shows its text form instead. */
 export const figureClipExpression = (figure: string, margin: number): string => `(() => {
   const figure = document.getElementById(${JSON.stringify(figureElementId(figure))});
   const svg = figure === null ? null : figure.querySelector('.diagram-scroll svg');
   if (svg === null || getComputedStyle(svg.closest('.diagram-scroll')).display === 'none') return null;
   const box = svg.getBoundingClientRect();
-  return { x: Math.max(0, box.left + scrollX - ${margin}), y: Math.max(0, box.top + scrollY - ${margin}), width: box.width + ${2 * margin}, height: box.height + ${2 * margin} };
+  const left = box.left + scrollX - ${margin}, top = box.top + scrollY - ${margin}, x = Math.max(0, left), y = Math.max(0, top);
+  return { x, y, width: box.width + ${2 * margin} - (x - left), height: box.height + ${2 * margin} - (y - top) };
 })()`;
 
 /** Captures `figure` from the page already open: the PNG of its drawing, or undefined where the page shows no drawing of it. */

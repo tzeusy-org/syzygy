@@ -28,7 +28,7 @@ describe('gradeTranscription', () => {
     const score = gradeTranscription(MODEL, reading(ALL_BOXES, [ALL_ARROWS[0]!]));
     expect(score.outcome === 'scored' && score.boxes.recall).toEqual({ value: 1, matched: 3, of: 3 });
     expect(score.outcome === 'scored' && score.arrows).toEqual({
-      precision: { value: 1, matched: 1, of: 1 }, recall: { value: 0.5, matched: 1, of: 2 }, extra: [], missing: ['api gateway -> ledger store'],
+      precision: { value: 1, matched: 1, of: 1 }, recall: { value: 0.5, matched: 1, of: 2 }, extra: [], missing: ['["api gateway","ledger store"]'],
     });
   });
 
@@ -44,7 +44,7 @@ describe('gradeTranscription', () => {
     const score = gradeTranscription(MODEL, reading(ALL_BOXES, [{ from: 'API gateway', to: 'Web client' }, ALL_ARROWS[1]!]));
     expect(score.outcome === 'scored' && score.arrows).toEqual({
       precision: { value: 0.5, matched: 1, of: 2 }, recall: { value: 0.5, matched: 1, of: 2 },
-      extra: ['api gateway -> web client'], missing: ['web client -> api gateway'],
+      extra: ['["api gateway","web client"]'], missing: ['["web client","api gateway"]'],
     });
   });
 
@@ -99,6 +99,47 @@ describe('gradeTranscription', () => {
   it('lists extra and missing items in code-unit order', () => {
     const score = gradeTranscription(MODEL, reading(['Zeta', 'Alpha', 'Web client'], []));
     expect(score.outcome === 'scored' && [score.boxes.extra, score.boxes.missing]).toEqual([['alpha', 'zeta'], ['api gateway', 'ledger store']]);
+  });
+
+  it('keys an arrow as a pair, so a label holding " -> " stays one end', () => {
+    const model = { ...MODEL, boxes: [{ id: 'a', label: 'a' }, { id: 'bc', label: 'b -> c' }, { id: 'ab', label: 'a -> b' }, { id: 'c', label: 'c' }],
+      arrows: [{ id: 'e1', from: 'a', to: 'bc', label: '' }, { id: 'e2', from: 'ab', to: 'c', label: '' }] };
+    const score = gradeTranscription(model, reading(['a', 'b -> c', 'a -> b', 'c'], [{ from: 'a', to: 'b -> c' }]));
+    expect(score.outcome === 'scored' && score.arrows).toEqual({
+      precision: { value: 1, matched: 1, of: 1 }, recall: { value: 0.5, matched: 1, of: 2 }, extra: [], missing: ['["a -> b","c"]'],
+    });
+  });
+
+  it('counts two parallel arrows of the figure once, and refuses two arrows sharing an id', () => {
+    const parallel = { ...MODEL, arrows: [...MODEL.arrows, { id: 'e3', from: 'n1', to: 'n2', label: 'also calls' }] };
+    const score = gradeTranscription(parallel, reading(ALL_BOXES, ALL_ARROWS));
+    expect(score.outcome === 'scored' && score.arrows.recall).toEqual({ value: 1, matched: 2, of: 2 });
+    const shared = { ...MODEL, arrows: [...MODEL.arrows, { id: 'e1', from: 'n2', to: 'n1', label: '' }] };
+    expect(gradeTranscription(shared, reading(ALL_BOXES, ALL_ARROWS))).toEqual({
+      format: 'polaris-figure-readability-score/1', outcome: 'refused', refusals: ['model: two arrows share an id'],
+    });
+  });
+
+  it('counts a repeated or case-variant reading once', () => {
+    const score = gradeTranscription(MODEL, reading(['Web client', 'WEB CLIENT', 'web client', 'Cache', 'cache'],
+      [{ from: 'Web client', to: 'API gateway' }, { from: 'web client', to: 'api gateway' }]));
+    expect(score.outcome === 'scored' && [score.boxes.precision, score.arrows.precision]).toEqual([
+      { value: 0.5, matched: 1, of: 2 }, { value: 1, matched: 1, of: 1 },
+    ]);
+  });
+
+  it('lower-cases, which is not full case folding: a sharp s (U+00DF) and SS differ', () => {
+    const model = { ...MODEL, boxes: [{ id: 's', label: 'Stra\u00DFe' }], arrows: [] };
+    const score = gradeTranscription(model, reading(['STRASSE'], []));
+    expect(score.outcome === 'scored' && score.boxes.recall).toEqual({ value: 0, matched: 0, of: 1 });
+  });
+
+  it('admits a 300-character label and refuses a 301-character one', () => {
+    expect(gradeTranscription(MODEL, reading(['x'.repeat(300)], [])).outcome).toBe('scored');
+    expect(gradeTranscription(MODEL, reading(['x'.repeat(301)], []))).toEqual({
+      format: 'polaris-figure-readability-score/1', outcome: 'refused', refusals: ['transcription: boxes is not a list of at most 500 labels'],
+    });
+    expect(gradeTranscription({ ...MODEL, figure: 'f'.repeat(301) }, reading([], [])).outcome).toBe('refused');
   });
 
   it('refuses more than 500 boxes', () => {

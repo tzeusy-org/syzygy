@@ -57,12 +57,30 @@ Run `npm run build` first: the script loads both from this checkout's `dist`.
 node scripts/render_figure_pngs.mjs --render scripts/fixtures/figure-readability/rust-cli-render-input.json --out <new directory>
 ```
 
-The input must be a committed figure fixture: a git-tracked `.json` file,
-directly under `scripts/fixtures/figure-readability/`, unmodified from HEAD, and
-named by a path that resolves there without a symbolic link. The script refuses
-any other path with exit 2 before it reads a byte, so it cannot read a
-`run-*.agents/` directory, a live run, or a file a session wrote. The guard is
-`scripts/figure_fixture_guard.mjs`.
+The input must be a committed figure fixture. The guard,
+`scripts/figure_fixture_guard.mjs`, admits a path only when all of these hold:
+
+- it names a git-tracked `.json` file directly under
+  `scripts/fixtures/figure-readability/`;
+- it resolves there without a symbolic link;
+- `git status` shows the file unmodified.
+
+Any other path is refused with exit 2, and no byte of it is read. That rules
+out a `run-*.agents/` directory, a live run, and any file not committed in this
+checkout.
+
+What the script renders is the file's blob at HEAD, read with
+`git cat-file blob`, never the working-tree file. A file swapped after the
+check, or one git is told to ignore (`assume-unchanged`, `skip-worktree`), is
+therefore not read.
+
+Two limits:
+
+- "Committed" means committed at this checkout's HEAD. A fixture that the
+  operator, or a session working in the checkout, commits locally is admitted.
+  The commit is its author's, so that is accepted.
+- For a tracked path, `git status` reads and hashes the working-tree file when
+  its stat data is stale. That read is git's own and is never shown.
 
 The fixture is a stored render input, in format
 `polaris-figure-render-input/1`. That is a dossier's render input as JSON, with
@@ -111,19 +129,32 @@ matching:
 
 - A box is its label.
 - An arrow is the ordered pair of its two ends' labels, so a reversed arrow
-  counts once as extra and once as missing.
+  counts once as extra and once as missing. The pair is keyed as JSON
+  (`["from","to"]`), so a label that itself contains ` -> ` stays one end.
 - An arrow's own label is not graded.
-- Labels are compared after NFKC folding, lower-casing, and collapsing each
-  run of white space to one space with none at either end.
-- Each side is a set, so writing an item twice counts it once.
+- Labels are compared after NFKC normalization, then lower-casing
+  (`toLowerCase`), then collapsing each run of white space to one space with
+  none at either end. Lower-casing is not Unicode full case folding: a sharp s
+  (U+00DF) and `SS` stay different. The bead and the brief said "case
+  folding"; lower-casing is what is meant.
+- Each side is a set, so writing an item twice counts it once. The figure's
+  arrows are a set of ordered label pairs too, so two parallel arrows (the
+  same ends, any labels) count as one drawn arrow.
 
-The score also lists the extra and the missing items.
+The score also lists the extra and the missing items: labels for boxes, and JSON
+pairs for arrows.
+
+`--grade` reads the two paths it is given without the `--render` guard. Point it
+only at files the round trip wrote. Its score prints labels from both files. A
+file that is unreadable or not JSON is reported by its path and a fixed reason,
+and is never quoted.
 
 The grader refuses, with every reason listed, and never scores:
 
 - a transcription of another image than the model names;
 - a model in which two boxes fold to one label, since an arrow could not then
   be read back to a box;
+- a model in which two boxes, or two arrows, share an id;
 - a model arrow whose end is not a box;
 - more than 500 boxes or 500 arrows;
 - a label that is empty, or longer than 300 characters;

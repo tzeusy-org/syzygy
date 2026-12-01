@@ -11,7 +11,8 @@
 //       not exist yet. Prints one JSON summary. Exit 0 when every figure was captured, 1 when any was not, 2 on any other error
 //   node scripts/render_figure_pngs.mjs --grade <model.json> <transcription.json>
 //       grade a transcription (polaris-figure-transcription/1) against a model, printing the score (polaris-figure-readability-score/1).
-//       Exit 0 when scored, 1 when refused, 2 on any other error
+//       Exit 0 when scored, 1 when refused, 2 on any other error. These two paths are not guarded: point them only at files the round trip
+//       wrote. A file that is not JSON is reported by path alone, never quoted
 //
 // Run `npm run build` first: everything is loaded from this checkout's dist. The browser is SYZYGY_POC_BROWSER or the first Chrome on PATH.
 // Nothing here calls a model, starts a dossier run, or sends an image anywhere: the reader step is the operator's, under the protocol.
@@ -19,7 +20,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { fixtureFacts, fixtureRefusal } from './figure_fixture_guard.mjs';
+import { fixtureFacts, fixtureRefusal, readCommittedFixture } from './figure_fixture_guard.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = (relative) => import(pathToFileURL(path.join(ROOT, relative)).href);
@@ -37,14 +38,17 @@ function readBounded(file) {
 }
 
 async function render(inputFile, out, width) {
-  const refusal = fixtureRefusal(inputFile, fixtureFacts(ROOT, inputFile));
+  const facts = fixtureFacts(ROOT, inputFile);
+  const refusal = fixtureRefusal(inputFile, facts);
   if (refusal !== null) throw new Error(`refused: ${refusal}`);
+  // The admitted fixture's blob at HEAD, never the working-tree file (R65-CODE notes 1 and 2).
+  const text = readCommittedFixture(facts.root, facts.lexical, MAX_INPUT_BYTES);
   const snapshot = await dist('apps/three-surface-poc/dist/polaris-generation/figure-snapshot.js');
   const { renderLocalDossier } = await dist('apps/three-surface-poc/dist/polaris-generation/dossier-site.js');
   const { findBrowserExecutable, launchBrowser } = await dist('apps/three-surface-poc/dist/cdp-browser.js');
   const executable = findBrowserExecutable();
   if (executable === undefined) throw new Error('no browser: set SYZYGY_POC_BROWSER or put Chrome on PATH');
-  const input = snapshot.decodeRenderInput(readBounded(inputFile));
+  const input = snapshot.decodeRenderInput(text);
   const { files } = renderLocalDossier(input);
   const shapes = snapshot.figureShapes(input.local.draft);
   fs.mkdirSync(out, { recursive: false });
@@ -74,9 +78,18 @@ async function render(inputFile, out, width) {
   }
 }
 
+/** A `--grade` input as JSON. Any failure names the path and a fixed reason only: an engine message would quote the file's first bytes
+ * (R65-CODE note 4). The inputs are not guarded like `--render`'s; the score prints the labels both files hold. */
+function readJson(file) {
+  let text;
+  try { text = readBounded(file); } catch { throw new Error(`${file}: unreadable, or over ${MAX_INPUT_BYTES} bytes`); }
+  try { return JSON.parse(text); } catch { throw new Error(`${file}: not JSON`); }
+}
+
 async function grade(modelFile, transcriptionFile) {
+  const model = readJson(modelFile), transcription = readJson(transcriptionFile);
   const { gradeTranscription } = await dist('packages/polaris-dossier/dist/figure-readability.js');
-  const score = gradeTranscription(JSON.parse(readBounded(modelFile)), JSON.parse(readBounded(transcriptionFile)));
+  const score = gradeTranscription(model, transcription);
   process.stdout.write(`${JSON.stringify(score, null, 1)}\n`);
   return score.outcome === 'scored' ? 0 : 1;
 }

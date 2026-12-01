@@ -70,6 +70,14 @@ describe('figure shapes and pages', () => {
     const script = figureClipExpression('main', 16);
     expect(script).toContain('document.getElementById("figure-main")');
     expect(script).toContain("querySelector('.diagram-scroll svg')");
-    expect(script).toContain('width: box.width + 32');
+    expect(script).toContain('width: box.width + 32 - (x - left)');
+  });
+
+  it('cuts the clip at the document edge rather than shifting it (R65-CODE note 10)', () => {
+    const at = (left: number, top: number) => new Function('document', 'getComputedStyle', 'scrollX', 'scrollY', `return ${figureClipExpression('main', 16)};`)(
+      { getElementById: () => ({ querySelector: () => ({ closest: () => ({}), getBoundingClientRect: () => ({ left, top, width: 100, height: 50 }) }) }) },
+      () => ({ display: 'block' }), 0, 0);
+    expect(at(40, 40)).toEqual({ x: 24, y: 24, width: 132, height: 82 });
+    expect(at(10, 4)).toEqual({ x: 0, y: 0, width: 126, height: 70 });
   });
 });

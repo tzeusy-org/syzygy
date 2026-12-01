@@ -1,7 +1,15 @@
 // The input guard of scripts/render_figure_pngs.mjs --render (syzygy-3efd.65). The script renders only a committed figure fixture: a
-// git-tracked, unmodified `.json` file directly under scripts/fixtures/figure-readability/, named by a path that resolves there with no
-// symbolic link on the way. Nothing else is read, so the script cannot reach a run directory (run-*.agents/), a live run or any file a
-// session wrote. The check runs before a byte of the input is read. Node built-ins only, so it needs no build.
+// git-tracked `.json` file directly under scripts/fixtures/figure-readability/, named by a path that resolves there with no symbolic
+// link on the way, and not modified in the working tree as far as `git status` can see. What the script then renders is the file's blob
+// at HEAD, read from the object store (`readCommittedFixture`), never the working-tree file: a file swapped after the check, or one git
+// is told to ignore (assume-unchanged, skip-worktree), is not read.
+//
+// Limits, stated plainly (R65-CODE notes 1-3):
+// - "Committed" means committed at this checkout's HEAD. A fixture the operator, or a session working in the checkout, commits locally
+//   passes; the commit is its author's, so that is accepted.
+// - For a tracked path, `git status` itself reads and hashes the working-tree file when its stat data is stale. That read is git's and
+//   is never shown; nothing else reads a byte before the refusal, and no byte of a refused path is ever read.
+// Node built-ins only, so it needs no build.
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -23,8 +31,19 @@ export function fixtureRefusal(requested, facts) {
   return null;
 }
 
+/** The bytes of the admitted fixture `lexical` (a path relative to `root`, as `fixtureRefusal` admitted it) as committed at HEAD, read
+ * from git's object store; refused, before reading, when the blob is larger than `maxBytes`. */
+export function readCommittedFixture(root, lexical, maxBytes) {
+  const spec = `HEAD:${lexical}`;
+  const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: maxBytes + 1024 });
+  if (git('cat-file', '-t', spec).trim() !== 'blob') throw new Error(`${lexical}: not a blob at HEAD`);
+  const size = Number(git('cat-file', '-s', spec).trim());
+  if (!(size <= maxBytes)) throw new Error(`${lexical}: ${size} bytes at HEAD, over ${maxBytes}`);
+  return git('cat-file', 'blob', spec);
+}
+
 /** The facts `fixtureRefusal` weighs, read from the checkout at `root`: the real path, the lexical path, the tracked fixtures and whether
- * the file differs from HEAD. This module reads none of the file's bytes; git compares it with HEAD. */
+ * the file differs from HEAD. This module reads none of the file's bytes; `git status` may hash it (see the header). */
 export function fixtureFacts(root, requested, cwd = process.cwd()) {
   const realRoot = fs.realpathSync(root);
   const absolute = path.resolve(fs.realpathSync(cwd), requested);

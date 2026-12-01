@@ -6,9 +6,12 @@ import { isRecord } from '@syzygy/support';
  * protocol is `docs/polaris-generation/FIGURE-READABILITY-PROTOCOL.md`. Pure: it reads no file, starts no process, calls no model and
  * sees no image. The image is named only by the SHA-256 of its bytes, and a transcription is graded only against the model of that image.
  *
- * Matching: a box is its label, and an arrow is the ordered pair of its two ends' labels; labels are compared after NFKC folding, lower
- * casing, and collapsing every run of white space to one space at no end. An arrow's own label is not graded. A model in which two
- * boxes share a folded label cannot say which box an arrow names, so it is refused, never graded.
+ * Matching: a box is its label, and an arrow is the ordered pair of its two ends' labels, keyed as a JSON pair so a label holding any
+ * separator stays one end; labels are compared after NFKC normalization, lower-casing (`toLowerCase`, not Unicode full case folding:
+ * a sharp s (U+00DF) and `SS` differ), and collapsing every run of white space to one space at no end. An arrow's own label is not graded.
+ * Both sides are sets: an item written twice counts once, and two parallel arrows of the figure (same ends, any labels) count as one. A
+ * model in which two boxes share a folded label cannot say which box an arrow names, so it is refused, never graded; so is a model in
+ * which two boxes, or two arrows, share an id.
  *
  * Epistemic rule: a score is the reader's, so it is `Inferred` evidence of readability, never a verdict on the figure; a ratio with no
  * denominator is Unknown with its reason, never zero (VIS-2). */
@@ -47,7 +50,8 @@ export type Ratio =
 export interface SetScore {
   readonly precision: Ratio;
   readonly recall: Ratio;
-  /** Folded labels (or `from -> to` pairs) the reader wrote that the figure does not hold, in code-unit order. */
+  /** Folded labels (for arrows, JSON pairs `["from","to"]` of folded labels) the reader wrote that the figure does not hold, in code-unit
+   * order. */
   readonly extra: readonly string[];
   /** Folded labels (or pairs) the figure holds that the reader did not write, in code-unit order. */
   readonly missing: readonly string[];
@@ -57,9 +61,9 @@ export type FigureScore =
     readonly epistemic: 'inferred'; readonly boxes: SetScore; readonly arrows: SetScore }
   | { readonly format: typeof FIGURE_SCORE_FORMAT; readonly outcome: 'refused'; readonly refusals: readonly string[] };
 
-/** A label as it is compared: NFKC, lower case, each run of white space one space, none at either end. */
+/** A label as it is compared: NFKC, lower case (not full case folding), each run of white space one space, none at either end. */
 export const fold = (label: string): string => label.normalize('NFKC').toLowerCase().replace(/\s+/gu, ' ').trim();
-const pair = (from: string, to: string): string => `${fold(from)} -> ${fold(to)}`;
+const pair = (from: string, to: string): string => JSON.stringify([fold(from), fold(to)]);
 const SHA256 = /^[0-9a-f]{64}$/u;
 
 function ratio(matched: number, of: number, unknown: 'nothing-transcribed' | 'nothing-drawn'): Ratio {
@@ -100,6 +104,8 @@ export function modelRefusals(value: unknown): string[] {
   if (!isList(arrows) || !arrows.every((arrow) => isRecord(arrow) && isLabel(arrow['id']) && typeof arrow['label'] === 'string'
     && typeof arrow['from'] === 'string' && ids.has(arrow['from']) && typeof arrow['to'] === 'string' && ids.has(arrow['to']))) {
     out.push(`model: arrows is not a list of at most ${ITEMS_MAX} {id, from, to, label} whose ends are boxes`);
+  } else if (new Set(arrows.map((arrow) => (arrow as Record<string, string>)['id'])).size !== arrows.length) {
+    out.push('model: two arrows share an id');
   }
   return out;
 }
