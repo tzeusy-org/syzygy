@@ -108,8 +108,10 @@ Predicates, each printed with its denominator:
   and needs a signed successor.
 - R8 adoption row pins: for each reviewed-version binding (every call of
   `_reviewed_version_binding` in this file, in any statement form, found by
-  `ast`; R8 fails when a call does not read as one, or when the bindings
-  examined differ from the calls found), each ledger row the binding's
+  `ast`; R8 fails when a call does not read as one, when the bindings
+  examined differ from the calls found, or, naming the line, when any
+  `_reviewed_version_binding` name token in this file, strings and comments
+  aside, is neither its def nor a call found), each ledger row the binding's
   recognizer accepts that pins a full commit must hold, at that commit,
   every reviewed subject's bytes (its sha256 equal to the subject digest).
   The objects are read by one `git cat-file --batch` from the tree's own
@@ -217,6 +219,7 @@ import argparse
 import functools
 import copy
 import multiprocessing
+import collections
 import contextlib
 from datetime import date as iso_date
 import errno
@@ -12659,25 +12662,38 @@ ROW_PIN_OUTSIDE = {
 def _reviewed_calls(source):
     """Every call of `_reviewed_version_binding` in `source`, in any statement form, by `ast`.
 
-    Returns (population, sites): one (version tag constant, subjects constant,
+    Returns (population, sites, lines): one (version tag constant, subjects constant,
     label) per call whose `version_tag` and `subjects_map` are plain names and
     whose `label` is a string literal, and the number of calls. A call that
     does not read so is counted in `sites` and missing from the population,
-    which R8 refuses.
+    which R8 refuses. `lines` holds each call's line in `source`.
     """
     import ast
-    population, sites = [], 0
+    population, sites, lines = [], 0, []
     for node in ast.walk(ast.parse(source)):
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                 and node.func.id == "_reviewed_version_binding"):
             continue
         sites += 1
+        lines.append(node.func.lineno)
         keywords = {keyword.arg: keyword.value for keyword in node.keywords}
         tag, subjects, label = (keywords.get(k) for k in ("version_tag", "subjects_map", "label"))
         if (isinstance(tag, ast.Name) and isinstance(subjects, ast.Name)
                 and isinstance(label, ast.Constant) and isinstance(label.value, str)):
             population.append((tag.id, subjects.id, label.value))
-    return population, sites
+    return population, sites, lines
+
+
+#: The text R8 reads for this module's own calls; None reads this file. The
+#: selftest's code replays set it to the replayed text.
+_SOURCE_OVERRIDE = None
+
+
+def _binding_name_lines(source):
+    """The line of every `_reviewed_version_binding` name token in `source`, strings and comments aside."""
+    import tokenize
+    return [token.start[0] for token in tokenize.generate_tokens(io.StringIO(source).readline)
+            if token.type == tokenize.NAME and token.string == "_reviewed_version_binding"]
 
 
 def _names_in(code):
@@ -12700,20 +12716,30 @@ def _reviewed_bindings():
     """
     import inspect
     import textwrap
-    population, sites = [], 0
+    population, sites, found = [], 0, []
     for value in list(globals().values()):
         function = inspect.unwrap(getattr(value, "unmemoized", value))
         if (inspect.isfunction(function) and function.__module__ == __name__
                 and "_reviewed_version_binding" in _names_in(function.__code__)):
-            names, count = _reviewed_calls(textwrap.dedent(inspect.getsource(function)))
+            names, count, lines = _reviewed_calls(textwrap.dedent(inspect.getsource(function)))
             population += names
             sites += count
-    return tuple((globals()[tag], globals()[subjects], label) for tag, subjects, label in population), sites
+            found += [function.__code__.co_firstlineno + line - 1 for line in lines]
+    # Every name token in the module text is its def or a call read above; any
+    # other (a call at module level, in a class body, a reference) is a stray,
+    # which R8 refuses by line.
+    source = (_SOURCE_OVERRIDE if _SOURCE_OVERRIDE is not None
+              else Path(__file__).read_text(encoding="utf-8"))
+    stray = collections.Counter(_binding_name_lines(source))
+    stray.subtract(found + [globals()["_reviewed_version_binding"].__code__.co_firstlineno])
+    strays = tuple(sorted(line for line, n in stray.items() for _ in range(max(n, 0))))
+    return (tuple((globals()[tag], globals()[subjects], label) for tag, subjects, label in population),
+            sites, strays)
 
 
 def _is_reviewed_row(line):
     """A ledger row some reviewed-version binding recognizes, by the recognizer every one of them uses."""
-    return any(_is_reviewed_version_row(line, tag, subjects) for tag, subjects, _l in _reviewed_bindings()[0])
+    return any(_is_reviewed_version_row(line, tag, subjects) for tag, subjects, _l, *_ in _reviewed_bindings()[0])
 
 
 #: (object store, commit, path) -> ('absent-commit' | 'unfetched' | 'absent-path', None) or
@@ -12788,7 +12814,9 @@ def _pin_git_root(root):
 
 def check_row_pins(root, report):
     findings = []
-    population, sites = _reviewed_bindings()
+    population, sites, strays = _reviewed_bindings()
+    findings += [f"line {line}: `_reviewed_version_binding` is neither its def nor a call R8 reads; "
+                 "the population is Unknown" for line in strays]
     git_root = _pin_git_root(root)
     ledger = [[cell.strip() for cell in line.split("|")[1:-1]] + [line]
               for line in adoption_table_rows(root)]
@@ -23587,6 +23615,12 @@ R8_CODE_MUTANTS = (
      '        function = inspect.unwrap(getattr(value, "unmemoized", value))\n',
      '        function = value\n',
      "predecessor", "not the reviewed subject"),
+    ("r8-code-module-level-call",
+     '\nif __name__ == "__main__":\n',
+     '\nif False:\n    _reviewed_version_binding(ROOT, [], None, version_tag=DHARV_TAG, '
+     'subjects_map=DHARV_SUBJECTS, spec=DHARV_SPEC, label="module level")\n'
+     '\nif __name__ == "__main__":\n',
+     None, "line "),
     ("r8-code-call-count-dropped",
      "            continue\n        sites += 1\n",
      "            continue\n",
@@ -23617,7 +23651,7 @@ def c_binding(root):
 def _r8_cases(tmp, base, witnesses, failures):
     """R8's statement-form control and its code mutants (rule 6, syzygy-3efd.104)."""
     import types
-    population, sites = _reviewed_calls(R8_CALL_FORMS)
+    population, sites, _lines = _reviewed_calls(R8_CALL_FORMS)
     got = [] if (sites, [label for _t, _s, label in population]) == (3, ["a", "b"]) else [
         f"{sites} call sites, labels {[label for _t, _s, label in population]}"]
     witnesses.append({"mutant": "r8-control-call-forms", "path": "<scripted control>",
@@ -23641,9 +23675,10 @@ def _r8_cases(tmp, base, witnesses, failures):
         module = types.ModuleType(f"r8_mutant_{name.replace('-', '_')}")
         module.__file__ = __file__
         exec(compile(source.replace(old, new, 1), __file__, "exec"), module.__dict__)
+        module._SOURCE_OVERRIDE = source.replace(old, new, 1)
         if fixture == "source":
-            mutated = module._reviewed_calls(R8_CALL_FORMS)
-            clean = _reviewed_calls(R8_CALL_FORMS)
+            mutated = module._reviewed_calls(R8_CALL_FORMS)[:2]
+            clean = _reviewed_calls(R8_CALL_FORMS)[:2]
             before, after = (clean[1], len(clean[0])), (mutated[1], len(mutated[0]))
         else:
             tree = Path(tmp) / name
@@ -23661,7 +23696,7 @@ def _r8_cases(tmp, base, witnesses, failures):
                 return report.findings["R8"]
             here = types.SimpleNamespace(Report=Report, check_row_pins=check_row_pins)
             before, after = findings(here), findings(module)
-        killed = before != after
+        killed = before != after and (finding != "line " or any(f.startswith("line ") for f in after))
         witnesses.append({"mutant": name, "path": "scripts/check_spec_reconciliation.py",
                           "old": old, "new": new, "commit": commit,
                           "expected": f"R8 differs from the unmutated R8 ({finding})",
