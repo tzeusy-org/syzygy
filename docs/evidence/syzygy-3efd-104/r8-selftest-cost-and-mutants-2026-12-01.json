@@ -234,6 +234,176 @@
         0.076
       ]
     },
-    "note": "Before: about 0.51 s a run (a regex over the whole source and two git spawns per pair). After: about 0.17 s (only the functions that load `_reviewed_version_binding` parsed, one batched cat-file). A full-file ast parse, tried in between, cost about 0.6 s self."
+    "note": "Before: about 0.51 s a run (a regex over the whole source and two git spawns per pair). After: about 0.17 s (only the functions that load `_reviewed_version_binding` parsed, one batched cat-file). A full-file ast parse, tried in between, cost about 0.6 s self.",
+    "afterTokenGuard": {
+      "code": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+      "tree": "the branch at 39ec3132a's parent tree (main 2.78 merged)",
+      "self": [
+        0.168,
+        0.189,
+        0.203
+      ],
+      "gitChildren": [
+        0.076,
+        0.089,
+        0.12
+      ],
+      "note": "The name-token sweep (tokenize over the file, about 0.08 s) brings R8 to about 0.28 s a run."
+    }
+  },
+  "afterTokenGuard": {
+    "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+    "result": "954 of 954 mutants killed; 341 of 341 controls held",
+    "time": {
+      "User time": "1589.87",
+      "System time": "419.78",
+      "Elapsed": "7:25.00",
+      "Maximum resident": "286792"
+    },
+    "r8Cases": [
+      {
+        "mutant": "adoption-row-pin-predecessor",
+        "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+        "old": "| — |\n| A-339 | 2026-11-28 | `7e464e69448bd78255232ef091871d05c16b2df2` | [Session usage amendment 2.45](https://github.com/tzeusy-org/syzygy/blob/7e464e69448bd",
+        "new": "| — |\n| A-339 | 2026-11-28 | `891059aa5eba5a98c98e3d14537a5de330f87554` | [Session usage amendment 2.45](https://github.com/tzeusy-org/syzygy/blob/891059aa5eba5",
+        "expected": "R8:not the reviewed subject",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409"
+      },
+      {
+        "mutant": "adoption-row-pin-oldest-predecessor",
+        "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+        "old": "29` |\n| A-307 | 2026-11-25 | `f8be3e9e3a977014f605986f4aa84c05165344b8` | [Scripted benchmark grading amendment 2.30](https://github.com/tzeusy-org/syzygy/blob/",
+        "new": "29` |\n| A-307 | 2026-11-25 | `bb064295c160c7365d916eaf8a8cfd274914f516` | [Scripted benchmark grading amendment 2.30](https://github.com/tzeusy-org/syzygy/blob/",
+        "expected": "R8:pins `",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409"
+      },
+      {
+        "mutant": "adoption-row-pin-unfetched",
+        "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+        "old": "| — |\n| A-339 | 2026-11-28 | `7e464e69448bd78255232ef091871d05c16b2df2` | [Session usage amendment 2.45](https://github.com/tzeusy-org/syzygy/blob/7e464e69448bd",
+        "new": "| — |\n| A-339 | 2026-11-28 | `ffffffffffffffffffffffffffffffffffffffff` | [Session usage amendment 2.45](https://github.com/tzeusy-org/syzygy/blob/fffffffffffff",
+        "expected": "R8:a commit this clone does not hold",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409"
+      },
+      {
+        "mutant": "adoption-row-pin-exemption-stale",
+        "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+        "old": "12331d5a0f749c6` | — |\n| A-331",
+        "new": "12331d5a0f749c6` | — |\n| A-331x",
+        "expected": "R8:recorded outside: A-331 names",
+        "failed": [
+          "R3",
+          "R8"
+        ],
+        "outcome": "killed",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409"
+      },
+      {
+        "mutant": "r8-control-call-forms",
+        "path": "<scripted control>",
+        "old": "<no call>",
+        "new": "<return, assignment and unreadable calls>",
+        "expected": "3 call sites, 2 read",
+        "failed": [],
+        "outcome": "held",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409"
+      },
+      {
+        "mutant": "r8-code-skip-one-binding",
+        "path": "scripts/check_spec_reconciliation.py",
+        "old": "    for tag, subjects, label in population:\n        examined += 1\n",
+        "new": "    for tag, subjects, label in population[1:]:\n        examined += 1\n",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+        "expected": "R8 differs from the unmutated R8 (the population is Unknown)",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed"
+      },
+      {
+        "mutant": "r8-code-absent-commit-passes",
+        "path": "scripts/check_spec_reconciliation.py",
+        "old": "            if state == \"absent-commit\":\n                findings.append(",
+        "new": "            if state == \"absent-commit\":\n                continue\n            if False:\n                findings.append(",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+        "expected": "R8 differs from the unmutated R8 (a commit this clone does not hold)",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed"
+      },
+      {
+        "mutant": "r8-code-reads-the-working-tree",
+        "path": "scripts/check_spec_reconciliation.py",
+        "old": "            state, got = _PIN_READS[(git_root, oid, rel)]\n",
+        "new": "            state, got = (\"blob\", sha(read_bytes(root, rel) or b\"\"))\n",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+        "expected": "R8 differs from the unmutated R8 (not the reviewed subject)",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed"
+      },
+      {
+        "mutant": "r8-code-wrong-subject-path",
+        "path": "scripts/check_spec_reconciliation.py",
+        "old": "            state, got = _PIN_READS[(git_root, oid, rel)]\n",
+        "new": "            state, got = _PIN_READS.get((git_root, oid, CAP1_ROOT_SPEC), (\"absent-path\", None))\n",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+        "expected": "R8 differs from the unmutated R8 (<no finding>)",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed"
+      },
+      {
+        "mutant": "r8-code-discovery-misses-memoized-bindings",
+        "path": "scripts/check_spec_reconciliation.py",
+        "old": "        function = inspect.unwrap(getattr(value, \"unmemoized\", value))\n",
+        "new": "        function = value\n",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+        "expected": "R8 differs from the unmutated R8 (not the reviewed subject)",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed"
+      },
+      {
+        "mutant": "r8-code-module-level-call",
+        "path": "scripts/check_spec_reconciliation.py",
+        "old": "\nif __name__ == \"__main__\":\n",
+        "new": "\nif False:\n    _reviewed_version_binding(ROOT, [], None, version_tag=DHARV_TAG, subjects_map=DHARV_SUBJECTS, spec=DHARV_SPEC, label=\"module level\")\n\nif __name__ == \"__main__\":\n",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+        "expected": "R8 differs from the unmutated R8 (line )",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed"
+      },
+      {
+        "mutant": "r8-code-call-count-dropped",
+        "path": "scripts/check_spec_reconciliation.py",
+        "old": "            continue\n        sites += 1\n",
+        "new": "            continue\n",
+        "commit": "39ec3132ab557583fb12559f95a1f1ca235c1409",
+        "expected": "R8 differs from the unmutated R8 (3 call sites, 2 read)",
+        "failed": [
+          "R8"
+        ],
+        "outcome": "killed"
+      }
+    ]
   }
 }
