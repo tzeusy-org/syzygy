@@ -1,0 +1,52 @@
+--- attended-url-supervisor-v2.85-048.md
++++ attended-operator-view-v2.87-048.md
+@@ -17,0 +18,8 @@
++
++The attended view SHALL expose the state of the existing run and current attempt in plain text. Before a potentially long wait, its first cue SHALL name the observed stage, original deadline, current limit status and the next permitted action or reason the action is unavailable. An ordinary system wait SHALL say that it waits for no operator action. When an observation is missing, stale or foreign, the corresponding state SHALL be Unknown with its reason and safe help. The view SHALL use admitted, screened state and protect source, session bodies and credentials. A stored state or a view process alone SHALL confer no live observation.
++
++A verified detach SHALL open one interval on the same live attempt with the observed start and original deadline. Reattaching SHALL use that existing attempt. With both verified, ordered endpoints, the view SHALL expose the interval once. Repeated attach or reading the same interval leaves prior observations and child count intact. An endpoint from another run or attempt, missing evidence, or reversed time order SHALL leave the affected interval Unknown. Another attempt on the same run requires the existing checked resume command.
++
++Reading the view is inspection. A requested stop and verified termination SHALL have distinct states. While termination is failed or Unknown, inspection SHALL name the outstanding check and offer no resume action. Once termination is verified the view SHALL show the existing checked resume command only while the original deadline and the ordinary resume gates allow it. After expiry it SHALL show the refusal and safe help. Inspection SHALL perform no attempt, pin, deadline, role-input or process change.
++
++If current admitted evidence establishes an eligible Author clarification on this attempt under the existing brief and question limit, the first wait cue SHALL identify the Author role and the operator action. When keyboard focus on the existing Author session is available, the view SHALL give the applicable binding or reachable keyboard help and preserve readable focus feedback. When the view or its focus path is unavailable, plain text SHALL name the pending Author action, give the reason and direct the operator to supported recovery. A cue SHALL expose neither question nor answer bodies. It SHALL leave input delivery to the existing authorized operator interaction with the Author session. A helper request, arbitrary terminal text or an unavailable observation SHALL confer no input action or focus transition.
+@@ -77,0 +86,36 @@
++#### Scenario: One detached interval for the same live attempt
++
++- **WHEN** the operator detaches from a live attempt with a verified original deadline and current Within limits observation, reattaches with verified ordered endpoints, then requests attach again
++- **THEN** the detach cue gives the observed start, original deadline, limit status and available attach action, and reattach gives the same attempt and one interval
++- **AND** repeated attach creates no new interval or child, and only the observed original deadline and current limit witness satisfy the first cue
++
++#### Scenario: Unverified view state stays Unknown
++
++- **WHEN** the operator inspects a view with missing or stale observation, a foreign run or attempt, an absent endpoint, or reversed endpoint order
++- **THEN** the affected state or interval is Unknown with its reason and safe help, with no claim of progress, cleanup or completion
++- **AND** reading the view supplies neither the missing observation nor an input or child effect
++
++#### Scenario: Stop and resume are distinct from inspecting a view
++
++- **WHEN** the operator inspects a run after requesting stop, separately with unverified termination, verified termination and a still-eligible deadline, and an expired original deadline
++- **THEN** the unverified case names the outstanding check and offers no resume action, the eligible case gives the existing checked resume action, and expiry gives the bounded refusal and help
++- **AND** inspection changes no attempt, termination, deadline, pin or input
++
++#### Scenario: The author question has a discoverable keyboard path
++
++- **WHEN** a wait cue or its reachable keyboard help presents an eligible same-attempt Author clarification with a known focus path
++- **THEN** plain text identifies the Author and the applicable way to focus that existing session, with readable focus feedback on actual navigation
++- **AND** a generic or pointer-only hint fails the cue, and a helper request or arbitrary terminal text grants no input action
++
++#### Scenario: Ordinary and unverified waits remain distinct in plain text
++
++- **WHEN** the first wait cue is emitted without an interactive view, once with a verified ordinary wait and once without a current wait observation
++- **THEN** the ordinary cue names the pending stage and says no operator action is required, while the incomplete cue says Unknown and gives its reason and safe help
++- **AND** neither cue offers an Author input action, claims focus or includes a source, question, answer, role transcript or credential body
++
++#### Scenario: An eligible Author question survives the unavailable view
++
++- **WHEN** admitted evidence establishes an eligible Author clarification on the same attempt, and the view or its keyboard focus path is unavailable
++- **THEN** the plain-text cue identifies the Author action and says why focus is unavailable and what existing recovery is supported
++- **AND** it offers no unavailable focus path, claims no focus change, and sends no input
++
+@@ -84,0 +129,3 @@
++
++- **Attended view case and observable:** Supply an independent fixture for run, attempt, deadline, limit, stage, role, termination, eligibility and ordered endpoints. Compare the first plain-text cue, rendered interval, action availability and input or child effects before and after inspection, detach and repeated attach. Vary freshness, attempt identity, order, one missing field, expired deadline, available keyboard path and unavailable view independently.
++- **Attended view oracle and falsifier:** Use literal expected cue facts and separately supplied process and input observations. A wrong deadline, hidden current limit, invented interval or focus, duplicated child, action on a stale or foreign question, usable resume from unverified termination, merged wait and Unknown, or leaked payload falsifies the requirement. A synthetic fixture establishes the expected contract; actual local-terminal accessibility and actual run effects require a separate implemented witness.

@@ -624,6 +624,8 @@ and termination evidence (`syzygy-54m3`).
 
 With the attended URL supervisor version effective, Polaris has 39 requirements and 815 scenarios.
 
+[Attended operator view amendment 2.87](openspec/changes/polaris-dossier-p111-supervisor-composition) is a candidate. Its same-attempt terminal cues retain separate implementation and integration gates.
+
 **Implementation is in progress.**
 
 - **Completion requires** the full owner workflow and reviewed output from
