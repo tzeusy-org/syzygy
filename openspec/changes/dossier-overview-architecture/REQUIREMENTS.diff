@@ -1,0 +1,114 @@
+--- openspec/changes/dossier-pillar-accounting/proposed/polaris-generation/spec.md
++++ openspec/changes/dossier-overview-architecture/proposed/polaris-generation/spec.md
+@@ -1,3 +1,3 @@
+-# Accessible provider and preview figures
+-
+-Candidate version 2.88. The agent adoption row and version tag bind this amendment. The full MODIFIED REQ-polaris-generation-034 replaces the figure-accessibility version 2.86 for the operator-agent behavior specified below.
++# Overview architecture system map
++
++Candidate version 2.89. The agent adoption row and version tag bind this amendment. The full MODIFIED REQ-polaris-generation-034 replaces the pillar-accounting version 2.88 for the operator-agent architecture map specified below.
+@@ -560,0 +561,20 @@
++
++For operator-agent draft schema `polaris-dossier-local-draft-v29`, model elements retain their existing types and may also carry one of `daemon`, `worker`, `cache`, `database`, `queue`, `bus`, `ingress` or `egress` as their `type`. The architecture population is exactly the model's elements of these eight types and of the existing types `service`, `job`, `store` and `external`, in model order. Their authored evidence and effective markings are those of model elements. An ordinary `system`, `directory`, `package`, `module` or `person` element enters the map only where the view selects it for context. The sole unit rules added for the new types are that `daemon` and `worker` accept the units the type `service` accepts. A source identifier, type or label supplies neither a runtime observation nor a relationship on its own.
++
++An architecture map drawing is the existing overview hero: its diagram is a produced graph of kind `placement` homed on the overview, with the existing model view and without a derived base. When the model contains one to 40 architecture elements and at most 80 model relationships between those elements, the draft SHALL supply that hero and its view SHALL select every architecture element. It SHALL also select every model relationship whose endpoints are both selected model elements. A relationship whose other endpoint is outside the map keeps its existing views. A view with no relationships is admitted on this hero as long as there is no model relationship between two of its selected elements. A model element's parent remains a model containment claim with its existing evidence and view rules. The repair findings are `system-map-hero` at `$.hero` for a missing or unsuitable hero and `system-map-element` and `system-map-relationship` at the omitted model entries. Within each finding kind entries follow model order. Existing schema and reference findings keep their current order and subject. The map findings follow model findings and suppress derivative findings for unreadable model or view entries that already draw a schema finding.
++
++A v29 draft SHALL account for each listed `service`, `kubernetes-object`, `terraform-resource` and `terraform-module` fact read by the existing `deployment-view` rule. It carries `systemMapDeclarations`, an array of up to 1,000 objects each with `fact` and exactly one of `element` or `reason`. The fact identity is from the admitted derivation bound to the draft's pin. An `element` names an architecture element with at least one admitted citation on the same path whose line range contains the fact's entire line range. An entry's `reason` is the RFC2-24 `missing-evidence` for a declaration whose place in the checked architecture has insufficient support. The repair kind `system-map-declaration` names the screened fact identity and the invalid entry or missing array member. Check SHALL diagnose a missing, repeated, foreign or unbound fact entry. An entry whose admitted citation spans the fact supports reachability for review. Content fidelity decides whether it supports the architecture claim. Each entry accounts for existing evidence and leaves the checked model as the one source for graph elements and relationships.
++
++The first draft may leave `systemMapDeclarations` empty to obtain the existing check report's admitted `manifestFacts` for the pin. Where that report presents a bounded member that omits the facts, it gives the existing omission reason. The public declaration population is exactly the active render's admitted deployment-view projection, in its fact order. A formerly listed fact absent from that projection has no individual public entry. A declaration association is present only when the pin, fact identity, fact kind, rule, rule version, path and line range agree between the retained successful check and the active render derivation, and its bound model claim has an admitted render citation still covering the fact. Check and render use their existing permitted source read surfaces and screening rules.
++
++For an active admitted fact with no association, the primary Unknown reason is the first applicable of these RFC2-24 values. `excluded-content` applies when the currently screened model item or required citation is withheld. `source-uncaptured-or-unreachable` applies when the successful check or its `manifestFacts` member is absent, bounded away, unreadable or otherwise unusable. `reference-unresolvable` applies when the usable retained check misses the active tuple, supplies a different tuple, or the captured association's cited anchor no longer resolves. `missing-evidence` applies when the active and retained fact agree and the author recorded an unresolved counterpart. An unresolved entry carries only the active fact identity and its primary reason. Both overview and machine render use the same decisions.
++
++The architecture map SHALL disclose its scope and whether the active declaration projection completed within its admitted sources. It describes the first applicable condition reported by `deployment-view`. The corresponding scoped RFC2-24 reason is `excluded-content` for a withheld population, `source-uncaptured-or-unreachable` for unavailable manifest facts, and `mapping-coverage-absent` for a set-apart, unread, omitted-value or retained-population limit. If the active derivation reports no such condition but the successful check evidence is unusable, the scoped reason is `source-uncaptured-or-unreachable`. If the active derivation reports no such condition and the usable retained and active fact populations differ, the scoped reason is `reference-unresolvable`. This scoped disclosure carries none of the former absent facts' identities or values. When check cannot derive declarations it refuses supplied entries as unbound. A nonempty checked model may still draw. The stated scope is the checked model and the retained declarations of the screened snapshot.
++
++If the checked model has more than 40 architecture elements or more than 80 checked model relationships between them, the draft's hero is the existing reasoned omission. The overview SHALL show one system map text alternative containing each admitted architecture element and each admitted relationship between them, in model order. State which drawing bound was exceeded. For v29 alone that text alternative participates as a produced model view for the existing claim links, counts, fidelity reach and relationship decisions. It is evaluated after actual rendered graph and containment figures in draft order for the first-claim destination. If such a figure renders the claim, the text map links to that one existing destination. Otherwise the text map owns the first-claim destination and displays its usual citations and model marking. One model identity has one claim anchor and one fidelity entry across the dossier. A witnessed relationship remains the product's statement and carries its existing witness evidence without becoming a draft claim. Apply the same existing relationship rule once per model identity, letting the text map contribute the eligible selected endpoints where an ordinary produced view does not. A draft may supply other diagrams under their existing bounds and placement rules. An architecture hero's optional context remains within the existing capacity and is not a substitute for any architecture element or required relationship.
++
++If the current draft layer is withheld, the overview discloses the existing draft-layer Unknown reason for the map and publishes no draft model or declaration-association values there. The machine member has state `unknown`, that same reason, and empty element, relationship and declaration arrays. In an admitted draft layer, screen items through the existing label, citation and claim rules. For every withheld item, omit its label, identity, links and any incident relationship from the architecture projection in both forms. The overview uses the existing withheld wording with the `excluded-content` reason. The machine member carries that scoped reason and only admitted identities and associations. An active admitted declaration whose association depends on a withheld item follows the declaration reason rule above. The independent deployment view continues to publish its current admitted facts through its own existing rules.
++
++The produced map SHALL use the existing static inert SVG grammar and graph layout. Its node outlines have a deterministic hand-drawn stroke shape, with the same established epistemic stroke patterns. Its text alternative gives the full admitted model label and type. The SVG box shows the type and the label in its existing readable wrapping. This v29 overview hero and its text alternative are the exception to the earlier rule that model types appear only in machine output. At an available figure width less than 720 CSS pixels its visual presentation is the visible lists alone. At 720 CSS pixels or more the drawing is also available at its laid-out dimensions. If it overflows, the independently scrollable, labelled drawing region has a visible overflow cue and receives keyboard focus. The caption names the drawing. Its accessible description refers to the visible lists of components and relationships and is available before any disclosure is expanded. There is one caption and one description target, both inside the figure. The text form uses existing screened evidence routes and gives admitted elements and relationships the same effective markings and reasons as the map. Provider-mode renders retain the v2.86 golden.
++
++`machine.json` writes `systemMap` beside the existing `model` for a v29 draft. The member records the logical state, ordered admitted element and relationship identities, current admitted declaration entries, the scoped declaration reason, and the map's own RFC2-24 reason or null. In the whole-draft withheld case only state, reason and the three empty arrays are present. Otherwise `drawn` means an admitted nonempty architecture projection within its accepted drawing bounds. A compact viewport does not change the logical state. `text-only` means the accepted architecture population exceeded a drawing bound and the projection has at least one admitted item. `omitted` is the existing reasoned omission for a checked model with no architecture elements and a complete active derivation with no deployment declarations and usable matching check evidence. `unknown` is the state when withheld content or incomplete evidence leaves a map with no admitted architecture element, including the case with active declarations whose counterparts are unestablished. With a nonempty projection the map's reason is `excluded-content` when any relevant model item is withheld and null otherwise. With no admitted architecture element the reason is first `excluded-content` for a withheld item, then the scoped declaration reason if present, then `missing-evidence` for declarations with unestablished counterparts. An established omission has a null primary Unknown reason and uses its existing screened omission prose. Human and machine render use the same logical state and reasons. The brief version that issues v29 names the map's architecture types, the completeness check, its declaration accounting and its drawing bounds after its existing system-model paragraph. Earlier drafts keep their existing brief commitments, checks and rendered bytes.
+@@ -3693,0 +3714,83 @@
++
++#### Scenario: The architecture hero includes each checked moving part and its type
++
++- **WHEN** a v29 operator-agent draft describes twelve cited moving parts, one in each architecture type, and its produced overview placement hero selects them all with every checked relationship between its selected parts
++- **THEN** check admits the hero and the overview has one architecture figure in the hero position. Each part bears its label and type, each drawn relationship has its existing marking, and machine and text alternatives agree by identity
++- **AND** a directory that the map does not select remains available on its section's model view
++
++#### Scenario: An isolated moving part can be drawn with no model relationship
++
++- **WHEN** the checked model contains one service and no relationship, and the overview placement hero selects just that service
++- **THEN** check admits the map and the drawing and text alternative name the service. The connection population is empty within this checked model
++
++#### Scenario: A component or connection present on another page still belongs on the architecture map
++
++- **WHEN** the model has a checked cache and a checked edge between the selected API and worker, and the architecture hero omits that cache and that edge while another diagram includes them
++- **THEN** check reports `system-map-element` at the cache and `system-map-relationship` at the edge. A checked edge from the API to an unselected source-layout module does not add an architecture-map finding
++
++#### Scenario: A draft with a bounded nonempty runtime population supplies a produced architecture hero
++
++- **WHEN** the model has one daemon and a worker, and the draft's hero is first absent, then a prose omission, then a section graph, then an overview graph of a kind other than placement, and then an overview placement graph whose disposition is not produced
++- **THEN** each form triggers `system-map-hero` and none renders as the architecture map
++
++#### Scenario: Declarations are accounted for with model evidence or an Unknown reason
++
++- **WHEN** the retained derivation lists a Compose service, a Kubernetes object, a Terraform resource and a Terraform module, and the draft supplies exact bindings supported by admitted ranges for the first three and an Unknown reason for the fourth
++- **THEN** machine and human views account for the four exact fact identities in derivation order. Each bound entry points to its model identity and the existing evidence. The module stays Unknown with its reason. The diagram has only the elements and relationships warranted by the checked model
++
++#### Scenario: A missing or unsound declaration assignment is a repair finding
++
++- **WHEN** a declaration entry is missing, repeated, from a foreign fact identity, bound to a nonarchitecture element, or bound with a citation on another path, a shorter range, or a withheld span, in otherwise valid fixtures
++- **THEN** check reports the relevant `system-map-declaration` finding on each fixture. A well-formed range covering the same fact clears the corresponding reachability check
++
++#### Scenario: An unavailable or partial derivation stays visible beside the map
++
++- **WHEN** the retention limit, an unread file, or screening leaves the admitted manifest derivation partial, and the model has a renderable architecture hero
++- **THEN** the map carries the model's state and the declaration coverage gives the matching derivation reason. If neither the model nor an admitted derivation can establish any parts, human and machine output give Unknown
++- **AND** a complete scoped derivation with no declarations and a checked model with no architecture parts have the reasoned omission
++
++#### Scenario: The first draft can discover declaration identities through check
++
++- **WHEN** the v29 draft has an empty `systemMapDeclarations` array and check derives listed deployment facts
++- **THEN** check reports missing entries and the report carries the existing admitted manifest facts for the author to account for. A bounded report states its omission of the `manifestFacts` member where the existing limit requires it
++
++#### Scenario: Render revalidates a bound declaration against the successful check
++
++- **WHEN** an active admitted fact's ordinal refers to another range in the retained successful check
++- **THEN** the overview and machine rows name the active fact, report `reference-unresolvable` and carry no association. An otherwise exact retained record that omits its `manifestFacts` member yields `source-uncaptured-or-unreachable` for that active entry
++- **AND** a currently withheld binding span yields `excluded-content` even when the retained record also lacks the facts. A formerly admitted fact absent from the active projection has only the scoped disclosure, with no row for its prior identity. A current matching admitted binding retains its screened links
++
++#### Scenario: The drawing bounds preserve each warranted item in the text map
++
++- **WHEN** checked models and their architecture views reach 40 nodes or 80 relationships within the same view
++- **THEN** they still yield the one produced architecture drawing, subject to the existing withholding rules
++- **AND** with 41 architecture elements or 81 relationships between them the overview has a text-only map with every architecture element and every relationship between them in model order and the matching bound reason
++
++#### Scenario: The overflow map owns only claims without a rendered destination
++
++- **WHEN** a checked 41-part model's other views are valid but all omitted, and an admitted element and its relationship have no earlier rendered destination
++- **THEN** the overflow map lists their own single claim anchors, citations and fidelity entries and applies the established model relationship decision with the selected endpoints
++- **AND** when one ordinary figure on another page renders the same admitted element and relationship first, the text map links there and introduces no duplicate claim anchors, counts or fidelity entries. A product-witnessed relationship keeps the same evidence and is outside the draft claim counts in either form
++
++#### Scenario: A withheld draft has an empty public architecture projection
++
++- **WHEN** a previously checked v29 draft has a valid architecture hero and declaration bindings but the current render withholds its draft layer
++- **THEN** the overview discloses the existing layer reason without its draft model and association values. The machine `systemMap` is Unknown with that same reason and empty element, relationship and declaration arrays
++- **AND** the independently admitted deployment view keeps its current computed facts
++
++#### Scenario: A withheld component does not pass into the architecture output
++
++- **WHEN** the admitted draft layer has one component that renders as withheld, one admitted neighboring component, a relationship incident on the withheld component and a current manifest fact associated with it
++- **THEN** both forms give `excluded-content` for the affected map scope and declaration association. The architecture drawing and text retain the admitted neighboring component and omit the hidden label, identity, links and incident relationship. The machine member contains only admitted identities and the unassociated active fact's reason
++- **AND** if the hidden component is the only candidate, the map state is Unknown with `excluded-content`
++
++#### Scenario: The system map remains readable and keyboard operable at both widths
++
++- **WHEN** Chromium renders the system map with a drawing region of 719 CSS pixels and then exactly 720 CSS pixels
++- **THEN** both presentations keep the logical machine state `drawn` and every text link reaches its existing evidence target by keyboard. At 719 pixels the text alone is visible and avoids horizontal page overflow. At 720 pixels the SVG is also displayed with the caption as its name, the visible lists as its computed description, and the established line markings and deterministic hand-drawn outlines
++- **AND** an overflowing drawing has an independent focusable scroll region and a visible cue
++
++#### Scenario: Earlier stored drafts and provider golden retain the predecessor behavior
++
++- **WHEN** an earlier-schema stored draft is checked and rendered, and the v2.86 provider golden fixtures are run
++- **THEN** the earlier draft's findings and output bytes are equal and the provider fixture golden passes as recorded by the figure accessibility amendment
