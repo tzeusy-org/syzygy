@@ -15,6 +15,7 @@ import { buildDesignPacket, designCriteria } from './design-review.js';
 import { composeReaderStandards } from './reader-standards.js';
 import { DEFAULT_PACK } from './shape-packs.js';
 import { designVerdictSchemaDocument } from './draft-schema.js';
+import type { FigureLayout } from './figure-fit.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { checkInventory, openRun } from './inventory.js';
@@ -193,7 +194,7 @@ const verdict = (packetSha256: string): Doc => ({
 
 /** A briefed run with a passed draft revision; with `reviewed`, an inventory of record and a counted fidelity review. */
 /** A briefed run with `doc` as its draft, checked once; the check may have failed. */
-async function started(doc: Doc): Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
+async function started(doc: Doc, layoutFigure?: FigureLayout): Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
   const clone = path.join(tempDir('dossier-render-clone-'), 'kestrel');
   execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
   const run = path.join(tempDir('dossier-render-state-'), RUN_ID);
@@ -208,7 +209,7 @@ async function started(doc: Doc): Promise<{ run: string; checked: Awaited<Return
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
-  return { run, checked: await checkDraft(run, {}, checkDeps()) };
+  return { run, checked: await checkDraft(run, {}, { ...checkDeps(), layoutFigure }) };
 }
 async function prepared(doc: Doc = draft(), reviewed = true, extraSupport: readonly Doc[] = [], edit: { readonly inventory?: (inv: Doc) => void; readonly verdict?: (v: Doc, spans: readonly { id: string; path: string; startLine: number }[]) => void } = {}): Promise<string> {
   const { run, checked } = await started(doc);
@@ -3410,6 +3411,43 @@ describe('the operator pillar map (v28)', () => {
       state: 'omitted', reason: null, elements: [], relationships: [], declarations: [], declarationReason: null,
     });
     expect(overview).toMatch(/data-hero="omitted" id="system-map" data-system-map-state="omitted"[^]*No overview evidence is available\./u);
+  });
+
+  it('fits a checked thirty-part system map and two planned group figures at both reading widths', async () => {
+    const doc = architectureDraft();
+    const groupElements = ['control', 'storage'].map(group => Array.from({ length: 15 }, (_, i) => ({
+      id: `${group}-${i}`, type: i === 0 ? 'service' : 'worker', label: `${group} part ${i}`, epistemic: 'inferred',
+      citations: [cite(`cite-${group}-${i}`, 'src/kestrel.c', 1, 1)],
+    })));
+    const groupRelationships = groupElements.map((members) => members.slice(1).map(member => ({
+      id: `call-${member.id}`, from: member.id, to: members[0]!.id, label: 'Returns to its group service',
+      relation: 'calls', epistemic: 'inferred', citations: [cite(`cite-call-${member.id}`, 'src/kestrel.c', 1, 1)],
+    })));
+    const elements = groupElements.flat(), relationships = groupRelationships.flat();
+    doc.model = { elements, relationships };
+    const selection = (parts: readonly { id: string }[], links: readonly { id: string }[]) =>
+      ({ elements: parts.map(part => part.id), relationships: links.map(link => link.id) });
+    doc.diagrams[0].view = selection(elements, relationships);
+    for (const [i, group] of ['Control', 'Storage'].entries()) {
+      const id = `group-${i}`;
+      const home = { kind: 'section', target: doc.sections[i].id };
+      const question = `Where do the ${group.toLowerCase()} workers report?`;
+      doc.diagrams.push({
+        id, home, title: `${group} group`, relationship: 'Workers report to their group service', kind: 'boundary', question,
+        view: selection(groupElements[i]!, groupRelationships[i]!), disposition: { kind: 'produced', assetIds: [id] },
+      });
+      doc.figurePlan[i + 1] = { home, question, kind: 'boundary', figure: id };
+    }
+    const renderer = await import(RENDERER_MODULE) as { figureLaidOutWidth: FigureLayout };
+    const { run, checked } = await started(doc, renderer.figureLaidOutWidth);
+    if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(JSON.stringify(checked.ok ? checked.report.findings : checked.refusal));
+    const saved = JSON.parse(fs.readFileSync(checked.report.checkFile, 'utf8')) as Doc;
+    expect(saved.figureFit).toMatchObject({ examined: 3, entries: [], viewports: [{ viewportPx: 1440 }, { viewportPx: 390 }] });
+    const { overview, files, machine } = await renderedPillars(run);
+    expect(machine.systemMap).toMatchObject({ state: 'drawn', ...selection(elements, relationships) });
+    expect(overview.match(/data-system-map-element="/gu)).toHaveLength(30);
+    expect(overview).toContain('id="figure-group-0"');
+    expect(files.get('poles/2.html')).toContain('id="figure-group-1"');
   });
 
   it('uses the active declaration tuple and existing evidence route, while keeping a single model fidelity subject', async () => {
