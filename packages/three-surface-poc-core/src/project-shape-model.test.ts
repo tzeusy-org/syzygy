@@ -195,6 +195,7 @@ interface Fixture {
   readonly failRevParse?: boolean;
   readonly failLsTree?: boolean;
   readonly dropFromTree?: readonly string[];
+  readonly failFirstBlobFor?: string;
 }
 
 function fixture(input: Fixture) {
@@ -203,6 +204,7 @@ function fixture(input: Fixture) {
     .filter(([path]) => !(input.dropFromTree ?? []).includes(path))
     .map(([path, body]) => ({ mode: '100644', type: 'blob', objectId: sha1Blob(body), sizeBytes: body.byteLength, path }));
   const byOid = new Map(entries.map((entry) => [entry.objectId, bytes.get(entry.path) as Uint8Array]));
+  let firstFailure = entries.find((entry) => entry.path === input.failFirstBlobFor)?.objectId;
   const listing = entries.map((e) => `${e.mode} ${e.type} ${e.objectId} ${String(e.sizeBytes).padStart(7)}\t${e.path}\x00`).join('');
   const calls: string[][] = [];
   const runGit = (args: readonly string[]): Uint8Array => {
@@ -218,6 +220,10 @@ function fixture(input: Fixture) {
         if (input.failLsTree === true) throw new Error('fatal: not a tree object');
         return encoder.encode(listing);
       case 'cat-file': {
+        if (firstFailure !== undefined && args[2] === firstFailure) {
+          firstFailure = undefined;
+          throw new Error('fixture: first blob read failed');
+        }
         const body = byOid.get(args[2] ?? '');
         if (body === undefined) throw new Error(`fixture has no object ${args[2] ?? ''}`);
         return body;
@@ -540,8 +546,52 @@ describe('the selected Phase-B root dependency', () => {
     expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
     expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['baseline-spec', 'alpha'], ['roster-identity', 'atlas']]);
     expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
-      [texts[root], texts[dependent], texts[independent]].map((text) => sha1Blob(encoder.encode(text))),
+      [texts[root], texts[independent], texts[dependent]].map((text) => sha1Blob(encoder.encode(text))),
     );
+  });
+
+  it('keeps the earlier independent read within a one-source Phase-B budget', () => {
+    const { shape, calls } = build({ profile, texts, limits: { maxSources: 1 } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.limitBreaches).toContainEqual({ limit: 'maxSources', declared: 1, observed: 2, path: root });
+    const byPath = new Map(shape.sources.map((source) => [source.path, source]));
+    expect(byPath.get(dependent)?.record).toMatchObject(unavailable);
+    expect(byPath.get(baseline)?.record).toMatchObject(unavailable);
+    expect(byPath.get(independent)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['roster-identity', 'atlas']]);
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('admits selected dependent items if the exact root is recovered in Phase B', () => {
+    const { shape, calls } = build({ profile, texts, failFirstBlobFor: root });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(true);
+    expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
+    expect(shape.sources.find((source) => source.path === dependent)).toMatchObject({
+      record: { outcome: 'excluded', exclusion: { exclusionReason: 'parse-failure' } },
+      itemDenominator: { grammarFailure: { reason: 'unsupported-source' } },
+    });
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent], texts[root], texts[dependent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('preserves named-source admission when an additional tree rule needs a late root', () => {
+    const namedSource = 'workspace/lay-and-land/components.md';
+    const corpus = {
+      ...texts,
+      [root]: '[Lay and Land](lay-and-land/)\n',
+      'workspace/lay-and-land/README.md': '[Components](components.md)\n',
+      [namedSource]: COMPONENTS,
+    };
+    const shape = observed({ profile, texts: corpus, limits: { maxParsePassesPerSource: 13 } });
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject(unavailable);
+    expect(shape.sources.find((source) => source.path === namedSource)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.find((item) => item.class === 'topology-component')).toMatchObject({ key: '1:Daemon' });
   });
 
   it.each([9, 13])('withholds both dependent sources when the Phase-B root exceeds %i parse passes', (cap) => {

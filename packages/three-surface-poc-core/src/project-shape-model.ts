@@ -58,7 +58,6 @@ import {
 } from './project-shape-coverage.js';
 import { PROJECT_ACCOUNT_KEYS, extractBaselineSpec, extractSource, type ProjectAccountKey, type SourceExtraction } from './project-shape-extraction.js';
 import {
-  sourceNeedsRootIndex,
   type ExtractionClass,
   type ManifestSource,
   type PillarDiscovery,
@@ -572,8 +571,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       // every read; it is listed once per evaluation (syzygy-bpyt.6.5).
       if (tree === undefined) throw new Error('an observed phase A always carries the tree it listed');
       const reader = createExactObjectReader({ runGit: input.runGit, tree, ledger, bodies });
-      const phaseARootRead = observation.manifest.rootIndex.state === 'read';
-      const qualifyRoot = phaseARootRead && observation.manifest.sources.some((source) => source.treePopulation?.rootIndexRequired === true)
+      const qualifyRoot = observation.manifest.sources.some((source) => source.treePopulation?.rootIndexRequired === true)
         ? rootIndexBodyRead
         : undefined;
       // Policy before admission (P2.4), literal grammar (P2.5) on the transient body.
@@ -583,7 +581,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         (source, text) => extractSource(source, text, ledger.chargeFor(source.path)),
         policy,
         (source, rootQualified) => {
-          if (!(rootQualified ?? phaseARootRead) && source.rule !== 'root-index' && sourceNeedsRootIndex(source)) {
+          if (source.treePopulation?.rootIndexRequired === true && rootQualified !== true) {
             return { kind: 'root-index-not-read' };
           }
           if (source.rule !== 'baseline-spec-tree') return { kind: 'body' };

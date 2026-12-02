@@ -537,16 +537,22 @@ export function classifyManifestSources<T>(
     if (classification.kind === 'withheld') return { source, read, record: classification.record };
     return { source, read, record: classification.record, value: consume(source, classification.text, classification.record) };
   };
-  // The configured dependency needs the actual Phase-B result, including the
-  // parse budget. Settle the root once and retain its position in the results.
-  const rootSource = qualifyRoot === undefined ? undefined : manifest.sources.find((source) => source.rule === 'root-index');
+  const readPlan = (source: ManifestSource, rootQualified?: boolean): SourceReadPlan<T> => planRead?.(source, rootQualified) ?? { kind: 'body' };
+  const rootPosition = qualifyRoot === undefined ? -1 : manifest.sources.findIndex((source) => source.rule === 'root-index');
+  const rootSource = manifest.sources[rootPosition];
+  // Preserve the read attempts of earlier independent sources before qualifying
+  // the root, so the selected dependency cannot consume their source budget.
+  const earlierSources = rootPosition < 0 ? [] : manifest.sources.slice(0, rootPosition).filter((source) => readPlan(source, false).kind === 'body');
+  const bodyReads = new Map(readManifestSources({ sources: earlierSources }, reader, (_source, text) => text).map((entry) => [entry.source.path, entry]));
+  // Qualify the actual Phase-B result once, including its parse budget. The
+  // root still appears at its manifest position in the returned population.
   const rootRead = rootSource === undefined ? undefined : readManifestSources({ sources: [rootSource] }, reader, (_source, text) => text)[0];
   const rootEntry = rootRead === undefined ? undefined : classifyBody(rootRead.source, rootRead.record, rootRead.value);
   const rootQualified = qualifyRoot === undefined ? undefined : rootEntry !== undefined && qualifyRoot(rootEntry);
   const plannedSources = manifest.sources.filter((source) => source !== rootSource);
-  const plans = new Map(plannedSources.map((source) => [source.path, planRead?.(source, rootQualified) ?? { kind: 'body' as const }]));
-  const bodySources = plannedSources.filter((source) => plans.get(source.path)?.kind === 'body');
-  const bodyReads = new Map(readManifestSources({ sources: bodySources }, reader, (_source, text) => text).map((entry) => [entry.source.path, entry]));
+  const plans = new Map(plannedSources.map((source) => [source.path, readPlan(source, rootQualified)]));
+  const bodySources = plannedSources.filter((source) => !bodyReads.has(source.path) && plans.get(source.path)?.kind === 'body');
+  for (const entry of readManifestSources({ sources: bodySources }, reader, (_source, text) => text)) bodyReads.set(entry.source.path, entry);
   const results: ClassifiedSource<T>[] = manifest.sources.map((source) => {
     if (source === rootEntry?.source) return rootEntry;
     const plan = plans.get(source.path);
