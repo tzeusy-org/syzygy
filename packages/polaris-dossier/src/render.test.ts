@@ -3571,9 +3571,9 @@ describe('the operator pillar map (v28)', () => {
       const npm = 'package.json';
       const source: Record<string, string> = {
         [cron]: '#!/bin/sh\n# A scheduled script candidate.\n',
-        [workflow]: "name: Nightly\non:\n  schedule:\n    - cron: '0 2 * * *'\njobs:\n  nightly:\n    runs-on: ubuntu-latest\n",
+        [workflow]: "name: Nightly\non:\n  schedule:\n    - cron: '0 2 * * *'\n  push:\njobs:\n  nightly:\n    runs-on: ubuntu-latest\n",
         [compose]: 'services:\n  fixture:\n    image: fixture\n    note: "<script>INERT-CANDIDATE-BODY-MARKER</script>"\n',
-        [npm]: '{"dependencies":{"redis":"1","ioredis":"2","redis-other":"3"},"devDependencies":{"redis":"4"},"optionalDependencies":{"ioredis":"5"}}\n',
+        [npm]: '{\n  "dependencies":{"redis":"1","ioredis":"2","redis-other":"3"},\n  "devDependencies":{"redis":"4"},\n  "optionalDependencies":{"ioredis":"5"}\n}\n',
         'cron/nightly.cron': '0 2 * * * fixture\n',
         'etc/cron.d/Makefile': 'fixture:\n\ttrue\n',
       };
@@ -3591,8 +3591,9 @@ describe('the operator pillar map (v28)', () => {
 
       const doc = architectureDraft();
       doc.model.elements[0].type = 'service';
+      doc.model.elements[0].citations.push(cite('c-service-cron', cron, 1, 1));
       doc.introduction.citations.push(cite('c-cron-one', cron, 1, 1), cite('c-cron-two', cron, 2, 2),
-        cite('c-schedule', workflow, 3, 4), cite('c-dependencies', npm, 1, 1));
+        cite('c-schedule', workflow, 3, 4), cite('c-dependencies', npm, 2, 2));
       const calls: string[][] = [];
       const traced = (target: string[][]) => (options: PinnedObjectReaderOptions): PinnedObjectReader => {
         const reader = openPinnedObjectReader(options);
@@ -3616,7 +3617,7 @@ describe('the operator pillar map (v28)', () => {
           { kind: 'withheld-infrastructure', path: compose, rule: 'compose-file', ruleVersion: 1, label: 'Unknown', reason: 'excluded-content' },
           { kind: 'cron-script', path: cron, label: 'Inferred', advice: 'missing-model' },
           ...['ioredis', 'redis'].map((name) => ({
-            kind: 'redis-client', name, path: npm, lines: [1, 1], rule: 'npm-package-manifest', ruleVersion: 1, label: 'Inferred', advice: 'missing-model',
+            kind: 'redis-client', name, path: npm, lines: [2, 2], rule: 'npm-package-manifest', ruleVersion: 1, label: 'Inferred', advice: 'missing-model',
           })),
         ],
       });
@@ -3626,20 +3627,26 @@ describe('the operator pillar map (v28)', () => {
       expect(calls.filter((files) => files.includes(compose))).toHaveLength(1);
 
       const legacy = structuredClone(doc);
-      legacy.schemaVersion = 'polaris-dossier-local-draft-v28';
+      const legacyStructure = draft28();
+      legacy.schemaVersion = legacyStructure.schemaVersion;
+      legacy.hero = legacyStructure.hero;
+      legacy.diagrams = legacyStructure.diagrams;
+      legacy.figurePlan = legacyStructure.figurePlan;
       delete legacy.systemMapDeclarations;
       const legacyCalls: string[][] = [];
       const older = await started(legacy, undefined, { openReader: traced(legacyCalls) });
       if (!older.checked.ok) throw new Error(older.checked.refusal.reason);
+      expect(older.checked.report.findings.filter(({ kind }) => kind === 'schema')).toEqual([]);
       expect(older.checked.report.systemMapCandidateAdvice).toBeUndefined();
       expect(legacyCalls).toEqual(calls);
 
       for (const [id, type, citation] of [
         ['cron-job', 'job', cite('c-model-cron', cron, 2, 2)],
         ['workflow-job', 'job', cite('c-model-schedule', workflow, 3, 3)],
-        ['redis-cache', 'cache', cite('c-model-redis', npm, 1, 1)],
+        ['redis-cache', 'cache', cite('c-model-redis', npm, 2, 2)],
       ] as const) {
-        doc.model.elements.push({ id, type, label: id, epistemic: 'inferred', citations: [citation] });
+        const citations = id === 'workflow-job' ? [citation, cite('c-model-schedule-end', workflow, 4, 4)] : [citation];
+        doc.model.elements.push({ id, type, label: id, epistemic: 'inferred', citations });
         doc.diagrams[0].view.elements.push(id);
       }
       fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc));

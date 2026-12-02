@@ -64,9 +64,13 @@ describe('system map candidate advice', () => {
     });
     const wrongClass: ReachInputs['screen'] = { ...SCREEN, contentClass: () => 'project-documentation' };
     expect(systemMapCandidateAdvice({}, [blob('cron/nightly.sh')], complete,
-      { ...reach, screen: wrongClass, consented: ['project-documentation'] })).toMatchObject({ measured: 0, rows: [] });
+      { ...reach, screen: wrongClass })).toMatchObject({ measured: 0, rows: [] });
     expect(systemMapCandidateAdvice({}, [blob('cron/nightly.sh')], complete,
       { ...reach, consented: ['project-documentation'] })).toMatchObject({ measured: 0, rows: [] });
+    const agentText: ReachInputs['screen'] = { ...SCREEN, screenBody: (value) => value === 'cron/nightly.sh' ? 'active-content' : undefined };
+    expect(systemMapCandidateAdvice({}, [blob('cron/nightly.sh')], complete, { ...reach, screen: agentText })).toMatchObject({
+      state: 'partial', scopeReasons: ['candidate-paths-withheld'], measured: 0, rows: [],
+    });
   });
 
   it('withholds an unreadable path or citation without turning either into check failure', () => {
