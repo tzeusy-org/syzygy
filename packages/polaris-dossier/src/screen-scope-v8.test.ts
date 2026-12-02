@@ -66,10 +66,14 @@ describe('a private repository under version 8', () => {
   });
 });
 
-describe.runIf(V7 !== null)('a policy without sourceVisibility (version 7)', () => {
-  it('refuses a private repository', () => {
-    expect(buildDossierScreen(encode(V7!), true, REDIS, 'private')).toEqual({ ok: false, why: 'the screening policy cannot be applied: the repository is not public at this commit (no effective observation consent record of its pair states public through its carrier for every record), and this policy admits public repositories only' });
-  });
+it('a policy without sourceVisibility admits public repositories only', () => {
+  const policy = JSON.parse(V8) as { publicSourceScope: { sourceVisibility?: unknown; secretRedaction?: unknown } };
+  // The v8 redaction rule requires sourceVisibility. Omit it to exercise a valid public-only policy.
+  delete policy.publicSourceScope.sourceVisibility;
+  delete policy.publicSourceScope.secretRedaction;
+  const bytes = encode(JSON.stringify(policy));
+  expect(buildDossierScreen(bytes, true, REDIS, 'public').ok).toBe(true);
+  expect(buildDossierScreen(bytes, true, REDIS, 'private')).toEqual({ ok: false, why: 'the screening policy cannot be applied: the repository is not public at this commit (no effective observation consent record of its pair states public through its carrier for every record), and this policy admits public repositories only' });
 });
 
 describe('declared source visibility and committed policy loading', () => {

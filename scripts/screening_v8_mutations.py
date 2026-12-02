@@ -36,7 +36,7 @@ MUTANTS = [
     ("pair: at least one record", f"{CORE}/source-visibility.ts", "(carriers.length > 0 && carriers.every", "(carriers.every", VIS_TEST),
     ("redaction: v8 appliesTo only beside sourceVisibility", f"{CORE}/secret-redaction.ts", "Object.hasOwn(scope, 'sourceVisibility') ? APPLIES_TO_V8 : REDACTION_TEXTS.appliesTo", "REDACTION_TEXTS.appliesTo", VIS_TEST),
     ("redaction: none for a private repository", f"{CORE}/secret-redaction.ts", "(visibility === 'private' ? null : redaction);", "(redaction);", VIS_TEST),
-    ("screen: v7 refuses private", f"{DOSSIER}/screen.ts", "if (visibility === 'private' && !visibilityRead.admitsPrivate) return", "if (false) return", SCREEN_TEST),
+    ("screen: a public-only policy refuses private", f"{DOSSIER}/screen.ts", "if (visibility === 'private' && !visibilityRead.admitsPrivate) return", "if (false) return", SCREEN_TEST),
     ("screen: private screens without redaction", f"{DOSSIER}/screen.ts", "redactionFor(redaction, visibility)", "redaction", SCREEN_TEST),
     ("render: private excluded object id off the source population", f"{DOSSIER}/render.ts", "objectId: screen.visibility === 'private' ? null : cited.objectId,", "objectId: cited.objectId,", RENDER_TEST),
     ("render: private excluded object id off the discovery row", f"{DOSSIER}/render.ts", "cited.objectId === null || (screen.visibility === 'private' && (cited.outcome !== 'admitted' || (cited.path !== null && withheldClass.has(cited.path))))", "cited.objectId === null", RENDER_TEST),
