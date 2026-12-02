@@ -251,6 +251,7 @@ export interface CheckReportMembers {
   readonly harvests?: Harvests;
   /** The counted reader standards' advice (`reader-advice.ts`); on the report, never the record, and never a finding. */
   readonly readerAdvice?: ReaderAdvice;
+  /** Registry identities and admitted counts for the author. This advice is report-only. */
   readonly pillarDepthAdvice?: readonly PillarDepthAdvice[];
   /** Whether each produced figure fits the content column (`figure-fit.ts`, syzygy-3efd.20): advice, never a finding, and unlike the
    * advice around it also kept in the draft's check record, so a later check can be compared with this one. */
@@ -297,7 +298,7 @@ export interface CheckReportMembers {
    * record, a page or a finding; `unknown` where computing it failed. It reads the author's own words, each quotation taken out. */
   readonly glossaryAdvice?: GlossaryAdvice;
   /** Rule `term-order` version 1 (`term-order.ts`, version 2.78): advice on the report alone for every draft that parses, never a record, a
-   * page or a finding; `undeclared` for any draft but a v27 one, `unknown` where computing it failed. */
+   * page or a finding; `undeclared` before v27, `unknown` where computing it failed. */
   readonly termOrderAdvice?: TermOrderAdvice;
 }
 

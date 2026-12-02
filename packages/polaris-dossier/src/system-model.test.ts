@@ -855,7 +855,7 @@ describe('schema v14: the model joined to the worth-knowing mark (version 2.33)'
   });
 
   it('keeps the schema finding at the plan of a draft of an unknown version: field-version is for v13 or earlier alone (R84 finding 5)', async () => {
-    const findings = (await findingsOf(A, joined('polaris-dossier-local-draft-v29'))).findings.filter((finding) => finding.at === '$.figurePlan');
+    const findings = (await findingsOf(A, joined('polaris-dossier-local-draft-v99'))).findings.filter((finding) => finding.at === '$.figurePlan');
     expect(findings.map(at)).toEqual(['schema $.figurePlan']);
   });
 

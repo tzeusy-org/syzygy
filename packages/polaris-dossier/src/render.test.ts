@@ -3558,6 +3558,34 @@ describe('the operator pillar map (v28)', () => {
     ]);
   });
 
+  it.each(['historical', 'current'] as const)('keeps %s pillar output behind the credential gate', async (version) => {
+    const doc = draft28();
+    if (version === 'historical') {
+      doc.schemaVersion = 'polaris-dossier-local-draft-v27';
+      delete doc.pillars;
+    }
+    const { run, checked } = await started(doc);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.outcome).toBe('passed');
+    const file = path.join(run, 'brief.json');
+    const brief = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...brief, executionRule: { arm: 'permitting' } }));
+    const probe = createCredentialProbe({ describe: 'fixture', list: () => ({ ok: false, why: 'fixture unavailable' }) },
+      () => { throw new Error('the fixture names no path to open'); }, [], []);
+
+    const rendered = await renderRun(run, renderDeps({ probe }));
+    if (!rendered.ok) throw new Error(rendered.refusal.reason);
+    expect(rendered.report.credential).toMatchObject({ required: true, passed: false });
+    const files = readSite(rendered.report.site);
+    expect(files.get('index.html')).not.toMatch(/data-pillar-id=|Pillars not accounted/u);
+    expect(JSON.parse(files.get('machine.json')!)).not.toHaveProperty('pillars');
+
+    const recheck = await checkDraft(run, {}, { ...checkDeps(), probe });
+    if (!recheck.ok) throw new Error(recheck.refusal.reason);
+    expect(recheck.report.credential).toMatchObject({ required: true, passed: false });
+    expect(recheck.report).not.toHaveProperty('pillarDepthAdvice');
+  });
+
   it.each([
     ['missing', (doc: Doc) => { doc.pillars = doc.pillars.filter((row: Doc) => row.id !== 'how-to-change-it'); }, ['pillar-missing']],
     ['duplicate and missing', (doc: Doc) => { doc.pillars[0].id = 'purpose'; }, ['pillar-duplicate', 'pillar-missing']],

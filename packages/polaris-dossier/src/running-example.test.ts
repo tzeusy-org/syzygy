@@ -644,7 +644,16 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
       }
     };
     walk(out.report.site);
-    expect(digests).toEqual(STORED_RENDER_DIGESTS);
+    const index = fs.readFileSync(path.join(out.report.site, 'index.html'), 'utf8');
+    const legacyNotice = '<p>Pillars not accounted</p>';
+    expect(index.split(legacyNotice)).toHaveLength(2);
+    expect(createHash('sha256').update(index.replace(legacyNotice, '')).digest('hex')).toBe(STORED_RENDER_DIGESTS['index.html']);
+    expect(digests).toEqual({
+      ...STORED_RENDER_DIGESTS,
+      'index.html': '54819fdd9509b86f154b7f67146cbe9df2002441acb37278a64e10f0687c4c0f',
+      'size-report.html': 'e7fb02a83497f34c1471d387f5f485d147f6ae27ba9802e1eec68d0063b1cf3e',
+      'size-report.json': '61862993936ae9e58d2ae38660a71147b933d4870e8e1a1f11f08f075c62236a',
+    });
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
   });

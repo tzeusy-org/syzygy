@@ -620,7 +620,7 @@ describe('schema v17: zoom links (version 2.50)', () => {
 // schema is a handle or a list of handles: the issued schema's own set is pinned below, so a member a later schema adds fails this test
 // until it is walked here too.
 describe('secret-shaped identities never pass check or reach an output (syzygy-3efd.95)', () => {
-  const ID_KEYS = ['assetIds', 'blockId', 'element', 'elements', 'entryId', 'executionIds', 'figure', 'from', 'id', 'lane', 'parent', 'relationships',
+  const ID_KEYS = ['assetIds', 'blockId', 'covered', 'element', 'elements', 'entryId', 'executionIds', 'figure', 'from', 'id', 'lane', 'parent', 'relationships',
     'repeatsDiagram', 'scope', 'sectionId', 'target', 'to', 'block', 'whySection', 'quotations', 'sections', 'sessionId', 'steps'];
   const WITHHELD_ID = 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another';
   const TOKEN_PREFIX = ['gh', 'p_'].join('');
