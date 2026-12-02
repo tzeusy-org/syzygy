@@ -658,6 +658,14 @@ input population. Implementation and product verification are tracked by
 
 With the system map candidate inventory version effective, Polaris has 39 requirements and 857 scenarios.
 
+[Test-name layouts amendment 2.91](openspec/changes/dossier-test-name-layouts) is agent-adopted in A-385.
+The operator-agent dossier finds conventional JavaScript and TypeScript
+test layouts and leads with the names per unit. Its keyboard appendix
+holds primary Unknown reasons, including counts beyond the displayed
+file list. [Review disposition](docs/reviews/syzygy-jcgd-2/R-JCGD-2-SPEC-1-DISPOSITION.md)
+
+With the test-name layouts version effective, Polaris has 39 requirements and 862 scenarios.
+
 
 **Implementation is in progress.**
 
