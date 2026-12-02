@@ -21025,6 +21025,76 @@ def leanrun_cases(tmp, base, witnesses, failures):
     record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 025 and 047", found, held, baseline=True)
 
 
+def urlalign_cases(tmp, witnesses, failures):
+    """Exercise the exact predecessor, scope and review-subject checks."""
+    original = read_text(ROOT, URLALIGN_SPEC)
+    if original is None:
+        return
+    tree = Path(tmp) / "attended-url-supervisor"
+    scratch(ROOT, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_urlalign_row(line))
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{URLALIGN_SPEC}"
+    row = (f"| A-9901 | 2026-12-02 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert {oid}` | `{URLALIGN_TAG}` |\n")
+
+    def record(name, rel, old, new, expected, details, passed, baseline=False):
+        mutant = f"attended-url-supervisor-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": details,
+                          "outcome": ("held" if baseline else "killed") if passed else "SURVIVED"})
+        if not passed:
+            failures.append(mutant)
+
+    ledger.write_text(pending)
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no effective amendment", [],
+           urlalign_binding(tree) == (None, [], []), baseline=True)
+    ledger.write_text(pending + row)
+    text, r1, r2 = urlalign_binding(tree)
+    findings = []
+    delta = urlalign_delta(tree, findings)
+    record("effective", AGENT_ADOPTIONS, "<no row>", row, "three exact MODIFIED requirements and delta -37",
+           r1 + r2 + findings, text == original and not r1 and not r2 and not findings and delta == -37,
+           baseline=True)
+
+    for version, claims in (("2.46", is_leanrun_row), ("2.45", is_session_usage_row),
+                            ("2.63", is_vscreen_row), ("2.18", is_treeread_row)):
+        absent = []
+        present = []
+        for line in pending.splitlines(keepends=True):
+            (absent if claims(line) else present).append(line)
+        ledger.write_text("".join(present) + row)
+        text, r1, r2 = urlalign_binding(tree)
+        record(f"missing-{version}", AGENT_ADOPTIONS, "".join(absent), "",
+               "R1 refuses without an effective predecessor", r1 + r2,
+               len(absent) == 1 and text is None and not r2 and any("prior v2.46" in f for f in r1))
+
+    wrong_link = snapshot.replace("/blob/", "/tree/")
+    ledger.write_text(pending + row.replace(snapshot, wrong_link))
+    text, r1, r2 = urlalign_binding(tree)
+    record("incorrect-snapshot", AGENT_ADOPTIONS, snapshot, wrong_link,
+           "R1 refuses an unbound adoption row", r1 + r2,
+           text is None and not r2 and any("does not name" in f for f in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / URLALIGN_SPEC
+    old, new = "The attended URL run is the form started by", "The attended URL run may be started by"
+    assert original.count(old) == 1
+    spec.write_text(original.replace(old, new))
+    text, r1, r2 = urlalign_binding(tree)
+    record("unreviewed-text", URLALIGN_SPEC, old, new, "R2 refuses bytes changed after review", r1 + r2,
+           text is None and not r1 and len(r2) == 1 and URLALIGN_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-9902 | 2026-12-02 | `8a468bc` | Veto A-9901 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "the three predecessors are again effective", [],
+           urlalign_disposition(tree, urlalign_rows(tree)) == "A-9902"
+           and urlalign_binding(tree) == (None, [], []), baseline=True)
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -23101,6 +23171,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: depview_cases(tmp, base, w, f),
         lambda w, f: tord_cases(tmp, base, w, f),
         lambda w, f: leanrun_cases(tmp, base, w, f),
+        lambda w, f: urlalign_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(families, witnesses, failures)
