@@ -148,6 +148,7 @@ export const DOSSIER_STYLE = {
     baseCalled: '13px',
     // A walk's step badge on its box, in the figure's text size (version 2.40).
     walkBadge: '13px',
+    architectureType: '11px',
     normalWeight: '400',
     strongWeight: '600',
     currentWeight: '700',
@@ -207,6 +208,8 @@ export const DOSSIER_STYLE = {
     unknown: '2 4',
   },
   figureFormWidths: [408, 592, 776, 960],
+  /** Minimum container width in CSS pixels for the architecture drawing. */
+  architectureDrawingWidth: 720,
   /** A containment's laid-out widths (version 2.23): one to five columns, so it may also be 224 px wide. */
   containmentFormWidths: [224, 408, 592, 776, 960],
 } as const;

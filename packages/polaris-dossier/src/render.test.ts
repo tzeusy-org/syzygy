@@ -3360,10 +3360,15 @@ describe('the operator pillar map (v28)', () => {
   ];
   const countOnlyPillar = (row: Doc) => ({ id: row.id, sections: row.sections, paths: row.paths });
 
-  const architectureDraft = (): Doc => {
+  const draftWithOmittedArchitecture = (): Doc => {
     const doc = draft28();
     doc.schemaVersion = 'polaris-dossier-local-draft-v29';
     doc.systemMapDeclarations = [];
+    return doc;
+  };
+
+  const architectureDraft = (): Doc => {
+    const doc = draftWithOmittedArchitecture();
     doc.hero = { figure: 'system-hero' };
     doc.model.elements.push({
       id: 'live-worker', label: 'Queue worker', type: 'worker', epistemic: 'inferred', citations: [cite('c-worker', 'src/kestrel.c', 1, 1)],
@@ -3390,6 +3395,21 @@ describe('the operator pillar map (v28)', () => {
     expect(overview).toContain('Queue worker <span class="architecture-type">(worker)</span>');
     expect(overview).toContain('No relationships in this view of the checked model.');
     expect(overview.match(/data-claim-id="live-worker"/gu)).toHaveLength(1);
+  });
+
+  it('requires and renders the reasoned omission when the screened declaration census and architecture model are both empty', async () => {
+    const doc = architectureDraft();
+    doc.model.elements[0].type = 'module';
+    const { checked } = await started(doc);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.findings).toContainEqual(expect.objectContaining({ kind: 'system-map-hero', at: '$.hero' }));
+
+    const run = await prepared(draftWithOmittedArchitecture(), false);
+    const { overview, machine } = await renderedPillars(run);
+    expect(machine.systemMap).toEqual({
+      state: 'omitted', reason: null, elements: [], relationships: [], declarations: [], declarationReason: null,
+    });
+    expect(overview).toMatch(/data-hero="omitted" id="system-map" data-system-map-state="omitted"[^]*No overview evidence is available\./u);
   });
 
   it('uses the active declaration tuple and existing evidence route, while keeping a single model fidelity subject', async () => {
@@ -3497,16 +3517,14 @@ describe('the operator pillar map (v28)', () => {
   });
 
   it('uses the v29 overflow text behind an actual owning figure and retains one claim and fidelity row for each part', async () => {
-    const doc = draft28();
-    doc.schemaVersion = 'polaris-dossier-local-draft-v29';
-    doc.systemMapDeclarations = [];
+    const doc = draftWithOmittedArchitecture();
     doc.model.elements = Array.from({ length: 41 }, (_, i) => ({
-      id: `worker-${i}`, label: `Queue worker ${i}`, type: 'worker', epistemic: 'inferred',
+      id: `worker-${i}`, label: `Queue worker ${i}`, type: 'worker', epistemic: i === 0 ? 'unknown' : 'inferred',
       citations: [cite(`c-worker-${i}`, 'src/kestrel.c', 1, 1)],
     }));
     doc.model.relationships = [{
       id: 'dispatch', from: 'worker-0', to: 'worker-1', relation: 'calls', label: 'Dispatch work',
-      epistemic: 'inferred', citations: [cite('c-dispatch', 'src/kestrel.c', 1, 1)],
+      epistemic: 'unknown', citations: [cite('c-dispatch', 'src/kestrel.c', 1, 1)],
     }];
     const run = await prepared(doc, false);
     const { overview, machine } = await renderedPillars(run);
@@ -3532,6 +3550,9 @@ describe('the operator pillar map (v28)', () => {
     const together = await prepared(doc, false);
     const represented = await renderedPillars(together);
     expect(represented.machine.systemMap).toEqual(machine.systemMap);
+    const tally = (html: string): number => Number(html.match(/(\d+) Unknown claim\(s\)/u)?.[1]);
+    expect(tally(overview)).toBeGreaterThanOrEqual(2);
+    expect(tally(represented.overview)).toBe(tally(overview));
     const fallback = textFigure(represented.overview);
     expect(fallback).toMatch(/data-system-map-element="worker-0"[^]*?<a href="poles\/2\.html#figure-handoff">Worker handoff<\/a>/u);
     expect(fallback).not.toMatch(/data-claim-id="(?:worker-0|worker-1|dispatch)"/u);

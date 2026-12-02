@@ -544,6 +544,30 @@ function sketchOutline(left: number, top: number, width: number, height: number)
   return `<path class="sketch-outline" d="${path.join(' ')}"/>`;
 }
 
+// Draw each operating type on a 10-by-10 grid using relative commands. The
+// caption beside the symbol also names the type.
+const ARCHITECTURE_GLYPHS: ReadonlyMap<string, string> = new Map([
+  ['service', 'v 9 h 10 v -9 z m 0 3 h 10'],
+  ['daemon', 'v 9 h 10 v -9 z m 2 2 l 2 2 -2 2 m 4 0 h 2'],
+  ['job', 'v 9 h 10 v -9 z m 0 3 h 10 m -7 -4 v 3 m 4 -3 v 3'],
+  ['worker', 'l 5 -2 5 2 v 6 l -5 2 -5 -2 z m 0 0 l 5 2 5 -2 m -5 2 v 6'],
+  ['cache', 'h 6 l -3 4 h 5 l -7 5 2 -4 h -4 z'],
+  ['database', 'q 5 -4 10 0 v 7 q -5 4 -10 0 z m 0 0 q 5 4 10 0 m -10 4 q 5 4 10 0'],
+  ['store', 'h 10 v 8 h -10 z m 2 3 h 6 m -6 2 h 6'],
+  ['queue', 'h 10 m -10 4 h 10 m -10 4 h 10'],
+  ['bus', 'm 0 4 h 10 m -7 -4 v 8 m 4 -8 v 8'],
+  ['external', 'h 5 m -5 0 v 9 h 10 v -4 m -5 0 l 5 -5 m -3 0 h 3 v 3'],
+  ['ingress', 'm 8 0 h 2 v 9 h -2 m -8 -4 h 7 m -2 -2 l 2 2 -2 2'],
+  ['egress', 'h 2 m -2 0 v 9 h 2 m 1 -4 h 7 m -2 -2 l 2 2 -2 2'],
+]);
+
+function architectureTypeLine(type: string, center: number, top: number, escape: (text: string) => string): string {
+  const left = center - (type.length * 7 + 15) / 2;
+  const shape = ARCHITECTURE_GLYPHS.get(type) ?? 'l 5 -2 5 2 -5 7 z';
+  return `<path class="architecture-glyph" d="M ${num(left)} ${num(top + 6)} ${shape}"/>`
+    + `<text class="architecture-type" x="${num(left + 15)}" y="${num(top + 15)}" text-anchor="start">${escape(type)}</text>`;
+}
+
 /**
  * Renders a laid-out diagram as static SVG. Every piece of text passes through
  * `escape`; every attribute value is a number, a path, or an id/class built here.
@@ -586,7 +610,7 @@ export function renderDiagramSvg(
     const outline = architectureTypes === undefined
       ? `<rect x="${num(at.x)}" y="${num(at.y)}" width="${nodeWidth}" height="${NODE_HEIGHT}" rx="6"/>`
       : sketchOutline(at.x, at.y, nodeWidth, NODE_HEIGHT);
-    const typeLine = type === undefined ? '' : `<text class="architecture-type" x="${noteX}" y="${num(at.y + 15)}" text-anchor="middle">${escape(type)}</text>`;
+    const typeLine = type === undefined ? '' : architectureTypeLine(type, at.x + nodeWidth / 2, at.y, escape);
     return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title>${outline}${inner}${typeLine}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
   }).join('');
   const { edgeLines, wanted, placed, runs } = edgeLabelPlacement(diagram, layout, spacing, decorate);

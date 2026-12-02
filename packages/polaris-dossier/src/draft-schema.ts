@@ -863,7 +863,9 @@ function withArchitectureMap({ root, defs }: DraftSchemaWithDefs): DraftSchemaWi
     const placement = { ...arm, properties: { ...arm.properties, kind: one('placement'), [VIEW_FIELD]: allowsIsolatedPlacement(view) } };
     if ('const' in kind && kind.const === 'placement') return [placement];
     if (!('enum' in kind) || kind.enum?.includes('placement') !== true) return [arm];
-    return [{ ...arm, properties: { ...arm.properties, kind: choice(kind.enum.filter(value => value !== 'placement')) } }, placement];
+    const otherKinds = kind.enum.filter(value => value !== 'placement');
+    return otherKinds.length === 0 ? [placement]
+      : [{ ...arm, properties: { ...arm.properties, kind: choice(otherKinds) } }, placement];
   });
   return {
     defs,

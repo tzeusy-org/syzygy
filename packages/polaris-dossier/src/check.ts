@@ -432,7 +432,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     }
     if (hasArchitectureMapForm(doc['schemaVersion'])) {
       const reach = { citedBlobs, admitted, screen, consented: checked.contentClasses };
-      findings.push(...architectureHeroFindings(doc, schemaSet));
+      findings.push(...architectureHeroFindings(doc, schemaSet, manifestFacts));
       findings.push(...architectureDeclarationFindings(doc, manifestFacts, schemaSet, (citation) => {
         const standing = citationReach(citation, reach);
         if (standing === 'withheld') return 'withheld';

@@ -77,12 +77,18 @@ function isPlacementView(diagram: Doc): boolean {
     && isRecord(view) && !Object.hasOwn(view, BASE_FIELD);
 }
 
-export function architectureHeroFindings(doc: Doc, schemaPaths: ReadonlySet<string>): CheckFinding[] {
+export function architectureHeroFindings(doc: Doc, schemaPaths: ReadonlySet<string>, manifest?: ManifestFacts): CheckFinding[] {
   if (touchesSchema('$.hero', schemaPaths)) return [];
   const index = modelIndex(doc);
   const population = architecturePopulation(index);
   const hero = heroOf(doc);
-  if (population.elements.length === 0) return [];
+  if (population.elements.length === 0) {
+    const completeEmpty = deploymentViewReason(manifest) === null && deploymentDeclarations(manifest).length === 0;
+    return completeEmpty && hero?.form !== 'omitted' && !touchesSchema('$.model', schemaPaths) ? [{
+      kind: 'system-map-hero', at: '$.hero',
+      detail: 'the empty architecture population needs a reasoned omission',
+    }] : [];
+  }
   if (population.bound !== null) {
     return hero?.form === 'omitted' || touchesSchema('$.model', schemaPaths) ? [] : [{
       kind: 'system-map-hero', at: '$.hero',
@@ -320,7 +326,9 @@ export function architectureMapAt(input: ArchitectureMapInput): import('@syzygy/
   const withheld = permitted.length !== selected.length || admissible.length !== inScope.length;
   const hasArchitecture = permitted.some(({ element }) => architectureTypes.has(element['type']));
   const { declarations, scope } = architectureDeclarations(input);
-  const reason = withheld ? 'excluded-content' : hasArchitecture ? null : scope ?? (declarations.length > 0 ? 'missing-evidence' : null);
+  const omission = heroOf(doc)?.form === 'omitted';
+  const reason = withheld ? 'excluded-content' : hasArchitecture ? null
+    : scope ?? (declarations.length > 0 || !omission ? 'missing-evidence' : null);
   const state = hasArchitecture ? (overflow ? 'text-only' : 'drawn') : reason === null ? 'omitted' : 'unknown';
   const diagram = overflow ? ARCHITECTURE_OVERFLOW_ID : hero?.diagram['id'];
   return {

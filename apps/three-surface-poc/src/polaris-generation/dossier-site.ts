@@ -28,12 +28,16 @@ import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, source
 
 const ARCHITECTURE_SPACING = { ...READABLE_SPACING, stackWiderThan: 2200 };
 
-const ARCHITECTURE_CSS = '.architecture-map{container-type:inline-size;min-inline-size:0}.architecture-map .architecture-drawing{overflow:auto}'
+const ARCHITECTURE_CSS = `.architecture-map{container-type:inline-size;min-inline-size:${tokens.length.none}}.architecture-map .architecture-drawing{overflow:auto}`
   + '.architecture-map .architecture-drawing svg{max-width:none;height:auto}.architecture-map .architecture-scroll-cue{display:none}'
   + `.architecture-map .architecture-drawing:focus-visible{outline:${tokens.line.focus} solid var(--focus);outline-offset:${tokens.line.focusInside}}`
-  + '.architecture-map .sketch-outline{fill:var(--accent-tint);stroke:var(--accent);stroke-width:1.5}.architecture-map svg .architecture-type{fill:var(--ink);font-size:11px}'
-  + '.architecture-map .architecture-type{font-weight:600}.architecture-map li{overflow-wrap:anywhere}'
-  + '@container (width < 720px){.architecture-map .architecture-drawing,.architecture-map .architecture-scroll-cue,.architecture-map .diagram-legend,.architecture-map .figure-walk{display:none}}';
+  + `.architecture-map .sketch-outline{fill:var(--accent-tint);stroke:var(--accent);stroke-width:${tokens.line.svgLabel}}.architecture-map svg .architecture-type{fill:var(--ink);font-size:${tokens.type.architectureType}}`
+  + `.architecture-map .node>.architecture-glyph{stroke:var(--ink);stroke-width:${tokens.line.svgHairline};stroke-dasharray:none}`
+  + `.architecture-map .architecture-type{font-weight:${tokens.type.strongWeight}}.architecture-map li{overflow-wrap:anywhere}`
+  + `@container (width < ${tokens.architectureDrawingWidth}px){.architecture-map .architecture-drawing,.architecture-map .architecture-scroll-cue,.architecture-map .diagram-legend,.architecture-map .figure-walk{display:none}}`;
+
+const architectureWidthQuery = (width: number): string =>
+  `@container (${tokens.architectureDrawingWidth}px <= width < ${width}px){.architecture-map:has([data-architecture-width="${width}"]) .architecture-scroll-cue{display:block}}`;
 
 const MAP_REASON_WORDS: Readonly<Record<NonNullable<LocalArchitectureMap['machine']['reason']>, string>> = {
   'missing-declaration': 'The draft layer is unavailable because its declaration is missing.',
@@ -1127,7 +1131,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         const svg = renderDiagramSvg(d, index, escape, ARCHITECTURE_SPACING, id => edgeAttrs.get(id) ?? '', undefined, modelTypes);
         assertInertSvg(svg);
         const width = layoutDiagram(d.nodes, d.edges, ARCHITECTURE_SPACING).width;
-        const overflow = width > 720;
+        const overflow = width > tokens.architectureDrawingWidth;
         if (overflow) architectureWidths.add(width);
         const cue = overflow ? '<p class="architecture-scroll-cue">Scroll to see the full drawing.</p>' : '';
         const scroll = overflow ? ` role="region" tabindex="0" aria-labelledby="diagram-title-${index}"` : '';
@@ -1469,8 +1473,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // The non-normative blocks a secret detector matched (version 2.65): each renders Syzygy's withheld sentence, so its part is promoted.
   const withheldFraming: ReadonlySet<string> = new Set(local === undefined ? [] : [...local.blocks].flatMap(([id, b]) => (b.marking === 'non-normative' && b.secretMatched === true ? [id] : [])));
   const holdsUnknown = (markup: string): boolean => unknownIn(markup, withheldFraming);
-  const unknownClaims = local === undefined || withheld ? 0 : [...local.blocks.values()].filter(b => b.marking === 'unknown').length
-    + draft.diagrams.filter(d => d.disposition.kind === 'produced').flatMap(d => [...d.nodes, ...d.edges, ...figureElements(d)]).filter(element => element.epistemic === 'unknown').length;
+  const diagramUnknowns = draft.diagrams.flatMap((diagram, index) => diagram.disposition.kind !== 'produced' ? []
+    : [...diagram.nodes, ...diagram.edges, ...figureElements(diagram)].filter(({ id, epistemic }) => epistemic === 'unknown'
+      && (systemMap === undefined || !viewsOf.has(id) || firstFigure(id)?.index === index)));
+  const unknownClaims = local === undefined || withheld ? 0
+    : [...local.blocks.values()].filter(b => b.marking === 'unknown').length + diagramUnknowns.length;
   const tally = [openQuestions === 0 ? '' : `${openQuestions} open question(s)`, unknownClaims === 0 ? '' : `${unknownClaims} Unknown claim(s)`].filter(part => part !== '');
   const runSentence = local === undefined ? '' : withheld
     ? 'The draft layer of this dossier is Unknown, so none of the agent\'s draft is shown; no human review is recorded.'
@@ -1704,16 +1711,14 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ? draft.diagrams.flatMap((entry, index) => entry.home?.kind === 'overview' ? [{ entry, index }] : []) : [];
     const heroDiagram = hero?.form === 'figure' ? overviewDiagrams.find(({ entry }) => entry.id === hero.diagram) : undefined;
     const lead = !view.drafted ? '' : hero?.form === 'omitted'
-      ? `<div data-hero="omitted"><p class="hero-omitted">The authoring session left out the overview figure, for the reason that follows.</p>${paragraph(from, hero.reason, 'p')}</div>`
+      ? `<div data-hero="omitted"${systemMap?.machine.state === 'omitted' ? ' id="system-map" data-system-map-state="omitted"' : ''}><p class="hero-omitted">The authoring session left out the overview figure, for the reason that follows.</p>${paragraph(from, hero.reason, 'p')}</div>`
       : heroDiagram === undefined ? '' : diagram(from, heroDiagram.entry, heroDiagram.index, true);
     heroRendered = lead !== '';
     const textMap = systemMap?.machine.state === 'text-only' ? overviewDiagrams.find(({ entry }) => entry.id === systemMap.diagram) : undefined;
     const architecture = (textMap === undefined ? systemMapNotice() : diagram(from, textMap.entry, textMap.index)) + systemMapDeclarations(from);
     const overviewDrawn = lead + architecture
       + overviewDiagrams.filter((entry) => entry !== heroDiagram && entry !== textMap).map(({ entry, index }) => diagram(from, entry, index)).join('');
-    const architectureCss = systemMap === undefined ? '' : ARCHITECTURE_CSS + [...architectureWidths].map(width =>
-      `@container (720px <= width < ${width}px){.architecture-map:has([data-architecture-width="${width}"]) .architecture-scroll-cue{display:block}}`
-    ).join('');
+    const architectureCss = systemMap === undefined ? '' : ARCHITECTURE_CSS + [...architectureWidths].map(architectureWidthQuery).join('');
     const overviewFigures = overviewDrawn === '' ? '' : `<section id="overview-figures" data-reading-level="1" data-topics="">${overviewDrawn}</section>`;
     const legacyPillars = local?.pillars?.kind === 'legacy' ? '<p>Pillars not accounted</p>' : '';
     add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`, architectureCss);
