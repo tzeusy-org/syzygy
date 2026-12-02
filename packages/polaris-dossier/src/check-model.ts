@@ -60,6 +60,7 @@ export type CheckFindingKind =
   | 'containment-depth' | 'containment-size' | 'containment-flat'
   // Version 2.24's system model (v12).
   | 'element-type' | 'element-parent' | 'relationship-not-derivable' | 'view-duplicate' | 'view-relationship' | 'view-shape' | 'model-unviewed'
+  | 'system-map-hero' | 'system-map-element' | 'system-map-relationship' | 'system-map-declaration'
   // Version 2.16 (schema v8): a subsection answer that is non-normative or more than one sentence.
   | 'subsection-answer'
   // Version 2.19 (schema v9): a node's unit that names no unit of its kind, and an edge rule `relation-witness` challenges.

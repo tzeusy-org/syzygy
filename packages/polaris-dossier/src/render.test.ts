@@ -11,10 +11,12 @@ import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_
 import { checkDraft, type CheckDeps } from './check.js';
 import { runDossierCli } from './cli.js';
 import { createCredentialProbe } from './credential-probe.js';
+import { derivedRecordFile } from './derived-record.js';
 import { buildDesignPacket, designCriteria } from './design-review.js';
 import { composeReaderStandards } from './reader-standards.js';
 import { DEFAULT_PACK } from './shape-packs.js';
 import { designVerdictSchemaDocument } from './draft-schema.js';
+import type { FigureLayout } from './figure-fit.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { checkInventory, openRun } from './inventory.js';
@@ -193,7 +195,7 @@ const verdict = (packetSha256: string): Doc => ({
 
 /** A briefed run with a passed draft revision; with `reviewed`, an inventory of record and a counted fidelity review. */
 /** A briefed run with `doc` as its draft, checked once; the check may have failed. */
-async function started(doc: Doc, overrides: Partial<CheckDeps> = {}):
+async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial<CheckDeps> = {}):
     Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
   const clone = path.join(tempDir('dossier-render-clone-'), 'kestrel');
   execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
@@ -209,7 +211,7 @@ async function started(doc: Doc, overrides: Partial<CheckDeps> = {}):
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
-  return { run, checked: await checkDraft(run, {}, { ...checkDeps(), ...overrides }) };
+  return { run, checked: await checkDraft(run, {}, { ...checkDeps(), layoutFigure, ...overrides }) };
 }
 async function prepared(doc: Doc = draft(), reviewed = true, extraSupport: readonly Doc[] = [], edit: { readonly inventory?: (inv: Doc) => void; readonly verdict?: (v: Doc, spans: readonly { id: string; path: string; startLine: number }[]) => void } = {}): Promise<string> {
   const { run, checked } = await started(doc);
@@ -3361,6 +3363,298 @@ describe('the operator pillar map (v28)', () => {
   ];
   const countOnlyPillar = (row: Doc) => ({ id: row.id, sections: row.sections, paths: row.paths });
 
+  const draftWithOmittedArchitecture = (): Doc => {
+    const doc = draft28();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v29';
+    doc.systemMapDeclarations = [];
+    return doc;
+  };
+
+  const architectureDraft = (): Doc => {
+    const doc = draftWithOmittedArchitecture();
+    doc.hero = { figure: 'system-hero' };
+    doc.model.elements.push({
+      id: 'live-worker', label: 'Queue worker', type: 'worker', epistemic: 'inferred', citations: [cite('c-worker', 'src/kestrel.c', 1, 1)],
+    });
+    doc.diagrams = [{
+      id: 'system-hero', title: 'Runtime system map', kind: 'placement', relationship: 'The sample operating boundary',
+      question: 'Where does the queue worker run?', home: { kind: 'overview' },
+      view: { elements: ['live-worker'], relationships: [] }, disposition: { kind: 'produced', assetIds: ['system-hero'] },
+    }];
+    doc.figurePlan[0] = { home: { kind: 'overview' }, question: doc.diagrams[0].question, kind: 'placement', figure: 'system-hero' };
+    return doc;
+  };
+
+  it('renders one v29 placement hero with a visible source-linked model part, even without a relationship', async () => {
+    const doc = architectureDraft();
+    const run = await prepared(doc, false);
+    const { overview, machine } = await renderedPillars(run);
+    expect(machine.systemMap).toEqual({
+      state: 'drawn', reason: null, elements: ['live-worker'], relationships: [], declarations: [], declarationReason: null,
+    });
+    expect(overview).toMatch(/<figure data-hero="figure" class="architecture-map"[^>]* id="figure-system-hero">/u);
+    expect(overview).toContain('<path class="sketch-outline"');
+    expect(overview).toMatch(/aria-describedby="diagram-text-0"[^]*id="diagram-text-0"><h3>Components<\/h3><ul><li id="map-element-live-worker"/u);
+    expect(overview).toContain('Queue worker <span class="architecture-type">(worker)</span>');
+    expect(overview).toContain('No relationships in this view of the checked model.');
+    expect(overview.match(/data-claim-id="live-worker"/gu)).toHaveLength(1);
+  });
+
+  it('returns a model relationship to fidelity review when its product evidence is unavailable', async () => {
+    const doc = architectureDraft();
+    doc.model.elements.push(
+      { id: 'repository', label: 'Repository', type: 'system', epistemic: 'inferred', unit: { kind: 'repository-root' },
+        citations: [cite('c-repository', 'src/kestrel.c', 1, 1)] },
+      { id: 'source-directory', label: 'Source directory', type: 'directory', epistemic: 'inferred',
+        unit: { kind: 'top-level-directory', path: 'src' }, citations: [cite('c-source-directory', 'src/kestrel.c', 1, 1)] },
+    );
+    doc.model.relationships.push({
+      id: 'repository-contains-source', from: 'repository', to: 'source-directory', relation: 'contains',
+      label: 'Holds the source directory', epistemic: 'inferred', citations: [cite('c-contains-source', 'src/kestrel.c', 1, 1)],
+    });
+    doc.diagrams[0].view.elements.push('repository', 'source-directory');
+    doc.diagrams[0].view.relationships.push('repository-contains-source');
+
+    const run = await prepared(doc, false);
+    const { packet, review } = await handedPacket(run);
+    const current = JSON.parse(fs.readFileSync(path.join(review.report.directory, 'packet.json'), 'utf8')) as Doc;
+    expect(current.modelClaims).toEqual(['live-worker', 'repository', 'source-directory']);
+    const witnessed = await renderedPillars(run);
+    expect(witnessed.overview).toMatch(/data-system-map-relationship="repository-contains-source"[^>]*data-epistemic="observed"/u);
+
+    const cases = [
+      { state: 'no currency bound', deps: renderDeps({ currencyPolicy: () => null }) },
+      { state: 'no kept record', deps: renderDeps(), removeRecord: true },
+    ];
+    for (const { state, deps, removeRecord } of cases) {
+      if (removeRecord) fs.rmSync(derivedRecordFile(run, 0));
+      const rebuilt = await reviewPacket(run, { kind: 'fidelity' }, deps);
+      if (!rebuilt.ok) throw new Error(rebuilt.refusal.reason);
+      expect(rebuilt.report.packetSha256, state).not.toBe(packet.report.packetSha256);
+      const missing = JSON.parse(fs.readFileSync(path.join(rebuilt.report.directory, 'packet.json'), 'utf8')) as Doc;
+      expect(missing.modelClaims, state).toEqual(['live-worker', 'repository', 'source-directory', 'repository-contains-source']);
+      const rendered = await renderRun(run, deps);
+      if (!rendered.ok) throw new Error(rendered.refusal.reason);
+      const overview = fs.readFileSync(path.join(rendered.report.site, 'index.html'), 'utf8');
+      expect(overview, state).toMatch(/data-system-map-relationship="repository-contains-source"[^>]*data-epistemic="inferred"/u);
+    }
+
+    doc.model.elements.find((element: Doc) => element.id === 'source-directory').citations =
+      [cite('c-source-directory', 'src/tagged.c', 1, 1)];
+    const heldRun = await prepared(doc, false);
+    const heldReview = await handedPacket(heldRun);
+    const held = JSON.parse(fs.readFileSync(path.join(heldReview.review.report.directory, 'packet.json'), 'utf8')) as Doc;
+    expect(held.spans).toContainEqual(expect.objectContaining({ path: 'src/tagged.c', outcome: 'active-content' }));
+    expect(held.modelClaims).toEqual(['live-worker', 'repository', 'source-directory', 'repository-contains-source']);
+    const screened = await renderedPillars(heldRun);
+    expect(screened.machine.systemMap.relationships).toEqual([]);
+    expect(screened.overview).not.toContain('data-system-map-relationship="repository-contains-source"');
+  });
+
+  it('requires and renders the reasoned omission when the screened declaration census and architecture model are both empty', async () => {
+    const doc = architectureDraft();
+    doc.model.elements[0].type = 'module';
+    const { checked } = await started(doc);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.findings).toContainEqual(expect.objectContaining({ kind: 'system-map-hero', at: '$.hero' }));
+
+    const run = await prepared(draftWithOmittedArchitecture(), false);
+    const { overview, machine } = await renderedPillars(run);
+    expect(machine.systemMap).toEqual({
+      state: 'omitted', reason: null, elements: [], relationships: [], declarations: [], declarationReason: null,
+    });
+    expect(overview).toMatch(/data-hero="omitted" id="system-map" data-system-map-state="omitted"[^]*No overview evidence is available\./u);
+  });
+
+  it('fits a checked thirty-part system map and two planned group figures at both reading widths', async () => {
+    const doc = architectureDraft();
+    const groupElements = ['control', 'storage'].map(group => Array.from({ length: 15 }, (_, i) => ({
+      id: `${group}-${i}`, type: i === 0 ? 'service' : 'worker', label: `${group} part ${i}`, epistemic: 'inferred',
+      citations: [cite(`cite-${group}-${i}`, 'src/kestrel.c', 1, 1)],
+    })));
+    const groupRelationships = groupElements.map((members) => members.slice(1).map(member => ({
+      id: `call-${member.id}`, from: member.id, to: members[0]!.id, label: 'Returns to its group service',
+      relation: 'calls', epistemic: 'inferred', citations: [cite(`cite-call-${member.id}`, 'src/kestrel.c', 1, 1)],
+    })));
+    const elements = groupElements.flat(), relationships = groupRelationships.flat();
+    doc.model = { elements, relationships };
+    const selection = (parts: readonly { id: string }[], links: readonly { id: string }[]) =>
+      ({ elements: parts.map(part => part.id), relationships: links.map(link => link.id) });
+    doc.diagrams[0].view = selection(elements, relationships);
+    for (const [i, group] of ['Control', 'Storage'].entries()) {
+      const id = `group-${i}`;
+      const home = { kind: 'section', target: doc.sections[i].id };
+      const question = `Where do the ${group.toLowerCase()} workers report?`;
+      doc.diagrams.push({
+        id, home, title: `${group} group`, relationship: 'Workers report to their group service', kind: 'boundary', question,
+        view: selection(groupElements[i]!, groupRelationships[i]!), disposition: { kind: 'produced', assetIds: [id] },
+      });
+      doc.figurePlan[i + 1] = { home, question, kind: 'boundary', figure: id };
+    }
+    const renderer = await import(RENDERER_MODULE) as { figureLaidOutWidth: FigureLayout };
+    const { run, checked } = await started(doc, renderer.figureLaidOutWidth);
+    if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(JSON.stringify(checked.ok ? checked.report.findings : checked.refusal));
+    const saved = JSON.parse(fs.readFileSync(checked.report.checkFile, 'utf8')) as Doc;
+    expect(saved.figureFit).toMatchObject({ examined: 3, entries: [], viewports: [{ viewportPx: 1440 }, { viewportPx: 390 }] });
+    const { overview, files, machine } = await renderedPillars(run);
+    expect(machine.systemMap).toMatchObject({ state: 'drawn', ...selection(elements, relationships) });
+    expect(overview.match(/data-system-map-element="/gu)).toHaveLength(30);
+    expect(overview).toContain('id="figure-group-0"');
+    expect(files.get('poles/2.html')).toContain('id="figure-group-1"');
+  });
+
+  it('uses the active declaration tuple and existing evidence route, while keeping a single model fidelity subject', async () => {
+    const saved = { origin, commit };
+    try {
+      origin = path.join(tempDir('dossier-render-architecture-origin-'), 'repository');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+      fs.writeFileSync(path.join(origin, 'compose.yaml'), 'services:\n  worker:\n    image: queue-worker:1\n');
+      git('add', 'compose.yaml');
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'deployment fixture');
+      commit = git('rev-parse', 'HEAD');
+      fixturePolicy = policy(['.c', '.txt', '.yaml']);
+      const doc = architectureDraft();
+      doc.model.elements[0].citations = [cite('c-worker', 'compose.yaml', 2, 3)];
+
+      const { run, checked } = await started(doc);
+      if (!checked.ok) throw new Error(checked.refusal.reason);
+      expect(checked.report.findings).toContainEqual(expect.objectContaining({
+        kind: 'system-map-declaration', at: '$.systemMapDeclarations', detail: expect.stringContaining('_manifest-1'),
+      }));
+      expect(checked.report.manifestFacts).toMatchObject({
+        state: 'derived', facts: expect.arrayContaining([{ id: '_manifest-1', fact: 'service', rule: 'compose-file',
+          ruleVersion: 1, path: 'compose.yaml', lines: [2, 3], service: 'worker', epistemic: 'inferred' }]),
+      });
+      doc.systemMapDeclarations = [{ fact: '_manifest-1', element: 'live-worker' }];
+      fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
+      const repaired = await checkDraft(run, {}, checkDeps());
+      if (!repaired.ok || repaired.report.outcome !== 'passed') throw new Error(JSON.stringify(repaired));
+
+      const { packet: issued, review } = await handedPacket(run);
+      const packet = JSON.parse(fs.readFileSync(path.join(review.report.directory, 'packet.json'), 'utf8')) as Doc;
+      expect(packet.modelClaims).toEqual(['live-worker']);
+      const v = verdict(issued.report.packetSha256);
+      const spanOf = (p: string, line: number): string => packet.spans.find((span: Doc) => span.path === p && span.startLine === line).id;
+      v.inventoryAccuracy[0].spanIds = v.blockSupport[0].spanIds = [spanOf('src/kestrel.c', 1)];
+      v.inventoryAccuracy[1].spanIds = v.blockSupport[4].spanIds = [spanOf('docs/notes.txt', 1)];
+      v.blockSupport.push({ blockId: 'held-block', verdict: 'supported', spanIds: [], reason: 'Unknown fits.', quotations: [] },
+        { blockId: CLAIM, verdict: 'supported', spanIds: [spanOf('docs/notes.txt', 1)], reason: 'Supported by this span.', quotations: [] });
+      const verdictPath = path.join(review.report.directory, 'verdict.json');
+      fs.writeFileSync(verdictPath, JSON.stringify(v));
+      const validate = () => reviewCheck(run, {}, { sources: sources(), now: () => LATER, loadScreen: async () => buildDossierScreen(fixturePolicy, true) });
+      const withoutModelRow = await validate();
+      expect(withoutModelRow).toMatchObject({ ok: true, report: { outcome: 'refused', problems: [
+        { kind: 'support-incomplete', at: '$.blockSupport', detail: 'the claim block "live-worker" has no row' },
+      ] } });
+      v.blockSupport.push({ blockId: 'live-worker', verdict: 'supported', spanIds: [spanOf('compose.yaml', 2)], reason: 'The declaration supports this part.', quotations: [] });
+      fs.writeFileSync(verdictPath, JSON.stringify(v));
+      expect(await validate()).toMatchObject({ ok: true, report: { outcome: 'validated', problems: [] } });
+
+      const healthy = await renderedPillars(run);
+      expect(healthy.machine.systemMap.declarations).toEqual([{ fact: '_manifest-1', element: 'live-worker', citation: 'c-worker' }]);
+      const row = healthy.overview.match(/<li data-system-map-fact="_manifest-1"[^]*?<\/li>/u)?.[0] ?? '';
+      expect(row).toContain('href="#map-element-live-worker"');
+      expect(row).toMatch(/href="sources\/[^"]+#L2" data-system-map-citation="c-worker"/u);
+      expect(row).toContain('Evidence in compose.yaml, lines 2–3');
+
+      const recordFile = path.join(run, 'checks', 'rev-1.json');
+      const record = JSON.parse(fs.readFileSync(recordFile, 'utf8')) as Doc;
+      record.manifestFacts.facts.find((fact: Doc) => fact.id === '_manifest-1').lines = [3, 3];
+      fs.writeFileSync(recordFile, JSON.stringify(record));
+      const drifted = await renderedPillars(run);
+      expect(drifted.machine.systemMap.declarations).toEqual([{ fact: '_manifest-1', reason: 'reference-unresolvable' }]);
+      expect(drifted.overview).toMatch(/data-system-map-fact="_manifest-1">_manifest-1 <span data-epistemic="unknown" data-unknown-reason="reference-unresolvable"/u);
+      expect(drifted.overview).not.toContain('data-system-map-binding=');
+    } finally {
+      ({ origin, commit } = saved);
+    }
+  });
+
+  it('omits a held part and its incident relationship from the v29 map, and uses the draft-layer reason when all is held', async () => {
+    const doc = architectureDraft();
+    doc.model.elements.push({
+      id: 'held-worker', label: SECRET_PATH, type: 'worker', epistemic: 'inferred', citations: [cite('c-held-worker', 'src/kestrel.c', 1, 1)],
+    });
+    doc.model.relationships.push({
+      id: 'held-dispatch', from: 'live-worker', to: 'held-worker', relation: 'calls',
+      label: 'Performs held dispatch', epistemic: 'inferred', citations: [cite('c-held-dispatch', 'src/kestrel.c', 1, 1)],
+    });
+    doc.diagrams[0].view = { elements: ['live-worker', 'held-worker'], relationships: ['held-dispatch'] };
+    const run = await prepared(doc, false);
+    const visible = await renderedPillars(run);
+    expect(visible.machine.systemMap).toEqual({
+      state: 'drawn', reason: 'excluded-content', elements: ['live-worker'], relationships: [], declarations: [], declarationReason: null,
+    });
+    const figure = visible.overview.match(/<figure data-hero="figure" class="architecture-map"[^]*?<\/figure>/u)?.[0] ?? '';
+    expect(figure).toContain('data-unknown-reason="excluded-content"');
+    expect(figure).toContain('data-system-map-element="live-worker"');
+    for (const hidden of ['held-worker', 'held-dispatch', SECRET_PATH]) expect(figure).not.toContain(hidden);
+
+    const { renderer, inputs } = capturing();
+    const checkedProjection = await renderRun(run, renderDeps({ renderer }));
+    if (!checkedProjection.ok) throw new Error(checkedProjection.refusal.reason);
+    const input = inputs[0]!;
+    const files = renderLocalDossier({ ...input, local: {
+      ...input.local, draftLayer: { state: 'unknown', reason: 'missing-declaration', why: ['fixture'] },
+    } }).files;
+    const publicMachine = JSON.parse(files.get('machine.json')!) as Doc;
+    expect(publicMachine.systemMap).toEqual({
+      state: 'unknown', reason: 'missing-declaration', elements: [], relationships: [], declarations: [],
+    });
+    expect(publicMachine).not.toHaveProperty('model');
+    expect(files.get('index.html')).toMatch(/id="system-map">System map<\/h2><p><span data-epistemic="unknown" data-unknown-reason="missing-declaration"/u);
+    expect(files.get('index.html')).not.toContain('live-worker');
+  });
+
+  it('uses the v29 overflow text behind an actual owning figure and retains one claim and fidelity row for each part', async () => {
+    const doc = draftWithOmittedArchitecture();
+    doc.model.elements = Array.from({ length: 41 }, (_, i) => ({
+      id: `worker-${i}`, label: `Queue worker ${i}`, type: 'worker', epistemic: i === 0 ? 'unknown' : 'inferred',
+      citations: [cite(`c-worker-${i}`, 'src/kestrel.c', 1, 1)],
+    }));
+    doc.model.relationships = [{
+      id: 'dispatch', from: 'worker-0', to: 'worker-1', relation: 'calls', label: 'Dispatch work',
+      epistemic: 'unknown', citations: [cite('c-dispatch', 'src/kestrel.c', 1, 1)],
+    }];
+    const run = await prepared(doc, false);
+    const { overview, machine } = await renderedPillars(run);
+    const expectedIds = Array.from({ length: 41 }, (_, i) => `worker-${i}`);
+    expect(machine.systemMap).toEqual({
+      state: 'text-only', reason: null, bound: 'elements', elements: expectedIds, relationships: ['dispatch'], declarations: [], declarationReason: null,
+    });
+    const textFigure = (page: string): string => page.match(/<figure class="architecture-map"[^]*?<\/figure>/u)?.[0] ?? '';
+    const figure = textFigure(overview);
+    expect(figure).toContain('Text map. The checked model exceeds the drawing limit of 40 parts.');
+    expect(figure).not.toContain('<svg');
+    expect([...figure.matchAll(/data-claim-id="(worker-\d+)"/gu)].map(match => match[1])).toEqual(expectedIds);
+    expect(figure.match(/data-claim-id="dispatch"/gu)).toHaveLength(1);
+
+    const earlier = {
+      id: 'handoff', title: 'Worker handoff', kind: 'boundary', relationship: 'How work enters the queue',
+      question: 'Where does the queue hand off work?', home: { kind: 'section', target: 'held-section' },
+      view: { elements: ['worker-0', 'worker-1'], relationships: ['dispatch'] },
+      disposition: { kind: 'produced', assetIds: ['handoff'] },
+    };
+    doc.diagrams = [earlier];
+    doc.figurePlan[2] = { home: earlier.home, question: earlier.question, kind: 'boundary', figure: earlier.id };
+    const together = await prepared(doc, false);
+    const represented = await renderedPillars(together);
+    expect(represented.machine.systemMap).toEqual(machine.systemMap);
+    const tally = (html: string): number => Number(html.match(/(\d+) Unknown claim\(s\)/u)?.[1]);
+    expect(tally(overview)).toBeGreaterThanOrEqual(2);
+    expect(tally(represented.overview)).toBe(tally(overview));
+    const fallback = textFigure(represented.overview);
+    expect(fallback).toMatch(/data-system-map-element="worker-0"[^]*?<a href="poles\/2\.html#figure-handoff">Worker handoff<\/a>/u);
+    expect(fallback).not.toMatch(/data-claim-id="(?:worker-0|worker-1|dispatch)"/u);
+    const primary = represented.files.get('poles/2.html') ?? '';
+    for (const identity of ['worker-0', 'worker-1', 'dispatch']) expect(primary.match(new RegExp(`data-claim-id="${identity}"`, 'gu'))).toHaveLength(1);
+
+    const { review } = await handedPacket(together);
+    const packet = JSON.parse(fs.readFileSync(path.join(review.report.directory, 'packet.json'), 'utf8')) as Doc;
+    expect(packet.modelClaims).toEqual([...expectedIds, 'dispatch']);
+  });
+
   it('uses one registry and named targets, keeping depth advice out of the frozen check and reading ledger', async () => {
     const doc = draft28();
     const checked = await started(doc);
@@ -3502,6 +3796,8 @@ describe('the operator pillar map (v28)', () => {
     }
   });
 
+  const pillarDraftFixtures = [['v28', draft28], ['v29', draftWithOmittedArchitecture]] as const;
+
   async function withPillarCitationSource(fixturePath: string, probe: () => Promise<void>): Promise<void> {
     const previous = [origin, commit] as const;
     const fixtureOrigin = tempDir('dossier-render-pillar-metadata-');
@@ -3515,7 +3811,7 @@ describe('the operator pillar map (v28)', () => {
     try { await probe(); } finally { [origin, commit] = previous; }
   }
 
-  it('applies the agent-text detectors to a pillar citation path before check, fidelity and site output', async () => {
+  it.each(pillarDraftFixtures)('%s applies the agent-text detectors to a pillar citation path before check, fidelity and site output', async (_version, draftWithPillars) => {
     // A classification marker without credentials matches as agent text, but the same words are allowed inside a Stage-1 source.
     const fixturePath = `src/${['kind', 'Secret'].join(':')},fixture.c`;
     await withPillarCitationSource(fixturePath, async () => {
@@ -3525,7 +3821,7 @@ describe('the operator pillar map (v28)', () => {
       expect(loaded.screen.screenPath(fixturePath)).toBeUndefined();
       expect(loaded.screen.screenBody(fixturePath)).toBe('secret-detector-match');
 
-      const doc = draft28();
+      const doc = draftWithPillars();
       const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
       reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
       const reads = new Set<string>();
@@ -3536,7 +3832,7 @@ describe('the operator pillar map (v28)', () => {
           return reader.readBlobs(paths);
         } };
       };
-      const { run, checked } = await started(doc, { openReader });
+      const { run, checked } = await started(doc, undefined, { openReader });
       if (!checked.ok) throw new Error(checked.refusal.reason);
       if (checked.report.outcome !== 'passed') throw new Error('the fixture draft did not pass check');
       expect(reads.has(fixturePath)).toBe(false);
@@ -3563,14 +3859,14 @@ describe('the operator pillar map (v28)', () => {
     });
   });
 
-  it('keeps a screened literal pathname as data when that pathname looks like markup', async () => {
+  it.each(pillarDraftFixtures)('%s keeps a screened literal pathname as data when that pathname looks like markup', async (_version, draftWithPillars) => {
     const fixturePath = 'src/<em>.c';
     await withPillarCitationSource(fixturePath, async () => {
       const loaded = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
       if (!loaded.ok) throw new Error(loaded.why);
       expect(loaded.screen.screenPath(fixturePath)).toBeUndefined();
       expect(loaded.screen.screenBody(fixturePath)).toBe('active-content');
-      const doc = draft28();
+      const doc = draftWithPillars();
       const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
       reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
       const run = await prepared(doc, true, extra(), {

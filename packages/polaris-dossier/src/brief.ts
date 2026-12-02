@@ -13,7 +13,7 @@ import { launchedMarkerState } from './launched.js';
 import type { Outcome } from './outcome.js';
 import { reverifyPinnedRevision, type ReverifyOptions, type ReverifyRefusal, type ReverifyResult } from './reverify.js';
 import { CURRENT_DEFAULT_POLE_LIMIT, poleLimitOf, type RunConfig } from './run-config.js';
-import { HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
+import { ARCHITECTURE_BRIEF_VERSION, HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
 import { sourceBindingSha256, type RunSubject } from './run-record.js';
 import { READER_STANDARDS_VERSION, composeReaderStandards, readerStandardsSection, V1_SELECTION, type ComposedStandards } from './reader-standards.js';
 import { CLI_ENTRY, LIBRARY_ENTRY, SERVER_ENTRY } from './derive-rules.js';
@@ -86,7 +86,7 @@ import { issuedBriefStatement } from './launch-statements.js';
  * v35 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): brief v34 issuing draft schema v27, its version line, draft-schema line
  * and one paragraph (`INTRODUCED_IN_PARAGRAPH`) immediately after the terminology paragraph, and nothing else. */
 const HISTORICAL_BRIEF_VERSION = 'polaris-dossier-brief-v35';
-export const BRIEF_VERSION = PILLAR_BRIEF_VERSION;
+export const BRIEF_VERSION = ARCHITECTURE_BRIEF_VERSION;
 /** The paragraph brief v35 places immediately after the terminology paragraph (version 2.78), the requirement's text verbatim. */
 export const INTRODUCED_IN_PARAGRAPH = 'Set `introducedIn` on each terminology item to the `id` of the block whose text first explains the term to a reader: the '
   + 'introduction, a subsection\'s answer, or a block of a section\'s, subsection\'s or deep dive\'s `paragraphs`. Introduce a term before the argument '
@@ -103,6 +103,8 @@ export const CONTAINMENT_PARAGRAPH = 'A diagram\'s `kind` may also be `containme
 /** The system-model paragraph brief v18 places immediately after the containment paragraph (REQ-polaris-generation-034 version 2.24).
  * Brief v18 was never issued, for brief v17's reason; brief v22 carries it, word for word, immediately after the containment paragraph. */
 export const MODEL_PARAGRAPH = 'Describe the system once, in `model`: its `elements`, each with `id`, `label`, `type`, `epistemic` and `citations` as a node has, at most one `parent` (the element it is part of, at most two above it) and, where it stands for a part of the repository, a `unit`; and its `relationships`, each either cited, with `from`, `to`, `relation`, `label`, `epistemic` and `citations` as an arrow has, or derived, with `from`, `to`, `relation` and `basis` `derived` alone, which asks Syzygy to state the relation from what it derives (today only a top-level directory inside the repository root). The types are system, directory, package, module, service, job, store, external and person. Then draw each graph or containment figure as a `view` that lists the identities of the elements and relationships it shows: show an element in every figure that needs it, under the same identity, rather than redrawing it, and show every element and relationship in at least one view. A view shows a relationship only with both its ends; a containment view nests an element inside its parent when it shows both. Sequence and swimlane figures keep their own members.';
+
+export const ARCHITECTURE_MAP_PARAGRAPH = 'Use one overview architecture hero for the checked operating parts. In addition to the model types above, name a daemon, worker, cache, database, queue, bus, ingress or egress when its citations support that role. The produced overview placement view selects every such part and every service, job, store and external, plus every model relationship between its selected parts. An isolated part needs no invented connection. Beyond 40 operating parts or 80 relationships between them, give a sourced hero omission so the overview can list the checked parts and relationships. In `systemMapDeclarations` account for each admitted deployment declaration by the fact identity reported in `manifestFacts`. Bind it to a model element with an admitted citation covering the declaration on the same path, or use `missing-evidence` when its mapping is unestablished. An empty first submission lets `check` report the admitted fact identities. A declaration describes placement, and a model type alone establishes no runtime observation.';
 
 /** The paragraph brief v22 adds immediately after the system-model paragraph, in the requirement's words (version 2.33). */
 export const FIGURE_PLAN_PARAGRAPH = 'Plan the figures before you write the prose, in `figurePlan`: one entry for the overview, each section and each deep dive, its `home` written as a diagram\'s `home` is. For each place, write the one question a picture there answers better than text in `question`, the figure kind it needs in `kind`, and the diagram that answers it in `figure`, homed there and of that kind; for a graph or containment, that is the diagram whose `view` draws it. Where no picture would answer better than text, or the planned figure cannot be drawn, write `{"home": <place>, "omitted": "<why>"}` instead. The plan is not published. A draft whose plan misses a place, names one twice or names a figure that is not the one drawn there is refused; check only advises where a figure is a chain of three or fewer, draws nothing another figure does not, or draws a part beside a part of it, by `unit` or `parent`, without showing that one holds the other.';
@@ -308,6 +310,7 @@ export function renderBrief(input: BriefInput): string {
     CONTAINMENT_PARAGRAPH,
     '',
     MODEL_PARAGRAPH,
+    ...(historical ? [] : ['', ARCHITECTURE_MAP_PARAGRAPH]),
     '',
     FIGURE_PLAN_PARAGRAPH,
     '',

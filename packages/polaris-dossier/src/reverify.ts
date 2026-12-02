@@ -9,7 +9,7 @@ import { buildDossierScreen } from './screen.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { governedSubject, type GovernedDecision } from './governed.js';
 import { readQuestionFileBinding, readRunRecord, sourceBindingSha256, type RecordedRunConfig } from './run-record.js';
-import { PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, sameQuestionFile } from './pillars.js';
+import { ARCHITECTURE_BRIEF_VERSION, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, sameQuestionFile } from './pillars.js';
 import { poleLimitOf } from './run-config.js';
 import type { QuestionFileBinding } from '@syzygy/polaris-generation-core/live';
 import { RUN_LAYOUT } from './state-directory.js';
@@ -83,7 +83,7 @@ function briefDeclaredAgent(run: string): { readonly state: 'unbriefed' } | { re
   const sourceBinding = (record as Record<string, unknown>)['sourceBindingSha256'];
   if (typeof sourceBinding !== 'string' || !/^[0-9a-f]{64}$/u.test(sourceBinding)) return { state: 'invalid', why: 'it states no declared-source binding' };
   const fields = record as Record<string, unknown>;
-  if (fields['briefVersion'] !== PILLAR_BRIEF_VERSION) {
+  if (fields['briefVersion'] !== PILLAR_BRIEF_VERSION && fields['briefVersion'] !== ARCHITECTURE_BRIEF_VERSION) {
     if (Object.hasOwn(fields, 'questionFile') || Object.hasOwn(fields, 'effectivePoleLimit')) {
       return { state: 'invalid', why: 'a legacy brief carries a current question-file or Pole-limit binding' };
     }

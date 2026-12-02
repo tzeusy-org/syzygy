@@ -622,6 +622,25 @@ export interface LocalModel {
   }[];
 }
 
+export type LocalArchitectureDeclaration =
+  | { readonly fact: string; readonly element: string; readonly citation: string }
+  | { readonly fact: string; readonly reason: 'excluded-content' | 'source-uncaptured-or-unreachable' | 'reference-unresolvable' | 'missing-evidence' };
+
+export interface LocalArchitectureMap {
+  readonly machine: {
+    readonly state: 'drawn' | 'text-only' | 'omitted' | 'unknown';
+    readonly reason: Extract<LocalDraftLayer, { state: 'unknown' }>['reason']
+      | 'excluded-content' | 'source-uncaptured-or-unreachable' | 'reference-unresolvable' | 'mapping-coverage-absent' | 'missing-evidence' | null;
+    readonly elements: readonly string[];
+    readonly relationships: readonly string[];
+    readonly bound?: 'elements' | 'relationships' | 'both';
+    readonly declarations: readonly LocalArchitectureDeclaration[];
+    readonly declarationReason?: 'excluded-content' | 'source-uncaptured-or-unreachable' | 'reference-unresolvable' | 'mapping-coverage-absent' | null;
+  };
+  readonly diagram?: string;
+  readonly declarationLinks?: ReadonlyMap<string, { readonly sourceId: string; readonly start: number; readonly end: number }>;
+}
+
 /** One schema-v9 graph edge's relation and witness state at a render (version 2.19). `witness` is the machine form. A witnessed edge alone
  * names its fact, rule and version and carries `evidence`: Syzygy's words for the relation, the witnessing fact's kind, and the revision and
  * digest of the record it is a fact of; every other edge carries nulls there and no `evidence`. */
@@ -783,6 +802,8 @@ export interface LocalRenderInput {
    * select it, whose figures the draft's `diagrams` carry already expanded. Absent for every earlier draft, so its pages and machine view
    * keep their bytes. */
   readonly model?: LocalModel;
+  /** One screened overview architecture projection, supplied for v29 operator drafts. */
+  readonly systemMap?: LocalArchitectureMap;
   /** A schema-v15 draft's views with a `base` (REQ-polaris-generation-034 version 2.35), by diagram identity: what the render drew each
    * from. Absent for every other draft, so its pages and machine view keep their bytes. */
   readonly bases?: ReadonlyMap<string, LocalBase>;

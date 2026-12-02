@@ -132,10 +132,12 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V26 = 'polaris-dossier-local-draft-v26';
 export const LOCAL_DRAFT_SCHEMA_VERSION_V27 = 'polaris-dossier-local-draft-v27';
 /** v28 (REQ-polaris-generation-034 version 2.88): the operator draft accounts for the thirteen reader questions. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V28 = 'polaris-dossier-local-draft-v28';
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V28;
+/** v29 (REQ-polaris-generation-034 version 2.89): the overview architecture map and its declaration accounting. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V29 = 'polaris-dossier-local-draft-v29';
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V29;
 export { CONTAINMENT_KIND, STATE_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23, LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSION_V26, LOCAL_DRAFT_SCHEMA_VERSION_V27, LOCAL_DRAFT_SCHEMA_VERSION_V28] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23, LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSION_V26, LOCAL_DRAFT_SCHEMA_VERSION_V27, LOCAL_DRAFT_SCHEMA_VERSION_V28, LOCAL_DRAFT_SCHEMA_VERSION_V29] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
 const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
@@ -196,7 +198,8 @@ export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAF
  * 2.78, a v26 draft in every other respect). */
 export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26 || hasIntroductionForm(version);
 /** Whether a draft's terminology items may carry `introducedIn`: v27 (version 2.78). */
-export const hasPillarForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V28;
+export const hasPillarForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V28 || hasArchitectureMapForm(version);
+export const hasArchitectureMapForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V29;
 export const hasIntroductionForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V27 || hasPillarForm(version);
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
@@ -304,6 +307,8 @@ export const CONTAINMENT_BOUNDS = Object.freeze({ groups: [1, 5] as const, child
 /** The nine element types of a v12 model (version 2.24). */
 export const ELEMENT_TYPES = Object.freeze(['system', 'directory', 'package', 'module', 'service', 'job', 'store', 'external', 'person'] as const);
 export type ElementType = typeof ELEMENT_TYPES[number];
+export const ARCHITECTURE_ELEMENT_TYPES = Object.freeze(['daemon', 'worker', 'cache', 'database', 'queue', 'bus', 'ingress', 'egress'] as const);
+export const SYSTEM_MAP_DECLARATIONS = 'systemMapDeclarations';
 /** The type each unit kind stands for (version 2.24); `module`, `store` and `person` have none. */
 export const UNIT_KIND_TYPES: Readonly<Record<string, ElementType>> = Object.freeze({
   'repository-root': 'system', 'top-level-directory': 'directory', 'package-manifest': 'package', 'dependency-name': 'external', 'workflow-job': 'job',
@@ -665,7 +670,8 @@ export const issuedDraftSchema = (parameters: DraftSchemaParameters): DraftSchem
 /** The schema as the JSON Schema document written to `draft.schema.json`. The internal form already uses JSON Schema's keywords. The v14
  * document admits any value at `figurePlan`, every failure of the plan's form being a figure-plan finding (version 2.33). */
 export function draftSchemaDocument(
-  parameters: DraftSchemaParameters, version: typeof LOCAL_DRAFT_SCHEMA_VERSION_V27 | typeof LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION,
+  parameters: DraftSchemaParameters,
+  version: typeof LOCAL_DRAFT_SCHEMA_VERSION_V27 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V28 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V29 = LOCAL_DRAFT_SCHEMA_VERSION,
 ): Record<string, unknown> {
   const { root, defs } = issuedDraftSchema(parameters);
   const object = root as ObjectSchema;
@@ -679,8 +685,8 @@ export function draftSchemaDocument(
   const top = v27 as ObjectSchema;
   const schema = version === LOCAL_DRAFT_SCHEMA_VERSION_V27
     ? { root: { ...top, properties: { ...top.properties, schemaVersion: choice(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((known) => !hasPillarForm(known))) } } as unknown as DraftSchema, defs: definitions }
-    : withPillars({ root: { ...top, properties: { ...top.properties, schemaVersion: one(LOCAL_DRAFT_SCHEMA_VERSION_V28) } }, defs: definitions }, true);
-  return schemaDocument(version, 'Polaris dossier local-agent draft', schema);
+    : withPillars({ root: { ...top, properties: { ...top.properties, schemaVersion: one(version) } }, defs: definitions }, true);
+  return schemaDocument(version, 'Polaris dossier local-agent draft', hasArchitectureMapForm(version) ? withArchitectureMap(schema) : schema);
 }
 
 /** The schema check reads a v20 draft against (version 2.64): the v14 to v19 check schema with the four HTML figure kinds. */
@@ -827,6 +833,62 @@ function withPillars({ root, defs }: DraftSchemaWithDefs, issued = false): Draft
 }
 
 export const pillarDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withPillars(introductionDraftSchema(parameters));
+
+const manifestFactId: DraftSchema = { type: 'string', minLength: 11, maxLength: 15, pattern: '^_manifest-(?:0|[1-9][0-9]*)$' };
+const declarationAccounting = list({ oneOf: [
+  object({ fact: manifestFactId, element: handle }),
+  object({ fact: manifestFactId, reason: one('missing-evidence') }),
+] }, 0, 1_000);
+
+function allowsIsolatedPlacement(view: DraftSchema): DraftSchema {
+  if ('oneOf' in view) return { oneOf: view.oneOf.map(allowsIsolatedPlacement) };
+  if (!('type' in view) || view.type !== 'object') return view;
+  const selected = view.properties['relationships'];
+  if (selected === undefined || !('type' in selected) || selected.type !== 'array') return view;
+  return { ...view, properties: { ...view.properties, relationships: { ...selected, minItems: 0 } } };
+}
+
+/** A v29 draft expands the model's type vocabulary and accounts for exact declaration identities. */
+function withArchitectureMap({ root, defs }: DraftSchemaWithDefs): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const model = top.properties[MODEL_FIELD] as ObjectSchema;
+  const elements = model.properties['elements'] as ArraySchema;
+  const element = elements.items as ObjectSchema;
+  const diagrams = top.properties['diagrams'] as ArraySchema;
+  const arms = (diagrams.items as { readonly oneOf: readonly ObjectSchema[] }).oneOf;
+  const placements = arms.flatMap((arm) => {
+    const kind = arm.properties['kind'];
+    const view = arm.properties[VIEW_FIELD];
+    if (kind === undefined || view === undefined) return [arm];
+    const placement = { ...arm, properties: { ...arm.properties, kind: one('placement'), [VIEW_FIELD]: allowsIsolatedPlacement(view) } };
+    if ('const' in kind && kind.const === 'placement') return [placement];
+    if (!('enum' in kind) || kind.enum?.includes('placement') !== true) return [arm];
+    const otherKinds = kind.enum.filter(value => value !== 'placement');
+    return otherKinds.length === 0 ? [placement]
+      : [{ ...arm, properties: { ...arm.properties, kind: choice(otherKinds) } }, placement];
+  });
+  return {
+    defs,
+    root: {
+      ...top,
+      required: [...top.required, SYSTEM_MAP_DECLARATIONS],
+      properties: {
+        ...top.properties,
+        [SYSTEM_MAP_DECLARATIONS]: declarationAccounting,
+        diagrams: { ...diagrams, items: { oneOf: placements } },
+        [MODEL_FIELD]: {
+          ...model,
+          properties: {
+            ...model.properties,
+            elements: { ...elements, items: { ...element, properties: { ...element.properties, type: choice([...ELEMENT_TYPES, ...ARCHITECTURE_ELEMENT_TYPES]) } } },
+          },
+        },
+      },
+    },
+  };
+}
+
+export const architectureDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withArchitectureMap(pillarDraftSchema(parameters));
 
 /** A v23 schema's diagrams (version 2.67): every v22 form, and one for the state kind, which shares a diagram's `id`, `title`, `home`,
  * `relationship` and `disposition` and carries `states` (2 to 12, each a node's claim) and `transitions` (1 to 30, each an edge's claim
