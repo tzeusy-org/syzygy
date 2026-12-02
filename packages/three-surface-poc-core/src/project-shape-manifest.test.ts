@@ -549,6 +549,15 @@ describe('deriveProjectShapeManifest — determinism and identity', () => {
     expect(Object.isFrozen(manifest.pillars[0])).toBe(true);
   });
 
+  it('rejects an unsupported profile depth before opening any seed', () => {
+    const invalidDepth = deriveProjectShapeManifest({
+      repositoryId: 'r', revision: REVISION, tree: TREE,
+      profile: { rootIndex: 'about/README.md', pillars: [], indexDepth: 1 },
+      readSeed: () => { throw new Error('invalid depth must be refused before seed reads'); },
+    });
+    expect(invalidDepth).toEqual({ kind: 'invalid-input', reason: 'profile index depth must be 3 for this discovery traversal' });
+  });
+
   it('a missing deterministic input identity is rejected, never defaulted', () => {
     const readSeed = seedReader().read;
     expect(deriveProjectShapeManifest({ repositoryId: '', revision: REVISION, tree: TREE, readSeed })).toEqual({ kind: 'invalid-input', reason: 'repositoryId is empty' });
