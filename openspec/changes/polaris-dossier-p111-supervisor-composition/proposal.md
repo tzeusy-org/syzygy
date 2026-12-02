@@ -14,8 +14,18 @@ offer and the earlier #1022 draft retain their exact sources and reviews.
 [Semantic delta](SEMANTIC-DELTA.md)
 [Design and acceptance](design.md)
 
-The capability concerns inspection in the existing attended URL supervisor.
+The capability declares six operator-view obligations for the existing
+attended URL supervisor.
+
+1. Show one verified interval for a named attempt and keep repeat attach idempotent.
+2. Show reasoned Unknown for unverified state, incomplete endpoints and unobserved limits.
+3. Distinguish inspection, stop, and checked resume while retaining the original deadline.
+4. Give an eligible Author cue with reachable keyboard focus and readable feedback.
+5. Distinguish an ordinary wait from an unverified wait in the first plain-text cue.
+6. Preserve the eligible Author cue through loss of the view or a usable focus binding.
+
 Implementation, live provider trials, additional agent profiles, source and
-output screening changes, alternate answer routes and any machine-client
-authority are outside this specification change. Separate implementation
+output screening changes, alternate answer routes and machine-client
+authority are non-goals of this specification. Separate implementation
 still follows syzygy-iq01 and syzygy-bc0g.
+[Capability coverage and contract consequences](VERIFICATION.md)

@@ -9,12 +9,12 @@ adds a presentation obligation within these boundaries.
 
 | Observed state | First cue and available action | Evidence needed |
 | --- | --- | --- |
-| Ordinary system wait | Stage, original deadline, current limit state and no operator action required | Current same-attempt stage and limit |
+| Ordinary system wait | Run and attempt, as-of instant, stage, deadline, named limit values or reasoned Unknown, and no operator action required | Same-attempt observations revalidated for this evaluation |
 | Detached live attempt | Observed detach start, original deadline and attach action | Current same-attempt detach observation |
-| Reattached | Same attempt and one observed interval; repeated attach is effect-free | Two verified ordered endpoints |
+| Reattached | Same run and attempt as the detach cue and one observed interval; repeated attach is effect-free | Two verified ordered endpoints bound to that attempt |
 | Missing, stale or foreign state | Unknown with reason and safe help | An admissible observation for a stronger claim |
-| Current eligible Author clarification | Author action and usable keyboard help, or plain-text recovery when focus is unavailable | Same-attempt eligible role fact and actual supported focus route |
-| Stop requested | Outstanding termination check; no resume action | Evidence for each claimed termination |
+| Current eligible Author clarification | Author action and usable keyboard help, or plain-text recovery on the available local path | Same-attempt eligibility revalidated for this evaluation and actual supported focus route |
+| Stop requested | Outstanding termination check; no resume action | Current evidence for each owned session required by checked resume |
 | Stop verified | Checked resume when all ordinary gates still allow it | Verified stop, original unexpired deadline and ordinary inputs |
 | Deadline expired | Bounded refusal and safe help | Original deadline and a known current time |
 
@@ -36,8 +36,9 @@ implementation cannot establish the fact or a supported focus route, the
 corresponding Unknown or recovery cue preserves the underlying interaction.
 The inherited draft check retains its own recorded-clarification rule.
 
-[Inferred] The walkthrough begins with a readable current stage and limit
-label; long waits already require a first acknowledgement. A detach leaves
+[Inferred] The historical attended design called for a first acknowledgement.
+This successor applies that timing to the existing stage report and adds
+run and attempt identities, evaluated limits and the supported action. A detach leaves
 the workflow running, repeat attach stays idempotent, and a stopped or
 expired state identifies the safe recovery currently supported. A keyboard
 route is presented where present and remains visible without color. Existing
