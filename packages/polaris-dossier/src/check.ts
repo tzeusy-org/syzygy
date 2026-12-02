@@ -17,6 +17,7 @@ import { figureFitClass, readerAdvice, type ReaderAdvice } from './reader-advice
 import { RUN_ADVICE_FILE, computeRunAdvice, mechanismEntries, writeRunAdvice } from './run-advice.js';
 import { figureFit, type FigureFit } from './figure-fit.js';
 import { admittedSectionPaths, pillarDepthAdvice, type PillarDepthAdvice } from './pillar-check.js';
+import { architectureDeclarationFindings, architectureHeroFindings, overflowSelection, withArchitectureOverflow } from './architecture-map.js';
 import { readingDifference, readingLedger, type ReadingDifference, type ReadingLedger } from './reading-ledger.js';
 import { citationReach, isWithheldElement, reviewReachAdvice, type ReviewReachAdvice } from './review-reach.js';
 import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './census.js';
@@ -38,7 +39,7 @@ import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, c
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
 import { BASE_BASIS, type BaseContext, type ResolvedBase, admitOf, baseNestingFindings, checkBaseMaps, readBases } from './derived-base.js';
 import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFindings, modelUndecided, undecidedViews } from './system-model.js';
-import { hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
+import { hasArchitectureMapForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
 import { pageViewFindings, withoutPageScaffolding } from './page-views.js';
@@ -288,6 +289,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // record (`manifestFacts`), never in an inventory check record, and derived whether or not the draft parses.
   let screenCensus: ScreenCensusReport | undefined, structureRecord: StructureRecord | undefined, derivedRecord: string | undefined;
   let manifestFacts: ManifestFacts | undefined, importFacts: ImportFacts | undefined, treeFacts: TreeFacts | undefined;
+  let modelWitnessed: readonly string[] | undefined;
   // The declared test names (version 2.84), read as the render reads them, for the salience ranking check advises from.
   let testNames: TestNames | undefined;
   // Reference tables (version 2.72): only where a selected pack declares a recognizer; no shipped pack does at that version.
@@ -404,14 +406,14 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     // A v15 draft's bases read against the maps this check derived (version 2.35), their details screened.
     const baseContext: BaseContext = { maps: checkBaseMaps(treeFacts, manifestFacts), admit: admitOf(screen), hidden };
     const schemaSet = new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at));
-    findings.push(...modelFindings(doc, schemaSet, tree, baseContext));
+    findings.push(...modelFindings(doc, schemaSet, tree, baseContext, overflowSelection(doc)));
     checkedBases = readBases(doc, baseContext, schemaSet).resolved;
     if (!modelUndecided(findings)) {
       const reach = { citedBlobs, admitted, screen, consented: checked.contentClasses };
       const elements = modelIndex(doc).elementById;
       const held = (element: Readonly<Record<string, unknown>>): boolean => isWithheldElement(element, reach);
       const endHeld = (id: unknown): boolean => { const entry = typeof id === 'string' ? elements.get(id) : undefined; return entry !== undefined && held(entry.element); };
-      const expanded = expandModel(doc, checkedBases).doc;
+      const expanded = expandModel(withArchitectureOverflow(doc), checkedBases).doc;
       // A relationship either of whose elements renders as a withheld item is unasserted (`edge-not-inferred`), as a withheld edge is. A base
       // element is Syzygy's (version 2.35): only its nesting inside an element of the model, which a `group` entry states, is the draft's claim.
       const decisions = relationDecisions(expanded, (edge) => (edge['basis'] === BASE_BASIS ? edge['grouped'] === true
@@ -420,9 +422,23 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
         manifest: manifestFacts === undefined || manifestFacts.state !== 'derived' ? { state: 'unknown' } : manifestFacts,
         imports: importFacts === undefined || importFacts.state !== 'derived' ? { state: 'unknown' } : importFacts,
         hidden,
-      }, held, undecidedViews(findings));
-      findings.push(...modelRelationFindings(modelDecisions(doc, decisions.edges, decisions.nestings)));
+      }, held, undecidedViews(findings), hasArchitectureMapForm(doc['schemaVersion']));
+      const modelRelations = modelDecisions(doc, decisions.edges, decisions.nestings);
+      if (hasArchitectureMapForm(doc['schemaVersion'])) {
+        modelWitnessed = modelRelations.relationships.filter(({ decision }) => decision.state === 'witnessed').map(({ id }) => id);
+      }
+      findings.push(...modelRelationFindings(modelRelations));
       findings.push(...baseNestingFindings(doc, checkedBases, decisions.nestings, baseContext.admit));
+    }
+    if (hasArchitectureMapForm(doc['schemaVersion'])) {
+      const reach = { citedBlobs, admitted, screen, consented: checked.contentClasses };
+      findings.push(...architectureHeroFindings(doc, schemaSet));
+      findings.push(...architectureDeclarationFindings(doc, manifestFacts, schemaSet, (citation) => {
+        const standing = citationReach(citation, reach);
+        if (standing === 'withheld') return 'withheld';
+        return standing === 'reaches-review' && typeof citation['path'] === 'string' && admitted.has(citation['path'])
+          ? 'admitted' : 'unavailable';
+      }));
     }
   }
 
@@ -527,7 +543,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // Version 2.10 (syzygy-3efd.73 (a)): every check record written lies within the read bound. The record is measured as a reader measures
   // it before it is written; past any bound, its bounded form is written in its place, with one repair finding, and the full findings go
   // to the report alone. A record within the bound is written exactly as before.
-  const fullText = `${JSON.stringify(stored, null, 2)}\n`;
+  const retained = outcome !== 'passed' || modelWitnessed === undefined ? stored : { ...stored, modelWitnessed };
+  const fullText = `${JSON.stringify(retained, null, 2)}\n`;
   const measure = (deps.measureRecord ?? measureCheckRecord)(fullText);
   const full = measure.bytes <= CHECK_RECORD_LIMITS.maxBytes && measure.values <= CHECK_RECORD_LIMITS.maxNodes && measure.depth <= CHECK_RECORD_LIMITS.maxDepth;
   const written = full ? stored : boundedCheckRecord(stored, recordBoundFinding(measure, { quotations: quotations.length, excluded: excludedContent.length, citedFiles: citedBlobs.length, findings: findings.length }));

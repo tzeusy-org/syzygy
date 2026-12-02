@@ -3,7 +3,7 @@ import {
   architectureDeclarations, architectureDeclarationFindings, architectureHeroFindings, architecturePopulation,
 } from './architecture-map.js';
 import { DEPLOYMENT_VIEW_RULES } from './deployment-view.js';
-import { LOCAL_DRAFT_SCHEMA_VERSION_V27 } from './draft-schema.js';
+import { LOCAL_DRAFT_SCHEMA_VERSION_V29 } from './draft-schema.js';
 import type { ManifestFact, ManifestFacts } from './manifest-facts.js';
 import { modelIndex } from './system-model.js';
 
@@ -27,7 +27,7 @@ const declarations = [
   { fact: '_manifest-14', reason: 'missing-evidence' },
 ];
 const doc = {
-  schemaVersion: LOCAL_DRAFT_SCHEMA_VERSION_V27,
+  schemaVersion: LOCAL_DRAFT_SCHEMA_VERSION_V29,
   model: { elements, relationships }, diagrams: [diagram], hero: { figure: 'architecture' },
   systemMapDeclarations: declarations,
 };

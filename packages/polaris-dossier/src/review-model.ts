@@ -70,6 +70,8 @@ export type PacketBuild =
      * `redacted-span`, its retained text, every withheld line emptied. */
     readonly blobs: ReadonlyMap<string, string>;
     readonly withheldPillarBlocks?: ReadonlySet<string>;
+    readonly modelClaims?: readonly Readonly<Record<string, unknown>>[];
+    readonly withheldModelLabels?: ReadonlySet<string>;
     /** Why the packet may not be issued yet: inventory entries with no outcome in the draft (`coverage-hold.ts`, version 2.28). Absent
      * when it may. It never changes the packet's bytes; `review-check` and the review of record ignore it. */
     readonly coverageHold?: CoverageHold;

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
+import type { DraftDiagram, LocalRenderInput } from '@syzygy/polaris-generation-core/live';
 import { findBrowserExecutable, launchBrowser, type Browser } from '../cdp-browser.js';
 import { computedMapsInput, figureKindsInput, readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
@@ -50,5 +51,86 @@ it.skipIf(executable === undefined)('names each drawing by its caption in the br
   } finally {
     await browser?.close();
     for (const directory of directories) await rm(directory, { recursive: true, force: true });
+  }
+}, 60_000);
+
+
+it.skipIf(executable === undefined)('keeps the architecture text and evidence reachable at 719px and shows the inert drawing at 720px', async () => {
+  if (!executable) throw Error('Browser required');
+  const input = readingInput();
+  const diagramId = 'runtime-map';
+  const nodes = Array.from({ length: 12 }, (_, i) => ({
+    id: `worker-${i}`, label: `Queue worker ${i}`, epistemic: 'inferred' as const,
+    sourceIds: [input.sources[0]!.sourceId],
+  }));
+  const edges = nodes.slice(3).map((node, i) => ({
+    id: `route-${i}`, from: nodes[i]!.id, to: node.id, label: `Dispatch ${i}`,
+    epistemic: 'inferred' as const, sourceIds: [input.sources[0]!.sourceId],
+  }));
+  const diagram: DraftDiagram = {
+    id: diagramId, title: 'Runtime workers', kind: 'placement', relationship: 'How requests move through workers', sectionId: '',
+    home: { kind: 'overview' }, disposition: { kind: 'produced', assetIds: [diagramId] }, nodes, edges,
+  };
+  const local: LocalRenderInput = {
+    ...input.local, draft: { ...input.local.draft, diagrams: [diagram] }, hero: { form: 'figure', diagram: diagramId },
+    model: {
+      elements: nodes.map(node => ({ id: node.id, type: 'worker', parent: null, views: [diagramId] })),
+      relationships: edges.map(edge => ({
+        id: edge.id, from: edge.from, to: edge.to, relation: 'calls', basis: 'cited', views: [diagramId],
+      })),
+    },
+    systemMap: { diagram: diagramId, machine: { state: 'drawn', reason: null,
+      elements: nodes.map(node => node.id), relationships: edges.map(edge => edge.id), declarations: [], declarationReason: null } },
+  };
+  const directory = await mkdtemp(join(tmpdir(), 'polaris-architecture-aria-'));
+  let browser: Browser | undefined;
+  try {
+    for (const [file, content] of renderLocalDossier({ ...input, local }).files) {
+      await mkdir(dirname(join(directory, file)), { recursive: true });
+      await writeFile(join(directory, file), content);
+    }
+    browser = await launchBrowser(executable);
+    const page = await browser.newPage();
+    const element = 'document.querySelector(".architecture-map")';
+    const visible = (selector: string) => page.evaluate<boolean>(`Boolean(${element}.querySelector(${JSON.stringify(selector)}).getClientRects().length)`);
+    const atWidth = (width: number) => page.evaluate(`void Object.assign(${element}.style, { boxSizing: "content-box", width: "${width}px" })`);
+    try {
+      await page.setViewport(1440, 900);
+      await page.navigate(pathToFileURL(join(directory, 'index.html')).href);
+      await atWidth(719);
+      expect(await visible('.architecture-drawing')).toBe(false);
+      expect(await visible('[data-system-map-element] a')).toBe(true);
+      await atWidth(720);
+      expect(await visible('.architecture-drawing')).toBe(true);
+      expect(await visible('.architecture-scroll-cue')).toBe(true);
+      expect(await page.evaluate(`(() => {
+        const region = ${element}.querySelector('.architecture-drawing');
+        return [region.tabIndex, region.clientWidth, region.scrollWidth > region.clientWidth];
+      })()`)).toEqual([0, 720, true]);
+      expect(await page.accessibleNames('[...document.querySelectorAll(".architecture-map svg")]')).toEqual(['Runtime workers']);
+      const description = await page.evaluate<string>(`(() => {
+        const svg = ${element}.querySelector('svg');
+        const list = document.getElementById(svg.getAttribute('aria-describedby'));
+        if (!list?.getClientRects().length || list.closest('figure') !== svg.closest('figure')) return '';
+        return list.textContent;
+      })()`);
+      expect(description).toMatch(/Queue worker 0.*worker.*Queue worker 11.*Dispatch 8/u);
+      await page.setViewport(390, 900);
+      await page.navigate(pathToFileURL(join(directory, 'index.html')).href);
+      expect(await visible('.architecture-drawing')).toBe(false);
+      expect(await page.evaluate('innerWidth')).toBe(390);
+      expect(await page.evaluate('document.documentElement.scrollWidth === document.documentElement.clientWidth')).toBe(true);
+      const link = `${element}.querySelector('[data-system-map-element] a')`;
+      for (let i = 0; i < 80 && !await page.evaluate(`document.activeElement === ${link}`); i += 1) await page.press('Tab');
+      expect(await page.evaluate(`document.activeElement === ${link}`)).toBe(true);
+      const target = await page.evaluate<string>(`${link}.href`);
+      await page.press('Enter');
+      await expect.poll(() => page.evaluate('location.href')).toBe(target);
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await browser?.close();
+    await rm(directory, { recursive: true, force: true });
   }
 }, 60_000);

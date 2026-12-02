@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import { DIAGRAM_KINDS, checkShape, ref, handle, leadInQuotations, lineCount, locateQuote, normaliseTracked, retainedWithMarkers, spanTouchesWithheld, verifiedRedactedBody, type VerifiedRedactedBody, type TrackedText, type Schema } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
-import { EXAMPLE_FIELD, STATE_KIND, exampleDraftSchema, hasPillarForm, pillarDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasIntroductionForm, introductionDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
+import { EXAMPLE_FIELD, STATE_KIND, exampleDraftSchema, hasArchitectureMapForm, architectureDraftSchema, SYSTEM_MAP_DECLARATIONS, hasPillarForm, pillarDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasIntroductionForm, introductionDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
 import { isEntryPoint } from './derive.js';
 import { admitOf, baseFieldVersionFindings, baseSchemaReading } from './derived-base.js';
 import { levelFieldVersionFindings, levelFieldVersionPaths, withoutLevels } from './view-level.js';
@@ -695,7 +695,8 @@ export interface RelationDecisions {
  * the caller derived. A unit is tested only where it is one of the six forms; an edge is decided only in a produced graph diagram. Empty for
  * any other draft. */
 export function relationDecisions(doc: Readonly<Record<string, unknown>>, asserted: (edge: Readonly<Record<string, unknown>>) => boolean, tree: UnitTree | undefined, facts: WitnessInputs,
-  withheld: (element: Readonly<Record<string, unknown>>) => boolean = () => false, undecided: ReadonlySet<number> = new Set()): RelationDecisions {
+  withheld: (element: Readonly<Record<string, unknown>>) => boolean = () => false, undecided: ReadonlySet<number> = new Set(),
+  uniqueModelRelationships = false): RelationDecisions {
   const units: RelationDecisions['units'][number][] = [], edges: RelationDecisions['edges'][number][] = [];
   const groupUnits: RelationDecisions['groupUnits'][number][] = [], nestings: RelationDecisions['nestings'][number][] = [];
   if (!hasRelationForm(doc['schemaVersion'])) return { units, edges, groupUnits, nestings };
@@ -709,8 +710,14 @@ export function relationDecisions(doc: Readonly<Record<string, unknown>>, assert
     if (typeof element['id'] === 'string' && !own.has(element['id'])) own.set(element['id'], unit === undefined ? undefined : { unit, invalid: fault !== undefined });
     ends.set(diagram, own);
   });
+  const decidedEdges = new Set<string>();
   graphElements(doc, (member, element, at, diagram) => {
-    if (member !== 'edges' || !isRecord(diagram['disposition']) || diagram['disposition']['kind'] !== 'produced' || typeof element['id'] !== 'string') return;
+    const id = element['id'];
+    if (member !== 'edges' || !isRecord(diagram['disposition']) || diagram['disposition']['kind'] !== 'produced' || typeof id !== 'string') return;
+    if (uniqueModelRelationships && !id.startsWith('_')) {
+      if (decidedEdges.has(id)) return;
+      decidedEdges.add(id);
+    }
     const relation = element[RELATION_FIELD] as RelationType;
     const own = ends.get(diagram);
     const end = (key: string): EdgeEnd => (typeof element[key] === 'string' ? own?.get(element[key] as string) : undefined);
@@ -872,6 +879,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
   // v27 is v26's schema (v25's, version 2.77) with the terminology item's `introducedIn`, any string (version 2.78).
   const introductions = introductionDraftSchema(parameters);
   const pillars = pillarDraftSchema(parameters);
+  const architecture = architectureDraftSchema(parameters);
   const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
   const v10 = localDraftSchema({ ...parameters, hero: 'required' }, 'home', 'required', 'taken', 'taken', 'taken', 'absent');
@@ -966,7 +974,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
           return [{ path: unit, detail: unitFormsDetail }];
         });
         const replaced = (error: { readonly path: string; readonly detail: string }) => baseReading.replaced(error) ?? unitsRead(error);
-        const schema = hasPillarForm(version) ? pillars : hasIntroductionForm(version) ? introductions : hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
+        const schema = hasArchitectureMapForm(version) ? architecture : hasPillarForm(version) ? pillars : hasIntroductionForm(version) ? introductions : hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
         return { schema, reported: { test: (path) => standing.has(path) || fieldVersioned(path) }, replaced };
       }
       const fieldVersion = new Set(figureFieldVersionPaths(doc));
@@ -1230,8 +1238,12 @@ export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
 export function collectCitations(doc: Readonly<Record<string, unknown>>): Citation[] {
   const out: Citation[] = [];
   let body = doc;
-  if (!hasPillarForm(doc['schemaVersion']) && Object.hasOwn(doc, PILLARS_FIELD)) {
-    const { [PILLARS_FIELD]: _oldField, ...prior } = doc;
+  if (Object.hasOwn(body, SYSTEM_MAP_DECLARATIONS)) {
+    const { [SYSTEM_MAP_DECLARATIONS]: _accounting, ...rest } = body;
+    body = rest;
+  }
+  if (!hasPillarForm(doc['schemaVersion']) && Object.hasOwn(body, PILLARS_FIELD)) {
+    const { [PILLARS_FIELD]: _oldField, ...prior } = body;
     body = prior;
   }
   walk(body, '$', (value, at) => {

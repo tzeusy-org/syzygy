@@ -1,5 +1,5 @@
 import { isRecord } from '@syzygy/support';
-import { CONTAINMENT_BOUNDS, CONTAINMENT_KIND, FIGURE_BOUNDS, HTML_FIGURE_BOUNDS, STATE_KIND, figureMembersOf, hasContainmentForm, hasFigureKindForm, hasHtmlFigureForm, hasStateForm, isHtmlFigureKind, membersOfKind } from './draft-schema.js';
+import { CONTAINMENT_BOUNDS, CONTAINMENT_KIND, FIGURE_BOUNDS, HTML_FIGURE_BOUNDS, STATE_KIND, figureMembersOf, hasArchitectureMapForm, hasContainmentForm, heroOf, hasFigureKindForm, hasHtmlFigureForm, hasStateForm, isHtmlFigureKind, membersOfKind } from './draft-schema.js';
 
 /**
  * Figure fit (REQ-polaris-generation-034, dossier figure homes and fit 2.2; syzygy-3efd.20): whether each produced figure of a draft
@@ -24,7 +24,7 @@ interface ShapeElement { readonly id: string; readonly label: string; readonly e
 /** What the layout reads of a figure: a graph figure's nodes and edges, as the draft states them; or a v7 sequence's participants and
  * messages, or a swimlane's lanes and steps (REQ-polaris-generation-034 version 2.5), tagged by `kind`. */
 export type FigureShape =
-  | { readonly kind?: undefined; readonly nodes: readonly ShapeElement[]; readonly edges: readonly (ShapeElement & { readonly from: string; readonly to: string })[] }
+  | { readonly kind?: undefined; readonly architecture?: true; readonly nodes: readonly ShapeElement[]; readonly edges: readonly (ShapeElement & { readonly from: string; readonly to: string })[] }
   | { readonly kind: 'sequence'; readonly participants: readonly ShapeElement[]; readonly messages: readonly (ShapeElement & { readonly from: string; readonly to: string })[] }
   | { readonly kind: 'swimlane'; readonly lanes: readonly ShapeElement[]; readonly steps: readonly (ShapeElement & { readonly lane: string })[] }
   | { readonly kind: typeof CONTAINMENT_KIND; readonly groups: readonly ShapeGroup[] }
@@ -131,6 +131,7 @@ export function figureFit(doc: unknown, layout: FigureLayout | undefined): Figur
   // Only a v7 or later draft has the figure kinds; in any other draft every diagram is laid out as a graph, as version 2.4 lays it out.
   const version = isRecord(doc) ? doc['schemaVersion'] : undefined;
   const v7 = hasFigureKindForm(version);
+  const hero = hasArchitectureMapForm(version) && isRecord(doc) ? heroOf(doc) : undefined;
   for (const diagram of list(isRecord(doc) ? doc['diagrams'] : undefined)) {
     if (!isRecord(diagram) || !isRecord(diagram['disposition']) || diagram['disposition']['kind'] !== 'produced') continue;
     examined += 1;
@@ -146,7 +147,9 @@ export function figureFit(doc: unknown, layout: FigureLayout | undefined): Figur
     // stepper.
     const kinded = v7 && (diagram['kind'] === 'sequence' || diagram['kind'] === 'swimlane' || (hasContainmentForm(version) && diagram['kind'] === CONTAINMENT_KIND)
       || (hasStateForm(version) && diagram['kind'] === STATE_KIND));
+    const architecture = diagram['kind'] === 'placement' && hero?.form === 'figure' && hero.value === id;
     const shape: FigureShape | undefined = kinded ? figureShape(diagram, version) : {
+      ...(architecture ? { architecture: true } : {}),
       nodes: list(diagram['nodes']).filter(isRecord).map((node) => ({ id: str(node['id']), label: str(node['label']), epistemic: marking(node['epistemic']) })),
       edges: list(diagram['edges']).filter(isRecord).map((edge) => ({ id: str(edge['id']), from: str(edge['from']), to: str(edge['to']), label: str(edge['label']), epistemic: marking(edge['epistemic']) })),
     };
@@ -162,7 +165,8 @@ export function figureFit(doc: unknown, layout: FigureLayout | undefined): Figur
     for (const { viewportPx, columnPx } of FIGURE_VIEWPORTS) {
       // A sequence or swimlane shows the form its box can hold (version 2.5): its drawing where W <= C, drawn at W; its phone form
       // otherwise, which fills the box (D = C) and wraps, its text never scaled. Either way its text is the 13 px the stylesheet sets.
-      const drawnPx = kinded ? Math.min(laidOut, columnPx) : drawnWidth(laidOut, columnPx);
+      if (architecture && columnPx < 720) continue;
+      const drawnPx = architecture ? laidOut : kinded ? Math.min(laidOut, columnPx) : drawnWidth(laidOut, columnPx);
       const text = kinded ? FIGURE_TEXT_PX : FIGURE_TEXT_PX * drawnPx / laidOut;
       const failed: ('width' | 'text-size')[] = [];
       if (drawnPx > columnPx) failed.push('width');

@@ -24,6 +24,7 @@ import { APPLICABILITY_UNRESOLVED, PILLAR_REASON_WITHHELD } from './pillar-revie
 import { applyHeroFindings, relationDecisions } from './check-derive.js';
 import { applyContainmentFindings, groupsOf } from './containment.js';
 import { expandModel, localModelOf, modelFindings, modelIndex, viewLists } from './system-model.js';
+import { architectureHeroFindings, architectureMapAt, overflowSelection, withArchitectureOverflow } from './architecture-map.js';
 import { BASE_BASIS, admitOf, renderBaseMaps, renderBases, resolveBasePath, type Admission, type PendingBase } from './derived-base.js';
 import type { BaseMapName } from './draft-schema.js';
 import { secretOrUnder } from './derive.js';
@@ -31,7 +32,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, hasArchitectureMapForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -61,6 +62,7 @@ import { deriveAtlas, type Atlas, type AtlasImports } from './atlas.js';
 import { readBriefRecord } from './run-dir.js';
 import { RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
+import { citationReach } from './review-reach.js';
 import { packetSpanStanding } from './review-verdict.js';
 import { citationIdsOf, isWithheldItem, type SpanStanding } from './withheld-items.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
@@ -230,7 +232,11 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   applyHeroFindings(doc, findings);
   applyContainmentFindings(doc, findings);
   // A v12 draft's model and view findings (version 2.24), as check reports them without the tree.
-  if (hasModelForm(doc['schemaVersion'])) findings.push(...modelFindings(doc, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at)), undefined));
+  const modelSchemaPaths = new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at));
+  if (hasModelForm(doc['schemaVersion'])) {
+    findings.push(...modelFindings(doc, modelSchemaPaths, undefined, undefined, overflowSelection(doc)));
+  }
+  if (hasArchitectureMapForm(doc['schemaVersion'])) findings.push(...architectureHeroFindings(doc, modelSchemaPaths));
   findings.push(...planFindings);
   findings.push(...walkFindingsNow);
   findings.push(...levelFindings(walked, findings, {}));
@@ -269,7 +275,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   }
 
   // A v12 draft's figures are drawn from its views' expansion (version 2.24): each view as the schema-v11 diagram it stands for.
-  const figureDoc = hasModelForm(doc['schemaVersion']) ? { ...withRefused(expandModel(doc, bases.resolved).doc, bases.refused), schemaVersion: doc['schemaVersion'] } : doc;
+  const modelDoc = withArchitectureOverflow(doc);
+  const figureDoc = hasModelForm(doc['schemaVersion'])
+    ? { ...withRefused(expandModel(modelDoc, bases.resolved).doc, bases.refused), schemaVersion: doc['schemaVersion'] } : doc;
   const input = buildLocalInput({ opened, doc: figureDoc, derived, review, screen, credential, algorithm: reader.algorithm, ...(bases.pending.size === 0 ? {} : { bases: bases.pending }) });
   if (!input.ok) return refuse(input.stage, input.reason);
   const { derivedStructure, manifestFacts } = early ?? await readMaps();
@@ -284,7 +292,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
     const named = map === undefined || typeof end['path'] !== 'string' ? [] : resolveBasePath(map, end['path']);
     return named.length === 1 ? map!.elements[named[0]!]!.factId : null;
   };
-  const model = hasModelForm(doc['schemaVersion']) ? localModelOf(doc, drawnEnd) : undefined;
+  const model = hasModelForm(doc['schemaVersion']) ? localModelOf(modelDoc, drawnEnd) : undefined;
+  const systemMap = hasArchitectureMapForm(doc['schemaVersion'])
+    ? renderArchitecture(doc, pinned, manifestFacts, draftRev.check, derived, screen, opened.contentClasses, input) : undefined;
   // Version 2.38 (syzygy-5dhm.45): the declared test names, derived here the same way, for the test-names reference page.
   const testNames = await renderTestNames(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.43 (syzygy-5dhm.46): the rough-edge markers, derived here the same way, for the rough-edges reference page; version 2.48
@@ -322,7 +332,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
-  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -433,7 +443,7 @@ export async function edgeRelationsAt(inputs: {
       manifest: manifestFacts.state === 'derived' ? manifestFacts : { state: 'unknown' },
       imports: inputs.imports?.state === 'derived' ? inputs.imports : { state: 'unknown' },
       hidden,
-    }, (element) => withheld.has(text(element['id']) ?? ''));
+    }, (element) => withheld.has(text(element['id']) ?? ''), undefined, hasArchitectureMapForm(doc['schemaVersion']));
   const facts = derived.state === 'derived' ? new Map(derived.facts.map((fact) => [fact.id, fact])) : new Map<string, LocalDerivedFact>();
   // A v11 containment's nestings (version 2.23) are keyed by the child group's id, read as `contains` edges; a render follows a passing
   // check, so no containment here has a finding that leaves its nestings undecided.
@@ -570,7 +580,7 @@ export function baseViewsAt(doc: Readonly<Record<string, unknown>>, derivedStruc
   const isSecretPath = secretPathOf(screen);
   const hidden = (repositoryPath: string): boolean => secretOrUnder(repositoryPath.split('/'), isSecretPath) || screen.screenPath(repositoryPath) === 'denied-path';
   // The draft passed check and its re-derivation without the maps, so every finding here is one version 2.35 computes against them.
-  const found = modelFindings(doc, new Set(), undefined, { maps, admit: admitOf(screen), hidden });
+  const found = modelFindings(doc, new Set(), undefined, { maps, admit: admitOf(screen), hidden }, overflowSelection(doc));
   const relationships = modelIndex(doc).relationships;
   const late = new Set<number>();
   for (const { at } of found) {
@@ -741,6 +751,43 @@ interface BuildInputs {
   readonly algorithm: 'sha1' | 'sha256';
   /** A v15 draft's bases as the render read them (version 2.35), by diagram identity; their display names' citations are read here. */
   readonly bases?: ReadonlyMap<string, PendingBase>;
+}
+
+function renderArchitecture(
+  doc: Readonly<Record<string, unknown>>, pinned: string, manifest: ManifestFacts, successfulCheck: unknown,
+  derived: Derived, screen: DossierScreen, consented: readonly string[] | null, input: Extract<Built, { ok: true }>,
+): NonNullable<LocalRenderInput['systemMap']> {
+  const { local, sources } = input;
+  const withheldDraft = local.draftLayer.state === 'unknown' ? local.draftLayer.reason : null;
+  const reach = { ...derived, screen, consented };
+  const secretPath = secretPathOf(screen);
+  const sourcePath = new Map(sources.filter(source => !source.exclusion.excluded).map(source => [source.sourceId, source.path]));
+  const links = new Map<string, { readonly sourceId: string; readonly start: number; readonly end: number }>();
+  const map = architectureMapAt({
+    doc, pinned, manifest, successfulCheck, withheldDraft,
+    held: (value) => typeof value['id'] === 'string' && (local.withheldElements?.has(value['id']) === true || secretPath(value['id']))
+      || typeof value['label'] === 'string' && screen.screenBody(value['label']) !== undefined,
+    standingOf: (citation, element) => {
+      const standing = citationReach(citation, reach);
+      if (standing === 'withheld') return 'withheld';
+      const { id, path: cited, startLine: start, endLine: end } = citation;
+      const elementId = element['id'];
+      if (standing !== 'reaches-review' || typeof elementId !== 'string' || typeof id !== 'string'
+        || typeof start !== 'number' || typeof end !== 'number') return 'unavailable';
+      for (const [sourceId, ranges] of local.citationLines?.get(elementId) ?? []) {
+        if (sourcePath.get(sourceId) !== cited || !ranges.some(range => range.start === start && range.end === end)) continue;
+        links.set(JSON.stringify([elementId, id]), { sourceId, start, end });
+        return 'admitted';
+      }
+      return 'unavailable';
+    },
+  });
+  const declarationLinks = new Map(map.machine.declarations.flatMap(row => {
+    if (!('citation' in row)) return [];
+    const link = links.get(JSON.stringify([row.element, row.citation]));
+    return link === undefined ? [] : [[row.fact, link] as const];
+  }));
+  return declarationLinks.size === 0 ? map : { ...map, declarationLinks };
 }
 
 type Built = { readonly ok: true; readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } | { readonly ok: false; readonly stage: RenderStage; readonly reason: string };

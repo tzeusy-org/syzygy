@@ -5,7 +5,7 @@ import {
   CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
   generationSourceIdentity, generationSpanRange, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
-  COMPUTED_MAP_MAX_BOXES, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
+  COMPUTED_MAP_MAX_BOXES, type LocalArchitectureMap, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
 import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutState, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderStateSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
@@ -25,6 +25,34 @@ import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclos
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, sourceLines, type CitationRange, type SourceHighlight } from './dossier-source-lines.js';
+
+const ARCHITECTURE_SPACING = { ...READABLE_SPACING, stackWiderThan: 2200 };
+
+const ARCHITECTURE_CSS = '.architecture-map{container-type:inline-size;min-inline-size:0}.architecture-map .architecture-drawing{overflow:auto}'
+  + '.architecture-map .architecture-drawing svg{max-width:none;height:auto}.architecture-map .architecture-scroll-cue{display:none}'
+  + `.architecture-map .architecture-drawing:focus-visible{outline:${tokens.line.focus} solid var(--focus);outline-offset:${tokens.line.focusInside}}`
+  + '.architecture-map .sketch-outline{fill:var(--accent-tint);stroke:var(--accent);stroke-width:1.5}.architecture-map svg .architecture-type{fill:var(--ink);font-size:11px}'
+  + '.architecture-map .architecture-type{font-weight:600}.architecture-map li{overflow-wrap:anywhere}'
+  + '@container (width < 720px){.architecture-map .architecture-drawing,.architecture-map .architecture-scroll-cue,.architecture-map .diagram-legend,.architecture-map .figure-walk{display:none}}';
+
+const MAP_REASON_WORDS: Readonly<Record<NonNullable<LocalArchitectureMap['machine']['reason']>, string>> = {
+  'missing-declaration': 'The draft layer is unavailable because its declaration is missing.',
+  'unconsented-source-or-provider': 'The draft layer is unavailable under the source or provider permission ruling.',
+  'excluded-content': 'Screening withheld part of the evidence.',
+  'source-uncaptured-or-unreachable': 'The pinned declaration evidence is unavailable.',
+  'reference-unresolvable': 'The current declaration could not be matched to its check record and admitted citation.',
+  'mapping-coverage-absent': 'The admitted manifest derivation covers only part of this scope.',
+  'missing-evidence': 'The checked model has no admitted evidence for this association.',
+};
+
+function mapReason(reason: NonNullable<LocalArchitectureMap['machine']['reason']>): string {
+  return `<span data-epistemic="unknown" data-unknown-reason="${reason}">Unknown · ${MAP_REASON_WORDS[reason]}</span>`;
+}
+
+function inIdentityOrder<T extends { readonly id: string }>(all: readonly T[], ids: readonly string[]): T[] {
+  const byId = new Map(all.map(item => [item.id, item]));
+  return ids.flatMap(id => { const item = byId.get(id); return item === undefined ? [] : [item]; });
+}
 
 const SOURCE_LINES_CSS = `html{scroll-behavior:auto}.source-line{position:relative;display:block;min-block-size:${tokens.length.singleRow};padding-inline-start:${tokens.length.sourceLineGutter};overflow-wrap:anywhere;`
   + `scroll-margin-block-start:${tokens.spacing.standard}}`
@@ -858,7 +886,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // zoom link after any badge and source link; with no walk, its wrapper is `zoom-only` and its boxes carry nothing else. Undefined where
   // neither renders, so the page's bytes are those without it.
   const walkOf = (from: string, d: DraftDiagram, index: number, isBase: (id: string) => boolean, decorate: ((id: string) => BoxDecoration | undefined) | undefined,
-    held: (id: string) => WithheldNote | undefined, asHero = false): { readonly wrapper: string; readonly layer: string; readonly list: string } | undefined => {
+    held: (id: string) => WithheldNote | undefined, asHero = false, spacing = READABLE_SPACING): { readonly wrapper: string; readonly layer: string; readonly list: string } | undefined => {
     const nodes = new Map(d.nodes.map(n => [n.id, n]));
     const given = local?.walks?.get(d.id);
     const steps = given === undefined || given.some(step => !nodes.has(step.node)) ? undefined : given;
@@ -866,7 +894,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // The hero's regions (version 2.59): each named node's Pole, its box linking to the Pole's page with its hue and name.
     const regions = new Map(d.nodes.flatMap(n => { const pole = asHero && !isBase(n.id) ? regionPole(from, n.id) : undefined; return pole === undefined ? [] : [[n.id, pole] as const]; }));
     if (steps === undefined && zooms.size === 0 && regions.size === 0) return undefined;
-    const geometry = diagramNodeBoxes(d, READABLE_SPACING, decorate);
+    const geometry = diagramNodeBoxes(d, spacing, decorate);
     if (!walkableWidth(geometry.width)) return undefined;
     const zoomAt = (id: string): string => { const zoom = zooms.get(id); return zoom === undefined ? '' : zoomLink(nodes.get(id)!.label, zoom); };
     if (zooms.size > 0) zoomPages.add(from);
@@ -894,7 +922,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     }).join('');
     // Version 2.58: after the node boxes, in the drawing's edge order, a box over each edge label whose edge is not withheld and whose first
     // citation has a source page, its link landing where that citation's link lands. An edge in Syzygy's words carries no citation here.
-    const edgeBoxes = diagramEdgeLabelBoxes(d, READABLE_SPACING, decorate).map((box, i) => {
+    const edgeBoxes = diagramEdgeLabelBoxes(d, spacing, decorate).map((box, i) => {
       const e = d.edges[i]!, first = e.sourceIds[0];
       const target = first === undefined ? undefined : sourcePaths.get(first);
       if (isBase(e.id) || held(e.id) !== undefined || first === undefined || target === undefined) return '';
@@ -922,11 +950,22 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // the first, in draft diagram order, whose view selects it and that renders as a `<figure>`; each later figure lists it `as shown in` that
   // one. A derived relationship is no claim: Observed in Syzygy's words where witnessed, Unknown in Syzygy's words otherwise.
   const model = local?.model;
+  const systemMap: LocalArchitectureMap | undefined = local?.systemMap === undefined ? undefined
+    : local.draftLayer.state === 'unknown'
+      ? { machine: { state: 'unknown', reason: local.draftLayer.reason, elements: [], relationships: [], declarations: [] } }
+      : local.systemMap;
+  const modelTypes = new Map(systemMap === undefined ? undefined : model?.elements.map(element => [element.id, element.type]));
+  const mapIdentities = new Set([...(systemMap?.machine.elements ?? []), ...(systemMap?.machine.relationships ?? [])]);
   const derivedIds = new Set(model?.relationships.flatMap(r => (r.basis === 'derived' ? [r.id] : [])) ?? []);
   const viewsOf = new Map<string, readonly string[]>([...(model?.elements ?? []), ...(model?.relationships ?? []).filter(r => r.basis === 'cited')].map(entry => [entry.id, entry.views]));
   const shared = (id: string): boolean => (viewsOf.get(id)?.length ?? 0) > 1;
   const figurePage = (d: DraftDiagram): string | undefined => {
     if (d.disposition.kind !== 'produced') return undefined;
+    if (systemMap !== undefined) {
+      if (d.id === systemMap.diagram && systemMap.machine.state !== 'drawn' && systemMap.machine.state !== 'text-only') return undefined;
+      const base = baseOf(d.id);
+      if (base !== undefined && base.state !== 'drawn') return undefined;
+    }
     if (d.home?.kind === 'overview') return view.drafted ? 'index.html' : undefined;
     if (d.home?.kind === 'deep-dive' && deepPaths.has(d.home.id)) return deepPaths.get(d.home.id);
     const section = draft.sections.find(entry => entry.id === d.sectionId);
@@ -935,7 +974,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const firstFigure = (id: string): { readonly index: number; readonly page: string } | undefined => {
     const views = viewsOf.get(id) ?? [];
     for (const [i, d] of draft.diagrams.entries()) {
-      if (!views.includes(d.id)) continue;
+      if (!views.includes(d.id) || d.id === systemMap?.diagram && !mapIdentities.has(id)) continue;
       const page = figurePage(d);
       if (page !== undefined) return { index: i, page };
     }
@@ -994,6 +1033,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     `<a class="zoom-link" href="${escape(zoom.href)}"><span aria-hidden="true">+</span><span class="visually-hidden">Zoom in to ${escape(label)}: ${escape(zoom.title)}</span></a>`;
   // The pages holding a `zoom-link` (version 2.50) carry the positioning, zoom and pass-through rules.
   const zoomPages = new Set<string>();
+  const architectureWidths = new Set<number>();
   const diagram = (from: string, asDrafted: DraftDiagram, index: number, asHero = false): string => {
     if (asDrafted.disposition.kind !== 'produced') return notice(from, asDrafted.id, asDrafted.disposition, asHero);
     // A view whose base is not drawn at this render (version 2.35): the notice alone, and no element of the view.
@@ -1010,8 +1050,15 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // `d` is the figure as drawn: a witnessed edge in Syzygy's words and marked Observed, every other element keeping the draft's label
     // and marking.
     const words = (id: string): string | undefined => relationOf(id)?.evidence?.words;
-    const d: DraftDiagram = local?.edgeRelations === undefined ? asDrafted
-      : { ...asDrafted, edges: asDrafted.edges.map(e => { const said = words(e.id); return said !== undefined ? { ...e, label: said, epistemic: 'observed' as const, sourceIds: [] }
+    const architecture = systemMap?.diagram === asDrafted.id ? systemMap : undefined;
+    if (architecture !== undefined && architecture.machine.state !== 'drawn' && architecture.machine.state !== 'text-only') return '';
+    const projected = architecture === undefined ? asDrafted : {
+      ...asDrafted,
+      nodes: inIdentityOrder(asDrafted.nodes, architecture.machine.elements),
+      edges: inIdentityOrder(asDrafted.edges, architecture.machine.relationships),
+    };
+    const d: DraftDiagram = local?.edgeRelations === undefined ? projected
+      : { ...projected, edges: projected.edges.map(e => { const said = words(e.id); return said !== undefined ? { ...e, label: said, epistemic: 'observed' as const, sourceIds: [] }
         : derivedIds.has(e.id) ? { ...e, epistemic: 'unknown' as const, sourceIds: [] } : e; }) };
     const nodes = new Map(d.nodes.map(node => [node.id, node]));
     // A withheld node or edge (v1.5) reads `Withheld item` and says, in Syzygy's words, what is withheld, with its count.
@@ -1022,12 +1069,26 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // A base element or a base `contains` arrow, by the fact identities the render resolved (R38 note 10).
     const isBase = (id: string): boolean => drawnBase !== undefined && baseFacts(drawnBase).has(id);
     const baseElement = (id: string) => drawnBase?.elements.find(element => element.factId === id);
+    const elementAttrs = (id: string): string => architecture === undefined ? ''
+      : ` id="map-element-${escape(id)}" data-system-map-element="${escape(id)}"`;
+    const relationshipAttrs = (id: string): string => architecture === undefined ? '' : ` data-system-map-relationship="${escape(id)}"`;
+    const typeText = (id: string): string => {
+      const type = modelTypes.get(id);
+      return architecture === undefined || type === undefined ? '' : ` <span class="architecture-type">(${escape(type)})</span>`;
+    };
+    const repeatedMark = (m: EpistemicMarking): string => architecture === undefined ? '' : ` ${marking(m)}`;
+    const textMark = (m: EpistemicMarking): string => architecture === undefined ? mark(from, m) : marking(m);
     const nodeList = d.nodes.map(n => { if (isBase(n.id)) { const element = baseElement(n.id)!; return baseItem(from, drawnBase!, n.id, element.label, n.epistemic, element.unknownReason); }
-      const shown = asShown(from, n.id, index); return shown !== undefined ? `<li>${escape(n.label)}${shown}</li>` : claim('li', n.id, n.epistemic, `${escape(n.label)}${heldText(n.id)} ${mark(from, n.epistemic)} ${refs(from, n.sourceIds, n.id)}`, heldAttrs(n.id), held(n.id) === undefined ? null : 'excluded-content', held(n.id) === undefined ? undefined : { withheldSources: held(n.id)!.sources }); })
+      const shown = asShown(from, n.id, index);
+      const label = escape(n.label) + typeText(n.id);
+      return shown !== undefined ? `<li${elementAttrs(n.id)}>${label}${repeatedMark(n.epistemic)}${shown}</li>`
+        : claim('li', n.id, n.epistemic, `${label}${heldText(n.id)} ${textMark(n.epistemic)} ${refs(from, n.sourceIds, n.id)}`,
+          `${elementAttrs(n.id)}${heldAttrs(n.id)}`, held(n.id) === undefined ? null : 'excluded-content', held(n.id) === undefined ? undefined : { withheldSources: held(n.id)!.sources });
+    })
       .map((item, k) => zoomText(item, isBase(d.nodes[k]!.id) ? undefined : zoomOf(from, d.nodes[k]!.id, index)))
       .map((item, k) => (asHero && !isBase(d.nodes[k]!.id) ? poleText(item, regionPole(from, d.nodes[k]!.id)) : item)).join('');
     const witnessItem = (e: DraftDiagram['edges'][number], relation: WitnessedRelation): string =>
-      `<li${witnessAttrs(relation)} data-epistemic="observed">${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(relation.evidence.words)} <span class="derived-mark">Witnessed by Syzygy</span>`
+      `<li${relationshipAttrs(e.id)}${witnessAttrs(relation)} data-epistemic="observed">${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(relation.evidence.words)} <span class="derived-mark">Witnessed by Syzygy</span>`
       + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; witnessed by fact ${relation.witness.fact} (${relation.evidence.factKind}), derived by Syzygy by rule ${relation.witness.rule} version ${relation.witness.ruleVersion} at revision ${relation.evidence.revision}; record sha256:${relation.evidence.recordSha256}.`)}</span></li>`;
     const diagramRelationEdges: typeof relationEdges = [];
     const edgeList = d.edges.map(e => {
@@ -1040,11 +1101,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       // A derived relationship not witnessed (version 2.24): Syzygy's words for what it could not derive, and the state's reason.
       if (derivedIds.has(e.id)) {
         const reason = relation === undefined ? 'unknown' : relation.witness.state === 'challenged' ? 'challenged' : relation.witness.reason ?? 'unknown';
-        return `<li data-relation="${escape(relation?.relation ?? '')}" data-unknown-reason="${escape(reason)}">${ends}: Syzygy could not derive this relation (${escape(reason)})</li>`;
+        const marking = architecture === undefined ? '' : ' data-epistemic="unknown"';
+        return `<li${relationshipAttrs(e.id)}${marking} data-relation="${escape(relation?.relation ?? '')}" data-unknown-reason="${escape(reason)}">${ends}: Syzygy could not derive this relation (${escape(reason)})</li>`;
       }
       const shown = asShown(from, e.id, index);
-      if (shown !== undefined) return `<li${corroborated(relation) ? witnessAttrs(relation) : ''}>${ends}: ${escape(e.label)}${shown}</li>`;
-      return claim('li', e.id, e.epistemic, `${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(e.label)}${heldText(e.id)} ${mark(from, e.epistemic)} ${refs(from, e.sourceIds, e.id)}${corroborated(relation) ? corroborationText(relation) : ''}`, `${heldAttrs(e.id)}${relation === undefined ? '' : witnessAttrs(relation)}`, held(e.id) === undefined ? null : 'excluded-content', held(e.id) === undefined ? undefined : { withheldSources: held(e.id)!.sources });
+      if (shown !== undefined) return `<li${relationshipAttrs(e.id)}${corroborated(relation) ? witnessAttrs(relation) : ''}>${ends}: ${escape(e.label)}${repeatedMark(e.epistemic)}${shown}</li>`;
+      return claim('li', e.id, e.epistemic, `${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(e.label)}${heldText(e.id)} ${textMark(e.epistemic)} ${refs(from, e.sourceIds, e.id)}${corroborated(relation) ? corroborationText(relation) : ''}`, `${relationshipAttrs(e.id)}${heldAttrs(e.id)}${relation === undefined ? '' : witnessAttrs(relation)}`, held(e.id) === undefined ? null : 'excluded-content', held(e.id) === undefined ? undefined : { withheldSources: held(e.id)!.sources });
     }).join('');
     // A witnessed arrow's group also carries `data-epistemic="observed"`; its line style is the `observed` class every arrow's marking gives.
     // Keyed by edge id: `renderDiagramSvg` asks the hook for nodes too, which get nothing here because check's `duplicate-id` keeps every
@@ -1057,6 +1119,35 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const attrs = `${sharedAttr(e.id, 'relationship')}${relation === undefined ? '' : witnessAttrs(relation)}${marking}`;
       return attrs === '' ? [] : [[e.id, attrs] as const];
     })]);
+    if (architecture !== undefined) {
+      let drawing = '';
+      let walk = '';
+      const ids = figureIds(index);
+      if (architecture.machine.state === 'drawn') {
+        const svg = renderDiagramSvg(d, index, escape, ARCHITECTURE_SPACING, id => edgeAttrs.get(id) ?? '', undefined, modelTypes);
+        assertInertSvg(svg);
+        const width = layoutDiagram(d.nodes, d.edges, ARCHITECTURE_SPACING).width;
+        const overflow = width > 720;
+        if (overflow) architectureWidths.add(width);
+        const cue = overflow ? '<p class="architecture-scroll-cue">Scroll to see the full drawing.</p>' : '';
+        const scroll = overflow ? ` role="region" tabindex="0" aria-labelledby="diagram-title-${index}"` : '';
+        const walked = walkOf(from, d, index, isBase, undefined, held, asHero, ARCHITECTURE_SPACING);
+        const visible = walked === undefined ? svg : `${walked.wrapper}${svg}${walked.layer}</div>`;
+        walk = walked?.list ?? '';
+        drawing = `${cue}<div class="diagram-scroll architecture-drawing" data-architecture-width="${width}"${scroll}>${visible}</div>`;
+      }
+      for (const entry of diagramRelationEdges) relationEdges.push(entry);
+      drawnFigures.add(d.id);
+      figureHomes.push({ id: d.id, title: d.title, home: { page: from, fragment: `figure-${d.id}`, label: 'Figure' } });
+      const bound = architecture.machine.bound === 'both' ? '40 parts and 80 relationships' : architecture.machine.bound === 'elements' ? '40 parts' : '80 relationships';
+      const description = architecture.machine.state === 'text-only' ? `<p>Text map. The checked model exceeds the drawing limit of ${bound}.</p>` : '';
+      const connections = edgeList === '' ? '<p>No relationships in this view of the checked model.</p>' : `<ol>${edgeList}</ol>`;
+      const reason = architecture.machine.reason === null ? '' : `<p>${mapReason(architecture.machine.reason)}</p>`;
+      const legend = architecture.machine.state === 'drawn'
+        ? figureLegend([...d.nodes, ...d.edges].map(item => item.epistemic), d.nodes.length, d.edges.length) : '';
+      return `<figure ${asHero ? 'data-hero="figure" ' : ''}class="architecture-map" data-system-map-state="${architecture.machine.state}"${curated}${viewAttrs(d.id)} id="figure-${escape(d.id)}"><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>`
+        + `<p class="diagram-relationship">${escape(d.relationship)}</p>${description}${reason}${drawing}${walk}${legend}${ids.textOpen}<h3>Components</h3><ul>${nodeList}</ul><h3>Relationships</h3>${connections}${ids.textClose}</figure>`;
+    }
     let svg: string;
     try {
       svg = drawnBase !== undefined ? renderDiagramSvg(d, index, escape, READABLE_SPACING, id => edgeAttrs.get(id) ?? '', id => baseDecoration(drawnBase, id))
@@ -1554,6 +1645,38 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     }).join('');
     return `<section id="pillar-map" data-reading-level="1"><h2>Pillar map</h2><ol>${rows}</ol></section>`;
   };
+  const systemMapDeclarations = (from: string): string => {
+    if (systemMap === undefined) return '';
+    const { declarations, declarationReason } = systemMap.machine;
+    const facts = local?.manifestFacts?.state === 'derived' ? local.manifestFacts.facts : [];
+    const byId = new Map(facts.map(fact => [fact.id, fact]));
+    const rows = declarations.map(row => {
+      const fact = byId.get(row.fact);
+      const lead = `<li data-system-map-fact="${escape(row.fact)}">`;
+      if ('reason' in row) return `${lead}${escape(row.fact)} ${mapReason(row.reason)}</li>`;
+      const label = fact === undefined ? row.fact : `${fact.fact.replaceAll('-', ' ')} (${row.fact})`;
+      const link = systemMap.declarationLinks?.get(row.fact);
+      const source = link === undefined ? undefined : sourcePaths.get(link.sourceId);
+      if (link === undefined || source === undefined) throw new DossierRenderError('unquotable-source');
+      noteCitation(from, link.sourceId);
+      const path = href(from, source, lineFragment(link.sourceId, [{ start: link.start, end: link.end }]));
+      return `${lead}${escape(label)} <a href="#map-element-${escape(row.element)}" data-system-map-binding="${escape(row.element)}">Model part</a>`
+        + ` · <a href="${escape(path)}" data-system-map-citation="${escape(row.citation)}">Evidence in ${escape(fact?.path ?? '')}, ${escape(citationLabel([link]) ?? '')}</a></li>`;
+    }).join('');
+    return '<section aria-labelledby="system-map-declarations"><h3 id="system-map-declarations">Deployment declarations</h3>'
+      + '<p>The map accounts for the checked model and retained declarations from the screened revision.</p>'
+      + (declarationReason === null || declarationReason === undefined
+        ? '<p>The declaration derivation completed within its admitted sources.</p>' : `<p>${mapReason(declarationReason)}</p>`)
+      + (rows === '' ? '' : `<ol>${rows}</ol>`) + '</section>';
+  };
+  const systemMapNotice = (): string => {
+    if (systemMap === undefined) return '';
+    const { state, reason } = systemMap.machine;
+    if (state === 'drawn' || state === 'text-only') return '';
+    if (state === 'omitted') return '';
+    const disclosure = reason === null ? '' : `<p>${mapReason(reason)}</p>`;
+    return `<section aria-labelledby="system-map" data-system-map-state="${state}"><h2 id="system-map">System map</h2>${disclosure}</section>`;
+  };
   // Claim ids are unique across the dossier, so each page's banner carries its own.
   const bannerFor = (claimId: string): string => stop === null ? '' : claim('aside', claimId, 'unknown',
     `<strong>Incomplete dossier.</strong> The run stopped (${escape(stop.shown)}) ${stop.lastStage === null ? 'before any stage completed' : `after the ${escape(stop.lastStage)} stage`}${view.drafted && view.review === null ? '; no fidelity review covers this draft, so every generated sentence is Unknown' : ''}. ${marking('unknown')}`,
@@ -1564,7 +1687,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const policy = claim('aside', 'draft-layer/policy-state', 'unknown',
       `<strong>The draft layer is Unknown (unconsented-source-or-provider).</strong> No part of the agent's draft is shown: under the owner's reading of RFC7-20 an operator-computed draft renders only while every condition holds, and ${why.length === 1 ? 'one does' : `${why.length} do`} not. ${marking('unknown')}<ul class="item-details">${why.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul> The source pages Syzygy read and screened, and how this run was made, remain readable.`,
       ' class="policy-state" data-unknown-reason="unconsented-source-or-provider"', 'unconsented-source-or-provider');
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${derivedRegion}`);
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${systemMapNotice()}${derivedRegion}`);
   } else {
     termsShown.clear();
     place = 'Overview';
@@ -1584,10 +1707,16 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ? `<div data-hero="omitted"><p class="hero-omitted">The authoring session left out the overview figure, for the reason that follows.</p>${paragraph(from, hero.reason, 'p')}</div>`
       : heroDiagram === undefined ? '' : diagram(from, heroDiagram.entry, heroDiagram.index, true);
     heroRendered = lead !== '';
-    const overviewDrawn = lead + overviewDiagrams.filter((entry) => entry !== heroDiagram).map(({ entry, index }) => diagram(from, entry, index)).join('');
+    const textMap = systemMap?.machine.state === 'text-only' ? overviewDiagrams.find(({ entry }) => entry.id === systemMap.diagram) : undefined;
+    const architecture = (textMap === undefined ? systemMapNotice() : diagram(from, textMap.entry, textMap.index)) + systemMapDeclarations(from);
+    const overviewDrawn = lead + architecture
+      + overviewDiagrams.filter((entry) => entry !== heroDiagram && entry !== textMap).map(({ entry, index }) => diagram(from, entry, index)).join('');
+    const architectureCss = systemMap === undefined ? '' : ARCHITECTURE_CSS + [...architectureWidths].map(width =>
+      `@container (720px <= width < ${width}px){.architecture-map:has([data-architecture-width="${width}"]) .architecture-scroll-cue{display:block}}`
+    ).join('');
     const overviewFigures = overviewDrawn === '' ? '' : `<section id="overview-figures" data-reading-level="1" data-topics="">${overviewDrawn}</section>`;
     const legacyPillars = local?.pillars?.kind === 'legacy' ? '<p>Pillars not accounted</p>' : '';
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`);
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`, architectureCss);
   }
 
   // --- find by task (the index-and-task-routes change): the draft's task routes, right after the overview in the reading order. A step is a claim block and
@@ -1902,7 +2031,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ...(local.edgeRelations === undefined ? {} : { edges: [...relationEdges].sort((a, b) => a.index - b.index).map(({ entry }) => entry) }),
       // Present only for a schema-v12 draft (version 2.24): its model, each element and relationship once, with the views selecting it and,
       // for a relationship, the witness state a rule gave it at this render, null where no rule decides it.
-      ...(local.model === undefined ? {} : { model: {
+      ...(systemMap === undefined ? {} : { systemMap: systemMap.machine }),
+      ...(local.model === undefined || systemMap !== undefined && withheld ? {} : { model: {
         elements: local.model.elements.map(e => ({ id: e.id, type: e.type, parent: e.parent, views: e.views })),
         relationships: local.model.relationships.map(r => ({ id: r.id, from: r.from, to: r.to, relation: r.relation, basis: r.basis, views: r.views, witness: local.edgeRelations?.get(r.id)?.witness ?? null })),
       } }),
@@ -1928,7 +2058,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
  * check step, which measures figure fit with it (syzygy-3efd.20). The layout reads identities and edges only, never labels, so a
  * withheld element's replaced label at render changes no width, and check's width depends on the draft's bytes alone. It throws for a
  * figure the site would not draw (one that is not inert), whose fit is then Unknown. */
-export function figureLaidOutWidth(figure: Parameters<typeof renderDiagramSvg>[0]
+export function figureLaidOutWidth(figure: (Parameters<typeof renderDiagramSvg>[0] & { readonly architecture?: true })
   | ({ readonly kind: 'sequence' } & Parameters<typeof renderSequenceSvg>[0]) | ({ readonly kind: 'swimlane' } & Parameters<typeof renderSwimlaneSvg>[0])
   | ({ readonly kind: typeof STATE_KIND } & Parameters<typeof renderStateSvg>[0])
   | { readonly kind: typeof CONTAINMENT_KIND; readonly groups: readonly ContainmentClaim[] }): number {
@@ -1950,9 +2080,10 @@ export function figureLaidOutWidth(figure: Parameters<typeof renderDiagramSvg>[0
     assertInertSvg(renderSwimlaneSvg(figure, 0, escape));
     return layoutSwimlane(figure.lanes, figure.steps).width;
   }
-  const graph = figure as Parameters<typeof renderDiagramSvg>[0];
-  assertInertSvg(renderDiagramSvg(graph, 0, escape, READABLE_SPACING));
-  return layoutDiagram(graph.nodes, graph.edges, READABLE_SPACING).width;
+  const graph = figure as Parameters<typeof renderDiagramSvg>[0] & { readonly architecture?: true };
+  const spacing = graph.architecture === true ? ARCHITECTURE_SPACING : READABLE_SPACING;
+  assertInertSvg(renderDiagramSvg(graph, 0, escape, spacing));
+  return layoutDiagram(graph.nodes, graph.edges, spacing).width;
 }
 
 /** An operator-agent run's site: what the `syzygy` CLI injects into the dossier render step. */

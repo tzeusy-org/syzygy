@@ -3360,6 +3360,162 @@ describe('the operator pillar map (v28)', () => {
   ];
   const countOnlyPillar = (row: Doc) => ({ id: row.id, sections: row.sections, paths: row.paths });
 
+  const architectureDraft = (): Doc => {
+    const doc = draft28();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v29';
+    doc.systemMapDeclarations = [];
+    doc.hero = { figure: 'system-hero' };
+    doc.model.elements.push({
+      id: 'live-worker', label: 'Queue worker', type: 'worker', epistemic: 'inferred', citations: [cite('c-worker', 'src/kestrel.c', 1, 1)],
+    });
+    doc.diagrams = [{
+      id: 'system-hero', title: 'Runtime system map', kind: 'placement', relationship: 'The sample operating boundary',
+      question: 'Where does the queue worker run?', home: { kind: 'overview' },
+      view: { elements: ['live-worker'], relationships: [] }, disposition: { kind: 'produced', assetIds: ['system-hero'] },
+    }];
+    doc.figurePlan[0] = { home: { kind: 'overview' }, question: doc.diagrams[0].question, kind: 'placement', figure: 'system-hero' };
+    return doc;
+  };
+
+  it('renders one v29 placement hero with a visible source-linked model part, even without a relationship', async () => {
+    const doc = architectureDraft();
+    const run = await prepared(doc, false);
+    const { overview, machine } = await renderedPillars(run);
+    expect(machine.systemMap).toEqual({
+      state: 'drawn', reason: null, elements: ['live-worker'], relationships: [], declarations: [], declarationReason: null,
+    });
+    expect(overview).toMatch(/<figure data-hero="figure" class="architecture-map"[^>]* id="figure-system-hero">/u);
+    expect(overview).toContain('<path class="sketch-outline"');
+    expect(overview).toMatch(/aria-describedby="diagram-text-0"[^]*id="diagram-text-0"><h3>Components<\/h3><ul><li id="map-element-live-worker"/u);
+    expect(overview).toContain('Queue worker <span class="architecture-type">(worker)</span>');
+    expect(overview).toContain('No relationships in this view of the checked model.');
+    expect(overview.match(/data-claim-id="live-worker"/gu)).toHaveLength(1);
+  });
+
+  it('uses the active declaration tuple and existing evidence route, while keeping a single model fidelity subject', async () => {
+    const saved = { origin, commit };
+    try {
+      origin = path.join(tempDir('dossier-render-architecture-origin-'), 'repository');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+      fs.writeFileSync(path.join(origin, 'compose.yaml'), 'services:\n  worker:\n    image: queue-worker:1\n');
+      git('add', 'compose.yaml');
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'deployment fixture');
+      commit = git('rev-parse', 'HEAD');
+      fixturePolicy = policy(['.c', '.txt', '.yaml']);
+      const doc = architectureDraft();
+      doc.model.elements[0].citations = [cite('c-worker', 'compose.yaml', 2, 3)];
+
+      const { run, checked } = await started(doc);
+      if (!checked.ok) throw new Error(checked.refusal.reason);
+      expect(checked.report.findings).toContainEqual(expect.objectContaining({
+        kind: 'system-map-declaration', at: '$.systemMapDeclarations', detail: expect.stringContaining('_manifest-1'),
+      }));
+      expect(checked.report.manifestFacts).toMatchObject({
+        state: 'derived', facts: expect.arrayContaining([{ id: '_manifest-1', fact: 'service', rule: 'compose-file',
+          ruleVersion: 1, path: 'compose.yaml', lines: [2, 3], service: 'worker', epistemic: 'inferred' }]),
+      });
+      doc.systemMapDeclarations = [{ fact: '_manifest-1', element: 'live-worker' }];
+      fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
+      const repaired = await checkDraft(run, {}, checkDeps());
+      if (!repaired.ok || repaired.report.outcome !== 'passed') throw new Error(JSON.stringify(repaired));
+
+      const { packet: issued, review } = await handedPacket(run);
+      const packet = JSON.parse(fs.readFileSync(path.join(review.report.directory, 'packet.json'), 'utf8')) as Doc;
+      expect(packet.modelClaims).toEqual(['live-worker']);
+      const v = verdict(issued.report.packetSha256);
+      const spanOf = (p: string, line: number): string => packet.spans.find((span: Doc) => span.path === p && span.startLine === line).id;
+      v.inventoryAccuracy[0].spanIds = v.blockSupport[0].spanIds = [spanOf('src/kestrel.c', 1)];
+      v.inventoryAccuracy[1].spanIds = v.blockSupport[4].spanIds = [spanOf('docs/notes.txt', 1)];
+      v.blockSupport.push({ blockId: 'held-block', verdict: 'supported', spanIds: [], reason: 'Unknown fits.', quotations: [] },
+        { blockId: CLAIM, verdict: 'supported', spanIds: [spanOf('docs/notes.txt', 1)], reason: 'Supported by this span.', quotations: [] });
+      const verdictPath = path.join(review.report.directory, 'verdict.json');
+      fs.writeFileSync(verdictPath, JSON.stringify(v));
+      const validate = () => reviewCheck(run, {}, { sources: sources(), now: () => LATER, loadScreen: async () => buildDossierScreen(fixturePolicy, true) });
+      const withoutModelRow = await validate();
+      expect(withoutModelRow).toMatchObject({ ok: true, report: { outcome: 'refused', problems: [
+        { kind: 'support-incomplete', at: '$.blockSupport', detail: 'the claim block "live-worker" has no row' },
+      ] } });
+      v.blockSupport.push({ blockId: 'live-worker', verdict: 'supported', spanIds: [spanOf('compose.yaml', 2)], reason: 'The declaration supports this part.', quotations: [] });
+      fs.writeFileSync(verdictPath, JSON.stringify(v));
+      expect(await validate()).toMatchObject({ ok: true, report: { outcome: 'validated', problems: [] } });
+
+      const healthy = await renderedPillars(run);
+      expect(healthy.machine.systemMap.declarations).toEqual([{ fact: '_manifest-1', element: 'live-worker', citation: 'c-worker' }]);
+      const row = healthy.overview.match(/<li data-system-map-fact="_manifest-1"[^]*?<\/li>/u)?.[0] ?? '';
+      expect(row).toContain('href="#map-element-live-worker"');
+      expect(row).toMatch(/href="sources\/[^"]+#L2" data-system-map-citation="c-worker"/u);
+      expect(row).toContain('Evidence in compose.yaml, lines 2–3');
+
+      const recordFile = path.join(run, 'checks', 'rev-1.json');
+      const record = JSON.parse(fs.readFileSync(recordFile, 'utf8')) as Doc;
+      record.manifestFacts.facts.find((fact: Doc) => fact.id === '_manifest-1').lines = [3, 3];
+      fs.writeFileSync(recordFile, JSON.stringify(record));
+      const drifted = await renderedPillars(run);
+      expect(drifted.machine.systemMap.declarations).toEqual([{ fact: '_manifest-1', reason: 'reference-unresolvable' }]);
+      expect(drifted.overview).toMatch(/data-system-map-fact="_manifest-1">_manifest-1 <span data-epistemic="unknown" data-unknown-reason="reference-unresolvable"/u);
+      expect(drifted.overview).not.toContain('data-system-map-binding=');
+    } finally {
+      ({ origin, commit } = saved);
+    }
+  });
+
+  it('omits a held part and its incident relationship from the v29 map, and uses the draft-layer reason when all is held', async () => {
+    const doc = architectureDraft();
+    doc.model.elements.push({
+      id: 'held-worker', label: SECRET_PATH, type: 'worker', epistemic: 'inferred', citations: [cite('c-held-worker', 'src/kestrel.c', 1, 1)],
+    });
+    doc.model.relationships.push({
+      id: 'held-dispatch', from: 'live-worker', to: 'held-worker', relation: 'calls',
+      label: 'Performs held dispatch', epistemic: 'inferred', citations: [cite('c-held-dispatch', 'src/kestrel.c', 1, 1)],
+    });
+    doc.diagrams[0].view = { elements: ['live-worker', 'held-worker'], relationships: ['held-dispatch'] };
+    const run = await prepared(doc, false);
+    const visible = await renderedPillars(run);
+    expect(visible.machine.systemMap).toEqual({
+      state: 'drawn', reason: 'excluded-content', elements: ['live-worker'], relationships: [], declarations: [], declarationReason: null,
+    });
+    const figure = visible.overview.match(/<figure data-hero="figure" class="architecture-map"[^]*?<\/figure>/u)?.[0] ?? '';
+    expect(figure).toContain('data-unknown-reason="excluded-content"');
+    expect(figure).toContain('data-system-map-element="live-worker"');
+    for (const hidden of ['held-worker', 'held-dispatch', SECRET_PATH]) expect(figure).not.toContain(hidden);
+
+    const { renderer, inputs } = capturing();
+    const checkedProjection = await renderRun(run, renderDeps({ renderer }));
+    if (!checkedProjection.ok) throw new Error(checkedProjection.refusal.reason);
+    const input = inputs[0]!;
+    const files = renderLocalDossier({ ...input, local: {
+      ...input.local, draftLayer: { state: 'unknown', reason: 'missing-declaration', why: ['fixture'] },
+    } }).files;
+    const publicMachine = JSON.parse(files.get('machine.json')!) as Doc;
+    expect(publicMachine.systemMap).toEqual({
+      state: 'unknown', reason: 'missing-declaration', elements: [], relationships: [], declarations: [],
+    });
+    expect(publicMachine).not.toHaveProperty('model');
+    expect(files.get('index.html')).toMatch(/id="system-map">System map<\/h2><p><span data-epistemic="unknown" data-unknown-reason="missing-declaration"/u);
+    expect(files.get('index.html')).not.toContain('live-worker');
+  });
+
+  it('uses the v29 overflow text as the first model view when the drawing would exceed its limit', async () => {
+    const doc = draft28();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v29';
+    doc.systemMapDeclarations = [];
+    doc.model.elements = Array.from({ length: 41 }, (_, i) => ({
+      id: `worker-${i}`, label: `Queue worker ${i}`, type: 'worker', epistemic: 'inferred',
+      citations: [cite(`c-worker-${i}`, 'src/kestrel.c', 1, 1)],
+    }));
+    const run = await prepared(doc, false);
+    const { overview, machine } = await renderedPillars(run);
+    const expectedIds = Array.from({ length: 41 }, (_, i) => `worker-${i}`);
+    expect(machine.systemMap).toEqual({
+      state: 'text-only', reason: null, bound: 'elements', elements: expectedIds, relationships: [], declarations: [], declarationReason: null,
+    });
+    const figure = overview.match(/<figure class="architecture-map"[^]*?<\/figure>/u)?.[0] ?? '';
+    expect(figure).toContain('Text map. The checked model exceeds the drawing limit of 40 parts.');
+    expect(figure).not.toContain('<svg');
+    expect([...figure.matchAll(/data-claim-id="(worker-\d+)"/gu)].map(match => match[1])).toEqual(expectedIds);
+  });
+
   it('uses one registry and named targets, keeping depth advice out of the frozen check and reading ledger', async () => {
     const doc = draft28();
     const checked = await started(doc);

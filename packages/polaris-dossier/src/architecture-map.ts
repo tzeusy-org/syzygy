@@ -1,7 +1,7 @@
 import { isRecord } from '@syzygy/support';
 import { type CheckFinding, list } from './check-model.js';
 import { deploymentDeclarations, deploymentViewReason, isDeploymentDeclaration } from './deployment-view.js';
-import { BASE_FIELD, MODEL_BOUNDS, VIEW_FIELD, heroOf } from './draft-schema.js';
+import { ARCHITECTURE_ELEMENT_TYPES, BASE_FIELD, MODEL_BOUNDS, SYSTEM_MAP_DECLARATIONS, VIEW_FIELD, hasArchitectureMapForm, heroOf } from './draft-schema.js';
 import { handleOr } from './finding-names.js';
 import { MANIFEST_FACTS_FORMAT, type ManifestFact, type ManifestFacts } from './manifest-facts.js';
 import { modelIndex, touchesSchema, viewLists, type ModelIndex } from './system-model.js';
@@ -10,21 +10,40 @@ type Doc = Readonly<Record<string, unknown>>;
 type Element = ModelIndex['elements'][number];
 type Relationship = ModelIndex['relationships'][number];
 
-export const ARCHITECTURE_ELEMENT_TYPES = [
-  'daemon', 'worker', 'cache', 'database', 'queue', 'bus', 'ingress', 'egress',
-] as const;
 const architectureTypes: ReadonlySet<unknown> = new Set([
   'service', 'job', 'store', 'external', ...ARCHITECTURE_ELEMENT_TYPES,
 ]);
-
-export const SYSTEM_MAP_DECLARATIONS = 'systemMapDeclarations';
-export const SYSTEM_MAP_DECLARATION_LIMIT = 1_000;
-export const SYSTEM_MAP_FACT_PATTERN = '^_manifest-(?:0|[1-9][0-9]*)$';
 
 export interface ArchitecturePopulation {
   readonly elements: readonly Element[];
   readonly relationships: readonly Relationship[];
   readonly bound: 'elements' | 'relationships' | 'both' | null;
+}
+
+export const ARCHITECTURE_OVERFLOW_ID = '_system-map';
+
+export function overflowSelection(doc: Doc): { readonly elements: readonly string[]; readonly relationships: readonly string[] } | undefined {
+  if (!hasArchitectureMapForm(doc['schemaVersion'])) return undefined;
+  const population = architecturePopulation(modelIndex(doc));
+  if (population.bound === null) return undefined;
+  return {
+    elements: population.elements.map(({ element }) => String(element['id'])),
+    relationships: population.relationships.map(({ relationship }) => String(relationship['id'])),
+  };
+}
+
+/** The text-only view is appended in memory so actual figures keep first claim and witness priority. */
+export function withArchitectureOverflow(doc: Doc): Doc {
+  const view = overflowSelection(doc);
+  if (view === undefined) return doc;
+  return {
+    ...doc,
+    diagrams: [...list(doc['diagrams']), {
+      id: ARCHITECTURE_OVERFLOW_ID, title: 'System map', relationship: 'Operating parts and their connections',
+      kind: 'placement', home: { kind: 'overview' }, view,
+      disposition: { kind: 'produced', assetIds: [ARCHITECTURE_OVERFLOW_ID] },
+    }],
+  };
 }
 
 function relationshipsAmong(index: ModelIndex, selected: ReadonlySet<unknown>): Relationship[] {
@@ -63,10 +82,11 @@ export function architectureHeroFindings(doc: Doc, schemaPaths: ReadonlySet<stri
   const index = modelIndex(doc);
   const population = architecturePopulation(index);
   const hero = heroOf(doc);
-  if (population.bound !== null || population.elements.length === 0) {
+  if (population.elements.length === 0) return [];
+  if (population.bound !== null) {
     return hero?.form === 'omitted' || touchesSchema('$.model', schemaPaths) ? [] : [{
       kind: 'system-map-hero', at: '$.hero',
-      detail: 'the architecture hero requires a reasoned omission where no moving part is established or the drawing bounds are exceeded',
+      detail: 'the architecture hero requires a reasoned omission where its drawing bounds are exceeded',
     }];
   }
   const placement = architectureHero(doc);
@@ -95,8 +115,30 @@ export function architectureHeroFindings(doc: Doc, schemaPaths: ReadonlySet<stri
   return findings;
 }
 
+/** One fidelity subject per model claim with a produced destination. A product-witnessed edge has no authored claim. */
+export function architectureFidelityClaims(doc: Doc, check: Doc): readonly Doc[] {
+  if (!hasArchitectureMapForm(doc['schemaVersion'])) return [];
+  const selectedElements = new Set<string>();
+  const selectedRelationships = new Set<string>();
+  for (const diagram of list(withArchitectureOverflow(doc)['diagrams'])) {
+    if (!isRecord(diagram) || !isRecord(diagram['view'])
+      || !isRecord(diagram['disposition']) || diagram['disposition']['kind'] !== 'produced') continue;
+    const { elements, relationships } = viewLists(diagram);
+    for (const id of elements) selectedElements.add(id);
+    for (const id of relationships) selectedRelationships.add(id);
+  }
+  const witnessed = new Set(list(check['modelWitnessed']));
+  const model = modelIndex(doc);
+  return [
+    ...model.elements.flatMap(({ element }) =>
+      typeof element['id'] === 'string' && selectedElements.has(element['id']) ? [element] : []),
+    ...model.relationships.flatMap(({ relationship, derived }) => !derived && typeof relationship['id'] === 'string'
+      && selectedRelationships.has(relationship['id']) && !witnessed.has(relationship['id']) ? [relationship] : []),
+  ];
+}
+
 type CitationStanding = 'admitted' | 'withheld' | 'unavailable';
-type CitationStandingOf = (citation: Doc) => CitationStanding;
+type CitationStandingOf = (citation: Doc, element: Doc) => CitationStanding;
 type Binding = { readonly element: string; readonly citation: string };
 type Association =
   | { readonly fact: string; readonly element: string; readonly citation: string }
@@ -125,7 +167,7 @@ export function architectureDeclarationFindings(
   standingOf: CitationStandingOf,
 ): CheckFinding[] {
   const field = `$.${SYSTEM_MAP_DECLARATIONS}`;
-  if (touchesSchema(field, schemaPaths)) return [];
+  if (!Array.isArray(doc[SYSTEM_MAP_DECLARATIONS]) || schemaPaths.has(field)) return [];
   const facts = new Map(deploymentDeclarations(manifest).map((fact) => [fact.id, fact]));
   const elements = modelIndex(doc).elementById;
   const seen = new Set<string>();
@@ -135,6 +177,10 @@ export function architectureDeclarationFindings(
     const id = entry['fact'];
     if (typeof id !== 'string') continue;
     const fact = facts.get(id);
+    if (touchesSchema(at, schemaPaths)) {
+      if (fact !== undefined) seen.add(id);
+      continue;
+    }
     if (fact === undefined) {
       add(at, 'this entry names no declaration in the current admitted deployment facts');
       continue;
@@ -149,7 +195,7 @@ export function architectureDeclarationFindings(
     const found = typeof named === 'string' ? elements.get(named) : undefined;
     if (found !== undefined && touchesSchema(found.at, schemaPaths)) continue;
     if (found === undefined || !architectureTypes.has(found.element['type'])
-      || !coveringCitations(found.element, fact).some((citation) => standingOf(citation) === 'admitted')) {
+      || !coveringCitations(found.element, fact).some((citation) => standingOf(citation, found.element) === 'admitted')) {
       add(at, `${id}: the association needs an operating part with an admitted citation covering this declaration`);
     }
   }
@@ -200,9 +246,9 @@ function bindingOf(
   if (elementId === undefined || element === undefined || !architectureTypes.has(element['type'])) return null;
   if (held(element)) return 'withheld';
   const nominations = coveringCitations(element, fact);
-  const citation = nominations.find((value) => standingOf(value) === 'admitted');
+  const citation = nominations.find((value) => standingOf(value, element) === 'admitted');
   if (citation !== undefined && typeof citation['id'] === 'string') return { element: elementId, citation: citation['id'] };
-  return nominations.some((value) => standingOf(value) === 'withheld') ? 'withheld' : null;
+  return nominations.some((value) => standingOf(value, element) === 'withheld') ? 'withheld' : null;
 }
 
 const scopeReasons = {
@@ -247,4 +293,43 @@ export function architectureDeclarations(input: {
   const populationsAgree = active.length === retainedDeclarations.length
     && active.every((fact, i) => sameFact(fact, retainedDeclarations[i]));
   return { declarations, scope: populationsAgree ? null : 'reference-unresolvable' };
+}
+
+type ArchitectureMapInput = Parameters<typeof architectureDeclarations>[0] & {
+  readonly withheldDraft: 'missing-declaration' | 'unconsented-source-or-provider' | null;
+};
+
+export function architectureMapAt(input: ArchitectureMapInput): import('@syzygy/polaris-generation-core/live').LocalArchitectureMap {
+  const { doc, held, withheldDraft } = input;
+  if (withheldDraft !== null) return {
+    machine: { state: 'unknown', reason: withheldDraft, elements: [], relationships: [], declarations: [] },
+  };
+  const index = modelIndex(doc);
+  const population = architecturePopulation(index);
+  const hero = population.elements.length === 0 ? undefined : architectureHero(doc);
+  const overflow = population.bound !== null;
+  const lists = hero === undefined ? undefined : viewLists(hero.diagram);
+  const selectedIds: ReadonlySet<unknown> = new Set(lists?.elements ?? population.elements.map(({ element }) => element['id']));
+  const selected = index.elements.filter(({ element }) => selectedIds.has(element['id']));
+  const permitted = selected.filter(({ element }) => !held(element));
+  const elementIds = permitted.map(({ element }) => String(element['id']));
+  const permittedIds: ReadonlySet<unknown> = new Set(elementIds);
+  const inScope = relationshipsAmong(index, selectedIds);
+  const admissible = inScope.filter(({ relationship }) => !held(relationship)
+    && permittedIds.has(relationship['from']) && permittedIds.has(relationship['to']));
+  const withheld = permitted.length !== selected.length || admissible.length !== inScope.length;
+  const hasArchitecture = permitted.some(({ element }) => architectureTypes.has(element['type']));
+  const { declarations, scope } = architectureDeclarations(input);
+  const reason = withheld ? 'excluded-content' : hasArchitecture ? null : scope ?? (declarations.length > 0 ? 'missing-evidence' : null);
+  const state = hasArchitecture ? (overflow ? 'text-only' : 'drawn') : reason === null ? 'omitted' : 'unknown';
+  const diagram = overflow ? ARCHITECTURE_OVERFLOW_ID : hero?.diagram['id'];
+  return {
+    machine: {
+      state, reason, ...(state === 'text-only' && population.bound !== null ? { bound: population.bound } : {}),
+      elements: hasArchitecture ? elementIds : [],
+      relationships: hasArchitecture ? admissible.map(({ relationship }) => String(relationship['id'])) : [],
+      declarations, declarationReason: scope,
+    },
+    ...(typeof diagram === 'string' ? { diagram } : {}),
+  };
 }
