@@ -21262,7 +21262,7 @@ def attended_view_cases(tmp, witnesses, failures):
 
     ledger.write_text(pending + row)
     spec = tree / ATTENDED_VIEW_SPEC
-    old, new = "the corresponding state SHALL be Unknown", "the corresponding state is available"
+    old, new = "the affected fact SHALL be Unknown", "the affected fact is available"
     assert original.count(old) == 1
     spec.write_text(original.replace(old, new))
     subject, r1, r2 = attended_view_binding(tree)
