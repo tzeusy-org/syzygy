@@ -39,6 +39,7 @@ import {
   declaredPillarRoots,
   deriveProjectShapeManifest,
   manifestIdentity,
+  discoveryDepthError,
   type ManifestSource,
   type ProjectShapeSourceManifest,
   type SeedRead,
@@ -430,6 +431,8 @@ function observeListed(input: ObserveProjectShapeSourcesInput, listed: { tree?: 
   if (!isIsoInstant(input.capturedAt)) return { kind: 'invalid-input', reason: 'capturedAt is not an ISO-8601 instant' };
   const limits = input.resourceLimits ?? PWB_RESOURCE_LIMITS;
   const profile = input.profile ?? BUILT_IN_PROJECT_SHAPE_PROFILE;
+  const invalidDepth = discoveryDepthError(profile.indexDepth);
+  if (invalidDepth !== undefined) return invalidDepth;
   const base = { observer: PWB_OBSERVER_IDENTITY, repositoryId: input.repositoryId, requestedRevision: input.revision, capturedAt: input.capturedAt };
   const captureFailed = (detail: string): ProjectShapeObservationUnknown => ({
     kind: 'unknown',
@@ -494,7 +497,6 @@ function observeListed(input: ObserveProjectShapeSourcesInput, listed: { tree?: 
   // never traversed).
   ledger.declareSourcePopulation(manifest.sources.length);
 
-  ledger.declareIndexDepth(manifest.indexDepth);
   if (manifest.indexDepth > limits.maxIndexDepth) {
     ledger.recordBreach({ limit: 'maxIndexDepth', declared: limits.maxIndexDepth, observed: manifest.indexDepth });
   }

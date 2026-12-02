@@ -119,10 +119,11 @@ export type ResourceLimitObservation =
 //                            higher count. Unknown only when neither the
 //                            population was ever declared nor a breach
 //                            was ever recorded.
-//   maxIndexDepth            the manifest's profile depth, compared
-//                            against the registry limit by the observer.
-//                            A ledger without a manifest uses the built-in
-//                            depth (`PWB_INDEX_DEPTH`).
+//   maxIndexDepth            a fixed, always-known constant
+//                            (`PWB_INDEX_DEPTH`) compared against the
+//                            declared limit by the caller — real,
+//                            static evidence, not a running count, but
+//                            never Unknown.
 //   maxHumanResponseBytes,   the final-response ceilings, enforced
 //   maxMachineResponseBytes entirely outside this ledger by
 //                            `apps/three-surface-poc/src/routes.ts`'s
@@ -189,9 +190,6 @@ export interface ResourceLedger {
   // manifest sources are path-only and never traversed).
   declareSourcePopulation(count: number): void;
 
-  // maxIndexDepth. The selected profile's discovery depth.
-  declareIndexDepth(depth: number): void;
-
   // maxTotalBytes. `projectBody` evaluates a declared size before the body
   // is opened and records a breach without counting; `chargeBody` counts
   // the bytes actually taken, once per (path, object id). Both return the
@@ -229,7 +227,6 @@ export function createResourceLedger(limits: PwbResourceLimits): ResourceLedger 
   // Undeclared until the observation pipeline calls `declareSourcePopulation`
   // — distinct from a declared population of 0, which is real evidence.
   let sourcePopulation: number | undefined;
-  let indexDepth: number = PWB_INDEX_DEPTH;
 
   const recordBreach = (breach: ResourceLimitBreach): void => {
     breaches.push(breach);
@@ -266,9 +263,6 @@ export function createResourceLedger(limits: PwbResourceLimits): ResourceLedger 
     recordBreach,
     declareSourcePopulation: (count) => {
       sourcePopulation = count;
-    },
-    declareIndexDepth: (depth) => {
-      indexDepth = depth;
     },
     projectBody: evaluateBody,
     chargeBody: (path, objectId, byteLength) => {
@@ -325,7 +319,9 @@ export function createResourceLedger(limits: PwbResourceLimits): ResourceLedger 
             return { state: 'observed', value: Math.max(sourcePopulation ?? 0, breach ?? 0) };
           }
           case 'maxIndexDepth':
-            return { state: 'observed', value: indexDepth };
+            // A fixed, always-known constant — real, static evidence, not
+            // a running count this ledger keeps, but never Unknown.
+            return { state: 'observed', value: PWB_INDEX_DEPTH };
           case 'maxHumanResponseBytes':
           case 'maxMachineResponseBytes':
             return {

@@ -182,9 +182,18 @@ interface DeriveManifestInput {
   readonly readSeed: (seed: { readonly path: string; readonly objectId: string }) => SeedRead;
 }
 
+type InvalidManifestInput = { readonly kind: 'invalid-input'; readonly reason: string };
 type DeriveManifestResult =
   | { readonly kind: 'manifest'; readonly manifest: ProjectShapeSourceManifest }
-  | { readonly kind: 'invalid-input'; readonly reason: string };
+  | InvalidManifestInput;
+
+// This implementation traverses root index → pillar index → named file.
+// A different depth must have a corresponding traversal before it can be
+// admitted. Registry ceiling enforcement is separate.
+export function discoveryDepthError(indexDepth: number): InvalidManifestInput | undefined {
+  if (indexDepth === PWB_INDEX_DEPTH) return undefined;
+  return { kind: 'invalid-input', reason: `profile index depth must be ${PWB_INDEX_DEPTH} for this discovery traversal` };
+}
 
 // ---------------------------------------------------------------------
 // Closed Markdown link grammar for indexes.
@@ -431,6 +440,8 @@ export function deriveProjectShapeManifest(input: DeriveManifestInput): DeriveMa
   if (discoveryVersion.trim() === '') return { kind: 'invalid-input', reason: 'discoveryVersion is empty' };
 
   const profile = input.profile ?? BUILT_IN_PROJECT_SHAPE_DISCOVERY;
+  const invalidDepth = discoveryDepthError(profile.indexDepth);
+  if (invalidDepth !== undefined) return invalidDepth;
   const rootIndexPath = profile.rootIndex;
   const tree = indexGitTree(input.tree);
   const sources = new Map<string, ManifestSource>();

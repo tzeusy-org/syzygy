@@ -845,11 +845,13 @@ describe('phase A discovery profile', () => {
     });
     const tree = [...TREE, ...added.map(({ entry }) => entry)];
     const git = runner({ tree, blobOverrides: Object.fromEntries(added.map(({ entry, bytes }) => [entry.objectId, bytes])) });
-    const ledger = createResourceLedger(PWB_RESOURCE_LIMITS);
+    const resourceLimits = { ...PWB_RESOURCE_LIMITS, maxIndexDepth: 2 };
+    const ledger = createResourceLedger(resourceLimits);
     const result = observeProjectShape({
       authority: ADMITTING_AUTHORITY,
       read: ({ authority }) => observeProjectShapeSources({
-        repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, authority, profile, ledger,
+        repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit,
+        classifyPhaseA, authority, profile, ledger, resourceLimits,
       }),
     });
     if (result.kind !== 'admitted' || result.result.kind !== 'observed') throw new Error('expected an observation');
@@ -880,17 +882,29 @@ describe('phase A discovery profile', () => {
       indexGitTree(tree), { path: 'about/README.md', objectId: oidOf('about/README.md') }, new Set(), rootIndex,
     )).toEqual({ kind: 'refused', reason: 'not-a-phase-a-seed-path' });
     expect(ledger.summary().passesByIdentity['phase-a-link-discovery']).toBe(3);
+    expect(manifest.indexDepth).toBe(3);
+    expect(ledger.breaches).toEqual([{ limit: 'maxIndexDepth', declared: 2, observed: 3 }]);
+    expect(ledger.summary().byLimit.maxIndexDepth).toEqual({
+      limit: 'maxIndexDepth', declared: 2, observed: { state: 'observed', value: 3 }, remaining: { state: 'observed', value: -1 },
+    });
   });
 
-  it('counts root-independent tree sources when the selected root is absent and accounts for the profile depth', () => {
+  it.each([1, 2, 4, 5, 2.5, NaN, Infinity])('refuses unsupported profile depth %s before any Git call', (indexDepth) => {
     const git = runner();
-    const ledger = createResourceLedger(PWB_RESOURCE_LIMITS);
     const result = observeProjectShapeSources({
-      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, ledger,
-      profile: { ...profile, indexDepth: 5 },
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA,
+      profile: { ...profile, indexDepth },
+    });
+    expect(result).toEqual({ kind: 'invalid-input', reason: 'profile index depth must be 3 for this discovery traversal' });
+    expect(git.calls).toEqual([]);
+  });
+
+  it('counts the root-independent tree sources when the selected root is absent', () => {
+    const git = runner();
+    const result = observeProjectShapeSources({
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, profile,
     });
     if (result.kind !== 'observed') throw new Error('expected an observation with root failure');
-    expect(result.manifest.indexDepth).toBe(5);
     expect(result.manifest.rootIndex).toMatchObject({ path: 'guide/project.md', state: 'missing-at-revision' });
     expect(result.manifest.pillars.map(({ key, state }) => [key, state])).toEqual([
       ['craft-and-care', 'unknown'], ['heart-and-soul', 'unknown'],
@@ -902,10 +916,6 @@ describe('phase A discovery profile', () => {
       ['roster/atlas/butler.toml', 'roster-tree'],
     ]);
     expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual([]);
-    expect(ledger.breaches).toEqual([{ limit: 'maxIndexDepth', declared: 4, observed: 5 }]);
-    expect(ledger.summary().byLimit.maxIndexDepth).toEqual({
-      limit: 'maxIndexDepth', declared: 4, observed: { state: 'observed', value: 5 }, remaining: { state: 'observed', value: -1 },
-    });
   });
 });
 
