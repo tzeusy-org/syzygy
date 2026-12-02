@@ -77,7 +77,7 @@ export function pillarCitationAdmitted(citation: Draft, screen: DossierScreen): 
   try { return screen.screenPath(path) === undefined && !secretPathOf(screen)(path); } catch { return false; }
 }
 
-/** A pillar citation's path is also author-supplied text. Withhold that value throughout the current draft's outputs. */
+/** A citation path is also author-supplied text. A detector match at that boundary withholds the path across the draft's outputs. */
 export function screenPillarCitationMetadata(doc: Draft, screen: DossierScreen): DossierScreen {
   const withheld = new Set<string>();
   for (const { value } of pillarRows(doc)) {
@@ -85,7 +85,7 @@ export function screenPillarCitationMetadata(doc: Draft, screen: DossierScreen):
     if (!isRecord(reason)) continue;
     for (const citation of list(reason['citations'])) {
       const path = isRecord(citation) ? citation['path'] : undefined;
-      if (typeof path === 'string' && !pillarTextAdmitted(path, screen)) withheld.add(path);
+      if (typeof path === 'string' && screen.screenBody(path) === 'secret-detector-match') withheld.add(path);
     }
   }
   if (withheld.size === 0) return screen;
