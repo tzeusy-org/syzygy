@@ -1,0 +1,250 @@
+import { isRecord } from '@syzygy/support';
+import { type CheckFinding, list } from './check-model.js';
+import { deploymentDeclarations, deploymentViewReason, isDeploymentDeclaration } from './deployment-view.js';
+import { BASE_FIELD, MODEL_BOUNDS, VIEW_FIELD, heroOf } from './draft-schema.js';
+import { handleOr } from './finding-names.js';
+import { MANIFEST_FACTS_FORMAT, type ManifestFact, type ManifestFacts } from './manifest-facts.js';
+import { modelIndex, touchesSchema, viewLists, type ModelIndex } from './system-model.js';
+
+type Doc = Readonly<Record<string, unknown>>;
+type Element = ModelIndex['elements'][number];
+type Relationship = ModelIndex['relationships'][number];
+
+export const ARCHITECTURE_ELEMENT_TYPES = [
+  'daemon', 'worker', 'cache', 'database', 'queue', 'bus', 'ingress', 'egress',
+] as const;
+const architectureTypes: ReadonlySet<unknown> = new Set([
+  'service', 'job', 'store', 'external', ...ARCHITECTURE_ELEMENT_TYPES,
+]);
+
+export const SYSTEM_MAP_DECLARATIONS = 'systemMapDeclarations';
+export const SYSTEM_MAP_DECLARATION_LIMIT = 1_000;
+export const SYSTEM_MAP_FACT_PATTERN = '^_manifest-(?:0|[1-9][0-9]*)$';
+
+export interface ArchitecturePopulation {
+  readonly elements: readonly Element[];
+  readonly relationships: readonly Relationship[];
+  readonly bound: 'elements' | 'relationships' | 'both' | null;
+}
+
+function relationshipsAmong(index: ModelIndex, selected: ReadonlySet<unknown>): Relationship[] {
+  return index.relationships.filter(({ relationship }) => selected.has(relationship['from']) && selected.has(relationship['to']));
+}
+
+export function architecturePopulation(index: ModelIndex): ArchitecturePopulation {
+  const elements = index.elements.filter(({ element }) => architectureTypes.has(element['type']) && typeof element['id'] === 'string');
+  const relationships = relationshipsAmong(index, new Set(elements.map(({ element }) => element['id'])));
+  const elementsOverflow = elements.length > MODEL_BOUNDS.graphElements[1];
+  const relationshipsOverflow = relationships.length > MODEL_BOUNDS.graphRelationships[1];
+  const bound = elementsOverflow ? (relationshipsOverflow ? 'both' : 'elements') : (relationshipsOverflow ? 'relationships' : null);
+  return { elements, relationships, bound };
+}
+
+export function architectureHero(doc: Doc): { readonly diagram: Doc; readonly at: string } | undefined {
+  const hero = heroOf(doc);
+  if (hero?.form !== 'figure') return undefined;
+  const diagrams = list(doc['diagrams']);
+  const index = diagrams.findIndex((diagram) => isRecord(diagram) && diagram['id'] === hero.value);
+  const diagram = diagrams[index];
+  return isRecord(diagram) ? { diagram, at: `$.diagrams[${index}]` } : undefined;
+}
+
+function isPlacementView(diagram: Doc): boolean {
+  const home = diagram['home'];
+  const disposition = diagram['disposition'];
+  const view = diagram[VIEW_FIELD];
+  return diagram['kind'] === 'placement' && isRecord(home) && home['kind'] === 'overview'
+    && isRecord(disposition) && disposition['kind'] === 'produced'
+    && isRecord(view) && !Object.hasOwn(view, BASE_FIELD);
+}
+
+export function architectureHeroFindings(doc: Doc, schemaPaths: ReadonlySet<string>): CheckFinding[] {
+  if (touchesSchema('$.hero', schemaPaths)) return [];
+  const index = modelIndex(doc);
+  const population = architecturePopulation(index);
+  const hero = heroOf(doc);
+  if (population.bound !== null || population.elements.length === 0) {
+    return hero?.form === 'omitted' || touchesSchema('$.model', schemaPaths) ? [] : [{
+      kind: 'system-map-hero', at: '$.hero',
+      detail: 'the architecture hero requires a reasoned omission where no moving part is established or the drawing bounds are exceeded',
+    }];
+  }
+  const placement = architectureHero(doc);
+  if (placement !== undefined && [`${placement.at}.kind`, `${placement.at}.home`, `${placement.at}.disposition`, `${placement.at}.${VIEW_FIELD}`]
+    .some((at) => touchesSchema(at, schemaPaths))) return [];
+  if (placement === undefined || !isPlacementView(placement.diagram)) {
+    return [{
+      kind: 'system-map-hero', at: '$.hero',
+      detail: 'the architecture hero names a produced overview placement view without a derived base',
+    }];
+  }
+  const lists = viewLists(placement.diagram);
+  const elements = new Set<unknown>(lists.elements);
+  const relationships = new Set<unknown>(lists.relationships);
+  const findings: CheckFinding[] = [];
+  for (const { element, at } of population.elements) {
+    if (!elements.has(element['id']) && !touchesSchema(at, schemaPaths)) findings.push({
+      kind: 'system-map-element', at, detail: `${handleOr(element['id'], at)}: the architecture hero selects each operating part`,
+    });
+  }
+  for (const { relationship, at } of relationshipsAmong(index, elements)) {
+    if (!relationships.has(relationship['id']) && !touchesSchema(at, schemaPaths)) findings.push({
+      kind: 'system-map-relationship', at, detail: `${handleOr(relationship['id'], at)}: the architecture hero selects each relationship between its parts`,
+    });
+  }
+  return findings;
+}
+
+type CitationStanding = 'admitted' | 'withheld' | 'unavailable';
+type CitationStandingOf = (citation: Doc) => CitationStanding;
+type Binding = { readonly element: string; readonly citation: string };
+type Association =
+  | { readonly fact: string; readonly element: string; readonly citation: string }
+  | { readonly fact: string; readonly reason: DeclarationReason };
+type DeclarationReason = 'excluded-content' | 'source-uncaptured-or-unreachable' | 'reference-unresolvable' | 'missing-evidence';
+type DeclarationScope = Exclude<DeclarationReason, 'missing-evidence'> | 'mapping-coverage-absent';
+
+function inputsOf(doc: Doc): readonly { readonly entry: Doc; readonly at: string }[] {
+  return list(doc[SYSTEM_MAP_DECLARATIONS]).flatMap((entry, i) => (
+    isRecord(entry) ? [{ entry, at: `$.${SYSTEM_MAP_DECLARATIONS}[${i}]` }] : []
+  ));
+}
+
+function coveringCitations(element: Doc, fact: ManifestFact): Doc[] {
+  return list(element['citations']).filter(isRecord).filter((citation) => (
+    typeof citation['id'] === 'string' && citation['path'] === fact.path
+    && typeof citation['startLine'] === 'number' && citation['startLine'] <= fact.lines[0]
+    && typeof citation['endLine'] === 'number' && citation['endLine'] >= fact.lines[1]
+  ));
+}
+
+export function architectureDeclarationFindings(
+  doc: Doc,
+  manifest: ManifestFacts | undefined,
+  schemaPaths: ReadonlySet<string>,
+  standingOf: CitationStandingOf,
+): CheckFinding[] {
+  const field = `$.${SYSTEM_MAP_DECLARATIONS}`;
+  if (touchesSchema(field, schemaPaths)) return [];
+  const facts = new Map(deploymentDeclarations(manifest).map((fact) => [fact.id, fact]));
+  const elements = modelIndex(doc).elementById;
+  const seen = new Set<string>();
+  const findings: CheckFinding[] = [];
+  const add = (at: string, detail: string): void => { findings.push({ kind: 'system-map-declaration', at, detail }); };
+  for (const { entry, at } of inputsOf(doc)) {
+    const id = entry['fact'];
+    if (typeof id !== 'string') continue;
+    const fact = facts.get(id);
+    if (fact === undefined) {
+      add(at, 'this entry names no declaration in the current admitted deployment facts');
+      continue;
+    }
+    if (seen.has(id)) {
+      add(at, `${id}: account for this declaration once`);
+      continue;
+    }
+    seen.add(id);
+    if (entry['reason'] === 'missing-evidence') continue;
+    const named = entry['element'];
+    const found = typeof named === 'string' ? elements.get(named) : undefined;
+    if (found !== undefined && touchesSchema(found.at, schemaPaths)) continue;
+    if (found === undefined || !architectureTypes.has(found.element['type'])
+      || !coveringCitations(found.element, fact).some((citation) => standingOf(citation) === 'admitted')) {
+      add(at, `${id}: the association needs an operating part with an admitted citation covering this declaration`);
+    }
+  }
+  for (const id of facts.keys()) if (!seen.has(id)) add(field, `${id}: supply an association or the missing-evidence reason`);
+  return findings;
+}
+
+interface FactTuple {
+  readonly id: string;
+  readonly fact: string;
+  readonly rule: string;
+  readonly ruleVersion: number;
+  readonly path: string;
+  readonly lines: readonly [number, number];
+}
+
+function retainedFacts(record: unknown, pinned: string): readonly FactTuple[] | null {
+  if (!isRecord(record) || record['pinnedRevision'] !== pinned || record['outcome'] !== 'passed') return null;
+  const member = record['manifestFacts'];
+  if (!isRecord(member) || member['format'] !== MANIFEST_FACTS_FORMAT || member['state'] !== 'derived' || !Array.isArray(member['facts'])) return null;
+  const facts: FactTuple[] = [];
+  const seen = new Set<string>();
+  for (const fact of member['facts']) {
+    if (!isRecord(fact)) return null;
+    const { id, fact: kind, rule, ruleVersion, path, lines } = fact;
+    if (typeof id !== 'string' || typeof kind !== 'string' || typeof rule !== 'string' || typeof ruleVersion !== 'number'
+      || !Number.isSafeInteger(ruleVersion) || typeof path !== 'string' || !Array.isArray(lines) || lines.length !== 2
+      || !Number.isSafeInteger(lines[0]) || !Number.isSafeInteger(lines[1]) || lines[0] < 1 || lines[1] < lines[0] || seen.has(id)) return null;
+    seen.add(id);
+    facts.push({ id, fact: kind, rule, ruleVersion, path, lines: [lines[0], lines[1]] });
+  }
+  return facts;
+}
+
+function sameFact(active: FactTuple, retained: FactTuple | undefined): boolean {
+  return retained !== undefined && active.id === retained.id && active.fact === retained.fact && active.rule === retained.rule
+    && active.ruleVersion === retained.ruleVersion && active.path === retained.path
+    && active.lines[0] === retained.lines[0] && active.lines[1] === retained.lines[1];
+}
+
+function bindingOf(
+  elementId: string | undefined,
+  element: Doc | undefined,
+  fact: ManifestFact,
+  held: (value: Doc) => boolean,
+  standingOf: CitationStandingOf,
+): Binding | 'withheld' | null {
+  if (elementId === undefined || element === undefined || !architectureTypes.has(element['type'])) return null;
+  if (held(element)) return 'withheld';
+  const nominations = coveringCitations(element, fact);
+  const citation = nominations.find((value) => standingOf(value) === 'admitted');
+  if (citation !== undefined && typeof citation['id'] === 'string') return { element: elementId, citation: citation['id'] };
+  return nominations.some((value) => standingOf(value) === 'withheld') ? 'withheld' : null;
+}
+
+const scopeReasons = {
+  manifests: 'source-uncaptured-or-unreachable',
+  withheld: 'excluded-content',
+  'set-apart': 'mapping-coverage-absent',
+  unread: 'mapping-coverage-absent',
+  'values-left-out': 'mapping-coverage-absent',
+  'not-listed': 'mapping-coverage-absent',
+} as const;
+
+export function architectureDeclarations(input: {
+  readonly doc: Doc;
+  readonly pinned: string;
+  readonly manifest: ManifestFacts | undefined;
+  readonly successfulCheck: unknown;
+  readonly held: (value: Doc) => boolean;
+  readonly standingOf: CitationStandingOf;
+}): { readonly declarations: readonly Association[]; readonly scope: DeclarationScope | null } {
+  const { doc, pinned, manifest, successfulCheck, held, standingOf } = input;
+  const active = deploymentDeclarations(manifest);
+  const kept = retainedFacts(successfulCheck, pinned);
+  const retained = new Map(kept?.map((fact) => [fact.id, fact]));
+  const authored = new Map(inputsOf(doc).map(({ entry }) => [entry['fact'], entry]));
+  const elements = modelIndex(doc).elementById;
+  const declarations = active.map((fact): Association => {
+    const entry = authored.get(fact.id);
+    const named = entry?.['element'];
+    const elementId = typeof named === 'string' ? named : undefined;
+    const element = elementId === undefined ? undefined : elements.get(elementId)?.element;
+    const binding = bindingOf(elementId, element, fact, held, standingOf);
+    if (binding === 'withheld') return { fact: fact.id, reason: 'excluded-content' };
+    if (kept === null) return { fact: fact.id, reason: 'source-uncaptured-or-unreachable' };
+    if (!sameFact(fact, retained.get(fact.id))) return { fact: fact.id, reason: 'reference-unresolvable' };
+    if (entry?.['reason'] === 'missing-evidence') return { fact: fact.id, reason: 'missing-evidence' };
+    return binding === null ? { fact: fact.id, reason: 'reference-unresolvable' } : { fact: fact.id, ...binding };
+  });
+  const reason = deploymentViewReason(manifest);
+  if (reason !== null) return { declarations, scope: scopeReasons[reason] };
+  if (kept === null) return { declarations, scope: 'source-uncaptured-or-unreachable' };
+  const retainedDeclarations = kept.filter(isDeploymentDeclaration);
+  const populationsAgree = active.length === retainedDeclarations.length
+    && active.every((fact, i) => sameFact(fact, retainedDeclarations[i]));
+  return { declarations, scope: populationsAgree ? null : 'reference-unresolvable' };
+}

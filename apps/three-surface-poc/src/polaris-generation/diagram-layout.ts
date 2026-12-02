@@ -526,6 +526,24 @@ function edgeLabelPlacement(
   return { edgeLines, wanted, placed, runs };
 }
 
+/** Outline of an architecture node. The sides bow by at most 1.5 units, inside the original layout box. */
+function sketchOutline(left: number, top: number, width: number, height: number): string {
+  const right = left + width, bottom = top + height;
+  const middleX = left + width / 2, middleY = top + height / 2;
+  const path = [
+    `M ${num(left + 7)} ${num(top + 1)}`,
+    `Q ${num(middleX)} ${num(top - 1)} ${num(right - 7)} ${num(top + 1)}`,
+    `Q ${num(right - 1)} ${num(top + 1)} ${num(right - 1)} ${num(top + 7)}`,
+    `Q ${num(right + 1)} ${num(middleY)} ${num(right - 1)} ${num(bottom - 7)}`,
+    `Q ${num(right - 1)} ${num(bottom - 1)} ${num(right - 7)} ${num(bottom - 1)}`,
+    `Q ${num(middleX)} ${num(bottom + 1)} ${num(left + 7)} ${num(bottom - 1)}`,
+    `Q ${num(left + 1)} ${num(bottom - 1)} ${num(left + 1)} ${num(bottom - 7)}`,
+    `Q ${num(left - 1)} ${num(middleY)} ${num(left + 1)} ${num(top + 7)}`,
+    `Q ${num(left + 1)} ${num(top + 1)} ${num(left + 7)} ${num(top + 1)} Z`,
+  ];
+  return `<path class="sketch-outline" d="${path.join(' ')}"/>`;
+}
+
 /**
  * Renders a laid-out diagram as static SVG. Every piece of text passes through
  * `escape`; every attribute value is a number, a path, or an id/class built here.
@@ -540,6 +558,8 @@ export function renderDiagramSvg(
   elementAttributes: (id: string) => string = () => '',
   /** A base element's double border and its display-name line (version 2.35), by node id; none for every other node. */
   decorate: (id: string) => BoxDecoration | undefined = () => undefined,
+  /** The v29 overview architecture hero writes the type on each box and uses the sketch outline. */
+  architectureTypes?: ReadonlyMap<string, string>,
 ): string {
   const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
   const markerId = `arrow-${index}`;
@@ -552,7 +572,8 @@ export function renderDiagramSvg(
   const nodes = diagram.nodes.map((node, i) => {
     const at = layout.nodes[i]!;
     const lines = shown(node.label, node.epistemic, nodeChars, 2);
-    const baseline = at.y + NODE_HEIGHT / 2 + 5 - (lines.length - 1) * 8;
+    const type = architectureTypes?.get(node.id);
+    const baseline = at.y + NODE_HEIGHT / 2 + (type === undefined ? 5 : 10) - (lines.length - 1) * 8;
     const noteX = num(at.x + nodeWidth / 2);
     const decoration = decorate(node.id);
     // A display name's line sits directly under the box, above any note, which moves down by its height (version 2.35).
@@ -562,7 +583,11 @@ export function renderDiagramSvg(
       ? `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle"><tspan x="${noteX}" dy="0">No relationship</tspan><tspan x="${noteX}" dy="16">supplied</tspan></text>`
       : `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle">No relationship supplied</text>`;
     const inner = decoration?.double === true ? doubleRect(at.x, at.y, nodeWidth, NODE_HEIGHT) : '';
-    return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title><rect x="${num(at.x)}" y="${num(at.y)}" width="${nodeWidth}" height="${NODE_HEIGHT}" rx="6"/>${inner}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
+    const outline = architectureTypes === undefined
+      ? `<rect x="${num(at.x)}" y="${num(at.y)}" width="${nodeWidth}" height="${NODE_HEIGHT}" rx="6"/>`
+      : sketchOutline(at.x, at.y, nodeWidth, NODE_HEIGHT);
+    const typeLine = type === undefined ? '' : `<text class="architecture-type" x="${noteX}" y="${num(at.y + 15)}" text-anchor="middle">${escape(type)}</text>`;
+    return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title>${outline}${inner}${typeLine}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
   }).join('');
   const { edgeLines, wanted, placed, runs } = edgeLabelPlacement(diagram, layout, spacing, decorate);
   const edges = diagram.edges.map((edge, i) => {
