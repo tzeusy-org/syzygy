@@ -1011,13 +1011,89 @@ describe('render', () => {
     expect(await renderRun(run, renderDeps())).toMatchObject({ ok: false, refusal: { stage: 'draft' } });
   });
 
-  it('writes each render into a new numbered site directory and never over an earlier one', async () => {
+  it('writes a new numbered site and preserves the earlier test-name page and machine rule version byte for byte', async () => {
     const run = await prepared(draft(), false);
-    const first = await renderRun(run, renderDeps());
+    const earlierRenderer: DossierRenderer = input => {
+      const member = input.local.testNames;
+      if (member?.state !== 'derived') throw new Error('expected an available test-names member');
+      const recognizers = member.recognizers.map(rule => rule.rule === 'js-test-call' ? { ...rule, ruleVersion: 1 } : rule);
+      return renderLocalDossier({ ...input, local: { ...input.local, testNames: { ...member, recognizers } } });
+    };
+    const first = await renderRun(run, renderDeps({ renderer: earlierRenderer }));
+    if (!first.ok) throw new Error(first.refusal.reason);
+    const previous = readSite(first.report.site);
+    expect(previous.get('reference/test-names.html')).toContain('js-test-call version 1');
+    expect(JSON.parse(previous.get('machine.json')!).testNames.recognizers).toContainEqual(expect.objectContaining({ rule: 'js-test-call', ruleVersion: 1 }));
     const second = await renderRun(run, renderDeps());
-    if (!first.ok || !second.ok) throw new Error('render refused');
+    if (!second.ok) throw new Error(second.refusal.reason);
     expect([first.report.site, second.report.site]).toEqual([path.join(run, 'site', '0'), path.join(run, 'site', '1')]);
     expect(fs.readdirSync(path.join(run, 'site')).sort()).toEqual(['0', '1']);
+    expect(readSite(first.report.site)).toEqual(previous);
+    const current = readSite(second.report.site);
+    expect(current.get('reference/test-names.html')).toContain('js-test-call version 2');
+    expect(JSON.parse(current.get('machine.json')!).testNames.recognizers).toContainEqual(expect.objectContaining({ rule: 'js-test-call', ruleVersion: 2 }));
+  });
+
+  it('reports the reason for a screened-out test candidate beyond the file list without asking for any candidate body', async () => {
+    const saved = { origin, commit };
+    const links = Array.from({ length: 250 }, (_, i) => `tests/link-${String(i).padStart(3, '0')}.ts`);
+    const omitted = 'tests/zz/.aws/withheld.ts';
+    const withheldName = 'unread capped declaration';
+    try {
+      origin = path.join(tempDir('dossier-render-capped-test-names-'), 'repository');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+      fs.mkdirSync(path.dirname(path.join(origin, omitted)), { recursive: true });
+      for (const link of links) fs.symlinkSync('../src/kestrel.c', path.join(origin, link));
+      fs.writeFileSync(path.join(origin, omitted), `test('${withheldName}');\n`);
+      git('add', 'tests');
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'capped test names fixture');
+      commit = git('rev-parse', 'HEAD');
+
+      fixturePolicy = new Uint8Array(execFileSync('git', ['-C', REAL_ROOT, 'show', `HEAD:${DOSSIER_POLICY_PATH}`], { env: GIT_ENV }));
+      const screen = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+      if (!screen.ok) throw new Error(screen.why);
+      expect(screen.screen.screenPath(omitted)).toBe('denied-path');
+      const run = await prepared(draft(), false);
+      expect(JSON.parse(fs.readFileSync(path.join(run, 'run.json'), 'utf8')).subject.contentClasses)
+        .toEqual(['code-content', 'project-documentation', 'governance-text']);
+
+      const asked: string[] = [];
+      const result = await renderRun(run, renderDeps({ openReader: options => {
+        const reader = openPinnedObjectReader(options);
+        return {
+          ...reader,
+          readBlobs: async files => {
+            for (const file of files) asked.push(file);
+            return reader.readBlobs(files);
+          },
+          openBlobSession: () => {
+            const session = reader.openBlobSession!();
+            return { ...session, readBlob: async file => { asked.push(file); return session.readBlob(file); } };
+          },
+        };
+      } }));
+      if (!result.ok) throw new Error(result.refusal.reason);
+      expect(asked).toContain('src/kestrel.c');
+      expect(asked.filter(file => file.startsWith('tests/'))).toEqual([]);
+      const site = readSite(result.report.site);
+      const member = JSON.parse(site.get('machine.json')!).testNames;
+      const js = member.recognizers.find((r: { rule: string }) => r.rule === 'js-test-call');
+      expect(js).toMatchObject({ candidates: 251, inferred: 0, unknown: 251, names: 0, filesNotListed: 1, unknownByReason: [
+        { reason: 'excluded-content', files: 1, filesNotListed: 1 },
+        { reason: 'mapping-coverage-absent', files: 250, filesNotListed: 0 },
+      ] });
+      expect(js.files.map((file: { path: string; unknownReason: string }) => [file.path, file.unknownReason]))
+        .toEqual(links.map(link => [link, 'symbolic-link']));
+      expect(JSON.stringify(member)).not.toContain(omitted);
+      const page = site.get('reference/test-names.html')!;
+      expect(page).toContain('<code>excluded-content</code> — 1 file, 1 not listed. Accept the exclusion or use other admitted, screened evidence.');
+      expect(page).toContain('<code>mapping-coverage-absent</code> — 250 files. Resolve the file or coverage limit before checking test names again.');
+      expect(page).not.toContain(omitted);
+      expect(page).not.toContain(withheldName);
+    } finally {
+      ({ origin, commit } = saved);
+    }
   });
 
   it('labels selection history Inferred and the current pin and policy check Observed', async () => {

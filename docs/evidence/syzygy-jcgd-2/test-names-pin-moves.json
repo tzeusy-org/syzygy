@@ -1,0 +1,162 @@
+{
+  "scope": "New historical-draft fixture renders before and after test-name rule version 2",
+  "before_commit": "545e70ffda02460b26fe8cf54749f809c0602472",
+  "after_commit": "3f4519b63f62345e908ef55cb0b3ecd96efad551",
+  "after_capture_count": 2,
+  "fixtures": {
+    "running-example": {
+      "observed_change": "Two newly matched files. One has zero declared names. One is screened, so the test-name salience term becomes partial.",
+      "path_count": 31,
+      "machine_delta": [
+        "/salience/terms/tests/state",
+        "/testNames/recognizers/1/candidates",
+        "/testNames/recognizers/1/files",
+        "/testNames/recognizers/1/inferred",
+        "/testNames/recognizers/1/ruleVersion",
+        "/testNames/recognizers/1/unknown",
+        "/testNames/units"
+      ],
+      "size_delta": [
+        "/pages/13/bytes",
+        "/pages/13/unlabelledWords",
+        "/pages/13/wordsByReadingLevel/1",
+        "/pages/18/bytes",
+        "/pages/18/wordsByReadingLevel/1",
+        "/perPageDepth/1/bytes",
+        "/perPageDepth/1/words",
+        "/perReadingLevel/1",
+        "/totalBytes",
+        "/unlabelledWords"
+      ],
+      "files": [
+        {
+          "path": "machine.json",
+          "before_sha256": "10e2d442e5b799034aaaee2187074bb88b055cedab8fc7885cc9c50ef8e3e886",
+          "after_sha256": "76acbc0e00a8719d0bd2c02da34dce297c1c0bb7c8385a3b7407beb0e9262044",
+          "before_bytes": 55065,
+          "after_bytes": 55772
+        },
+        {
+          "path": "reference/salience.html",
+          "before_sha256": "7626bfc378d9b2feac50d8910272b876f761aee121cc87094bea21c1f2107432",
+          "after_sha256": "2c236a29015002867237d52dbabdd9b4de10bcf537a07bc40599422c49b941ac",
+          "before_bytes": 35926,
+          "after_bytes": 36543
+        },
+        {
+          "path": "reference/test-names.html",
+          "before_sha256": "3d1312061f0f466768b8bf0683c0e97517757c1ea0b5444a592ce587d24a61b7",
+          "after_sha256": "9fff4954c0c4fef0904c970320c7a9c96ddf215dbd6bbefdfdbd0953e175186a",
+          "before_bytes": 32619,
+          "after_bytes": 33330
+        },
+        {
+          "path": "size-report.html",
+          "before_sha256": "1d19c3697454e260df2d3e5a3283fb35687406a69046e39b045feb395764d81d",
+          "after_sha256": "462b5373c6384bcc2295867cf1fb247bce31363aedcd0619cbfa773e28ef6b82",
+          "before_bytes": 33774,
+          "after_bytes": 33774
+        },
+        {
+          "path": "size-report.json",
+          "before_sha256": "a70de9eb6553fa96528a60e340e0f8f25554a60ece3e5dcb1c8f9bdda58cf706",
+          "after_sha256": "621dbdf44227154c1edd697e80e192e0e4b9ff556db06bbc26c194ccddcf98b9",
+          "before_bytes": 7945,
+          "after_bytes": 7945
+        }
+      ]
+    },
+    "old-names": {
+      "path_count": 29,
+      "machine_delta": [
+        "/testNames/recognizers/1/ruleVersion"
+      ],
+      "size_delta": [
+        "/pages/11/bytes",
+        "/pages/11/unlabelledWords",
+        "/pages/11/wordsByReadingLevel/1",
+        "/perPageDepth/1/bytes",
+        "/perPageDepth/1/words",
+        "/perReadingLevel/1",
+        "/totalBytes",
+        "/unlabelledWords"
+      ],
+      "files": [
+        {
+          "path": "machine.json",
+          "before_sha256": "71b2f090dd3e0c02e7e13e4101b6cd60c70eef27d41f9eb583d0754759534a22",
+          "after_sha256": "68f25af4e2b3354795233879f3c75d075318ef43e766d93ed1203e2a5c1913e3",
+          "before_bytes": 45965,
+          "after_bytes": 45965
+        },
+        {
+          "path": "reference/test-names.html",
+          "before_sha256": "e12f874669f04f511abf291a3d902e06e0c834ab5e03dba61c28ed5feab679fb",
+          "after_sha256": "b8d8499979797b6097cb056b33c8c684d20327bf0b6a3bd1a24c8739e1926522",
+          "before_bytes": 31946,
+          "after_bytes": 31918
+        },
+        {
+          "path": "size-report.html",
+          "before_sha256": "a32c792c0650e216da80a77969364e1657ad295fa25deb8f2c82d2f3974c3b53",
+          "after_sha256": "bb4402f6bcd6a5ee39b6b4c0a8ddd9976fd7dd348f771c7437e639847cac39bc",
+          "before_bytes": 33388,
+          "after_bytes": 33388
+        },
+        {
+          "path": "size-report.json",
+          "before_sha256": "89912b4a8b8e3e70e73df65bac360abd0e43e5ed7924c1a7d520191d318ec82e",
+          "after_sha256": "5a4b6b714128714c0a705b6a239f60c16ee112b34a7534dd6aa68dfa82774fb6",
+          "before_bytes": 7381,
+          "after_bytes": 7381
+        }
+      ]
+    },
+    "sequence": {
+      "path_count": 29,
+      "machine_delta": [
+        "/testNames/recognizers/1/ruleVersion"
+      ],
+      "size_delta": [
+        "/pages/11/bytes",
+        "/pages/11/unlabelledWords",
+        "/pages/11/wordsByReadingLevel/1",
+        "/perPageDepth/1/bytes",
+        "/perPageDepth/1/words",
+        "/perReadingLevel/1",
+        "/totalBytes",
+        "/unlabelledWords"
+      ],
+      "files": [
+        {
+          "path": "machine.json",
+          "before_sha256": "a8fedfaf5ad31770fd4e2140d032299c918ee2a68432f826c3ac281c001ed010",
+          "after_sha256": "0adeb4ceec6e6ca602fdd33eae24825315608ae81654d8640bcc2ff970e25bcd",
+          "before_bytes": 43461,
+          "after_bytes": 43461
+        },
+        {
+          "path": "reference/test-names.html",
+          "before_sha256": "e12f874669f04f511abf291a3d902e06e0c834ab5e03dba61c28ed5feab679fb",
+          "after_sha256": "b8d8499979797b6097cb056b33c8c684d20327bf0b6a3bd1a24c8739e1926522",
+          "before_bytes": 31946,
+          "after_bytes": 31918
+        },
+        {
+          "path": "size-report.html",
+          "before_sha256": "02c7b916fa56acd8bc6cc7717dd6897958f946900aa57597cbc9f00a21819e6e",
+          "after_sha256": "ac41f6a8c878d03c58f3d03e72752d424fa879ee9d02e1f97ad2b4f1259ee022",
+          "before_bytes": 33388,
+          "after_bytes": 33388
+        },
+        {
+          "path": "size-report.json",
+          "before_sha256": "aabbe4693880df10a60c9cb3836f7b73c1d23b926fb221efdbff97d6b571273a",
+          "after_sha256": "64e128c9c57bf09cb513e27558e7bbd7258f07fc8753a89c70932d3dd9df08b1",
+          "before_bytes": 7381,
+          "after_bytes": 7381
+        }
+      ]
+    }
+  }
+}

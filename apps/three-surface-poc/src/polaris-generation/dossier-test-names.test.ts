@@ -73,16 +73,44 @@ describe('the test-names reference page (version 2.42)', () => {
     expect(page).not.toContain('<script');
   });
 
+  it('leads with names by directory and puts the applied rules and counts in the closed appendix', () => {
+    const page = site(MEMBER).get(PAGE)!;
+    const caption = '<details class="details test-names-appendix"><summary>Appendix and search coverage</summary>';
+    const [lead, appendix] = page.slice(page.indexOf('<section id="test-names"')).split(caption);
+    expect(lead).toContain('<h2>Repository root</h2>');
+    expect(lead).toContain('<h2>tests/</h2>');
+    expect(lead).toContain('<h2>web/</h2>');
+    expect(lead).toContain('Test test_at_root, in test_root.py at line 1.');
+    expect(lead).toContain('Some matching files could not be checked for test names.');
+    expect(lead).not.toContain('candidate file');
+    expect(appendix).toContain('js-test-call version 1');
+    expect(appendix).toContain('<th scope="col">Files read</th>');
+  });
+
+  it('shows one plain empty sentence and names the version from the current member in the appendix', () => {
+    const empty: LocalTestNames = {
+      ...MEMBER, names: [], units: [],
+      recognizers: ['pytest-test-name', 'js-test-call', 'go-test-function', 'junit-test-method']
+        .map(rule => recognizer(rule, { ruleVersion: rule === 'js-test-call' ? 2 : 1 })),
+    };
+    const files = site(empty);
+    const page = files.get(PAGE)!;
+    expect(page).toContain('<h1>Test names</h1><p class="test-names-empty">No test names were found in readable Python, JavaScript, TypeScript, Go or Java test files.</p><details');
+    expect(page).toContain('js-test-call version 2');
+    expect(page).not.toContain('js-test-call version 1');
+    expect(JSON.parse(files.get('machine.json')!).testNames).toEqual({ page: PAGE, ...empty });
+  });
+
   it('links the page from the contents page and names the member in the machine view', () => {
     const files = site(MEMBER);
     expect(files.get('contents.html')).toContain(`<li><a href="${PAGE}">Test names</a></li>`);
-    const machine = JSON.parse(files.get('machine.json')!) as { testNames: { page: string; state: string; names: unknown[] } };
-    expect([machine.testNames.page, machine.testNames.state, machine.testNames.names.length]).toEqual([PAGE, 'derived', 3]);
+    expect(JSON.parse(files.get('machine.json')!).testNames).toEqual({ page: PAGE, ...MEMBER });
   });
 
   it('states the member Unknown in words when the tree could not be listed', () => {
     const page = site({ format: 'polaris-dossier-test-names/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' }).get(PAGE)!;
-    expect(page).toContain(`<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> Which test names the test files at revision ${REV} declare is Unknown at this render: the pinned tree could not be listed.</p>`);
+    expect(page).toContain(`<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> Test names at revision ${REV} are Unknown because the file list was unavailable.</p>`);
+    expect(page).not.toContain('test-names-appendix');
   });
 
   it('renders no page, link or member without the test-names member or a derived record, keeping those sites\' bytes', () => {

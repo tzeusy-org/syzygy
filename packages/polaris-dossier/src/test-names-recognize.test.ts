@@ -107,10 +107,18 @@ describe('rule pytest-test-name v1', () => {
   });
 });
 
-describe('rule js-test-call v1', () => {
+describe('rule js-test-call', () => {
   it('takes candidates by stem suffix and the __tests__ directory', () => {
     expect(['a.test.ts', 'src/b.spec.jsx', 'c.test.mts', 'd.test.cjs', 'src/__tests__/e.ts', 'f.ts', '.test.ts', 'g.test.d.css', 'h.testing.ts'].map(isJsTestPath))
       .toEqual([true, true, true, true, true, false, false, false, false]);
+  });
+  it('takes exact test stems and supported files below top-level test directories', () => {
+    for (const path of ['test.js', 'tests.mjs', 'src/test.cjs', 'test/foo.js', 'tests/a/b.ts']) {
+      expect(isJsTestPath(path), path).toBe(true);
+    }
+    for (const path of ['src/contest.js', 'testing.js', 'src/test-utils.js', 'test/foo.py', 'src/test/foo.js', 'test.js.txt']) {
+      expect(isJsTestPath(path), path).toBe(false);
+    }
   });
   it('reads suite and test calls with a plain literal first argument, and nothing in comments, strings or templates', () => {
     const text = [

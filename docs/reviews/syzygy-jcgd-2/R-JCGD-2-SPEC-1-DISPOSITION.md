@@ -1,0 +1,14 @@
+# Author disposition of the test-name layouts review
+
+[Observed] The first fresh review returned `FAIL` on commit `157ace3b8a731e783323204be7e91137b4ccbe5f` and specification SHA-256 `cb46fd2f1dcc3fbdd7ba957efed3798feb5ae80fe3dc006eb4af06bee76fad98`. Its verbatim SHA-256 is `61e2a57966571d444015a7560d08cbc5c1678fa3ac07ea46ba3c173fad9f19fa`. [Original review](R-JCGD-2-SPEC-1-RAW.md)
+
+1. **Accept.** Count one RFC2-24 primary reason per Unknown file across the complete per-recognizer population. The machine count and keyboard appendix preserve the counts omitted by the unchanged 250-file display cap, and the reason text names each resolving action. The capped fixture's 251st file changes the reason population without a displayed file identity or body read. Counting the capped slice fails its assertion.
+2. **Accept.** The amended scope accounts for 10 contract consequences and 11 capability obligations, with 9 covered and 2 expressly out of scope. The table maps those obligations to the requirement or the enclosing non-goal. [Coverage](../../../openspec/changes/dossier-test-name-layouts/COVERAGE.md)
+
+[Observed] The scoped confirmation returned `PASS` on commit `6f878a7ee815c276045d85dc969149702524d77d`, specification SHA-256 `aa2d16697ab871888869afc7bb2045d21604ae01492a836b6fdd728f1290dbd4` and coverage SHA-256 `8b89eca990fce4a394f307b150667557931e1846240eb643ac6368dff619c591`. Its verbatim SHA-256 is `7d093ba3a3e55a1d8436718aa9123ba9915d0132f49391a82188c8d0da9e3f82`. The reissued coverage row also removes the punctuation the identifier scanner read as a continuation. [Scoped confirmation](R-JCGD-2-SPEC-1-CONFIRMATION-RAW.md) [Exact requirement](../../../openspec/changes/dossier-test-name-layouts/proposed/polaris-generation/spec.md)
+
+## Ordinary render reachability
+
+[Observed] The later reachability review returned `PASS` on `12c6463257d88c06b4a7a71be4373f25a35fad16`, specification SHA-256 `13d593dffec042929878301a53094d86429f9648e9203f40bfac563bb3d9fded`. Its verbatim SHA-256 is `773350b295082c2645f39ecaaebe9042970920124fff1c3f91f4d4ea32074ce3`. [Reachability review](R-JCGD-2-SPEC-1-REACHABILITY-RAW.md)
+
+**Accept the scope clarification.** The cap applies to the test-name page and `machine.json.testNames`. Both omit the denied file's listing and report its exclusion count. The reviewer found the same nonsecret path in the rough-edge and limitations outputs at both pinned subjects. The 30-file site census recorded zero occurrences of its Git object identity or test declaration. The ordinary render now proves the scenario with the shipped path screen and the default eligible classes. The injected restricted-class case remains a separate component control. Counting only the listed 250 rows removes the one denied file's `excluded-content` count and fails the ordinary render assertion. [Mutation receipt](../../evidence/syzygy-jcgd-2/test-names-capped-screened-reason-witness.json)
