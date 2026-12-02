@@ -721,7 +721,7 @@ export function relationDecisions(doc: Readonly<Record<string, unknown>>, assert
     const relation = element[RELATION_FIELD] as RelationType;
     const own = ends.get(diagram);
     const end = (key: string): EdgeEnd => (typeof element[key] === 'string' ? own?.get(element[key] as string) : undefined);
-    edges.push({ at, id: element['id'], name: elementName('edge', element, at), relation, decision: decideWitness({ asserted: asserted(element), relation, from: end('from'), to: end('to') }, facts) });
+    edges.push({ at, id, name: elementName('edge', element, at), relation, decision: decideWitness({ asserted: asserted(element), relation, from: end('from'), to: end('to') }, facts) });
   });
   // A v11 containment (version 2.23): each group's unit is tested as a node's at levels 1 to 3, and each nesting of a produced containment
   // that `undecided` (the caller's: a figure-kind, depth, size or flat finding) does not name is decided as a `contains` edge from the parent

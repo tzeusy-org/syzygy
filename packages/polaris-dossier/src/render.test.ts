@@ -3496,7 +3496,7 @@ describe('the operator pillar map (v28)', () => {
     expect(files.get('index.html')).not.toContain('live-worker');
   });
 
-  it('uses the v29 overflow text as the first model view when the drawing would exceed its limit', async () => {
+  it('uses the v29 overflow text behind an actual owning figure and retains one claim and fidelity row for each part', async () => {
     const doc = draft28();
     doc.schemaVersion = 'polaris-dossier-local-draft-v29';
     doc.systemMapDeclarations = [];
@@ -3504,16 +3504,43 @@ describe('the operator pillar map (v28)', () => {
       id: `worker-${i}`, label: `Queue worker ${i}`, type: 'worker', epistemic: 'inferred',
       citations: [cite(`c-worker-${i}`, 'src/kestrel.c', 1, 1)],
     }));
+    doc.model.relationships = [{
+      id: 'dispatch', from: 'worker-0', to: 'worker-1', relation: 'calls', label: 'Dispatch work',
+      epistemic: 'inferred', citations: [cite('c-dispatch', 'src/kestrel.c', 1, 1)],
+    }];
     const run = await prepared(doc, false);
     const { overview, machine } = await renderedPillars(run);
     const expectedIds = Array.from({ length: 41 }, (_, i) => `worker-${i}`);
     expect(machine.systemMap).toEqual({
-      state: 'text-only', reason: null, bound: 'elements', elements: expectedIds, relationships: [], declarations: [], declarationReason: null,
+      state: 'text-only', reason: null, bound: 'elements', elements: expectedIds, relationships: ['dispatch'], declarations: [], declarationReason: null,
     });
-    const figure = overview.match(/<figure class="architecture-map"[^]*?<\/figure>/u)?.[0] ?? '';
+    const textFigure = (page: string): string => page.match(/<figure class="architecture-map"[^]*?<\/figure>/u)?.[0] ?? '';
+    const figure = textFigure(overview);
     expect(figure).toContain('Text map. The checked model exceeds the drawing limit of 40 parts.');
     expect(figure).not.toContain('<svg');
     expect([...figure.matchAll(/data-claim-id="(worker-\d+)"/gu)].map(match => match[1])).toEqual(expectedIds);
+    expect(figure.match(/data-claim-id="dispatch"/gu)).toHaveLength(1);
+
+    const earlier = {
+      id: 'handoff', title: 'Worker handoff', kind: 'boundary', relationship: 'How work enters the queue',
+      question: 'Where does the queue hand off work?', home: { kind: 'section', target: 'held-section' },
+      view: { elements: ['worker-0', 'worker-1'], relationships: ['dispatch'] },
+      disposition: { kind: 'produced', assetIds: ['handoff'] },
+    };
+    doc.diagrams = [earlier];
+    doc.figurePlan[2] = { home: earlier.home, question: earlier.question, kind: 'boundary', figure: earlier.id };
+    const together = await prepared(doc, false);
+    const represented = await renderedPillars(together);
+    expect(represented.machine.systemMap).toEqual(machine.systemMap);
+    const fallback = textFigure(represented.overview);
+    expect(fallback).toMatch(/data-system-map-element="worker-0"[^]*?<a href="poles\/2\.html#figure-handoff">Worker handoff<\/a>/u);
+    expect(fallback).not.toMatch(/data-claim-id="(?:worker-0|worker-1|dispatch)"/u);
+    const primary = represented.files.get('poles/2.html') ?? '';
+    for (const identity of ['worker-0', 'worker-1', 'dispatch']) expect(primary.match(new RegExp(`data-claim-id="${identity}"`, 'gu'))).toHaveLength(1);
+
+    const { review } = await handedPacket(together);
+    const packet = JSON.parse(fs.readFileSync(path.join(review.report.directory, 'packet.json'), 'utf8')) as Doc;
+    expect(packet.modelClaims).toEqual([...expectedIds, 'dispatch']);
   });
 
   it('uses one registry and named targets, keeping depth advice out of the frozen check and reading ledger', async () => {
