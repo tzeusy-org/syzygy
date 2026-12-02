@@ -597,6 +597,13 @@ a term before that block in the reading order or at a shallower depth; it is adv
 issues schema v27. Earlier drafts check and render as before.
 
 With the term order version effective, Polaris has 39 requirements and 852 scenarios.
+
+[Figure accessibility amendment 2.86](openspec/changes/dossier-figure-accessibility) is agent-adopted in A-379.
+It replaces REQ-polaris-generation-034 after term order 2.78. Provider drawings name their captions and describe their lists.
+Draft-preview drawings describe their lists with the summary and Mermaid source outside the description target.
+The provider golden covers the changed HTML and recomputed size counts.
+
+With figure accessibility effective, Polaris has 39 requirements and 855 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
