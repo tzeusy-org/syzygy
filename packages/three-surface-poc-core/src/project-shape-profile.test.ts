@@ -22,8 +22,8 @@ describe('built-in project shape profile', () => {
       'roster-tree': false,
     });
     expect(profile.treePopulations).toEqual([
-      { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md' },
-      { rule: 'roster-tree', pathPattern: 'roster/<key>/butler.toml', companion: 'MANIFESTO.md' },
+      { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md', rootIndexRequired: false },
+      { rule: 'roster-tree', pathPattern: 'roster/<key>/butler.toml', companion: 'MANIFESTO.md', rootIndexRequired: false },
     ]);
   });
 

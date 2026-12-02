@@ -22,6 +22,7 @@ import { INVENTORY_INFERRED, errno, inventoryOfRecord, type OpenedRun } from './
 import { briefStandardsOf, buildDesignPacket, standardsInput, readLatestSite, type DesignPacketBuild } from './design-review.js';
 import { CLASS_NOT_CONSENTED, unconsentedClass } from './class-gate.js';
 import { unitOf } from './relation-witness.js';
+import { screenPillarCitationMetadata } from './pillar-check.js';
 import { admittedPillarDraft, screenedPillarDraft } from './pillar-review.js';
 import { fidelityCoverageHold } from './coverage-hold.js';
 import { baseViewsAt, edgeRelationsAt, expandFigureModel } from './render-relations.js';
@@ -159,7 +160,9 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
 
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, deps.now())(placementSubjectOf(subject));
   if (!screenLoad.ok) return { ok: false, stage: 'screen', reason: screenLoad.why };
-  const screen = screenLoad.screen;
+  const scopedScreen = screenPillarCitationMetadata(draftView, screenLoad.screen);
+  if (!scopedScreen.ok) return { ok: false, stage: 'screen', reason: scopedScreen.why };
+  const { screen } = scopedScreen;
   const withheldUnits = withheldDiagramUnits(draftView, screen);
   // A v22 draft's `passesBy` reasons (version 2.66) are the author's text the packet carries to the reviewer: each is screened as any
   // agent-written text is, and one that screening does not admit, whatever the exclusion, goes in Syzygy's words, failing closed.

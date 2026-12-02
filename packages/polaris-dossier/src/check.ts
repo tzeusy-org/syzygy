@@ -16,7 +16,7 @@ import { REVISION_FILE, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { figureFitClass, readerAdvice, type ReaderAdvice } from './reader-advice.js';
 import { RUN_ADVICE_FILE, computeRunAdvice, mechanismEntries, writeRunAdvice } from './run-advice.js';
 import { figureFit, type FigureFit } from './figure-fit.js';
-import { admittedSectionPaths, pillarDepthAdvice, type PillarDepthAdvice } from './pillar-check.js';
+import { admittedSectionPaths, pillarDepthAdvice, screenPillarCitationMetadata, type PillarDepthAdvice } from './pillar-check.js';
 import { architectureDeclarationFindings, architectureHeroFindings, overflowSelection, withArchitectureOverflow } from './architecture-map.js';
 import { systemMapCandidateAdvice, type SystemMapCandidateAdvice } from './architecture-inventory.js';
 import { readingDifference, readingLedger, type ReadingDifference, type ReadingLedger } from './reading-ledger.js';
@@ -258,7 +258,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   }
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, started)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
-  const screen = screenLoad.screen;
+  const scopedScreen = plan.command === 'check' && isRecord(doc) ? screenPillarCitationMetadata(doc, screenLoad.screen) : screenLoad;
+  if (!scopedScreen.ok) return refuse('screen', scopedScreen.why);
+  const { screen } = scopedScreen;
   if (isRecord(doc) && hasWithheldHeroIdentity(doc, secretPathOf(screen))) {
     return refuse('screen', 'the hero identity is withheld by screening');
   }

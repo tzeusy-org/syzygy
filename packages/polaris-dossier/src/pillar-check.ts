@@ -3,7 +3,7 @@ import { line, list, text, type CheckFinding } from './check-model.js';
 import { hasPillarForm, LOCAL_DRAFT_SCHEMA_VERSION_V28 } from './draft-schema.js';
 import { PILLARS, PILLARS_FIELD, type PillarId } from './pillars.js';
 import { sectionPlacement } from './reading-ledger.js';
-import { secretPathOf, type DossierScreen } from './screen.js';
+import { secretPathOf, type DossierScreen, type ScreenLoad } from './screen.js';
 
 type Draft = Readonly<Record<string, unknown>>;
 type PillarRow = { readonly at: string; readonly value: Draft };
@@ -74,7 +74,38 @@ export function pillarTextAdmitted(value: unknown, screen: DossierScreen): value
 export function pillarCitationAdmitted(citation: Draft, screen: DossierScreen): boolean {
   const path = citation['path'];
   if (typeof path !== 'string' || !pillarTextAdmitted(citation['id'], screen)) return false;
-  try { return screen.screenPath(path) === undefined && !secretPathOf(screen)(path); } catch { return false; }
+  try {
+    return screen.screenBody(path) !== 'secret-detector-match' && screen.screenPath(path) === undefined && !secretPathOf(screen)(path);
+  } catch { return false; }
+}
+
+/** Apply every agent-text detector to the author-supplied path. The body active-content scan governs content, while the path itself
+ * stays locator data. A detector match withholds that value across the current draft's outputs. */
+export function screenPillarCitationMetadata(doc: Draft, screen: DossierScreen): ScreenLoad {
+  const withheld = new Set<string>();
+  for (const { value } of pillarRows(doc)) {
+    const reason = value['notApplicable'];
+    if (!isRecord(reason)) continue;
+    for (const citation of list(reason['citations'])) {
+      const path = isRecord(citation) ? citation['path'] : undefined;
+      if (typeof path !== 'string' || withheld.has(path)) continue;
+      try {
+        if (screen.screenBody(path) === 'secret-detector-match') withheld.add(path);
+      } catch { return { ok: false, why: 'screening could not decide a pillar citation path' }; }
+    }
+  }
+  if (withheld.size === 0) return { ok: true, screen };
+  return { ok: true, screen: {
+    ...screen,
+    screenPath: (file) => {
+      const outcome = screen.screenPath(file);
+      return withheld.has(file) && outcome !== 'denied-path' ? 'secret-detector-match' : outcome;
+    },
+    screenBody: (body, file) => body === file && withheld.has(body) ? 'secret-detector-match' : screen.screenBody(body, file),
+    screenTargetBody: (body, file) => withheld.has(file) ? { kind: 'excluded', outcome: 'secret-detector-match' } : screen.screenTargetBody(body, file),
+    contentClass: (file) => withheld.has(file) ? undefined : screen.contentClass(file),
+    stageOf: (file) => withheld.has(file) ? undefined : screen.stageOf(file),
+  } };
 }
 
 type LocatedCitation = { readonly at: string; readonly value: Draft };
