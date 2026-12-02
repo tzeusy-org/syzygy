@@ -5,7 +5,7 @@ import { DOSSIER_REQUESTED_ASSETS, QUESTION_FILE } from '@syzygy/polaris-generat
 import { sha256 } from '@syzygy/support';
 import { audienceGuidance } from './audience.js';
 import { readSec3 } from './doctrine-quote.js';
-import { CLARIFICATION_ANSWER_KINDS, LOCAL_DRAFT_SCHEMA_VERSION, QUOTATION_FORM, SESSION_ID_RULE, TASK_ROUTE_MAX, TASK_ROUTE_MIN, TASK_ROUTE_STEP_MAX, UNDERSTANDING_ITEMS, draftSchemaDocument } from './draft-schema.js';
+import { CLARIFICATION_ANSWER_KINDS, LOCAL_DRAFT_SCHEMA_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V27, QUOTATION_FORM, SESSION_ID_RULE, TASK_ROUTE_MAX, TASK_ROUTE_MIN, TASK_ROUTE_STEP_MAX, UNDERSTANDING_ITEMS, draftSchemaDocument } from './draft-schema.js';
 import { PERMITTING_ARM_ENABLED, decideExecutionRule, executionRuleSection, type ExecutionRule, type PermittingArm } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH, SOURCE_SCREENING_RULE, type GateSources } from './gate-sources.js';
 import { isoOf } from './iso-of.js';
@@ -13,6 +13,7 @@ import { launchedMarkerState } from './launched.js';
 import type { Outcome } from './outcome.js';
 import { reverifyPinnedRevision, type ReverifyOptions, type ReverifyRefusal, type ReverifyResult } from './reverify.js';
 import { poleLimitOf, type RunConfig } from './run-config.js';
+import { HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
 import { sourceBindingSha256, type RunSubject } from './run-record.js';
 import { READER_STANDARDS_VERSION, composeReaderStandards, readerStandardsSection, V1_SELECTION, type ComposedStandards } from './reader-standards.js';
 import { CLI_ENTRY, LIBRARY_ENTRY, SERVER_ENTRY } from './derive-rules.js';
@@ -84,7 +85,8 @@ import { issuedBriefStatement } from './launch-statements.js';
  * the terminology paragraph brief v20 added changed (`term`, `aliases`, one term to an entry, no bold), and nothing else.
  * v35 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): brief v34 issuing draft schema v27, its version line, draft-schema line
  * and one paragraph (`INTRODUCED_IN_PARAGRAPH`) immediately after the terminology paragraph, and nothing else. */
-export const BRIEF_VERSION = 'polaris-dossier-brief-v35';
+const HISTORICAL_BRIEF_VERSION = 'polaris-dossier-brief-v35';
+export const BRIEF_VERSION = PILLAR_BRIEF_VERSION;
 /** The paragraph brief v35 places immediately after the terminology paragraph (version 2.78), the requirement's text verbatim. */
 export const INTRODUCED_IN_PARAGRAPH = 'Set `introducedIn` on each terminology item to the `id` of the block whose text first explains the term to a reader: the '
   + 'introduction, a subsection\'s answer, or a block of a section\'s, subsection\'s or deep dive\'s `paragraphs`. Introduce a term before the argument '
@@ -232,6 +234,8 @@ export interface BriefInput {
   readonly copy: BriefCopy | null;
   /** The reader standards composed from the selected shape packs (version 2.4); version 1's text where omitted. */
   readonly readerStandards?: ComposedStandards;
+  readonly historical?: boolean;
+  readonly effectivePoleLimit?: number;
 }
 
 /** The sentence before the reader standards that names what the heading's digest is of: the skill's reference file for version 1's
@@ -246,19 +250,22 @@ export function renderBrief(input: BriefInput): string {
   const standards = input.readerStandards ?? composeReaderStandards(V1_SELECTION);
   const commit = subject.pinnedRevision.commit;
   const deadlineEnds = input.issuedAt + declared.deadline.seconds * 1000;
+  const historical = input.historical === true;
+  const briefVersion = historical ? HISTORICAL_BRIEF_VERSION : BRIEF_VERSION;
+  const schemaVersion = historical ? LOCAL_DRAFT_SCHEMA_VERSION_V27 : LOCAL_DRAFT_SCHEMA_VERSION;
   const topicLines = BRIEF_TOPICS.map((topic) => `- \`${topic.id}\`: ${topic.text}`);
   const optional = DOSSIER_REQUESTED_ASSETS.filter((asset) => !asset.required).map((asset) => `\`${asset.id}\` (${asset.kind})`);
   const budget = (value: number | null, unit: string): string => (value === null ? `no ${unit} budget declared` : `${value} ${unit}s`);
   return [
     '# Polaris dossier brief',
     '',
-    `- Brief version: \`${BRIEF_VERSION}\``,
+    `- Brief version: \`${briefVersion}\``,
     `- Run: \`${input.runId}\``,
     `- Repository role: ${subject.repository.role} (Inferred); governance-root material keeps this same repository identity.`,
     `- Repository: ${subject.repository.url} (\`${subject.repository.repositoryId}\`)`,
     `- Pinned revision: \`${commit}\` (${input.revisionLabel ?? 'pinned commit'})`,
     ...(input.copy === null ? [`- Clone: \`${subject.clone.path}\`, declared at init (Inferred); use this exact read location`] : briefCopyLines(input.copy)),
-    `- Draft schema: \`${LOCAL_DRAFT_SCHEMA_VERSION}\`, in \`${RUN_LAYOUT.draftSchema}\` beside this brief (sha256 \`${input.schemaSha256}\`)`,
+    `- Draft schema: \`${schemaVersion}\`, in \`${RUN_LAYOUT.draftSchema}\` beside this brief (sha256 \`${input.schemaSha256}\`)`,
     `- Issued: ${isoOf(input.issuedAt)}, on Syzygy's clock`,
     '',
     `Write one dossier of this repository at the pinned revision. Your draft names that revision in \`pinnedRevision\` and the schema version in \`schemaVersion\`; a draft naming another revision is refused. Write it to \`${RUN_LAYOUT.drafts}/next.json\` in the run directory and run \`syzygy dossier check <run>\`; repair every finding and check again. Write nothing else of Syzygy's: Syzygy re-checks everything it relies on.`,
@@ -272,12 +279,22 @@ export function renderBrief(input: BriefInput): string {
     '',
     ...audienceGuidance(declared.audience),
     '',
-    'The owner set four reader topics for a dossier, in this order. A reader of the finished dossier must be able to answer each question:',
-    '',
-    ...topicLines,
-    '',
-    `Write one section per topic, in this order, each section's \`id\` the topic's id (${BRIEF_TOPICS.map((topic) => `\`${topic.id}\``).join(', ')}). The advantages are the ones the maintainers themselves state, inside the first topic and cited; never a comparison of your own. Optional assets: ${optional.join(', ')}. A topic the clone does not answer keeps its section with an \`unresolved\` disposition naming the missing evidence.`,
-    '',
+    ...(historical ? [
+      'The owner set four reader topics for a dossier, in this order. A reader of the finished dossier must be able to answer each question:',
+      '',
+      ...topicLines,
+      '',
+      `Write one section per topic, in this order, each section's \`id\` the topic's id (${BRIEF_TOPICS.map((topic) => `\`${topic.id}\``).join(', ')}). The advantages are the ones the maintainers themselves state, inside the first topic and cited; never a comparison of your own. Optional assets: ${optional.join(', ')}. A topic the clone does not answer keeps its section with an \`unresolved\` disposition naming the missing evidence.`,
+      '',
+    ] : [
+      'Account for each of the thirteen areas in the dossier. Use sections that answer these reader questions.',
+      '',
+      ...PILLAR_QUESTION_FILE.public.briefTopics.map((question, index) => '- ' + PILLARS[index]!.title + ' (' + question.id + '). ' + question.text),
+      '',
+      'Write one `pillars` row for every identity. Use `covered` with one or more distinct section IDs, `notApplicable` with a source-based Inferred claim and its own citations, or `unknown` with a reason. You can assign a section to several pillars. Group sections into Poles that suit the repository.',
+      'For the why section, make the argument from the maintainers’ stated purpose and advantages. Cite them and mark missing evidence Unknown. Consult `pillarDepthAdvice` in the JSON result of `syzygy dossier check <run>` when revising a covered pillar, then check the draft again.',
+      '',
+    ]),
     THESIS_BASIS_PARAGRAPH,
     '',
     FIGURE_KINDS_PARAGRAPH,
@@ -318,7 +335,7 @@ export function renderBrief(input: BriefInput): string {
     '',
     '## Poles',
     '',
-    `Divide the sections into Poles in \`poles\`: at most ${poleLimitOf(declared)}, this run's Pole limit, each a short label (under the rules for an element's short label) and the sections it holds, every section in exactly one. Choose the Poles from what the repository holds, each holding a substantial share of its documentation; never fill a fixed template, such as a server and a client, where the repository says little about one of them. Name in \`whySection\` the section that answers why the project exists. Syzygy renders a landing page holding the title, that section and a map of the Poles, then one page per Pole; the why section's own Pole links back to the landing page rather than repeating it, and a Pole holding only that section has no page of its own. A Pole is a page boundary and carries no claim. A draft with no \`poles\` keeps its sections on one page.`,
+    `Divide the sections into Poles in \`poles\`: at most ${input.effectivePoleLimit ?? poleLimitOf(declared)}, this run's Pole limit, each a short label (under the rules for an element's short label) and the sections it holds, every section in exactly one. Choose the Poles from what the repository holds, each holding a substantial share of its documentation; never fill a fixed template, such as a server and a client, where the repository says little about one of them. Name in \`whySection\` the section that answers why the project exists. Syzygy renders a landing page holding the title, that section and a map of the Poles, then one page per Pole; the why section's own Pole links back to the landing page rather than repeating it, and a Pole holding only that section has no page of its own. A Pole is a page boundary and carries no claim. A draft with no \`poles\` keeps its sections on one page.`,
     '',
     WORTH_KNOWING_PARAGRAPH,
     '',
@@ -408,7 +425,7 @@ export function renderBrief(input: BriefInput): string {
   ].join('\n');
 }
 
-export type BriefStage = 'run' | 'reverify' | 'issued-already' | 'launch-record' | 'doctrine' | 'write';
+export type BriefStage = 'run' | 'reverify' | 'issued-already' | 'launch-record' | 'doctrine' | 'question-file' | 'write';
 
 export interface BriefRefusal {
   readonly command: 'brief';
@@ -429,8 +446,8 @@ export interface BriefReport {
   readonly run: string;
   readonly brief: string;
   readonly draftSchema: string;
-  readonly briefVersion: typeof BRIEF_VERSION;
-  readonly schemaVersion: typeof LOCAL_DRAFT_SCHEMA_VERSION;
+  readonly briefVersion: typeof BRIEF_VERSION | typeof HISTORICAL_BRIEF_VERSION;
+  readonly schemaVersion: typeof LOCAL_DRAFT_SCHEMA_VERSION | typeof LOCAL_DRAFT_SCHEMA_VERSION_V27;
   readonly pinnedRevision: string;
   readonly issuedAt: string;
   readonly deadlineEndsAt: string;
@@ -519,11 +536,18 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
       disclosures: [...new Set([...DISCLOSURES, ...checked.disclosures])],
     } };
   }
-  const { subject, declared } = checked.record;
+  const { subject, declared, questionFile, defaultPoleLimit } = checked.record;
 
   const issued = [RUN_LAYOUT.brief, RUN_LAYOUT.draftSchema, RUN_LAYOUT.briefRecord].filter((name) => fs.existsSync(path.join(run, name)));
   if (issued.length > 0) return refuse('issued-already', `the run already holds ${issued.join(', ')}: a run is briefed once, and its deadline clock has started`);
 
+  const historical = questionFile === null || sameQuestionFile(questionFile, HISTORICAL_QUESTION_BINDING);
+  if (!historical && !sameQuestionFile(questionFile, PILLAR_QUESTION_BINDING)) {
+    return refuse('question-file', 'the run does not bind a recognized question file for issuing its brief');
+  }
+  const briefVersion = historical ? HISTORICAL_BRIEF_VERSION : BRIEF_VERSION;
+  const schemaVersion = historical ? LOCAL_DRAFT_SCHEMA_VERSION_V27 : LOCAL_DRAFT_SCHEMA_VERSION;
+  const effectivePoleLimit = poleLimitOf(declared, defaultPoleLimit);
   const copy = { copy: null } as const;
 
   const doctrine = readSec3(deps.sources.recordsRoot);
@@ -537,18 +561,19 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
   // Shape packs (version 2.4): selected from the pinned tree's trait profile, they supply RS-11's technology dimensions.
   const selection = shapePackSelection(await shapePackTraits(subject, deps, issuedAt));
   const standards = composeReaderStandards(selection.packs);
-  const schemaText = `${JSON.stringify(draftSchemaDocument({ pinnedRevision: subject.pinnedRevision.commit, maxQuestions: declared.maxQuestions }), null, 2)}\n`;
+  const schemaText = `${JSON.stringify(draftSchemaDocument({ pinnedRevision: subject.pinnedRevision.commit, maxQuestions: declared.maxQuestions }, schemaVersion), null, 2)}\n`;
   const schemaSha256 = sha256(schemaText);
-  const briefText = renderBrief({ runId, subject, declared, issuedAt, schemaSha256, executionRule, revisionLabel: checked.revision.label, copy: copy.copy, readerStandards: standards });
+  const briefText = renderBrief({ runId, subject, declared, issuedAt, schemaSha256, executionRule, revisionLabel: checked.revision.label, copy: copy.copy, readerStandards: standards, historical, effectivePoleLimit });
   const deadlineEnds = issuedAt + declared.deadline.seconds * 1000;
   const record = {
     format: BRIEF_RECORD_FORMAT,
-    briefVersion: BRIEF_VERSION,
+    briefVersion,
     role: 'authoring',
     runId,
     pinnedRevision: subject.pinnedRevision.commit,
     sourceBindingSha256: sourceBindingSha256(subject),
-    schemaVersion: LOCAL_DRAFT_SCHEMA_VERSION,
+    schemaVersion,
+    ...(historical ? {} : { questionFile, effectivePoleLimit }),
     guidanceVersion: DOSSIER_GUIDANCE_VERSION,
     readerStandards: { version: READER_STANDARDS_VERSION, sha256: standards.sha256, ...(standards.packs === null ? {} : { packs: standards.packs }) },
     shapePacks: selection.record,
@@ -578,8 +603,8 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
       run,
       brief: path.join(run, RUN_LAYOUT.brief),
       draftSchema: path.join(run, RUN_LAYOUT.draftSchema),
-      briefVersion: BRIEF_VERSION,
-      schemaVersion: LOCAL_DRAFT_SCHEMA_VERSION,
+      briefVersion,
+      schemaVersion,
       pinnedRevision: subject.pinnedRevision.commit,
       issuedAt: isoOf(issuedAt),
       deadlineEndsAt: isoOf(deadlineEnds),

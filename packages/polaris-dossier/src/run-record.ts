@@ -1,11 +1,12 @@
 import * as path from 'node:path';
-import { BoundedJsonError, QUESTION_FILE_FORMAT, parseBoundedJson, questionFileBinding, type QuestionFileBinding } from '@syzygy/polaris-generation-core/live';
+import { BoundedJsonError, QUESTION_FILE_FORMAT, parseBoundedJson, type QuestionFileBinding } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { dossierLocator, isNormalisedLocator } from './launch-identity.js';
 import type { SourceVisibility } from '@syzygy/polaris-generation-core/live';
 import { DOSSIER_POLICY_PATHS, type PolicyBinding } from './policy-snapshot.js';
 import type { GovernedKind } from './governed.js';
-import { validateRunConfig, type RunConfig, type RunConfigRefusal } from './run-config.js';
+import { CURRENT_DEFAULT_POLE_LIMIT, validateRunConfig, type RunConfig, type RunConfigRefusal } from './run-config.js';
+import { PILLAR_QUESTION_BINDING, sameQuestionFile } from './pillars.js';
 
 /** The run configuration as the run directory stores it (`run.json`).
  *
@@ -63,9 +64,12 @@ export interface RecordedRunConfig {
    * SHA-256, so a result names the instrument whose public topics its brief carried and whose held-out part it may be graded by. Written
    * by every init since 2.27; null for a record written before, whose question file is Unknown. Inferred, like the rest of the record. */
   readonly questionFile: QuestionFileBinding | null;
+  readonly defaultPoleLimit?: typeof CURRENT_DEFAULT_POLE_LIMIT;
 }
 
-export function recordRunConfig(config: RunConfig, subject: RunSubject, questionFile: QuestionFileBinding | null = questionFileBinding()): RecordedRunConfig {
+export function recordRunConfig(
+  config: RunConfig, subject: RunSubject, questionFile: QuestionFileBinding | null, defaultPoleLimit?: typeof CURRENT_DEFAULT_POLE_LIMIT,
+): RecordedRunConfig {
   return {
     format: RUN_RECORD_FORMAT,
     mode: 'operator-agent',
@@ -76,6 +80,7 @@ export function recordRunConfig(config: RunConfig, subject: RunSubject, question
     principal: { name: config.operator, declaredBy: 'operator', credentialIdentity: 'Unknown' },
     subject,
     questionFile,
+    ...(defaultPoleLimit === undefined ? {} : { defaultPoleLimit }),
   };
 }
 
@@ -98,7 +103,7 @@ function declaredInput(config: RunConfig): Record<string, unknown> {
 export function encodeRunRecord(config: RunConfig, subject: RunSubject): string {
   // Written only in the normalised form (046, line 17); the legacy form is read, never written.
   if (!isNormalisedLocator(subject.repository.url)) throw new Error('a run record carries the normalised URL only');
-  const record = recordRunConfig(config, subject);
+  const record = recordRunConfig(config, subject, PILLAR_QUESTION_BINDING, config.poleLimit === null ? CURRENT_DEFAULT_POLE_LIMIT : undefined);
   return `${JSON.stringify({ ...record, declared: declaredInput(config) }, null, 2)}\n`;
 }
 
@@ -110,9 +115,10 @@ const RECORD_JSON_LIMITS = Object.freeze({ maxBytes: 65_536, maxNodes: 256, maxD
 const RECORD_KEYS = ['declared', 'declaredBy', 'format', 'label', 'mode', 'modelVersionProvider', 'principal', 'subject'];
 /** Since 2.27 a record also names its question file; one written before carries the eight keys above and is read with it Unknown. */
 const RECORD_KEYS_WITH_QUESTION_FILE = [...RECORD_KEYS.slice(0, 7), 'questionFile', ...RECORD_KEYS.slice(7)];
+const RECORD_KEYS_WITH_POLE_DEFAULT = [...RECORD_KEYS_WITH_QUESTION_FILE, 'defaultPoleLimit'].sort();
 
 /** A recorded question-file binding, validated in full; a description of the fault otherwise. */
-function readQuestionFileBinding(value: unknown): QuestionFileBinding | string {
+export function readQuestionFileBinding(value: unknown): QuestionFileBinding | string {
   if (!isRecord(value) || Object.keys(value).sort().join(',') !== 'format,sha256,version' || value['format'] !== QUESTION_FILE_FORMAT
     || !Number.isSafeInteger(value['version']) || (value['version'] as number) < 1
     || typeof value['sha256'] !== 'string' || !/^[0-9a-f]{64}$/u.test(value['sha256'])) return `questionFile must carry exactly the ${QUESTION_FILE_FORMAT} format, a version and a SHA-256`;
@@ -136,8 +142,12 @@ export function readRunRecord(text: string): ReadRunRecordResult {
     return { ok: false, legacy: true, detail: 'legacy polaris-dossier-run/1 cannot continue under the declared-source model; keep its artifacts and start a new run with dossier init; no file was migrated or changed' };
   }
   const keys = Object.keys(fields).sort();
-  if (keys.join(',') !== RECORD_KEYS.join(',') && keys.join(',') !== RECORD_KEYS_WITH_QUESTION_FILE.join(',')) {
-    return { ok: false, detail: `run.json carries fields ${keys.join(', ')}; expected ${RECORD_KEYS_WITH_QUESTION_FILE.join(', ')} (questionFile absent only in a record written before it)` };
+  const hasDefault = Object.hasOwn(fields, 'defaultPoleLimit');
+  const expected = hasDefault ? [RECORD_KEYS_WITH_POLE_DEFAULT] : [RECORD_KEYS, RECORD_KEYS_WITH_QUESTION_FILE];
+  if (!expected.some((shape) => keys.join(',') === shape.join(','))) {
+    const fieldsExpected = hasDefault ? RECORD_KEYS_WITH_POLE_DEFAULT.join(', ')
+      : `${RECORD_KEYS_WITH_QUESTION_FILE.join(', ')} (questionFile absent only in a record written before it)`;
+    return { ok: false, detail: `run.json carries fields ${keys.join(', ')}; expected ${fieldsExpected}` };
   }
   if (fields['format'] !== RUN_RECORD_FORMAT || fields['mode'] !== 'operator-agent' || fields['declaredBy'] !== 'operator'
     || fields['label'] !== 'Inferred' || fields['modelVersionProvider'] !== NO_PROVIDER_MODEL_VERSION) {
@@ -155,7 +165,11 @@ export function readRunRecord(text: string): ReadRunRecordResult {
   if (typeof subject === 'string') return { ok: false, detail: `run.json subject is invalid: ${subject}` };
   const questionFile = 'questionFile' in fields ? readQuestionFileBinding(fields['questionFile']) : null;
   if (typeof questionFile === 'string') return { ok: false, detail: `run.json ${questionFile}` };
-  return { ok: true, record: recordRunConfig(config.config, subject, questionFile) };
+  if (hasDefault && (fields['defaultPoleLimit'] !== CURRENT_DEFAULT_POLE_LIMIT || config.config.poleLimit !== null
+    || !sameQuestionFile(questionFile, PILLAR_QUESTION_BINDING))) {
+    return { ok: false, detail: 'run.json defaultPoleLimit requires value 6, the exact version 2 question file and no declared Pole limit' };
+  }
+  return { ok: true, record: recordRunConfig(config.config, subject, questionFile, hasDefault ? CURRENT_DEFAULT_POLE_LIMIT : undefined) };
 }
 
 type Fields = Readonly<Record<string, unknown>>;

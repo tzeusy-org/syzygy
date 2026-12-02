@@ -705,6 +705,14 @@ export interface LocalCodeMarks {
   readonly notes: readonly { readonly line: number; readonly block: string }[];
 }
 
+export type LocalPillar = { readonly id: string; readonly title: string } & (
+  | { readonly disposition: 'covered'; readonly sections: readonly string[]; readonly partial: boolean; readonly declaredBy: 'author' }
+  | { readonly disposition: 'notApplicable'; readonly reason: DraftParagraph }
+  | { readonly disposition: 'unknown'; readonly reason: string }
+);
+
+export type LocalPillars = { readonly kind: 'legacy' } | { readonly kind: 'accounted'; readonly rows: readonly LocalPillar[] };
+
 export interface LocalRenderInput {
   /** The checked draft in the renderer's shape. `sourceIds` name only sources Syzygy read and screening admitted, and may be empty. No
    * part of it renders while the draft layer is Unknown. */
@@ -712,6 +720,7 @@ export interface LocalRenderInput {
   /** The dossier's title while the draft layer is Unknown, when the draft's own title is draft content and is not shown. */
   readonly withheldTitle: string;
   readonly draftLayer: LocalDraftLayer;
+  readonly pillars?: LocalPillars;
   /** Every claim block of the draft (introduction, section and deep-dive paragraphs and children), by id. */
   readonly blocks: ReadonlyMap<string, LocalBlock>;
   /** The glossary: the understanding record's terminology. */

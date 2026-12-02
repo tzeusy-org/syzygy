@@ -21577,11 +21577,28 @@ def attended_view_cases(tmp, witnesses, failures):
 
 def pillar_accounting_cases(tmp, witnesses, failures):
     """Keep the exact 034 predecessor, reviewed bytes and rollback binding."""
+    global _VBASE_SELFTEST_GIT_ROOT
     original = read_text(ROOT, PILLAR_ACCOUNTING_SPEC)
     if original is None:
         return
     tree = Path(tmp) / "pillar-accounting"
+    # This continuation needs the protected predecessor's real tags and ancestry.
+    subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(ROOT), str(tree)],
+                   check=True, capture_output=True)
+    protected = local_git(ROOT, "rev-parse", "refs/remotes/origin/main")
+    assert protected is not None
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", protected.decode("ascii").strip()],
+                   cwd=tree, check=True, capture_output=True)
     scratch(ROOT, tree)
+    saved_git_root = _VBASE_SELFTEST_GIT_ROOT
+    _VBASE_SELFTEST_GIT_ROOT = None
+    try:
+        _pillar_accounting_controls(tree, original, witnesses, failures)
+    finally:
+        _VBASE_SELFTEST_GIT_ROOT = saved_git_root
+
+
+def _pillar_accounting_controls(tree, original, witnesses, failures):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_pillar_accounting_row(line))

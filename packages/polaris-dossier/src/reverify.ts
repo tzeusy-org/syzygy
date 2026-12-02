@@ -8,7 +8,10 @@ import { isEarlierPolicy, restartExplanation, samePolicy } from './policy-snapsh
 import { buildDossierScreen } from './screen.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { governedSubject, type GovernedDecision } from './governed.js';
-import { readRunRecord, sourceBindingSha256, type RecordedRunConfig } from './run-record.js';
+import { readQuestionFileBinding, readRunRecord, sourceBindingSha256, type RecordedRunConfig } from './run-record.js';
+import { PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, sameQuestionFile } from './pillars.js';
+import { poleLimitOf } from './run-config.js';
+import type { QuestionFileBinding } from '@syzygy/polaris-generation-core/live';
 import { RUN_LAYOUT } from './state-directory.js';
 import { RUN_TREE_BOUNDS, readBoundedText, readCause } from './run-tree-read.js';
 
@@ -58,7 +61,7 @@ const DISCLOSURES = [
 const BRIEF_RECORD_LIMITS = Object.freeze({ maxBytes: 262_144, maxNodes: 4096, maxDepth: 8 });
 
 /** The agent tool and provider the brief record states, once the run is briefed (R-POLARIS-DOSSIER-S3-GATES-2 finding 6). */
-function briefDeclaredAgent(run: string): { readonly state: 'unbriefed' } | { readonly state: 'ok'; readonly tool: string; readonly provider: string; readonly commit: string; readonly sourceBinding: string } | { readonly state: 'invalid'; readonly why: string } {
+function briefDeclaredAgent(run: string): { readonly state: 'unbriefed' } | { readonly state: 'ok'; readonly tool: string; readonly provider: string; readonly commit: string; readonly sourceBinding: string; readonly pillarBinding?: { readonly questionFile: QuestionFileBinding; readonly poleLimit: number } } | { readonly state: 'invalid'; readonly why: string } {
   let text: string;
   try {
     // The reader rule under 262,144 bytes (syzygy-3efd.76).
@@ -79,7 +82,19 @@ function briefDeclaredAgent(run: string): { readonly state: 'unbriefed' } | { re
   if (typeof commit !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u.test(commit)) return { state: 'invalid', why: 'it states no full pinned revision' };
   const sourceBinding = (record as Record<string, unknown>)['sourceBindingSha256'];
   if (typeof sourceBinding !== 'string' || !/^[0-9a-f]{64}$/u.test(sourceBinding)) return { state: 'invalid', why: 'it states no declared-source binding' };
-  return { state: 'ok', tool, provider, commit, sourceBinding };
+  const fields = record as Record<string, unknown>;
+  if (fields['briefVersion'] !== PILLAR_BRIEF_VERSION) {
+    if (Object.hasOwn(fields, 'questionFile') || Object.hasOwn(fields, 'effectivePoleLimit')) {
+      return { state: 'invalid', why: 'a legacy brief carries a current question-file or Pole-limit binding' };
+    }
+    return { state: 'ok', tool, provider, commit, sourceBinding };
+  }
+  const questionFile = readQuestionFileBinding(fields['questionFile']);
+  const poleLimit = fields['effectivePoleLimit'];
+  if (typeof questionFile === 'string' || !sameQuestionFile(questionFile, PILLAR_QUESTION_BINDING) || typeof poleLimit !== 'number' || !Number.isSafeInteger(poleLimit) || poleLimit < 1) {
+    return { state: 'invalid', why: 'it cannot establish the recorded question file and effective Pole limit' };
+  }
+  return { state: 'ok', tool, provider, commit, sourceBinding, pillarBinding: { questionFile, poleLimit } };
 }
 
 export async function reverifyPinnedRevision(runDir: string, sources: GateSources, now: number, options: ReverifyOptions = {}): Promise<ReverifyResult> {
@@ -132,6 +147,13 @@ export async function reverifyPinnedRevision(runDir: string, sources: GateSource
   }
   if (briefed.state === 'ok' && briefed.sourceBinding !== sourceBindingSha256(subject)) {
     refusals.push({ code: 'source-changed', reason: 'the declared repository, clone, pin, visibility, policy or eligible classes differ from the bound brief; start a new run' });
+  }
+  if (briefed.state === 'ok') {
+    const binding = briefed.pillarBinding;
+    const matches = binding === undefined ? !sameQuestionFile(read.record.questionFile, PILLAR_QUESTION_BINDING)
+      : sameQuestionFile(read.record.questionFile, binding.questionFile)
+        && poleLimitOf(declared, read.record.defaultPoleLimit) === binding.poleLimit;
+    if (!matches) refusals.push({ code: 'declared-changed', reason: 'the run question file or effective Pole limit differs from the bound brief' });
   }
   if (refusals.length > 0) return refuse();
   let paths: readonly string[];
