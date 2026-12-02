@@ -4315,6 +4315,21 @@ URLALIGN_SUBJECTS = {
 }
 
 
+ATTENDED_VIEW_CHANGE = "polaris-dossier-p111-supervisor-composition"
+ATTENDED_VIEW_HOME = f"{CHANGES}/{ATTENDED_VIEW_CHANGE}"
+ATTENDED_VIEW_SPEC = f"{ATTENDED_VIEW_HOME}/proposed/polaris-generation/spec.md"
+ATTENDED_VIEW_UNION = f"{ATTENDED_VIEW_HOME}/GOVERNING-DEPENDENCIES.json"
+ATTENDED_VIEW_TAG = "polaris-dossier-p111-supervisor-composition-v2.87"
+ATTENDED_VIEW_STATUS_PREFIX = f"[Attended operator view amendment 2.87]({ATTENDED_VIEW_HOME})"
+ATTENDED_VIEW_INDEX_PREFIX = f"| [`{ATTENDED_VIEW_CHANGE}`]("
+ATTENDED_VIEW_COUNT_SCOPE = "With the attended operator view"
+ATTENDED_VIEW_COUNT_PREFIX = f"{ATTENDED_VIEW_COUNT_SCOPE} version effective, Polaris has "
+ATTENDED_VIEW_REPLACES = (POLARIS_ID + "048",)
+ATTENDED_VIEW_SUBJECTS = {
+    ATTENDED_VIEW_SPEC: "50bebcd4c5d4892e42ccb9866da11b48b446fee564e35669e579f1ae84020334",
+}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -6208,6 +6223,56 @@ def urlalign_delta(root, findings):
                for ident in URLALIGN_REPLACES)
 
 
+def is_attended_view_row(line):
+    return _is_reviewed_version_row(line, ATTENDED_VIEW_TAG, ATTENDED_VIEW_SUBJECTS)
+
+
+def attended_view_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_attended_view_row(line)]
+
+
+def attended_view_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), ATTENDED_VIEW_TAG,
+                                    ATTENDED_VIEW_SUBJECTS, plain_revert=True)
+    return None
+
+
+def attended_view_binding(root):
+    """Verify the attended operator view over the effective v2.85 supervisor."""
+    return _reviewed_version_binding(
+        root, attended_view_rows(root), attended_view_disposition,
+        version_tag=ATTENDED_VIEW_TAG, subjects_map=ATTENDED_VIEW_SUBJECTS,
+        spec=ATTENDED_VIEW_SPEC, predecessor=urlalign_binding,
+        predecessor_label="v2.85 attended URL supervisor",
+        version="v2.87", label="attended operator view",
+    )
+
+
+def attended_view_delta(root, findings):
+    """Count the replacement against the exact v2.85 member with both parsers."""
+    baseline = read_text(root, URLALIGN_SPEC) or ""
+    ident = ATTENDED_VIEW_REPLACES[0]
+    member = [(row["name"], row["scenarios"]) for row in _polaris_blocks_manual(baseline)
+              if row["section"] == "MODIFIED" and tuple(row["ids"]) == (ident,)]
+    independent = [(name, scenarios) for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                   if section == "MODIFIED" and tuple(ids) == (ident,)]
+    if len(member) != 1 or member != independent:
+        findings.append("POLARIS attended operator view: exact predecessor 048 is unavailable")
+        return 0
+    name, scenarios = member[0]
+    current = {ident: {"name": name, "scenarios": scenarios}}
+    successor = read_text(root, ATTENDED_VIEW_SPEC) or ""
+    by_id, issues_a = compose_figure_by_id(current, successor, ATTENDED_VIEW_REPLACES)
+    by_name, issues_b = compose_figure_by_name(current, successor, ATTENDED_VIEW_REPLACES)
+    if issues_a or issues_b or by_id != by_name:
+        findings.append("POLARIS attended operator view: replacement methods disagree")
+        return 0
+    return len(by_id[ident]["scenarios"]) - len(scenarios)
+
+
 def vbase_screening_git_matches(root, git_root, claims, historical, retirement, source, commit):
     rows = git_adoption_rows(git_root, commit)
     if (vbase_screening_rows(rows) != claims
@@ -7441,6 +7506,14 @@ def check_outcomes(root, report):
         subjects_seen += len(URLALIGN_SUBJECTS)
     r1 += urlalign_records
     r2 += urlalign_subjects
+    attended_view, attended_records, attended_subjects = attended_view_binding(root)
+    if attended_view_disposition(root, attended_view_rows(root)):
+        records += 2
+    elif attended_view is not None or attended_records or attended_subjects:
+        records += 1
+        subjects_seen += len(ATTENDED_VIEW_SUBJECTS)
+    r1 += attended_records
+    r2 += attended_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -9345,6 +9418,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, urlalign_amendment, URLALIGN_REPLACES)
             pa += extra_a
             pb += extra_b
+        attended_view, attended_records, attended_subjects = attended_view_binding(root)
+        findings += attended_records + attended_subjects
+        if attended_view is not None:
+            a, extra_a = compose_figure_by_id(a, attended_view, ATTENDED_VIEW_REPLACES)
+            b, extra_b = compose_figure_by_name(b, attended_view, ATTENDED_VIEW_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -9729,6 +9809,13 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, urlalign_amendment, URLALIGN_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS attended URL supervisor: selected census projections disagree")
+        selected_population = by_id
+    attended_view, _records, _subjects = attended_view_binding(root)
+    if attended_view is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, attended_view, ATTENDED_VIEW_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, attended_view, ATTENDED_VIEW_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS attended operator view: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -10213,6 +10300,8 @@ def polaris_expected(root, findings):
         n_scen += leanrun_delta(root, findings)
     if urlalign_binding(root)[0] is not None:
         n_scen += urlalign_delta(root, findings)
+    if attended_view_binding(root)[0] is not None:
+        n_scen += attended_view_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -10591,6 +10680,9 @@ def check_generated(root, pop, report):
     urlalign_amendment, _records, _subjects = urlalign_binding(root)
     if urlalign_amendment is not None:
         files += tracked(root, URLALIGN_HOME)
+    attended_view, _records, _subjects = attended_view_binding(root)
+    if attended_view is not None:
+        files += tracked(root, ATTENDED_VIEW_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -10702,7 +10794,7 @@ def check_generated(root, pop, report):
                         (depview_amendment, DEPVIEW_UNION),
                         (tord_amendment, TORD_UNION),
                         (leanrun_amendment, LEANRUN_UNION),
-                        (urlalign_amendment, URLALIGN_UNION)):
+                        (urlalign_amendment, URLALIGN_UNION), (attended_view, ATTENDED_VIEW_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -12049,6 +12141,21 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in urlalign_fields) or any(
                 "Agent adoption" in line for line in index_rows):
             findings.append("The attended URL supervisor is described as adopted while it is not in force")
+    attended_view, _records, _subjects = attended_view_binding(root)
+    view_fields = scoped_route_lines(status, (ATTENDED_VIEW_STATUS_PREFIX,))
+    view_rows = rows.get(ATTENDED_VIEW_CHANGE, [])
+    if attended_view is not None:
+        examined += 2
+        identity = attended_view_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and ATTENDED_VIEW_TAG in line for line in view_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the attended operator view to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or view_fields != [f"{ATTENDED_VIEW_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the attended operator view to {identity}")
+    elif ATTENDED_VIEW_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in view_fields) or any(
+                "Agent adoption" in line for line in view_rows):
+            findings.append("The attended operator view is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -12246,6 +12353,13 @@ def check_routes(root, pop, report):
             declarations.append(match.groups() if match else None)
         selected = 1 if screening_state == "effective" else 0
         advice_state, _advice, _records, _subjects = p5_advice_binding(root)
+        if attended_view_binding(root)[0] is not None:
+            if scoped_route_lines(status, (ATTENDED_VIEW_COUNT_SCOPE,)) != [
+                    f"{ATTENDED_VIEW_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact attended operator view census")
+            want = (want[0], str(int(want[1]) - attended_view_delta(root, findings)))
+        elif scoped_route_lines(status, (ATTENDED_VIEW_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an attended operator view census while it is not in force")
         if urlalign_binding(root)[0] is not None:
             if scoped_route_lines(status, (URLALIGN_COUNT_SCOPE,)) != [
                     f"{URLALIGN_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -13147,7 +13261,7 @@ def inputs(root):
     paths |= {DEPVIEW_UNION, *DEPVIEW_SUBJECTS}
     paths |= {TORD_UNION, *TORD_SUBJECTS}
     paths |= {LEANRUN_UNION, *LEANRUN_SUBJECTS}
-    paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS}
+    paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS, ATTENDED_VIEW_UNION, *ATTENDED_VIEW_SUBJECTS}
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
 
@@ -21095,6 +21209,75 @@ def urlalign_cases(tmp, witnesses, failures):
            and urlalign_binding(tree) == (None, [], []), baseline=True)
 
 
+def attended_view_cases(tmp, witnesses, failures):
+    """Keep the exact 048 predecessor, reviewed bytes and rollback binding."""
+    original = read_text(ROOT, ATTENDED_VIEW_SPEC)
+    if original is None:
+        return
+    tree = Path(tmp) / "attended-operator-view"
+    scratch(ROOT, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_attended_view_row(line))
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{ATTENDED_VIEW_SPEC}"
+    row = (f"| A-9903 | 2026-12-02 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert {oid}` | `{ATTENDED_VIEW_TAG}` |\n")
+
+    def record(name, rel, old, new, expected, findings, passed, baseline=False):
+        mutant = f"attended-operator-view-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": findings,
+                          "outcome": ("held" if baseline else "killed") if passed else "SURVIVED"})
+        if not passed:
+            failures.append(mutant)
+
+    ledger.write_text(pending)
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no effective amendment", [],
+           attended_view_binding(tree) == (None, [], []), baseline=True)
+    ledger.write_text(pending + row)
+    subject, r1, r2 = attended_view_binding(tree)
+    findings = []
+    delta = attended_view_delta(tree, findings)
+    record("effective", AGENT_ADOPTIONS, "<no row>", row, "one exact MODIFIED requirement and delta +6",
+           r1 + r2 + findings,
+           subject == original and not r1 and not r2 and not findings and delta == 6, baseline=True)
+
+    prior_rows = [line for line in pending.splitlines(keepends=True) if is_urlalign_row(line)]
+    assert len(prior_rows) == 1
+    original_prior = prior_rows[0]
+    without_prior = pending.replace(original_prior, "")
+    ledger.write_text(without_prior + row)
+    subject, r1, r2 = attended_view_binding(tree)
+    record("missing-v2.85", AGENT_ADOPTIONS, original_prior, "",
+           "R1 refuses without the exact effective predecessor", r1 + r2,
+           subject is None and not r2 and any("prior v2.85" in failure for failure in r1))
+
+    wrong_snapshot = snapshot.replace("/blob/", "/tree/")
+    ledger.write_text(pending + row.replace(snapshot, wrong_snapshot))
+    subject, r1, r2 = attended_view_binding(tree)
+    record("incorrect-snapshot", AGENT_ADOPTIONS, snapshot, wrong_snapshot,
+           "R1 refuses an unbound adoption row", r1 + r2,
+           subject is None and not r2 and any("does not name" in failure for failure in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / ATTENDED_VIEW_SPEC
+    old, new = "the corresponding state SHALL be Unknown", "the corresponding state is available"
+    assert original.count(old) == 1
+    spec.write_text(original.replace(old, new))
+    subject, r1, r2 = attended_view_binding(tree)
+    record("unreviewed-text", ATTENDED_VIEW_SPEC, old, new, "R2 refuses a changed review subject", r1 + r2,
+           subject is None and not r1 and len(r2) == 1 and ATTENDED_VIEW_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-9904 | 2026-12-02 | `8a468bc` | Veto A-9903 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore effective v2.85", [],
+           attended_view_disposition(tree, attended_view_rows(tree)) == "A-9904"
+           and attended_view_binding(tree) == (None, [], [])
+           and urlalign_binding(tree)[0] is not None, baseline=True)
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -22521,7 +22704,8 @@ def project_source_example_history(root):
                               and not is_choice_row(line.rstrip("\n"))
                               and not is_migpar_row(line.rstrip("\n"))
                               and not is_impfacts_row(line.rstrip("\n"))
-                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))
+                              and not is_attended_view_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -22535,14 +22719,16 @@ def project_source_example_history(root):
     prefixes = (P5_ADVICE_STATUS_PREFIX, P5_ADVICE_COUNT_SCOPE, CHOICE_STATUS_PREFIX, CHOICE_COUNT_SCOPE,
                 MIGPAR_STATUS_PREFIX, MIGPAR_COUNT_SCOPE, IMPFACTS_STATUS_PREFIX, IMPFACTS_COUNT_SCOPE,
                 WALK_STATUS_PREFIX, WALK_COUNT_SCOPE, TNAMES_STATUS_PREFIX, TNAMES_COUNT_SCOPE,
-                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE, URLALIGN_STATUS_PREFIX, URLALIGN_COUNT_SCOPE)
+                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE, URLALIGN_STATUS_PREFIX, URLALIGN_COUNT_SCOPE,
+                ATTENDED_VIEW_STATUS_PREFIX, ATTENDED_VIEW_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
     lines = index.read_text(encoding="utf-8").splitlines(keepends=True)
     index.write_text("".join(
         P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
-        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX)) else line
+        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX,
+                                                       ATTENDED_VIEW_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -23172,6 +23358,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: tord_cases(tmp, base, w, f),
         lambda w, f: leanrun_cases(tmp, base, w, f),
         lambda w, f: urlalign_cases(tmp, w, f),
+        lambda w, f: attended_view_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(families, witnesses, failures)
