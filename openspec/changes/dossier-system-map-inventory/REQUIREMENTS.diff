@@ -1,0 +1,82 @@
+--- openspec/changes/dossier-overview-architecture/proposed/polaris-generation/spec.md
++++ openspec/changes/dossier-system-map-inventory/proposed/polaris-generation/spec.md
+@@ -1,3 +1,3 @@
+-# Overview architecture system map
+-
+-Candidate version 2.89. The agent adoption row and version tag bind this amendment. The full MODIFIED REQ-polaris-generation-034 replaces the pillar-accounting version 2.88 for the operator-agent architecture map specified below.
++# Candidate inventory for the operator system map
++
++Candidate successor over the exact overview architecture 2.89 member.
+@@ -580,0 +581,17 @@
++
++For a v29 operator-agent draft with a valid shape and identities, an admitted author-facing report, and a passing credential check where one is required, the ordinary draft check SHALL report `systemMapCandidateAdvice`. Use only the pinned tree, screened manifest facts and citations the check already examines. The advice changes neither the stored check nor its outcome, readiness, site output, provider-mode behavior or prior-schema output. It issues no additional blob read and reads no inventory session document.
++
++Use these fixed signals:
++
++- `cron-script` for a regular Git blob at `cron/<name>.sh`, with one to 128 ASCII letters, digits, underscores or hyphens in the name. The conventional directory and script name provide a path-only hint. The rule reads no schedule or script semantics. It gives no line range even when a draft cites several admitted spans.
++- `workflow-schedule` for the exact `schedule` event on an existing screened `workflow-trigger` fact. Carry that recognizer, rule version, path and inclusive source range. It identifies the workflow's declared trigger. It attaches to no particular job and establishes no valid cron expression or operating schedule.
++- `redis-client` for an existing screened `dependency` fact with exact name `redis` or `ioredis` and a declaration under npm `dependencies` or Python `project.dependencies`. Carry the one exact allow-listed name, the existing recognizer and rule version, path and inclusive declaration range. Development, testing and optional groups are out of scope. It is a declaration hint and makes no claim about resolution, any environment marker, a service, a connection or use at runtime.
++- `withheld-infrastructure` for an existing Compose, Kubernetes or Terraform recognizer file whose manifest body outcome is `secret-detector-match`, `active-content` or `redacted-body`. Give only the screened path, recognizer and version, with Unknown reason `excluded-content`. The row carries no line range, object identifier or body-derived value and raises no advice.
++
++A named signal requires a regular Git blob, a citable path, a current path class of `code-content` allowed by the run's existing class gate, and a path and all directory prefixes that pass the existing secret-path predicate. The path must also pass the screen as agent text. Keep the manifest readers' scope for vendored, generated and test paths and apply the same exclusion to cron scripts. Unclassified paths, paths missing consent, paths of another class, and hits on denied or secret-matching paths carry no named row. This leaves the bound policy and source-admission behavior unchanged. All three available signal kinds are Inferred.
++
++An admitted, resolvable citation in the draft triggers a row's `missing-model` advice if no compatible model element has an admitted, resolvable citation fitting the same signal. For a cron script this means the same path. For either manifest signal it means the same path and a range covering both endpoints of the declaration. A `job` element fits a cron or schedule signal. A `service`, `external`, `cache`, `database`, `queue` or `store` element fits a Redis signal. Unavailable, out-of-range and withheld citations meet neither condition. Give advice on its row once.
++
++The identity tuple is path, inclusive start, inclusive end, kind, recognizer, numeric rule version and exact allow-listed Redis name. An absent range uses fixed position zero for both coordinates, and absent recognizer, version and name use empty string, zero and empty string. Identity includes no draft citation identity. Deduplicate on the whole tuple and sort using that tuple in order, numbers numerically and strings in code-unit order. This treats repeated sightings as one candidate, and distinguishes the two Redis names at the same path and range. Show up to 250 rows from the ordered population, with advice only on those rows. Report measured and omitted distinct rows. No omitted row gives an extra advisory.
++
++Distinguish the display bound from scope. If the pinned tree could not be listed, report Unknown with `source-uncaptured-or-unreachable`, no candidate rows and Unknown measured and omitted counts. If it was listed, give measured counts and disclose a partial signal population when the manifest facts cannot be read, their existing bounds truncate the applicable recognizers or shared fact list, applicable files or fields were withheld or unread, or a matching cron-script path was withheld. This disclosure carries a fixed condition and names no excluded source. The measured count describes the observed enumeration of candidate rows under these rules. It makes no assertion about the count of runtime parts, other databases or clients, HTTP routes or other scheduled work.
+@@ -3796,0 +3814,54 @@
++
++#### Scenario: A cron-script hint under the committed path class
++
++- **WHEN** the ordinary v29 operator-agent draft check with admitted output checks a pinned regular blob at `cron/nightly.sh` under the committed 3.0.0 policy, with two different admitted draft citation ranges and no compatible model element
++- **THEN** one Inferred `cron-script` row names the screened path, carries no source range, and gives one `missing-model` advice
++- **AND** a compatible job citing an admitted resolvable range on that path ends the advice without changing the candidate identity.
++
++#### Scenario: A declared workflow schedule and no inferred job assignment
++
++- **WHEN** an existing screened checked workflow at the pin declares `schedule` and the draft cites its complete range
++- **THEN** one Inferred `workflow-schedule` row carries the existing rule, version and inclusive range and uses the ordinary compatibility advice
++- **AND** a shorter range or wrong element type does not resolve the advice; the row does not assign the trigger to a workflow job, validate a cron expression or assert execution.
++
++#### Scenario: Same-line declared Redis clients
++
++- **WHEN** a screened one-line npm runtime dependency manifest contains both exact client names, alongside otherwise equivalent development, optional and near-name controls
++- **THEN** the two distinct exact runtime names give two Inferred rows in the prescribed total order, with the common range and one name per row
++- **AND** equivalent repetition or input permutation leaves their identities, counts and order unchanged.
++
++#### Scenario: A withheld infrastructure file gives a path-only candidate
++
++- **WHEN** existing manifest derivation reads a class-admitted regular Compose, Kubernetes or Terraform file with a screenable path and screening withholds its body
++- **THEN** the author-facing output has one Unknown `withheld-infrastructure` row with `excluded-content`, its recognizer version and path
++- **AND** the row has no range, body, object identity or advice, and no additional blob read occurs.
++
++#### Scenario: Path or class refusals give no named signal
++
++- **WHEN** a source reaches a path, prefix, class, file mode or set-apart refusal, or an admitted `etc/cron.d/Makefile` reaches the candidate grammar
++- **THEN** the report gives no named signal for that source and no new blob read; existing screening, class and set-apart rules remain in force
++- **AND** conventional unclassified paths under the current policy remain excluded.
++
++#### Scenario: A compatible citation actually resolves
++
++- **WHEN** the checked draft cites a measured manifest candidate and another citation on a nominally compatible model element is withheld, out of range, on another path or covers only one endpoint
++- **THEN** that model citation does not clear the advice
++- **AND** a fully admitted, resolvable range covering the same declaration does clear it.
++
++#### Scenario: Canonical capped rows and advice
++
++- **WHEN** 251 distinct admitted candidate rows are measured after deduplication and the first omitted row would independently qualify for advice
++- **THEN** the ordinary report measures 251, shows the first 250 in canonical order and counts one omitted row, with no additional advice for that row
++- **AND** input order and redundant sightings do not change the displayed rows or counts.
++
++#### Scenario: Incomplete observation remains distinguishable from display omission
++
++- **WHEN** the pinned tree cannot be listed, or the tree is listed but applicable manifest or cron evidence is incomplete under the existing gates or limits
++- **THEN** an unlisted tree gives the fixed Unknown reason with no rows or numeric counts, while a listed tree gives its measured counts with a scoped partial indication
++- **AND** a display-only bound does not make an otherwise available scope partial.
++
++#### Scenario: Inventory advice stays in the admitted ordinary v29 check report
++
++- **WHEN** the same draft and inputs run through the normal passing and failing checks, a required credential refusal, a prior operator draft, and provider mode
++- **THEN** the candidate addition is confined to the admitted v29 author-facing report, changes no ordinary findings, verdict or stored record and introduces no source-body read or inventory document read
++- **AND** the frozen prior schema and provider output match the predecessor.
