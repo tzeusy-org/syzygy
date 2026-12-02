@@ -1,4 +1,4 @@
-// P-74 limb 1 describes the installed built-in grammar without loading a profile.
+// P-74 describes the installed built-in grammar. Registry loading is separate.
 import { deepFreeze } from '@syzygy/support';
 
 import {
@@ -12,17 +12,14 @@ import {
   VISION_HEADINGS,
 } from './project-shape-extraction.js';
 import {
+  BUILT_IN_PROJECT_SHAPE_DISCOVERY,
   EXTRACTION_CLASSES,
-  PILLAR_KEYS,
-  PWB_INDEX_DEPTH,
-  PWB_ROOT_INDEX_PATH,
   SOURCE_RULE_NEEDS_ROOT_INDEX,
   type ExtractionClass,
   type PillarKey,
   type SourceRule,
 } from './project-shape-manifest.js';
 import {
-  PILLAR_LABELS,
   PRECEDENCE_COLUMNS,
   PRECEDENCE_HEADING,
   ROOT_SUMMARY_HEADING,
@@ -165,9 +162,7 @@ const grammarRows: readonly GrammarRow[] = [
 // consume the same built-in constants from manifest and extraction.
 export const BUILT_IN_PROJECT_SHAPE_PROFILE: ProjectShapeProfile = deepFreeze({
   profileVersion: 'project-shape-profile-v1',
-  rootIndex: PWB_ROOT_INDEX_PATH,
-  indexDepth: PWB_INDEX_DEPTH,
-  pillars: PILLAR_KEYS.map(key => ({ key, label: PILLAR_LABELS[key] })),
+  ...BUILT_IN_PROJECT_SHAPE_DISCOVERY,
   sourceRules: { ...SOURCE_RULE_NEEDS_ROOT_INDEX },
   treePopulations: [
     { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md' },

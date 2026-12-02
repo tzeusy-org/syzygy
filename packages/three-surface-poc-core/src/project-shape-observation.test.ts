@@ -16,6 +16,7 @@ import type { BodyReadAuthorityEvaluation } from './body-read-authority.js';
 import { PWB_SECRET_POLICY, classifyPhaseASeed, compileDetectors } from './content-classification.js';
 import { indexGitTree, type GitTreeEntry } from './git-tree.js';
 import { observeProjectShape } from './project-shape-observer.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE } from './project-shape-profile.js';
 import { createResourceLedger, type ParsePassCharge } from './resource-ledger.js';
 import { createTransientBodies } from './transient-bodies.js';
 import {
@@ -797,6 +798,114 @@ describe('composition with the PWB-REQ-005 gate', () => {
     if (result.kind !== 'admitted' || result.result.kind !== 'observed') throw new Error('expected an observation');
     expect(result.result.deterministicInputs.authority).toMatchObject({ kind: 'evaluated', evaluationId: 'evaluation:test-admitting' });
     expect(git.calls.filter((call) => call[0] === 'cat-file')).toHaveLength(PHASE_A.length);
+  });
+});
+
+describe('phase A discovery profile', () => {
+  const rootIndex = 'guide/project.md';
+  const profile = {
+    ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+    rootIndex,
+    indexDepth: 3,
+    pillars: [
+      { key: 'craft-and-care', label: 'Quality Handbook' },
+      { key: 'heart-and-soul', label: 'Purpose' },
+    ],
+  } as const;
+
+  it('keeps the admitted built-in observation and Git calls identical when the profile is explicit', () => {
+    const run = (explicit: boolean) => {
+      const git = runner();
+      const answer = observeProjectShape({
+        authority: ADMITTING_AUTHORITY,
+        read: ({ authority }) => observeProjectShapeSources({
+          repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, authority,
+          ...(explicit ? { profile: BUILT_IN_PROJECT_SHAPE_PROFILE } : {}),
+        }),
+      });
+      return { answer, calls: git.calls };
+    };
+    expect(run(true)).toEqual(run(false));
+  });
+
+  it('admits the alternate root and its profile-named pillars using the same discovery and seed reader', () => {
+    const fixtures = {
+      'guide/project.md': [
+        '| Pillar | Directory |', '| --- | --- |',
+        '| Quality Handbook | `quality/` |',
+        '', '[Purpose](heart-and-soul/README.md)',
+      ].join('\n'),
+      'quality/README.md': '[Checks](checks.md)\n',
+      'guide/heart-and-soul/README.md': '[Vision](vision.md)\n',
+    };
+    const added = Object.entries(fixtures).map(([path, text]) => {
+      const bytes = encoder.encode(text);
+      const entry: GitTreeEntry = { path, mode: '100644', type: 'blob', objectId: sha1Blob(bytes), sizeBytes: bytes.byteLength };
+      return { entry, bytes };
+    });
+    const tree = [...TREE, ...added.map(({ entry }) => entry)];
+    const git = runner({ tree, blobOverrides: Object.fromEntries(added.map(({ entry, bytes }) => [entry.objectId, bytes])) });
+    const ledger = createResourceLedger(PWB_RESOURCE_LIMITS);
+    const result = observeProjectShape({
+      authority: ADMITTING_AUTHORITY,
+      read: ({ authority }) => observeProjectShapeSources({
+        repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, authority, profile, ledger,
+      }),
+    });
+    if (result.kind !== 'admitted' || result.result.kind !== 'observed') throw new Error('expected an observation');
+    const { manifest, reads } = result.result;
+    expect(manifest.rootIndex).toMatchObject({ path: 'guide/project.md', state: 'read' });
+    expect(manifest.pillars.map(({ key, state, root }) => [key, state, root])).toEqual([
+      ['craft-and-care', 'discovered', 'quality'],
+      ['heart-and-soul', 'discovered', 'guide/heart-and-soul'],
+    ]);
+    expect(manifest.sources.map(({ path, rule, declaredBy }) => [path, rule, declaredBy])).toEqual([
+      ['guide/heart-and-soul/README.md', 'pillar-index', 'guide/project.md'],
+      ['guide/heart-and-soul/vision.md', 'pillar-named-file', 'guide/heart-and-soul/README.md'],
+      ['guide/project.md', 'root-index', undefined],
+      ['openspec/specs/alpha/spec.md', 'baseline-spec-tree', undefined],
+      ['quality/README.md', 'pillar-index', 'guide/project.md'],
+      ['quality/checks.md', 'pillar-named-file', 'quality/README.md'],
+      ['roster/atlas/MANIFESTO.md', 'roster-tree', undefined],
+      ['roster/atlas/butler.toml', 'roster-tree', undefined],
+    ]);
+    expect(manifest.phaseAReads).toEqual(['guide/project.md', 'quality/README.md', 'guide/heart-and-soul/README.md']);
+    expect(reads.map(({ path, outcome }) => [path, outcome])).toEqual([
+      ['guide/project.md', 'read'], ['quality/README.md', 'read'], ['guide/heart-and-soul/README.md', 'read'],
+    ]);
+    expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual(
+      added.map(({ entry }) => ['cat-file', 'blob', entry.objectId]),
+    );
+    expect(admitPhaseARead(
+      indexGitTree(tree), { path: 'about/README.md', objectId: oidOf('about/README.md') }, new Set(), rootIndex,
+    )).toEqual({ kind: 'refused', reason: 'not-a-phase-a-seed-path' });
+    expect(ledger.summary().passesByIdentity['phase-a-link-discovery']).toBe(3);
+  });
+
+  it('counts root-independent tree sources when the selected root is absent and accounts for the profile depth', () => {
+    const git = runner();
+    const ledger = createResourceLedger(PWB_RESOURCE_LIMITS);
+    const result = observeProjectShapeSources({
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, ledger,
+      profile: { ...profile, indexDepth: 5 },
+    });
+    if (result.kind !== 'observed') throw new Error('expected an observation with root failure');
+    expect(result.manifest.indexDepth).toBe(5);
+    expect(result.manifest.rootIndex).toMatchObject({ path: 'guide/project.md', state: 'missing-at-revision' });
+    expect(result.manifest.pillars.map(({ key, state }) => [key, state])).toEqual([
+      ['craft-and-care', 'unknown'], ['heart-and-soul', 'unknown'],
+    ]);
+    expect(result.manifest.sources.map(({ path, rule }) => [path, rule])).toEqual([
+      ['guide/project.md', 'root-index'],
+      ['openspec/specs/alpha/spec.md', 'baseline-spec-tree'],
+      ['roster/atlas/MANIFESTO.md', 'roster-tree'],
+      ['roster/atlas/butler.toml', 'roster-tree'],
+    ]);
+    expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual([]);
+    expect(ledger.breaches).toEqual([{ limit: 'maxIndexDepth', declared: 4, observed: 5 }]);
+    expect(ledger.summary().byLimit.maxIndexDepth).toEqual({
+      limit: 'maxIndexDepth', declared: 4, observed: { state: 'observed', value: 5 }, remaining: { state: 'observed', value: -1 },
+    });
   });
 });
 
