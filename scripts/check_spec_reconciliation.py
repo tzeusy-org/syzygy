@@ -4282,7 +4282,7 @@ FIGURE_A11Y_CHANGE = "dossier-figure-accessibility"
 FIGURE_A11Y_HOME = f"{CHANGES}/{FIGURE_A11Y_CHANGE}"
 FIGURE_A11Y_SPEC = f"{FIGURE_A11Y_HOME}/proposed/polaris-generation/spec.md"
 FIGURE_A11Y_UNION = f"{FIGURE_A11Y_HOME}/GOVERNING-DEPENDENCIES.json"
-FIGURE_A11Y_TAG = "polaris-dossier-figure-accessibility-v2.86"
+FIGURE_ACCESSIBILITY_TAG = "polaris-dossier-figure-accessibility-v2.86"
 FIGURE_A11Y_STATUS_PREFIX = f"[Figure accessibility amendment 2.86]({FIGURE_A11Y_HOME})"
 FIGURE_A11Y_INDEX_PREFIX = f"| [`{FIGURE_A11Y_CHANGE}`]("
 FIGURE_A11Y_REPLACES = (POLARIS_ID + "034",)
@@ -6081,19 +6081,19 @@ def depview_delta(root, findings):
     return added
 
 
-def is_figure_a11y_row(line):
-    return _is_reviewed_version_row(line, FIGURE_A11Y_TAG, FIGURE_A11Y_SUBJECTS)
+def is_figure_accessibility_row(line):
+    return _is_reviewed_version_row(line, FIGURE_ACCESSIBILITY_TAG, FIGURE_A11Y_SUBJECTS)
 
 
 def figure_a11y_rows(root):
     return [[cell.strip() for cell in line.split("|")[1:-1]]
-            for line in adoption_table_rows(root) if is_figure_a11y_row(line)]
+            for line in adoption_table_rows(root) if is_figure_accessibility_row(line)]
 
 
 def figure_a11y_disposition(root, rows):
     if len(rows) == 1 and len(rows[0]) == 7:
         identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
-        return recorded_disposition(root, identity, commit.strip("`"), FIGURE_A11Y_TAG,
+        return recorded_disposition(root, identity, commit.strip("`"), FIGURE_ACCESSIBILITY_TAG,
                                     FIGURE_A11Y_SUBJECTS, plain_revert=True)
     return None
 
@@ -6102,7 +6102,7 @@ def figure_a11y_binding(root):
     """Apply the figure amendment over the effective term-order REQ-034."""
     return _reviewed_version_binding(
         root, figure_a11y_rows(root), figure_a11y_disposition,
-        version_tag=FIGURE_A11Y_TAG, subjects_map=FIGURE_A11Y_SUBJECTS, spec=FIGURE_A11Y_SPEC,
+        version_tag=FIGURE_ACCESSIBILITY_TAG, subjects_map=FIGURE_A11Y_SUBJECTS, spec=FIGURE_A11Y_SPEC,
         predecessor=tord_binding, predecessor_label="v2.78 term order", version="v2.86",
         label="figure accessibility",
     )
@@ -12088,7 +12088,7 @@ def check_routes(root, pop, report):
     if figure_a11y_amendment is not None:
         examined += 2
         identity = figure_a11y_rows(root)[0][0]
-        if not any(Path(AGENT_ADOPTIONS).name in line and FIGURE_A11Y_TAG in line for line in index_rows):
+        if not any(Path(AGENT_ADOPTIONS).name in line and FIGURE_ACCESSIBILITY_TAG in line for line in index_rows):
             findings.append(f"{OPENSPEC_README} does not route figure accessibility to its adoption and tag")
         if AGENT_ADOPTIONS not in status or figure_a11y_fields != [f"{FIGURE_A11Y_STATUS_PREFIX} is agent-adopted in {identity}."]:
             findings.append(f"{STATUS} does not route figure accessibility to {identity}")
@@ -19828,7 +19828,7 @@ def figure_a11y_cases(tmp, base, witnesses, failures):
     can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
     """
     original = read_text(base, FIGURE_A11Y_SPEC)
-    if original is None or FIGURE_A11Y_TAG is None:
+    if original is None or FIGURE_ACCESSIBILITY_TAG is None:
         return
 
     def record(name, rel, old, new, expected, found, held, baseline=False):
@@ -19843,7 +19843,7 @@ def figure_a11y_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_figure_a11y_row(line))
+                      if not is_figure_accessibility_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -19854,12 +19854,12 @@ def figure_a11y_cases(tmp, base, witnesses, failures):
     oid = "0123456789abcdef0123456789abcdef01234567"
     snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{FIGURE_A11Y_SPEC}"
     row = (f"| A-999 | 2026-12-02 | `{oid}` | [spec]({snapshot}) | Selftest | "
-           f"`git revert -m 1 {oid}` | `{FIGURE_A11Y_TAG}` |\n")
+           f"`git revert -m 1 {oid}` | `{FIGURE_ACCESSIBILITY_TAG}` |\n")
     later = "f" * 40
     unrelated = f"| A-1001 | 2026-12-02 | `{later}` | "
     for name, citation in (
         ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
-        ("tag-in-reason", unrelated + f"Other work | `{FIGURE_A11Y_TAG}` | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{FIGURE_ACCESSIBILITY_TAG}` | `git revert {later}` | — |\n"),
     ):
         ledger.write_text(pending + citation)
         text, r1, r2 = figure_a11y_binding(tree)
@@ -19877,7 +19877,7 @@ def figure_a11y_cases(tmp, base, witnesses, failures):
 
     for name, old, new, detail in (
         ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
-        ("wrong-tag", FIGURE_A11Y_TAG, FIGURE_A11Y_TAG + "-wrong", "malformed"),
+        ("wrong-tag", FIGURE_ACCESSIBILITY_TAG, FIGURE_ACCESSIBILITY_TAG + "-wrong", "malformed"),
         ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
         ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
     ):
@@ -22714,7 +22714,7 @@ def project_source_example_history(root):
                               and not is_choice_row(line.rstrip("\n"))
                               and not is_migpar_row(line.rstrip("\n"))
                               and not is_impfacts_row(line.rstrip("\n"))
-                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_figure_a11y_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_figure_accessibility_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
