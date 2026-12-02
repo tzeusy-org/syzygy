@@ -661,7 +661,7 @@ describe('declared-source admission and continuation boundaries', () => {
   it('never consults retired consent, registry, drawer, provider-statement or ruling ports', async () => {
     const root = records(); const base = createPackageGateSources({ root, now: () => NOW });
     const retired = async (): Promise<never> => { throw new Error('retired admission port called'); };
-    const sources = { ...base, repositoryIdsFor: retired, observationConsentFor: retired, observationConsentNaming: retired,
+    const sources = { ...base, repositoryIdsFor: retired, observationConsentFor: retired, observationConsentNaming: retired, observationRecords: retired,
       consentedRevisionsFor: retired, registryEntry: retired, screeningPolicy: retired, rfc720Ruling: retired,
       projectInput: { drawerFor: retired }, providerStatements: { statementsFor: retired } };
     const result = await initRun({ clone: cloneAt(commits.U), url: URL_, configText: CONFIG, stateRoot: path.join(tempDir('declared-state-'), 'runs') }, { sources, now: () => NOW });

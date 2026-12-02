@@ -1,7 +1,7 @@
 import {
   LOCAL_AGENT_GIT_SOURCE_SIGNOFF_FORM, createPackageAdmissionRecordsPort, readDigestBoundActState, readPolicyActChain, readVersionedSignoffState,
   DECISIONS_DIR, SLOT, recorderTemplate,
-  type ActState, type ConsentedRevision, type DigestBoundAct, type DigestBoundActForm, type ExemptRecord, type PackageReaderFs, type RecorderTemplate,
+  type ActState, type ConsentedRevision, type DigestBoundAct, type DigestBoundActForm, type ExemptRecord, type ObservationRecordSummary, type PackageReaderFs, type RecorderTemplate,
   type VersionedSignoffForm,
 } from '@syzygy/polaris-generation-consent/live';
 import { readdir } from 'node:fs/promises';
@@ -65,6 +65,9 @@ export interface GateSources {
    * REQ-polaris-generation-047 ("unless its named identifier is named by an in-force observation consent made by another act"). It reads the
    * same records as `observationConsentFor` and nothing else. */
   readonly observationConsentNaming: (revision: string) => Promise<ConsentAnswer>;
+  /** Lists the observation consent records for historical verdict replays, which derive their repository and revision population from them.
+   * Refuses when the records cannot be read. Grants nothing. */
+  readonly observationRecords: () => Promise<{ readonly ok: true; readonly records: readonly ObservationRecordSummary[] } | { readonly ok: false; readonly why: string }>;
   readonly registryEntry: () => Promise<GateState>;
   /** The classification and screening policy that covers public sources: one policy file carries both (the public-source scope of
    * `project:syzygy`'s secret-classification policy), under one act chain. */
@@ -534,6 +537,8 @@ export function createPackageGateSources(options: PackageGateSourceOptions): Gat
       const answer = await port.check({ kind: 'observation-consent', repositoryId, revision });
       return answer.satisfied ? { satisfied: true, record: answer.record } : { satisfied: false, why: answer.why };
     },
+    observationRecords: async () => (port.observationRecords === undefined
+      ? { ok: false, why: 'the admission records port cannot list its observation records' } : port.observationRecords()),
     observationConsentNaming: async revision => {
       if (port.observationConsentNaming === undefined) return { satisfied: false, why: 'the admission records port cannot answer by revision alone' };
       const answer = await port.observationConsentNaming(revision);
