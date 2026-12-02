@@ -21,8 +21,8 @@ node scripts/dossier_cited_source_reach.mjs \
   --successor-policy /path/to/exact-successor-policy.json
 ```
 
-Pass the exact policy bytes bound to each run. Save the successful JSON as
-`docs/evidence/syzygy-3efd-59/cited-source-reach.json`. The comparison counts
+Pass the exact policy bytes bound to each run. Save the successful JSON under
+the bead's evidence directory when the run closes. The comparison counts
 distinct repository paths in the retained source-anchor list, classifies them
 under each run's policy, and includes the run IDs, pinned revisions and
 artifact digests. A path the classifier cannot place is counted separately.
