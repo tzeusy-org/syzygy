@@ -4295,6 +4295,26 @@ LEANRUN_SUBJECTS = {
 LEANRUN_BOUND_PARTS = len(LEANRUN_SUBJECTS)
 
 
+URLALIGN_CHANGE = "dossier-url-supervisor-alignment"
+URLALIGN_HOME = f"{CHANGES}/{URLALIGN_CHANGE}"
+URLALIGN_SPEC = f"{URLALIGN_HOME}/proposed/polaris-generation/spec.md"
+URLALIGN_UNION = f"{URLALIGN_HOME}/GOVERNING-DEPENDENCIES.json"
+URLALIGN_TAG = "polaris-dossier-url-supervisor-alignment-v2.85"
+URLALIGN_STATUS_PREFIX = f"[Attended URL supervisor amendment 2.85]({URLALIGN_HOME})"
+URLALIGN_INDEX_PREFIX = f"| [`{URLALIGN_CHANGE}`]("
+URLALIGN_COUNT_SCOPE = "With the attended URL supervisor"
+URLALIGN_COUNT_PREFIX = f"{URLALIGN_COUNT_SCOPE} version effective, Polaris has "
+URLALIGN_PRIOR_SPECS = {
+    POLARIS_ID + "033": SESSION_USAGE_SPEC,
+    POLARIS_ID + "035": VSCREEN_SPEC,
+    POLARIS_ID + "048": TREEREAD_SPEC,
+}
+URLALIGN_REPLACES = tuple(URLALIGN_PRIOR_SPECS)
+URLALIGN_SUBJECTS = {
+    URLALIGN_SPEC: "e207692775a615a5b827cf7cab2327887b5a969e4a460d2d8cb09051cd79136b",
+}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -6124,6 +6144,70 @@ def leanrun_delta(root, findings):
     return counts[1] - counts[0]
 
 
+def is_urlalign_row(line):
+    return _is_reviewed_version_row(line, URLALIGN_TAG, URLALIGN_SUBJECTS)
+
+
+def urlalign_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_urlalign_row(line)]
+
+
+def urlalign_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), URLALIGN_TAG,
+                                    URLALIGN_SUBJECTS, plain_revert=True)
+    return None
+
+
+def urlalign_predecessors(root):
+    predecessors = (leanrun_binding, session_usage_binding, vscreen_binding, treeread_binding)
+    return ("effective" if all(binding(root)[0] is not None for binding in predecessors) else None, [], [])
+
+
+def urlalign_binding(root):
+    """Apply the attended URL supervisor over the lean run and exact member predecessors."""
+    return _reviewed_version_binding(
+        root, urlalign_rows(root), urlalign_disposition,
+        version_tag=URLALIGN_TAG, subjects_map=URLALIGN_SUBJECTS, spec=URLALIGN_SPEC,
+        predecessor=urlalign_predecessors,
+        predecessor_label="v2.46 lean run and member versions v2.45, v2.63 and v2.18",
+        version="v2.85", label="attended URL supervisor",
+    )
+
+
+def urlalign_population(root, current, findings):
+    """Read the exact three pre-amendment members with both parsers."""
+    restored = dict(current)
+    for ident, rel in URLALIGN_PRIOR_SPECS.items():
+        text = read_text(root, rel) or ""
+        by_id = [(name, scenarios) for kind, ids, name, scenarios in _polaris_blocks_regex(text)
+                 if kind == "MODIFIED" and tuple(ids) == (ident,)]
+        by_name = [(block["name"], block["scenarios"]) for block in _polaris_blocks_manual(text)
+                   if block["section"] == "MODIFIED" and tuple(block["ids"]) == (ident,)]
+        if len(by_id) != 1 or by_id != by_name or ident not in current:
+            findings.append(f"POLARIS attended URL supervisor: cannot restore prior {ident} from {rel}")
+            return None
+        name, scenarios = by_id[0]
+        restored[ident] = {"name": name, "scenarios": scenarios}
+    return restored
+
+
+def urlalign_delta(root, findings):
+    baseline = urlalign_population(root, dict.fromkeys(URLALIGN_REPLACES), findings)
+    if baseline is None:
+        return 0
+    successor = read_text(root, URLALIGN_SPEC) or ""
+    by_id, id_errors = compose_figure_by_id(baseline, successor, URLALIGN_REPLACES)
+    by_name, name_errors = compose_figure_by_name(baseline, successor, URLALIGN_REPLACES)
+    if id_errors or name_errors or by_id != by_name:
+        findings.append("POLARIS attended URL supervisor: replacement delta methods disagree")
+        return 0
+    return sum(len(by_id[ident]["scenarios"]) - len(baseline[ident]["scenarios"])
+               for ident in URLALIGN_REPLACES)
+
+
 def vbase_screening_git_matches(root, git_root, claims, historical, retirement, source, commit):
     rows = git_adoption_rows(git_root, commit)
     if (vbase_screening_rows(rows) != claims
@@ -7349,6 +7433,14 @@ def check_outcomes(root, report):
         subjects_seen += LEANRUN_BOUND_PARTS
     r1 += leanrun_records
     r2 += leanrun_subjects
+    urlalign_amendment, urlalign_records, urlalign_subjects = urlalign_binding(root)
+    if urlalign_disposition(root, urlalign_rows(root)):
+        records += 2
+    elif urlalign_amendment is not None or urlalign_records or urlalign_subjects:
+        records += 1
+        subjects_seen += len(URLALIGN_SUBJECTS)
+    r1 += urlalign_records
+    r2 += urlalign_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -9246,6 +9338,13 @@ def census(root):
                 b, extra_b = compose_figure_by_name(b, leanrun_amendment, LEANRUN_REPLACES)
                 pa += extra_a
                 pb += extra_b
+        urlalign_amendment, urlalign_records, urlalign_subjects = urlalign_binding(root)
+        findings += urlalign_records + urlalign_subjects
+        if urlalign_amendment is not None:
+            a, extra_a = compose_figure_by_id(a, urlalign_amendment, URLALIGN_REPLACES)
+            b, extra_b = compose_figure_by_name(b, urlalign_amendment, URLALIGN_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -9315,8 +9414,13 @@ def vbase_screening_projects(root, pop, findings):
     # wrote them. The v2.46 URL lean run is applied after the projection, like every later version.
     leanrun_amendment, _records, _subjects = leanrun_binding(root)
     projected_from = current
+    urlalign_amendment, _records, _subjects = urlalign_binding(root)
+    if urlalign_amendment is not None:
+        projected_from = urlalign_population(root, projected_from, findings)
+        if projected_from is None:
+            return pop, None
     if leanrun_amendment is not None:
-        projected_from = leanrun_predecessor_population(root, current, findings)
+        projected_from = leanrun_predecessor_population(root, projected_from, findings)
         if projected_from is None:
             return pop, None
     # Likewise REQ-035 as coverage hold v2.28 wrote it; the v2.63 verdict screening is applied after.
@@ -9619,6 +9723,12 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, leanrun_amendment, LEANRUN_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS URL lean run: selected census projections disagree")
+        selected_population = by_id
+    if urlalign_amendment is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, urlalign_amendment, URLALIGN_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, urlalign_amendment, URLALIGN_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS attended URL supervisor: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -10101,6 +10211,8 @@ def polaris_expected(root, findings):
         n_scen += tord_delta(root, findings)
     if leanrun_binding(root)[0] is not None:
         n_scen += leanrun_delta(root, findings)
+    if urlalign_binding(root)[0] is not None:
+        n_scen += urlalign_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -10476,6 +10588,9 @@ def check_generated(root, pop, report):
     leanrun_amendment, _records, _subjects = leanrun_binding(root)
     if leanrun_amendment is not None:
         files += tracked(root, LEANRUN_HOME)
+    urlalign_amendment, _records, _subjects = urlalign_binding(root)
+    if urlalign_amendment is not None:
+        files += tracked(root, URLALIGN_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -10586,7 +10701,8 @@ def check_generated(root, pop, report):
                         (gterm_amendment, GTERM_UNION),
                         (depview_amendment, DEPVIEW_UNION),
                         (tord_amendment, TORD_UNION),
-                        (leanrun_amendment, LEANRUN_UNION)):
+                        (leanrun_amendment, LEANRUN_UNION),
+                        (urlalign_amendment, URLALIGN_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -11918,6 +12034,21 @@ def check_routes(root, pop, report):
             findings.append(f"`{STATUS}` calls URL lean run v2.46 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(LEANRUN_CHANGE, [])):
             findings.append(f"`{OPENSPEC_README}` calls URL lean run v2.46 adopted while it is not in force")
+    urlalign_amendment, _records, _subjects = urlalign_binding(root)
+    urlalign_fields = scoped_route_lines(status, (URLALIGN_STATUS_PREFIX,))
+    index_rows = rows.get(URLALIGN_CHANGE, [])
+    if urlalign_amendment is not None:
+        examined += 2
+        identity = urlalign_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and URLALIGN_TAG in line for line in index_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the attended URL supervisor to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or urlalign_fields != [f"{URLALIGN_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the attended URL supervisor to {identity}")
+    elif URLALIGN_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in urlalign_fields) or any(
+                "Agent adoption" in line for line in index_rows):
+            findings.append("The attended URL supervisor is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -12115,6 +12246,13 @@ def check_routes(root, pop, report):
             declarations.append(match.groups() if match else None)
         selected = 1 if screening_state == "effective" else 0
         advice_state, _advice, _records, _subjects = p5_advice_binding(root)
+        if urlalign_binding(root)[0] is not None:
+            if scoped_route_lines(status, (URLALIGN_COUNT_SCOPE,)) != [
+                    f"{URLALIGN_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact attended URL supervisor census")
+            want = (want[0], str(int(want[1]) - urlalign_delta(root, findings)))
+        elif scoped_route_lines(status, (URLALIGN_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an attended URL supervisor census while it is not in force")
         if tord_binding(root)[0] is not None:
             # The term order's own sentence states the current total; the earlier sentences state theirs.
             if scoped_route_lines(status, (TORD_COUNT_SCOPE,)) != [
@@ -13009,6 +13147,7 @@ def inputs(root):
     paths |= {DEPVIEW_UNION, *DEPVIEW_SUBJECTS}
     paths |= {TORD_UNION, *TORD_SUBJECTS}
     paths |= {LEANRUN_UNION, *LEANRUN_SUBJECTS}
+    paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS}
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
 
@@ -22312,7 +22451,7 @@ def project_source_example_history(root):
                               and not is_choice_row(line.rstrip("\n"))
                               and not is_migpar_row(line.rstrip("\n"))
                               and not is_impfacts_row(line.rstrip("\n"))
-                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -22326,14 +22465,14 @@ def project_source_example_history(root):
     prefixes = (P5_ADVICE_STATUS_PREFIX, P5_ADVICE_COUNT_SCOPE, CHOICE_STATUS_PREFIX, CHOICE_COUNT_SCOPE,
                 MIGPAR_STATUS_PREFIX, MIGPAR_COUNT_SCOPE, IMPFACTS_STATUS_PREFIX, IMPFACTS_COUNT_SCOPE,
                 WALK_STATUS_PREFIX, WALK_COUNT_SCOPE, TNAMES_STATUS_PREFIX, TNAMES_COUNT_SCOPE,
-                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE)
+                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE, URLALIGN_STATUS_PREFIX, URLALIGN_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
     lines = index.read_text(encoding="utf-8").splitlines(keepends=True)
     index.write_text("".join(
         P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
-        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, TORD_INDEX_PREFIX)) else line
+        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
