@@ -1222,6 +1222,16 @@ def urlalign_amendment(root: Path) -> str | None:
     return text
 
 
+def attended_view_amendment(root: Path) -> str | None:
+    """Verified text, a pending or retired operator view, or a counting refusal."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.attended_view_binding(root)
+    if records or subjects:
+        raise ScenarioCountError("attended operator view adoption findings:\n" + "\n".join(records + subjects))
+    return text
+
+
 def screening_inputs() -> tuple[str, ...]:
     """Inputs a hypothetical source patch may not change while reusing Git proof."""
     import check_spec_reconciliation as adoption
@@ -1342,7 +1352,8 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.TORD_SPEC, tord_amendment(root)),
                         (adoption.FIGURE_A11Y_SPEC, figure_a11y_amendment(root)),
                         (adoption.LEANRUN_SPEC, leanrun_amendment(root)),
-                        (adoption.URLALIGN_SPEC, urlalign_amendment(root))):
+                        (adoption.URLALIGN_SPEC, urlalign_amendment(root)),
+                        (adoption.ATTENDED_VIEW_SPEC, attended_view_amendment(root))):
         if text is not None:
             sources.append((label, text))
 
@@ -1456,6 +1467,7 @@ def composition_inputs(root: Path) -> list[Path]:
     tord_amendment(root)
     leanrun_amendment(root)
     urlalign_amendment(root)
+    attended_view_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -1466,6 +1478,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.REACH_SUBJECTS, *adoption.READMIT_SUBJECTS, *adoption.RAW_READ_SUBJECTS, *adoption.TREEREAD_SUBJECTS,
         *adoption.VERIFY_SUBJECTS, *adoption.QFILE_SUBJECTS, *adoption.SCRIPTED_GRADE_SUBJECTS, *adoption.STEP_MEASURES_SUBJECTS, *adoption.SESSION_USAGE_SUBJECTS, *adoption.COVHOLD_SUBJECTS, *adoption.EDIT_ACCOUNT_SUBJECTS,
         *adoption.TERM_BRIEF_SUBJECTS, *adoption.QKIND_SUBJECTS, *adoption.FIGPLAN_SUBJECTS, *screening_inputs(), *adoption.CHOICE_SUBJECTS, *adoption.MIGPAR_SUBJECTS, *adoption.IMPFACTS_SUBJECTS, *adoption.WALK_SUBJECTS, *adoption.TNAMES_SUBJECTS, *adoption.MIGBOUND_SUBJECTS, *adoption.ROUGH_SUBJECTS, *adoption.DOCCODE_SUBJECTS, *adoption.IMPWIT_SUBJECTS, *adoption.VIEWLVL_SUBJECTS, *adoption.WALKADV_SUBJECTS, *adoption.WALKERR_SUBJECTS, *adoption.CODEEX_SUBJECTS, *adoption.VLERR_SUBJECTS, *adoption.CXERR_SUBJECTS, *adoption.IDSCR_SUBJECTS, *adoption.CHLOG_SUBJECTS, *adoption.CLIFFS_SUBJECTS, *adoption.SAL_SUBJECTS, *adoption.REX_SUBJECTS, *adoption.STF_SUBJECTS, *adoption.VSCREEN_SUBJECTS, *adoption.CLEQ_SUBJECTS, *adoption.TUC_SUBJECTS, *adoption.STFERR_SUBJECTS, *adoption.CLIP_SUBJECTS, *adoption.SIZECOV_SUBJECTS, *adoption.EXPREM_SUBJECTS, *adoption.DRC_SUBJECTS, *adoption.ATLAS_SUBJECTS, *adoption.PAGEV_SUBJECTS, *adoption.DHARV_SUBJECTS, *adoption.GTERM_SUBJECTS, *adoption.DEPVIEW_SUBJECTS, *adoption.TORD_SUBJECTS, *adoption.LEANRUN_SUBJECTS, *adoption.URLALIGN_SUBJECTS,
+        *adoption.ATTENDED_VIEW_SUBJECTS,
     }
     files = discover_composition_files(root)
     files += [root / rel for rel in sorted(paths) if (root / rel).is_file()]
@@ -1479,7 +1492,32 @@ def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_pre_figure_a11y_status(root, screening_state=screening_state,
+    before = _read_figure_a11y_status(root, screening_state=screening_state,
+                                   source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"),
+                                       (adoption.ATTENDED_VIEW_COUNT_SCOPE,))
+    if attended_view_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares an attended operator view count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.ATTENDED_VIEW_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete attended operator view count")
+    findings = []
+    delta = adoption.attended_view_delta(root, findings)
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} attended operator view count differs from its source member")
+    return figure
+
+
+def _read_figure_a11y_status(root: Path, *, screening_state: str,
+                          source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_urlalign_status(root, screening_state=screening_state,
                                           source_example_state=source_example_state)
     path = root / STATUS_PAGE_REL
     lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.FIGURE_A11Y_COUNT_SCOPE,))
@@ -1499,7 +1537,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
     return figure
 
 
-def _read_pre_figure_a11y_status(root: Path, *, screening_state: str,
+def _read_urlalign_status(root: Path, *, screening_state: str,
                                 source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
@@ -2582,6 +2620,7 @@ AMENDMENT_LABELS = (
     ("tord", "tord", "term order"),
     ("leanrun", "leanrun", "URL lean run"),
     ("urlalign", "urlalign", "attended URL supervisor"),
+    ("attended_view", "attended_view", "attended operator view"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )
