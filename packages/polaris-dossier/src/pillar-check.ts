@@ -3,7 +3,7 @@ import { line, list, text, type CheckFinding } from './check-model.js';
 import { hasPillarForm, LOCAL_DRAFT_SCHEMA_VERSION_V28 } from './draft-schema.js';
 import { PILLARS, PILLARS_FIELD, type PillarId } from './pillars.js';
 import { sectionPlacement } from './reading-ledger.js';
-import { secretPathOf, type DossierScreen } from './screen.js';
+import { secretPathOf, type DossierScreen, type ScreenLoad } from './screen.js';
 
 type Draft = Readonly<Record<string, unknown>>;
 type PillarRow = { readonly at: string; readonly value: Draft };
@@ -78,18 +78,23 @@ export function pillarCitationAdmitted(citation: Draft, screen: DossierScreen): 
 }
 
 /** A citation path is also author-supplied text. A detector match at that boundary withholds the path across the draft's outputs. */
-export function screenPillarCitationMetadata(doc: Draft, screen: DossierScreen): DossierScreen {
+export function screenPillarCitationMetadata(doc: Draft, screen: DossierScreen): ScreenLoad {
   const withheld = new Set<string>();
   for (const { value } of pillarRows(doc)) {
     const reason = value['notApplicable'];
     if (!isRecord(reason)) continue;
     for (const citation of list(reason['citations'])) {
       const path = isRecord(citation) ? citation['path'] : undefined;
-      if (typeof path === 'string' && screen.screenBody(path) === 'secret-detector-match') withheld.add(path);
+      if (typeof path !== 'string' || withheld.has(path)) continue;
+      let outcome;
+      try { outcome = screen.screenBody(path); }
+      catch { return { ok: false, why: 'screening could not decide a pillar citation path' }; }
+      if (outcome === 'secret-detector-match') withheld.add(path);
+      else if (outcome !== undefined) return { ok: false, why: 'screening withheld a pillar citation path before intake' };
     }
   }
-  if (withheld.size === 0) return screen;
-  return {
+  if (withheld.size === 0) return { ok: true, screen };
+  return { ok: true, screen: {
     ...screen,
     screenPath: (file) => {
       const outcome = screen.screenPath(file);
@@ -99,7 +104,7 @@ export function screenPillarCitationMetadata(doc: Draft, screen: DossierScreen):
     screenTargetBody: (body, file) => withheld.has(file) ? { kind: 'excluded', outcome: 'secret-detector-match' } : screen.screenTargetBody(body, file),
     contentClass: (file) => withheld.has(file) ? undefined : screen.contentClass(file),
     stageOf: (file) => withheld.has(file) ? undefined : screen.stageOf(file),
-  };
+  } };
 }
 
 type LocatedCitation = { readonly at: string; readonly value: Draft };

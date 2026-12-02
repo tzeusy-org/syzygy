@@ -216,7 +216,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
 
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, now)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
-  const screen = screenPillarCitationMetadata(doc, screenLoad.screen);
+  const scopedScreen = screenPillarCitationMetadata(doc, screenLoad.screen);
+  if (!scopedScreen.ok) return refuse('screen', scopedScreen.why);
+  const { screen } = scopedScreen;
   if (hasWithheldHeroIdentity(doc, secretPathOf(screen))) return refuse('screen', 'the hero identity is withheld by screening');
   const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned });
   let derived: Derived;

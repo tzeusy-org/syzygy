@@ -3561,6 +3561,21 @@ describe('the operator pillar map (v28)', () => {
     }
   });
 
+  it('refuses non-detector metadata exclusions without copying the path or labelling it as a detector match', async () => {
+    const fixturePath = 'src/<em>.c';
+    const doc = draft28();
+    const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
+    reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
+    const screen = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+    if (!screen.ok) throw new Error(screen.why);
+    expect(screen.screen.screenBody(fixturePath)).toBe('active-content');
+    const { checked } = await started(doc);
+    expect(checked).toMatchObject({ ok: false, refusal: {
+      stage: 'screen', reason: 'screening withheld a pillar citation path before intake',
+    } });
+    expect(JSON.stringify(checked).includes(fixturePath)).toBe(false);
+  });
+
   it('keeps screened reason text and citations out of the packet and both rendered forms', async () => {
     const doc = draft28();
     const secret = `gh${'p_'}${'x'.repeat(32)}`;

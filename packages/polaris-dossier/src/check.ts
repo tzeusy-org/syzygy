@@ -256,7 +256,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   }
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, started)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
-  const screen = plan.command === 'check' && isRecord(doc) ? screenPillarCitationMetadata(doc, screenLoad.screen) : screenLoad.screen;
+  const scopedScreen = plan.command === 'check' && isRecord(doc) ? screenPillarCitationMetadata(doc, screenLoad.screen) : screenLoad;
+  if (!scopedScreen.ok) return refuse('screen', scopedScreen.why);
+  const { screen } = scopedScreen;
   if (isRecord(doc) && hasWithheldHeroIdentity(doc, secretPathOf(screen))) {
     return refuse('screen', 'the hero identity is withheld by screening');
   }
