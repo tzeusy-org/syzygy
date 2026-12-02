@@ -1183,6 +1183,15 @@ def depview_amendment(root: Path) -> str | None:
     return text
 
 
+def figure_a11y_amendment(root: Path) -> str | None:
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.figure_a11y_binding(root)
+    if records or subjects:
+        raise ScenarioCountError("figure accessibility adoption findings:\n" + "\n".join(records + subjects))
+    return text
+
+
 def tord_amendment(root: Path) -> str | None:
     """Verified text, a pending or retired amendment, or a counting refusal."""
     import check_spec_reconciliation as adoption
@@ -1331,6 +1340,7 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.GTERM_SPEC, gterm_amendment(root)),
                         (adoption.DEPVIEW_SPEC, depview_amendment(root)),
                         (adoption.TORD_SPEC, tord_amendment(root)),
+                        (adoption.FIGURE_A11Y_SPEC, figure_a11y_amendment(root)),
                         (adoption.LEANRUN_SPEC, leanrun_amendment(root)),
                         (adoption.URLALIGN_SPEC, urlalign_amendment(root))):
         if text is not None:
@@ -1442,10 +1452,12 @@ def composition_inputs(root: Path) -> list[Path]:
     dharv_amendment(root)
     gterm_amendment(root)
     depview_amendment(root)
+    figure_a11y_amendment(root)
     tord_amendment(root)
     leanrun_amendment(root)
     urlalign_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
+        *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
         *adoption.URL_SOURCE_RFC_PATHS, *adoption.FIGURE_SUBJECTS, *adoption.DERIVED_SUBJECTS,
         *adoption.LEDGER_SUBJECTS, *adoption.KINDS_SUBJECTS, *adoption.MANIFESTS_SUBJECTS,
@@ -1465,6 +1477,30 @@ CHOICE_COUNT = re.compile(r"(\d+) requirements and (\d+) scenarios\.")
 
 def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_pre_figure_a11y_status(root, screening_state=screening_state,
+                                          source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.FIGURE_A11Y_COUNT_SCOPE,))
+    if figure_a11y_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a figure accessibility count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.FIGURE_A11Y_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete figure accessibility count")
+    findings = []
+    delta = adoption.figure_a11y_delta(root, findings)
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} figure accessibility count differs from its source members")
+    return figure
+
+
+def _read_pre_figure_a11y_status(root: Path, *, screening_state: str,
+                                source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
     before = _read_pre_urlalign_status(root, screening_state=screening_state,
@@ -2542,6 +2578,7 @@ AMENDMENT_LABELS = (
     ("dharv", "dharv", "decision-record harvest"),
     ("gterm", "gterm", "glossary terms"),
     ("depview", "depview", "deployment view"),
+    ("figure_a11y", "figure_a11y", "figure accessibility"),
     ("tord", "tord", "term order"),
     ("leanrun", "leanrun", "URL lean run"),
     ("urlalign", "urlalign", "attended URL supervisor"),

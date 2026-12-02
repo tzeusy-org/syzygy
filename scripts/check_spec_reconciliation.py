@@ -4277,6 +4277,22 @@ TORD_SUBJECTS = {
 }
 TORD_BOUND_PARTS = len(TORD_SUBJECTS)
 
+# Figure accessibility 2.86 (syzygy-3efd.77) replaces the effective term-order REQ-034.
+FIGURE_A11Y_CHANGE = "dossier-figure-accessibility"
+FIGURE_A11Y_HOME = f"{CHANGES}/{FIGURE_A11Y_CHANGE}"
+FIGURE_A11Y_SPEC = f"{FIGURE_A11Y_HOME}/proposed/polaris-generation/spec.md"
+FIGURE_A11Y_UNION = f"{FIGURE_A11Y_HOME}/GOVERNING-DEPENDENCIES.json"
+FIGURE_ACCESSIBILITY_TAG = "polaris-dossier-figure-accessibility-v2.86"
+FIGURE_A11Y_STATUS_PREFIX = f"[Figure accessibility amendment 2.86]({FIGURE_A11Y_HOME})"
+FIGURE_A11Y_INDEX_PREFIX = f"| [`{FIGURE_A11Y_CHANGE}`]("
+FIGURE_A11Y_REPLACES = (POLARIS_ID + "034",)
+FIGURE_A11Y_COUNT_SCOPE = "With figure accessibility"
+FIGURE_A11Y_COUNT_PREFIX = "With figure accessibility effective, Polaris has "
+FIGURE_A11Y_SUBJECTS = {
+    FIGURE_A11Y_SPEC: "9d64c03aee0fdbe563f0a54fc3fb15c36e33e43e6cd8aa37ee0328f70bc2acc8",
+}
+
+
 # The v2.46 URL lean run (syzygy-k54o.3.2): MODIFIED REQ-polaris-generation-025 and 047 over the
 # effective v2.1 URL declared-source run, adopted by an agent row and its version tag.
 LEANRUN_CHANGE = "dossier-url-lean-run"
@@ -6065,6 +6081,43 @@ def depview_delta(root, findings):
     return added
 
 
+def is_figure_accessibility_row(line):
+    return _is_reviewed_version_row(line, FIGURE_ACCESSIBILITY_TAG, FIGURE_A11Y_SUBJECTS)
+
+
+def figure_a11y_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_figure_accessibility_row(line)]
+
+
+def figure_a11y_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), FIGURE_ACCESSIBILITY_TAG,
+                                    FIGURE_A11Y_SUBJECTS, plain_revert=True)
+    return None
+
+
+def figure_a11y_binding(root):
+    """Apply the figure amendment over the effective term-order REQ-034."""
+    return _reviewed_version_binding(
+        root, figure_a11y_rows(root), figure_a11y_disposition,
+        version_tag=FIGURE_ACCESSIBILITY_TAG, subjects_map=FIGURE_A11Y_SUBJECTS, spec=FIGURE_A11Y_SPEC,
+        predecessor=tord_binding, predecessor_label="v2.78 term order", version="v2.86",
+        label="figure accessibility",
+    )
+
+
+def figure_a11y_delta(root, findings):
+    """Count the scenarios added by the complete REQ-034 successor."""
+    added = p5_advice_member_delta(read_text(root, TORD_SPEC) or "",
+                                   read_text(root, FIGURE_A11Y_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS figure accessibility: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
 def is_tord_row(line):
     return _is_reviewed_version_row(line, TORD_TAG, TORD_SUBJECTS)
 
@@ -7424,6 +7477,15 @@ def check_outcomes(root, report):
         subjects_seen += TORD_BOUND_PARTS
     r1 += tord_records
     r2 += tord_subjects
+    figure_a11y_retired_by = figure_a11y_disposition(root, figure_a11y_rows(root))
+    figure_a11y_amendment, figure_a11y_records, figure_a11y_subjects = figure_a11y_binding(root)
+    if figure_a11y_retired_by:
+        records += 2
+    elif figure_a11y_amendment is not None or figure_a11y_records or figure_a11y_subjects:
+        records += 1
+        subjects_seen += len(FIGURE_A11Y_SUBJECTS)
+    r1 += figure_a11y_records
+    r2 += figure_a11y_subjects
     leanrun_retired_by = leanrun_disposition(root, leanrun_rows(root))
     leanrun_amendment, leanrun_records, leanrun_subjects = leanrun_binding(root)
     if leanrun_retired_by:
@@ -7574,6 +7636,8 @@ def check_outcomes(root, report):
         retirement += f"; v2.77 inactive by {depview_retired_by}"
     if tord_retired_by:
         retirement += f"; v2.78 inactive by {tord_retired_by}"
+    if figure_a11y_retired_by:
+        retirement += f"; v2.86 inactive by {figure_a11y_retired_by}"
     if leanrun_retired_by:
         retirement += f"; v2.46 inactive by {leanrun_retired_by}"
     if vbase_retired_by:
@@ -9328,6 +9392,13 @@ def census(root):
                 b, extra_b = compose_figure_by_name(b, tord_amendment, TORD_REPLACES)
                 pa += extra_a
                 pb += extra_b
+        figure_a11y_amendment, figure_a11y_records, figure_a11y_subjects = figure_a11y_binding(root)
+        findings += figure_a11y_records + figure_a11y_subjects
+        if figure_a11y_amendment is not None:
+            a, extra_a = compose_figure_by_id(a, figure_a11y_amendment, FIGURE_A11Y_REPLACES)
+            b, extra_b = compose_figure_by_name(b, figure_a11y_amendment, FIGURE_A11Y_REPLACES)
+            pa += extra_a
+            pb += extra_b
         leanrun_amendment, leanrun_records, leanrun_subjects = leanrun_binding(root)
         findings += leanrun_records + leanrun_subjects
         if leanrun_amendment is not None:
@@ -9718,6 +9789,13 @@ def vbase_screening_projects(root, pop, findings):
                                                                         if errors_a or errors_b or by_id != by_name:
                                                                             findings.append("POLARIS verdict screening: selected census projections disagree")
                                                                         selected_population = by_id
+    figure_a11y_amendment, _records, _subjects = figure_a11y_binding(root)
+    if figure_a11y_amendment is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, figure_a11y_amendment, FIGURE_A11Y_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, figure_a11y_amendment, FIGURE_A11Y_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS figure accessibility: selected census projections disagree")
+        selected_population = by_id
     if leanrun_amendment is not None:
         by_id, errors_a = compose_figure_by_id(selected_population, leanrun_amendment, LEANRUN_REPLACES)
         by_name, errors_b = compose_figure_by_name(selected_population, leanrun_amendment, LEANRUN_REPLACES)
@@ -10209,6 +10287,8 @@ def polaris_expected(root, findings):
         n_scen += depview_delta(root, findings)
     if tord_binding(root)[0] is not None:
         n_scen += tord_delta(root, findings)
+    if figure_a11y_binding(root)[0] is not None:
+        n_scen += figure_a11y_delta(root, findings)
     if leanrun_binding(root)[0] is not None:
         n_scen += leanrun_delta(root, findings)
     if urlalign_binding(root)[0] is not None:
@@ -10585,6 +10665,9 @@ def check_generated(root, pop, report):
     tord_amendment, _records, _subjects = tord_binding(root)
     if tord_amendment is not None:
         files += tracked(root, TORD_HOME)
+    figure_a11y_amendment, _records, _subjects = figure_a11y_binding(root)
+    if figure_a11y_amendment is not None:
+        files += tracked(root, FIGURE_A11Y_HOME)
     leanrun_amendment, _records, _subjects = leanrun_binding(root)
     if leanrun_amendment is not None:
         files += tracked(root, LEANRUN_HOME)
@@ -10700,6 +10783,7 @@ def check_generated(root, pop, report):
                         (dharv_amendment, DHARV_UNION),
                         (gterm_amendment, GTERM_UNION),
                         (depview_amendment, DEPVIEW_UNION),
+                        (figure_a11y_amendment, FIGURE_A11Y_UNION),
                         (tord_amendment, TORD_UNION),
                         (leanrun_amendment, LEANRUN_UNION),
                         (urlalign_amendment, URLALIGN_UNION)):
@@ -11998,6 +12082,21 @@ def check_routes(root, pop, report):
             findings.append(f"`{STATUS}` calls deployment view v2.77 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(DEPVIEW_CHANGE, [])):
             findings.append(f"`{OPENSPEC_README}` calls deployment view v2.77 adopted while it is not in force")
+    figure_a11y_amendment, _records, _subjects = figure_a11y_binding(root)
+    figure_a11y_fields = scoped_route_lines(status, (FIGURE_A11Y_STATUS_PREFIX,))
+    index_rows = rows.get(FIGURE_A11Y_CHANGE, [])
+    if figure_a11y_amendment is not None:
+        examined += 2
+        identity = figure_a11y_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and FIGURE_ACCESSIBILITY_TAG in line for line in index_rows):
+            findings.append(f"{OPENSPEC_README} does not route figure accessibility to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or figure_a11y_fields != [f"{FIGURE_A11Y_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"{STATUS} does not route figure accessibility to {identity}")
+    elif FIGURE_A11Y_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in figure_a11y_fields) or any(
+                "Agent adoption" in line for line in index_rows):
+            findings.append("Figure accessibility is described as adopted while it is not in force")
     tord_amendment, _records, _subjects = tord_binding(root)
     tord_fields = [line.strip() for line in visible_route_lines(status)
                        if line.strip().startswith(TORD_STATUS_PREFIX)]
@@ -12244,6 +12343,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if figure_a11y_binding(root)[0] is not None:
+            if scoped_route_lines(status, (FIGURE_A11Y_COUNT_SCOPE,)) != [
+                    f"{FIGURE_A11Y_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"{STATUS} does not declare the exact figure accessibility census")
+            want = (want[0], str(int(want[1]) - figure_a11y_delta(root, findings)))
+        elif scoped_route_lines(status, (FIGURE_A11Y_COUNT_SCOPE,)):
+            findings.append(f"{STATUS} declares a figure accessibility census while it is not in force")
         selected = 1 if screening_state == "effective" else 0
         advice_state, _advice, _records, _subjects = p5_advice_binding(root)
         if urlalign_binding(root)[0] is not None:
@@ -13145,6 +13251,7 @@ def inputs(root):
     paths |= {DHARV_UNION, *DHARV_SUBJECTS}
     paths |= {GTERM_UNION, *GTERM_SUBJECTS}
     paths |= {DEPVIEW_UNION, *DEPVIEW_SUBJECTS}
+    paths |= {FIGURE_A11Y_UNION, *FIGURE_A11Y_SUBJECTS}
     paths |= {TORD_UNION, *TORD_SUBJECTS}
     paths |= {LEANRUN_UNION, *LEANRUN_SUBJECTS}
     paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS}
@@ -19713,6 +19820,92 @@ def tord_cases(tmp, base, witnesses, failures):
     record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
 
 
+def figure_a11y_cases(tmp, base, witnesses, failures):
+    """Guard figure accessibility's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.78 term order this version stands on is not effective there either, and figure accessibility
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, FIGURE_A11Y_SPEC)
+    if original is None or FIGURE_ACCESSIBILITY_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"figure-accessibility-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-figure-accessibility"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_figure_accessibility_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = figure_a11y_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no term order binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{FIGURE_A11Y_SPEC}"
+    row = (f"| A-999 | 2026-12-02 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{FIGURE_ACCESSIBILITY_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-12-02 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{FIGURE_ACCESSIBILITY_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = figure_a11y_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.78 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = figure_a11y_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.78", r1 + r2,
+           text is None and not r2 and any("prior v2.78 term order" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", FIGURE_ACCESSIBILITY_TAG, FIGURE_ACCESSIBILITY_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = figure_a11y_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / FIGURE_A11Y_SPEC
+    current_bound = "The wrapper contains the text alternative"
+    changed = "The wrapper contains the whole page"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = figure_a11y_binding(tree)
+    record("modified-description", FIGURE_A11Y_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and FIGURE_A11Y_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-12-02 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (figure_a11y_disposition(tree, figure_a11y_rows(tree)) == "A-1000"
+            and figure_a11y_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
 def stferr_cases(tmp, base, witnesses, failures):
     """Guard the state figure errata's row, its predecessor, its checked spec bytes and its retirement.
 
@@ -22521,7 +22714,7 @@ def project_source_example_history(root):
                               and not is_choice_row(line.rstrip("\n"))
                               and not is_migpar_row(line.rstrip("\n"))
                               and not is_impfacts_row(line.rstrip("\n"))
-                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_figure_accessibility_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -22535,14 +22728,14 @@ def project_source_example_history(root):
     prefixes = (P5_ADVICE_STATUS_PREFIX, P5_ADVICE_COUNT_SCOPE, CHOICE_STATUS_PREFIX, CHOICE_COUNT_SCOPE,
                 MIGPAR_STATUS_PREFIX, MIGPAR_COUNT_SCOPE, IMPFACTS_STATUS_PREFIX, IMPFACTS_COUNT_SCOPE,
                 WALK_STATUS_PREFIX, WALK_COUNT_SCOPE, TNAMES_STATUS_PREFIX, TNAMES_COUNT_SCOPE,
-                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE, URLALIGN_STATUS_PREFIX, URLALIGN_COUNT_SCOPE)
+                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, FIGURE_A11Y_STATUS_PREFIX, FIGURE_A11Y_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE, URLALIGN_STATUS_PREFIX, URLALIGN_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
     lines = index.read_text(encoding="utf-8").splitlines(keepends=True)
     index.write_text("".join(
         P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
-        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX)) else line
+        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, FIGURE_A11Y_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -23169,6 +23362,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: dharv_cases(tmp, base, w, f),
         lambda w, f: gterm_cases(tmp, base, w, f),
         lambda w, f: depview_cases(tmp, base, w, f),
+        lambda w, f: figure_a11y_cases(tmp, base, w, f),
         lambda w, f: tord_cases(tmp, base, w, f),
         lambda w, f: leanrun_cases(tmp, base, w, f),
         lambda w, f: urlalign_cases(tmp, w, f),
