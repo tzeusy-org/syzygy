@@ -80,8 +80,13 @@ export interface ManifestSource {
   // The index whose link named this source (rules 1–2 only).
   readonly declaredBy?: string;
   readonly extractionClasses: readonly ExtractionClass[];
-  // Tree population stays counted even when its required root was unreadable.
-  readonly rootIndexRequired?: true;
+  // A selected tree population carries its literal rule name and bound key.
+  // The built-in rules retain their legacy source records.
+  readonly treePopulation?: {
+    readonly pathPattern: string;
+    readonly key: string;
+    readonly rootIndexRequired: boolean;
+  };
   readonly anchor: SourceAnchor;
 }
 
@@ -186,7 +191,8 @@ export function manifestProfileError(profile: ProjectShapeProfile): InvalidManif
   }
   for (const population of profile.treePopulations) {
     if (!isTreeRule(population.rule) || !isTreePattern(population.pathPattern)
-        || (population.companion !== undefined && !isProfilePath(population.companion))) {
+        || (population.companion !== undefined && !isProfilePath(population.companion))
+        || (population.rootIndexRequired !== undefined && typeof population.rootIndexRequired !== 'boolean')) {
       return { kind: 'invalid-input', reason: 'invalid profile tree population' };
     }
   }
@@ -403,16 +409,24 @@ export function manifestIdentity(manifest: ProjectShapeSourceManifest): string {
 // ---------------------------------------------------------------------
 // Derivation.
 
+type TreePopulation = ProjectShapeProfile['treePopulations'][number];
+
+interface TreeMatch {
+  readonly population: TreePopulation;
+  readonly key: string;
+}
+
 interface TreeMembers {
-  readonly primaries: ReadonlyMap<string, TreeRule>;
-  readonly companions: ReadonlyMap<string, TreeRule>;
+  readonly primaries: ReadonlyMap<string, TreeMatch>;
+  readonly companions: ReadonlyMap<string, TreeMatch>;
 }
 
 function treeMembers(tree: GitTreeIndex, profile: ProjectShapeProfile): TreeMembers {
-  const primaries = new Map<string, TreeRule>();
-  const companions = new Map<string, TreeRule>();
+  const primaries = new Map<string, TreeMatch>();
+  const companions = new Map<string, TreeMatch>();
   // Patterns have one literal <key> segment; the surrounding path is exact.
-  for (const { rule, pathPattern, companion } of profile.treePopulations) {
+  for (const population of profile.treePopulations) {
+    const { pathPattern, companion } = population;
     const marker = pathPattern.indexOf('<key>');
     const prefix = pathPattern.slice(0, marker);
     const suffix = pathPattern.slice(marker + '<key>'.length);
@@ -420,15 +434,24 @@ function treeMembers(tree: GitTreeIndex, profile: ProjectShapeProfile): TreeMemb
       if (type !== 'blob' || !path.startsWith(prefix) || !path.endsWith(suffix)) continue;
       const key = path.slice(prefix.length, -suffix.length);
       if (key === '' || key.includes('/')) continue;
-      if (!primaries.has(path)) primaries.set(path, rule);
+      if (!primaries.has(path)) primaries.set(path, { population, key });
       if (companion === undefined) continue;
       const companionPath = `${prefix}${key}/${companion}`;
       if (!companions.has(companionPath) && tree.entryAt(companionPath)?.type === 'blob') {
-        companions.set(companionPath, rule);
+        companions.set(companionPath, { population, key });
       }
     }
   }
   return { primaries, companions };
+}
+
+function usesBuiltInTreePopulations(populations: readonly TreePopulation[]): boolean {
+  const builtIn = BUILT_IN_PROJECT_SHAPE_PROFILE.treePopulations;
+  return populations.length === builtIn.length && builtIn.every((expected, index) => {
+    const candidate = populations[index];
+    return candidate?.rule === expected.rule && candidate.pathPattern === expected.pathPattern
+      && candidate.companion === expected.companion && candidate.rootIndexRequired === expected.rootIndexRequired;
+  });
 }
 
 // Rule 1's reading of the root index: the home each pillar is declared at,
@@ -588,20 +611,22 @@ export function deriveProjectShapeManifest(input: DeriveManifestInput): DeriveMa
 
   // Rules 3 and 4 — tree metadata only. A companion registers when a
   // primary tree member, the root, or a pillar has not already named it.
-  const addTreeSource = (path: string, rule: TreeRule, extractionClasses: readonly ExtractionClass[]): void => {
+  const builtInTreePopulations = usesBuiltInTreePopulations(profile.treePopulations);
+  const addTreeSource = (path: string, { population, key }: TreeMatch, extractionClasses: readonly ExtractionClass[]): void => {
+    const { rule, pathPattern, rootIndexRequired = true } = population;
     addSource({
       path,
       rule,
       extractionClasses,
-      ...(profile.sourceRules[rule] ? { rootIndexRequired: true } : {}),
+      ...(builtInTreePopulations ? {} : { treePopulation: { pathPattern, key, rootIndexRequired } }),
       anchor: anchorFor(tree, path),
     });
   };
-  for (const [path, rule] of primaries) {
-    addTreeSource(path, rule, extractionClassesFor(profile, rule));
+  for (const [path, match] of primaries) {
+    addTreeSource(path, match, extractionClassesFor(profile, match.population.rule));
   }
-  for (const [path, rule] of companions) {
-    addTreeSource(path, rule, []);
+  for (const [path, match] of companions) {
+    addTreeSource(path, match, []);
   }
 
   const body: Omit<ProjectShapeSourceManifest, 'digest'> = {

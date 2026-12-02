@@ -65,6 +65,8 @@ export interface ProjectShapeProfile {
     readonly rule: TreeRule;
     readonly pathPattern: string;
     readonly companion?: string;
+    // A selected tree population needs a read root unless it declares false.
+    readonly rootIndexRequired?: boolean;
   }[];
   readonly extractionClasses: readonly ExtractionClass[];
   readonly grammarRows: readonly GrammarRow[];
@@ -162,8 +164,8 @@ export const BUILT_IN_PROJECT_SHAPE_PROFILE: ProjectShapeProfile = deepFreeze({
   ...BUILT_IN_PROJECT_SHAPE_DISCOVERY,
   sourceRules: { ...SOURCE_RULE_NEEDS_ROOT_INDEX },
   treePopulations: [
-    { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md' },
-    { rule: 'roster-tree', pathPattern: 'roster/<key>/butler.toml', companion: 'MANIFESTO.md' },
+    { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md', rootIndexRequired: false },
+    { rule: 'roster-tree', pathPattern: 'roster/<key>/butler.toml', companion: 'MANIFESTO.md', rootIndexRequired: false },
   ],
   extractionClasses: [...EXTRACTION_CLASSES],
   grammarRows,

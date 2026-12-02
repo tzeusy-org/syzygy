@@ -814,18 +814,21 @@ describe('phase A discovery profile', () => {
   } as const;
 
   it('keeps the admitted built-in observation and Git calls identical when the profile is explicit', () => {
-    const run = (explicit: boolean) => {
+    const run = (selected?: typeof BUILT_IN_PROJECT_SHAPE_PROFILE) => {
       const git = runner();
       const answer = observeProjectShape({
         authority: ADMITTING_AUTHORITY,
         read: ({ authority }) => observeProjectShapeSources({
           repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, authority,
-          ...(explicit ? { profile: BUILT_IN_PROJECT_SHAPE_PROFILE } : {}),
+          ...(selected === undefined ? {} : { profile: selected }),
         }),
       });
       return { answer, calls: git.calls };
     };
-    expect(run(true)).toEqual(run(false));
+    const builtIn = BUILT_IN_PROJECT_SHAPE_PROFILE;
+    const defaultAnswer = run();
+    expect(run(builtIn)).toEqual(defaultAnswer);
+    expect(run({ ...builtIn, treePopulations: builtIn.treePopulations.map(population => ({ ...population })) })).toEqual(defaultAnswer);
   });
 
   it('admits the alternate root and its profile-named pillars using the same discovery and seed reader', () => {
@@ -903,10 +906,9 @@ describe('phase A discovery profile', () => {
     const selected = {
       ...profile,
       rootIndex: root === 'missing' ? 'guide/project.md' : 'about/README.md',
-      sourceRules: { ...profile.sourceRules, 'baseline-spec-tree': true },
       treePopulations: [
         { rule: 'baseline-spec-tree', pathPattern: 'guides/<key>/declaration.md' },
-        { rule: 'roster-tree', pathPattern: 'identities/<key>/main.toml', companion: 'details.md' },
+        { rule: 'roster-tree', pathPattern: 'identities/<key>/main.toml', companion: 'details.md', rootIndexRequired: false },
       ],
     } as const;
     const tree = [
@@ -924,17 +926,51 @@ describe('phase A discovery profile', () => {
     });
     if (result.kind !== 'observed') throw new Error('expected an observation');
     expect(result.manifest.rootIndex.state).toBe(root === 'missing' ? 'missing-at-revision' : 'unavailable');
-    expect(result.manifest.sources.map(({ path, rule, extractionClasses, rootIndexRequired }) =>
-      [path, rule, extractionClasses, rootIndexRequired])).toEqual([
+    expect(result.manifest.sources.map(({ path, rule, extractionClasses, treePopulation }) =>
+      [path, rule, extractionClasses, treePopulation])).toEqual([
       [root === 'missing' ? 'guide/project.md' : 'about/README.md', 'root-index', [], undefined],
-      ['guides/delta/declaration.md', 'baseline-spec-tree', ['baseline-spec'], true],
-      ['identities/orbit/details.md', 'roster-tree', [], undefined],
-      ['identities/orbit/main.toml', 'roster-tree', ['roster-identity'], undefined],
+      ['guides/delta/declaration.md', 'baseline-spec-tree', ['baseline-spec'],
+        { pathPattern: 'guides/<key>/declaration.md', key: 'delta', rootIndexRequired: true }],
+      ['identities/orbit/details.md', 'roster-tree', [],
+        { pathPattern: 'identities/<key>/main.toml', key: 'orbit', rootIndexRequired: false }],
+      ['identities/orbit/main.toml', 'roster-tree', ['roster-identity'],
+        { pathPattern: 'identities/<key>/main.toml', key: 'orbit', rootIndexRequired: false }],
     ]);
     expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual(
       root === 'missing' ? [] : [['cat-file', 'blob', oidOf('about/README.md')]],
     );
     expect(ledger.summary().byLimit.maxSources.observed).toEqual({ state: 'observed', value: 4 });
+  });
+
+  it('keeps the first literal match and mixed root requirements for populations using the same dispatch rule', () => {
+    const dependent = { rule: 'baseline-spec-tree', pathPattern: 'archive/<key>/docs/spec.md' } as const;
+    const independent = { rule: 'baseline-spec-tree', pathPattern: 'archive/core/<key>/spec.md', rootIndexRequired: false } as const;
+    const template = blob('openspec/specs/alpha/spec.md');
+    const git = runner({ tree: [
+      { ...template, path: 'archive/core/docs/spec.md' },
+      { ...template, path: 'archive/alpha/docs/spec.md' },
+      { ...template, path: 'archive/core/beta/spec.md' },
+    ] });
+    const run = (treePopulations: readonly (typeof dependent | typeof independent)[]) => {
+      const result = observeProjectShapeSources({
+        repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA,
+        profile: { ...profile, treePopulations },
+      });
+      if (result.kind !== 'observed') throw new Error('expected an observation');
+      expect(result.manifest.rootIndex.state).toBe('missing-at-revision');
+      const { sources } = result.manifest;
+      expect(sources.map(({ path }) => path)).toEqual([
+        'archive/alpha/docs/spec.md', 'archive/core/beta/spec.md', 'archive/core/docs/spec.md', 'guide/project.md',
+      ]);
+      expect(sources.filter(({ rule }) => rule === 'baseline-spec-tree').map(({ anchor, extractionClasses }) => [anchor, extractionClasses]))
+        .toEqual(Array.from({ length: 3 }, () => [{ kind: 'blob', mode: '100644', objectId: template.objectId }, ['baseline-spec']]));
+      return sources.filter(({ treePopulation }) => treePopulation !== undefined).map(({ treePopulation }) => treePopulation);
+    };
+    const left = { pathPattern: 'archive/<key>/docs/spec.md', key: 'alpha', rootIndexRequired: true };
+    const right = { pathPattern: 'archive/core/<key>/spec.md', key: 'beta', rootIndexRequired: false };
+    expect(run([dependent, independent])).toEqual([left, right, { ...left, key: 'core' }]);
+    expect(run([independent, dependent])).toEqual([left, right, { ...right, key: 'docs' }]);
+    expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual([]);
   });
 
   it.each([
