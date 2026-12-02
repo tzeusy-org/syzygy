@@ -9,3 +9,9 @@ Exercise the actual operator check through pinned synthetic projects. Use the co
 | Withheld infrastructure | Existing whole-body screen refusal. Inspect the path-only Unknown row and exact emitted bytes. |
 | Stable population | Deduplication, permutation, entry 250 and the first omission. Compare scope states for display truncation, missing applicability and incomplete evidence. |
 | Continuation | Typecheck, ordinary check and author-facing output, stored record and provider and earlier operator fixtures. |
+
+[Observed] A fresh independent implementation review verified the frozen
+runtime and the test-only successor. The retained evidence binds the
+ordinary-check comparison and predicate controls to their exact subjects.
+[Verbatim review](../../../docs/reviews/syzygy-ea4w-3-inventory/R-EA4W-3-I-5-RAW.md) ·
+[Author disposition](../../../docs/reviews/syzygy-ea4w-3-inventory/R-EA4W-3-I-5-DISPOSITION.md)
