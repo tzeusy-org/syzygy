@@ -289,7 +289,6 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // record (`manifestFacts`), never in an inventory check record, and derived whether or not the draft parses.
   let screenCensus: ScreenCensusReport | undefined, structureRecord: StructureRecord | undefined, derivedRecord: string | undefined;
   let manifestFacts: ManifestFacts | undefined, importFacts: ImportFacts | undefined, treeFacts: TreeFacts | undefined;
-  let modelWitnessed: readonly string[] | undefined;
   // The declared test names (version 2.84), read as the render reads them, for the salience ranking check advises from.
   let testNames: TestNames | undefined;
   // Reference tables (version 2.72): only where a selected pack declares a recognizer; no shipped pack does at that version.
@@ -424,9 +423,6 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
         hidden,
       }, held, undecidedViews(findings), hasArchitectureMapForm(doc['schemaVersion']));
       const modelRelations = modelDecisions(doc, decisions.edges, decisions.nestings);
-      if (hasArchitectureMapForm(doc['schemaVersion'])) {
-        modelWitnessed = modelRelations.relationships.filter(({ decision }) => decision.state === 'witnessed').map(({ id }) => id);
-      }
       findings.push(...modelRelationFindings(modelRelations));
       findings.push(...baseNestingFindings(doc, checkedBases, decisions.nestings, baseContext.admit));
     }
@@ -543,8 +539,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // Version 2.10 (syzygy-3efd.73 (a)): every check record written lies within the read bound. The record is measured as a reader measures
   // it before it is written; past any bound, its bounded form is written in its place, with one repair finding, and the full findings go
   // to the report alone. A record within the bound is written exactly as before.
-  const retained = outcome !== 'passed' || modelWitnessed === undefined ? stored : { ...stored, modelWitnessed };
-  const fullText = `${JSON.stringify(retained, null, 2)}\n`;
+  const fullText = `${JSON.stringify(stored, null, 2)}\n`;
   const measure = (deps.measureRecord ?? measureCheckRecord)(fullText);
   const full = measure.bytes <= CHECK_RECORD_LIMITS.maxBytes && measure.values <= CHECK_RECORD_LIMITS.maxNodes && measure.depth <= CHECK_RECORD_LIMITS.maxDepth;
   const written = full ? stored : boundedCheckRecord(stored, recordBoundFinding(measure, { quotations: quotations.length, excluded: excludedContent.length, citedFiles: citedBlobs.length, findings: findings.length }));

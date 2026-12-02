@@ -121,8 +121,8 @@ export function architectureHeroFindings(doc: Doc, schemaPaths: ReadonlySet<stri
   return findings;
 }
 
-/** One fidelity subject per model claim with a produced destination. A product-witnessed edge has no authored claim. */
-export function architectureFidelityClaims(doc: Doc, check: Doc): readonly Doc[] {
+/** One candidate fidelity subject per authored model identity with a produced destination. */
+export function architectureFidelityClaims(doc: Doc): readonly Doc[] {
   if (!hasArchitectureMapForm(doc['schemaVersion'])) return [];
   const selectedElements = new Set<string>();
   const selectedRelationships = new Set<string>();
@@ -133,13 +133,12 @@ export function architectureFidelityClaims(doc: Doc, check: Doc): readonly Doc[]
     for (const id of elements) selectedElements.add(id);
     for (const id of relationships) selectedRelationships.add(id);
   }
-  const witnessed = new Set(list(check['modelWitnessed']));
   const model = modelIndex(doc);
   return [
     ...model.elements.flatMap(({ element }) =>
       typeof element['id'] === 'string' && selectedElements.has(element['id']) ? [element] : []),
     ...model.relationships.flatMap(({ relationship, derived }) => !derived && typeof relationship['id'] === 'string'
-      && selectedRelationships.has(relationship['id']) && !witnessed.has(relationship['id']) ? [relationship] : []),
+      && selectedRelationships.has(relationship['id']) ? [relationship] : []),
   ];
 }
 

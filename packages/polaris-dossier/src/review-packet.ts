@@ -1,13 +1,14 @@
 import * as fs from 'node:fs';
 import { groupsOf } from './containment.js';
-import { architectureFidelityClaims } from './architecture-map.js';
-import { modelIndex } from './system-model.js';
+import { architectureFidelityClaims, withArchitectureOverflow } from './architecture-map.js';
+import { expandModel, modelIndex } from './system-model.js';
 import * as path from 'node:path';
 import { BoundedJsonError, bodyLines, parseBoundedJson, retainedWithMarkers, spanTouchesWithheld } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { collectCitations, declaredSessionId, nextRevision } from './check.js';
 import { NotARegularFileError, isCheckRecordOf, readBoundedFile, readCheckRecord } from './check-record-read.js';
 import { DRAFT_MAX_BYTES } from './check-model.js';
+import { derivedStructureAt, readCurrencyPolicy } from './derived-record.js';
 import { withoutFigurePlan } from './figure-plan.js';
 import { withoutPageScaffolding } from './page-views.js';
 import { withoutLevels } from './view-level.js';
@@ -23,11 +24,14 @@ import { CLASS_NOT_CONSENTED, unconsentedClass } from './class-gate.js';
 import { unitOf } from './relation-witness.js';
 import { admittedPillarDraft, screenedPillarDraft } from './pillar-review.js';
 import { fidelityCoverageHold } from './coverage-hold.js';
+import { baseViewsAt, edgeRelationsAt, withRefused } from './render-relations.js';
+import { standingBySubject } from './review-verdict.js';
 import { placementSubjectOf, screenLoaderOf, secretPathOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { stateDiagrams } from './state-figures.js';
 import { RUN_LAYOUT } from './state-directory.js';
 import { FIDELITY_PACKET_FORMAT, PACKET_DIGEST_FILE, PACKET_FILE, type PacketBuild, type PacketSpan, type ReviewDeps, type ReviewKind, SUBJECT_JSON_LIMITS, type SpanCitation, type SpanRedaction, VERDICT_FILE, list, packetDirName, text } from './review-model.js';
 import { RUN_TREE_BOUNDS, readCause } from './run-tree-read.js';
+import { isWithheldItem } from './withheld-items.js';
 
 /** Building and writing the fidelity and design packets; split out of `review.ts` unchanged. */
 
@@ -198,11 +202,13 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   const withheldOf = new Map<string, readonly number[]>();
   const outcomes = new Map<string, ScreenExclusion | 'absent'>();
   const tree = new Map<string, TreeEntry>();
-  if (hasWithheldHeroIdentity(draftView, secretPathOf(screen))) {
+  let listed: readonly TreeEntry[];
+  if (hasWithheldHeroIdentity(draftView, isSecretPath)) {
     return { ok: false, stage: 'screen', reason: 'the hero identity is withheld by screening' };
   }
   try {
-    for (const entry of await reader.listTree()) if (BLOB_MODES.has(entry.mode)) tree.set(entry.path, entry);
+    listed = await reader.listTree();
+    for (const entry of listed) if (BLOB_MODES.has(entry.mode)) tree.set(entry.path, entry);
     const toRead: string[] = [];
     for (const file of new Set([...cited.values()].map((span) => span.path))) {
       if (!tree.has(file)) { outcomes.set(file, 'absent'); continue; }
@@ -259,10 +265,27 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   });
 
   const modelForm = hasArchitectureMapForm(draftView['schemaVersion']);
-  const modelClaims = architectureFidelityClaims(draftView, draftRev.check);
+  let modelClaims = architectureFidelityClaims(draftView);
   const model = modelForm ? modelIndex(draftView) : undefined;
   const names = [...(model?.elements.map(({ element }) => element) ?? []),
     ...(model?.relationships.map(({ relationship }) => relationship) ?? [])];
+  if (modelClaims.some((claim) => claim['relation'] === 'contains')) {
+    // The eligible witness comes from directory metadata. Reuse the pinned listing and the
+    // render's currency check so a stale witness returns the author's claim to review.
+    const listTree = async (): Promise<readonly TreeEntry[]> => listed;
+    const derivedStructure = await derivedStructureAt({
+      run, revision: draftRev.revision, pinned, repositoryId: subject.repository.repositoryId, reader: { listTree },
+      isSecretPath, policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
+    });
+    if (derivedStructure.state === 'derived') {
+      const { resolved, refused } = baseViewsAt(draftView, derivedStructure, undefined, screen, { directories: true, units: false });
+      const expanded = withRefused(expandModel(withArchitectureOverflow(draftView), resolved).doc, refused);
+      const standing = standingBySubject(spans).draft;
+      const withheld = new Set(names.filter((claim) => isWithheldItem(claim, standing)).map((claim) => text(claim['id']) ?? ''));
+      const relations = await edgeRelationsAt({ doc: expanded, derivedStructure, screen, withheld, listTree });
+      modelClaims = modelClaims.filter((claim) => relations.get(text(claim['id']) ?? '')?.witness.state !== 'witnessed');
+    }
+  }
   const heldLabels = new Set<object>(names.filter(claim => typeof claim['label'] === 'string' && screen.screenBody(claim['label']) !== undefined));
   const withheldModelLabels = new Set(modelClaims.flatMap(claim => heldLabels.has(claim) && typeof claim['id'] === 'string' ? [claim['id']] : []));
   const packetDraft = admittedPillarDraft(screened.doc, spans, screened.withheld);

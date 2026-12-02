@@ -11,6 +11,7 @@ import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_
 import { checkDraft, type CheckDeps } from './check.js';
 import { runDossierCli } from './cli.js';
 import { createCredentialProbe } from './credential-probe.js';
+import { derivedRecordFile } from './derived-record.js';
 import { buildDesignPacket, designCriteria } from './design-review.js';
 import { composeReaderStandards } from './reader-standards.js';
 import { DEFAULT_PACK } from './shape-packs.js';
@@ -3396,6 +3397,46 @@ describe('the operator pillar map (v28)', () => {
     expect(overview).toContain('Queue worker <span class="architecture-type">(worker)</span>');
     expect(overview).toContain('No relationships in this view of the checked model.');
     expect(overview.match(/data-claim-id="live-worker"/gu)).toHaveLength(1);
+  });
+
+  it('returns a model relationship to fidelity review when its product evidence is unavailable', async () => {
+    const doc = architectureDraft();
+    doc.model.elements.push(
+      { id: 'repository', label: 'Repository', type: 'system', epistemic: 'inferred', unit: { kind: 'repository-root' },
+        citations: [cite('c-repository', 'src/kestrel.c', 1, 1)] },
+      { id: 'source-directory', label: 'Source directory', type: 'directory', epistemic: 'inferred',
+        unit: { kind: 'top-level-directory', path: 'src' }, citations: [cite('c-source-directory', 'src/kestrel.c', 1, 1)] },
+    );
+    doc.model.relationships.push({
+      id: 'repository-contains-source', from: 'repository', to: 'source-directory', relation: 'contains',
+      label: 'Holds the source directory', epistemic: 'inferred', citations: [cite('c-contains-source', 'src/kestrel.c', 1, 1)],
+    });
+    doc.diagrams[0].view.elements.push('repository', 'source-directory');
+    doc.diagrams[0].view.relationships.push('repository-contains-source');
+
+    const run = await prepared(doc, false);
+    const { packet, review } = await handedPacket(run);
+    const current = JSON.parse(fs.readFileSync(path.join(review.report.directory, 'packet.json'), 'utf8')) as Doc;
+    expect(current.modelClaims).toEqual(['live-worker', 'repository', 'source-directory']);
+    const witnessed = await renderedPillars(run);
+    expect(witnessed.overview).toMatch(/data-system-map-relationship="repository-contains-source"[^>]*data-epistemic="observed"/u);
+
+    const cases = [
+      { state: 'no currency bound', deps: renderDeps({ currencyPolicy: () => null }) },
+      { state: 'no kept record', deps: renderDeps(), removeRecord: true },
+    ];
+    for (const { state, deps, removeRecord } of cases) {
+      if (removeRecord) fs.rmSync(derivedRecordFile(run, 0));
+      const rebuilt = await reviewPacket(run, { kind: 'fidelity' }, deps);
+      if (!rebuilt.ok) throw new Error(rebuilt.refusal.reason);
+      expect(rebuilt.report.packetSha256, state).not.toBe(packet.report.packetSha256);
+      const missing = JSON.parse(fs.readFileSync(path.join(rebuilt.report.directory, 'packet.json'), 'utf8')) as Doc;
+      expect(missing.modelClaims, state).toEqual(['live-worker', 'repository', 'source-directory', 'repository-contains-source']);
+      const rendered = await renderRun(run, deps);
+      if (!rendered.ok) throw new Error(rendered.refusal.reason);
+      const overview = fs.readFileSync(path.join(rendered.report.site, 'index.html'), 'utf8');
+      expect(overview, state).toMatch(/data-system-map-relationship="repository-contains-source"[^>]*data-epistemic="inferred"/u);
+    }
   });
 
   it('requires and renders the reasoned omission when the screened declaration census and architecture model are both empty', async () => {
