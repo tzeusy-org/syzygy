@@ -1,6 +1,5 @@
 import { RECORDS_WITHIN_REACH, type GateSources } from './gate-sources.js';
 import { deriveIdentity, readLocator } from './launch-identity.js';
-import { quote } from './launch-revision.js';
 import type { Outcome } from './outcome.js';
 import type { PolicyBinding } from './policy-snapshot.js';
 
@@ -31,6 +30,8 @@ interface PreflightRefusal {
 
 export type PreflightResult = Outcome<PreflightReport, PreflightRefusal>;
 
+const quoteShellWord = (value: string): string => `'${value.replace(/'/g, `'\\''`)}'`;
+
 export async function preflight(input: string, sources: GateSources): Promise<PreflightResult> {
   const parsed = readLocator(input, 'operator');
   if (!parsed.ok) return { ok: false, refusal: { command: 'preflight', outcome: 'refused', reason: `the repository URL is not admitted: ${parsed.rule}; it is not printed, stored or recorded` } };
@@ -54,7 +55,7 @@ export async function preflight(input: string, sources: GateSources): Promise<Pr
       // The URL single-quoted: the locator rule admits `;`, `$(`, backticks and `|` in a path (R-PDJA-33-SLICE-C-1 finding 7).
       cloneCommands: [
         'git init <dir>   # a new, empty directory for this run alone',
-        `git -C <dir> fetch --depth=1 ${quote(input)} HEAD`,
+        `git -C <dir> fetch --depth=1 ${quoteShellWord(input)} HEAD`,
         'git -C <dir> checkout --detach FETCH_HEAD',
       ],
       disclosures: [

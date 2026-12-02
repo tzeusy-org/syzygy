@@ -198,6 +198,19 @@ describe('init: a declared pinned source', () => {
     expect(gitIn(clone, 'status', '--porcelain', '--ignored')).toBe('');
   });
 
+  it('refuses a missing locator before opening the supplied clone or creating state', async () => {
+    const clone = tempDir('declared-missing-locator-');
+    const stateRoot = path.join(tempDir('declared-no-locator-state-'), 'runs');
+    const sources = createPackageGateSources({ root: records(), now: () => NOW });
+    const result = await initRun({ clone, configText: CONFIG, stateRoot }, {
+      sources,
+      now: () => NOW,
+      openReader: () => { throw new Error('object reader opened without a locator'); },
+    });
+    expect(result).toMatchObject({ ok: false, refusal: { stage: 'url', objectsRead: false } });
+    expect(fs.existsSync(stateRoot)).toBe(false);
+  });
+
   it('records the clone by its real path, not the path typed: a symlink or a `..` segment is resolved (R-POLARIS-DOSSIER-S3-GATES-2 note 12)', async () => {
     const clone = cloneAt(commits.A);
     const link = path.join(tempDir('dossier-clone-link-'), 'via-link');
@@ -769,6 +782,13 @@ describe('preflight', () => {
     const started = await init({ clone: dir, providerStatements: statements(STATEMENT) });
     expect(started.result.ok && started.result.report.subject.pinnedRevision.commit).toBe(trunk);
   });
+  it('prints the locator as one shell word, escaping an embedded apostrophe', async () => {
+    const locator = "https://example.invalid/a/it's";
+    const result = await preflight(locator, policyOnly(records()).sources);
+    if (!result.ok) throw new Error(result.refusal.reason);
+    expect(result.report.cloneCommands[1]).toBe("git -C <dir> fetch --depth=1 'https://example.invalid/a/it'\\''s' HEAD");
+  });
+
   it('is not ready, naming why, when the committed screening policy cannot be read', async () => {
     const root = tempDir('dossier-no-policy-');
     const result = await preflight(URL_, createPackageGateSources({ root, now: () => NOW }));

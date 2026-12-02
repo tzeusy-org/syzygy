@@ -3,9 +3,15 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { BoundedJsonError, parseBoundedJson, type LocalDisclosureItem } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
-import { IDENTITY_RESIDUALS } from './launch-question.js';
 import { BRIEFS_NOT_REACHED, type LaunchStageName, type LaunchStatement, type RunClass, type StatementClass } from './launch-statements.js';
 import { COPY_DIRECTORY, RUN_LAYOUT } from './state-directory.js';
+
+const IDENTITY_RESIDUALS: readonly string[] = [
+  '[Inferred] A clone re-identified under another URL, at a commit no record names and whose parents no record names, matches no earlier record, so the repository takes a second identity and a revoked or withdrawn record for it goes unnamed.',
+  '[Inferred] A fork or mirror at a commit an upstream record names, or at a child of one, is proposed the upstream\'s identity and so relies on the upstream\'s drawer and provider statements unless the operator gives another identity.',
+  '[Inferred] Two repositories whose normalised URLs share their last two path segments, on one host or on two (x/sub/name and y/sub/name, or github.com/a/b and gitlab.com/a/b), or differ only in characters the rule replaces by or joins with "-" (a-b/c and a/b-c), derive one identity and, absent another match, share its records: a record made for either matches the other by identity, so the question names it and how it matched, and a confirmed answer under that identity relies on its drawer and provider statements, while an observation consent, which names revisions, covers only the commits it names.',
+  '[Inferred] Two repositories whose URLs differ only in a port, which normalisation drops, or only in letter case, which it lowercases, get one normalised URL and one identity, so each matches the other\'s records by URL as well as by identity and, absent another identity, relies on its drawer and provider statements.',
+];
 
 /** The run record's launch disclosure (REQ-polaris-generation-046, line 37, under 047's stage rule).
  *
@@ -15,9 +21,8 @@ import { COPY_DIRECTORY, RUN_LAYOUT } from './state-directory.js';
  * identity was proposed and the identity residuals above; under REQ-polaris-generation-047's stage rule ...; the drawer statement relied on,
  * if any; that who answered rests on the operator's declaration, labelled Inferred".
  *
- * `init` writes it (through `createRunDirectory`), as `launch.json` beside `run.json`, for every run it creates: run.json's exact key set is read by every step, so
- * the disclosure is its own file and a run initialised before it existed stays readable. It holds the stages a run reaches by `init`, the
- * brief stage's among them in its not-reached form. Each brief Syzygy issues stores its own reached form in its record (`brief.json`, an
+ * Earlier versions wrote it as `launch.json` beside `run.json`; the declared-source `init` writes only `run.json`.
+ * Each brief Syzygy issues stores its own reached form in its record (`brief.json`, an
  * inventory session's prompt record), and, by the owner's ruling of 2026-11-14 ("Update launch.json"), Syzygy then rewrites this file's
  * brief-stage statements to the reached forms (`recordIssuedBrief`), every other field byte-identical. A page reads the stored statements,
  * never deriving them, and says where the two disagree. The file lies within the agent sessions' write reach, so every value read back is

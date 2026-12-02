@@ -79,7 +79,7 @@ describe('the regression key is held out of authoring text', () => {
     expect(WALKED.filter((file) => kindOf(file) === 'unclassified')).toEqual([]);
     expect(kindOf('packages/polaris-dossier/src/brief.ts')).toBe('searched');
     expect(kindOf('packages/polaris-dossier/src/brief.test.ts')).toBe('test-support');
-    expect(kindOf('packages/polaris-dossier/src/launch.testkit.ts')).toBe('test-support');
+    expect(kindOf('packages/polaris-dossier/src/full-run.testkit.ts')).toBe('test-support');
     expect(kindOf('packages/polaris-dossier/src/shape-packs/default.json')).toBe('searched');
     expect(kindOf('packages/polaris-dossier/src/notes.txt')).toBe('unclassified');
     expect(kindOf('packages/polaris-dossier/src/render.css')).toBe('unclassified');
