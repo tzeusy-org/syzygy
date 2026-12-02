@@ -19,6 +19,7 @@ import { PRODUCER_UNKNOWN_REASONS, unknown as unknownEpistemic } from './epistem
 import type { ClassDenominator, ItemCoverage, ReconciledFact } from './project-shape-coverage.js';
 import { PWB_FAILURE_STATES, type ObservationDegradation } from './project-shape-observation.js';
 import { PWB_RESOURCE_LIMITS } from './project-shape-observation.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
 import type { PwbResourceLimits } from './pwb-types.js';
 import type { ProposedWorkCurrentAuthority } from './proposed-work.js';
 import {
@@ -194,6 +195,7 @@ interface Fixture {
   readonly failRevParse?: boolean;
   readonly failLsTree?: boolean;
   readonly dropFromTree?: readonly string[];
+  readonly failFirstBlobFor?: string;
 }
 
 function fixture(input: Fixture) {
@@ -202,6 +204,7 @@ function fixture(input: Fixture) {
     .filter(([path]) => !(input.dropFromTree ?? []).includes(path))
     .map(([path, body]) => ({ mode: '100644', type: 'blob', objectId: sha1Blob(body), sizeBytes: body.byteLength, path }));
   const byOid = new Map(entries.map((entry) => [entry.objectId, bytes.get(entry.path) as Uint8Array]));
+  let firstFailure = entries.find((entry) => entry.path === input.failFirstBlobFor)?.objectId;
   const listing = entries.map((e) => `${e.mode} ${e.type} ${e.objectId} ${String(e.sizeBytes).padStart(7)}\t${e.path}\x00`).join('');
   const calls: string[][] = [];
   const runGit = (args: readonly string[]): Uint8Array => {
@@ -217,6 +220,10 @@ function fixture(input: Fixture) {
         if (input.failLsTree === true) throw new Error('fatal: not a tree object');
         return encoder.encode(listing);
       case 'cat-file': {
+        if (firstFailure !== undefined && args[2] === firstFailure) {
+          firstFailure = undefined;
+          throw new Error('fixture: first blob read failed');
+        }
         const body = byOid.get(args[2] ?? '');
         if (body === undefined) throw new Error(`fixture has no object ${args[2] ?? ''}`);
         return body;
@@ -250,13 +257,19 @@ const REJECTING: BodyReadAuthorityEvaluation = {
   contradiction: { clause: 'RFC3-16(a)', definedTerm: 'authorization-bearing governance artifact', statement: 'No effective act.', failing: [] },
 };
 
-function build(input: Fixture & { authority?: BodyReadAuthorityEvaluation; revision?: string; limits?: Partial<PwbResourceLimits> }) {
+function build(input: Fixture & {
+  authority?: BodyReadAuthorityEvaluation;
+  revision?: string;
+  limits?: Partial<PwbResourceLimits>;
+  profile?: ProjectShapeProfile;
+}) {
   const git = fixture(input);
   const shape = buildProjectShape({
     authority: input.authority ?? ADMITTING,
     revision: input.revision ?? 'main',
     capturedAt: CAPTURED_AT,
     runGit: git.runGit,
+    ...(input.profile === undefined ? {} : { profile: input.profile }),
     ...(input.limits === undefined ? {} : { resourceLimits: { ...PWB_RESOURCE_LIMITS, ...input.limits } }),
   });
   return { shape, calls: git.calls, entries: git.entries };
@@ -462,6 +475,153 @@ describe('observation failures stay Unknown with the registry reason', () => {
     if (shape.kind !== 'observation-failed') return;
     expect(shape.failure.failureState).toBeUndefined();
     expect(shape.failure.reason).toBe('source-uncaptured-or-unreachable');
+  });
+});
+
+describe('the selected Phase-B root dependency', () => {
+  const root = 'workspace/ROOT.md';
+  const dependent = 'retained/delta/settings.toml';
+  const independent = 'roster/atlas/butler.toml';
+  const baseline = 'openspec/specs/alpha/spec.md';
+  const profile: ProjectShapeProfile = {
+    ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+    rootIndex: root,
+    treePopulations: [
+      { rule: 'roster-tree', pathPattern: 'retained/<key>/settings.toml' },
+      { rule: 'roster-tree', pathPattern: 'roster/<key>/butler.toml', rootIndexRequired: false },
+      { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md', rootIndexRequired: true },
+    ],
+  };
+  const texts = {
+    'about/README.md': '# The old root is a decoy',
+    [root]: '# The selected root',
+    [dependent]: '[butler]\nname = "Delta"\n',
+    [independent]: '[butler]\nname = "Atlas"\n',
+    [baseline]: '# Alpha',
+  };
+  const refusedRoot = '# Root with an invalid Markdown context\n```\n';
+  const unavailable = {
+    outcome: 'unavailable',
+    reason: 'root-index-not-read',
+    unknown: { unknownReason: 'source-uncaptured-or-unreachable' },
+  };
+
+  it.each(['missing', 'refused'] as const)('keeps the full population when the selected root is %s', (rootState) => {
+    const { shape, calls } = build({
+      profile,
+      texts: rootState === 'refused' ? { ...texts, [root]: refusedRoot } : texts,
+      dropFromTree: rootState === 'missing' ? [root] : [],
+    });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.sources.map((source) => source.path)).toEqual([baseline, dependent, independent, root]);
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['roster-identity', 'atlas']]);
+    const byPath = new Map(shape.sources.map((source) => [source.path, source]));
+    expect(byPath.get(dependent)).toMatchObject({
+      treePopulation: { pathPattern: 'retained/<key>/settings.toml', key: 'delta', rootIndexRequired: true },
+      record: unavailable,
+      itemDenominator: { kind: 'unknown' },
+      classOutcomes: [{ class: 'roster-identity', denominator: { kind: 'unknown' } }],
+    });
+    expect(byPath.get(baseline)).toMatchObject({
+      treePopulation: { pathPattern: 'openspec/specs/<key>/spec.md', key: 'alpha', rootIndexRequired: true },
+      record: unavailable,
+      itemDenominator: { kind: 'unknown' },
+      classOutcomes: [{ class: 'baseline-spec', denominator: { kind: 'unknown' } }],
+    });
+    expect(byPath.get(independent)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.classes['roster-identity']).toMatchObject({ declared: 1, sourcesWithUnknownDenominator: 1, withoutReadRootIndex: true });
+    expect(shape.classes['baseline-spec']).toMatchObject({ declared: 0, sourcesWithUnknownDenominator: 1, withoutReadRootIndex: false });
+    const readBodies = rootState === 'refused' ? [refusedRoot, texts[independent], refusedRoot] : [texts[independent]];
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      readBodies.map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('admits the dependent body and path-only identity once the selected root body was read', () => {
+    const { shape, calls } = build({ profile, texts, limits: { maxParsePassesPerSource: 14 } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(true);
+    expect(shape.limitBreaches).toEqual([]);
+    expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['baseline-spec', 'alpha'], ['roster-identity', 'atlas']]);
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent], texts[dependent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('keeps the earlier independent read within a one-source Phase-B budget', () => {
+    const { shape, calls } = build({ profile, texts, limits: { maxSources: 1 } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.limitBreaches).toContainEqual({ limit: 'maxSources', declared: 1, observed: 2, path: root });
+    const byPath = new Map(shape.sources.map((source) => [source.path, source]));
+    expect(byPath.get(dependent)?.record).toMatchObject(unavailable);
+    expect(byPath.get(baseline)?.record).toMatchObject(unavailable);
+    expect(byPath.get(independent)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['roster-identity', 'atlas']]);
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('admits selected dependent items if the exact root is recovered in Phase B', () => {
+    const { shape, calls } = build({ profile, texts, failFirstBlobFor: root });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(true);
+    expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
+    expect(shape.sources.find((source) => source.path === dependent)).toMatchObject({
+      record: { outcome: 'excluded', exclusion: { exclusionReason: 'parse-failure' } },
+      itemDenominator: { grammarFailure: { reason: 'unsupported-source' } },
+    });
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent], texts[root], texts[dependent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('preserves named-source admission when an additional tree rule needs a late root', () => {
+    const namedSource = 'workspace/lay-and-land/components.md';
+    const corpus = {
+      ...texts,
+      [root]: '[Lay and Land](lay-and-land/)\n',
+      'workspace/lay-and-land/README.md': '[Components](components.md)\n',
+      [namedSource]: COMPONENTS,
+    };
+    const shape = observed({ profile, texts: corpus, limits: { maxParsePassesPerSource: 13 } });
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject(unavailable);
+    expect(shape.sources.find((source) => source.path === namedSource)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.find((item) => item.class === 'topology-component')).toMatchObject({ key: '1:Daemon' });
+  });
+
+  it.each([9, 13])('withholds both dependent sources when the Phase-B root exceeds %i parse passes', (cap) => {
+    const { shape, calls } = build({ profile, texts, limits: { maxParsePassesPerSource: cap } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.limitBreaches).toEqual([{ limit: 'maxParsePassesPerSource', declared: cap, observed: cap + 1, path: root }]);
+    const byPath = new Map(shape.sources.map((source) => [source.path, source]));
+    for (const path of [dependent, baseline]) {
+      expect(byPath.get(path)).toMatchObject({ record: unavailable, itemDenominator: { kind: 'unknown' } });
+    }
+    expect(byPath.get(independent)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['roster-identity', 'atlas']]);
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('honors the compact tree populations even when the broad rule would require a root', () => {
+    const input = { texts: BASE_TEXTS, dropFromTree: ['about/README.md'] };
+    const withBroadRootGate: ProjectShapeProfile = {
+      ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+      sourceRules: { ...BUILT_IN_PROJECT_SHAPE_PROFILE.sourceRules, 'roster-tree': true, 'baseline-spec-tree': true },
+    };
+    expect(build({ ...input, profile: withBroadRootGate })).toEqual(build(input));
+  });
+
+  it('preserves built-in bytes across explicit and omitted profile selection', () => {
+    const input = { texts: BASE_TEXTS, dropFromTree: ['about/README.md'] };
+    expect(build({ ...input, profile: BUILT_IN_PROJECT_SHAPE_PROFILE })).toEqual(build(input));
   });
 });
 

@@ -1060,6 +1060,7 @@ function sourceRow(source: ProjectShapeSource, index: number, revision: string):
   const outcome = source.record.outcome === 'classified'
     ? source.record.basis === 'path-only' ? 'path-only' : 'body-classified'
     : source.record.outcome;
+  const rootIndexNotRead = source.record.outcome === 'unavailable' && source.record.reason === 'root-index-not-read';
   const block = source.claim.epistemic.label === 'Observed' ? shapeClaimBlock(source.claim, revision) : undefined;
   const identityCell = block === undefined
     ? `<span>${escapeHtml(source.identity)}</span>`
@@ -1070,8 +1071,8 @@ function sourceRow(source: ProjectShapeSource, index: number, revision: string):
     : `${copyText('label.unknown')} — ${source.itemDenominator.unknown.unknownReason}${source.itemDenominator.unenumeratedHeadings === undefined ? '' : ` (unenumerated-heading: ${source.itemDenominator.unenumeratedHeadings})`}`;
   const classOutcomes = classOutcomesLine(source);
   const identityColumn = `<span class="source-record-label">${copy('label.source-record')} — ${escapeHtml(source.path)}</span><br>${identityCell}`;
-  const ruleColumn = `${escapeHtml(source.rule)} · ${source.pillar === undefined ? 'no pillar declared' : escapeHtml(source.pillar)}`;
-  const outcomeColumn = `${escapeHtml(outcome)} · ${escapeHtml(anchorText(source.anchor))} · ${digest === undefined ? `<small${copyAttr('sentence.no-body-read')}>${copy('sentence.no-body-read')}</small>` : `<code data-parity-field="shape-source-digest">${escapeHtml(shortDigest(digest))}</code>`}`;
+  const ruleColumn = `${escapeHtml(source.treePopulation?.pathPattern ?? source.rule)} · ${source.pillar === undefined ? 'no pillar declared' : escapeHtml(source.pillar)}`;
+  const outcomeColumn = `${escapeHtml(outcome)}${rootIndexNotRead ? ' (root-index-not-read)' : ''} · ${escapeHtml(anchorText(source.anchor))} · ${digest === undefined ? `<small${copyAttr('sentence.no-body-read')}>${copy('sentence.no-body-read')}</small>` : `<code data-parity-field="shape-source-digest">${escapeHtml(shortDigest(digest))}</code>`}`;
   return `<tr id="polaris-source-${escapeHtml(sourceSlug(source.path))}" data-polaris-source="${escapeHtml(source.claim.claimId)}"${block?.attrs ?? FACT}><td>${index + 1}</td><td><code data-parity-field="shape-source-path">${escapeHtml(source.path)}</code>${activeExactSources.has(source.identity) ? `<br>${exactTextLink(source.identity, source.path)}` : ''}</td><td>${identityColumn}</td><td>${ruleColumn}</td><td>${outcomeColumn}</td><td>${source.claim.epistemic.label === 'Observed' ? `<span data-claim-provenance="${escapeHtml(source.claim.claimId)}">${escapeHtml(denominator)}</span>` : unknownRoutes(source.claim, '')}${classOutcomes}<br>${claimTuple(source.claim)}</td></tr>`;
 }
 
