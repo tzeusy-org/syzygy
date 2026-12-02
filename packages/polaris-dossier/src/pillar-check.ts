@@ -73,11 +73,14 @@ export function pillarTextAdmitted(value: unknown, screen: DossierScreen): value
 
 export function pillarCitationAdmitted(citation: Draft, screen: DossierScreen): boolean {
   const path = citation['path'];
-  if (!pillarTextAdmitted(path, screen) || !pillarTextAdmitted(citation['id'], screen)) return false;
-  try { return screen.screenPath(path) === undefined && !secretPathOf(screen)(path); } catch { return false; }
+  if (typeof path !== 'string' || !pillarTextAdmitted(citation['id'], screen)) return false;
+  try {
+    return screen.screenBody(path) !== 'secret-detector-match' && screen.screenPath(path) === undefined && !secretPathOf(screen)(path);
+  } catch { return false; }
 }
 
-/** A citation path is also author-supplied text. A detector match at that boundary withholds the path across the draft's outputs. */
+/** Apply every agent-text detector to the author-supplied path. The body active-content scan governs content, while the path itself
+ * stays locator data. A detector match withholds that value across the current draft's outputs. */
 export function screenPillarCitationMetadata(doc: Draft, screen: DossierScreen): ScreenLoad {
   const withheld = new Set<string>();
   for (const { value } of pillarRows(doc)) {
@@ -86,11 +89,9 @@ export function screenPillarCitationMetadata(doc: Draft, screen: DossierScreen):
     for (const citation of list(reason['citations'])) {
       const path = isRecord(citation) ? citation['path'] : undefined;
       if (typeof path !== 'string' || withheld.has(path)) continue;
-      let outcome;
-      try { outcome = screen.screenBody(path); }
-      catch { return { ok: false, why: 'screening could not decide a pillar citation path' }; }
-      if (outcome === 'secret-detector-match') withheld.add(path);
-      else if (outcome !== undefined) return { ok: false, why: 'screening withheld a pillar citation path before intake' };
+      try {
+        if (screen.screenBody(path) === 'secret-detector-match') withheld.add(path);
+      } catch { return { ok: false, why: 'screening could not decide a pillar citation path' }; }
     }
   }
   if (withheld.size === 0) return { ok: true, screen };

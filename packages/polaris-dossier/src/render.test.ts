@@ -3502,9 +3502,7 @@ describe('the operator pillar map (v28)', () => {
     }
   });
 
-  it('treats the pillar citation path as author text before the check, fidelity packet and site', async () => {
-    // A classification marker without credentials matches as agent text, but the same words are allowed inside a Stage-1 source.
-    const fixturePath = `src/${['kind', 'Secret'].join(':')},fixture.c`;
+  async function withPillarCitationSource(fixturePath: string, probe: () => Promise<void>): Promise<void> {
     const previous = [origin, commit] as const;
     const fixtureOrigin = tempDir('dossier-render-pillar-metadata-');
     execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, fixtureOrigin], { env: GIT_ENV });
@@ -3514,7 +3512,13 @@ describe('the operator pillar map (v28)', () => {
     git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'pillar metadata fixture');
     [origin, commit] = [fixtureOrigin, git('rev-parse', 'HEAD')];
     fixturePolicy = policyFixture().bytes;
-    try {
+    try { await probe(); } finally { [origin, commit] = previous; }
+  }
+
+  it('applies the agent-text detectors to a pillar citation path before check, fidelity and site output', async () => {
+    // A classification marker without credentials matches as agent text, but the same words are allowed inside a Stage-1 source.
+    const fixturePath = `src/${['kind', 'Secret'].join(':')},fixture.c`;
+    await withPillarCitationSource(fixturePath, async () => {
       const loaded = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
       if (!loaded.ok) throw new Error(loaded.why);
       expect(loaded.screen.stageOf(fixturePath)).toBe(1);
@@ -3556,24 +3560,34 @@ describe('the operator pillar map (v28)', () => {
       }));
       expect(overview.includes(COPY)).toBe(false);
       expect([...files].filter(([, bytes]) => bytes.includes(fixturePath)).map(([file]) => file)).toEqual([]);
-    } finally {
-      [origin, commit] = previous;
-    }
+    });
   });
 
-  it('refuses non-detector metadata exclusions without copying the path or labelling it as a detector match', async () => {
+  it('keeps a screened literal pathname as data when that pathname looks like markup', async () => {
     const fixturePath = 'src/<em>.c';
-    const doc = draft28();
-    const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
-    reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
-    const screen = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
-    if (!screen.ok) throw new Error(screen.why);
-    expect(screen.screen.screenBody(fixturePath)).toBe('active-content');
-    const { checked } = await started(doc);
-    expect(checked).toMatchObject({ ok: false, refusal: {
-      stage: 'screen', reason: 'screening withheld a pillar citation path before intake',
-    } });
-    expect(JSON.stringify(checked).includes(fixturePath)).toBe(false);
+    await withPillarCitationSource(fixturePath, async () => {
+      const loaded = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+      if (!loaded.ok) throw new Error(loaded.why);
+      expect(loaded.screen.screenPath(fixturePath)).toBeUndefined();
+      expect(loaded.screen.screenBody(fixturePath)).toBe('active-content');
+      const doc = draft28();
+      const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
+      reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
+      const run = await prepared(doc, true, extra(), {
+        verdict: (value, spans) => {
+          value.blockSupport.find((row: Doc) => row.blockId === CLAIM).spanIds = spans.filter(span => span.path === fixturePath).map(span => span.id);
+        },
+      });
+      const { files, overview, machine } = await renderedPillars(run);
+      expect(machine.pillars.find((row: Doc) => row.id === 'history-and-decisions')).toMatchObject({
+        disposition: 'notApplicable', marking: 'inferred', reason: { text: COPY },
+      });
+      expect(overview).toContain(COPY);
+      const html = [...files].filter(([file]) => file.endsWith('.html')).map(([, content]) => content);
+      expect(html.some(content => content.includes('src/&lt;em&gt;.c'))).toBe(true);
+      expect(html.some(content => content.includes(fixturePath))).toBe(false);
+      expect(machine.limitsAndDefaults.recognizer.files.some((file: Doc) => file.path === fixturePath)).toBe(true);
+    });
   });
 
   it('keeps screened reason text and citations out of the packet and both rendered forms', async () => {
