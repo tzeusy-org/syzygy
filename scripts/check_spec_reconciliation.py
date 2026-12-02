@@ -21682,11 +21682,33 @@ def attended_view_cases(tmp, witnesses, failures):
 def complete_member_cases(tmp, witnesses, failures, *, name, member, tag, is_row, binding, count_delta,
                           disposition, prior_version, is_prior_row, prior_binding, added, old, new):
     """Exercise exact predecessor, reviewed-member and rollback checks."""
+    global _VBASE_SELFTEST_GIT_ROOT
     original = read_text(ROOT, member)
     if original is None:
         return
     tree = Path(tmp) / name
+    # The shared selftest base predates the live screening and source-example tags.
+    # These continuations require that exact predecessor history, with only their own row varied.
+    subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(ROOT), str(tree)],
+                   check=True, capture_output=True)
+    protected = local_git(ROOT, "rev-parse", "refs/remotes/origin/main")
+    assert protected is not None
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", protected.decode("ascii").strip()],
+                   cwd=tree, check=True, capture_output=True)
     scratch(ROOT, tree)
+    saved_git_root = _VBASE_SELFTEST_GIT_ROOT
+    _VBASE_SELFTEST_GIT_ROOT = None
+    try:
+        _complete_member_controls(tree, witnesses, failures, name=name, member=member, tag=tag,
+                                  is_row=is_row, binding=binding, count_delta=count_delta, disposition=disposition,
+                                  prior_version=prior_version, is_prior_row=is_prior_row, prior_binding=prior_binding,
+                                  added=added, old=old, new=new, original=original)
+    finally:
+        _VBASE_SELFTEST_GIT_ROOT = saved_git_root
+
+
+def _complete_member_controls(tree, witnesses, failures, *, name, member, tag, is_row, binding, count_delta,
+                              disposition, prior_version, is_prior_row, prior_binding, added, old, new, original):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_row(line))
@@ -21742,10 +21764,12 @@ def complete_member_cases(tmp, witnesses, failures, *, name, member, tag, is_row
 
     veto = "| A-9906 | 2026-12-02 | `8a468bc` | Veto A-9905 | Test only | `git revert 8a468bc` | — |\n"
     ledger.write_text(pending + row + veto)
-    record("vetoed", AGENT_ADOPTIONS, row, row + veto, f"restore effective {prior_version}", [],
-           disposition(tree, pillar_accounting_rows(tree)) == "A-9906"
-           and binding(tree) == (None, [], [])
-           and prior_binding(tree)[0] is not None, baseline=True)
+    retained, veto_records, veto_subjects = binding(tree)
+    prior, prior_records, prior_subjects = prior_binding(tree)
+    recorded = disposition(tree, [[cell.strip() for cell in row.split("|")[1:-1]]])
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, f"restore effective {prior_version}",
+           veto_records + veto_subjects + prior_records + prior_subjects,
+           recorded == "A-9906" and retained is None and prior is not None, baseline=True)
 
 
 def pillar_accounting_cases(tmp, witnesses, failures):
