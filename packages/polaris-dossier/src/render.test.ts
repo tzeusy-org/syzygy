@@ -3502,6 +3502,62 @@ describe('the operator pillar map (v28)', () => {
     expect(files.get('poles/2.html')).toContain('id="figure-group-1"');
   });
 
+  it('renders the operating categories of the screened Butlers historical evidence fixture', async () => {
+    // The coordinates came from screened source at Butlers revision 563078d0838b6f8a5274f6dd46e8ee150e839c08.
+    // This fixture keeps synthetic bytes at those coordinates and makes no claim about runtime.
+    const parts = [
+      { id: 'daemon-support', type: 'daemon', label: 'Daemon support', source: 'src/butlers/daemon_utils.py', line: 56 },
+      { id: 'scheduled-work', type: 'job', label: 'Scheduled work claims', source: 'src/butlers/core/scheduler/claim.py', line: 110 },
+      { id: 'storage', type: 'database', label: 'PostgreSQL storage', source: 'src/butlers/chronicler/storage.py', line: 59 },
+      { id: 'mcp-ingress', type: 'ingress', label: 'Public MCP server', source: 'src/butlers/mcp_public/server.py', line: 83 },
+      { id: 'mcp-egress', type: 'egress', label: 'Outbound MCP client', source: 'src/butlers/connectors/mcp_client.py', line: 256 },
+      { id: 'remote-mcp', type: 'external', label: 'Configured MCP peer', source: 'src/butlers/connectors/mcp_client.py', line: 311 },
+      { id: 'health-client', type: 'external', label: 'Google Health client', source: 'src/butlers/connectors/google_health_client.py', line: 251 },
+    ];
+    const saved = { origin, commit };
+    try {
+      origin = path.join(tempDir('dossier-render-historical-evidence-'), 'repository');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+      const linesByPath = new Map<string, number>();
+      for (const part of parts) linesByPath.set(part.source, Math.max(linesByPath.get(part.source) ?? 0, part.line));
+      for (const [source, lines] of linesByPath) {
+        const target = path.join(origin, source);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, '# Synthetic marker line.\n'.repeat(lines));
+        git('add', source);
+      }
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'historical architecture fixture');
+      commit = git('rev-parse', 'HEAD');
+      fixturePolicy = policy(['.c', '.txt', '.py']);
+
+      const doc = architectureDraft();
+      doc.model.elements = parts.map(({ id, type, label, source, line }) => ({
+        id, type, label, epistemic: 'inferred', citations: [cite(`c-${id}`, source, line, line)],
+      }));
+      doc.model.relationships = [{
+        id: 'calls-peer', from: 'mcp-egress', to: 'remote-mcp', relation: 'calls', label: 'Calls a configured remote MCP endpoint',
+        epistemic: 'inferred', citations: [cite('c-calls-peer', 'src/butlers/connectors/mcp_client.py', 311, 311)],
+      }];
+      doc.diagrams[0].view = { elements: parts.map(({ id }) => id), relationships: ['calls-peer'] };
+      const renderer = await import(RENDERER_MODULE) as { figureLaidOutWidth: FigureLayout };
+      const { run, checked } = await started(doc, renderer.figureLaidOutWidth);
+      if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(JSON.stringify(checked.ok ? checked.report.findings : checked.refusal));
+      const savedCheck = JSON.parse(fs.readFileSync(checked.report.checkFile, 'utf8')) as Doc;
+      expect(savedCheck.figureFit).toMatchObject({ examined: 1, entries: [], viewports: [{ viewportPx: 1440 }, { viewportPx: 390 }] });
+      const { overview, machine } = await renderedPillars(run);
+      expect(machine.systemMap).toMatchObject({ state: 'drawn', elements: parts.map(({ id }) => id), relationships: ['calls-peer'] });
+      for (const { id, type, label, line } of parts) {
+        expect(overview).toContain(`data-system-map-element="${id}"`);
+        expect(overview).toContain(`${label} <span class="architecture-type">(${type})</span>`);
+        expect(overview).toContain(`#L${line}"`);
+      }
+      expect(overview).toMatch(/data-system-map-relationship="calls-peer"[^>]*data-epistemic="inferred"/u);
+    } finally {
+      ({ origin, commit } = saved);
+    }
+  });
+
   it('uses the active declaration tuple and existing evidence route, while keeping a single model fidelity subject', async () => {
     const saved = { origin, commit };
     try {
