@@ -4,4 +4,4 @@
 - [x] Draft successors and enumerate the clause and scenario changes.
 - [x] Wire both composition methods and the historical census.
 - [x] Record fresh normative review and disposition.
-- [ ] Tag the version, record adoption and verify the exact protected tree.
+- [x] Stage the exact version tag and its adoption record. Protected-tree verification is recorded in the delivery bead.
