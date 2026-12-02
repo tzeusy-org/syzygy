@@ -636,6 +636,15 @@ Its same-attempt terminal cues retain separate implementation and integration ga
 
 With the attended operator view version effective, Polaris has 39 requirements and 824 scenarios.
 
+[Pillar accounting amendment 2.88](openspec/changes/dossier-pillar-accounting) is agent-adopted in A-381.
+It extends effective REQ-polaris-generation-034 with the operator-agent pillar
+registry and checked overview, the run's exact question-file binding, and the
+new implicit Pole limit. Real dossier source depth remains Unknown pending
+`syzygy-3efd.1`. [Review disposition](docs/reviews/syzygy-ea4w-1/R-EA4W-1-SPEC-1-DISPOSITION.md)
+
+With the pillar accounting version effective, Polaris has 39 requirements and 833 scenarios.
+
+
 **Implementation is in progress.**
 
 - **Completion requires** the full owner workflow and reviewed output from

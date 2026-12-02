@@ -198,6 +198,8 @@ const REPORT_MEMBER_TEXT: Readonly<Record<string, 'body' | 'paths' | 'own'>> = {
   glossaryAdvice: 'own',
   // Version 2.78: entry and block ids and page paths alone, never a term, an alias or prose (REQ-034 2.78, design D5).
   termOrderAdvice: 'own',
+  // Version 2.88: registry identities and counts only.
+  pillarDepthAdvice: 'own',
 };
 
 /** The report's shape, read from `check-model.ts` by the TypeScript parser: the `CheckReport` alias's text, and each named interface's
@@ -331,7 +333,7 @@ describe('agent texts (S11)', () => {
     expect(shape.faults).toEqual([]);
     expect(shape.alias).toBe('(CheckRecord | BoundedCheckRecord<CheckRecord>) & CheckReportMembers');
     expect(shape.members['CheckRecord']).toHaveLength(18);
-    expect(shape.members['CheckReportMembers']).toHaveLength(26);
+    expect(shape.members['CheckReportMembers']).toHaveLength(27);
     const names = [...shape.members['CheckRecord']!, ...shape.members['CheckReportMembers']!];
     expect(new Set(names).size).toBe(names.length);
     expect([...names].sort()).toEqual(Object.keys(REPORT_MEMBER_TEXT).sort());

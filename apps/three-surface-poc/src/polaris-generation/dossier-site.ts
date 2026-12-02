@@ -1524,6 +1524,36 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const target = poleTarget(from, pole);
     return `<li${poleHueAttr(pole.hue)}><a href="${escape(target)}">${escape(pole.label)}</a><ul>${pole.sections.map(id => `<li><a href="${escape(sectionHref(from, id))}">${escape(draft.sections.find(section => section.id === id)!.title)}</a></li>`).join('')}</ul></li>`;
   }).join('')}</ol></nav>`;
+  const pillarRows = withheld || local?.pillars?.kind !== 'accounted' ? undefined : local.pillars.rows.map(row => {
+    if (row.disposition !== 'covered') return row;
+    const targets = row.sections.flatMap(id => {
+      const section = draft.sections.find(candidate => candidate.id === id && candidate.disposition.kind === 'produced');
+      return section === undefined || view.deferredSections.has(id) ? [] : [{ id, title: section.title, href: sectionHref(from, id) }];
+    });
+    const { sections: _sections, ...assignment } = row;
+    return targets.length === 0 ? { id: row.id, title: row.title, disposition: 'unknown' as const, reason: 'Section evidence is unresolved' }
+      : { ...assignment, targets, partial: row.partial || targets.length < row.sections.length };
+  });
+  const pillarMap = (): string => {
+    if (pillarRows === undefined) return '';
+    const rows = pillarRows.map(row => {
+      const identity = `pillar/${row.id}`;
+      let content: string;
+      if (row.disposition === 'covered') {
+        const targets = row.targets.map(({ href, title }) => `<li><a href="${escape(href)}">${escape(title)}</a></li>`).join('');
+        const qualification = row.partial ? '<p>Only sections with admitted supporting evidence are linked.</p>' : '';
+        content = claim('div', identity, 'inferred',
+          `<p>Sections assigned by the author. ${marking('inferred')}</p><ul>${targets}</ul>${qualification}`);
+      } else if (row.disposition === 'notApplicable') {
+        content = '<p>Not applicable</p>' + paragraph(from, row.reason, 'p');
+      } else {
+        content = claim('p', identity, 'unknown', `${escape(row.reason)} ${marking('unknown')}`, '',
+          row.reason === 'Reason withheld' ? 'excluded-content' : 'missing-evidence');
+      }
+      return `<li data-pillar-id="${escape(row.id)}" data-pillar-disposition="${row.disposition}"><h3>${escape(row.title)}</h3>${content}</li>`;
+    }).join('');
+    return `<section id="pillar-map" data-reading-level="1"><h2>Pillar map</h2><ol>${rows}</ol></section>`;
+  };
   // Claim ids are unique across the dossier, so each page's banner carries its own.
   const bannerFor = (claimId: string): string => stop === null ? '' : claim('aside', claimId, 'unknown',
     `<strong>Incomplete dossier.</strong> The run stopped (${escape(stop.shown)}) ${stop.lastStage === null ? 'before any stage completed' : `after the ${escape(stop.lastStage)} stage`}${view.drafted && view.review === null ? '; no fidelity review covers this draft, so every generated sentence is Unknown' : ''}. ${marking('unknown')}`,
@@ -1556,7 +1586,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     heroRendered = lead !== '';
     const overviewDrawn = lead + overviewDiagrams.filter((entry) => entry !== heroDiagram).map(({ entry, index }) => diagram(from, entry, index)).join('');
     const overviewFigures = overviewDrawn === '' ? '' : `<section id="overview-figures" data-reading-level="1" data-topics="">${overviewDrawn}</section>`;
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}</header>${overviewFigures}${poleMap}${sections}${missingList}${derivedRegion}`);
+    const legacyPillars = local?.pillars?.kind === 'legacy' ? '<p>Pillars not accounted</p>' : '';
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`);
   }
 
   // --- find by task (the index-and-task-routes change): the draft's task routes, right after the overview in the reading order. A step is a claim block and
@@ -1847,6 +1878,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       format: 'polaris-dossier-local-machine-view/1',
       title,
       draftLayer: local.draftLayer,
+      ...(pillarRows === undefined ? {} : { pillars: pillarRows.map(row => ({
+        ...row, marking: row.disposition === 'unknown' ? 'unknown' : 'inferred',
+      })) }),
       disclosure: local.disclosure,
       reviewStatus: local.reviewStatus,
       ...(local.thesisBasis === undefined ? {} : { thesisBasis: { value: local.thesisBasis.value, declaredBy: 'the authoring session', label: 'Inferred', lineRendered: local.thesisBasis.lineRendered } }),

@@ -5,7 +5,7 @@ import { coverageRefusal, type CoverageRevisionPair } from './coverage-hold.js';
 import { isoOf } from './iso-of.js';
 import { expectedLaunch, launchFormRefusal, launchedMarkerState } from './launched.js';
 import { declaredSessionId } from './check.js';
-import { LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION } from './draft-schema.js';
+import { hasPillarForm, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION } from './draft-schema.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
 import { INVENTORY_INFERRED, authoringSessionIds, errno, logStep, openRun, readRecord, type OpenedRun } from './inventory.js';
 import { designBlocking, validateDesignVerdict, type DesignPacketBuild } from './design-review.js';
@@ -15,6 +15,7 @@ import { recheckSessionStatement, type SessionStatementOfRecord } from './sessio
 import { RUN_LAYOUT } from './state-directory.js';
 import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
 import { DESIGN_PACKET_DISCLOSURES, PACKET_DISCLOSURES, buildFidelityPacket, buildStoredDesignPacket, parseSubject, writePacket } from './review-packet.js';
+import { pillarSupportOf, type PillarSupport } from './pillar-review.js';
 import { derivedBlocking, nextVerdictNumber, standingBySubject, validateVerdict } from './review-verdict.js';
 import { placementSubjectOf, screenLoaderOf } from './screen.js';
 import { withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
@@ -251,6 +252,7 @@ export type ReviewOfRecord =
     /** Inventory entries that cite at least one span, every one withheld (dossier spec v1.5), counted from the packet rebuilt now and never
      * from the verdict. They render nowhere; the appendix and the machine form count them. */
     readonly withheldInventoryEntries: number;
+    readonly pillarSupport?: PillarSupport;
     readonly sessionId: { readonly value: string; readonly declaredBy: 'the review session'; readonly label: 'Inferred' };
     readonly launchForm: { readonly value: 'terminal' | 'bang' | 'syzygy-launched'; readonly declaredBy: 'operator' | 'syzygy'; readonly label: 'Inferred' | 'Observed' };
     /** The per-project statement the review session's work stands on now; null when the run relies on none. */
@@ -333,6 +335,9 @@ export async function reviewOfRecord(opened: Extract<OpenedRun, { ok: true }>, d
       declaredBy: 'the review session', label: 'Inferred',
     },
     withheldInventoryEntries: withheldInventoryEntries(built),
+    ...(hasPillarForm(built.draft.doc['schemaVersion']) ? {
+      pillarSupport: pillarSupportOf(built.draft.doc, built.spans, verdict, opened.subject.pinnedRevision.commit),
+    } : {}),
     sessionId: { value: declaredSessionId(verdict)!, declaredBy: 'the review session', label: 'Inferred' },
     launchForm: form === 'syzygy-launched' ? { value: form, declaredBy: 'syzygy', label: 'Observed' } : { value: form, declaredBy: 'operator', label: 'Inferred' },
     providerStatement,

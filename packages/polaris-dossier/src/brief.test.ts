@@ -60,6 +60,18 @@ const runDirectory = (subject: RunSubject = SUBJECT, config: RunConfig = configO
   fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(config, subject));
   return run;
 };
+const historicalRun = (subject = SUBJECT, config = configOf(), name = RUN_ID, withQuestionFile = true): string => {
+  const run = runDirectory(subject, config, name);
+  const file = path.join(run, 'run.json');
+  const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+  delete record.defaultPoleLimit;
+  if (withQuestionFile) {
+    const legacy = fs.readFileSync(path.join(REAL_ROOT, 'docs/polaris-generation/question-file-v1.json'));
+    record.questionFile = { format: 'polaris-question-file/1', version: 1, sha256: createHash('sha256').update(legacy).digest('hex') };
+  } else delete record.questionFile;
+  fs.writeFileSync(file, JSON.stringify(record));
+  return run;
+};
 const OK: GateState = { state: 'ok', record: 'FIXTURE-ACT' };
 const sources = (over: Partial<GateSources> = {}): GateSources => ({
   recordsRoot: REAL_ROOT,
@@ -104,14 +116,14 @@ describe('brief: issued', () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v35', schemaVersion: 'polaris-dossier-local-draft-v27',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v36', schemaVersion: 'polaris-dossier-local-draft-v28',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
     expect(brief).toContain('Repository role: observed-source (Inferred); governance-root material keeps this same repository identity.');
     expect(brief).toContain(`- Run: \`${RUN_ID}\``);
     expect(brief).toContain(`- Pinned revision: \`${REV}\` (label-in-run-json)`);
-    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v27\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
+    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v28\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
     expect(brief).toContain('Your draft names that revision in `pinnedRevision`');
     expect(brief).toContain('Write it to `drafts/next.json` in the run directory and run `syzygy dossier check <run>`;');
     // The one quotation form, with an example, and what quoted text without it is: the brief and the schema say the same.
@@ -134,8 +146,9 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v35', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
-      schemaVersion: 'polaris-dossier-local-draft-v27', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v36', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      schemaVersion: 'polaris-dossier-local-draft-v28', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
+      effectivePoleLimit: 6, questionFile: { format: 'polaris-question-file/1', version: 2, sha256: '6a972d1150030b58102857a9f651f6b30811b4ac61645854fe597b151db4c944' },
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
       deadline: { declared: 'PT1H', seconds: 3600, endsAt: '2026-10-07T13:00:00.000Z' },
       files: { brief: { name: 'brief.md', sha256: sha(brief) }, draftSchema: { name: 'draft.schema.json', sha256: sha(schema) } },
@@ -145,6 +158,43 @@ describe('brief: issued', () => {
       label: 'Inferred',
     });
     for (const name of ['brief.md', 'draft.schema.json', 'brief.json']) expect(fs.statSync(path.join(run, name)).mode & 0o777).toBe(0o600);
+  });
+
+  it('issues and binds the thirteen public questions from the exact v2 record', async () => {
+    const run = runDirectory();
+    const ports = { sources: sources(), openReader: tree(), now: () => NOW };
+    const issued = await issueBrief(run, ports);
+    expect(issued.ok).toBe(true);
+    const brief = read(run, 'brief.md');
+    const topics = brief.split('## What the dossier answers\n')[1]!.split('\n## ')[0]!;
+    const file = fs.readFileSync(path.join(REAL_ROOT, 'docs/polaris-generation/question-file-v2.json'), 'utf8');
+    const expected = (JSON.parse(file).public.briefTopics as { id: string; text: string }[]);
+    expect(expected).toHaveLength(13);
+    const positions = expected.map(({ text }) => topics.indexOf(text));
+    expect(positions.every((position, index) => position >= 0 && (index === 0 || positions[index - 1]! < position))).toBe(true);
+    expect(brief).toContain('pillarDepthAdvice');
+    expect(brief).toContain('at most 6, this run');
+    expect(JSON.parse(read(run, 'draft.schema.json')).properties.pillars).toMatchObject({ minItems: 13, maxItems: 13 });
+    const record = JSON.parse(read(run, 'run.json'));
+    const rebound = path.join(run, 'run.json');
+    delete record.defaultPoleLimit;
+    fs.writeFileSync(rebound, JSON.stringify(record));
+    expect(await reverifyPinnedRevision(run, ports.sources, NOW, { openReader: tree() }))
+      .toMatchObject({ ok: false, refusals: expect.arrayContaining([expect.objectContaining({ code: 'declared-changed' })]) });
+  });
+
+  it('keeps a run with no question-file binding on the historical brief and rejects a foreign exact shape', async () => {
+    const ports = { sources: sources(), openReader: tree(), now: () => NOW };
+    const old = historicalRun(SUBJECT, configOf(), RUN_ID, false);
+    expect(await issueBrief(old, ports)).toMatchObject({ ok: true, report: { briefVersion: 'polaris-dossier-brief-v35', schemaVersion: 'polaris-dossier-local-draft-v27' } });
+    expect(read(old, 'brief.md')).toContain('at most 5, this run');
+    expect(JSON.parse(read(old, 'draft.schema.json')).properties).not.toHaveProperty('pillars');
+    const foreign = runDirectory(SUBJECT, configOf({ poleLimit: 3 }));
+    const record = JSON.parse(read(foreign, 'run.json'));
+    record.questionFile.sha256 = 'f'.repeat(64);
+    fs.writeFileSync(path.join(foreign, 'run.json'), JSON.stringify(record));
+    expect(await issueBrief(foreign, ports)).toMatchObject({ ok: false, refusal: { stage: 'question-file' } });
+    expect(fs.existsSync(path.join(foreign, 'brief.md'))).toBe(false);
   });
 
   it('teaches the author one terminology item per term, by its term as a reader writes it, and its aliases (brief v33, version 2.76)', async () => {
@@ -184,7 +234,7 @@ describe('brief: issued', () => {
   });
 
   it('asks for Poles under the run\'s Pole limit, five unless declared, and keeps run.json free of an undeclared limit (dossier spec v1.5)', async () => {
-    const plain = runDirectory();
+    const plain = historicalRun();
     expect(read(plain, 'run.json')).not.toContain('poleLimit');
     await issueBrief(plain, { sources: sources(), openReader: tree(), now: () => NOW });
     const brief = read(plain, 'brief.md');
@@ -198,7 +248,7 @@ describe('brief: issued', () => {
   });
 
   it('states the four reader topics in the owner\'s order, the voice rules, the understanding record and every rule 034 and 036 name', async () => {
-    const run = runDirectory(SUBJECT, configOf({ audience: 'Operators and integrators deploying Redis' }));
+    const run = historicalRun(SUBJECT, configOf({ audience: 'Operators and integrators deploying Redis' }));
     await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     const brief = read(run, 'brief.md');
     const topics = brief.split('## What the dossier answers\n')[1]!.split('\n## ')[0]!;
@@ -398,8 +448,8 @@ const REGIONS_PARAGRAPH = 'Where your Poles explain the parts the hero draws, ad
 const FIGURE_PLAN_PARAGRAPH = 'Plan the figures before you write the prose, in `figurePlan`: one entry for the overview, each section and each deep dive, its `home` written as a diagram\'s `home` is. For each place, write the one question a picture there answers better than text in `question`, the figure kind it needs in `kind`, and the diagram that answers it in `figure`, homed there and of that kind; for a graph or containment, that is the diagram whose `view` draws it. Where no picture would answer better than text, or the planned figure cannot be drawn, write `{"home": <place>, "omitted": "<why>"}` instead. The plan is not published. A draft whose plan misses a place, names one twice or names a figure that is not the one drawn there is refused; check only advises where a figure is a chain of three or fewer, draws nothing another figure does not, or draws a part beside a part of it, by `unit` or `parent`, without showing that one holds the other.';
 const QUESTION_KINDS_PARAGRAPH = 'A newcomer asks six kinds of question about each major part of a project: `purpose` (what it is for), `structure` (how its parts fit), `mechanism` (how it works), `rationale` (why it is built this way), `change` (where to change something) and `limits` (what it does not do and how it fails). In `questionKinds`, list each Inferred claim block that answers one: `{"blockId": "<the block\'s id>", "kinds": [...]}`, naming only the kinds it answers. Check counts these rows for the whole repository and for each top-level directory holding at least one twentieth of the files, a block counting for each such directory it cites a file inside, and advises the kinds no block answers there. It is advice, never a finding: write a block for a missing kind where the part has something to say, and never declare a kind a block does not answer. The rows are never rendered.';
 const SERVER_ONLY = ['Networking:', 'State and persistence:', 'Concurrency:', 'deployed and divided', '(server and'];
-const briefOf = async (paths: readonly string[], name = RUN_ID): Promise<{ readonly run: string; readonly brief: string; readonly record: Record<string, unknown> }> => {
-  const run = runDirectory(SUBJECT, configOf(), name);
+const briefOf = async (paths: readonly string[], name = RUN_ID, historical = false): Promise<{ readonly run: string; readonly brief: string; readonly record: Record<string, unknown> }> => {
+  const run = (historical ? historicalRun : runDirectory)(SUBJECT, configOf(), name);
   const result = await issueBrief(run, { sources: sources(), openReader: tree(paths), loadScreen, now: () => NOW });
   if (!result.ok) throw new Error(result.refusal.reason);
   return { run, brief: read(run, 'brief.md'), record: JSON.parse(read(run, 'brief.json')) };
@@ -407,7 +457,7 @@ const briefOf = async (paths: readonly string[], name = RUN_ID): Promise<{ reado
 
 describe('brief: shape packs (version 2.4)', () => {
   it('a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph', async () => {
-    const { run, brief, record } = await briefOf(['src/server.c', 'README.md']);
+    const { run, brief, record } = await briefOf(['src/server.c', 'README.md'], RUN_ID, true);
     const golden: string = JSON.parse(fs.readFileSync(BRIEF_V10_GOLDEN, 'utf8')).brief;
     const schemaSha = sha(read(run, 'draft.schema.json'));
     const lines = golden.split('\n');

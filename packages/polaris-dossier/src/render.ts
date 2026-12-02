@@ -4,11 +4,11 @@ import * as path from 'node:path';
 import {
   backtickSpans, COST_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
   type EpistemicMarking, type EvidenceAnchor, type GenerationExclusionReason, type GenerationSource, type LocalBlock,
-  type LocalBase, type LocalDerivedFact, type LocalDerivedStructure, type LocalDisclosureItem, type LocalDraftLayer, type LocalEdgeRelation, type LocalPage, type LocalPageItem, type LocalRenderInput, type LocalSegment, type WithheldNote,
+  type LocalBase, type LocalDerivedFact, type LocalDerivedStructure, type LocalDisclosureItem, type LocalDraftLayer, type LocalEdgeRelation, type LocalPage, type LocalPageItem, type LocalPillar, type LocalRenderInput, type LocalSegment, type WithheldNote,
   type DossierDraft, type DraftBlock, type DraftDiagramHome, type DraftContainmentGroup, type DraftFigure, type DraftFigureElement, type DraftTimelineEvent, type HtmlFigureKind, type DraftParagraph,
 } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
-import { collectBlocks, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
+import { collectBlocks, collectCitations, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
 import { figurePlanFindings, withoutFigurePlan } from './figure-plan.js';
 import { pagesShowingDeploymentView, withoutPageScaffolding } from './page-views.js';
 import { deploymentView } from './deployment-view.js';
@@ -18,6 +18,9 @@ import { heroRegionFindings, heroRegionsAt, withoutHeroRegions } from './hero-re
 import { htmlElementsOf, htmlFigureFindings } from './html-figures.js';
 import { analogyFindings, exampleFindings, examplePlacement } from './running-example.js';
 import { walkFindings, walksAt, withoutWalks } from './walk.js';
+import { PILLARS } from './pillars.js';
+import { admittedSectionPaths, PILLAR_REASON_PATH, pillarCitationAdmitted, pillarRows, pillarSections, pillarTextAdmitted, screenPillarCitationMetadata } from './pillar-check.js';
+import { APPLICABILITY_UNRESOLVED, PILLAR_REASON_WITHHELD } from './pillar-review.js';
 import { applyHeroFindings, relationDecisions } from './check-derive.js';
 import { applyContainmentFindings, groupsOf } from './containment.js';
 import { expandModel, localModelOf, modelFindings, modelIndex, viewLists } from './system-model.js';
@@ -28,7 +31,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { ALIASES_FIELD, TERM_FIELD, hasTermForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -60,7 +63,6 @@ import { RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
 import { packetSpanStanding } from './review-verdict.js';
 import { citationIdsOf, isWithheldItem, type SpanStanding } from './withheld-items.js';
-import { poleLimitOf } from './run-config.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 
 /** `syzygy dossier render <run>` (REQ-polaris-generation-033, 034, 036; design "Command surface", `render`; syzygy-qkea.10).
@@ -214,12 +216,14 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
 
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, now)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
-  const screen = screenLoad.screen;
+  const scopedScreen = screenPillarCitationMetadata(doc, screenLoad.screen);
+  if (!scopedScreen.ok) return refuse('screen', scopedScreen.why);
+  const { screen } = scopedScreen;
   if (hasWithheldHeroIdentity(doc, secretPathOf(screen))) return refuse('screen', 'the hero identity is withheld by screening');
   const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned });
   let derived: Derived;
   try {
-    derived = await deriveFindings(doc, { pinned, screen, reader }, draftRules(pinned, declared.maxQuestions, poleLimitOf(declared)));
+    derived = await deriveFindings(doc, { pinned, screen, reader }, draftRules(pinned, declared.maxQuestions, opened.poleLimit));
   } catch (cause) {
     if (cause instanceof GitObjectReadRefusal) return refuse('object-read', `an object at the pinned revision could not be read: ${cause.message}`, { objectRead: cause.toJSON() });
     throw cause;
@@ -856,12 +860,50 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     return citationIdsOf(value).cited.filter((id) => standing(id) === 'withheld').length;
   };
 
+  // A pillar reason needs current review support through one of its own screened cited spans. This decision precedes
+  // source page selection so a path used only by an unresolved reason does not acquire a page or a discovery row.
+  const supportedReasons = new Map<string, Readonly<Record<string, unknown>>>();
+  const curPillars = hasPillarForm(doc['schemaVersion']);
+  const reasonPaths = new Set<string>();
+  const otherPaths = new Set<string>();
+  if (curPillars) {
+    const canShow = declared.agentTool.trim() !== '' && declared.agentProvider.trim() !== '' && (!credential.required || credential.passed);
+    const current = canShow && review.counts && review.pillarSupport?.pinned === pinned ? review.pillarSupport.blocks : undefined;
+    for (const { value } of pillarRows(doc)) {
+      const reason = value['notApplicable'];
+      if (!isRecord(reason)) continue;
+      const id = text(reason['id']);
+      const citations = list(reason['citations']).filter(isRecord);
+      for (const citation of citations) {
+        const cited = text(citation['path']);
+        if (cited !== undefined) reasonPaths.add(cited);
+      }
+      if (id === undefined || !pillarTextAdmitted(id, screen) || !pillarTextAdmitted(reason['text'], screen)) continue;
+      const admittedCitations = citations.filter(citation => pillarCitationAdmitted(citation, screen) && spanStanding(citation) === 'admitted');
+      const supported = current?.get(id);
+      if (supported === undefined || !admittedCitations.some(citation => supported.some(span => citation['id'] === span.citationId
+          && citation['path'] === span.path && citation['startLine'] === span.startLine && citation['endLine'] === span.endLine
+          && admitted.get(span.path)?.objectId === span.objectId))) continue;
+      const citationIds = new Set(admittedCitations.map(citation => citation['id']));
+      if (list(reason['quotations']).some(id => !citationIds.has(id))) continue;
+      supportedReasons.set(id, { ...reason, citations: admittedCitations });
+      for (const citation of admittedCitations) otherPaths.add(citation['path'] as string);
+    }
+    for (const { at, value } of collectCitations(doc)) {
+      const cited = text(value['path']);
+      if (cited !== undefined && !at.startsWith('$.pillars[')) otherPaths.add(cited);
+    }
+  }
+  const reasonPathHidden = (cited: string): boolean => reasonPaths.has(cited) && !otherPaths.has(cited);
+  const publicBlobs = curPillars ? derived.citedBlobs.filter(({ path }) => path === null || !reasonPathHidden(path)) : derived.citedBlobs;
+
   // Sources: every cited blob read now and admitted (whole, or in pieces when too long to quote whole), and every cited blob screening
   // excluded or the class gate withheld as a counted row with its reason. A blob whose path a secret detector matches is named nowhere.
   const sources: GenerationSource[] = [];
   const pieces = new Map<string, GenerationSource[]>();
   const sourceIdOf = (repositoryPath: string): string => `src-${sha256(repositoryPath).slice(0, 24)}`;
   for (const [repositoryPath, blob] of [...admitted].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (reasonPathHidden(repositoryPath)) continue;
     const identity = { sourceId: sourceIdOf(repositoryPath), repositoryId: subject.repository.repositoryId, revision: pinned, path: repositoryPath, objectId: blob.objectId, evaluationId: runId };
     const own = blob.withheld === undefined ? generationSourcesForBody({ ...identity, body: blob.raw })
       : generationSourcesForRedactedBody({ ...identity, projection: blob.projection!, policySha256: screen.policySha256 });
@@ -872,7 +914,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   // same subject names them alike and a rendered-design review of these pages survives it. The key hides nothing the page does not show:
   // each such row names its path, and no row is written for a path a secret detector matches.
   const runKey = createHash('sha256').update(`polaris-dossier excluded-source key\u0000${runId}\u0000${pinned}`).digest();
-  for (const cited of derived.citedBlobs) {
+  for (const cited of publicBlobs) {
     if (cited.path === null || cited.objectId === null) continue;
     // The closed exclusion vocabulary has no class reason; a withheld body is one not carried into generation, and its class is named on
     // the discovery page's row for it.
@@ -943,9 +985,11 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   const blocks = new Map<string, LocalBlock>();
   const unindexedNames = new Set<string>();
   let withheldExcerpts = 0;
-  for (const block of collectBlocks(doc).filter((candidate) => candidate.textKey === 'text')) {
-    const value = block.value;
-    const id = text(value['id'])!;
+  const claimBlocks = collectBlocks(doc).filter((candidate) => candidate.textKey === 'text');
+  for (const block of claimBlocks) {
+    const id = text(block.value['id'])!;
+    const value = PILLAR_REASON_PATH.test(block.at) ? supportedReasons.get(id) : block.value;
+    if (value === undefined) continue;
     const prose = text(value['text']) ?? '';
     const label = value['label'];
     // A withheld item (dossier spec v1.5): none of the agent's text for it renders, since the agent read the clone without restriction and
@@ -1255,7 +1299,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   }
   const selectionReasons: ReadonlyMap<string, string> = new Map([...reasonsByPath].map(([path, reasons]) => [path, [...reasons].join(' ')]));
   const inspected = list(discovery['inspected']).filter((entry): entry is string => typeof entry === 'string');
-  const observedReads: LocalPageItem[] = derived.citedBlobs.map((cited, i) => ({
+  const observedReads: LocalPageItem[] = publicBlobs.map((cited, i) => ({
     id: `discovery/read/${i + 1}`, marking: 'observed', unknownReason: null,
     title: cited.path === null ? SECRET_PATH : cited.path,
     text: cited.outcome !== 'admitted' ? `${cited.read ? 'read at this render and re-hashed' : 'named by the pinned tree and not read'}; excluded by screening (${cited.outcome})`
@@ -1275,7 +1319,9 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       { id: 'discovery-unresolved', heading: 'Could not resolve, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', items: reported('unresolved') },
       { id: 'discovery-deferred', heading: 'Deferred, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', items: reported('deferred') },
       { id: 'discovery-stopping', heading: 'Stopping reason, as the agent reports', note: 'Self-reported; Inferred.', empty: 'None reported.', items: [{ id: 'discovery/stopping-reason', marking: 'inferred', unknownReason: null, title: null, text: clean(text(discovery['stoppingReason']) ?? ''), details: [], sourceIds: [] }] },
-      { id: 'discovery-read', heading: 'Read by this render', note: `Every cited object this render read by identifier at revision ${pinned}, its identifier recomputed from the bytes, with its screening outcome; Observed at this render.`, empty: 'This render read no object.', items: observedReads },
+      { id: 'discovery-read', heading: 'Read by this render', note: curPillars
+        ? `Cited objects this render can disclose at revision ${pinned}, with their screening outcome. The identifiers of read objects were recomputed from the bytes. Observed at this render.`
+        : `Every cited object this render read by identifier at revision ${pinned}, its identifier recomputed from the bytes, with its screening outcome; Observed at this render.`, empty: 'This render read no object.', items: observedReads },
     ],
   };
   const clarificationsPage: LocalPage = {
@@ -1354,12 +1400,49 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     }),
   }]));
   const editorial = draftLayer.state === 'editorial-draft';
+  let pillars: LocalRenderInput['pillars'];
+  if (editorial && (!credential.required || credential.passed)) {
+    if (!curPillars) pillars = { kind: 'legacy' };
+    else {
+      const sections = pillarSections(doc);
+      const coveredBy = admittedSectionPaths(claimBlocks.flatMap(({ at, value }) => {
+        if (blocks.get(text(value['id']) ?? '')?.marking !== 'inferred') return [];
+        return list(value['citations']).flatMap((citation, i) => isRecord(citation) ? [{ at: `${at}.citations[${i}]`, value: citation }] : []);
+      }), ({ value }) => spanStanding(value) === 'admitted');
+      const rowsById = new Map(pillarRows(doc).map(({ value }) => [value['id'], value]));
+      const rows = PILLARS.map(({ id, title }): LocalPillar => {
+        const row = rowsById.get(id);
+        const base = { id, title };
+        const targets = list(row?.['covered']).filter((value): value is string => typeof value === 'string');
+        const reason = row?.['notApplicable'];
+        if (targets.length > 0) {
+          const named = targets.filter(target => {
+            const section = sections.get(target);
+            return section !== undefined && section.page !== null && coveredBy.has(section.index);
+          });
+          if (named.length === 0) return { ...base, disposition: 'unknown', reason: 'Section evidence is unresolved' };
+          return { ...base, disposition: 'covered', sections: named, partial: named.length < targets.length, declaredBy: 'author' };
+        }
+        if (isRecord(reason)) {
+          const claimId = text(reason['id']) ?? '';
+          const current = supportedReasons.get(claimId);
+          if (current !== undefined && blocks.get(claimId)?.marking === 'inferred') {
+            return { ...base, disposition: 'notApplicable', reason: paragraph(current) };
+          }
+          return { ...base, disposition: 'unknown', reason: APPLICABILITY_UNRESOLVED };
+        }
+        return { ...base, disposition: 'unknown', reason: pillarTextAdmitted(row?.['unknown'], screen) ? row['unknown'] : PILLAR_REASON_WITHHELD };
+      });
+      pillars = { kind: 'accounted', rows };
+    }
+  }
   const pages = editorial ? [understandingPage, discoveryPage, clarificationsPage, executionsPage, reviewPage] : [discoveryPage, executionsPage, reviewPage];
   return {
     ok: true,
     sources,
     local: {
       draft, withheldTitle: `Dossier of ${subject.repository.url} at ${pinned.slice(0, 12)}`, draftLayer, blocks, glossary, disclosure,
+      ...(pillars === undefined ? {} : { pillars }),
       sourceAnchors, pages, reviewStatus, withheldElements, citationLines,
       authoring: { tool: declared.agentTool, model: declared.model },
       ...(localBases === undefined ? {} : { bases: localBases }),

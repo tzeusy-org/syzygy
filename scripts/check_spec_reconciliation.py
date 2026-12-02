@@ -4346,6 +4346,21 @@ ATTENDED_VIEW_SUBJECTS = {
 }
 
 
+PILLAR_ACCOUNTING_CHANGE = "dossier-pillar-accounting"
+PILLAR_ACCOUNTING_HOME = f"{CHANGES}/{PILLAR_ACCOUNTING_CHANGE}"
+PILLAR_ACCOUNTING_SPEC = f"{PILLAR_ACCOUNTING_HOME}/proposed/polaris-generation/spec.md"
+PILLAR_ACCOUNTING_UNION = f"{PILLAR_ACCOUNTING_HOME}/GOVERNING-DEPENDENCIES.json"
+PILLAR_ACCOUNTING_TAG = "polaris-dossier-pillar-accounting-v2.88"
+PILLAR_ACCOUNTING_STATUS_PREFIX = f"[Pillar accounting amendment 2.88]({PILLAR_ACCOUNTING_HOME})"
+PILLAR_ACCOUNTING_INDEX_PREFIX = f"| [`{PILLAR_ACCOUNTING_CHANGE}`]("
+PILLAR_ACCOUNTING_COUNT_SCOPE = "With the pillar accounting"
+PILLAR_ACCOUNTING_COUNT_PREFIX = f"{PILLAR_ACCOUNTING_COUNT_SCOPE} version effective, Polaris has "
+PILLAR_ACCOUNTING_REPLACES = (POLARIS_ID + "034",)
+PILLAR_ACCOUNTING_SUBJECTS = {
+    PILLAR_ACCOUNTING_SPEC: "121139c6fd7e371e04d419c55158036ab960fdba872e7e885f35984f9132b4cb",
+}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -6133,6 +6148,16 @@ def figure_a11y_delta(root, findings):
     return added
 
 
+def pillar_accounting_delta(root, findings):
+    """Count the scenarios added by the complete REQ-034 successor."""
+    added = p5_advice_member_delta(read_text(root, FIGURE_A11Y_SPEC) or "",
+                                   read_text(root, PILLAR_ACCOUNTING_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS pillar accounting: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
 def is_tord_row(line):
     return _is_reviewed_version_row(line, TORD_TAG, TORD_SUBJECTS)
 
@@ -6301,6 +6326,34 @@ def attended_view_binding(root):
         spec=ATTENDED_VIEW_SPEC, predecessor=urlalign_binding,
         predecessor_label="v2.85 attended URL supervisor",
         version="v2.87", label="attended operator view",
+    )
+
+
+def is_pillar_accounting_row(line):
+    return _is_reviewed_version_row(line, PILLAR_ACCOUNTING_TAG, PILLAR_ACCOUNTING_SUBJECTS)
+
+
+def pillar_accounting_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_pillar_accounting_row(line)]
+
+
+def pillar_accounting_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), PILLAR_ACCOUNTING_TAG,
+                                    PILLAR_ACCOUNTING_SUBJECTS, plain_revert=True)
+    return None
+
+
+def pillar_accounting_binding(root):
+    """Verify the pillar accounting over the effective v2.86 figure accessibility."""
+    return _reviewed_version_binding(
+        root, pillar_accounting_rows(root), pillar_accounting_disposition,
+        version_tag=PILLAR_ACCOUNTING_TAG, subjects_map=PILLAR_ACCOUNTING_SUBJECTS,
+        spec=PILLAR_ACCOUNTING_SPEC, predecessor=figure_a11y_binding,
+        predecessor_label="v2.86 figure accessibility",
+        version="v2.88", label="pillar accounting",
     )
 
 
@@ -7576,6 +7629,14 @@ def check_outcomes(root, report):
         subjects_seen += len(ATTENDED_VIEW_SUBJECTS)
     r1 += attended_records
     r2 += attended_subjects
+    pillar_accounting, pillar_records, pillar_subjects = pillar_accounting_binding(root)
+    if pillar_accounting_disposition(root, pillar_accounting_rows(root)):
+        records += 2
+    elif pillar_accounting is not None or pillar_records or pillar_subjects:
+        records += 1
+        subjects_seen += len(PILLAR_ACCOUNTING_SUBJECTS)
+    r1 += pillar_records
+    r2 += pillar_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -9496,6 +9557,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, attended_view, ATTENDED_VIEW_REPLACES)
             pa += extra_a
             pb += extra_b
+        pillar_accounting, pillar_records, pillar_subjects = pillar_accounting_binding(root)
+        findings += pillar_records + pillar_subjects
+        if pillar_accounting is not None:
+            a, extra_a = compose_figure_by_id(a, pillar_accounting, PILLAR_ACCOUNTING_REPLACES)
+            b, extra_b = compose_figure_by_name(b, pillar_accounting, PILLAR_ACCOUNTING_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -9894,6 +9962,13 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, attended_view, ATTENDED_VIEW_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS attended operator view: selected census projections disagree")
+        selected_population = by_id
+    pillar_accounting, _records, _subjects = pillar_accounting_binding(root)
+    if pillar_accounting is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, pillar_accounting, PILLAR_ACCOUNTING_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, pillar_accounting, PILLAR_ACCOUNTING_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS pillar accounting: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -10382,6 +10457,8 @@ def polaris_expected(root, findings):
         n_scen += urlalign_delta(root, findings)
     if attended_view_binding(root)[0] is not None:
         n_scen += attended_view_delta(root, findings)
+    if pillar_accounting_binding(root)[0] is not None:
+        n_scen += pillar_accounting_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -10766,6 +10843,9 @@ def check_generated(root, pop, report):
     attended_view, _records, _subjects = attended_view_binding(root)
     if attended_view is not None:
         files += tracked(root, ATTENDED_VIEW_HOME)
+    pillar_accounting, _records, _subjects = pillar_accounting_binding(root)
+    if pillar_accounting is not None:
+        files += tracked(root, PILLAR_ACCOUNTING_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -10878,7 +10958,8 @@ def check_generated(root, pop, report):
                         (figure_a11y_amendment, FIGURE_A11Y_UNION),
                         (tord_amendment, TORD_UNION),
                         (leanrun_amendment, LEANRUN_UNION),
-                        (urlalign_amendment, URLALIGN_UNION), (attended_view, ATTENDED_VIEW_UNION)):
+                        (urlalign_amendment, URLALIGN_UNION), (attended_view, ATTENDED_VIEW_UNION),
+                        (pillar_accounting, PILLAR_ACCOUNTING_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -12255,6 +12336,21 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in view_fields) or any(
                 "Agent adoption" in line for line in view_rows):
             findings.append("The attended operator view is described as adopted while it is not in force")
+    pillar_accounting, _records, _subjects = pillar_accounting_binding(root)
+    pillar_fields = scoped_route_lines(status, (PILLAR_ACCOUNTING_STATUS_PREFIX,))
+    pillar_rows = rows.get(PILLAR_ACCOUNTING_CHANGE, [])
+    if pillar_accounting is not None:
+        examined += 2
+        identity = pillar_accounting_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and PILLAR_ACCOUNTING_TAG in line for line in pillar_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the pillar accounting to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or pillar_fields != [f"{PILLAR_ACCOUNTING_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the pillar accounting to {identity}")
+    elif PILLAR_ACCOUNTING_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in pillar_fields) or any(
+                "Agent adoption" in line for line in pillar_rows):
+            findings.append("The pillar accounting is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -12450,6 +12546,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if pillar_accounting_binding(root)[0] is not None:
+            if scoped_route_lines(status, (PILLAR_ACCOUNTING_COUNT_SCOPE,)) != [
+                    f"{PILLAR_ACCOUNTING_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact pillar accounting census")
+            want = (want[0], str(int(want[1]) - pillar_accounting_delta(root, findings)))
+        elif scoped_route_lines(status, (PILLAR_ACCOUNTING_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an pillar accounting census while it is not in force")
         if attended_view_binding(root)[0] is not None:
             if scoped_route_lines(status, (ATTENDED_VIEW_COUNT_SCOPE,)) != [
                     f"{ATTENDED_VIEW_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -13368,7 +13471,8 @@ def inputs(root):
     paths |= {FIGURE_A11Y_UNION, *FIGURE_A11Y_SUBJECTS}
     paths |= {TORD_UNION, *TORD_SUBJECTS}
     paths |= {LEANRUN_UNION, *LEANRUN_SUBJECTS}
-    paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS, ATTENDED_VIEW_UNION, *ATTENDED_VIEW_SUBJECTS}
+    paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS, ATTENDED_VIEW_UNION, *ATTENDED_VIEW_SUBJECTS,
+              PILLAR_ACCOUNTING_UNION, *PILLAR_ACCOUNTING_SUBJECTS}
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
 
@@ -21471,6 +21575,92 @@ def attended_view_cases(tmp, witnesses, failures):
            and urlalign_binding(tree)[0] is not None, baseline=True)
 
 
+def pillar_accounting_cases(tmp, witnesses, failures):
+    """Keep the exact 034 predecessor, reviewed bytes and rollback binding."""
+    global _VBASE_SELFTEST_GIT_ROOT
+    original = read_text(ROOT, PILLAR_ACCOUNTING_SPEC)
+    if original is None:
+        return
+    tree = Path(tmp) / "pillar-accounting"
+    # This continuation needs the protected predecessor's real tags and ancestry.
+    subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(ROOT), str(tree)],
+                   check=True, capture_output=True)
+    protected = local_git(ROOT, "rev-parse", "refs/remotes/origin/main")
+    assert protected is not None
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", protected.decode("ascii").strip()],
+                   cwd=tree, check=True, capture_output=True)
+    scratch(ROOT, tree)
+    saved_git_root = _VBASE_SELFTEST_GIT_ROOT
+    _VBASE_SELFTEST_GIT_ROOT = None
+    try:
+        _pillar_accounting_controls(tree, original, witnesses, failures)
+    finally:
+        _VBASE_SELFTEST_GIT_ROOT = saved_git_root
+
+
+def _pillar_accounting_controls(tree, original, witnesses, failures):
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_pillar_accounting_row(line))
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{PILLAR_ACCOUNTING_SPEC}"
+    row = (f"| A-9905 | 2026-12-02 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert {oid}` | `{PILLAR_ACCOUNTING_TAG}` |\n")
+
+    def record(name, rel, old, new, expected, findings, passed, baseline=False):
+        mutant = f"pillar-accounting-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": findings,
+                          "outcome": ("held" if baseline else "killed") if passed else "SURVIVED"})
+        if not passed:
+            failures.append(mutant)
+
+    ledger.write_text(pending)
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no effective amendment", [],
+           pillar_accounting_binding(tree) == (None, [], []), baseline=True)
+    ledger.write_text(pending + row)
+    subject, r1, r2 = pillar_accounting_binding(tree)
+    findings = []
+    delta = pillar_accounting_delta(tree, findings)
+    record("effective", AGENT_ADOPTIONS, "<no row>", row, "one exact MODIFIED requirement and delta +9",
+           r1 + r2 + findings,
+           subject == original and not r1 and not r2 and not findings and delta == 9, baseline=True)
+
+    prior_rows = [line for line in pending.splitlines(keepends=True) if is_figure_accessibility_row(line)]
+    assert len(prior_rows) == 1
+    original_prior = prior_rows[0]
+    without_prior = pending.replace(original_prior, "")
+    ledger.write_text(without_prior + row)
+    subject, r1, r2 = pillar_accounting_binding(tree)
+    record("missing-v2.86", AGENT_ADOPTIONS, original_prior, "",
+           "R1 refuses without the exact effective predecessor", r1 + r2,
+           subject is None and not r2 and any("prior v2.86" in failure for failure in r1))
+
+    wrong_snapshot = snapshot.replace("/blob/", "/tree/")
+    ledger.write_text(pending + row.replace(snapshot, wrong_snapshot))
+    subject, r1, r2 = pillar_accounting_binding(tree)
+    record("incorrect-snapshot", AGENT_ADOPTIONS, snapshot, wrong_snapshot,
+           "R1 refuses an unbound adoption row", r1 + r2,
+           subject is None and not r2 and any("does not name" in failure for failure in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / PILLAR_ACCOUNTING_SPEC
+    old, new = "Applicability evidence is unresolved", "Applicability evidence is always established"
+    assert original.count(old) == 1
+    spec.write_text(original.replace(old, new))
+    subject, r1, r2 = pillar_accounting_binding(tree)
+    record("unreviewed-text", PILLAR_ACCOUNTING_SPEC, old, new, "R2 refuses a changed review subject", r1 + r2,
+           subject is None and not r1 and len(r2) == 1 and PILLAR_ACCOUNTING_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-9906 | 2026-12-02 | `8a468bc` | Veto A-9905 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore effective v2.86", [],
+           pillar_accounting_disposition(tree, pillar_accounting_rows(tree)) == "A-9906"
+           and pillar_accounting_binding(tree) == (None, [], [])
+           and figure_a11y_binding(tree)[0] is not None, baseline=True)
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -22898,7 +23088,8 @@ def project_source_example_history(root):
                               and not is_migpar_row(line.rstrip("\n"))
                               and not is_impfacts_row(line.rstrip("\n"))
                               and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_figure_accessibility_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))
-                              and not is_attended_view_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_attended_view_row(line.rstrip("\n"))
+                              and not is_pillar_accounting_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -22913,7 +23104,8 @@ def project_source_example_history(root):
                 MIGPAR_STATUS_PREFIX, MIGPAR_COUNT_SCOPE, IMPFACTS_STATUS_PREFIX, IMPFACTS_COUNT_SCOPE,
                 WALK_STATUS_PREFIX, WALK_COUNT_SCOPE, TNAMES_STATUS_PREFIX, TNAMES_COUNT_SCOPE,
                 MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, FIGURE_A11Y_STATUS_PREFIX, FIGURE_A11Y_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE, URLALIGN_STATUS_PREFIX, URLALIGN_COUNT_SCOPE,
-                ATTENDED_VIEW_STATUS_PREFIX, ATTENDED_VIEW_COUNT_SCOPE)
+                ATTENDED_VIEW_STATUS_PREFIX, ATTENDED_VIEW_COUNT_SCOPE,
+                PILLAR_ACCOUNTING_STATUS_PREFIX, PILLAR_ACCOUNTING_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -22921,7 +23113,7 @@ def project_source_example_history(root):
     index.write_text("".join(
         P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
         else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, FIGURE_A11Y_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX,
-                                                       ATTENDED_VIEW_INDEX_PREFIX)) else line
+                                                       ATTENDED_VIEW_INDEX_PREFIX, PILLAR_ACCOUNTING_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -23553,6 +23745,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: leanrun_cases(tmp, base, w, f),
         lambda w, f: urlalign_cases(tmp, w, f),
         lambda w, f: attended_view_cases(tmp, w, f),
+        lambda w, f: pillar_accounting_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(families, witnesses, failures)

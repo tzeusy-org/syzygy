@@ -821,14 +821,14 @@ describe('check: each rule refuses its own violation', () => {
       return report(await checkDraft(run, {}, deps())).findings.filter((finding) => !['schema'].includes(finding.kind)).map(({ detail, ...rest }) => ({ ...rest, detail }));
     };
 
-    it('accepts one Pole and five, each section in exactly one, with a named why section', async () => {
+    it('accepts one Pole and six, each section in exactly one, with a named why section', async () => {
       expect(await poleFindings(poled([{ label: 'Everything', sections: ['core-ideas'] }]))).toEqual([]);
-      expect(await poleFindings(poled(['core-ideas', 'b', 'c', 'd', 'e'].map((id) => ({ label: `Pole ${id}`, sections: [id] })), ['b', 'c', 'd', 'e']))).toEqual([]);
+      expect(await poleFindings(poled(['core-ideas', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ label: `Pole ${id}`, sections: [id] })), ['b', 'c', 'd', 'e', 'f']))).toEqual([]);
     });
 
     it.each<[string, (d: Draft) => void, Record<string, unknown>, { kind: string; at: string; detail: string }[]]>([
-      ['six Poles under the default limit of five', poled(['core-ideas', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ label: `Pole ${id}`, sections: [id] })), ['b', 'c', 'd', 'e', 'f']), {},
-        [{ kind: 'pole', at: '$.poles', detail: 'the draft declares 6 Poles; this run\'s Pole limit is 5' }]],
+      ['seven Poles over the default limit of six', poled(['core-ideas', 'b', 'c', 'd', 'e', 'f', 'g'].map((id) => ({ label: `Pole ${id}`, sections: [id] })), ['b', 'c', 'd', 'e', 'f', 'g']), {},
+        [{ kind: 'pole', at: '$.poles', detail: 'the draft declares 7 Poles; this run\'s Pole limit is 6' }]],
       ['two Poles under a declared limit of one', poled([{ label: 'A', sections: ['core-ideas'] }, { label: 'B', sections: ['more'] }], ['more']), { poleLimit: 1 },
         [{ kind: 'pole', at: '$.poles', detail: 'the draft declares 2 Poles; this run\'s Pole limit is 1' }]],
       ['a section in no Pole', poled([{ label: 'A', sections: ['core-ideas'] }], ['more']), {},
@@ -2492,11 +2492,11 @@ describe('check: the worth-knowing mark (schema v13)', () => {
     }
   });
 
-  it('refuses a draft naming v28, a number no change holds yet and this code does not implement, as an unknown version, never as v10 or v13', async () => {
-    for (const version of ['polaris-dossier-local-draft-v28']) {
+  it('refuses a draft naming v99 without a current schema, as an unknown version, never as v10 or v13', async () => {
+    for (const version of ['polaris-dossier-local-draft-v99']) {
       const result = await findingsOf(drafted(version, (d) => { d.hero = HERO_OMITTED; d.sections[0].paragraphs[0].worthKnowing = true; }));
       expect(result.outcome, version).toBe('findings');
-      expect(listed(result).filter(({ at }) => at === '$.schemaVersion'), version).toEqual([{ kind: 'schema', at: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21, polaris-dossier-local-draft-v22, polaris-dossier-local-draft-v23, polaris-dossier-local-draft-v24, polaris-dossier-local-draft-v25, polaris-dossier-local-draft-v26, polaris-dossier-local-draft-v27' }]);
+      expect(listed(result).filter(({ at }) => at === '$.schemaVersion'), version).toEqual([{ kind: 'schema', at: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21, polaris-dossier-local-draft-v22, polaris-dossier-local-draft-v23, polaris-dossier-local-draft-v24, polaris-dossier-local-draft-v25, polaris-dossier-local-draft-v26, polaris-dossier-local-draft-v27, polaris-dossier-local-draft-v28' }]);
     }
   });
   // Version 2.37 (syzygy-5dhm.43): the choice floor on check's report, from the understanding record, never in the check record.
@@ -2752,11 +2752,11 @@ describe('check: source-example advice', () => {
     expect(JSON.stringify(refused)).not.toContain('sourceExampleAdvice');
   });
 
-  it('omits advice for an earlier schema, unsupported v27 and the bounded check', async () => {
+  it('omits advice for an earlier schema, an unknown version and the bounded check', async () => {
     const earlier = report(await runCheck(drafted(draft => { draft.schemaVersion = 'polaris-dossier-local-draft-v10'; })));
     expect(earlier.findings).toEqual([]);
     expect(earlier).not.toHaveProperty('sourceExampleAdvice');
-    const unsupported = report(await runCheck(drafted(draft => { draft.schemaVersion = 'polaris-dossier-local-draft-v28'; })));
+    const unsupported = report(await runCheck(drafted(draft => { draft.schemaVersion = 'polaris-dossier-local-draft-v99'; })));
     expect(unsupported.findings).toContainEqual(expect.objectContaining({ kind: 'schema', at: '$.schemaVersion' }));
     expect(unsupported).not.toHaveProperty('sourceExampleAdvice');
 

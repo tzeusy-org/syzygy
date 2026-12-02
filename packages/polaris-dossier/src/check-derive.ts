@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import { DIAGRAM_KINDS, checkShape, ref, handle, leadInQuotations, lineCount, locateQuote, normaliseTracked, retainedWithMarkers, spanTouchesWithheld, verifiedRedactedBody, type VerifiedRedactedBody, type TrackedText, type Schema } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
-import { EXAMPLE_FIELD, STATE_KIND, exampleDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasIntroductionForm, introductionDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
+import { EXAMPLE_FIELD, STATE_KIND, exampleDraftSchema, hasPillarForm, pillarDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasIntroductionForm, introductionDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
 import { isEntryPoint } from './derive.js';
 import { admitOf, baseFieldVersionFindings, baseSchemaReading } from './derived-base.js';
 import { levelFieldVersionFindings, levelFieldVersionPaths, withoutLevels } from './view-level.js';
@@ -21,6 +21,8 @@ import { BLOB_MODES, type PinnedObjectReader, type TreeEntry } from './git-objec
 import { handleOr, identityWords, isHandle } from './finding-names.js';
 import { secretPathOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { DEFAULT_POLE_LIMIT } from './run-config.js';
+import { PILLARS_FIELD } from './pillars.js';
+import { PILLAR_ROW_PATH, pillarRows, pillarStructure } from './pillar-check.js';
 import { type CheckFinding, type CitedBlob, type ExcludedQuotation, type VerifiedQuotation, blobRedaction, line, list, text } from './check-model.js';
 
 /** `deriveFindings` and the draft's rules and walkers; split out of `check.ts` unchanged. */
@@ -157,7 +159,13 @@ export async function deriveFindings(given: unknown, inputs: DeriveInputs, rules
       if (earlier === undefined || !earlier.reported.test(fault.path)) add({ kind: 'schema', at: fault.path, detail: fault.detail });
     }
   }
-  const doc: Readonly<Record<string, unknown>> = isRecord(subject) ? subject : {};
+  const parsed: Readonly<Record<string, unknown>> = isRecord(subject) ? subject : {};
+  let doc = parsed;
+  if (noun === 'draft' && !hasPillarForm(parsed['schemaVersion']) && Object.hasOwn(parsed, PILLARS_FIELD)) {
+    pillarStructure(parsed, add);
+    const { [PILLARS_FIELD]: _oldField, ...prior } = parsed;
+    doc = prior;
+  }
 
   if (doc['pinnedRevision'] !== inputs.pinned) add({ kind: 'wrong-revision', at: '$.pinnedRevision', detail: `the ${noun} must name the pinned revision ${inputs.pinned}; a ${noun} naming another revision is refused` });
   const asked = list(doc['clarifications']).length;
@@ -166,6 +174,7 @@ export async function deriveFindings(given: unknown, inputs: DeriveInputs, rules
   // Identities, across the whole subject.
   const seen = new Map<string, string>();
   walk(doc, '$', (value, at) => {
+    if (noun === 'draft' && PILLAR_ROW_PATH.test(at)) return;
     const id = text(value['id']);
     if (id === undefined) return;
     const first = seen.get(id);
@@ -862,6 +871,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
   const terms = termDraftSchema(parameters);
   // v27 is v26's schema (v25's, version 2.77) with the terminology item's `introducedIn`, any string (version 2.78).
   const introductions = introductionDraftSchema(parameters);
+  const pillars = pillarDraftSchema(parameters);
   const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
   const v10 = localDraftSchema({ ...parameters, hero: 'required' }, 'home', 'required', 'taken', 'taken', 'taken', 'absent');
@@ -925,6 +935,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       const baseReading = baseSchemaReading(doc, current.defs);
       for (const at of baseReading.fieldVersioned) subsectionPaths.add(at);
       const fieldVersioned = (path: string): boolean => subsectionPaths.has(path) || relationPaths.has(path)
+        || (!hasPillarForm(version) && path === `$.${PILLARS_FIELD}`)
         || (hasHeroForm(version) && (path === '$.hero' || path === '$.hero.figure'));
       if (hasFigureKindForm(version)) {
         const standing = new Set(figureKindFindings(doc).map((finding) => finding.member));
@@ -955,7 +966,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
           return [{ path: unit, detail: unitFormsDetail }];
         });
         const replaced = (error: { readonly path: string; readonly detail: string }) => baseReading.replaced(error) ?? unitsRead(error);
-        const schema = hasIntroductionForm(version) ? introductions : hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
+        const schema = hasPillarForm(version) ? pillars : hasIntroductionForm(version) ? introductions : hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
         return { schema, reported: { test: (path) => standing.has(path) || fieldVersioned(path) }, replaced };
       }
       const fieldVersion = new Set(figureFieldVersionPaths(doc));
@@ -965,6 +976,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
     maxQuestions,
     // A v12 draft's diagram references and produced dispositions are read from its views' expansion (version 2.24), each path moved back.
     structural: (doc, add, inputs) => { if (hasModelForm(doc['schemaVersion'])) { const { doc: expanded, move } = expandModel(doc); draftStructure(expanded, (finding) => add({ ...finding, at: move(finding.at) }), poleLimit); } else draftStructure(doc, add, poleLimit); thesisStructure(doc, add); figureStructure(doc, add); subsectionStructure(doc, add); relationStructure(doc, add); worthKnowingStructure(doc, add);
+      pillarStructure(doc, add);
       // Version 2.35: a v12 or v14 draft's `base` and base ends, each `field-version`, its detail screened.
       for (const finding of baseFieldVersionFindings(doc, inputs === undefined ? () => 'unavailable' : admitOf(inputs.screen))) add(finding);
       // Version 2.40: a v15 or earlier draft's `walk`, `field-version`.
@@ -1201,6 +1213,10 @@ export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
       });
     });
   }
+  for (const { at, value } of pillarRows(doc)) {
+    const reason = value['notApplicable'];
+    if (isRecord(reason)) out.push({ ...claim(`${at}.notApplicable`, reason), allowed: ['inferred'] });
+  }
   // A route step is a claim block and only ever Inferred: an unknown or non-normative step would send a reader nowhere.
   routeSteps(doc, (step, at) => out.push({ ...claim(at, step), allowed: ['inferred'] }));
   const understanding = isRecord(doc['understanding']) ? doc['understanding'] : {};
@@ -1213,7 +1229,12 @@ export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
 /** Every citation in the draft: each object in a `citations` or `evidence` list, and a code excerpt's one `citation`. */
 export function collectCitations(doc: Readonly<Record<string, unknown>>): Citation[] {
   const out: Citation[] = [];
-  walk(doc, '$', (value, at) => {
+  let body = doc;
+  if (!hasPillarForm(doc['schemaVersion']) && Object.hasOwn(doc, PILLARS_FIELD)) {
+    const { [PILLARS_FIELD]: _oldField, ...prior } = doc;
+    body = prior;
+  }
+  walk(body, '$', (value, at) => {
     for (const key of ['citations', 'evidence'] as const) {
       list(value[key]).forEach((citation, i) => { if (isRecord(citation)) out.push({ at: `${at}.${key}[${i}]`, value: citation }); });
     }

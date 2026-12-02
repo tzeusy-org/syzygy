@@ -193,7 +193,8 @@ const verdict = (packetSha256: string): Doc => ({
 
 /** A briefed run with a passed draft revision; with `reviewed`, an inventory of record and a counted fidelity review. */
 /** A briefed run with `doc` as its draft, checked once; the check may have failed. */
-async function started(doc: Doc): Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
+async function started(doc: Doc, overrides: Partial<CheckDeps> = {}):
+    Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
   const clone = path.join(tempDir('dossier-render-clone-'), 'kestrel');
   execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
   const run = path.join(tempDir('dossier-render-state-'), RUN_ID);
@@ -208,7 +209,7 @@ async function started(doc: Doc): Promise<{ run: string; checked: Awaited<Return
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
-  return { run, checked: await checkDraft(run, {}, checkDeps()) };
+  return { run, checked: await checkDraft(run, {}, { ...checkDeps(), ...overrides }) };
 }
 async function prepared(doc: Doc = draft(), reviewed = true, extraSupport: readonly Doc[] = [], edit: { readonly inventory?: (inv: Doc) => void; readonly verdict?: (v: Doc, spans: readonly { id: string; path: string; startLine: number }[]) => void } = {}): Promise<string> {
   const { run, checked } = await started(doc);
@@ -597,11 +598,11 @@ describe('render', () => {
     it('refuses to render a v4 draft over the run\'s Pole limit, as check reports it', async () => {
       const doc = draft();
       doc['schemaVersion'] = 'polaris-dossier-local-draft-v4';
-      const ids = ['a', 'b', 'c', 'd', 'e'];
+      const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
       for (const id of ids) (doc['sections'] as Doc[]).push({ id, title: `Part ${id}`, paragraphs: [{ id: `${id}1`, label: 'non-normative', text: 'Framing.', children: [] }], disposition: { kind: 'produced', assetIds: [id] } });
       doc['poles'] = ['core-ideas', ...ids].map((id) => ({ label: `Pole ${id}`, sections: [id] }));
       doc['whySection'] = 'core-ideas';
-      await expect(prepared(doc)).rejects.toThrow('fixture draft: [{"kind":"pole","at":"$.poles","detail":"the draft declares 6 Poles; this run\'s Pole limit is 5"}]');
+      await expect(prepared(doc)).rejects.toThrow('fixture draft: [{"kind":"pole","at":"$.poles","detail":"the draft declares 7 Poles; this run\'s Pole limit is 6"}]');
     });
 
     it('counts in the appendix what the machine view counts', async () => {
@@ -3310,5 +3311,302 @@ describe('render: atlas pages (version 2.73)', () => {
     const packet = buildDesignPacket({ run, runId: 'run-1', pinnedRevision: 'f'.repeat(40), audience: 'an operator', files });
     if (!packet.ok) throw new Error(packet.reason);
     expect(packet.pages).toEqual(expect.arrayContaining(['atlas/index.html', 'atlas/1-1.html', 'atlas/1-7.html']));
+  });
+});
+
+describe('the operator pillar map (v28)', () => {
+  const IDS = [
+    'purpose', 'system-map', 'domain-model', 'lifecycles-and-flows', 'feature-verticals', 'data', 'interfaces',
+    'runtime-and-operations', 'security-and-trust', 'performance-and-cost', 'engineering-quality', 'history-and-decisions', 'how-to-change-it',
+  ];
+  const CLAIM = 'pillar-reason-history';
+  const COPY = 'This sample declares no additional historical decisions.';
+  const draft28 = (): Doc => {
+    const doc = draft();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v28';
+    doc.thesisBasis = 'stated';
+    doc.model = { elements: [], relationships: [] };
+    doc.hero = { omitted: { id: 'hero-fixture', label: 'unknown', reason: 'missing-evidence', text: 'No overview evidence is available.', citations: [] } };
+    doc.understanding.terminology[0].term = 'key';
+    doc.sections[0].pageType = 'narrative';
+    doc.sections.push({
+      id: 'held-section', title: 'No supported target', pageType: 'narrative',
+      paragraphs: [{ id: 'held-block', label: 'unknown', reason: 'missing-evidence', text: 'No evidence about this sample.', citations: [], children: [] }],
+      disposition: { kind: 'produced', assetIds: ['held-section'] },
+    });
+    doc.poles = [{ label: 'Purpose and context', sections: ['core-ideas'] }, { label: 'Later topic', sections: ['held-section'] }];
+    doc.whySection = 'core-ideas';
+    doc.figurePlan = [{ home: { kind: 'overview' }, omitted: 'No overview image is needed.' },
+      ...doc.sections.map((section: Doc) => ({ home: { kind: 'section', target: section.id }, omitted: 'The native text explains this topic.' }))];
+    doc.pillars = IDS.map(id => ({ id, unknown: 'The sample does not establish this topic.' })).reverse();
+    Object.assign(doc.pillars.find((row: Doc) => row.id === 'purpose'), { covered: ['core-ideas'] });
+    Object.assign(doc.pillars.find((row: Doc) => row.id === 'system-map'), { covered: ['core-ideas', 'held-section'] });
+    Object.assign(doc.pillars.find((row: Doc) => row.id === 'domain-model'), { covered: ['held-section'] });
+    Object.assign(doc.pillars.find((row: Doc) => row.id === 'history-and-decisions'), {
+      notApplicable: { id: CLAIM, label: 'inferred', basis: 'source', text: COPY, citations: [cite('c-pillar-reason', 'docs/notes.txt', 1, 1)], quotations: [] },
+    });
+    for (const row of doc.pillars) if (row.covered !== undefined || row.notApplicable !== undefined) delete row.unknown;
+    return doc;
+  };
+  const renderedPillars = async (run: string) => {
+    const result = await renderRun(run, renderDeps());
+    if (!result.ok) throw new Error(`render refused at ${result.refusal.stage}: ${result.refusal.reason}`);
+    const files = readSite(result.report.site);
+    return { files, overview: files.get('index.html')!, machine: JSON.parse(files.get('machine.json')!) as Doc };
+  };
+  const extra = (reasonVerdict = 'supported') => [
+    { blockId: 'hero-fixture', verdict: 'supported', spanIds: [], reason: 'The label fits.', quotations: [] },
+    { blockId: 'held-block', verdict: 'supported', spanIds: [], reason: 'The label fits.', quotations: [] },
+    { blockId: CLAIM, verdict: reasonVerdict, spanIds: [], reason: 'The packet supports this treatment.', quotations: [] },
+  ];
+  const countOnlyPillar = (row: Doc) => ({ id: row.id, sections: row.sections, paths: row.paths });
+
+  it('uses one registry and named targets, keeping depth advice out of the frozen check and reading ledger', async () => {
+    const doc = draft28();
+    const checked = await started(doc);
+    if (!checked.checked.ok) throw new Error(checked.checked.refusal.reason);
+    expect(checked.checked.report.findings).toEqual([]);
+    expect(checked.checked.report.pillarDepthAdvice?.map(countOnlyPillar)).toEqual([
+      { id: 'purpose', sections: 1, paths: 2 }, { id: 'system-map', sections: 1, paths: 2 },
+    ]);
+    const stored = JSON.parse(fs.readFileSync(checked.checked.report.checkFile, 'utf8'));
+    expect(stored).not.toHaveProperty('pillarDepthAdvice');
+    const historical: Doc = { ...doc, schemaVersion: 'polaris-dossier-local-draft-v27' };
+    delete historical.pillars;
+    const baseline = await started(historical);
+    if (!baseline.checked.ok) throw new Error(baseline.checked.refusal.reason);
+    expect(baseline.checked.report).not.toHaveProperty('pillarDepthAdvice');
+    expect(baseline.checked.report.readingLedger).toEqual(checked.checked.report.readingLedger);
+    const before = await renderedPillars(baseline.run);
+    expect(before.overview).toContain('Pillars not accounted');
+    expect(before.machine).not.toHaveProperty('pillars');
+  });
+
+  it('counts distinct admitted paths and reports either insufficient sections or insufficient paths', async () => {
+    const doc = draft28();
+    doc.sections[1].paragraphs = [{
+      id: 'held-block', label: 'inferred', basis: 'source', text: 'The sample shows a command.',
+      citations: [cite('c-kept', 'src/kestrel.c', 1, 1), cite('c-repeated-path', 'src/kestrel.c', 2, 2)], quotations: [], children: [],
+    }];
+    const { run, checked } = await started(doc);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.outcome).toBe('passed');
+    expect(checked.report.pillarDepthAdvice?.find(row => row.id === 'system-map')).toEqual({ id: 'system-map', sections: 2, paths: 2 });
+
+    doc.sections[0].paragraphs[0].citations.push(cite('c-third-path', 'src/markup.c', 1, 1));
+    fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc));
+    const later = await checkDraft(run, {}, checkDeps());
+    if (!later.ok) throw new Error(later.refusal.reason);
+    expect(later.report.outcome).toBe('passed');
+    expect(later.report.pillarDepthAdvice).toEqual([
+      { id: 'purpose', sections: 1, paths: 3 }, { id: 'domain-model', sections: 1, paths: 1 },
+    ]);
+  });
+
+  it.each(['historical', 'current'] as const)('keeps %s pillar output behind the credential gate', async (version) => {
+    const doc = draft28();
+    if (version === 'historical') {
+      doc.schemaVersion = 'polaris-dossier-local-draft-v27';
+      delete doc.pillars;
+    }
+    const { run, checked } = await started(doc);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.outcome).toBe('passed');
+    const file = path.join(run, 'brief.json');
+    const brief = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...brief, executionRule: { arm: 'permitting' } }));
+    const probe = createCredentialProbe({ describe: 'fixture', list: () => ({ ok: false, why: 'fixture unavailable' }) },
+      () => { throw new Error('the fixture names no path to open'); }, [], []);
+
+    const rendered = await renderRun(run, renderDeps({ probe }));
+    if (!rendered.ok) throw new Error(rendered.refusal.reason);
+    expect(rendered.report.credential).toMatchObject({ required: true, passed: false });
+    const files = readSite(rendered.report.site);
+    expect(files.get('index.html')).not.toMatch(/data-pillar-id=|Pillars not accounted/u);
+    expect(JSON.parse(files.get('machine.json')!)).not.toHaveProperty('pillars');
+
+    const recheck = await checkDraft(run, {}, { ...checkDeps(), probe });
+    if (!recheck.ok) throw new Error(recheck.refusal.reason);
+    expect(recheck.report.credential).toMatchObject({ required: true, passed: false });
+    expect(recheck.report).not.toHaveProperty('pillarDepthAdvice');
+  });
+
+  it.each([
+    ['missing', (doc: Doc) => { doc.pillars = doc.pillars.filter((row: Doc) => row.id !== 'how-to-change-it'); }, ['pillar-missing']],
+    ['duplicate and missing', (doc: Doc) => { doc.pillars[0].id = 'purpose'; }, ['pillar-duplicate', 'pillar-missing']],
+    ['foreign', (doc: Doc) => { doc.pillars[0].id = 'invented'; }, ['pillar-id', 'pillar-missing']],
+    ['overlapping', (doc: Doc) => { doc.pillars.find((row: Doc) => row.id === 'purpose').unknown = 'Neither branch.'; }, ['pillar-disposition']],
+    ['missing disposition', (doc: Doc) => { delete doc.pillars[0].unknown; }, ['pillar-disposition']],
+    ['repeated target', (doc: Doc) => { doc.pillars.find((row: Doc) => row.id === 'purpose').covered.push('core-ideas'); }, ['pillar-section-duplicate']],
+    ['absent target', (doc: Doc) => { doc.pillars.find((row: Doc) => row.id === 'purpose').covered = ['no-such-section']; }, ['pillar-section']],
+    ['existing omitted target', (doc: Doc) => { doc.sections[1].disposition = { kind: 'omitted', reason: 'No evidence.', citations: [] }; }, ['pillar-section-route', 'pillar-section-route']],
+  ] as const)('reports %s with the named structural finding', async (_name, alter, kinds) => {
+    const doc = draft28();
+    alter(doc);
+    const { checked } = await started(doc);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.findings.filter(finding => finding.kind.startsWith('pillar-')).map(finding => finding.kind)).toEqual(kinds);
+  });
+
+  it('reports ordinary schema and source checks on reasons and the early-version field', async () => {
+    const doc = draft28();
+    doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable.citations = [];
+    doc.pillars[0].unknown = '   ';
+    const { checked } = await started(doc);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'schema', at: '$.pillars[0].unknown' }),
+      expect.objectContaining({ kind: 'citation-by-kind', blockId: CLAIM }),
+    ]));
+    const legacy = await started({ ...doc, schemaVersion: 'polaris-dossier-local-draft-v27' });
+    if (!legacy.checked.ok) throw new Error(legacy.checked.refusal.reason);
+    expect(legacy.checked.report.findings.filter(({ at }) => at.startsWith('$.pillars'))).toEqual([
+      { kind: 'field-version', at: '$.pillars', detail: 'pillars needs draft schema polaris-dossier-local-draft-v28' },
+    ]);
+  });
+
+  it.each(['own', 'unrelated', 'stale'] as const)('requires current support tied to this reason (%s)', async (kind) => {
+    const doc = draft28();
+    const run = await prepared(doc, true, extra(), {
+      verdict: (value, spans) => {
+        value.blockSupport.find((row: Doc) => row.blockId === CLAIM).spanIds = spans
+          .filter(span => span.path === 'docs/notes.txt' && span.startLine === (kind === 'unrelated' ? 2 : 1))
+          .map(span => span.id);
+      },
+    });
+    if (kind === 'stale') {
+      doc.pillars[0].unknown = 'The historical packet now covers a different draft.';
+      fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc));
+      const later = await checkDraft(run, {}, checkDeps());
+      expect(later.ok && later.report.outcome).toBe('passed');
+    }
+    const { files, overview, machine } = await renderedPillars(run);
+    expect(machine.pillars.map((row: Doc) => row.id)).toEqual(IDS);
+    expect([...overview.matchAll(/data-pillar-id="([^"]+)"/gu)].map(match => match[1])).toEqual(IDS);
+    const reason = machine.pillars.find((row: Doc) => row.id === 'history-and-decisions');
+    if (kind === 'own') {
+      expect(reason).toEqual(expect.objectContaining({ disposition: 'notApplicable', marking: 'inferred', reason: expect.objectContaining({ text: COPY, sourceIds: [expect.any(String)] }) }));
+      expect(overview).toContain(COPY);
+      expect(overview).toContain('href="index.html#section-core-ideas"');
+      expect(overview).toContain('Sections assigned by the author.');
+      expect(overview).toContain('Only sections with admitted supporting evidence are linked.');
+      const assignment = machine.pillars.find((row: Doc) => row.id === 'system-map');
+      expect(assignment).toEqual(expect.objectContaining({ declaredBy: 'author', disposition: 'covered', partial: true, targets: [
+        { id: 'core-ideas', title: 'Core ideas', href: 'index.html#section-core-ideas' },
+      ] }));
+      expect(files.get('index.html')).toContain('id="section-core-ideas"');
+      expect(overview).toContain('Section evidence is unresolved');
+    } else {
+      expect(reason).toEqual(expect.objectContaining({ disposition: 'unknown', marking: 'unknown', reason: 'Applicability evidence is unresolved' }));
+      expect(overview).not.toContain(COPY);
+    }
+  });
+
+  async function withPillarCitationSource(fixturePath: string, probe: () => Promise<void>): Promise<void> {
+    const previous = [origin, commit] as const;
+    const fixtureOrigin = tempDir('dossier-render-pillar-metadata-');
+    execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, fixtureOrigin], { env: GIT_ENV });
+    const git = (...args: string[]): string => execFileSync('git', ['-C', fixtureOrigin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+    fs.writeFileSync(path.join(fixtureOrigin, fixturePath), 'int synthetic_source = 1;\n');
+    git('add', '--', fixturePath);
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'pillar metadata fixture');
+    [origin, commit] = [fixtureOrigin, git('rev-parse', 'HEAD')];
+    fixturePolicy = policyFixture().bytes;
+    try { await probe(); } finally { [origin, commit] = previous; }
+  }
+
+  it('applies the agent-text detectors to a pillar citation path before check, fidelity and site output', async () => {
+    // A classification marker without credentials matches as agent text, but the same words are allowed inside a Stage-1 source.
+    const fixturePath = `src/${['kind', 'Secret'].join(':')},fixture.c`;
+    await withPillarCitationSource(fixturePath, async () => {
+      const loaded = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+      if (!loaded.ok) throw new Error(loaded.why);
+      expect(loaded.screen.stageOf(fixturePath)).toBe(1);
+      expect(loaded.screen.screenPath(fixturePath)).toBeUndefined();
+      expect(loaded.screen.screenBody(fixturePath)).toBe('secret-detector-match');
+
+      const doc = draft28();
+      const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
+      reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
+      const reads = new Set<string>();
+      const openReader = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+        const reader = openPinnedObjectReader(options);
+        return { ...reader, readBlobs: (paths) => {
+          for (const file of paths) reads.add(file);
+          return reader.readBlobs(paths);
+        } };
+      };
+      const { run, checked } = await started(doc, { openReader });
+      if (!checked.ok) throw new Error(checked.refusal.reason);
+      if (checked.report.outcome !== 'passed') throw new Error('the fixture draft did not pass check');
+      expect(reads.has(fixturePath)).toBe(false);
+      expect(checked.report.citedBlobs).toContainEqual({ path: null, objectId: null, read: false, outcome: 'secret-detector-match' });
+      expect(JSON.stringify(checked.report).includes(fixturePath)).toBe(false);
+      expect(fs.readFileSync(checked.report.checkFile, 'utf8').includes(fixturePath)).toBe(false);
+
+      const { packet } = await handedPacket(run);
+      const packetBytes = fs.readFileSync(path.join(packet.report.directory, 'packet.json'), 'utf8');
+      expect(packetBytes.includes(fixturePath)).toBe(false);
+      const packetDoc = JSON.parse(packetBytes) as Doc;
+      expect(packetDoc.draft.document.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable).toMatchObject({
+        id: CLAIM, text: 'Applicability evidence is unresolved', citations: [], quotations: [],
+      });
+      expect(packetDoc.spans.some((span: Doc) => span.citedBy.some((citation: Doc) => citation.citationId === 'c-pillar-reason'))).toBe(false);
+
+      const reviewed = await prepared(doc, true, extra('withheld'));
+      const { files, overview, machine } = await renderedPillars(reviewed);
+      expect(machine.pillars.find((row: Doc) => row.id === 'history-and-decisions')).toEqual(expect.objectContaining({
+        disposition: 'unknown', marking: 'unknown', reason: 'Applicability evidence is unresolved',
+      }));
+      expect(overview.includes(COPY)).toBe(false);
+      expect([...files].filter(([, bytes]) => bytes.includes(fixturePath)).map(([file]) => file)).toEqual([]);
+    });
+  });
+
+  it('keeps a screened literal pathname as data when that pathname looks like markup', async () => {
+    const fixturePath = 'src/<em>.c';
+    await withPillarCitationSource(fixturePath, async () => {
+      const loaded = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+      if (!loaded.ok) throw new Error(loaded.why);
+      expect(loaded.screen.screenPath(fixturePath)).toBeUndefined();
+      expect(loaded.screen.screenBody(fixturePath)).toBe('active-content');
+      const doc = draft28();
+      const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
+      reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
+      const run = await prepared(doc, true, extra(), {
+        verdict: (value, spans) => {
+          value.blockSupport.find((row: Doc) => row.blockId === CLAIM).spanIds = spans.filter(span => span.path === fixturePath).map(span => span.id);
+        },
+      });
+      const { files, overview, machine } = await renderedPillars(run);
+      expect(machine.pillars.find((row: Doc) => row.id === 'history-and-decisions')).toMatchObject({
+        disposition: 'notApplicable', marking: 'inferred', reason: { text: COPY },
+      });
+      expect(overview).toContain(COPY);
+      const html = [...files].filter(([file]) => file.endsWith('.html')).map(([, content]) => content);
+      expect(html.some(content => content.includes('src/&lt;em&gt;.c'))).toBe(true);
+      expect(html.some(content => content.includes(fixturePath))).toBe(false);
+      expect(machine.limitsAndDefaults.recognizer.files.some((file: Doc) => file.path === fixturePath)).toBe(true);
+    });
+  });
+
+  it('keeps screened reason text and citations out of the packet and both rendered forms', async () => {
+    const doc = draft28();
+    const secret = `gh${'p_'}${'x'.repeat(32)}`;
+    const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
+    reason.text = `This fixture-only token is ${secret}`;
+    reason.citations = [cite('c-pillar-reason', '.env', 1, 1)];
+    doc.pillars.find((row: Doc) => row.id === 'security-and-trust').unknown = `Uncertain about ${secret}`;
+    const run = await prepared(doc, true, extra('withheld'));
+    const { packet } = await handedPacket(run);
+    const bytes = fs.readFileSync(path.join(packet.report.directory, 'packet.json'), 'utf8');
+    expect(bytes).not.toContain(secret);
+    expect(bytes).not.toContain('"path": ".env"');
+    expect(bytes).not.toContain('c-pillar-reason');
+    expect(bytes).toContain(CLAIM);
+    const { overview, machine } = await renderedPillars(run);
+    expect(overview).toContain('Reason withheld');
+    expect(overview).toContain('Applicability evidence is unresolved');
+    expect(overview + JSON.stringify(machine)).not.toContain(secret);
   });
 });

@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import type { ShapePack } from './shape-packs.js';
 import { sha256 } from '@syzygy/support';
+import type { PillarDepthAdvice } from './pillar-check.js';
 import { type CredentialStepResult } from './credential-probe.js';
 import type { StructureRecord } from './derive.js';
 import type { ReferenceTables } from './reference-tables.js';
@@ -82,6 +83,8 @@ export type CheckFindingKind =
   | 'figure-question' | 'page-view'
   // Version 2.76 (schema v25): a terminology entry that declares a second term, or a term or alias another entry already holds.
   | 'glossary-term'
+  | 'pillar-id' | 'pillar-duplicate' | 'pillar-missing' | 'pillar-disposition'
+  | 'pillar-section-duplicate' | 'pillar-section' | 'pillar-section-route'
   // Version 2.10: the check record would be past the read bound, so its bounded form is written.
   | 'check-record-bound';
 
@@ -247,6 +250,8 @@ export interface CheckReportMembers {
   readonly harvests?: Harvests;
   /** The counted reader standards' advice (`reader-advice.ts`); on the report, never the record, and never a finding. */
   readonly readerAdvice?: ReaderAdvice;
+  /** Registry identities and admitted counts for the author. This advice is report-only. */
+  readonly pillarDepthAdvice?: readonly PillarDepthAdvice[];
   /** Whether each produced figure fits the content column (`figure-fit.ts`, syzygy-3efd.20): advice, never a finding, and unlike the
    * advice around it also kept in the draft's check record, so a later check can be compared with this one. */
   readonly figureFit?: FigureFit;
@@ -292,7 +297,7 @@ export interface CheckReportMembers {
    * record, a page or a finding; `unknown` where computing it failed. It reads the author's own words, each quotation taken out. */
   readonly glossaryAdvice?: GlossaryAdvice;
   /** Rule `term-order` version 1 (`term-order.ts`, version 2.78): advice on the report alone for every draft that parses, never a record, a
-   * page or a finding; `undeclared` for any draft but a v27 one, `unknown` where computing it failed. */
+   * page or a finding; `undeclared` before v27, `unknown` where computing it failed. */
   readonly termOrderAdvice?: TermOrderAdvice;
 }
 
