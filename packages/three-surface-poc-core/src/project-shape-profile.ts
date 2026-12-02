@@ -14,19 +14,17 @@ import {
 import {
   BUILT_IN_PROJECT_SHAPE_DISCOVERY,
   EXTRACTION_CLASSES,
-  SOURCE_RULE_NEEDS_ROOT_INDEX,
-  type ExtractionClass,
-  type PillarKey,
-  type SourceRule,
-} from './project-shape-manifest.js';
-import {
   PRECEDENCE_COLUMNS,
   PRECEDENCE_HEADING,
   ROOT_SUMMARY_HEADING,
+  SOURCE_RULE_NEEDS_ROOT_INDEX,
   STATED_COUNT_FACTS,
+  type ExtractionClass,
+  type PillarKey,
+  type SourceRule,
 } from './project-shape-profile-vocabulary.js';
 
-type TreeRule = Extract<SourceRule, 'baseline-spec-tree' | 'roster-tree'>;
+export type TreeRule = Extract<SourceRule, 'baseline-spec-tree' | 'roster-tree'>;
 
 type GrammarSource =
   | { readonly rule: 'pillar-index'; readonly pillar: PillarKey }
@@ -158,8 +156,7 @@ const grammarRows: readonly GrammarRow[] = [
   },
 ];
 
-// Copy the current vocabulary before freezing. Existing callers still
-// consume the same built-in constants from manifest and extraction.
+// Copy the current vocabulary before freezing the profile.
 export const BUILT_IN_PROJECT_SHAPE_PROFILE: ProjectShapeProfile = deepFreeze({
   profileVersion: 'project-shape-profile-v1',
   ...BUILT_IN_PROJECT_SHAPE_DISCOVERY,

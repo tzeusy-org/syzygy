@@ -899,6 +899,70 @@ describe('phase A discovery profile', () => {
     expect(git.calls).toEqual([]);
   });
 
+  it.each(['missing', 'screened'] as const)('keeps alternate tree matches when the root is %s without reading those bodies', root => {
+    const selected = {
+      ...profile,
+      rootIndex: root === 'missing' ? 'guide/project.md' : 'about/README.md',
+      sourceRules: { ...profile.sourceRules, 'baseline-spec-tree': true },
+      treePopulations: [
+        { rule: 'baseline-spec-tree', pathPattern: 'guides/<key>/declaration.md' },
+        { rule: 'roster-tree', pathPattern: 'identities/<key>/main.toml', companion: 'details.md' },
+      ],
+    } as const;
+    const tree = [
+      ...TREE,
+      { ...blob('openspec/specs/alpha/spec.md'), path: 'guides/delta/declaration.md' },
+      { ...blob('roster/atlas/butler.toml'), path: 'identities/orbit/main.toml' },
+      { ...blob('roster/atlas/MANIFESTO.md'), path: 'identities/orbit/details.md' },
+    ];
+    const git = runner({ tree });
+    const ledger = createResourceLedger(PWB_RESOURCE_LIMITS);
+    const result = observeProjectShapeSources({
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit,
+      classifyPhaseA: () => ({ kind: 'excluded', reason: 'secret-matched', detail: 'fixture' }),
+      profile: selected, ledger,
+    });
+    if (result.kind !== 'observed') throw new Error('expected an observation');
+    expect(result.manifest.rootIndex.state).toBe(root === 'missing' ? 'missing-at-revision' : 'unavailable');
+    expect(result.manifest.sources.map(({ path, rule, extractionClasses, rootIndexRequired }) =>
+      [path, rule, extractionClasses, rootIndexRequired])).toEqual([
+      [root === 'missing' ? 'guide/project.md' : 'about/README.md', 'root-index', [], undefined],
+      ['guides/delta/declaration.md', 'baseline-spec-tree', ['baseline-spec'], true],
+      ['identities/orbit/details.md', 'roster-tree', [], undefined],
+      ['identities/orbit/main.toml', 'roster-tree', ['roster-identity'], undefined],
+    ]);
+    expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual(
+      root === 'missing' ? [] : [['cat-file', 'blob', oidOf('about/README.md')]],
+    );
+    expect(ledger.summary().byLimit.maxSources.observed).toEqual({ state: 'observed', value: 4 });
+  });
+
+  it.each([
+    { description: 'root path escapes its directory', profile: { ...profile, rootIndex: '../project.md' }, reason: 'invalid profile root index path' },
+    {
+      description: 'tries to bypass the pillar seed requirement',
+      profile: { ...profile, sourceRules: { ...profile.sourceRules, 'pillar-index': false } },
+      reason: 'invalid profile source rule root requirement',
+    },
+    {
+      description: 'repeats the key segment',
+      profile: { ...profile, treePopulations: [{ rule: 'baseline-spec-tree', pathPattern: 'rules/<key>/<key>/record.md' }] as const },
+      reason: 'invalid profile tree population',
+    },
+    {
+      description: 'uses a companion outside the key directory',
+      profile: { ...profile, treePopulations: [{ rule: 'roster-tree', pathPattern: 'identities/<key>/main.toml', companion: '../details.md' }] as const },
+      reason: 'invalid profile tree population',
+    },
+  ])('refuses a profile that $description before touching Git', ({ profile: selected, reason }) => {
+    const git = runner();
+    const result = observeProjectShapeSources({
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, profile: selected,
+    });
+    expect(result).toEqual({ kind: 'invalid-input', reason });
+    expect(git.calls).toEqual([]);
+  });
+
   it('counts the root-independent tree sources when the selected root is absent', () => {
     const git = runner();
     const result = observeProjectShapeSources({
