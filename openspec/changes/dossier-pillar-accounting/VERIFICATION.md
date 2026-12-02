@@ -1,0 +1,32 @@
+# Verifying the pillar-accounting amendment
+
+[Inferred] The obligations in the declared scope are nine. Each has one disposition in the table. Real dossier depth remains Unknown until the pinned and admitted evidence reach tracked by syzygy-3efd.1 is measured. The synthetic fixtures establish the behavior of the seams they exercise.
+
+| Declared obligation | Coverage and independent observable | Independent adverse control |
+| --- | --- | --- |
+| 1. Brief and schema | Covered by 034, “The brief and both projections read the one ordered registry.” Check the title and question texts and stable order against the protected design using a list of literal expected identities. | Reverse the draft order, repeat a section across distinct pillars, and disable scripts while following the links. |
+| 2. Row accounting | Covered by 034, “The thirteen identities and the disposition forms fail independently.” Check named findings and their structural paths. | Remove a row, replace a different row with a duplicate, substitute a foreign identity, or add a competing form separately. |
+| 3. Local target integrity | Covered by 034, “A covered section must resolve to a real reading target.” Independently resolve the produced href and fragment in the site. | Repeat, replace with an absent identity, or connect a declared section that produces no reading route. |
+| 4. Fidelity | Covered by 034, “A reason has its own current admitted support.” Compare the current packet identity, verified span and current counted verdict with the exact reason's claim and citations. | Substitute an unrelated admitted span, choose a claim unsupported by a valid admitted span, omit the verdict or alter the frozen subject to retire it. |
+| 5. Screened parity | Covered by 034, “Pillar withholding follows the known source and draft bounds.” Compare visible plain text and link destinations with the corresponding machine view. | Deny a path before its body read, withhold an admitted file's span, remove all support, retain only one supported section, or withhold the full draft separately. |
+| 6. Author advice | Covered by 034, “Depth advice uses distinct supported sections and paths.” Count the set of committed fixture paths and distinct admitted sections independently. Compare the stored ledger, difference, repair counts and readiness as observed before and after advice. | Cross each threshold independently, repeat a path, and make a same-run revision that clears the advice. |
+| 7. Effective Pole limit | Covered by 034, “The Pole limit follows the run's admitted default or explicit declaration.” Read literal retained and new wire forms through normal entry points and inspect the effective brief, findings and render re-derivation. | Use six/seven Poles in a new implicit run, two/three in an explicit run, an older implicit five/six pair, and records with an invalid marker, missing question binding or contradictory explicit limit. |
+| 8. Compatibility | Covered by 034, “Older local drafts and provider mode keep their compatible forms.” Apply the exact v2.86 provider golden, compare retained reading targets, and observe the notice presence and no machine accounting. | Withhold the legacy draft and compare notice absence. The unchanged provider fixture compares all baseline file digests. |
+| 9. Screened serialization | Covered by 034, “Draft and review serialization admit only screened pillar inputs.” Inspect the emitted check response, serialized review packet and both output forms for the fixed disclosures or typed refusal. | Remove the citation, feed a policy-test match in reason text or citation metadata, and vary classification independently with paired admitted fixtures. |
+
+[Inferred] Start with valid synthetic draft, evidence and record controls. Vary one acceptance predicate at a time and compare against literal expected findings, rendered dispositions and file digests. Evidence for sequencing and read boundaries comes from the test recorder rather than from a rendered claim. Record any case that is unreachable because an existing gate refused first as such. Provider and observed project code need no live execution to exercise these controls.
+
+## Contract consequences
+
+| Applicable consequence | Requirement seat and witness |
+| --- | --- |
+| RFC7-2 and RFC7-9, epistemic claim and resolvable anchor | 034 keeps a supported applicability reason Inferred and only admits its own citation. Witness 4 keeps admissibility and claim support independently testable. |
+| RFC7-10, pinned evidence identity attributes | 034 pairs reason citations with the admitted span and the pin at projection time. Witness 4 swaps a span under an otherwise valid packet and cannot obtain a supported reason. |
+| RFC7-13, navigation between reading levels | 034 reuses existing section targets and makes each associated section keyboard reachable. Witnesses 1 and 3 inspect those targets and the scripts-disabled path. |
+| RFC7-19 and RFC7-20, draft presentation and surrounding publication boundary | 034 keeps the account inside the visible operator-agent layer. Witnesses 5 and 8 exercise withheld and legacy layers and verify the inherited provider baseline. |
+| RFC7-33, equivalent human and machine states | 034 derives identities, reasons, evidence and target associations once for both forms. Witnesses 1, 4 and 5 compare their recoverable values. |
+| RFC7-34, non-visual identity and disposition | 034 requires registry titles and the display disposition and reason as intelligible text. Witnesses 1 and 5 compare those values with scripts off and during keyboard navigation. |
+| RFC7-34, operable supported references | 034 uses existing local anchors. Witness 3 resolves each supported link through the renderer and exercises its keyboard path. |
+| RFC5-14 and RFC5-17, classification and admitted citation scope | 034 relies on the existing admitted path/span and egress checks for newly supplied row inputs. Witnesses 5 and 9 exercise refusal before a read and withholding after an admitted read. |
+
+The other governing warrants copied with the member continue to apply to their inherited behavior. No N/A determination is requested. SEC-2 and SEC-5 bound the new check, packet and display data. VIS-2 governs scoped Unknown and VIS-4 governs adoption and the retained owner classes. [Rendering contract](../../../.syzygy/governance/contracts/rfcs/RFC-0007/rendering-and-surface.md) [Vision](../../../.syzygy/governance/doctrine/vision.md) [Security](../../../.syzygy/governance/doctrine/security.md)
