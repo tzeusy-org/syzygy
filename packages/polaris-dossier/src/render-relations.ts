@@ -4,13 +4,13 @@ import { overflowSelection } from './architecture-map.js';
 import { relationDecisions } from './check-derive.js';
 import { list, text } from './check-model.js';
 import { secretOrUnder } from './derive.js';
-import { admitOf, BASE_BASIS, renderBaseMaps, renderBases, type Admission } from './derived-base.js';
+import { admitOf, BASE_BASIS, renderBaseMaps, renderBases, type Admission, type ResolvedBase } from './derived-base.js';
 import { hasArchitectureMapForm, hasBaseForm, hasModelForm, type BaseMapName } from './draft-schema.js';
 import { BLOB_MODES, GitObjectReadRefusal, type TreeEntry } from './git-object-reader.js';
 import type { ManifestFacts } from './manifest-facts.js';
 import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
 import { secretPathOf, type DossierScreen } from './screen.js';
-import { modelFindings, modelIndex, viewLists } from './system-model.js';
+import { expandModel, modelFindings, modelIndex, viewLists } from './system-model.js';
 
 export type RecordImportFacts = (ImportFactsInput & { readonly state: 'derived'; readonly sha256: string; readonly scanned: number }) | { readonly state: 'unknown' };
 
@@ -125,11 +125,15 @@ export function baseViewsAt(doc: Readonly<Record<string, unknown>>, derivedStruc
   return { ...renderBases(doc, maps, late, screenReason), disagreed };
 }
 
-/** The expansion with each refused base figure (version 2.35) unresolved for the fixed reason, citing nothing, so neither form draws it. */
-export function withRefused(expanded: Record<string, unknown>, refused: ReadonlyMap<number, string>): Record<string, unknown> {
-  if (refused.size === 0) return expanded;
+/** Expand model views while retaining the draft schema's relationship and screening rules. */
+export function expandFigureModel(doc: Readonly<Record<string, unknown>>, bases: {
+  readonly resolved: ReadonlyMap<number, ResolvedBase>;
+  readonly refused: ReadonlyMap<number, string>;
+}): Record<string, unknown> {
+  const expanded = { ...expandModel(doc, bases.resolved).doc, schemaVersion: doc['schemaVersion'] };
+  if (bases.refused.size === 0) return expanded;
   return { ...expanded, diagrams: list(expanded['diagrams']).map((diagram, i) => {
-    const reason = refused.get(i);
+    const reason = bases.refused.get(i);
     return reason === undefined || !isRecord(diagram) ? diagram : { ...diagram, disposition: { kind: 'unresolved', reason, references: [] } };
   }) };
 }

@@ -3437,6 +3437,17 @@ describe('the operator pillar map (v28)', () => {
       const overview = fs.readFileSync(path.join(rendered.report.site, 'index.html'), 'utf8');
       expect(overview, state).toMatch(/data-system-map-relationship="repository-contains-source"[^>]*data-epistemic="inferred"/u);
     }
+
+    doc.model.elements.find((element: Doc) => element.id === 'source-directory').citations =
+      [cite('c-source-directory', 'src/tagged.c', 1, 1)];
+    const heldRun = await prepared(doc, false);
+    const heldReview = await handedPacket(heldRun);
+    const held = JSON.parse(fs.readFileSync(path.join(heldReview.review.report.directory, 'packet.json'), 'utf8')) as Doc;
+    expect(held.spans).toContainEqual(expect.objectContaining({ path: 'src/tagged.c', outcome: 'active-content' }));
+    expect(held.modelClaims).toEqual(['live-worker', 'repository', 'source-directory', 'repository-contains-source']);
+    const screened = await renderedPillars(heldRun);
+    expect(screened.machine.systemMap.relationships).toEqual([]);
+    expect(screened.overview).not.toContain('data-system-map-relationship="repository-contains-source"');
   });
 
   it('requires and renders the reasoned omission when the screened declaration census and architecture model are both empty', async () => {

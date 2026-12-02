@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import { groupsOf } from './containment.js';
 import { architectureFidelityClaims, withArchitectureOverflow } from './architecture-map.js';
-import { expandModel, modelIndex } from './system-model.js';
+import { modelIndex } from './system-model.js';
 import * as path from 'node:path';
 import { BoundedJsonError, bodyLines, parseBoundedJson, retainedWithMarkers, spanTouchesWithheld } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
@@ -24,7 +24,7 @@ import { CLASS_NOT_CONSENTED, unconsentedClass } from './class-gate.js';
 import { unitOf } from './relation-witness.js';
 import { admittedPillarDraft, screenedPillarDraft } from './pillar-review.js';
 import { fidelityCoverageHold } from './coverage-hold.js';
-import { baseViewsAt, edgeRelationsAt, withRefused } from './render-relations.js';
+import { baseViewsAt, edgeRelationsAt, expandFigureModel } from './render-relations.js';
 import { standingBySubject } from './review-verdict.js';
 import { placementSubjectOf, screenLoaderOf, secretPathOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { stateDiagrams } from './state-figures.js';
@@ -278,8 +278,8 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
       isSecretPath, policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
     });
     if (derivedStructure.state === 'derived') {
-      const { resolved, refused } = baseViewsAt(draftView, derivedStructure, undefined, screen, { directories: true, units: false });
-      const expanded = withRefused(expandModel(withArchitectureOverflow(draftView), resolved).doc, refused);
+      const bases = baseViewsAt(draftView, derivedStructure, undefined, screen, { directories: true, units: false });
+      const expanded = expandFigureModel(withArchitectureOverflow(draftView), bases);
       const standing = standingBySubject(spans).draft;
       const withheld = new Set(names.filter((claim) => isWithheldItem(claim, standing)).map((claim) => text(claim['id']) ?? ''));
       const relations = await edgeRelationsAt({ doc: expanded, derivedStructure, screen, withheld, listTree });

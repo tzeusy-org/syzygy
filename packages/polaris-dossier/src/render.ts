@@ -23,11 +23,11 @@ import { admittedSectionPaths, PILLAR_REASON_PATH, pillarCitationAdmitted, pilla
 import { APPLICABILITY_UNRESOLVED, PILLAR_REASON_WITHHELD } from './pillar-review.js';
 import { applyHeroFindings } from './check-derive.js';
 import { applyContainmentFindings, groupsOf } from './containment.js';
-import { expandModel, localModelOf, modelFindings, modelIndex, viewLists } from './system-model.js';
+import { localModelOf, modelFindings, modelIndex, viewLists } from './system-model.js';
 import { architectureHeroFindings, architectureMapAt, overflowSelection, withArchitectureOverflow } from './architecture-map.js';
 import { renderBaseMaps, resolveBasePath, type PendingBase } from './derived-base.js';
 import type { BaseMapName } from './draft-schema.js';
-import { baseViewsAt, edgeRelationsAt, withRefused, type RecordImportFacts } from './render-relations.js';
+import { baseViewsAt, edgeRelationsAt, expandFigureModel, type RecordImportFacts } from './render-relations.js';
 import type { ImportFactsInput } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
@@ -273,8 +273,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
 
   // A v12 draft's figures are drawn from its views' expansion (version 2.24): each view as the schema-v11 diagram it stands for.
   const modelDoc = withArchitectureOverflow(doc);
-  const figureDoc = hasModelForm(doc['schemaVersion'])
-    ? { ...withRefused(expandModel(modelDoc, bases.resolved).doc, bases.refused), schemaVersion: doc['schemaVersion'] } : doc;
+  const figureDoc = hasModelForm(doc['schemaVersion']) ? expandFigureModel(modelDoc, bases) : doc;
   const input = buildLocalInput({ opened, doc: figureDoc, derived, review, screen, credential, algorithm: reader.algorithm, ...(bases.pending.size === 0 ? {} : { bases: bases.pending }) });
   if (!input.ok) return refuse(input.stage, input.reason);
   const { derivedStructure, manifestFacts } = early ?? await readMaps();
