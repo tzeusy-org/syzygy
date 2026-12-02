@@ -45,6 +45,7 @@ import {
   BUILT_IN_PROJECT_SHAPE_DISCOVERY,
   PWB_INDEX_DEPTH,
   SOURCE_RULES,
+  SOURCE_RULE_NEEDS_ROOT_INDEX,
   type ExtractionClass,
   type PillarKey,
   type SourceRule,
@@ -88,6 +89,12 @@ export interface ManifestSource {
     readonly rootIndexRequired: boolean;
   };
   readonly anchor: SourceAnchor;
+}
+
+// Non-default tree populations retain their exact requirement on the source.
+// Compact built-in records still use the requirement declared by their rule.
+export function sourceNeedsRootIndex(source: ManifestSource): boolean {
+  return source.treePopulation?.rootIndexRequired ?? SOURCE_RULE_NEEDS_ROOT_INDEX[source.rule];
 }
 
 export const PILLAR_UNKNOWN_REASONS = [

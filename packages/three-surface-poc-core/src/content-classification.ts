@@ -239,6 +239,7 @@ export const UNAVAILABLE_REASONS = [
   'path-not-normalized',
   'object-id-mismatch',
   'git-read-failed',
+  'root-index-not-read',
 ] as const;
 export type UnavailableReason = (typeof UNAVAILABLE_REASONS)[number];
 
@@ -493,7 +494,10 @@ interface ClassifiedPopulation<T> {
   readonly counts: ClassificationCounts;
 }
 
-type PathOnlyDerivation<T> = (source: ManifestSource) => { readonly kind: 'derived'; readonly value: T } | { readonly kind: 'body' };
+type SourceReadPlan<T> =
+  | { readonly kind: 'body' }
+  | { readonly kind: 'derived'; readonly value: T }
+  | { readonly kind: 'root-index-not-read' };
 
 export function classificationCounts(records: readonly ClassificationRecord[]): ClassificationCounts {
   const exclusions = records.flatMap((record) => (record.outcome === 'excluded' ? [record.exclusion] : []));
@@ -513,27 +517,36 @@ export function classificationCounts(records: readonly ClassificationRecord[]): 
   };
 }
 
-// Reads and classifies every manifest source in manifest order. Exactly one
-// result per source; the body reaches only `consume`, and only for a
-// classified source.
+// Accounts for every manifest source in manifest order. Only sources planned
+// for body access reach the reader, and only classified text reaches consume.
 export function classifyManifestSources<T>(
   manifest: Pick<ProjectShapeSourceManifest, 'sources'>,
   reader: ExactObjectReader,
   consume: (source: ManifestSource, text: string, record: ClassificationRecord & { readonly outcome: 'classified' }) => T,
   policy: SecretClassificationPolicy = PWB_SECRET_POLICY,
-  deriveFromPath?: PathOnlyDerivation<T>,
+  planRead?: (source: ManifestSource) => SourceReadPlan<T>,
   // The evaluation-wide ledger; when given, every detector run is a charged
   // registry pass on its source.
   ledger?: ResourceLedger,
 ): ClassifiedPopulation<T> {
   const detectors = compileDetectors(policy);
   const input: ClassifyInput = { policy, detectors, manifest };
-  const derivations = new Map(manifest.sources.map((source) => [source.path, deriveFromPath?.(source) ?? { kind: 'body' as const }]));
-  const bodySources = manifest.sources.filter((source) => derivations.get(source.path)?.kind !== 'derived');
+  const plans = new Map(manifest.sources.map((source) => [source.path, planRead?.(source) ?? { kind: 'body' as const }]));
+  const bodySources = manifest.sources.filter((source) => plans.get(source.path)?.kind === 'body');
   const bodyReads = new Map(readManifestSources({ sources: bodySources }, reader, (_source, text) => text).map((entry) => [entry.source.path, entry]));
   const results: ClassifiedSource<T>[] = manifest.sources.map((source) => {
-    const pathOnly = derivations.get(source.path);
-    if (pathOnly?.kind === 'derived') {
+    const plan = plans.get(source.path);
+    if (plan?.kind === 'root-index-not-read') {
+      const read: ObjectReadRecord = {
+        path: source.path,
+        ...(source.anchor.kind === 'blob' ? { objectId: source.anchor.objectId } : {}),
+        outcome: 'not-read',
+        bytes: 0,
+        detail: plan.kind,
+      };
+      return { source, read, record: unavailable(source.path, plan.kind, UNREADABLE).record };
+    }
+    if (plan?.kind === 'derived') {
       if (source.rule !== 'baseline-spec-tree' || source.anchor.kind !== 'blob') {
         throw new Error(`path-only derivation is not permitted for ${source.path}`);
       }
@@ -550,7 +563,7 @@ export function classifyManifestSources<T>(
           detectorsRun: 0,
           basis: 'path-only',
         },
-        value: pathOnly.value,
+        value: plan.value,
       };
     }
     const bodyRead = bodyReads.get(source.path);
