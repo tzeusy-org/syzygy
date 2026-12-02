@@ -97,7 +97,8 @@ export function renderDraftPreview(draft: DossierDraft, sources: readonly Genera
     }
     const legend = `<ul class="diagram-legend" aria-label="Line styles"><li><span class="legend-line observed" aria-hidden="true"></span>Solid: observed</li><li><span class="legend-line inferred" aria-hidden="true"></span>Dashed: inferred</li><li><span class="legend-line unknown" aria-hidden="true"></span>Dotted: unknown (label ends “?”)</li></ul>`;
     const source = `<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details>`;
-    return `<figure><figcaption id="diagram-title-${index}">${escape(d.title)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${svg}</div>${legend}<details id="diagram-text-${index}"><summary>Read every component and relationship</summary><ul>${nodeList}</ul><ol>${edgeList}</ol>${source}</details></figure>`;
+    return `<figure><figcaption id="diagram-title-${index}">${escape(d.title)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${svg}</div>${legend}`
+      + `<details><summary>Read every component and relationship</summary><div id="diagram-text-${index}"><ul>${nodeList}</ul><ol>${edgeList}</ol></div>${source}</details></figure>`;
   };
   const intro = paragraph(draft.introduction);
   const sections = draft.sections.map((section, index) => {
