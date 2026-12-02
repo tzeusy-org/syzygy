@@ -19,7 +19,7 @@ import { htmlElementsOf, htmlFigureFindings } from './html-figures.js';
 import { analogyFindings, exampleFindings, examplePlacement } from './running-example.js';
 import { walkFindings, walksAt, withoutWalks } from './walk.js';
 import { PILLARS } from './pillars.js';
-import { admittedSectionPaths, PILLAR_REASON_PATH, pillarCitationAdmitted, pillarRows, pillarSections, pillarTextAdmitted } from './pillar-check.js';
+import { admittedSectionPaths, PILLAR_REASON_PATH, pillarCitationAdmitted, pillarRows, pillarSections, pillarTextAdmitted, screenPillarCitationMetadata } from './pillar-check.js';
 import { APPLICABILITY_UNRESOLVED, PILLAR_REASON_WITHHELD } from './pillar-review.js';
 import { applyHeroFindings, relationDecisions } from './check-derive.js';
 import { applyContainmentFindings, groupsOf } from './containment.js';
@@ -216,7 +216,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
 
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, now)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
-  const screen = screenLoad.screen;
+  const screen = screenPillarCitationMetadata(doc, screenLoad.screen);
   if (hasWithheldHeroIdentity(doc, secretPathOf(screen))) return refuse('screen', 'the hero identity is withheld by screening');
   const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned });
   let derived: Derived;

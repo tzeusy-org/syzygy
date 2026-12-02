@@ -16,7 +16,7 @@ import { REVISION_FILE, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { figureFitClass, readerAdvice, type ReaderAdvice } from './reader-advice.js';
 import { RUN_ADVICE_FILE, computeRunAdvice, mechanismEntries, writeRunAdvice } from './run-advice.js';
 import { figureFit, type FigureFit } from './figure-fit.js';
-import { admittedSectionPaths, pillarDepthAdvice, type PillarDepthAdvice } from './pillar-check.js';
+import { admittedSectionPaths, pillarDepthAdvice, screenPillarCitationMetadata, type PillarDepthAdvice } from './pillar-check.js';
 import { readingDifference, readingLedger, type ReadingDifference, type ReadingLedger } from './reading-ledger.js';
 import { citationReach, isWithheldElement, reviewReachAdvice, type ReviewReachAdvice } from './review-reach.js';
 import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './census.js';
@@ -256,7 +256,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   }
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, started)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
-  const screen = screenLoad.screen;
+  const screen = plan.command === 'check' && isRecord(doc) ? screenPillarCitationMetadata(doc, screenLoad.screen) : screenLoad.screen;
   if (isRecord(doc) && hasWithheldHeroIdentity(doc, secretPathOf(screen))) {
     return refuse('screen', 'the hero identity is withheld by screening');
   }
