@@ -644,6 +644,13 @@ new implicit Pole limit. Real dossier source depth remains Unknown pending
 
 With the pillar accounting version effective, Polaris has 39 requirements and 833 scenarios.
 
+[Overview architecture amendment 2.89](openspec/changes/dossier-overview-architecture) is agent-adopted in A-382.
+The operator-agent overview maps checked architecture claims and accounts for
+the current admitted deployment declarations. The implementation and product
+verification are tracked by `syzygy-ea4w.3`.
+
+With the overview architecture version effective, Polaris has 39 requirements and 848 scenarios.
+
 
 **Implementation is in progress.**
 
