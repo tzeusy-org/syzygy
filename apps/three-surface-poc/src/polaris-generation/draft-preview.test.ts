@@ -186,6 +186,7 @@ describe('intermediate draft preview', () => {
     expect(html).toContain('role="img" aria-labelledby="diagram-title-0" aria-describedby="diagram-text-0"');
     expect(html).toContain('<figcaption id="diagram-title-0">');
     const description = html.match(/<div id="diagram-text-0">([\s\S]*?)<\/div>/u)?.[1];
+    expect(description, 'description list wrapper').toBeDefined();
     expect(description).toMatch(/^<ul>[\s\S]+<\/ul><ol>[\s\S]+<\/ol>$/u);
     expect(description).not.toMatch(/<(?:details|summary|pre)\b/u);
     expect(html).toContain('<details><summary>Read every component and relationship</summary><div id="diagram-text-0">');
