@@ -29,7 +29,7 @@
 +
 +#### Scenario: A cron-script hint under the committed path class
 +
-+- **WHEN** the ordinary v29 operator-agent draft check with admitted output checks a pinned regular blob at `cron/nightly.sh` under the committed 3.0.0 policy, with two different admitted draft citation ranges and no compatible model element
++- **WHEN** the ordinary v29 operator-agent draft check with admitted output checks a pinned regular blob at cron/nightly.sh under the committed 3.0.0 policy, with two different admitted draft citation ranges and no compatible model element
 +- **THEN** one Inferred `cron-script` row names the screened path, carries no source range, and gives one `missing-model` advice
 +- **AND** a compatible job citing an admitted resolvable range on that path ends the advice without changing the candidate identity.
 +

@@ -6,4 +6,6 @@
 
 [Observed] The initial independent verdict was REVISE, for the actual classification boundary and the absence of a total candidate ordering and a single advice bound. The final member uses the current screened cron script and workflow declarations, makes the class boundary explicit and binds one canonical capped population. [Verbatim review](../../../docs/reviews/syzygy-ea4w-3-inventory/R-EA4W-3-I-1-RAW.md) · [Author disposition](../../../docs/reviews/syzygy-ea4w-3-inventory/R-EA4W-3-I-1-DISPOSITION.md) · [Disposition check](../../../docs/reviews/syzygy-ea4w-3-inventory/R-EA4W-3-I-2-RAW.md)
 
+[Observed] The final member removes inline-code delimiters from one path literal. A fresh exact review recorded EDITORIAL and verified identical scenario order and count. [Verbatim review](../../../docs/reviews/syzygy-ea4w-3-inventory/R-EA4W-3-I-4-RAW.md) · [Author disposition](../../../docs/reviews/syzygy-ea4w-3-inventory/R-EA4W-3-I-4-DISPOSITION.md)
+
 [Unknown] Measuring the scope in a live owner-started dossier requires the existing owner-run evidence.
