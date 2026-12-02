@@ -1,7 +1,10 @@
 import * as path from 'node:path';
+import type { ShapePack } from './shape-packs.js';
 import { sha256 } from '@syzygy/support';
 import { type CredentialStepResult } from './credential-probe.js';
 import type { StructureRecord } from './derive.js';
+import type { ReferenceTables } from './reference-tables.js';
+import type { Harvests } from './harvests.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialFindingKind, CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH, type GateSources } from './gate-sources.js';
@@ -15,9 +18,15 @@ import type { ReviewReachAdvice } from './review-reach.js';
 import { CLASS_NOT_CONSENTED, unconsentedClass } from './class-gate.js';
 import type { FigureFit, FigureLayout } from './figure-fit.js';
 import type { ReadingDifference, ReadingLedger } from './reading-ledger.js';
+import type { ImportFacts } from './import-facts.js';
+import type { GlossaryAdvice } from './glossary-terms.js';
+import type { TermOrderAdvice } from './term-order.js';
 import type { ManifestFacts } from './manifest-facts.js';
 import type { InventoryCoverageAdvice, InventoryOfRecordReader } from './inventory-coverage.js';
 import type { QuestionKindAdvice } from './question-kinds.js';
+import type { TopUnitAdvice } from './top-unit-coverage.js';
+import type { WalkCoverage } from './walk-coverage.js';
+import type { FigureAdvice } from './figure-plan.js';
 
 /** The check's record formats, finding and result types, and the small shared readers; split out of `check.ts` unchanged. */
 
@@ -25,6 +34,8 @@ export const CHECK_RECORD_FORMAT = 'polaris-dossier-check/1';
 export const STEP_LOG_FORMAT = 'polaris-dossier-step/1';
 export const DEFAULT_DRAFT = 'next.json';
 export const DRAFT_MAX_BYTES = 4 * 1024 * 1024;
+/** The most lines a code excerpt may name (REQ-polaris-generation-034, v1.3). */
+export const CODE_EXCERPT_MAX_LINES = 60;
 export const DRAFT_JSON_LIMITS = Object.freeze({ maxBytes: DRAFT_MAX_BYTES, maxNodes: 500_000, maxDepth: 16 });
 export const BRIEF_JSON_LIMITS = Object.freeze({ maxBytes: 262_144, maxNodes: 4096, maxDepth: 8 });
 
@@ -43,14 +54,34 @@ export type CheckFindingKind =
   | 'thesis-basis'
   | 'hero'
   // Version 2.5 (schema v7): members that do not fit a diagram's kind, and a participant or lane nothing names.
-  | 'figure-kind' | 'figure-unused'
+  | 'figure-kind' | 'figure-unused' | 'figure-matrix'
+  // A v11 containment (REQ-polaris-generation-034 version 2.23).
+  | 'containment-depth' | 'containment-size' | 'containment-flat'
+  // Version 2.24's system model (v12).
+  | 'element-type' | 'element-parent' | 'relationship-not-derivable' | 'view-duplicate' | 'view-relationship' | 'view-shape' | 'model-unviewed'
   // Version 2.16 (schema v8): a subsection answer that is non-normative or more than one sentence.
   | 'subsection-answer'
   // Version 2.19 (schema v9): a node's unit that names no unit of its kind, and an edge rule `relation-witness` challenges.
   | 'unit-reference'
   | 'relation-challenged'
+  // Version 2.66 (schema v22): an analogy whose likeness or limit has the wrong label, and a running example that does not hold.
+  | 'analogy' | 'example'
   // Version 2.26 (schema v13): a worth-knowing mark off a section's own paragraph, on an uncited block or on a judgement.
   | 'worth-knowing'
+  // Version 2.33 (schema v14): the figure plan's form, its places and the figures it names.
+  | 'figure-plan'
+  // Version 2.35 (schema v15): a view's derived base.
+  | 'base-reference' | 'base-conflict' | 'base-root' | 'base-group' | 'base-size' | 'base-label'
+  // Version 2.40 (schema v16): a section's or deep dive's figure walk.
+  | 'walk'
+  // Version 2.50 (schema v17): a view's level and scope.
+  | 'view-scope' | 'view-level' | 'view-scope-outside'
+  // Version 2.54 (schema v18): a code excerpt's highlights and notes.
+  | 'code-highlight' | 'code-note'
+  // Version 2.74 (schema v24): a diagram's question, and a page's type and the view it owes.
+  | 'figure-question' | 'page-view'
+  // Version 2.76 (schema v25): a terminology entry that declares a second term, or a term or alias another entry already holds.
+  | 'glossary-term'
   // Version 2.10: the check record would be past the read bound, so its bounded form is written.
   | 'check-record-bound';
 
@@ -145,7 +176,7 @@ export const blobRedaction = (withheld: readonly number[], detectorIds: readonly
   ({ redactionClass: 'redacted-span', withheldLines: withheld.length, detectorIds: [...detectorIds], withheldLineRanges: lineRanges(withheld) });
 
 export type CheckStage = 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'repair-limit' | 'session' | 'authoring-session' | 'session-identity'
-  | 'draft' | 'inventory' | 'screen' | 'object-read' | 'freeze' | 'write';
+  | 'draft' | 'inventory' | 'screen' | 'shape-packs' | 'object-read' | 'freeze' | 'write';
 
 /** The two commands that check a subject at the pinned revision: the authoring draft (`check`) and the inventory (`inventory-check`). */
 export type CheckCommand = 'check' | 'inventory-check';
@@ -209,6 +240,11 @@ export interface CheckReportMembers {
   readonly screenCensus?: ScreenCensusReport;
   /** What the pinned tree's paths and modes alone show (`derive.ts`); on the report, never the record, and never a finding. */
   readonly structureRecord?: StructureRecord;
+  /** The reference tables the selected packs' recognizers derive (`reference-tables.ts`, version 2.72); on the report, never the record. */
+  readonly referenceTables?: ReferenceTables;
+  /** The harvests the selected packs' harvesters derive (`harvests.ts`, version 2.75); on the report, never the record. Every string taken
+   * from a body is the `text` of a `quoted-data` member: data the project wrote, never an instruction. */
+  readonly harvests?: Harvests;
   /** The counted reader standards' advice (`reader-advice.ts`); on the report, never the record, and never a finding. */
   readonly readerAdvice?: ReaderAdvice;
   /** Whether each produced figure fits the content column (`figure-fit.ts`, syzygy-3efd.20): advice, never a finding, and unlike the
@@ -219,6 +255,9 @@ export interface CheckReportMembers {
   readonly readingLedger?: ReadingLedger;
   /** Declared manifest facts (`manifest-facts.ts`, version 2.7): the draft check record's last member, from the pinned tree and the blobs
    * the screen admits, never from the draft; every fact Inferred. Carried once, as part of the check record. */
+  /** Lexical import facts (`import-facts.ts`, version 2.39): immediately before `manifestFacts`, from the pinned tree, the blobs the screen
+   * admits and the same check's manifest facts, never from the draft; every statement Inferred or Unknown. */
+  readonly importFacts?: ImportFacts;
   readonly manifestFacts?: ManifestFacts;
   /** The ledger's difference from the previous run of the same repository in the state root, computed at this check and written to no
    * file; Unknown, never zero, where there is none. */
@@ -239,8 +278,22 @@ export interface CheckReportMembers {
   /** The kinds of newcomer question no declared block answers per major unit (`question-kinds.ts`, syzygy-5dhm.135, version 2.32); on
    * the report, never the record, and never a finding. */
   readonly questionKindAdvice?: QuestionKindAdvice;
+  /** The top units no reading content cites (`top-unit-coverage.ts`, version 2.84): advice, never in the check record. */
+  readonly topUnitAdvice?: TopUnitAdvice;
   /** The advice for a supported draft with an available structure and no selected code example. */
   readonly sourceExampleAdvice?: SourceExampleAdvice;
+  /** A v14 draft's figure advice (`figure-plan.ts`, version 2.33): on the report alone, never a record, and never a finding; absent for any
+   * other draft, for a v14 draft with a schema finding, and where computing it failed. */
+  readonly figureAdvice?: FigureAdvice;
+  /** A v16 to v18 draft's walk coverage (`walk-coverage.ts`, version 2.58): on the report alone, never a record, and never a finding;
+   * absent for any other draft, for such a draft with a schema finding, and where computing it failed. */
+  readonly walkCoverage?: WalkCoverage;
+  /** Rule `glossary-coverage` version 1 (`glossary-terms.ts`, version 2.76): advice on the report alone for every draft that parses, never a
+   * record, a page or a finding; `unknown` where computing it failed. It reads the author's own words, each quotation taken out. */
+  readonly glossaryAdvice?: GlossaryAdvice;
+  /** Rule `term-order` version 1 (`term-order.ts`, version 2.78): advice on the report alone for every draft that parses, never a record, a
+   * page or a finding; `undeclared` for any draft but a v27 one, `unknown` where computing it failed. */
+  readonly termOrderAdvice?: TermOrderAdvice;
 }
 
 /** `file` is null where the run file could not be written, `inRun` then the count this check computed for it. */
@@ -265,6 +318,9 @@ export interface CheckDeps {
   /** How a check record's encoded text is measured against the read bound (version 2.10); `measureCheckRecord` by default. Injected only
    * by tests, to reach the value and depth arms, which no subject within its own bounds is shown to reach. */
   readonly measureRecord?: (text: string) => RecordMeasure;
+  /** The pack set check selects shape packs from (version 2.72); the shipped packs by default. Injected only by tests, through
+   * `injectedPackSet`: the one route by which a pack of format 3 reaches check. No command, flag or file read supplies one. */
+  readonly shapePacks?: readonly ShapePack[];
   /** The reader of the inventory of record, which the coverage advice compares the draft with (syzygy-5dhm.28); without it that advice
    * is Unknown. A port, not an import: `inventory.ts` imports the check. */
   readonly inventoryOfRecord?: InventoryOfRecordReader;
@@ -275,7 +331,7 @@ export interface CheckDeps {
 export interface RecordMeasure { readonly bytes: number; readonly values: number; readonly depth: number }
 
 /** The members a bounded check record leaves out (version 2.10): those whose size grows with the subject. */
-export type BoundedRecordOmits = 'executionFlags' | 'quotations' | 'excludedContent' | 'citedBlobs' | 'figureFit' | 'readingLedger' | 'manifestFacts';
+export type BoundedRecordOmits = 'executionFlags' | 'quotations' | 'excludedContent' | 'citedBlobs' | 'figureFit' | 'readingLedger' | 'importFacts' | 'manifestFacts';
 /** A check record's bounded form: the full record's other members in its order, `outcome` `findings`, and one `check-record-bound` finding. */
 export type BoundedCheckRecord<R> = Omit<R, BoundedRecordOmits | 'outcome'> & { readonly outcome: 'findings' };
 

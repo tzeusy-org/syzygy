@@ -106,7 +106,7 @@ function knownStylesheet(node: ts.Expression, isToken: (value: ts.Expression) =>
       || map.expression.name.text !== 'map' || map.arguments.length !== 1) return false;
   const widths = map.expression.expression;
   const callback = map.arguments[0]!;
-  return ts.isPropertyAccessExpression(widths) && widths.name.text === 'figureFormWidths' && isToken(widths)
+  return ts.isPropertyAccessExpression(widths) && (widths.name.text === 'figureFormWidths' || widths.name.text === 'containmentFormWidths') && isToken(widths)
     && ts.isArrowFunction(callback) && ts.isTemplateExpression(callback.body) && knownStylesheet(callback.body, isToken);
 }
 
@@ -236,7 +236,7 @@ function selectedStylesheet(
     return value.arguments[0]!.elements.every(row => ts.isArrayLiteralExpression(row) && row.elements.length === 2
       && ts.isStringLiteralLike(row.elements[0]!) && knownStylesheet(row.elements[1]!, isToken));
   }
-  if (name === 'mapWidthQuery') return ts.isArrowFunction(value) && ts.isTemplateExpression(value.body) && knownStylesheet(value.body, isToken);
+  if (name === 'mapWidthQuery' || name === 'stateWidthQuery') return ts.isArrowFunction(value) && ts.isTemplateExpression(value.body) && knownStylesheet(value.body, isToken);
   return !name.endsWith('_CSS') || knownStylesheet(value, isToken);
 }
 
@@ -247,10 +247,10 @@ function computedFigureWidth(expression: ts.Expression, isToken: (value: ts.Expr
   const parameter = arrow.parameters[0]?.name;
   if (arrow.parameters.length !== 1 || parameter === undefined || !ts.isIdentifier(parameter) || parameter.text !== expression.text) return false;
   const parent = arrow.parent;
-  if (ts.isVariableDeclaration(parent)) return ts.isIdentifier(parent.name) && parent.name.text === 'mapWidthQuery';
+  if (ts.isVariableDeclaration(parent)) return ts.isIdentifier(parent.name) && (parent.name.text === 'mapWidthQuery' || parent.name.text === 'stateWidthQuery');
   if (!ts.isCallExpression(parent) || !ts.isPropertyAccessExpression(parent.expression) || parent.expression.name.text !== 'map') return false;
   const widths = parent.expression.expression;
-  return ts.isPropertyAccessExpression(widths) && widths.name.text === 'figureFormWidths' && isToken(widths);
+  return ts.isPropertyAccessExpression(widths) && (widths.name.text === 'figureFormWidths' || widths.name.text === 'containmentFormWidths') && isToken(widths);
 }
 
 function tokenBinding(file: ts.SourceFile, checker: ts.TypeChecker): (expression: ts.Expression) => boolean {

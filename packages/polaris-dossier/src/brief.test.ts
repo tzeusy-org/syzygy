@@ -82,6 +82,11 @@ const tree = (paths: readonly string[] = ['src/server.c']) => (): PinnedObjectRe
 const read = (run: string, name: string): string => fs.readFileSync(path.join(run, name), 'utf8');
 
 const TERMINOLOGY_ID_PARAGRAPH = 'For each term in `understanding.terminology`, write one item. Set its `id` to the term as a reader writes it, keeping capitalization and hyphens and replacing each space with one underscore. For example, use `append-only_file` for "append-only file" and `AOF` for "AOF". If the spelling has a literal underscore, the resulting ID is invalid, or the ID is already used elsewhere in the draft, choose a valid, unused ID and keep the exact term in the item\'s `statement`. For example, use an unused `io` as the ID for "I/O" and write "I/O" in the statement. Omit comma-separated lists. Keep `u-` if it is part of the term, as in `u-boot`, and do not add it as an ID prefix.';
+// The terminology paragraph of brief v33 (REQ-polaris-generation-034 version 2.76), copied from the requirement; it replaces brief v20's.
+const TERMINOLOGY_TERM_PARAGRAPH = 'For each term in `understanding.terminology`, write one item. Set `term` to the term exactly as a reader writes it, with its capitalization, spaces, hyphens and punctuation, such as `append-only file`, `AOF` or `I/O`: Syzygy titles the entry by its term and links it where your prose uses it. Set `id` to a short handle for the entry, such as `append-only-file`; Syzygy never shows the id. Give each entry one term: list another spelling of the same term, its abbreviation or its expansion, in `aliases`, and give any other term its own entry. Do not write bold in a statement or scope: Syzygy shows the asterisks as written, and check reads each `**\u2026**` span there as a term the entry declares, refusing one that is not the entry\'s term or an alias. Define the names a newcomer meets: each name in backticks, and each capitalised name of two to four words, that your argument uses three times or more, and at least two terms for each page of the argument. Check\'s report lists the frequent names no entry defines in `glossaryAdvice`.';
+// The introduction paragraph of brief v35 (REQ-polaris-generation-034 version 2.78), copied from the requirement; placed immediately after
+// the terminology paragraph.
+const INTRODUCED_IN_PARAGRAPH = 'Set `introducedIn` on each terminology item to the `id` of the block whose text first explains the term to a reader: the introduction, a subsection\'s answer, or a block of a section\'s, subsection\'s or deep dive\'s `paragraphs`. Introduce a term before the argument leans on it, and no deeper than the first block that uses it: a reader who stops after the first block of each section never sees the others. `introducedIn` is never published; check\'s report lists in `termOrderAdvice` each block that uses a term before the block that introduces it.';
 
 describe('brief: issued', () => {
   it.each(['repository', 'clone', 'visibility'] as const)('refuses a changed %s declaration after the brief binds its source', async field => {
@@ -99,14 +104,14 @@ describe('brief: issued', () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v21', schemaVersion: 'polaris-dossier-local-draft-v13',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v35', schemaVersion: 'polaris-dossier-local-draft-v27',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
     expect(brief).toContain('Repository role: observed-source (Inferred); governance-root material keeps this same repository identity.');
     expect(brief).toContain(`- Run: \`${RUN_ID}\``);
     expect(brief).toContain(`- Pinned revision: \`${REV}\` (label-in-run-json)`);
-    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v13\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
+    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v27\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
     expect(brief).toContain('Your draft names that revision in `pinnedRevision`');
     expect(brief).toContain('Write it to `drafts/next.json` in the run directory and run `syzygy dossier check <run>`;');
     // The one quotation form, with an example, and what quoted text without it is: the brief and the schema say the same.
@@ -129,8 +134,8 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v21', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
-      schemaVersion: 'polaris-dossier-local-draft-v13', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v35', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      schemaVersion: 'polaris-dossier-local-draft-v27', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
       deadline: { declared: 'PT1H', seconds: 3600, endsAt: '2026-10-07T13:00:00.000Z' },
       files: { brief: { name: 'brief.md', sha256: sha(brief) }, draftSchema: { name: 'draft.schema.json', sha256: sha(schema) } },
@@ -142,7 +147,7 @@ describe('brief: issued', () => {
     for (const name of ['brief.md', 'draft.schema.json', 'brief.json']) expect(fs.statSync(path.join(run, name)).mode & 0o777).toBe(0o600);
   });
 
-  it('teaches the author one terminology item per term using its reader spelling', async () => {
+  it('teaches the author one terminology item per term, by its term as a reader writes it, and its aliases (brief v33, version 2.76)', async () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result.ok).toBe(true);
@@ -151,8 +156,12 @@ describe('brief: issued', () => {
     const understanding = brief.split('## The understanding record\n\n')[1]!.split('\n\n## Voice')[0]!;
     expect(understanding.split('\n\n')).toEqual([
       expect.stringContaining('Before the argument, write `understanding`'),
-      TERMINOLOGY_ID_PARAGRAPH,
+      TERMINOLOGY_TERM_PARAGRAPH,
+      // Brief v35 (version 2.78) asks for each term's introduction immediately after it.
+      INTRODUCED_IN_PARAGRAPH,
     ]);
+    // Brief v20's paragraph, which v20 to v31 carry, asked for the reader's spelling in the id; v33 asks for it in `term`.
+    expect(brief).not.toContain(TERMINOLOGY_ID_PARAGRAPH);
   });
 
   it('asks for task routes after the Poles: eight to fifteen reader tasks, each step citing the file and lines (the index-and-task-routes change)', async () => {
@@ -310,7 +319,7 @@ describe('brief: issued', () => {
     if (!sec3.ok) throw new Error(sec3.reason);
     const rule = await decideExecutionRule({ role: 'authoring', runDir: '/r', runId: RUN_ID, pinnedRevision: REV, operatorIsOwner: true, sec3: sec3.sec3, now: NOW, d9: async () => OK, launched: () => 'absent', permitting: { enabled: false } });
     const text = renderBrief({ runId: RUN_ID, subject: SUBJECT, declared: configOf(), issuedAt: NOW, schemaSha256: '0'.repeat(64), executionRule: rule, revisionLabel: '8.10.2', copy: null });
-    const heading = '## Readability (`polaris-dossier-readability-v5`)';
+    const heading = '## Readability (`polaris-dossier-readability-v6`)';
     expect(text).toContain(`${heading}\n\nThese rules shape how the dossier reads; every claim, citation and quotation rule above still holds.\n\n${READABILITY_GUIDANCE}\n`);
     expect(text.indexOf(heading)).toBeGreaterThan(text.indexOf(DOSSIER_GUIDANCE));
   });
@@ -356,6 +365,37 @@ const RELATION_TYPES_PARAGRAPH = 'Every arrow of a graph diagram (an item of `ed
 // Brief v19's paragraph, as REQ-polaris-generation-034 version 2.26 states it (a literal, never imported from brief.ts).
 const WORTH_KNOWING_PARAGRAPH = 'Mark, in each Pole, one to three blocks worth knowing: set `worthKnowing` to true on a cited Inferred block, one of a section\'s own paragraphs, that states a fact about this project an engineer new to it would not guess from the kind of project it is, such as a default, a limit, an ordering or a choice unlike that of similar projects. A marked block cites at least one source and is never a judgement; check refuses one that is not a section\'s own paragraph, cites nothing or carries the judgement mark. Three is a ceiling, never a quota: where no fact in a Pole meets that test, mark none and say why in that Pole\'s `worthKnowingNone`, which Syzygy never renders. Syzygy renders the marked blocks of a page in one callout headed "Worth knowing" near its top, each linked to its section, and says on a Pole\'s page when none was found; check advises a Pole that marks none without a reason, or more than three. A draft with no `poles` counts as one Pole and has no place to say why it marks none.';
 // Brief v21's paragraph, as REQ-polaris-generation-034 version 2.32 states it (a literal, never imported from brief.ts).
+// Brief v22 (version 2.33): brief v17's containment paragraph, brief v18's system-model paragraph and the figure-plan paragraph.
+const CONTAINMENT_PARAGRAPH = 'A diagram\'s `kind` may also be `containment`, which takes `groups` in place of `nodes` and `edges`. Use it to show parts inside parts, such as packages inside a workspace or modules inside a service: list one to five top-level groups in `groups`, left to right, each with `id`, `label`, `epistemic` and `citations` as a node has and `children`, the zero to eight groups drawn inside it, top to bottom, in the same form. Nest at most three levels, at most 40 groups in all, and at least one group in another. Syzygy draws no line between groups: put a group inside another only where the second contains the first, and use a graph for any other relation. A group may carry `unit` as a node may; where both a group and the group it is in carry units, Syzygy checks the nesting as a `contains` arrow, and today only a top-level directory inside the repository root can be witnessed. On a narrow screen Syzygy shows a containment as a nested list.';
+const MODEL_PARAGRAPH = 'Describe the system once, in `model`: its `elements`, each with `id`, `label`, `type`, `epistemic` and `citations` as a node has, at most one `parent` (the element it is part of, at most two above it) and, where it stands for a part of the repository, a `unit`; and its `relationships`, each either cited, with `from`, `to`, `relation`, `label`, `epistemic` and `citations` as an arrow has, or derived, with `from`, `to`, `relation` and `basis` `derived` alone, which asks Syzygy to state the relation from what it derives (today only a top-level directory inside the repository root). The types are system, directory, package, module, service, job, store, external and person. Then draw each graph or containment figure as a `view` that lists the identities of the elements and relationships it shows: show an element in every figure that needs it, under the same identity, rather than redrawing it, and show every element and relationship in at least one view. A view shows a relationship only with both its ends; a containment view nests an element inside its parent when it shows both. Sequence and swimlane figures keep their own members.';
+// The derived-base paragraph of brief v23 (version 2.35), copied from the requirement.
+const DERIVED_BASE_PARAGRAPH = 'A graph or containment `view` may start from a computed map: give it `base` with `map` `directories` or `units`, and Syzygy draws that map\'s elements in its own words and marks, with a double border. Leave elements out with `hide` entries, each with its `paths` and a `reason` in your words (a reason is required), or instead list the ones to show in `select` with one `restReason` for the rest; the figure will print how many it shows of how many, and link to the full map. A unit-map path names every package and module of that manifest file; add `#<k>` to name the k-th alone. In a containment view, `group` places named paths inside one of your elements at level 1 or 2; a containment of the directory map always shows the repository root. `names` gives a base element a display name, which is your claim and is drawn below its box, never inside it. A cited relationship may join a base element by giving `{"map", "path"}` as its `from` or `to`. You cannot relabel, re-mark or add to a map\'s elements, and none of your elements or names may take the name of a base element the same figure shows.';
+// The walk paragraph of brief v24 (version 2.40), copied from the requirement, its quotation marks unescaped.
+const WALK_PARAGRAPH = 'Where a section or deep dive explains a graph figure drawn there step by step, you may give it one `walk`: `{"figure": <that diagram\'s id>, "steps": [{"element": <a node\'s id, for a view an element it shows, or for a view with a `base` a base element it shows as {"map", "path"}>, "block": <the id of one of that place\'s paragraphs, which cites its sources>}, ...]}`, two to twelve steps in reading order, each element once. The page then shows each step\'s number on its element, lists the steps beside the figure, highlights an element when its step is chosen, and links each box whose element is not withheld to the lines its first citation cites; a base element\'s box takes the number and the highlight, never a link. The walk states nothing itself: each step\'s paragraph is what the reader reads about that element.';
+// The level paragraph of brief v25 (version 2.50), copied from the requirement.
+const LEVEL_PARAGRAPH = 'A graph or containment `view` may say which level it shows and what it is about: a `level`, `context`, `container` or `component`, with a `scope`, the id of one element. A context view is about a `system` and shows it with the people and other systems around it (types system, external and person); a container view is about a `system` and shows its parts (directory, package, service, job and store), with the systems, people and externals they deal with; a component view is about one of those parts and shows the modules inside it, with parts, people and externals but no system. Every part a container view shows, and every module a component view shows, has the view\'s scope among its parents. Every other figure that draws a container view\'s system, or a component view\'s part, as a box then links that box, and its list item, to the first such view, so a reader can zoom in; a context view is never the view a box zooms to. Show a container or component view\'s scope only as the outer box of a containment or with `contains` arrows to what it holds, or leave it out. A scope is an element of the model, never a base element, so a context view over a base map also selects the system it is about.';
+// The excerpt paragraph of brief v26 (version 2.54), copied from the requirement.
+const EXCERPT_PARAGRAPH = 'Where a section or deep dive explains how a mechanism works, show the code that does the work in a code excerpt beside the paragraph that explains it: a `code` element whose `citation` names the 1 to 60 lines, which Syzygy reads and numbers itself. To point the reader at the lines that matter, give it `highlights`, 1 to 12 `{"startLine", "endLine"}` ranges inside the cited lines, in the file\'s own line numbers, in order and not overlapping. To tie a line to the paragraph that explains it, give it `notes`, 1 to 12 `{"line", "block"}` in order of `line`, one note to a line, each naming a cited paragraph of the same section or deep dive, never a block inside an element; Syzygy marks the line and links the paragraph. An excerpt carries no words of yours: say what the lines do in the paragraphs.';
+// The HTML figure kinds paragraph of brief v28 (version 2.64), copied from the requirement.
+const HTML_FIGURE_KINDS_PARAGRAPH = 'A diagram\'s `kind` may also be `record`, `stack`, `timeline` or `matrix`. Syzygy renders these as page text, not as a drawing, so they reflow on a narrow screen. Each takes its own members in place of `nodes` and `edges`, and each of its elements has `id`, `label`, `epistemic` and `citations` as a node has. Use a `record` for the layout of one record, message, header or row: 1 to 32 `fields`, first to last, with any size or offset in the field\'s label. Use a `stack` for layers that each rest on or serve the one below: 2 to 12 `layers`, top first. Use a `timeline` for events in the order they happen: 2 to 30 `events`, first to last, each also with `when`, such as `2024-03` or `v2.0`, which is part of the event\'s claim, so its citations must support it as they support its label. Use a `matrix` to compare two to five things on one to twenty criteria: the things in `columns`, left to right, and the criteria in `rows`, top to bottom, each row with `cells`, one for each column in column order, each a claim with its own citations. The order of every list is a claim its elements\' citations must support. None of these kinds can be the hero or a walk\'s figure.';
+// The reading-depth paragraph of brief v29 (version 2.65), copied from the requirement.
+const DEPTH_PARAGRAPH = 'A reader can read each page for 30 seconds, for 5 minutes or for everything. At 30 seconds they read the introduction, each section\'s heading and first paragraph, and each subsection\'s heading and answer; at 5 minutes, also each section\'s other paragraphs and its figures; and everything adds each subsection\'s paragraphs. A paragraph, table or figure that holds anything Unknown shows at 30 seconds wherever it stands, and so does anything Syzygy withholds or finds unsupported. Only Unknowns move, so state a limit on a section\'s point in its first paragraph or in the answer itself. Make each section\'s first paragraph state its point, and make each answer stand on its own. Following a link shows everything.';
+// The running-example paragraph of brief v30 (version 2.66), copied from the requirement.
+const EXAMPLE_PARAGRAPH = 'Follow one running example through the dossier. In `example` give it a `title`, the case it follows, and 2 to 12 `steps`, each the `id` of one cited Inferred paragraph of a section or a subsection that tells the example at that point. Start from a real test or example of the project, keep the steps in the order of the pages, and give every page that holds a section at least one step, or, where the example does not honestly pass through a page, name one of its sections in `passesBy` with a short reason; never write a paragraph only to give a page a step. Syzygy links the steps in a ribbon at the top of each page that holds one. To explain a part by comparing it with something familiar, use an `analogy` element: `likeness`, the comparison, marked `non-normative`, and `limit`, an Inferred paragraph that cites the code showing where the comparison stops holding. An analogy helps a reader; it never says what the code does.';
+// The state-figure paragraph of brief v31 (version 2.67), copied from the requirement.
+// Brief v34's paragraph (version 2.77), as the requirement writes it.
+const DEPLOYMENT_VIEW_PARAGRAPH = 'Where the repository declares its deployment in Compose files, Kubernetes manifests or Terraform configurations, Syzygy '
+  + 'draws a deployment view from those declarations on the infrastructure map, and on each page whose `pageType` is '
+  + '`deployment` and that draws no `placement` of its own; that page then has its view, so give it no `viewOmitted`. A '
+  + '`placement` you draw replaces it on your page. Where the repository declares nothing, or what it declares cannot be read, '
+  + 'Syzygy draws none and says why on the infrastructure map: then draw a `placement` from what the repository says, or say in '
+  + '`viewOmitted` why the page has none.';
+// Brief v32's paragraph (version 2.74), as the requirement writes it.
+const PAGE_VIEW_PARAGRAPH = 'Give every diagram a `question`: the one question it answers, as a reader would ask it, in at most 300 code points. Syzygy prints it in the figure\'s caption, under its title; it may repeat the `figurePlan` question for the figure\'s place, which is never published. Give every section and deep dive a `pageType`, the type of page it is, from page-view table `polaris-dossier-page-views-v1`: `building-blocks`, the parts something is made of, owes a `containment`, `boundary` or `dependency` figure; `runtime`, what happens when it runs, a `flow`, `sequence`, `swimlane` or `state`; `deployment`, where it runs, a `placement`; `workflow`, one workflow, a `sequence` or `swimlane`; `alternatives`, named alternatives compared, a `matrix`; and `narrative`, any other page, none. The view a page owes is a produced diagram homed on that page. Where a page cannot draw it, say why in `viewOmitted`, in at most 300 code points. Check refuses a page that owes a view and has neither, and a `viewOmitted` on a page that draws its view or owes none. `pageType` and `viewOmitted` are never published; the overview has no page type and leads with its hero.';
+const STATE_PARAGRAPH = 'Draw the states something can be in, and the transitions between them, as a diagram whose `kind` is `state`. List 2 to 12 `states`, top to bottom in the order a reader should meet them, each with `id`, `label`, `epistemic` and `citations` as a node has, and 1 to 30 `transitions`, each with `id`, `label`, `epistemic` and `citations` as an edge has, naming in `from` the state it leaves and in `to` the state it enters, the same state for one that stays where it is. The order is only the drawing\'s: say which state comes first in a label, with its citations. Syzygy draws a transition to the next state as a short arrow and every other one, a loop, one going back or one skipping ahead, on its own lane, numbered beside its label; on a narrow screen it lists the transitions. Every state is left or entered by a transition. A `state` figure cannot be the hero, a walk\'s figure or a view; `lifecycle` and `state-machine` are still accepted and draw as a graph, as before.';
+// The regions paragraph of brief v27 (version 2.59), copied from the requirement.
+const REGIONS_PARAGRAPH = 'Where your Poles explain the parts the hero draws, add `regions` to the figure form of `hero`: `[{"element": <the id of a node the hero draws>, "pole": <the label of the Pole whose pages explain that part, written exactly as that Pole\'s label>}, ...]`, 1 to 50 regions, one to a node. The overview then links that node\'s box in the hero, and its entry in the figure\'s list, to the Pole\'s page, and marks the box with the Pole\'s name and colour. A region states nothing itself: leave out a node no Pole explains.';
+const FIGURE_PLAN_PARAGRAPH = 'Plan the figures before you write the prose, in `figurePlan`: one entry for the overview, each section and each deep dive, its `home` written as a diagram\'s `home` is. For each place, write the one question a picture there answers better than text in `question`, the figure kind it needs in `kind`, and the diagram that answers it in `figure`, homed there and of that kind; for a graph or containment, that is the diagram whose `view` draws it. Where no picture would answer better than text, or the planned figure cannot be drawn, write `{"home": <place>, "omitted": "<why>"}` instead. The plan is not published. A draft whose plan misses a place, names one twice or names a figure that is not the one drawn there is refused; check only advises where a figure is a chain of three or fewer, draws nothing another figure does not, or draws a part beside a part of it, by `unit` or `parent`, without showing that one holds the other.';
 const QUESTION_KINDS_PARAGRAPH = 'A newcomer asks six kinds of question about each major part of a project: `purpose` (what it is for), `structure` (how its parts fit), `mechanism` (how it works), `rationale` (why it is built this way), `change` (where to change something) and `limits` (what it does not do and how it fails). In `questionKinds`, list each Inferred claim block that answers one: `{"blockId": "<the block\'s id>", "kinds": [...]}`, naming only the kinds it answers. Check counts these rows for the whole repository and for each top-level directory holding at least one twentieth of the files, a block counting for each such directory it cites a file inside, and advises the kinds no block answers there. It is advice, never a finding: write a block for a missing kind where the part has something to say, and never declare a kind a block does not answer. The rows are never rendered.';
 const SERVER_ONLY = ['Networking:', 'State and persistence:', 'Concurrency:', 'deployed and divided', '(server and'];
 const briefOf = async (paths: readonly string[], name = RUN_ID): Promise<{ readonly run: string; readonly brief: string; readonly record: Record<string, unknown> }> => {
@@ -366,15 +406,20 @@ const briefOf = async (paths: readonly string[], name = RUN_ID): Promise<{ reado
 };
 
 describe('brief: shape packs (version 2.4)', () => {
-  it('a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, task-routes section, worth-knowing paragraph and question-kinds paragraph', async () => {
+  it('a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph', async () => {
     const { run, brief, record } = await briefOf(['src/server.c', 'README.md']);
     const golden: string = JSON.parse(fs.readFileSync(BRIEF_V10_GOLDEN, 'utf8')).brief;
     const schemaSha = sha(read(run, 'draft.schema.json'));
     const lines = golden.split('\n');
     const swap = (from: string, to: string): void => { const at = lines.indexOf(from); expect(at).toBeGreaterThan(-1); lines[at] = to; };
-    swap('- Brief version: `polaris-dossier-brief-v10`', '- Brief version: `polaris-dossier-brief-v21`');
+    swap('- Brief version: `polaris-dossier-brief-v10`', '- Brief version: `polaris-dossier-brief-v35`');
+    // Brief v31 (version 2.67) names readability guidance v6, whose rule that diagrams lead names the `state` figure.
+    swap('## Readability (`polaris-dossier-readability-v5`)', '## Readability (`polaris-dossier-readability-v6`)');
+    const lead = lines.findIndex((line) => line.startsWith('2. Diagrams lead, prose follows.'));
+    expect(lines[lead]!.split('a `lifecycle` or `state-machine` for states').length).toBe(2);
+    lines[lead] = lines[lead]!.replace('a `lifecycle` or `state-machine` for states', 'a `state` figure for states and the transitions between them');
     swap('- Draft schema: `polaris-dossier-local-draft-v5`, in `draft.schema.json` beside this brief (sha256 `36320b3ee0ce3a85ef4b9148db5aa5e7c4689a1746a6d6cf21110dfb99538dcc`)',
-      `- Draft schema: \`polaris-dossier-local-draft-v13\`, in \`draft.schema.json\` beside this brief (sha256 \`${schemaSha}\`)`);
+      `- Draft schema: \`polaris-dossier-local-draft-v27\`, in \`draft.schema.json\` beside this brief (sha256 \`${schemaSha}\`)`);
     const sections = lines.findIndex((line) => line.startsWith('Write one section per topic, in this order, each section\'s `id` the topic\'s id'));
     expect(sections).toBeGreaterThan(-1);
     // Brief v11 (version 2.4) added the thesis paragraph; brief v12 (version 2.5) the figure-kinds paragraph immediately after it.
@@ -387,16 +432,47 @@ describe('brief: shape packs (version 2.4)', () => {
     lines.splice(understanding, 0, '## Task routes', '', TASK_ROUTES_PARAGRAPH, '');
     // Brief v19 (version 2.26) added the worth-knowing paragraph immediately after the Poles paragraph.
     lines.splice(lines.indexOf('## Task routes'), 0, WORTH_KNOWING_PARAGRAPH, '');
+    // Brief v22 (version 2.33) added the containment, system-model and figure-plan paragraphs, in that order, immediately after the hero
+    // paragraph, the last before the Poles heading.
+    lines.splice(lines.indexOf('## Poles'), 0, CONTAINMENT_PARAGRAPH, '', MODEL_PARAGRAPH, '', FIGURE_PLAN_PARAGRAPH, '');
+    // Brief v23 (version 2.35) added the derived-base paragraph immediately after the figure-plan paragraph.
+    lines.splice(lines.indexOf(FIGURE_PLAN_PARAGRAPH) + 2, 0, DERIVED_BASE_PARAGRAPH, '');
+    // Brief v24 (version 2.40) added the walk paragraph immediately after the derived-base paragraph.
+    lines.splice(lines.indexOf(DERIVED_BASE_PARAGRAPH) + 2, 0, WALK_PARAGRAPH, '');
+    // Brief v25 (version 2.50) added the level paragraph immediately after the walk paragraph.
+    lines.splice(lines.indexOf(WALK_PARAGRAPH) + 2, 0, LEVEL_PARAGRAPH, '');
+    // Brief v26 (version 2.54) added the excerpt paragraph immediately after the level paragraph.
+    lines.splice(lines.indexOf(LEVEL_PARAGRAPH) + 2, 0, EXCERPT_PARAGRAPH, '');
+    // Brief v27 (version 2.59) added the regions paragraph immediately after the excerpt paragraph.
+    lines.splice(lines.indexOf(EXCERPT_PARAGRAPH) + 2, 0, REGIONS_PARAGRAPH, '');
+    // Brief v28 (version 2.64) added the HTML figure kinds paragraph immediately after the regions paragraph.
+    lines.splice(lines.indexOf(REGIONS_PARAGRAPH) + 2, 0, HTML_FIGURE_KINDS_PARAGRAPH, '');
+    // Brief v29 (version 2.65) added the reading-depth paragraph immediately after the HTML figure kinds paragraph.
+    lines.splice(lines.indexOf(HTML_FIGURE_KINDS_PARAGRAPH) + 2, 0, DEPTH_PARAGRAPH, '');
+    // Brief v30 (version 2.66) added the running-example paragraph immediately after the reading-depth paragraph.
+    lines.splice(lines.indexOf(DEPTH_PARAGRAPH) + 2, 0, EXAMPLE_PARAGRAPH, '');
+    // Brief v31 (version 2.67) added the state-figure paragraph immediately after the running-example paragraph.
+    lines.splice(lines.indexOf(EXAMPLE_PARAGRAPH) + 2, 0, STATE_PARAGRAPH, '');
+    // Brief v32 (version 2.74) added the page-view paragraph immediately after the state-figure paragraph.
+    lines.splice(lines.indexOf(STATE_PARAGRAPH) + 2, 0, PAGE_VIEW_PARAGRAPH, '');
+    // Brief v34 (version 2.77) names page-view table v2 in that paragraph and adds the deployment-view paragraph immediately after it.
+    expect(PAGE_VIEW_PARAGRAPH.split('`polaris-dossier-page-views-v1`').length).toBe(2);
+    lines[lines.indexOf(PAGE_VIEW_PARAGRAPH)] = PAGE_VIEW_PARAGRAPH.replace('`polaris-dossier-page-views-v1`', '`polaris-dossier-page-views-v2`');
+    lines.splice(lines.indexOf(STATE_PARAGRAPH) + 4, 0, DEPLOYMENT_VIEW_PARAGRAPH, '');
+    expect(lines[lines.indexOf(CONTAINMENT_PARAGRAPH) - 2]!.startsWith('Name the dossier\'s hero in `hero`')).toBe(true);
     // Brief v21 (version 2.32) added the question-kinds paragraph immediately after the worth-knowing paragraph.
     lines.splice(lines.indexOf('## Task routes'), 0, QUESTION_KINDS_PARAGRAPH, '');
     const understandingParagraph = lines.indexOf('## The understanding record') + 2;
     expect(lines[understandingParagraph]).toContain('Before the argument, write `understanding`');
-    lines.splice(understandingParagraph + 2, 0, TERMINOLOGY_ID_PARAGRAPH, '');
+    // Brief v33 (version 2.76) replaced brief v20's terminology paragraph with the term paragraph.
+    lines.splice(understandingParagraph + 2, 0, TERMINOLOGY_TERM_PARAGRAPH, '');
+    // Brief v35 (version 2.78) added the introduction paragraph immediately after it.
+    lines.splice(understandingParagraph + 4, 0, INTRODUCED_IN_PARAGRAPH, '');
     expect(brief).toBe(lines.join('\n'));
     expect(schemaSha).not.toBe('36320b3ee0ce3a85ef4b9148db5aa5e7c4689a1746a6d6cf21110dfb99538dcc');
     expect(record['readerStandards']).toEqual({ version: 'polaris-reader-standards-v1', sha256: V1_SHA });
     expect(record['shapePacks']).toEqual({
-      traits: { state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: true, paths: ['"src/server.c"'], pathsNotListed: 0 } },
+      traits: { state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: true, paths: ['"src/server.c"'], pathsNotListed: 0 }, cliEntry: NO_CLI, libraryEntry: NO_LIBRARY },
       selected: [
         { id: 'default', version: 1, sha256: DEFAULT_PACK_SHA, because: 'always selected' },
         { id: 'server', version: 1, sha256: SERVER_PACK_SHA, because: 'trait server-entry holds' },
@@ -405,8 +481,8 @@ describe('brief: shape packs (version 2.4)', () => {
   });
 
   it('with no server entry, or one only under vendored, generated, test or example paths, selects default@1 alone and names no server-only dimension', async () => {
-    const plain = await briefOf(['src/main.rs', 'README.md']);
-    const excluded = await briefOf(['vendor/x/server.go', 'dist/server.js', 'tests/server.py', 'examples/Procfile', 'src/main.rs'], 'run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+    const plain = await briefOf(['src/main.c', 'README.md']);
+    const excluded = await briefOf(['vendor/x/server.go', 'dist/server.js', 'tests/server.py', 'examples/Procfile', 'src/main.c'], 'run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
     for (const { brief, record } of [plain, excluded]) {
       for (const absent of SERVER_ONLY) expect(brief).not.toContain(absent);
       expect(brief).toContain('## Polaris dossier reader standards (`polaris-reader-standards-v1`, technology dimensions from shape packs `default@1`; sha256 of the composed text: `623c8b83e2c2573502e15a02b33347c7f3f886da09b2e6356e65558ea480f2b4`)');
@@ -429,15 +505,15 @@ describe('brief: shape packs (version 2.4)', () => {
       expect(record['readerStandards']).toEqual({ version: 'polaris-reader-standards-v1', sha256: DEFAULT_COMPOSED_SHA, packs: ['default@1'] });
       expect((record['shapePacks'] as { selected: unknown }).selected).toEqual([{ id: 'default', version: 1, sha256: DEFAULT_PACK_SHA, because: 'always selected' }]);
     }
-    expect((excluded.record['shapePacks'] as { traits: unknown }).traits).toEqual({ state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 } });
+    expect((excluded.record['shapePacks'] as { traits: unknown }).traits).toEqual({ state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 }, cliEntry: NO_CLI, libraryEntry: NO_LIBRARY });
   });
 
   it('records the same selection for one tree in two runs, and never names or counts a secret-matching server path', async () => {
-    const paths = [`${SECRET_DIR}/server.go`, 'src/main.rs'];
+    const paths = [`${SECRET_DIR}/server.go`, 'src/main.c'];
     const first = await briefOf(paths);
     const second = await briefOf(paths, 'run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
     expect(first.record['shapePacks']).toEqual({
-      traits: { state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 } },
+      traits: { state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 }, cliEntry: NO_CLI, libraryEntry: NO_LIBRARY },
       selected: [{ id: 'default', version: 1, sha256: DEFAULT_PACK_SHA, because: 'always selected' }],
     });
     expect(second.record['shapePacks']).toEqual(first.record['shapePacks']);
@@ -450,7 +526,121 @@ describe('brief: shape packs (version 2.4)', () => {
     const { record } = await briefOf([...paths].reverse());
     expect((record['shapePacks'] as { traits: unknown }).traits).toEqual({ state: 'derived', serverEntry: {
       rule: 'server-entry', ruleVersion: 1, holds: true, paths: paths.slice(0, 20).map((p) => `"${p}"`), pathsNotListed: 3,
-    } });
+    }, cliEntry: NO_CLI, libraryEntry: NO_LIBRARY });
+  });
+
+  // Version 2.69 (syzygy-3efd.44): the command-line and library packs, over the synthetic shapes' own paths (syzygy-3efd.23).
+  const CLI_PACK_SHA = '4f311dcded52f47c39e2a5fd156fa2fae06d06c7bcf68d8d3c1acc57e3dc7d9e';
+  const LIBRARY_PACK_SHA = 'e3c06e363a65e25906ebd5d34d633f0daaff937fc3e4d15bba95497100c638bb';
+  const heading = (packs: string, digest: string) => `## Polaris dossier reader standards (\`polaris-reader-standards-v1\`, technology dimensions from shape packs ${packs}; sha256 of the composed text: \`${digest}\`)`;
+
+  it('a Rust command-line tool selects default@1 then cli@1, and the brief carries its dimensions and its page plan', async () => {
+    const { brief, record } = await briefOf(['Cargo.toml', 'Cargo.lock', 'README.md', 'src/main.rs', 'src/args.rs', 'src/search.rs', 'tests/cli_test.rs']);
+    expect(record['shapePacks']).toEqual({
+      traits: { state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 },
+        cliEntry: { rule: 'cli-entry', ruleVersion: 1, holds: true, paths: ['"src/main.rs"'], pathsNotListed: 0 }, libraryEntry: NO_LIBRARY },
+      selected: [
+        { id: 'default', version: 1, sha256: DEFAULT_PACK_SHA, because: 'always selected' },
+        { id: 'cli', version: 1, sha256: CLI_PACK_SHA, because: 'trait cli-entry holds' },
+      ],
+    });
+    expect(record['readerStandards']).toEqual({ version: 'polaris-reader-standards-v1', sha256: '3033d6090e8982256f29c12284665bc9b9443e1b65fba3716ec1467c54d49adf', packs: ['default@1', 'cli@1'] });
+    expect(brief).toContain(heading('`default@1`, `cli@1`', '3033d6090e8982256f29c12284665bc9b9443e1b65fba3716ec1467c54d49adf'));
+    expect(brief).toContain([
+      '  - Interfaces: how people and programs reach it (CLI, API, SDK, protocol)',
+      '    and which of these are stable.',
+      '  - The command line: the commands and subcommands, their flags and',
+      '    arguments, what each reads and writes (files, standard input and',
+      '    output), its exit codes, and which of these are stable.',
+      '  - Configuration: configuration files, environment variables and their',
+      '    defaults, and which one overrides which.',
+    ].join('\n'));
+    expect(brief).toContain([
+      '- **A page plan for this shape.** The shape packs suggest these pages or',
+      '  sections, in this order, where the sources support them; leave out any the',
+      '  sources cannot support. Advice, not counted.',
+      '  - A first run: installing the tool, then one command from start to',
+      '    finish, with what it prints.',
+      '  - The commands, grouped by the task each serves, never one section per',
+      '    flag.',
+      '  - From arguments to output: how one command\'s arguments travel through',
+      '    the code to what it writes.',
+      '- Source: REQ-002; REQ-004.',
+    ].join('\n'));
+    for (const absent of [...SERVER_ONLY, 'Public API:', 'A first use:']) expect(brief).not.toContain(absent);
+  });
+
+  it('a Python library selects default@1 then library@1, and the brief carries its dimensions and its page plan', async () => {
+    const { brief, record } = await briefOf(['pyproject.toml', 'README.md', 'src/routekit/__init__.py', 'src/routekit/app.py', 'src/routekit/routing.py',
+      'tests/conftest.py', 'tests/test_app.py', 'docs/index.md', 'docs/conf.py']);
+    expect(record['shapePacks']).toEqual({
+      traits: { state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 }, cliEntry: NO_CLI,
+        libraryEntry: { rule: 'library-entry', ruleVersion: 1, holds: true, paths: ['"src/routekit/__init__.py"'], pathsNotListed: 0 } },
+      selected: [
+        { id: 'default', version: 1, sha256: DEFAULT_PACK_SHA, because: 'always selected' },
+        { id: 'library', version: 1, sha256: LIBRARY_PACK_SHA, because: 'trait library-entry holds' },
+      ],
+    });
+    expect(brief).toContain(heading('`default@1`, `library@1`', '535e96be397f12916d83e9e95ee47230d6315636e958e30d92234f3998a5b2ab'));
+    expect(brief).toContain([
+      '  - Public API: the modules, types and functions it exports, which of them',
+      '    are stable, and how its version number signals a breaking change.',
+      '  - Embedding: what a program using it must set up or provide, and what it',
+      '    does on its own (threads, input and output, global state).',
+    ].join('\n'));
+    expect(brief).toContain([
+      '  sources cannot support. Advice, not counted.',
+      '  - A first use: installing the library, then one call from start to',
+      '    finish, with what it returns.',
+      '  - The core concepts: the types a caller works with and how they relate,',
+      '    before any one function.',
+      '  - Extension points: where a caller plugs in its own code, and what each',
+      '    one promises.',
+    ].join('\n'));
+    for (const absent of [...SERVER_ONLY, 'Configuration:', 'The command line:', 'A first run:']) expect(brief).not.toContain(absent);
+  });
+
+  it('a crate with a binary and a library composes both packs into one brief with no repeated topic', async () => {
+    const { brief, record } = await briefOf(['Cargo.toml', 'src/main.rs', 'src/lib.rs']);
+    expect((record['shapePacks'] as { selected: { id: string; because: string }[] }).selected.map((pack) => [pack.id, pack.because]))
+      .toEqual([['default', 'always selected'], ['cli', 'trait cli-entry holds'], ['library', 'trait library-entry holds']]);
+    expect(brief).toContain(heading('`default@1`, `cli@1`, `library@1`', '9fd5ac566963c6c1ff27f6a8d0aad430a2e4804edc4b359b5bc42ee1d5866ab3'));
+    for (const once of ['  - Interfaces: how people and programs reach it', '  - The command line:', '  - Public API:', '  - Configuration:', '  - Embedding:',
+      '- **A page plan for this shape.**', '  - A first run:', '  - A first use:', '  - The commands,', '  - The core concepts:']) {
+      expect(brief.split(once).length - 1, once).toBe(1);
+    }
+    const order = ['  - A first run:', '  - A first use:', '  - The commands,', '  - The core concepts:', '  - From arguments to output:', '  - Extension points:'].map((line) => brief.indexOf(line));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it('a service with a program entry selects default@1, cli@1 and server@1, and keeps every server dimension and the default interfaces', async () => {
+    const { brief, record } = await briefOf(['Cargo.toml', 'src/main.rs', 'src/server.rs']);
+    expect((record['shapePacks'] as { selected: { id: string; because: string }[] }).selected.map((pack) => [pack.id, pack.because]))
+      .toEqual([['default', 'always selected'], ['cli', 'trait cli-entry holds'], ['server', 'trait server-entry holds']]);
+    expect(brief).toContain(heading('`default@1`, `cli@1`, `server@1`', '11c91cd9de056c3e7a2a140aa44e8d9aef47836e9b8aead861b1671f77bb3b99'));
+    const order = ['  - Language and runtime:', '  - Architecture: how the product is deployed and divided', '  - Networking:', '  - State and persistence:', '  - Concurrency:',
+      '  - Interfaces: how people and programs reach it', '  - The command line:', '  - Configuration:', '  - Platforms and dependencies:'].map((line) => brief.indexOf(line));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(brief).toContain('  - A first run:');
+  });
+
+  it('excluded paths and near misses hold no trait, and the default pack alone carries no page plan', async () => {
+    const { brief, record } = await briefOf(['examples/demo/src/main.rs', 'vendor/lib/src/lib.rs', 'target/package/seek-0.1.0/src/main.rs', 'tools/main.rs',
+      'tests/fixtures/__main__.py', 'mysite/__init__.py', 'src/__init__.py']);
+    expect(record['shapePacks']).toEqual({
+      traits: { state: 'derived', serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 }, cliEntry: NO_CLI, libraryEntry: NO_LIBRARY },
+      selected: [{ id: 'default', version: 1, sha256: DEFAULT_PACK_SHA, because: 'always selected' }],
+    });
+    expect(brief).not.toContain('A page plan for this shape');
+  });
+
+  it('a server tree whose CLI and library paths are all set apart keeps version 1 and names both traits unheld', async () => {
+    const { brief, record } = await briefOf(['src/server.c', 'examples/demo/src/main.rs', 'tests/fixtures/__main__.py', 'vendor/lib/src/lib.rs', 'src/deep/pkg/__init__.py']);
+    expect(record['readerStandards']).toEqual({ version: 'polaris-reader-standards-v1', sha256: V1_SHA });
+    expect((record['shapePacks'] as { traits: unknown }).traits).toEqual({ state: 'derived',
+      serverEntry: { rule: 'server-entry', ruleVersion: 1, holds: true, paths: ['"src/server.c"'], pathsNotListed: 0 }, cliEntry: NO_CLI, libraryEntry: NO_LIBRARY });
+    expect(brief).not.toContain('A page plan for this shape');
   });
 
   it('an unloadable screen leaves the trait profile Unknown, with its reason, and selects default@1 alone', async () => {
@@ -465,6 +655,10 @@ describe('brief: shape packs (version 2.4)', () => {
     expect(record.readerStandards).toEqual({ version: 'polaris-reader-standards-v1', sha256: DEFAULT_COMPOSED_SHA, packs: ['default@1'] });
   });
 });
+
+/** The record of a trait that holds for no path (version 2.69). */
+const NO_CLI = { rule: 'cli-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 };
+const NO_LIBRARY = { rule: 'library-entry', ruleVersion: 1, holds: false, paths: [], pathsNotListed: 0 };
 
 describe('brief: the permitting arm, switched on with fixture ports', () => {
   const CHOICE: ExecutionChoice = {

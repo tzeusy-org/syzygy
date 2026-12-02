@@ -106,6 +106,22 @@ Predicates, each printed with its denominator:
   Both files are bound bytes, regenerated (never written) by
   `scripts/build_polaris_dependency_unions.py`, so a difference is Unknown
   and needs a signed successor.
+- R8 adoption row pins: for each reviewed-version binding (every call of
+  `_reviewed_version_binding` in this file, in any statement form, found by
+  `ast`; R8 fails when a call does not read as one, when the bindings
+  examined differ from the calls found, or, naming the line, when any
+  `_reviewed_version_binding` name token in this file, strings and comments
+  aside, is neither its def nor a call found), each ledger row the binding's
+  recognizer accepts that pins a full commit must hold, at that commit,
+  every reviewed subject's bytes (its sha256 equal to the subject digest).
+  The objects are read by one `git cat-file --batch` from the tree's own
+  object store, or this checker's clone for a scratch copy, with no fetch:
+  a commit the clone lacks, or a listed blob it has not fetched, is Unknown
+  and fails, never passes. Ledger rows outside that population are not
+  read; R8 reports their count beside the population (report only). One
+  such row whose pin differs from a subject digest is recorded by exact
+  name in `ROW_PIN_OUTSIDE`, with its reason; R8 fails when the record no
+  longer describes the ledger.
 
 The D10 declared-source2.0 amendment is separate from those ADDED-only
 additions. One explicit VIS-4 ledger row names its actual default source
@@ -203,6 +219,7 @@ import argparse
 import functools
 import copy
 import multiprocessing
+import collections
 import contextlib
 from datetime import date as iso_date
 import errno
@@ -876,6 +893,19 @@ STEP_MEASURES_SUBJECTS = {
     STEP_MEASURES_SPEC: "f7ff5706c26b937d991e24183d5dcb29091fefe580b066ccbfc32540fde7ea05",
 }
 STEP_MEASURES_BOUND_PARTS = len(STEP_MEASURES_SUBJECTS)
+# The v2.45 session usage and cost line (syzygy-5dhm.26): one MODIFIED REQ-polaris-generation-033
+# after the v2.31 close step measures, adopted by an agent row and its version tag.
+SESSION_USAGE_CHANGE = "dossier-session-usage"
+SESSION_USAGE_HOME = f"{CHANGES}/{SESSION_USAGE_CHANGE}"
+SESSION_USAGE_SPEC = f"{SESSION_USAGE_HOME}/proposed/polaris-generation/spec.md"
+SESSION_USAGE_UNION = f"{SESSION_USAGE_HOME}/GOVERNING-DEPENDENCIES.json"
+SESSION_USAGE_TAG = "polaris-dossier-session-usage-v2.45"
+SESSION_USAGE_STATUS_PREFIX = f"[Session usage amendment 2.45]({SESSION_USAGE_HOME})"
+SESSION_USAGE_REPLACES = (POLARIS_ID + "033",)
+SESSION_USAGE_SUBJECTS = {
+    SESSION_USAGE_SPEC: "e0de4aa4a0667fae7bbb4dc6cf86bb053ea3bab8211fefab025ebcdf52c1f826",
+}
+SESSION_USAGE_BOUND_PARTS = len(SESSION_USAGE_SUBJECTS)
 # The v2.28 coverage-hold amendment (syzygy-5dhm.29): one MODIFIED
 # REQ-polaris-generation-035 (the fidelity review waits until every listed
 # inventory entry has an outcome) after its v2.18 run-tree read-bounds text,
@@ -3332,6 +3362,33 @@ def step_measures_binding(root):
     )
 
 
+def is_session_usage_row(line):
+    return _is_reviewed_version_row(line, SESSION_USAGE_TAG, SESSION_USAGE_SUBJECTS)
+
+
+def session_usage_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_session_usage_row(line)]
+
+
+def session_usage_disposition(root, rows):
+    if SESSION_USAGE_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), SESSION_USAGE_TAG,
+                                    SESSION_USAGE_SUBJECTS, plain_revert=True)
+    return None
+
+
+def session_usage_binding(root):
+    """Apply session usage only over the effective close-measures REQ-033."""
+    return _reviewed_version_binding(
+        root, session_usage_rows(root), session_usage_disposition,
+        version_tag=SESSION_USAGE_TAG, subjects_map=SESSION_USAGE_SUBJECTS, spec=SESSION_USAGE_SPEC,
+        predecessor=step_measures_binding, predecessor_label="v2.31 close measures", version="v2.45",
+        label="dossier session usage",
+    )
+
+
 def is_covhold_row(line):
     """A ledger row claiming the v2.28 coverage-hold amendment, well formed or not."""
     if not line.startswith("|"):
@@ -3543,7 +3600,6 @@ P5_ADVICE_CHANGE = "polaris-source-example-advice"
 P5_ADVICE_HOME = f"{CHANGES}/{P5_ADVICE_CHANGE}"
 P5_ADVICE_SPEC = f"{P5_ADVICE_HOME}/proposed/polaris-generation/spec.md"
 SOURCE_EXAMPLE_TAG = "polaris-dossier-source-example-advice-v2.36"
-SUPERVISOR_COMPOSITION_TAG = "polaris-dossier-p111-supervisor-composition-v2.37"
 P5_ADVICE_PREDECESSOR = "b7d3324969101e742b2592869d8761f680fe8615"
 P5_ADVICE_STATUS_PREFIX = "[Source-example advice]("
 P5_ADVICE_INDEX_PREFIX = f"| [`{P5_ADVICE_CHANGE}`]("
@@ -3555,6 +3611,707 @@ P5_ADVICE_SUBJECTS = {
     "openspec/changes/polaris-source-example-advice/proposed/polaris-generation/spec.md": "e2688ca4162bd10065fbd87dcf6134ab8263a8039dbd3de62b4eb2de85771177",
     "openspec/changes/polaris-source-example-advice/GOVERNING-DEPENDENCIES.json": "3f6c2b317bf01c0d940f7ee7b41ce73ddb2b0cfd5aa4efe2afbfb26c4ae3efef",
     "openspec/changes/polaris-source-example-advice/SCREENING-SUCCESSOR-DELTA.md": "77fe62bf7a02a5f91dcf32fb036b59eeb1a0621c1934bf6a091394728afa9890",
+}
+
+# The v2.37 choice floor (syzygy-5dhm.43): one MODIFIED REQ-polaris-generation-034 after
+# the v2.36 source-example advice, adopted by an agent row and its version tag.
+CHOICE_CHANGE = "dossier-choice-floor"
+CHOICE_HOME = f"{CHANGES}/{CHOICE_CHANGE}"
+CHOICE_SPEC = f"{CHOICE_HOME}/proposed/polaris-generation/spec.md"
+CHOICE_UNION = f"{CHOICE_HOME}/GOVERNING-DEPENDENCIES.json"
+CHOICE_TAG = "polaris-dossier-choice-floor-v2.37"
+CHOICE_STATUS_PREFIX = f"[Choice floor amendment 2.37]({CHOICE_HOME})"
+CHOICE_INDEX_PREFIX = f"| [`{CHOICE_CHANGE}`]("
+CHOICE_REPLACES = (POLARIS_ID + "034",)
+CHOICE_COUNT_SCOPE = "With the choice floor"
+CHOICE_COUNT_PREFIX = "With the choice floor version effective, Polaris has "
+CHOICE_SUBJECTS = {
+    CHOICE_SPEC: "02f7a314e827682f08e69e4d47a03479ff82c8896ecbddd99315e5f4e55bc380",
+}
+CHOICE_BOUND_PARTS = len(CHOICE_SUBJECTS)
+
+# The v2.38 migration parity (syzygy-3efd.85): one MODIFIED REQ-polaris-generation-034 after
+# the v2.37 choice floor, adopted by an agent row and its version tag (drafted over 2.34 as 2.NN).
+MIGPAR_CHANGE = "dossier-migration-parity"
+MIGPAR_HOME = f"{CHANGES}/{MIGPAR_CHANGE}"
+MIGPAR_SPEC = f"{MIGPAR_HOME}/proposed/polaris-generation/spec.md"
+MIGPAR_UNION = f"{MIGPAR_HOME}/GOVERNING-DEPENDENCIES.json"
+MIGPAR_TAG = "polaris-dossier-migration-parity-v2.38"
+MIGPAR_STATUS_PREFIX = f"[Migration parity amendment 2.38]({MIGPAR_HOME})"
+MIGPAR_INDEX_PREFIX = f"| [`{MIGPAR_CHANGE}`]("
+MIGPAR_REPLACES = (POLARIS_ID + "034",)
+MIGPAR_COUNT_SCOPE = "With the migration parity"
+MIGPAR_COUNT_PREFIX = "With the migration parity version effective, Polaris has "
+MIGPAR_SUBJECTS = {
+    MIGPAR_SPEC: "e37ca0fc3053302a13ccb0c2ad87c990cdb887fe275568eb9a707425396682f4",
+}
+MIGPAR_BOUND_PARTS = len(MIGPAR_SUBJECTS)
+
+# The v2.39 lexical import facts (syzygy-3efd.60): one MODIFIED REQ-polaris-generation-034 after
+# the v2.38 migration parity, adopted by an agent row and its version tag (drafted over 2.33 as 2.NN).
+IMPFACTS_CHANGE = "dossier-import-facts"
+IMPFACTS_HOME = f"{CHANGES}/{IMPFACTS_CHANGE}"
+IMPFACTS_SPEC = f"{IMPFACTS_HOME}/proposed/polaris-generation/spec.md"
+IMPFACTS_UNION = f"{IMPFACTS_HOME}/GOVERNING-DEPENDENCIES.json"
+IMPFACTS_TAG = "polaris-dossier-import-facts-v2.39"
+IMPFACTS_STATUS_PREFIX = f"[Import facts amendment 2.39]({IMPFACTS_HOME})"
+IMPFACTS_INDEX_PREFIX = f"| [`{IMPFACTS_CHANGE}`]("
+IMPFACTS_REPLACES = (POLARIS_ID + "034",)
+IMPFACTS_COUNT_SCOPE = "With the import facts"
+IMPFACTS_COUNT_PREFIX = "With the import facts version effective, Polaris has "
+IMPFACTS_SUBJECTS = {
+    IMPFACTS_SPEC: "9502229052a3b7da3880b4062e54141681a2d01e09163b8df24c2aab20e479fb",
+}
+IMPFACTS_BOUND_PARTS = len(IMPFACTS_SUBJECTS)
+
+# The v2.40 figure walks (syzygy-3efd.32): one MODIFIED REQ-polaris-generation-034 after
+# the v2.39 import facts, adopted by an agent row and its version tag (drafted over 2.33 as 2.NN).
+WALK_CHANGE = "dossier-figure-walks"
+WALK_HOME = f"{CHANGES}/{WALK_CHANGE}"
+WALK_SPEC = f"{WALK_HOME}/proposed/polaris-generation/spec.md"
+WALK_UNION = f"{WALK_HOME}/GOVERNING-DEPENDENCIES.json"
+WALK_TAG = "polaris-dossier-figure-walks-v2.40"
+WALK_STATUS_PREFIX = f"[Figure walks amendment 2.40]({WALK_HOME})"
+WALK_INDEX_PREFIX = f"| [`{WALK_CHANGE}`]("
+WALK_REPLACES = (POLARIS_ID + "034",)
+WALK_COUNT_SCOPE = "With the figure walks"
+WALK_COUNT_PREFIX = "With the figure walks version effective, Polaris has "
+WALK_SUBJECTS = {
+    WALK_SPEC: "ea18e7d7c1c6281929a974b1e6d0cd7cf935c06851b22efa4e4c167595da75cf",
+}
+WALK_BOUND_PARTS = len(WALK_SUBJECTS)
+
+# The v2.42 test-name recognizers (syzygy-5dhm.45): one MODIFIED REQ-polaris-generation-034 after
+# the v2.40 figure walks, adopted by an agent row and its version tag.
+TNAMES_CHANGE = "dossier-test-names"
+TNAMES_HOME = f"{CHANGES}/{TNAMES_CHANGE}"
+TNAMES_SPEC = f"{TNAMES_HOME}/proposed/polaris-generation/spec.md"
+TNAMES_UNION = f"{TNAMES_HOME}/GOVERNING-DEPENDENCIES.json"
+TNAMES_TAG = "polaris-dossier-test-names-v2.42"
+TNAMES_STATUS_PREFIX = f"[Test-name recognizers amendment 2.42]({TNAMES_HOME})"
+TNAMES_INDEX_PREFIX = f"| [`{TNAMES_CHANGE}`]("
+TNAMES_REPLACES = (POLARIS_ID + "034",)
+TNAMES_COUNT_SCOPE = "With the test-name recognizers"
+TNAMES_COUNT_PREFIX = "With the test-name recognizers version effective, Polaris has "
+TNAMES_SUBJECTS = {
+    TNAMES_SPEC: "82293d2d720fa8de3ead5234abfef86d0105db73fa2e4ff3c3ca6da097ed3e7b",
+}
+TNAMES_BOUND_PARTS = len(TNAMES_SUBJECTS)
+
+# The v2.43 migration bounds (syzygy-3efd.87): one MODIFIED REQ-polaris-generation-034 after
+# the v2.42 test-name recognizers, adopted by an agent row and its version tag.
+MIGBOUND_CHANGE = "dossier-migration-bounds"
+MIGBOUND_HOME = f"{CHANGES}/{MIGBOUND_CHANGE}"
+MIGBOUND_SPEC = f"{MIGBOUND_HOME}/proposed/polaris-generation/spec.md"
+MIGBOUND_UNION = f"{MIGBOUND_HOME}/GOVERNING-DEPENDENCIES.json"
+MIGBOUND_TAG = "polaris-dossier-migration-bounds-v2.43"
+MIGBOUND_STATUS_PREFIX = f"[Migration bounds amendment 2.43]({MIGBOUND_HOME})"
+MIGBOUND_INDEX_PREFIX = f"| [`{MIGBOUND_CHANGE}`]("
+MIGBOUND_REPLACES = (POLARIS_ID + "034",)
+MIGBOUND_COUNT_SCOPE = "With the migration bounds"
+MIGBOUND_COUNT_PREFIX = "With the migration bounds version effective, Polaris has "
+MIGBOUND_SUBJECTS = {
+    MIGBOUND_SPEC: "bbc1ab4794a9748de88350b2c7cc9ffbeec5dd6d74231739860789aa724acf02",
+}
+MIGBOUND_BOUND_PARTS = len(MIGBOUND_SUBJECTS)
+
+# The v2.44 rough-edge markers (syzygy-5dhm.46): one MODIFIED REQ-polaris-generation-034 after
+# the v2.43 migration bounds, adopted by an agent row and its version tag.
+ROUGH_CHANGE = "dossier-rough-edges"
+ROUGH_HOME = f"{CHANGES}/{ROUGH_CHANGE}"
+ROUGH_SPEC = f"{ROUGH_HOME}/proposed/polaris-generation/spec.md"
+ROUGH_UNION = f"{ROUGH_HOME}/GOVERNING-DEPENDENCIES.json"
+ROUGH_TAG = "polaris-dossier-rough-edges-v2.44"
+ROUGH_STATUS_PREFIX = f"[Rough-edge markers amendment 2.44]({ROUGH_HOME})"
+ROUGH_INDEX_PREFIX = f"| [`{ROUGH_CHANGE}`]("
+ROUGH_REPLACES = (POLARIS_ID + "034",)
+ROUGH_COUNT_SCOPE = "With the rough-edge markers"
+ROUGH_COUNT_PREFIX = "With the rough-edge markers version effective, Polaris has "
+ROUGH_SUBJECTS = {
+    ROUGH_SPEC: "3c03ebff0f05c791fed0ddcd3a6cec5d259db64a8fcb7eb47b3b661c4e5661c1",
+}
+ROUGH_BOUND_PARTS = len(ROUGH_SUBJECTS)
+
+# The v2.48 docs and code (syzygy-5dhm.119): one MODIFIED REQ-polaris-generation-034 after
+# the v2.44 rough-edge markers, adopted by an agent row and its version tag.
+DOCCODE_CHANGE = "dossier-docs-and-code"
+DOCCODE_HOME = f"{CHANGES}/{DOCCODE_CHANGE}"
+DOCCODE_SPEC = f"{DOCCODE_HOME}/proposed/polaris-generation/spec.md"
+DOCCODE_UNION = f"{DOCCODE_HOME}/GOVERNING-DEPENDENCIES.json"
+DOCCODE_TAG = "polaris-dossier-docs-and-code-v2.48"
+DOCCODE_STATUS_PREFIX = f"[Docs and code amendment 2.48]({DOCCODE_HOME})"
+DOCCODE_INDEX_PREFIX = f"| [`{DOCCODE_CHANGE}`]("
+DOCCODE_REPLACES = (POLARIS_ID + "034",)
+DOCCODE_COUNT_SCOPE = "With the docs and code"
+DOCCODE_COUNT_PREFIX = "With the docs and code version effective, Polaris has "
+DOCCODE_SUBJECTS = {
+    DOCCODE_SPEC: "19a2fe88ec003d0a114051eccff33d1b92969fe5e7d80fb58370dc7a9cb162bf",
+}
+DOCCODE_BOUND_PARTS = len(DOCCODE_SUBJECTS)
+
+# The v2.49 imports corroboration (syzygy-3efd.86): one MODIFIED REQ-polaris-generation-034 after
+# the v2.48 docs and code, adopted by an agent row and its version tag.
+IMPWIT_CHANGE = "dossier-imports-corroboration"
+IMPWIT_HOME = f"{CHANGES}/{IMPWIT_CHANGE}"
+IMPWIT_SPEC = f"{IMPWIT_HOME}/proposed/polaris-generation/spec.md"
+IMPWIT_UNION = f"{IMPWIT_HOME}/GOVERNING-DEPENDENCIES.json"
+IMPWIT_TAG = "polaris-dossier-imports-corroboration-v2.49"
+IMPWIT_STATUS_PREFIX = f"[Imports corroboration amendment 2.49]({IMPWIT_HOME})"
+IMPWIT_INDEX_PREFIX = f"| [`{IMPWIT_CHANGE}`]("
+IMPWIT_REPLACES = (POLARIS_ID + "034",)
+IMPWIT_COUNT_SCOPE = "With the imports corroboration"
+IMPWIT_COUNT_PREFIX = "With the imports corroboration version effective, Polaris has "
+IMPWIT_SUBJECTS = {
+    IMPWIT_SPEC: "d17fe4b412dc0885b3e71bac54dc358156317dffafef546fb0535c3cc0a7d2db",
+}
+IMPWIT_BOUND_PARTS = len(IMPWIT_SUBJECTS)
+
+# The v2.50 view levels (syzygy-3efd.39): one MODIFIED REQ-polaris-generation-034 after
+# the v2.49 imports corroboration, adopted by an agent row and its version tag.
+VIEWLVL_CHANGE = "dossier-view-levels"
+VIEWLVL_HOME = f"{CHANGES}/{VIEWLVL_CHANGE}"
+VIEWLVL_SPEC = f"{VIEWLVL_HOME}/proposed/polaris-generation/spec.md"
+VIEWLVL_UNION = f"{VIEWLVL_HOME}/GOVERNING-DEPENDENCIES.json"
+VIEWLVL_TAG = "polaris-dossier-view-levels-v2.50"
+VIEWLVL_STATUS_PREFIX = f"[View levels amendment 2.50]({VIEWLVL_HOME})"
+VIEWLVL_INDEX_PREFIX = f"| [`{VIEWLVL_CHANGE}`]("
+VIEWLVL_REPLACES = (POLARIS_ID + "034",)
+VIEWLVL_COUNT_SCOPE = "With the view levels"
+VIEWLVL_COUNT_PREFIX = "With the view levels version effective, Polaris has "
+VIEWLVL_SUBJECTS = {
+    VIEWLVL_SPEC: "4e291b8d20940d7f939b2443731e56c586eaf40dcde2d3765ef6fb18b29f3d9d",
+}
+VIEWLVL_BOUND_PARTS = len(VIEWLVL_SUBJECTS)
+
+# The v2.51 walk advice (syzygy-3efd.35): one MODIFIED REQ-polaris-generation-034 after
+# the v2.50 view levels, adopted by an agent row and its version tag.
+WALKADV_CHANGE = "dossier-walk-advice"
+WALKADV_HOME = f"{CHANGES}/{WALKADV_CHANGE}"
+WALKADV_SPEC = f"{WALKADV_HOME}/proposed/polaris-generation/spec.md"
+WALKADV_UNION = f"{WALKADV_HOME}/GOVERNING-DEPENDENCIES.json"
+WALKADV_TAG = "polaris-dossier-walk-advice-v2.51"
+WALKADV_STATUS_PREFIX = f"[Walk advice amendment 2.51]({WALKADV_HOME})"
+WALKADV_INDEX_PREFIX = f"| [`{WALKADV_CHANGE}`]("
+WALKADV_REPLACES = (POLARIS_ID + "034",)
+WALKADV_COUNT_SCOPE = "With the walk advice"
+WALKADV_COUNT_PREFIX = "With the walk advice version effective, Polaris has "
+WALKADV_SUBJECTS = {
+    WALKADV_SPEC: "84ed7449a67e00da17c03ec921e5b419d06f17c1f04df55c0d548abdaa8d62ca",
+}
+WALKADV_BOUND_PARTS = len(WALKADV_SUBJECTS)
+
+# The v2.53 walk errata (syzygy-3efd.90): one MODIFIED REQ-polaris-generation-034 after
+# the v2.51 walk advice, adopted by an agent row and its version tag.
+WALKERR_CHANGE = "dossier-walk-errata"
+WALKERR_HOME = f"{CHANGES}/{WALKERR_CHANGE}"
+WALKERR_SPEC = f"{WALKERR_HOME}/proposed/polaris-generation/spec.md"
+WALKERR_UNION = f"{WALKERR_HOME}/GOVERNING-DEPENDENCIES.json"
+WALKERR_TAG = "polaris-dossier-walk-errata-v2.53"
+WALKERR_STATUS_PREFIX = f"[Walk errata amendment 2.53]({WALKERR_HOME})"
+WALKERR_INDEX_PREFIX = f"| [`{WALKERR_CHANGE}`]("
+WALKERR_REPLACES = (POLARIS_ID + "034",)
+WALKERR_COUNT_SCOPE = "With the walk errata"
+WALKERR_COUNT_PREFIX = "With the walk errata version effective, Polaris has "
+WALKERR_SUBJECTS = {
+    WALKERR_SPEC: "bdbb3ff63653cff507976110c410da493eddd50ae36d75434869d1c5f6015393",
+}
+WALKERR_BOUND_PARTS = len(WALKERR_SUBJECTS)
+
+# The v2.54 code excerpts (syzygy-3efd.33): one MODIFIED REQ-polaris-generation-034 after
+# the v2.53 walk errata, adopted by an agent row and its version tag.
+CODEEX_CHANGE = "dossier-code-excerpts"
+CODEEX_HOME = f"{CHANGES}/{CODEEX_CHANGE}"
+CODEEX_SPEC = f"{CODEEX_HOME}/proposed/polaris-generation/spec.md"
+CODEEX_UNION = f"{CODEEX_HOME}/GOVERNING-DEPENDENCIES.json"
+CODEEX_TAG = "polaris-dossier-code-excerpts-v2.54"
+CODEEX_STATUS_PREFIX = f"[Code excerpts amendment 2.54]({CODEEX_HOME})"
+CODEEX_INDEX_PREFIX = f"| [`{CODEEX_CHANGE}`]("
+CODEEX_REPLACES = (POLARIS_ID + "034",)
+CODEEX_COUNT_SCOPE = "With the code excerpts"
+CODEEX_COUNT_PREFIX = "With the code excerpts version effective, Polaris has "
+CODEEX_SUBJECTS = {
+    CODEEX_SPEC: "24132cde379082c2667057c3a2e326f22fe0cf89426b256436dc84d8a92facd3",
+}
+CODEEX_BOUND_PARTS = len(CODEEX_SUBJECTS)
+
+# The v2.55 view levels errata (syzygy-3efd.91): one MODIFIED REQ-polaris-generation-034 after
+# the v2.54 code excerpts, adopted by an agent row and its version tag.
+VLERR_CHANGE = "dossier-view-levels-errata"
+VLERR_HOME = f"{CHANGES}/{VLERR_CHANGE}"
+VLERR_SPEC = f"{VLERR_HOME}/proposed/polaris-generation/spec.md"
+VLERR_UNION = f"{VLERR_HOME}/GOVERNING-DEPENDENCIES.json"
+VLERR_TAG = "polaris-dossier-view-levels-errata-v2.55"
+VLERR_STATUS_PREFIX = f"[View levels errata amendment 2.55]({VLERR_HOME})"
+VLERR_INDEX_PREFIX = f"| [`{VLERR_CHANGE}`]("
+VLERR_REPLACES = (POLARIS_ID + "034",)
+VLERR_COUNT_SCOPE = "With the levels errata"
+VLERR_COUNT_PREFIX = "With the levels errata version effective, Polaris has "
+VLERR_SUBJECTS = {
+    VLERR_SPEC: "9831c976e1b52bb681fc57f324a5a2758ad0fbb05db13204e112605a68384cde",
+}
+VLERR_BOUND_PARTS = len(VLERR_SUBJECTS)
+
+# The v2.56 code excerpts errata (syzygy-3efd.94): one MODIFIED REQ-polaris-generation-034 after
+# the v2.55 view levels errata, adopted by an agent row and its version tag.
+CXERR_CHANGE = "dossier-code-excerpts-errata"
+CXERR_HOME = f"{CHANGES}/{CXERR_CHANGE}"
+CXERR_SPEC = f"{CXERR_HOME}/proposed/polaris-generation/spec.md"
+CXERR_UNION = f"{CXERR_HOME}/GOVERNING-DEPENDENCIES.json"
+CXERR_TAG = "polaris-dossier-code-excerpts-errata-v2.56"
+CXERR_STATUS_PREFIX = f"[Code excerpts errata amendment 2.56]({CXERR_HOME})"
+CXERR_INDEX_PREFIX = f"| [`{CXERR_CHANGE}`]("
+CXERR_REPLACES = (POLARIS_ID + "034",)
+CXERR_COUNT_SCOPE = "With the excerpts errata"
+CXERR_COUNT_PREFIX = "With the excerpts errata version effective, Polaris has "
+CXERR_SUBJECTS = {
+    CXERR_SPEC: "99dc606ae36ac2dc8f59b364adaaaef597610adf43b3ee03874f7a2828159799",
+}
+CXERR_BOUND_PARTS = len(CXERR_SUBJECTS)
+
+# The v2.57 identity screening (syzygy-3efd.95): one MODIFIED REQ-polaris-generation-034 after
+# the v2.56 code excerpts errata, adopted by an agent row and its version tag.
+IDSCR_CHANGE = "dossier-identity-screening"
+IDSCR_HOME = f"{CHANGES}/{IDSCR_CHANGE}"
+IDSCR_SPEC = f"{IDSCR_HOME}/proposed/polaris-generation/spec.md"
+IDSCR_UNION = f"{IDSCR_HOME}/GOVERNING-DEPENDENCIES.json"
+IDSCR_TAG = "polaris-dossier-identity-screening-v2.57"
+IDSCR_STATUS_PREFIX = f"[Identity screening amendment 2.57]({IDSCR_HOME})"
+IDSCR_INDEX_PREFIX = f"| [`{IDSCR_CHANGE}`]("
+IDSCR_REPLACES = (POLARIS_ID + "034",)
+IDSCR_COUNT_SCOPE = "With the identity screening"
+IDSCR_COUNT_PREFIX = "With the identity screening version effective, Polaris has "
+IDSCR_SUBJECTS = {
+    IDSCR_SPEC: "6417b20cc1e9e640ff6add987c7e1761452f374d1166ed1b7708204ef3dbda4c",
+}
+IDSCR_BOUND_PARTS = len(IDSCR_SUBJECTS)
+
+# The v2.58 walk coverage (syzygy-3efd.34): one MODIFIED REQ-polaris-generation-034 after
+# the v2.57 identity screening, adopted by an agent row and its version tag.
+WCOV_CHANGE = "dossier-walk-coverage"
+WCOV_HOME = f"{CHANGES}/{WCOV_CHANGE}"
+WCOV_SPEC = f"{WCOV_HOME}/proposed/polaris-generation/spec.md"
+WCOV_UNION = f"{WCOV_HOME}/GOVERNING-DEPENDENCIES.json"
+WCOV_TAG = "polaris-dossier-walk-coverage-v2.58"
+WCOV_STATUS_PREFIX = f"[Walk coverage amendment 2.58]({WCOV_HOME})"
+WCOV_INDEX_PREFIX = f"| [`{WCOV_CHANGE}`]("
+WCOV_REPLACES = (POLARIS_ID + "034",)
+WCOV_COUNT_SCOPE = "With the walk coverage"
+WCOV_COUNT_PREFIX = "With the walk coverage version effective, Polaris has "
+WCOV_SUBJECTS = {
+    WCOV_SPEC: "593f3d09fc27399666b4a9bf314b2fb57d2afb6523b0326b32f565e658b6e7a2",
+}
+WCOV_BOUND_PARTS = len(WCOV_SUBJECTS)
+
+# The v2.61 changelog timeline (syzygy-5dhm.47): one MODIFIED REQ-polaris-generation-034 after
+# the v2.58 walk coverage, adopted by an agent row and its version tag.
+CHLOG_CHANGE = "dossier-changelog-timeline"
+CHLOG_HOME = f"{CHANGES}/{CHLOG_CHANGE}"
+CHLOG_SPEC = f"{CHLOG_HOME}/proposed/polaris-generation/spec.md"
+CHLOG_UNION = f"{CHLOG_HOME}/GOVERNING-DEPENDENCIES.json"
+CHLOG_TAG = "polaris-dossier-changelog-timeline-v2.61"
+CHLOG_STATUS_PREFIX = f"[Changelog timeline amendment 2.61]({CHLOG_HOME})"
+CHLOG_INDEX_PREFIX = f"| [`{CHLOG_CHANGE}`]("
+CHLOG_REPLACES = (POLARIS_ID + "034",)
+CHLOG_COUNT_SCOPE = "With the changelog timeline"
+CHLOG_COUNT_PREFIX = "With the changelog timeline version effective, Polaris has "
+CHLOG_SUBJECTS = {
+    CHLOG_SPEC: "966a7b74757a391f347842e24f5a03de4cd0dca3cf675cceb506aab14de8ee3a",
+}
+CHLOG_BOUND_PARTS = len(CHLOG_SUBJECTS)
+
+# The v2.62 cliffs (syzygy-5dhm.116): one MODIFIED REQ-polaris-generation-034 after
+# the v2.61 changelog timeline, adopted by an agent row and its version tag.
+CLIFFS_CHANGE = "dossier-cliffs"
+CLIFFS_HOME = f"{CHANGES}/{CLIFFS_CHANGE}"
+CLIFFS_SPEC = f"{CLIFFS_HOME}/proposed/polaris-generation/spec.md"
+CLIFFS_UNION = f"{CLIFFS_HOME}/GOVERNING-DEPENDENCIES.json"
+CLIFFS_TAG = "polaris-dossier-cliffs-v2.62"
+CLIFFS_STATUS_PREFIX = f"[Cliffs amendment 2.62]({CLIFFS_HOME})"
+CLIFFS_INDEX_PREFIX = f"| [`{CLIFFS_CHANGE}`]("
+CLIFFS_REPLACES = (POLARIS_ID + "034",)
+CLIFFS_COUNT_SCOPE = "With the cliffs"
+CLIFFS_COUNT_PREFIX = "With the cliffs version effective, Polaris has "
+CLIFFS_SUBJECTS = {
+    CLIFFS_SPEC: "df9fae7ddbaaea1214f3e2a44986dfe795ed13cc33ad845c6efae5d5d3066319",
+}
+CLIFFS_BOUND_PARTS = len(CLIFFS_SUBJECTS)
+
+# The v2.59 hero Poles (syzygy-3efd.61): one MODIFIED REQ-polaris-generation-034 after
+# the v2.62 cliffs, adopted by an agent row and its version tag.
+HPOLE_CHANGE = "dossier-hero-poles"
+HPOLE_HOME = f"{CHANGES}/{HPOLE_CHANGE}"
+HPOLE_SPEC = f"{HPOLE_HOME}/proposed/polaris-generation/spec.md"
+HPOLE_UNION = f"{HPOLE_HOME}/GOVERNING-DEPENDENCIES.json"
+HPOLE_TAG = "polaris-dossier-hero-poles-v2.59"
+HPOLE_STATUS_PREFIX = f"[Hero Poles amendment 2.59]({HPOLE_HOME})"
+HPOLE_INDEX_PREFIX = f"| [`{HPOLE_CHANGE}`]("
+HPOLE_REPLACES = (POLARIS_ID + "034",)
+HPOLE_COUNT_SCOPE = "With the hero Poles"
+HPOLE_COUNT_PREFIX = "With the hero Poles version effective, Polaris has "
+HPOLE_SUBJECTS = {
+    HPOLE_SPEC: "df7fb68325e3f0dc37af2717e5464cbc1068002697c76d6506fc5f02aedb0d9a",
+}
+HPOLE_BOUND_PARTS = len(HPOLE_SUBJECTS)
+
+# The v2.64 HTML figure kinds (syzygy-3efd.62): one MODIFIED REQ-polaris-generation-034 after
+# the v2.59 hero Poles, adopted by an agent row and its version tag.
+HFIG_CHANGE = "dossier-html-figure-kinds"
+HFIG_HOME = f"{CHANGES}/{HFIG_CHANGE}"
+HFIG_SPEC = f"{HFIG_HOME}/proposed/polaris-generation/spec.md"
+HFIG_UNION = f"{HFIG_HOME}/GOVERNING-DEPENDENCIES.json"
+HFIG_TAG = "polaris-dossier-html-figure-kinds-v2.64"
+HFIG_STATUS_PREFIX = f"[HTML figure kinds amendment 2.64]({HFIG_HOME})"
+HFIG_INDEX_PREFIX = f"| [`{HFIG_CHANGE}`]("
+HFIG_REPLACES = (POLARIS_ID + "034",)
+HFIG_COUNT_SCOPE = "With the HTML figure kinds"
+HFIG_COUNT_PREFIX = "With the HTML figure kinds version effective, Polaris has "
+HFIG_SUBJECTS = {
+    HFIG_SPEC: "1d0d59b21a8b20772f4ba7d31ff764ca3d7c2967a1a913a81fc8e753ea9b46e8",
+}
+HFIG_BOUND_PARTS = len(HFIG_SUBJECTS)
+
+# The v2.65 reading depth (syzygy-3efd.51): one MODIFIED REQ-polaris-generation-034 after
+# the v2.64 HTML figure kinds, adopted by an agent row and its version tag.
+RDEP_CHANGE = "dossier-reading-depth"
+RDEP_HOME = f"{CHANGES}/{RDEP_CHANGE}"
+RDEP_SPEC = f"{RDEP_HOME}/proposed/polaris-generation/spec.md"
+RDEP_UNION = f"{RDEP_HOME}/GOVERNING-DEPENDENCIES.json"
+RDEP_TAG = "polaris-dossier-reading-depth-v2.65"
+RDEP_STATUS_PREFIX = f"[Reading depth amendment 2.65]({RDEP_HOME})"
+RDEP_INDEX_PREFIX = f"| [`{RDEP_CHANGE}`]("
+RDEP_REPLACES = (POLARIS_ID + "034",)
+RDEP_COUNT_SCOPE = "With the reading depth"
+RDEP_COUNT_PREFIX = "With the reading depth version effective, Polaris has "
+RDEP_SUBJECTS = {
+    RDEP_SPEC: "7ba83873a0867594cae74564b28760e222a946d78a13b77a83d06f4e5789f06f",
+}
+RDEP_BOUND_PARTS = len(RDEP_SUBJECTS)
+
+# The v2.80 salience ranking (syzygy-5dhm.77): one MODIFIED REQ-polaris-generation-034 after
+# the v2.65 reading depth, adopted by an agent row and its version tag.
+SAL_CHANGE = "dossier-salience"
+SAL_HOME = f"{CHANGES}/{SAL_CHANGE}"
+SAL_SPEC = f"{SAL_HOME}/proposed/polaris-generation/spec.md"
+SAL_UNION = f"{SAL_HOME}/GOVERNING-DEPENDENCIES.json"
+SAL_TAG = "polaris-dossier-salience-v2.80"
+SAL_STATUS_PREFIX = f"[Salience ranking amendment 2.80]({SAL_HOME})"
+SAL_INDEX_PREFIX = f"| [`{SAL_CHANGE}`]("
+SAL_REPLACES = (POLARIS_ID + "034",)
+SAL_COUNT_SCOPE = "With the salience ranking"
+SAL_COUNT_PREFIX = "With the salience ranking version effective, Polaris has "
+SAL_SUBJECTS = {
+    SAL_SPEC: "87274b00d2899055f80499bed94108e85d678612806d2182b3e095c238a572ee",
+}
+SAL_BOUND_PARTS = len(SAL_SUBJECTS)
+
+# The v2.66 running example (syzygy-3efd.54): one MODIFIED REQ-polaris-generation-034 after
+# the v2.80 salience ranking, adopted by an agent row and its version tag.
+REX_CHANGE = "dossier-running-example"
+REX_HOME = f"{CHANGES}/{REX_CHANGE}"
+REX_SPEC = f"{REX_HOME}/proposed/polaris-generation/spec.md"
+REX_UNION = f"{REX_HOME}/GOVERNING-DEPENDENCIES.json"
+REX_TAG = "polaris-dossier-running-example-v2.66"
+REX_STATUS_PREFIX = f"[Running example amendment 2.66]({REX_HOME})"
+REX_INDEX_PREFIX = f"| [`{REX_CHANGE}`]("
+REX_REPLACES = (POLARIS_ID + "034",)
+REX_COUNT_SCOPE = "With the running example"
+REX_COUNT_PREFIX = "With the running example version effective, Polaris has "
+REX_SUBJECTS = {
+    REX_SPEC: "f4f5a281856155e70aeb003afec687a1f0d310fa4a6d4e6166a79a7f7b074251",
+}
+REX_BOUND_PARTS = len(REX_SUBJECTS)
+
+# The v2.67 state figures (syzygy-3efd.63): one MODIFIED REQ-polaris-generation-034 after
+# the v2.66 running example, adopted by an agent row and its version tag.
+STF_CHANGE = "dossier-state-figures"
+STF_HOME = f"{CHANGES}/{STF_CHANGE}"
+STF_SPEC = f"{STF_HOME}/proposed/polaris-generation/spec.md"
+STF_UNION = f"{STF_HOME}/GOVERNING-DEPENDENCIES.json"
+STF_TAG = "polaris-dossier-state-figures-v2.67"
+STF_STATUS_PREFIX = f"[State figures amendment 2.67]({STF_HOME})"
+STF_INDEX_PREFIX = f"| [`{STF_CHANGE}`]("
+STF_REPLACES = (POLARIS_ID + "034",)
+STF_COUNT_SCOPE = "With the state figures"
+STF_COUNT_PREFIX = "With the state figures version effective, Polaris has "
+STF_SUBJECTS = {
+    STF_SPEC: "9dba18619f3709070080be1b7bffc2f9f23dd663acb658c9ba12d9e54e33f57d",
+}
+STF_BOUND_PARTS = len(STF_SUBJECTS)
+
+# The v2.63 verdict screening (syzygy-3efd.96): one MODIFIED REQ-polaris-generation-035 over the
+# v2.28 coverage-hold text, in force only while v2.28 is, composed after the REQ-034 chain for
+# ordering alone, adopted by an agent row and its version tag.
+VSCREEN_CHANGE = "dossier-verdict-screening"
+VSCREEN_HOME = f"{CHANGES}/{VSCREEN_CHANGE}"
+VSCREEN_SPEC = f"{VSCREEN_HOME}/proposed/polaris-generation/spec.md"
+VSCREEN_UNION = f"{VSCREEN_HOME}/GOVERNING-DEPENDENCIES.json"
+VSCREEN_TAG = "polaris-dossier-verdict-screening-v2.63"
+VSCREEN_STATUS_PREFIX = f"[Verdict screening amendment 2.63]({VSCREEN_HOME})"
+VSCREEN_INDEX_PREFIX = f"| [`{VSCREEN_CHANGE}`]("
+VSCREEN_REPLACES = (POLARIS_ID + "035",)
+VSCREEN_COUNT_SCOPE = "With the verdict screening"
+VSCREEN_COUNT_PREFIX = "With the verdict screening version effective, Polaris has "
+VSCREEN_SUBJECTS = {
+    VSCREEN_SPEC: "238b5db13a3416057bbacecbe2b503ac804562e54c6a2b9898eaf3d637b4d96f",
+}
+VSCREEN_BOUND_PARTS = len(VSCREEN_SUBJECTS)
+
+# The v2.83 claim-ledger equality (syzygy-5dhm.35): one MODIFIED REQ-polaris-generation-034 after
+# the v2.67 state figures, adopted by an agent row and its version tag.
+CLEQ_CHANGE = "dossier-claim-ledger-equality"
+CLEQ_HOME = f"{CHANGES}/{CLEQ_CHANGE}"
+CLEQ_SPEC = f"{CLEQ_HOME}/proposed/polaris-generation/spec.md"
+CLEQ_UNION = f"{CLEQ_HOME}/GOVERNING-DEPENDENCIES.json"
+CLEQ_TAG = "polaris-dossier-claim-ledger-equality-v2.83"
+CLEQ_STATUS_PREFIX = f"[Claim-ledger equality amendment 2.83]({CLEQ_HOME})"
+CLEQ_INDEX_PREFIX = f"| [`{CLEQ_CHANGE}`]("
+CLEQ_REPLACES = (POLARIS_ID + "034",)
+CLEQ_COUNT_SCOPE = "With the claim-ledger equality"
+CLEQ_COUNT_PREFIX = "With the claim-ledger equality version effective, Polaris has "
+CLEQ_SUBJECTS = {
+    CLEQ_SPEC: "4096b72f8e793bbb5e85151a0f2ccce3187af7489acc3c10c05668044b35b2f1",
+}
+CLEQ_BOUND_PARTS = len(CLEQ_SUBJECTS)
+
+# The v2.84 top-unit coverage (syzygy-5dhm.78): one MODIFIED REQ-polaris-generation-034 after
+# the v2.83 claim-ledger equality, adopted by an agent row and its version tag.
+TUC_CHANGE = "dossier-top-unit-coverage"
+TUC_HOME = f"{CHANGES}/{TUC_CHANGE}"
+TUC_SPEC = f"{TUC_HOME}/proposed/polaris-generation/spec.md"
+TUC_UNION = f"{TUC_HOME}/GOVERNING-DEPENDENCIES.json"
+TUC_TAG = "polaris-dossier-top-unit-coverage-v2.84"
+TUC_STATUS_PREFIX = f"[Top-unit coverage amendment 2.84]({TUC_HOME})"
+TUC_INDEX_PREFIX = f"| [`{TUC_CHANGE}`]("
+TUC_REPLACES = (POLARIS_ID + "034",)
+TUC_COUNT_SCOPE = "With the top-unit coverage"
+TUC_COUNT_PREFIX = "With the top-unit coverage version effective, Polaris has "
+TUC_SUBJECTS = {
+    TUC_SPEC: "ae5dd4dc1846aa9ff8c0bb1595eacc32bf5e9b074bec5ca0da9b6f07bb9cbebe",
+}
+TUC_BOUND_PARTS = len(TUC_SUBJECTS)
+
+# The v2.68 state figure errata (syzygy-3efd.63): one MODIFIED REQ-polaris-generation-034 after
+# the v2.84 top-unit coverage, adopted by an agent row and its version tag.
+STFERR_CHANGE = "dossier-state-figures-errata"
+STFERR_HOME = f"{CHANGES}/{STFERR_CHANGE}"
+STFERR_SPEC = f"{STFERR_HOME}/proposed/polaris-generation/spec.md"
+STFERR_UNION = f"{STFERR_HOME}/GOVERNING-DEPENDENCIES.json"
+STFERR_TAG = "polaris-dossier-state-figures-errata-v2.68"
+STFERR_STATUS_PREFIX = f"[State figure errata amendment 2.68]({STFERR_HOME})"
+STFERR_INDEX_PREFIX = f"| [`{STFERR_CHANGE}`]("
+STFERR_REPLACES = (POLARIS_ID + "034",)
+STFERR_COUNT_SCOPE = "With the state figure errata"
+STFERR_COUNT_PREFIX = "With the state figure errata version effective, Polaris has "
+STFERR_SUBJECTS = {
+    STFERR_SPEC: "85c377d851c1588e6c9ece9c815d32c5d231c2921f935c389ec40f45f6a7faa6",
+}
+STFERR_BOUND_PARTS = len(STFERR_SUBJECTS)
+
+# The v2.69 CLI and library packs (syzygy-3efd.44): one MODIFIED REQ-polaris-generation-034 after
+# the v2.68 state figure errata, adopted by an agent row and its version tag.
+CLIP_CHANGE = "dossier-cli-library-packs"
+CLIP_HOME = f"{CHANGES}/{CLIP_CHANGE}"
+CLIP_SPEC = f"{CLIP_HOME}/proposed/polaris-generation/spec.md"
+CLIP_UNION = f"{CLIP_HOME}/GOVERNING-DEPENDENCIES.json"
+CLIP_TAG = "polaris-dossier-cli-library-packs-v2.69"
+CLIP_STATUS_PREFIX = f"[CLI and library packs amendment 2.69]({CLIP_HOME})"
+CLIP_INDEX_PREFIX = f"| [`{CLIP_CHANGE}`]("
+CLIP_REPLACES = (POLARIS_ID + "034",)
+CLIP_COUNT_SCOPE = "With the CLI and library packs"
+CLIP_COUNT_PREFIX = "With the CLI and library packs version effective, Polaris has "
+CLIP_SUBJECTS = {
+    CLIP_SPEC: "147963a23d80cb28ff7410f94f5563754ae40e2f8b9f42bfc0c74e7ce043044a",
+}
+CLIP_BOUND_PARTS = len(CLIP_SUBJECTS)
+
+# The v2.70 size and coverage (syzygy-3efd.47): one MODIFIED REQ-polaris-generation-034 after
+# the v2.69 CLI and library packs, adopted by an agent row and its version tag.
+SIZECOV_CHANGE = "dossier-size-coverage"
+SIZECOV_HOME = f"{CHANGES}/{SIZECOV_CHANGE}"
+SIZECOV_SPEC = f"{SIZECOV_HOME}/proposed/polaris-generation/spec.md"
+SIZECOV_UNION = f"{SIZECOV_HOME}/GOVERNING-DEPENDENCIES.json"
+SIZECOV_TAG = "polaris-dossier-size-coverage-v2.70"
+SIZECOV_STATUS_PREFIX = f"[Size and coverage amendment 2.70]({SIZECOV_HOME})"
+SIZECOV_INDEX_PREFIX = f"| [`{SIZECOV_CHANGE}`]("
+SIZECOV_REPLACES = (POLARIS_ID + "034",)
+SIZECOV_COUNT_SCOPE = "With the size and coverage"
+SIZECOV_COUNT_PREFIX = "With the size and coverage version effective, Polaris has "
+SIZECOV_SUBJECTS = {
+    SIZECOV_SPEC: "8be643e4eb9bff3f2a3fc0307136e8f3cffd4310c0db46ad4d404dd717a34119",
+}
+SIZECOV_BOUND_PARTS = len(SIZECOV_SUBJECTS)
+
+# The v2.71 example premise (syzygy-3efd.55): one MODIFIED REQ-polaris-generation-034 after
+# the v2.70 Size and coverage, adopted by an agent row and its version tag.
+EXPREM_CHANGE = "dossier-example-premise"
+EXPREM_HOME = f"{CHANGES}/{EXPREM_CHANGE}"
+EXPREM_SPEC = f"{EXPREM_HOME}/proposed/polaris-generation/spec.md"
+EXPREM_UNION = f"{EXPREM_HOME}/GOVERNING-DEPENDENCIES.json"
+EXPREM_TAG = "polaris-dossier-example-premise-v2.71"
+EXPREM_STATUS_PREFIX = f"[Example premise amendment 2.71]({EXPREM_HOME})"
+EXPREM_INDEX_PREFIX = f"| [`{EXPREM_CHANGE}`]("
+EXPREM_REPLACES = (POLARIS_ID + "034",)
+EXPREM_COUNT_SCOPE = "With the example premise"
+EXPREM_COUNT_PREFIX = "With the example premise version effective, Polaris has "
+EXPREM_SUBJECTS = {
+    EXPREM_SPEC: "e6923546a60b283cf4bd781c4900e0bf86fc4cb9fe5453596febb157e24f11c4",
+}
+EXPREM_BOUND_PARTS = len(EXPREM_SUBJECTS)
+
+# The v2.72 declarative recognizers (syzygy-3efd.45): one MODIFIED REQ-polaris-generation-034 after
+# the v2.71 Example premise, adopted by an agent row and its version tag.
+DRC_CHANGE = "dossier-declarative-recognizers"
+DRC_HOME = f"{CHANGES}/{DRC_CHANGE}"
+DRC_SPEC = f"{DRC_HOME}/proposed/polaris-generation/spec.md"
+DRC_UNION = f"{DRC_HOME}/GOVERNING-DEPENDENCIES.json"
+DRC_TAG = "polaris-dossier-declarative-recognizers-v2.72"
+DRC_STATUS_PREFIX = f"[Declarative recognizers amendment 2.72]({DRC_HOME})"
+DRC_INDEX_PREFIX = f"| [`{DRC_CHANGE}`]("
+DRC_REPLACES = (POLARIS_ID + "034",)
+DRC_COUNT_SCOPE = "With the declarative recognizers"
+DRC_COUNT_PREFIX = "With the declarative recognizers version effective, Polaris has "
+DRC_SUBJECTS = {
+    DRC_SPEC: "5d5da9c3a8430e354b1265e878ea3e7967d55efe8437650a50bfc6d4a8b6bf54",
+}
+DRC_BOUND_PARTS = len(DRC_SUBJECTS)
+
+# The v2.73 atlas pages (syzygy-3efd.48): one MODIFIED REQ-polaris-generation-034 after
+# the v2.72 Declarative recognizers, adopted by an agent row and its version tag.
+ATLAS_CHANGE = "dossier-atlas-pages"
+ATLAS_HOME = f"{CHANGES}/{ATLAS_CHANGE}"
+ATLAS_SPEC = f"{ATLAS_HOME}/proposed/polaris-generation/spec.md"
+ATLAS_UNION = f"{ATLAS_HOME}/GOVERNING-DEPENDENCIES.json"
+ATLAS_TAG = "polaris-dossier-atlas-pages-v2.73"
+ATLAS_STATUS_PREFIX = f"[Atlas pages amendment 2.73]({ATLAS_HOME})"
+ATLAS_INDEX_PREFIX = f"| [`{ATLAS_CHANGE}`]("
+ATLAS_REPLACES = (POLARIS_ID + "034",)
+ATLAS_COUNT_SCOPE = "With the atlas pages"
+ATLAS_COUNT_PREFIX = "With the atlas pages version effective, Polaris has "
+ATLAS_SUBJECTS = {
+    ATLAS_SPEC: "5fb7f92d1f78a8709ce8bbc2f3e580b3105c3337c2bc7cbfb049c230c6d5b03a",
+}
+ATLAS_BOUND_PARTS = len(ATLAS_SUBJECTS)
+
+# The v2.74 page views (syzygy-3efd.41): one MODIFIED REQ-polaris-generation-034 after
+# the v2.73 Atlas pages, adopted by an agent row and its version tag.
+PAGEV_CHANGE = "dossier-page-views"
+PAGEV_HOME = f"{CHANGES}/{PAGEV_CHANGE}"
+PAGEV_SPEC = f"{PAGEV_HOME}/proposed/polaris-generation/spec.md"
+PAGEV_UNION = f"{PAGEV_HOME}/GOVERNING-DEPENDENCIES.json"
+PAGEV_TAG = "polaris-dossier-page-views-v2.74"
+PAGEV_STATUS_PREFIX = f"[Page views amendment 2.74]({PAGEV_HOME})"
+PAGEV_INDEX_PREFIX = f"| [`{PAGEV_CHANGE}`]("
+PAGEV_REPLACES = (POLARIS_ID + "034",)
+PAGEV_COUNT_SCOPE = "With the page views"
+PAGEV_COUNT_PREFIX = "With the page views version effective, Polaris has "
+PAGEV_SUBJECTS = {
+    PAGEV_SPEC: "1cb50d865941620be6c0040ef31ace807a4f7f98a77def1e44306b1c35062c7a",
+}
+PAGEV_BOUND_PARTS = len(PAGEV_SUBJECTS)
+
+# The v2.75 decision-record harvest (syzygy-3efd.46): one MODIFIED REQ-polaris-generation-034 after
+# the v2.74 Page views, adopted by an agent row and its version tag.
+DHARV_CHANGE = "dossier-decision-harvest"
+DHARV_HOME = f"{CHANGES}/{DHARV_CHANGE}"
+DHARV_SPEC = f"{DHARV_HOME}/proposed/polaris-generation/spec.md"
+DHARV_UNION = f"{DHARV_HOME}/GOVERNING-DEPENDENCIES.json"
+DHARV_TAG = "polaris-dossier-decision-harvest-v2.75"
+DHARV_STATUS_PREFIX = f"[Decision-record harvest amendment 2.75]({DHARV_HOME})"
+DHARV_INDEX_PREFIX = f"| [`{DHARV_CHANGE}`]("
+DHARV_REPLACES = (POLARIS_ID + "034",)
+DHARV_COUNT_SCOPE = "With the decision-record harvest"
+DHARV_COUNT_PREFIX = "With the decision-record harvest version effective, Polaris has "
+DHARV_SUBJECTS = {
+    DHARV_SPEC: "d400fffb3c360f860338b5ddf690a7b6d5a5ac874310cc464066277174ca65a3",
+}
+DHARV_BOUND_PARTS = len(DHARV_SUBJECTS)
+
+# The v2.76 glossary terms (syzygy-ea4w.8): one MODIFIED REQ-polaris-generation-034 after
+# the v2.75 Decision-record harvest, adopted by an agent row and its version tag.
+GTERM_CHANGE = "dossier-glossary-terms"
+GTERM_HOME = f"{CHANGES}/{GTERM_CHANGE}"
+GTERM_SPEC = f"{GTERM_HOME}/proposed/polaris-generation/spec.md"
+GTERM_UNION = f"{GTERM_HOME}/GOVERNING-DEPENDENCIES.json"
+GTERM_TAG = "polaris-dossier-glossary-terms-v2.76"
+GTERM_STATUS_PREFIX = f"[Glossary terms amendment 2.76]({GTERM_HOME})"
+GTERM_INDEX_PREFIX = f"| [`{GTERM_CHANGE}`]("
+GTERM_REPLACES = (POLARIS_ID + "034",)
+GTERM_COUNT_SCOPE = "With the glossary terms"
+GTERM_COUNT_PREFIX = "With the glossary terms version effective, Polaris has "
+GTERM_SUBJECTS = {
+    GTERM_SPEC: "6ede60444ec4a3be45543c127beec16a493713b8875ba28a8486987c5bcf4b96",
+}
+GTERM_BOUND_PARTS = len(GTERM_SUBJECTS)
+
+# The v2.77 deployment view (syzygy-3efd.42): one MODIFIED REQ-polaris-generation-034 after
+# the v2.76 glossary terms, adopted by an agent row and its version tag.
+DEPVIEW_CHANGE = "dossier-deployment-view"
+DEPVIEW_HOME = f"{CHANGES}/{DEPVIEW_CHANGE}"
+DEPVIEW_SPEC = f"{DEPVIEW_HOME}/proposed/polaris-generation/spec.md"
+DEPVIEW_UNION = f"{DEPVIEW_HOME}/GOVERNING-DEPENDENCIES.json"
+DEPVIEW_TAG = "polaris-dossier-deployment-view-v2.77"
+DEPVIEW_STATUS_PREFIX = f"[Deployment view amendment 2.77]({DEPVIEW_HOME})"
+DEPVIEW_INDEX_PREFIX = f"| [`{DEPVIEW_CHANGE}`]("
+DEPVIEW_REPLACES = (POLARIS_ID + "034",)
+DEPVIEW_COUNT_SCOPE = "With the deployment view"
+DEPVIEW_COUNT_PREFIX = "With the deployment view version effective, Polaris has "
+DEPVIEW_SUBJECTS = {
+    DEPVIEW_SPEC: "b0e4f57bb2f1880722fecdf431e2bd6ebba1b4632d6ec5cd63f31f5d0eec42fe",
+}
+DEPVIEW_BOUND_PARTS = len(DEPVIEW_SUBJECTS)
+
+# The v2.78 term order (syzygy-3efd.52): one MODIFIED REQ-polaris-generation-034 after
+# the v2.77 deployment view, adopted by an agent row and its version tag.
+TORD_CHANGE = "dossier-term-order"
+TORD_HOME = f"{CHANGES}/{TORD_CHANGE}"
+TORD_SPEC = f"{TORD_HOME}/proposed/polaris-generation/spec.md"
+TORD_UNION = f"{TORD_HOME}/GOVERNING-DEPENDENCIES.json"
+TORD_TAG = "polaris-dossier-term-order-v2.78"
+TORD_STATUS_PREFIX = f"[Term order amendment 2.78]({TORD_HOME})"
+TORD_INDEX_PREFIX = f"| [`{TORD_CHANGE}`]("
+TORD_REPLACES = (POLARIS_ID + "034",)
+TORD_COUNT_SCOPE = "With the term order"
+TORD_COUNT_PREFIX = "With the term order version effective, Polaris has "
+TORD_SUBJECTS = {
+    TORD_SPEC: "38ca0948ee5727ac1a7ad5d7afff48ecf594acac5d0ff3fc4d2e752e5cf48486",
+}
+TORD_BOUND_PARTS = len(TORD_SUBJECTS)
+
+# The v2.46 URL lean run (syzygy-k54o.3.2): MODIFIED REQ-polaris-generation-025 and 047 over the
+# effective v2.1 URL declared-source run, adopted by an agent row and its version tag.
+LEANRUN_CHANGE = "dossier-url-lean-run"
+LEANRUN_HOME = f"{CHANGES}/{LEANRUN_CHANGE}"
+LEANRUN_SPEC = f"{LEANRUN_HOME}/proposed/polaris-generation/spec.md"
+LEANRUN_UNION = f"{LEANRUN_HOME}/GOVERNING-DEPENDENCIES.json"
+LEANRUN_TAG = "polaris-dossier-url-lean-run-v2.46"
+LEANRUN_STATUS_PREFIX = f"[URL lean run amendment 2.46]({LEANRUN_HOME})"
+LEANRUN_INDEX_PREFIX = f"| [`{LEANRUN_CHANGE}`]("
+LEANRUN_REPLACES = (POLARIS_ID + "025", POLARIS_ID + "047")
+LEANRUN_COUNT_SCOPE = "With the URL lean run"
+LEANRUN_COUNT_PREFIX = "With the URL lean run version effective, Polaris has "
+LEANRUN_SUBJECTS = {
+    LEANRUN_SPEC: "a867d5d743d22b22072519eae52b532d6e6afdc131f4132f3377927f5bae66d6",
+}
+LEANRUN_BOUND_PARTS = len(LEANRUN_SUBJECTS)
+
+
+URLALIGN_CHANGE = "dossier-url-supervisor-alignment"
+URLALIGN_HOME = f"{CHANGES}/{URLALIGN_CHANGE}"
+URLALIGN_SPEC = f"{URLALIGN_HOME}/proposed/polaris-generation/spec.md"
+URLALIGN_UNION = f"{URLALIGN_HOME}/GOVERNING-DEPENDENCIES.json"
+URLALIGN_TAG = "polaris-dossier-url-supervisor-alignment-v2.85"
+URLALIGN_STATUS_PREFIX = f"[Attended URL supervisor amendment 2.85]({URLALIGN_HOME})"
+URLALIGN_INDEX_PREFIX = f"| [`{URLALIGN_CHANGE}`]("
+URLALIGN_COUNT_SCOPE = "With the attended URL supervisor"
+URLALIGN_COUNT_PREFIX = f"{URLALIGN_COUNT_SCOPE} version effective, Polaris has "
+URLALIGN_PRIOR_SPECS = {
+    POLARIS_ID + "033": SESSION_USAGE_SPEC,
+    POLARIS_ID + "035": VSCREEN_SPEC,
+    POLARIS_ID + "048": TREEREAD_SPEC,
+}
+URLALIGN_REPLACES = tuple(URLALIGN_PRIOR_SPECS)
+URLALIGN_SUBJECTS = {
+    URLALIGN_SPEC: "a0202209d46672d1b99ef91fff223d9c9a7f190b0392e700c5b587ff94d100d1",
 }
 
 
@@ -3855,18 +4612,6 @@ def p5_advice_member_delta(predecessor, successor):
     return counts[1] - counts[0]
 
 
-def normalized_source_diff(git_root, before, after):
-    diff = local_git(git_root, "diff", "--binary", "--no-color", "--no-ext-diff", "--no-textconv",
-                     "--no-renames", "--no-indent-heuristic", "--diff-algorithm=myers",
-                     "--src-prefix=a/", "--dst-prefix=b/", "--unified=0", before, after, "--")
-    if not diff:
-        return None
-    # Later changes can shift hunks and blob identities. Compare the paths,
-    # modes, hunk boundaries and exact added or removed bytes.
-    return [b"@@" if line.startswith(b"@@ ") else line
-            for line in diff.split(b"\n") if not line.startswith(b"index ")]
-
-
 def p5_advice_inverse_verified(root, git_root, source, identity, protected_rows, added):
     withdrawal = [row for row in protected_rows if row.split("|")[1].strip() == identity]
     if len(withdrawal) != 1:
@@ -3881,6 +4626,17 @@ def p5_advice_inverse_verified(root, git_root, source, identity, protected_rows,
             or not p5_advice_authority(root, None, candidate_only=True)
             or scoped_route_lines(read_text(root, STATUS) or "", (P5_ADVICE_COUNT_SCOPE,))):
         return False
+
+    def changed_lines(before, after):
+        diff = local_git(git_root, "diff", "--binary", "--no-color", "--no-ext-diff", "--no-textconv",
+                         "--no-renames", "--no-indent-heuristic", "--diff-algorithm=myers",
+                         "--src-prefix=a/", "--dst-prefix=b/", "--unified=0", before, after, "--")
+        if not diff:
+            return None
+        # Later changes can shift hunks and blob identities. Compare the paths,
+        # modes, hunk boundaries and exact added or removed bytes.
+        return [b"@@" if line.startswith(b"@@ ") else line
+                for line in diff.split(b"\n") if not line.startswith(b"index ")]
 
     def count_deletion(revision):
         raw = local_git(git_root, "show", f"{revision}:{STATUS}")
@@ -3898,7 +4654,7 @@ def p5_advice_inverse_verified(root, git_root, source, identity, protected_rows,
             return None
         return b"-" + counts[0].encode("utf-8")
 
-    reverse = normalized_source_diff(git_root, source, f"{source}^")
+    reverse = changed_lines(source, f"{source}^")
     source_count = count_deletion(source)
     current_count = count_deletion(f"{commit}^")
     if reverse is None or source_count is None or current_count is None or reverse.count(source_count) != 1:
@@ -3906,7 +4662,7 @@ def p5_advice_inverse_verified(root, git_root, source, identity, protected_rows,
     # An authorized later addition can update the derived count before this
     # inverse. It is the only substituted line in the exact reverse patch.
     expected = [current_count if line == source_count else line for line in reverse]
-    if normalized_source_diff(git_root, f"{commit}^", commit) != expected:
+    if changed_lines(f"{commit}^", commit) != expected:
         return False
     for path in P5_ADVICE_SUBJECTS:
         if read_bytes(root, path) is not None or any(
@@ -3928,6 +4684,1528 @@ def p5_advice_inverse_verified(root, git_root, source, identity, protected_rows,
         if any(scope != expected for scope in scopes):
             return False
     return True
+
+
+def is_choice_row(line):
+    return _is_reviewed_version_row(line, CHOICE_TAG, CHOICE_SUBJECTS)
+
+
+def choice_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_choice_row(line)]
+
+
+def choice_disposition(root, rows):
+    if CHOICE_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CHOICE_TAG,
+                                    CHOICE_SUBJECTS, plain_revert=True)
+    return None
+
+
+def p5_advice_effective(root):
+    """The v2.36 source-example advice text only while that version is effective."""
+    state, text, records, subjects = p5_advice_binding(root)
+    return (text if state == "effective" else None), records, subjects
+
+
+def choice_binding(root):
+    """Apply the choice floor only over the effective v2.36 source-example advice REQ-034."""
+    return _reviewed_version_binding(
+        root, choice_rows(root), choice_disposition,
+        version_tag=CHOICE_TAG, subjects_map=CHOICE_SUBJECTS, spec=CHOICE_SPEC,
+        predecessor=p5_advice_effective, predecessor_label="v2.36 source-example advice", version="v2.37",
+        label="choice floor",
+    )
+
+
+def choice_delta(root, findings):
+    """Scenarios the choice floor adds to REQ-034 over the source-example advice, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, P5_ADVICE_SPEC) or "", read_text(root, CHOICE_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS choice floor: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_migpar_row(line):
+    return _is_reviewed_version_row(line, MIGPAR_TAG, MIGPAR_SUBJECTS)
+
+
+def migpar_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_migpar_row(line)]
+
+
+def migpar_disposition(root, rows):
+    if MIGPAR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), MIGPAR_TAG,
+                                    MIGPAR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def migpar_binding(root):
+    """Apply the migration parity only over the effective v2.37 choice floor REQ-034."""
+    return _reviewed_version_binding(
+        root, migpar_rows(root), migpar_disposition,
+        version_tag=MIGPAR_TAG, subjects_map=MIGPAR_SUBJECTS, spec=MIGPAR_SPEC,
+        predecessor=choice_binding, predecessor_label="v2.37 choice floor", version="v2.38",
+        label="migration parity",
+    )
+
+
+def migpar_delta(root, findings):
+    """Scenarios the migration parity adds to REQ-034 over the choice floor, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CHOICE_SPEC) or "", read_text(root, MIGPAR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS migration parity: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_impfacts_row(line):
+    return _is_reviewed_version_row(line, IMPFACTS_TAG, IMPFACTS_SUBJECTS)
+
+
+def impfacts_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_impfacts_row(line)]
+
+
+def impfacts_disposition(root, rows):
+    if IMPFACTS_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), IMPFACTS_TAG,
+                                    IMPFACTS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def impfacts_binding(root):
+    """Apply the lexical import facts only over the effective v2.38 migration parity REQ-034."""
+    return _reviewed_version_binding(
+        root, impfacts_rows(root), impfacts_disposition,
+        version_tag=IMPFACTS_TAG, subjects_map=IMPFACTS_SUBJECTS, spec=IMPFACTS_SPEC,
+        predecessor=migpar_binding, predecessor_label="v2.38 migration parity", version="v2.39",
+        label="import facts",
+    )
+
+
+def impfacts_delta(root, findings):
+    """Scenarios the import facts add to REQ-034 over the migration parity, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, MIGPAR_SPEC) or "", read_text(root, IMPFACTS_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS import facts: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_walk_row(line):
+    return _is_reviewed_version_row(line, WALK_TAG, WALK_SUBJECTS)
+
+
+def walk_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_walk_row(line)]
+
+
+def walk_disposition(root, rows):
+    if WALK_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), WALK_TAG,
+                                    WALK_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_tnames_row(line):
+    return _is_reviewed_version_row(line, TNAMES_TAG, TNAMES_SUBJECTS)
+
+
+def tnames_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_tnames_row(line)]
+
+
+def tnames_disposition(root, rows):
+    if TNAMES_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), TNAMES_TAG,
+                                    TNAMES_SUBJECTS, plain_revert=True)
+    return None
+
+
+def walk_binding(root):
+    """Apply the figure walks only over the effective v2.39 import facts REQ-034."""
+    return _reviewed_version_binding(
+        root, walk_rows(root), walk_disposition,
+        version_tag=WALK_TAG, subjects_map=WALK_SUBJECTS, spec=WALK_SPEC,
+        predecessor=impfacts_binding, predecessor_label="v2.39 import facts", version="v2.40",
+        label="figure walks",
+    )
+
+
+def walk_delta(root, findings):
+    """Scenarios the figure walks add to REQ-034 over the import facts, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, IMPFACTS_SPEC) or "", read_text(root, WALK_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS figure walks: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def tnames_binding(root):
+    """Apply the test-name recognizers only over the effective v2.40 figure walks REQ-034."""
+    return _reviewed_version_binding(
+        root, tnames_rows(root), tnames_disposition,
+        version_tag=TNAMES_TAG, subjects_map=TNAMES_SUBJECTS, spec=TNAMES_SPEC,
+        predecessor=walk_binding, predecessor_label="v2.40 figure walks", version="v2.42",
+        label="test-name recognizers",
+    )
+
+
+def tnames_delta(root, findings):
+    """Scenarios the test-name recognizers add to REQ-034 over the figure walks, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, WALK_SPEC) or "", read_text(root, TNAMES_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS test-name recognizers: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_migbound_row(line):
+    return _is_reviewed_version_row(line, MIGBOUND_TAG, MIGBOUND_SUBJECTS)
+
+
+def migbound_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_migbound_row(line)]
+
+
+def migbound_disposition(root, rows):
+    if MIGBOUND_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), MIGBOUND_TAG,
+                                    MIGBOUND_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_rough_row(line):
+    return _is_reviewed_version_row(line, ROUGH_TAG, ROUGH_SUBJECTS)
+
+
+def rough_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_rough_row(line)]
+
+
+def rough_disposition(root, rows):
+    if ROUGH_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), ROUGH_TAG,
+                                    ROUGH_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_doccode_row(line):
+    return _is_reviewed_version_row(line, DOCCODE_TAG, DOCCODE_SUBJECTS)
+
+
+def doccode_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_doccode_row(line)]
+
+
+def doccode_disposition(root, rows):
+    if DOCCODE_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), DOCCODE_TAG,
+                                    DOCCODE_SUBJECTS, plain_revert=True)
+    return None
+
+
+def migbound_binding(root):
+    """Apply the migration bounds only over the effective v2.42 test-name recognizers REQ-034."""
+    return _reviewed_version_binding(
+        root, migbound_rows(root), migbound_disposition,
+        version_tag=MIGBOUND_TAG, subjects_map=MIGBOUND_SUBJECTS, spec=MIGBOUND_SPEC,
+        predecessor=tnames_binding, predecessor_label="v2.42 test-name recognizers", version="v2.43",
+        label="migration bounds",
+    )
+
+
+def migbound_delta(root, findings):
+    """Scenarios the migration bounds add to REQ-034 over the test-name recognizers, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, TNAMES_SPEC) or "", read_text(root, MIGBOUND_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS migration bounds: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def rough_binding(root):
+    """Apply the rough-edge markers only over the effective v2.43 migration bounds REQ-034."""
+    return _reviewed_version_binding(
+        root, rough_rows(root), rough_disposition,
+        version_tag=ROUGH_TAG, subjects_map=ROUGH_SUBJECTS, spec=ROUGH_SPEC,
+        predecessor=migbound_binding, predecessor_label="v2.43 migration bounds", version="v2.44",
+        label="rough-edge markers",
+    )
+
+
+def rough_delta(root, findings):
+    """Scenarios the rough-edge markers add to REQ-034 over the migration bounds, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, MIGBOUND_SPEC) or "", read_text(root, ROUGH_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS rough-edge markers: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def doccode_binding(root):
+    """Apply the docs and code only over the effective v2.44 rough-edge markers REQ-034."""
+    return _reviewed_version_binding(
+        root, doccode_rows(root), doccode_disposition,
+        version_tag=DOCCODE_TAG, subjects_map=DOCCODE_SUBJECTS, spec=DOCCODE_SPEC,
+        predecessor=rough_binding, predecessor_label="v2.44 rough-edge markers", version="v2.48",
+        label="docs and code",
+    )
+
+
+def doccode_delta(root, findings):
+    """Scenarios the docs and code add to REQ-034 over the rough-edge markers, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, ROUGH_SPEC) or "", read_text(root, DOCCODE_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS docs and code: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_impwit_row(line):
+    return _is_reviewed_version_row(line, IMPWIT_TAG, IMPWIT_SUBJECTS)
+
+
+def impwit_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_impwit_row(line)]
+
+
+def impwit_disposition(root, rows):
+    if IMPWIT_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), IMPWIT_TAG,
+                                    IMPWIT_SUBJECTS, plain_revert=True)
+    return None
+
+
+def impwit_binding(root):
+    """Apply the imports corroboration only over the effective v2.48 docs and code REQ-034."""
+    return _reviewed_version_binding(
+        root, impwit_rows(root), impwit_disposition,
+        version_tag=IMPWIT_TAG, subjects_map=IMPWIT_SUBJECTS, spec=IMPWIT_SPEC,
+        predecessor=doccode_binding, predecessor_label="v2.48 docs and code", version="v2.49",
+        label="imports corroboration",
+    )
+
+
+def impwit_delta(root, findings):
+    """Scenarios the imports corroboration add to REQ-034 over the docs and code, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, DOCCODE_SPEC) or "", read_text(root, IMPWIT_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS imports corroboration: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_viewlvl_row(line):
+    return _is_reviewed_version_row(line, VIEWLVL_TAG, VIEWLVL_SUBJECTS)
+
+
+def viewlvl_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_viewlvl_row(line)]
+
+
+def viewlvl_disposition(root, rows):
+    if VIEWLVL_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), VIEWLVL_TAG,
+                                    VIEWLVL_SUBJECTS, plain_revert=True)
+    return None
+
+
+def viewlvl_binding(root):
+    """Apply the view levels only over the effective v2.49 imports corroboration REQ-034."""
+    return _reviewed_version_binding(
+        root, viewlvl_rows(root), viewlvl_disposition,
+        version_tag=VIEWLVL_TAG, subjects_map=VIEWLVL_SUBJECTS, spec=VIEWLVL_SPEC,
+        predecessor=impwit_binding, predecessor_label="v2.49 imports corroboration", version="v2.50",
+        label="view levels",
+    )
+
+
+def viewlvl_delta(root, findings):
+    """Scenarios the view levels add to REQ-034 over the imports corroboration, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, IMPWIT_SPEC) or "", read_text(root, VIEWLVL_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS view levels: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_walkadv_row(line):
+    return _is_reviewed_version_row(line, WALKADV_TAG, WALKADV_SUBJECTS)
+
+
+def walkadv_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_walkadv_row(line)]
+
+
+def walkadv_disposition(root, rows):
+    if WALKADV_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), WALKADV_TAG,
+                                    WALKADV_SUBJECTS, plain_revert=True)
+    return None
+
+
+def walkadv_binding(root):
+    """Apply the walk advice only over the effective v2.50 view levels REQ-034."""
+    return _reviewed_version_binding(
+        root, walkadv_rows(root), walkadv_disposition,
+        version_tag=WALKADV_TAG, subjects_map=WALKADV_SUBJECTS, spec=WALKADV_SPEC,
+        predecessor=viewlvl_binding, predecessor_label="v2.50 view levels", version="v2.51",
+        label="walk advice",
+    )
+
+
+def walkadv_delta(root, findings):
+    """Scenarios the walk advice add to REQ-034 over the view levels, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, VIEWLVL_SPEC) or "", read_text(root, WALKADV_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS walk advice: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_walkerr_row(line):
+    return _is_reviewed_version_row(line, WALKERR_TAG, WALKERR_SUBJECTS)
+
+
+def walkerr_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_walkerr_row(line)]
+
+
+def walkerr_disposition(root, rows):
+    if WALKERR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), WALKERR_TAG,
+                                    WALKERR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def walkerr_binding(root):
+    """Apply the walk errata only over the effective v2.51 walk advice REQ-034."""
+    return _reviewed_version_binding(
+        root, walkerr_rows(root), walkerr_disposition,
+        version_tag=WALKERR_TAG, subjects_map=WALKERR_SUBJECTS, spec=WALKERR_SPEC,
+        predecessor=walkadv_binding, predecessor_label="v2.51 walk advice", version="v2.53",
+        label="walk errata",
+    )
+
+
+def walkerr_delta(root, findings):
+    """Scenarios the walk errata add to REQ-034 over the walk advice, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, WALKADV_SPEC) or "", read_text(root, WALKERR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS walk errata: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_codeex_row(line):
+    return _is_reviewed_version_row(line, CODEEX_TAG, CODEEX_SUBJECTS)
+
+
+def codeex_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_codeex_row(line)]
+
+
+def codeex_disposition(root, rows):
+    if CODEEX_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CODEEX_TAG,
+                                    CODEEX_SUBJECTS, plain_revert=True)
+    return None
+
+
+def codeex_binding(root):
+    """Apply the code excerpts only over the effective v2.53 walk errata REQ-034."""
+    return _reviewed_version_binding(
+        root, codeex_rows(root), codeex_disposition,
+        version_tag=CODEEX_TAG, subjects_map=CODEEX_SUBJECTS, spec=CODEEX_SPEC,
+        predecessor=walkerr_binding, predecessor_label="v2.53 walk errata", version="v2.54",
+        label="code excerpts",
+    )
+
+
+def codeex_delta(root, findings):
+    """Scenarios the code excerpts add to REQ-034 over the walk errata, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, WALKERR_SPEC) or "", read_text(root, CODEEX_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS code excerpts: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_vlerr_row(line):
+    return _is_reviewed_version_row(line, VLERR_TAG, VLERR_SUBJECTS)
+
+
+def vlerr_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_vlerr_row(line)]
+
+
+def vlerr_disposition(root, rows):
+    if VLERR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), VLERR_TAG,
+                                    VLERR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def vlerr_binding(root):
+    """Apply the view levels errata only over the effective v2.54 code excerpts REQ-034."""
+    return _reviewed_version_binding(
+        root, vlerr_rows(root), vlerr_disposition,
+        version_tag=VLERR_TAG, subjects_map=VLERR_SUBJECTS, spec=VLERR_SPEC,
+        predecessor=codeex_binding, predecessor_label="v2.54 code excerpts", version="v2.55",
+        label="view levels errata",
+    )
+
+
+def vlerr_delta(root, findings):
+    """Scenarios the view levels errata add to REQ-034 over the code excerpts, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CODEEX_SPEC) or "", read_text(root, VLERR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS view levels errata: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_cxerr_row(line):
+    return _is_reviewed_version_row(line, CXERR_TAG, CXERR_SUBJECTS)
+
+
+def cxerr_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_cxerr_row(line)]
+
+
+def cxerr_disposition(root, rows):
+    if CXERR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CXERR_TAG,
+                                    CXERR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def cxerr_binding(root):
+    """Apply the code excerpts errata only over the effective v2.55 view levels errata REQ-034."""
+    return _reviewed_version_binding(
+        root, cxerr_rows(root), cxerr_disposition,
+        version_tag=CXERR_TAG, subjects_map=CXERR_SUBJECTS, spec=CXERR_SPEC,
+        predecessor=vlerr_binding, predecessor_label="v2.55 view levels errata", version="v2.56",
+        label="code excerpts errata",
+    )
+
+
+def cxerr_delta(root, findings):
+    """Scenarios the code excerpts errata add to REQ-034 over the view levels errata, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, VLERR_SPEC) or "", read_text(root, CXERR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS code excerpts errata: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_idscr_row(line):
+    return _is_reviewed_version_row(line, IDSCR_TAG, IDSCR_SUBJECTS)
+
+
+def idscr_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_idscr_row(line)]
+
+
+def idscr_disposition(root, rows):
+    if IDSCR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), IDSCR_TAG,
+                                    IDSCR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def idscr_binding(root):
+    """Apply the identity screening only over the effective v2.56 code excerpts errata REQ-034."""
+    return _reviewed_version_binding(
+        root, idscr_rows(root), idscr_disposition,
+        version_tag=IDSCR_TAG, subjects_map=IDSCR_SUBJECTS, spec=IDSCR_SPEC,
+        predecessor=cxerr_binding, predecessor_label="v2.56 code excerpts errata", version="v2.57",
+        label="identity screening",
+    )
+
+
+def idscr_delta(root, findings):
+    """Scenarios the identity screening add to REQ-034 over the code excerpts errata, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CXERR_SPEC) or "", read_text(root, IDSCR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS identity screening: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_wcov_row(line):
+    return _is_reviewed_version_row(line, WCOV_TAG, WCOV_SUBJECTS)
+
+
+def wcov_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_wcov_row(line)]
+
+
+def wcov_disposition(root, rows):
+    if WCOV_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), WCOV_TAG,
+                                    WCOV_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_chlog_row(line):
+    return _is_reviewed_version_row(line, CHLOG_TAG, CHLOG_SUBJECTS)
+
+
+def chlog_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_chlog_row(line)]
+
+
+def chlog_disposition(root, rows):
+    if CHLOG_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CHLOG_TAG,
+                                    CHLOG_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_cliffs_row(line):
+    return _is_reviewed_version_row(line, CLIFFS_TAG, CLIFFS_SUBJECTS)
+
+
+def cliffs_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_cliffs_row(line)]
+
+
+def cliffs_disposition(root, rows):
+    if CLIFFS_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CLIFFS_TAG,
+                                    CLIFFS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def wcov_binding(root):
+    """Apply the walk coverage only over the effective v2.57 identity screening REQ-034."""
+    return _reviewed_version_binding(
+        root, wcov_rows(root), wcov_disposition,
+        version_tag=WCOV_TAG, subjects_map=WCOV_SUBJECTS, spec=WCOV_SPEC,
+        predecessor=idscr_binding, predecessor_label="v2.57 identity screening", version="v2.58",
+        label="walk coverage",
+    )
+
+
+def wcov_delta(root, findings):
+    """Scenarios the walk coverage add to REQ-034 over the identity screening, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, IDSCR_SPEC) or "", read_text(root, WCOV_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS walk coverage: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def chlog_binding(root):
+    """Apply the changelog timeline only over the effective v2.58 walk coverage REQ-034."""
+    return _reviewed_version_binding(
+        root, chlog_rows(root), chlog_disposition,
+        version_tag=CHLOG_TAG, subjects_map=CHLOG_SUBJECTS, spec=CHLOG_SPEC,
+        predecessor=wcov_binding, predecessor_label="v2.58 walk coverage", version="v2.61",
+        label="changelog timeline",
+    )
+
+
+def chlog_delta(root, findings):
+    """Scenarios the changelog timeline adds to REQ-034 over the walk coverage, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, WCOV_SPEC) or "", read_text(root, CHLOG_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS changelog timeline: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def cliffs_binding(root):
+    """Apply the cliffs only over the effective v2.61 changelog timeline REQ-034."""
+    return _reviewed_version_binding(
+        root, cliffs_rows(root), cliffs_disposition,
+        version_tag=CLIFFS_TAG, subjects_map=CLIFFS_SUBJECTS, spec=CLIFFS_SPEC,
+        predecessor=chlog_binding, predecessor_label="v2.61 changelog timeline", version="v2.62",
+        label="cliffs",
+    )
+
+
+def cliffs_delta(root, findings):
+    """Scenarios the cliffs add to REQ-034 over the changelog timeline, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CHLOG_SPEC) or "", read_text(root, CLIFFS_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS cliffs: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_hpole_row(line):
+    return _is_reviewed_version_row(line, HPOLE_TAG, HPOLE_SUBJECTS)
+
+
+def hpole_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_hpole_row(line)]
+
+
+def hpole_disposition(root, rows):
+    if HPOLE_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), HPOLE_TAG,
+                                    HPOLE_SUBJECTS, plain_revert=True)
+    return None
+
+
+def hpole_binding(root):
+    """Apply the hero Poles only over the effective v2.62 cliffs REQ-034."""
+    return _reviewed_version_binding(
+        root, hpole_rows(root), hpole_disposition,
+        version_tag=HPOLE_TAG, subjects_map=HPOLE_SUBJECTS, spec=HPOLE_SPEC,
+        predecessor=cliffs_binding, predecessor_label="v2.62 cliffs", version="v2.59",
+        label="hero Poles",
+    )
+
+
+def hpole_delta(root, findings):
+    """Scenarios the hero Poles add to REQ-034 over the cliffs, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CLIFFS_SPEC) or "", read_text(root, HPOLE_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS hero Poles: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_hfig_row(line):
+    return _is_reviewed_version_row(line, HFIG_TAG, HFIG_SUBJECTS)
+
+
+def hfig_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_hfig_row(line)]
+
+
+def hfig_disposition(root, rows):
+    if HFIG_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), HFIG_TAG,
+                                    HFIG_SUBJECTS, plain_revert=True)
+    return None
+
+
+def hfig_binding(root):
+    """Apply the HTML figure kinds only over the effective v2.59 hero Poles REQ-034."""
+    return _reviewed_version_binding(
+        root, hfig_rows(root), hfig_disposition,
+        version_tag=HFIG_TAG, subjects_map=HFIG_SUBJECTS, spec=HFIG_SPEC,
+        predecessor=hpole_binding, predecessor_label="v2.59 hero Poles", version="v2.64",
+        label="HTML figure kinds",
+    )
+
+
+def hfig_delta(root, findings):
+    """Scenarios the HTML figure kinds add to REQ-034 over the hero Poles, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, HPOLE_SPEC) or "", read_text(root, HFIG_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS HTML figure kinds: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_rdep_row(line):
+    return _is_reviewed_version_row(line, RDEP_TAG, RDEP_SUBJECTS)
+
+
+def rdep_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_rdep_row(line)]
+
+
+def rdep_disposition(root, rows):
+    if RDEP_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), RDEP_TAG,
+                                    RDEP_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_cleq_row(line):
+    return _is_reviewed_version_row(line, CLEQ_TAG, CLEQ_SUBJECTS)
+
+
+def cleq_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_cleq_row(line)]
+
+
+def cleq_disposition(root, rows):
+    if CLEQ_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CLEQ_TAG,
+                                    CLEQ_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_tuc_row(line):
+    return _is_reviewed_version_row(line, TUC_TAG, TUC_SUBJECTS)
+
+
+def tuc_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_tuc_row(line)]
+
+
+def tuc_disposition(root, rows):
+    if TUC_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), TUC_TAG,
+                                    TUC_SUBJECTS, plain_revert=True)
+    return None
+
+
+def is_sal_row(line):
+    return _is_reviewed_version_row(line, SAL_TAG, SAL_SUBJECTS)
+
+
+def is_rex_row(line):
+    return _is_reviewed_version_row(line, REX_TAG, REX_SUBJECTS)
+
+
+def sal_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_sal_row(line)]
+
+
+def rex_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_rex_row(line)]
+
+
+def sal_disposition(root, rows):
+    if SAL_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), SAL_TAG,
+                                    SAL_SUBJECTS, plain_revert=True)
+def rex_disposition(root, rows):
+    if REX_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), REX_TAG,
+                                    REX_SUBJECTS, plain_revert=True)
+    return None
+
+
+def rdep_binding(root):
+    """Apply the reading depth only over the effective v2.64 HTML figure kinds REQ-034."""
+    return _reviewed_version_binding(
+        root, rdep_rows(root), rdep_disposition,
+        version_tag=RDEP_TAG, subjects_map=RDEP_SUBJECTS, spec=RDEP_SPEC,
+        predecessor=hfig_binding, predecessor_label="v2.64 HTML figure kinds", version="v2.65",
+        label="reading depth",
+    )
+
+
+def rdep_delta(root, findings):
+    """Scenarios the reading depth adds to REQ-034 over the HTML figure kinds, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, HFIG_SPEC) or "", read_text(root, RDEP_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS reading depth: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def sal_binding(root):
+    """Apply the salience ranking only over the effective v2.65 reading depth REQ-034."""
+    return _reviewed_version_binding(
+        root, sal_rows(root), sal_disposition,
+        version_tag=SAL_TAG, subjects_map=SAL_SUBJECTS, spec=SAL_SPEC,
+        predecessor=rdep_binding, predecessor_label="v2.65 reading depth", version="v2.80",
+        label="salience ranking",
+    )
+
+
+def sal_delta(root, findings):
+    """Scenarios the salience ranking adds to REQ-034 over the reading depth, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, RDEP_SPEC) or "", read_text(root, SAL_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS salience ranking: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def rex_binding(root):
+    """Apply the running example only over the effective v2.80 salience ranking REQ-034."""
+    return _reviewed_version_binding(
+        root, rex_rows(root), rex_disposition,
+        version_tag=REX_TAG, subjects_map=REX_SUBJECTS, spec=REX_SPEC,
+        predecessor=sal_binding, predecessor_label="v2.80 salience ranking", version="v2.66",
+        label="running example",
+    )
+
+
+def rex_delta(root, findings):
+    """Scenarios the running example adds to REQ-034 over the salience ranking, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, SAL_SPEC) or "", read_text(root, REX_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS running example: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_stf_row(line):
+    return _is_reviewed_version_row(line, STF_TAG, STF_SUBJECTS)
+
+
+def stf_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_stf_row(line)]
+
+
+def stf_disposition(root, rows):
+    if STF_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), STF_TAG,
+                                    STF_SUBJECTS, plain_revert=True)
+    return None
+
+
+def stf_binding(root):
+    """Apply the state figures only over the effective v2.66 running example REQ-034."""
+    return _reviewed_version_binding(
+        root, stf_rows(root), stf_disposition,
+        version_tag=STF_TAG, subjects_map=STF_SUBJECTS, spec=STF_SPEC,
+        predecessor=rex_binding, predecessor_label="v2.66 running example", version="v2.67",
+        label="state figures",
+    )
+
+
+def stf_delta(root, findings):
+    """Scenarios the state figures add to REQ-034 over the running example, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, REX_SPEC) or "", read_text(root, STF_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS state figures: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_vscreen_row(line):
+    return _is_reviewed_version_row(line, VSCREEN_TAG, VSCREEN_SUBJECTS)
+
+
+def vscreen_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_vscreen_row(line)]
+
+
+def vscreen_disposition(root, rows):
+    if VSCREEN_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), VSCREEN_TAG,
+                                    VSCREEN_SUBJECTS, plain_revert=True)
+    return None
+
+
+def vscreen_binding(root):
+    """Apply the verdict screening only over the effective v2.28 coverage hold, the REQ-035 text it replaces.
+
+    The census composes it after the REQ-034 chain for ordering alone; its predecessor is the requirement
+    it replaces, so a veto of v2.28 leaves it pending rather than reinstating the vetoed text through it.
+    """
+    return _reviewed_version_binding(
+        root, vscreen_rows(root), vscreen_disposition,
+        version_tag=VSCREEN_TAG, subjects_map=VSCREEN_SUBJECTS, spec=VSCREEN_SPEC,
+        predecessor=covhold_binding, predecessor_label="v2.28 coverage hold", version="v2.63",
+        label="verdict screening",
+    )
+
+
+def vscreen_delta(root, findings):
+    """Scenarios the verdict screening adds to REQ-035 over the v2.28 coverage hold, counted from both texts."""
+    counts = []
+    for text in (read_text(root, COVHOLD_SPEC) or "", read_text(root, VSCREEN_SPEC) or ""):
+        members = [len(block["scenarios"]) for block in _polaris_blocks_manual(text)
+                   if block["section"] == "MODIFIED" and tuple(block["ids"]) == VSCREEN_REPLACES]
+        if len(members) != 1:
+            findings.append("POLARIS verdict screening: cannot count predecessor and successor for 035")
+            return 0
+        counts.append(members[0])
+    return counts[1] - counts[0]
+
+
+def cleq_binding(root):
+    """Apply the claim-ledger equality only over the effective v2.67 state figures REQ-034."""
+    return _reviewed_version_binding(
+        root, cleq_rows(root), cleq_disposition,
+        version_tag=CLEQ_TAG, subjects_map=CLEQ_SUBJECTS, spec=CLEQ_SPEC,
+        predecessor=stf_binding, predecessor_label="v2.67 state figures", version="v2.83",
+        label="claim-ledger equality",
+    )
+
+
+def cleq_delta(root, findings):
+    """Scenarios the claim-ledger equality adds to REQ-034 over the state figures, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, STF_SPEC) or "", read_text(root, CLEQ_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS claim-ledger equality: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def tuc_binding(root):
+    """Apply the top-unit coverage only over the effective v2.83 claim-ledger equality REQ-034."""
+    return _reviewed_version_binding(
+        root, tuc_rows(root), tuc_disposition,
+        version_tag=TUC_TAG, subjects_map=TUC_SUBJECTS, spec=TUC_SPEC,
+        predecessor=cleq_binding, predecessor_label="v2.83 claim-ledger equality", version="v2.84",
+        label="top-unit coverage",
+    )
+
+
+def tuc_delta(root, findings):
+    """Scenarios the top-unit coverage adds to REQ-034 over the claim-ledger equality, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CLEQ_SPEC) or "", read_text(root, TUC_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS top-unit coverage: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_stferr_row(line):
+    return _is_reviewed_version_row(line, STFERR_TAG, STFERR_SUBJECTS)
+
+
+def stferr_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_stferr_row(line)]
+
+
+def stferr_disposition(root, rows):
+    if STFERR_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), STFERR_TAG,
+                                    STFERR_SUBJECTS, plain_revert=True)
+    return None
+
+
+def stferr_binding(root):
+    """Apply the state figure errata only over the effective v2.84 top-unit coverage REQ-034."""
+    return _reviewed_version_binding(
+        root, stferr_rows(root), stferr_disposition,
+        version_tag=STFERR_TAG, subjects_map=STFERR_SUBJECTS, spec=STFERR_SPEC,
+        predecessor=tuc_binding, predecessor_label="v2.84 top-unit coverage", version="v2.68",
+        label="state figure errata",
+    )
+
+
+def stferr_delta(root, findings):
+    """Scenarios the state figure errata add to REQ-034 over the top-unit coverage, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, TUC_SPEC) or "", read_text(root, STFERR_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS state figure errata: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_clip_row(line):
+    return _is_reviewed_version_row(line, CLIP_TAG, CLIP_SUBJECTS)
+
+
+def clip_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_clip_row(line)]
+
+
+def clip_disposition(root, rows):
+    if CLIP_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CLIP_TAG,
+                                    CLIP_SUBJECTS, plain_revert=True)
+    return None
+
+
+def clip_binding(root):
+    """Apply the CLI and library packs only over the effective v2.68 state figure errata REQ-034."""
+    return _reviewed_version_binding(
+        root, clip_rows(root), clip_disposition,
+        version_tag=CLIP_TAG, subjects_map=CLIP_SUBJECTS, spec=CLIP_SPEC,
+        predecessor=stferr_binding, predecessor_label="v2.68 state figure errata", version="v2.69",
+        label="CLI and library packs",
+    )
+
+
+def clip_delta(root, findings):
+    """Scenarios the CLI and library packs add to REQ-034 over the state figure errata, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, STFERR_SPEC) or "", read_text(root, CLIP_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS CLI and library packs: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_sizecov_row(line):
+    return _is_reviewed_version_row(line, SIZECOV_TAG, SIZECOV_SUBJECTS)
+
+
+def sizecov_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_sizecov_row(line)]
+
+
+def sizecov_disposition(root, rows):
+    if SIZECOV_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), SIZECOV_TAG,
+                                    SIZECOV_SUBJECTS, plain_revert=True)
+    return None
+
+
+def sizecov_binding(root):
+    """Apply the size and coverage only over the effective v2.69 CLI and library packs REQ-034."""
+    return _reviewed_version_binding(
+        root, sizecov_rows(root), sizecov_disposition,
+        version_tag=SIZECOV_TAG, subjects_map=SIZECOV_SUBJECTS, spec=SIZECOV_SPEC,
+        predecessor=clip_binding, predecessor_label="v2.69 CLI and library packs", version="v2.70",
+        label="size and coverage",
+    )
+
+
+def sizecov_delta(root, findings):
+    """Scenarios the size and coverage add to REQ-034 over the CLI and library packs, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, CLIP_SPEC) or "", read_text(root, SIZECOV_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS size and coverage: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_exprem_row(line):
+    return _is_reviewed_version_row(line, EXPREM_TAG, EXPREM_SUBJECTS)
+
+
+def exprem_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_exprem_row(line)]
+
+
+def exprem_disposition(root, rows):
+    if EXPREM_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), EXPREM_TAG,
+                                    EXPREM_SUBJECTS, plain_revert=True)
+    return None
+
+
+def exprem_binding(root):
+    """Apply the example premise only over the effective v2.70 Size and coverage REQ-034."""
+    return _reviewed_version_binding(
+        root, exprem_rows(root), exprem_disposition,
+        version_tag=EXPREM_TAG, subjects_map=EXPREM_SUBJECTS, spec=EXPREM_SPEC,
+        predecessor=sizecov_binding, predecessor_label="v2.70 Size and coverage", version="v2.71",
+        label="example premise",
+    )
+
+
+def exprem_delta(root, findings):
+    """Scenarios the example premise adds to REQ-034 over the Size and coverage, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, SIZECOV_SPEC) or "", read_text(root, EXPREM_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS example premise: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_drc_row(line):
+    return _is_reviewed_version_row(line, DRC_TAG, DRC_SUBJECTS)
+
+
+def drc_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_drc_row(line)]
+
+
+def drc_disposition(root, rows):
+    if DRC_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), DRC_TAG,
+                                    DRC_SUBJECTS, plain_revert=True)
+    return None
+
+
+def drc_binding(root):
+    """Apply the declarative recognizers only over the effective v2.71 Example premise REQ-034."""
+    return _reviewed_version_binding(
+        root, drc_rows(root), drc_disposition,
+        version_tag=DRC_TAG, subjects_map=DRC_SUBJECTS, spec=DRC_SPEC,
+        predecessor=exprem_binding, predecessor_label="v2.71 Example premise", version="v2.72",
+        label="declarative recognizers",
+    )
+
+
+def drc_delta(root, findings):
+    """Scenarios the declarative recognizers add to REQ-034 over the Example premise, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, EXPREM_SPEC) or "", read_text(root, DRC_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS declarative recognizers: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_atlas_row(line):
+    return _is_reviewed_version_row(line, ATLAS_TAG, ATLAS_SUBJECTS)
+
+
+def atlas_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_atlas_row(line)]
+
+
+def atlas_disposition(root, rows):
+    if ATLAS_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), ATLAS_TAG,
+                                    ATLAS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def atlas_binding(root):
+    """Apply the atlas pages only over the effective v2.72 Declarative recognizers REQ-034."""
+    return _reviewed_version_binding(
+        root, atlas_rows(root), atlas_disposition,
+        version_tag=ATLAS_TAG, subjects_map=ATLAS_SUBJECTS, spec=ATLAS_SPEC,
+        predecessor=drc_binding, predecessor_label="v2.72 Declarative recognizers", version="v2.73",
+        label="atlas pages",
+    )
+
+
+def atlas_delta(root, findings):
+    """Scenarios the atlas pages add to REQ-034 over the Declarative recognizers, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, DRC_SPEC) or "", read_text(root, ATLAS_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS atlas pages: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_pagev_row(line):
+    return _is_reviewed_version_row(line, PAGEV_TAG, PAGEV_SUBJECTS)
+
+
+def pagev_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_pagev_row(line)]
+
+
+def pagev_disposition(root, rows):
+    if PAGEV_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), PAGEV_TAG,
+                                    PAGEV_SUBJECTS, plain_revert=True)
+    return None
+
+
+def pagev_binding(root):
+    """Apply the page views only over the effective v2.73 Atlas pages REQ-034."""
+    return _reviewed_version_binding(
+        root, pagev_rows(root), pagev_disposition,
+        version_tag=PAGEV_TAG, subjects_map=PAGEV_SUBJECTS, spec=PAGEV_SPEC,
+        predecessor=atlas_binding, predecessor_label="v2.73 Atlas pages", version="v2.74",
+        label="page views",
+    )
+
+
+def pagev_delta(root, findings):
+    """Scenarios the page views add to REQ-034 over the Atlas pages, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, ATLAS_SPEC) or "", read_text(root, PAGEV_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS page views: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_dharv_row(line):
+    return _is_reviewed_version_row(line, DHARV_TAG, DHARV_SUBJECTS)
+
+
+def dharv_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_dharv_row(line)]
+
+
+def dharv_disposition(root, rows):
+    if DHARV_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), DHARV_TAG,
+                                    DHARV_SUBJECTS, plain_revert=True)
+    return None
+
+
+def dharv_binding(root):
+    """Apply the decision-record harvest only over the effective v2.74 Page views REQ-034."""
+    return _reviewed_version_binding(
+        root, dharv_rows(root), dharv_disposition,
+        version_tag=DHARV_TAG, subjects_map=DHARV_SUBJECTS, spec=DHARV_SPEC,
+        predecessor=pagev_binding, predecessor_label="v2.74 Page views", version="v2.75",
+        label="decision-record harvest",
+    )
+
+
+def dharv_delta(root, findings):
+    """Scenarios the decision-record harvest adds to REQ-034 over the Page views, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, PAGEV_SPEC) or "", read_text(root, DHARV_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS decision-record harvest: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_gterm_row(line):
+    return _is_reviewed_version_row(line, GTERM_TAG, GTERM_SUBJECTS)
+
+
+def gterm_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_gterm_row(line)]
+
+
+def gterm_disposition(root, rows):
+    if GTERM_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), GTERM_TAG,
+                                    GTERM_SUBJECTS, plain_revert=True)
+    return None
+
+
+def gterm_binding(root):
+    """Apply the glossary terms only over the effective v2.75 Decision-record harvest REQ-034."""
+    return _reviewed_version_binding(
+        root, gterm_rows(root), gterm_disposition,
+        version_tag=GTERM_TAG, subjects_map=GTERM_SUBJECTS, spec=GTERM_SPEC,
+        predecessor=dharv_binding, predecessor_label="v2.75 Decision-record harvest", version="v2.76",
+        label="glossary terms",
+    )
+
+
+def gterm_delta(root, findings):
+    """Scenarios the glossary terms add to REQ-034 over the Decision-record harvest, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, DHARV_SPEC) or "", read_text(root, GTERM_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS glossary terms: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_depview_row(line):
+    return _is_reviewed_version_row(line, DEPVIEW_TAG, DEPVIEW_SUBJECTS)
+
+
+def depview_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_depview_row(line)]
+
+
+def depview_disposition(root, rows):
+    if DEPVIEW_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), DEPVIEW_TAG,
+                                    DEPVIEW_SUBJECTS, plain_revert=True)
+    return None
+
+
+def depview_binding(root):
+    """Apply the deployment view only over the effective v2.76 glossary terms REQ-034."""
+    return _reviewed_version_binding(
+        root, depview_rows(root), depview_disposition,
+        version_tag=DEPVIEW_TAG, subjects_map=DEPVIEW_SUBJECTS, spec=DEPVIEW_SPEC,
+        predecessor=gterm_binding, predecessor_label="v2.76 glossary terms", version="v2.77",
+        label="deployment view",
+    )
+
+
+def depview_delta(root, findings):
+    """Scenarios the deployment view add to REQ-034 over the glossary terms, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, GTERM_SPEC) or "", read_text(root, DEPVIEW_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS deployment view: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_tord_row(line):
+    return _is_reviewed_version_row(line, TORD_TAG, TORD_SUBJECTS)
+
+
+def tord_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_tord_row(line)]
+
+
+def tord_disposition(root, rows):
+    if TORD_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), TORD_TAG,
+                                    TORD_SUBJECTS, plain_revert=True)
+    return None
+
+
+def tord_binding(root):
+    """Apply the term order only over the effective v2.77 deployment view REQ-034."""
+    return _reviewed_version_binding(
+        root, tord_rows(root), tord_disposition,
+        version_tag=TORD_TAG, subjects_map=TORD_SUBJECTS, spec=TORD_SPEC,
+        predecessor=depview_binding, predecessor_label="v2.77 deployment view", version="v2.78",
+        label="term order",
+    )
+
+
+def tord_delta(root, findings):
+    """Scenarios the term order adds to REQ-034 over the deployment view, counted from both texts."""
+    added = p5_advice_member_delta(read_text(root, DEPVIEW_SPEC) or "", read_text(root, TORD_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS term order: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def is_leanrun_row(line):
+    return _is_reviewed_version_row(line, LEANRUN_TAG, LEANRUN_SUBJECTS)
+
+
+def leanrun_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_leanrun_row(line)]
+
+
+def leanrun_disposition(root, rows):
+    if LEANRUN_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), LEANRUN_TAG,
+                                    LEANRUN_SUBJECTS, plain_revert=True)
+    return None
+
+
+def leanrun_binding(root):
+    """Apply the URL lean run only over the effective v2.1 URL declared-source REQ-025 and REQ-047."""
+    return _reviewed_version_binding(
+        root, leanrun_rows(root), leanrun_disposition,
+        version_tag=LEANRUN_TAG, subjects_map=LEANRUN_SUBJECTS, spec=LEANRUN_SPEC,
+        predecessor=url_source_binding, predecessor_label="v2.1 URL declared-source", version="v2.46",
+        label="URL lean run",
+    )
+
+
+def leanrun_delta(root, findings):
+    """Scenarios the URL lean run changes in REQ-025 and REQ-047 over v2.1, counted from both texts."""
+    counts = []
+    for text in (read_text(root, URL_SOURCE_SPEC) or "", read_text(root, LEANRUN_SPEC) or ""):
+        total = 0
+        for ident in LEANRUN_REPLACES:
+            members = [len(block["scenarios"]) for block in _polaris_blocks_manual(text)
+                       if block["section"] == "MODIFIED" and tuple(block["ids"]) == (ident,)]
+            if len(members) != 1:
+                findings.append(f"POLARIS URL lean run: cannot count predecessor and successor for {ident[-3:]}")
+                return 0
+            total += members[0]
+        counts.append(total)
+    return counts[1] - counts[0]
+
+
+def is_urlalign_row(line):
+    return _is_reviewed_version_row(line, URLALIGN_TAG, URLALIGN_SUBJECTS)
+
+
+def urlalign_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_urlalign_row(line)]
+
+
+def urlalign_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), URLALIGN_TAG,
+                                    URLALIGN_SUBJECTS, plain_revert=True)
+    return None
+
+
+def urlalign_predecessors(root):
+    predecessors = (leanrun_binding, session_usage_binding, vscreen_binding, treeread_binding)
+    return ("effective" if all(binding(root)[0] is not None for binding in predecessors) else None, [], [])
+
+
+def urlalign_binding(root):
+    """Apply the attended URL supervisor over the lean run and exact member predecessors."""
+    return _reviewed_version_binding(
+        root, urlalign_rows(root), urlalign_disposition,
+        version_tag=URLALIGN_TAG, subjects_map=URLALIGN_SUBJECTS, spec=URLALIGN_SPEC,
+        predecessor=urlalign_predecessors,
+        predecessor_label="v2.46 lean run and member versions v2.45, v2.63 and v2.18",
+        version="v2.85", label="attended URL supervisor",
+    )
+
+
+def urlalign_population(root, current, findings):
+    """Read the exact three pre-amendment members with both parsers."""
+    restored = dict(current)
+    for ident, rel in URLALIGN_PRIOR_SPECS.items():
+        text = read_text(root, rel) or ""
+        by_id = [(name, scenarios) for kind, ids, name, scenarios in _polaris_blocks_regex(text)
+                 if kind == "MODIFIED" and tuple(ids) == (ident,)]
+        by_name = [(block["name"], block["scenarios"]) for block in _polaris_blocks_manual(text)
+                   if block["section"] == "MODIFIED" and tuple(block["ids"]) == (ident,)]
+        if len(by_id) != 1 or by_id != by_name or ident not in current:
+            findings.append(f"POLARIS attended URL supervisor: cannot restore prior {ident} from {rel}")
+            return None
+        name, scenarios = by_id[0]
+        restored[ident] = {"name": name, "scenarios": scenarios}
+    return restored
+
+
+def urlalign_delta(root, findings):
+    baseline = urlalign_population(root, dict.fromkeys(URLALIGN_REPLACES), findings)
+    if baseline is None:
+        return 0
+    successor = read_text(root, URLALIGN_SPEC) or ""
+    by_id, id_errors = compose_figure_by_id(baseline, successor, URLALIGN_REPLACES)
+    by_name, name_errors = compose_figure_by_name(baseline, successor, URLALIGN_REPLACES)
+    if id_errors or name_errors or by_id != by_name:
+        findings.append("POLARIS attended URL supervisor: replacement delta methods disagree")
+        return 0
+    return sum(len(by_id[ident]["scenarios"]) - len(baseline[ident]["scenarios"])
+               for ident in URLALIGN_REPLACES)
 
 
 def vbase_screening_git_matches(root, git_root, claims, historical, retirement, source, commit):
@@ -4735,6 +7013,15 @@ def check_outcomes(root, report):
         subjects_seen += STEP_MEASURES_BOUND_PARTS
     r1 += step_measures_records
     r2 += step_measures_subjects
+    session_usage_retired_by = session_usage_disposition(root, session_usage_rows(root))
+    session_usage_amendment, session_usage_records, session_usage_subjects = session_usage_binding(root)
+    if session_usage_retired_by:
+        records += 2
+    elif session_usage_amendment is not None or session_usage_records or session_usage_subjects:
+        records += 1
+        subjects_seen += SESSION_USAGE_BOUND_PARTS
+    r1 += session_usage_records
+    r2 += session_usage_subjects
     covhold_retired_by = covhold_disposition(root, covhold_rows(root))
     covhold_amendment, covhold_records, covhold_subjects = covhold_binding(root)
     if covhold_retired_by:
@@ -4786,6 +7073,374 @@ def check_outcomes(root, report):
         subjects_seen += len(VBASE_SCREENING_SUBJECTS)
     r1 += screening_records
     r2 += screening_subjects
+    choice_retired_by = choice_disposition(root, choice_rows(root))
+    choice_amendment, choice_records, choice_subjects = choice_binding(root)
+    if choice_retired_by:
+        records += 2
+    elif choice_amendment is not None or choice_records or choice_subjects:
+        records += 1
+        subjects_seen += CHOICE_BOUND_PARTS
+    r1 += choice_records
+    r2 += choice_subjects
+    migpar_retired_by = migpar_disposition(root, migpar_rows(root))
+    migpar_amendment, migpar_records, migpar_subjects = migpar_binding(root)
+    if migpar_retired_by:
+        records += 2
+    elif migpar_amendment is not None or migpar_records or migpar_subjects:
+        records += 1
+        subjects_seen += MIGPAR_BOUND_PARTS
+    r1 += migpar_records
+    r2 += migpar_subjects
+    impfacts_retired_by = impfacts_disposition(root, impfacts_rows(root))
+    impfacts_amendment, impfacts_records, impfacts_subjects = impfacts_binding(root)
+    if impfacts_retired_by:
+        records += 2
+    elif impfacts_amendment is not None or impfacts_records or impfacts_subjects:
+        records += 1
+        subjects_seen += IMPFACTS_BOUND_PARTS
+    r1 += impfacts_records
+    r2 += impfacts_subjects
+    walk_retired_by = walk_disposition(root, walk_rows(root))
+    walk_amendment, walk_records, walk_subjects = walk_binding(root)
+    if walk_retired_by:
+        records += 2
+    elif walk_amendment is not None or walk_records or walk_subjects:
+        records += 1
+        subjects_seen += WALK_BOUND_PARTS
+    r1 += walk_records
+    r2 += walk_subjects
+    tnames_retired_by = tnames_disposition(root, tnames_rows(root))
+    tnames_amendment, tnames_records, tnames_subjects = tnames_binding(root)
+    if tnames_retired_by:
+        records += 2
+    elif tnames_amendment is not None or tnames_records or tnames_subjects:
+        records += 1
+        subjects_seen += TNAMES_BOUND_PARTS
+    r1 += tnames_records
+    r2 += tnames_subjects
+    migbound_retired_by = migbound_disposition(root, migbound_rows(root))
+    migbound_amendment, migbound_records, migbound_subjects = migbound_binding(root)
+    if migbound_retired_by:
+        records += 2
+    elif migbound_amendment is not None or migbound_records or migbound_subjects:
+        records += 1
+        subjects_seen += MIGBOUND_BOUND_PARTS
+    r1 += migbound_records
+    r2 += migbound_subjects
+    rough_retired_by = rough_disposition(root, rough_rows(root))
+    rough_amendment, rough_records, rough_subjects = rough_binding(root)
+    if rough_retired_by:
+        records += 2
+    elif rough_amendment is not None or rough_records or rough_subjects:
+        records += 1
+        subjects_seen += ROUGH_BOUND_PARTS
+    r1 += rough_records
+    r2 += rough_subjects
+    doccode_retired_by = doccode_disposition(root, doccode_rows(root))
+    doccode_amendment, doccode_records, doccode_subjects = doccode_binding(root)
+    if doccode_retired_by:
+        records += 2
+    elif doccode_amendment is not None or doccode_records or doccode_subjects:
+        records += 1
+        subjects_seen += DOCCODE_BOUND_PARTS
+    r1 += doccode_records
+    r2 += doccode_subjects
+    impwit_retired_by = impwit_disposition(root, impwit_rows(root))
+    impwit_amendment, impwit_records, impwit_subjects = impwit_binding(root)
+    if impwit_retired_by:
+        records += 2
+    elif impwit_amendment is not None or impwit_records or impwit_subjects:
+        records += 1
+        subjects_seen += IMPWIT_BOUND_PARTS
+    r1 += impwit_records
+    r2 += impwit_subjects
+    viewlvl_retired_by = viewlvl_disposition(root, viewlvl_rows(root))
+    viewlvl_amendment, viewlvl_records, viewlvl_subjects = viewlvl_binding(root)
+    if viewlvl_retired_by:
+        records += 2
+    elif viewlvl_amendment is not None or viewlvl_records or viewlvl_subjects:
+        records += 1
+        subjects_seen += VIEWLVL_BOUND_PARTS
+    r1 += viewlvl_records
+    r2 += viewlvl_subjects
+    walkadv_retired_by = walkadv_disposition(root, walkadv_rows(root))
+    walkadv_amendment, walkadv_records, walkadv_subjects = walkadv_binding(root)
+    if walkadv_retired_by:
+        records += 2
+    elif walkadv_amendment is not None or walkadv_records or walkadv_subjects:
+        records += 1
+        subjects_seen += WALKADV_BOUND_PARTS
+    r1 += walkadv_records
+    r2 += walkadv_subjects
+    walkerr_retired_by = walkerr_disposition(root, walkerr_rows(root))
+    walkerr_amendment, walkerr_records, walkerr_subjects = walkerr_binding(root)
+    if walkerr_retired_by:
+        records += 2
+    elif walkerr_amendment is not None or walkerr_records or walkerr_subjects:
+        records += 1
+        subjects_seen += WALKERR_BOUND_PARTS
+    r1 += walkerr_records
+    r2 += walkerr_subjects
+    codeex_retired_by = codeex_disposition(root, codeex_rows(root))
+    codeex_amendment, codeex_records, codeex_subjects = codeex_binding(root)
+    if codeex_retired_by:
+        records += 2
+    elif codeex_amendment is not None or codeex_records or codeex_subjects:
+        records += 1
+        subjects_seen += CODEEX_BOUND_PARTS
+    r1 += codeex_records
+    r2 += codeex_subjects
+    vlerr_retired_by = vlerr_disposition(root, vlerr_rows(root))
+    vlerr_amendment, vlerr_records, vlerr_subjects = vlerr_binding(root)
+    if vlerr_retired_by:
+        records += 2
+    elif vlerr_amendment is not None or vlerr_records or vlerr_subjects:
+        records += 1
+        subjects_seen += VLERR_BOUND_PARTS
+    r1 += vlerr_records
+    r2 += vlerr_subjects
+    cxerr_retired_by = cxerr_disposition(root, cxerr_rows(root))
+    cxerr_amendment, cxerr_records, cxerr_subjects = cxerr_binding(root)
+    if cxerr_retired_by:
+        records += 2
+    elif cxerr_amendment is not None or cxerr_records or cxerr_subjects:
+        records += 1
+        subjects_seen += CXERR_BOUND_PARTS
+    r1 += cxerr_records
+    r2 += cxerr_subjects
+    idscr_retired_by = idscr_disposition(root, idscr_rows(root))
+    idscr_amendment, idscr_records, idscr_subjects = idscr_binding(root)
+    if idscr_retired_by:
+        records += 2
+    elif idscr_amendment is not None or idscr_records or idscr_subjects:
+        records += 1
+        subjects_seen += IDSCR_BOUND_PARTS
+    r1 += idscr_records
+    r2 += idscr_subjects
+    wcov_retired_by = wcov_disposition(root, wcov_rows(root))
+    wcov_amendment, wcov_records, wcov_subjects = wcov_binding(root)
+    if wcov_retired_by:
+        records += 2
+    elif wcov_amendment is not None or wcov_records or wcov_subjects:
+        records += 1
+        subjects_seen += WCOV_BOUND_PARTS
+    r1 += wcov_records
+    r2 += wcov_subjects
+    chlog_retired_by = chlog_disposition(root, chlog_rows(root))
+    chlog_amendment, chlog_records, chlog_subjects = chlog_binding(root)
+    if chlog_retired_by:
+        records += 2
+    elif chlog_amendment is not None or chlog_records or chlog_subjects:
+        records += 1
+        subjects_seen += CHLOG_BOUND_PARTS
+    r1 += chlog_records
+    r2 += chlog_subjects
+    cliffs_retired_by = cliffs_disposition(root, cliffs_rows(root))
+    cliffs_amendment, cliffs_records, cliffs_subjects = cliffs_binding(root)
+    if cliffs_retired_by:
+        records += 2
+    elif cliffs_amendment is not None or cliffs_records or cliffs_subjects:
+        records += 1
+        subjects_seen += CLIFFS_BOUND_PARTS
+    r1 += cliffs_records
+    r2 += cliffs_subjects
+    hpole_retired_by = hpole_disposition(root, hpole_rows(root))
+    hpole_amendment, hpole_records, hpole_subjects = hpole_binding(root)
+    if hpole_retired_by:
+        records += 2
+    elif hpole_amendment is not None or hpole_records or hpole_subjects:
+        records += 1
+        subjects_seen += HPOLE_BOUND_PARTS
+    r1 += hpole_records
+    r2 += hpole_subjects
+    hfig_retired_by = hfig_disposition(root, hfig_rows(root))
+    hfig_amendment, hfig_records, hfig_subjects = hfig_binding(root)
+    if hfig_retired_by:
+        records += 2
+    elif hfig_amendment is not None or hfig_records or hfig_subjects:
+        records += 1
+        subjects_seen += HFIG_BOUND_PARTS
+    r1 += hfig_records
+    r2 += hfig_subjects
+    rdep_retired_by = rdep_disposition(root, rdep_rows(root))
+    rdep_amendment, rdep_records, rdep_subjects = rdep_binding(root)
+    if rdep_retired_by:
+        records += 2
+    elif rdep_amendment is not None or rdep_records or rdep_subjects:
+        records += 1
+        subjects_seen += RDEP_BOUND_PARTS
+    r1 += rdep_records
+    r2 += rdep_subjects
+    sal_retired_by = sal_disposition(root, sal_rows(root))
+    sal_amendment, sal_records, sal_subjects = sal_binding(root)
+    if sal_retired_by:
+        records += 2
+    elif sal_amendment is not None or sal_records or sal_subjects:
+        records += 1
+        subjects_seen += SAL_BOUND_PARTS
+    r1 += sal_records
+    r2 += sal_subjects
+    rex_retired_by = rex_disposition(root, rex_rows(root))
+    rex_amendment, rex_records, rex_subjects = rex_binding(root)
+    if rex_retired_by:
+        records += 2
+    elif rex_amendment is not None or rex_records or rex_subjects:
+        records += 1
+        subjects_seen += REX_BOUND_PARTS
+    r1 += rex_records
+    r2 += rex_subjects
+    stf_retired_by = stf_disposition(root, stf_rows(root))
+    stf_amendment, stf_records, stf_subjects = stf_binding(root)
+    if stf_retired_by:
+        records += 2
+    elif stf_amendment is not None or stf_records or stf_subjects:
+        records += 1
+        subjects_seen += STF_BOUND_PARTS
+    r1 += stf_records
+    r2 += stf_subjects
+    vscreen_retired_by = vscreen_disposition(root, vscreen_rows(root))
+    vscreen_amendment, vscreen_records, vscreen_subjects = vscreen_binding(root)
+    if vscreen_retired_by:
+        records += 2
+    elif vscreen_amendment is not None or vscreen_records or vscreen_subjects:
+        records += 1
+        subjects_seen += VSCREEN_BOUND_PARTS
+    r1 += vscreen_records
+    r2 += vscreen_subjects
+    cleq_retired_by = cleq_disposition(root, cleq_rows(root))
+    cleq_amendment, cleq_records, cleq_subjects = cleq_binding(root)
+    if cleq_retired_by:
+        records += 2
+    elif cleq_amendment is not None or cleq_records or cleq_subjects:
+        records += 1
+        subjects_seen += CLEQ_BOUND_PARTS
+    r1 += cleq_records
+    r2 += cleq_subjects
+    tuc_retired_by = tuc_disposition(root, tuc_rows(root))
+    tuc_amendment, tuc_records, tuc_subjects = tuc_binding(root)
+    if tuc_retired_by:
+        records += 2
+    elif tuc_amendment is not None or tuc_records or tuc_subjects:
+        records += 1
+        subjects_seen += TUC_BOUND_PARTS
+    r1 += tuc_records
+    r2 += tuc_subjects
+    stferr_retired_by = stferr_disposition(root, stferr_rows(root))
+    stferr_amendment, stferr_records, stferr_subjects = stferr_binding(root)
+    if stferr_retired_by:
+        records += 2
+    elif stferr_amendment is not None or stferr_records or stferr_subjects:
+        records += 1
+        subjects_seen += STFERR_BOUND_PARTS
+    r1 += stferr_records
+    r2 += stferr_subjects
+    clip_retired_by = clip_disposition(root, clip_rows(root))
+    clip_amendment, clip_records, clip_subjects = clip_binding(root)
+    if clip_retired_by:
+        records += 2
+    elif clip_amendment is not None or clip_records or clip_subjects:
+        records += 1
+        subjects_seen += CLIP_BOUND_PARTS
+    r1 += clip_records
+    r2 += clip_subjects
+    sizecov_retired_by = sizecov_disposition(root, sizecov_rows(root))
+    sizecov_amendment, sizecov_records, sizecov_subjects = sizecov_binding(root)
+    if sizecov_retired_by:
+        records += 2
+    elif sizecov_amendment is not None or sizecov_records or sizecov_subjects:
+        records += 1
+        subjects_seen += SIZECOV_BOUND_PARTS
+    r1 += sizecov_records
+    r2 += sizecov_subjects
+    exprem_retired_by = exprem_disposition(root, exprem_rows(root))
+    exprem_amendment, exprem_records, exprem_subjects = exprem_binding(root)
+    if exprem_retired_by:
+        records += 2
+    elif exprem_amendment is not None or exprem_records or exprem_subjects:
+        records += 1
+        subjects_seen += EXPREM_BOUND_PARTS
+    r1 += exprem_records
+    r2 += exprem_subjects
+    drc_retired_by = drc_disposition(root, drc_rows(root))
+    drc_amendment, drc_records, drc_subjects = drc_binding(root)
+    if drc_retired_by:
+        records += 2
+    elif drc_amendment is not None or drc_records or drc_subjects:
+        records += 1
+        subjects_seen += DRC_BOUND_PARTS
+    r1 += drc_records
+    r2 += drc_subjects
+    atlas_retired_by = atlas_disposition(root, atlas_rows(root))
+    atlas_amendment, atlas_records, atlas_subjects = atlas_binding(root)
+    if atlas_retired_by:
+        records += 2
+    elif atlas_amendment is not None or atlas_records or atlas_subjects:
+        records += 1
+        subjects_seen += ATLAS_BOUND_PARTS
+    r1 += atlas_records
+    r2 += atlas_subjects
+    pagev_retired_by = pagev_disposition(root, pagev_rows(root))
+    pagev_amendment, pagev_records, pagev_subjects = pagev_binding(root)
+    if pagev_retired_by:
+        records += 2
+    elif pagev_amendment is not None or pagev_records or pagev_subjects:
+        records += 1
+        subjects_seen += PAGEV_BOUND_PARTS
+    r1 += pagev_records
+    r2 += pagev_subjects
+    dharv_retired_by = dharv_disposition(root, dharv_rows(root))
+    dharv_amendment, dharv_records, dharv_subjects = dharv_binding(root)
+    if dharv_retired_by:
+        records += 2
+    elif dharv_amendment is not None or dharv_records or dharv_subjects:
+        records += 1
+        subjects_seen += DHARV_BOUND_PARTS
+    r1 += dharv_records
+    r2 += dharv_subjects
+    gterm_retired_by = gterm_disposition(root, gterm_rows(root))
+    gterm_amendment, gterm_records, gterm_subjects = gterm_binding(root)
+    if gterm_retired_by:
+        records += 2
+    elif gterm_amendment is not None or gterm_records or gterm_subjects:
+        records += 1
+        subjects_seen += GTERM_BOUND_PARTS
+    r1 += gterm_records
+    r2 += gterm_subjects
+    depview_retired_by = depview_disposition(root, depview_rows(root))
+    depview_amendment, depview_records, depview_subjects = depview_binding(root)
+    if depview_retired_by:
+        records += 2
+    elif depview_amendment is not None or depview_records or depview_subjects:
+        records += 1
+        subjects_seen += DEPVIEW_BOUND_PARTS
+    r1 += depview_records
+    r2 += depview_subjects
+    tord_retired_by = tord_disposition(root, tord_rows(root))
+    tord_amendment, tord_records, tord_subjects = tord_binding(root)
+    if tord_retired_by:
+        records += 2
+    elif tord_amendment is not None or tord_records or tord_subjects:
+        records += 1
+        subjects_seen += TORD_BOUND_PARTS
+    r1 += tord_records
+    r2 += tord_subjects
+    leanrun_retired_by = leanrun_disposition(root, leanrun_rows(root))
+    leanrun_amendment, leanrun_records, leanrun_subjects = leanrun_binding(root)
+    if leanrun_retired_by:
+        records += 2
+    elif leanrun_amendment is not None or leanrun_records or leanrun_subjects:
+        records += 1
+        subjects_seen += LEANRUN_BOUND_PARTS
+    r1 += leanrun_records
+    r2 += leanrun_subjects
+    urlalign_amendment, urlalign_records, urlalign_subjects = urlalign_binding(root)
+    if urlalign_disposition(root, urlalign_rows(root)):
+        records += 2
+    elif urlalign_amendment is not None or urlalign_records or urlalign_subjects:
+        records += 1
+        subjects_seen += len(URLALIGN_SUBJECTS)
+    r1 += urlalign_records
+    r2 += urlalign_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -4841,6 +7496,86 @@ def check_outcomes(root, report):
         retirement += f"; v2.32 inactive by {qkind_retired_by}"
     if figplan_retired_by:
         retirement += f"; v2.33 inactive by {figplan_retired_by}"
+    if choice_retired_by:
+        retirement += f"; v2.37 inactive by {choice_retired_by}"
+    if migpar_retired_by:
+        retirement += f"; v2.38 inactive by {migpar_retired_by}"
+    if impfacts_retired_by:
+        retirement += f"; v2.39 inactive by {impfacts_retired_by}"
+    if walk_retired_by:
+        retirement += f"; v2.40 inactive by {walk_retired_by}"
+    if tnames_retired_by:
+        retirement += f"; v2.42 inactive by {tnames_retired_by}"
+    if migbound_retired_by:
+        retirement += f"; v2.43 inactive by {migbound_retired_by}"
+    if rough_retired_by:
+        retirement += f"; v2.44 inactive by {rough_retired_by}"
+    if doccode_retired_by:
+        retirement += f"; v2.48 inactive by {doccode_retired_by}"
+    if impwit_retired_by:
+        retirement += f"; v2.49 inactive by {impwit_retired_by}"
+    if viewlvl_retired_by:
+        retirement += f"; v2.50 inactive by {viewlvl_retired_by}"
+    if walkadv_retired_by:
+        retirement += f"; v2.51 inactive by {walkadv_retired_by}"
+    if walkerr_retired_by:
+        retirement += f"; v2.53 inactive by {walkerr_retired_by}"
+    if codeex_retired_by:
+        retirement += f"; v2.54 inactive by {codeex_retired_by}"
+    if vlerr_retired_by:
+        retirement += f"; v2.55 inactive by {vlerr_retired_by}"
+    if cxerr_retired_by:
+        retirement += f"; v2.56 inactive by {cxerr_retired_by}"
+    if idscr_retired_by:
+        retirement += f"; v2.57 inactive by {idscr_retired_by}"
+    if wcov_retired_by:
+        retirement += f"; v2.58 inactive by {wcov_retired_by}"
+    if chlog_retired_by:
+        retirement += f"; v2.61 inactive by {chlog_retired_by}"
+    if cliffs_retired_by:
+        retirement += f"; v2.62 inactive by {cliffs_retired_by}"
+    if hpole_retired_by:
+        retirement += f"; v2.59 inactive by {hpole_retired_by}"
+    if hfig_retired_by:
+        retirement += f"; v2.64 inactive by {hfig_retired_by}"
+    if rdep_retired_by:
+        retirement += f"; v2.65 inactive by {rdep_retired_by}"
+    if sal_retired_by:
+        retirement += f"; v2.80 inactive by {sal_retired_by}"
+    if rex_retired_by:
+        retirement += f"; v2.66 inactive by {rex_retired_by}"
+    if stf_retired_by:
+        retirement += f"; v2.67 inactive by {stf_retired_by}"
+    if vscreen_retired_by:
+        retirement += f"; v2.63 inactive by {vscreen_retired_by}"
+    if cleq_retired_by:
+        retirement += f"; v2.83 inactive by {cleq_retired_by}"
+    if tuc_retired_by:
+        retirement += f"; v2.84 inactive by {tuc_retired_by}"
+    if stferr_retired_by:
+        retirement += f"; v2.68 inactive by {stferr_retired_by}"
+    if clip_retired_by:
+        retirement += f"; v2.69 inactive by {clip_retired_by}"
+    if sizecov_retired_by:
+        retirement += f"; v2.70 inactive by {sizecov_retired_by}"
+    if exprem_retired_by:
+        retirement += f"; v2.71 inactive by {exprem_retired_by}"
+    if drc_retired_by:
+        retirement += f"; v2.72 inactive by {drc_retired_by}"
+    if atlas_retired_by:
+        retirement += f"; v2.73 inactive by {atlas_retired_by}"
+    if pagev_retired_by:
+        retirement += f"; v2.74 inactive by {pagev_retired_by}"
+    if dharv_retired_by:
+        retirement += f"; v2.75 inactive by {dharv_retired_by}"
+    if gterm_retired_by:
+        retirement += f"; v2.76 inactive by {gterm_retired_by}"
+    if depview_retired_by:
+        retirement += f"; v2.77 inactive by {depview_retired_by}"
+    if tord_retired_by:
+        retirement += f"; v2.78 inactive by {tord_retired_by}"
+    if leanrun_retired_by:
+        retirement += f"; v2.46 inactive by {leanrun_retired_by}"
     if vbase_retired_by:
         retirement += f"; v2.34 inactive by {vbase_retired_by}"
     if qfile_retired_by:
@@ -4849,6 +7584,8 @@ def check_outcomes(root, report):
         retirement += f"; v2.30 inactive by {scripted_grade_retired_by}"
     if step_measures_retired_by:
         retirement += f"; v2.31 inactive by {step_measures_retired_by}"
+    if session_usage_retired_by:
+        retirement += f"; v2.45 inactive by {session_usage_retired_by}"
     if readmit_retired_by:
         retirement += f"; v2.13 inactive by {readmit_retired_by}"
     report.add("R1", "terminal outcome for every child", records, r1,
@@ -5799,7 +8536,7 @@ def cap1_root_projection(root):
     }
 
 
-def census(root, *, include_p111=True):
+def census(root):
     """Return ({family: {id: {name, scenarios}}}, findings)."""
     out, findings = {}, []
     for family, rel in FAMILY_SPECS.items():
@@ -6070,6 +8807,16 @@ def census(root, *, include_p111=True):
                 b, extra_b = compose_figure_by_name(b, step_measures_amendment, STEP_MEASURES_REPLACES)
                 pa += extra_a
                 pb += extra_b
+        session_usage_amendment, session_usage_records, session_usage_subjects = session_usage_binding(root)
+        findings += session_usage_records + session_usage_subjects
+        if session_usage_amendment is not None:
+            if step_measures_amendment is None:
+                findings.append("POLARIS: dossier session usage requires effective close measures v2.31")
+            else:
+                a, extra_a = compose_figure_by_id(a, session_usage_amendment, SESSION_USAGE_REPLACES)
+                b, extra_b = compose_figure_by_name(b, session_usage_amendment, SESSION_USAGE_REPLACES)
+                pa += extra_a
+                pb += extra_b
         covhold_amendment, covhold_records, covhold_subjects = covhold_binding(root)
         findings += covhold_records + covhold_subjects
         if covhold_amendment is not None:
@@ -6191,65 +8938,420 @@ def census(root, *, include_p111=True):
             b, extra_b = compose_figure_by_name(b, advice, VBASE_SCREENING_REPLACES)
             pa += extra_a
             pb += extra_b
+        choice_amendment, choice_records, choice_subjects = choice_binding(root)
+        findings += choice_records + choice_subjects
+        if choice_amendment is not None:
+            if advice is None:
+                findings.append("POLARIS: choice floor requires effective source-example advice v2.36")
+            else:
+                a, extra_a = compose_figure_by_id(a, choice_amendment, CHOICE_REPLACES)
+                b, extra_b = compose_figure_by_name(b, choice_amendment, CHOICE_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        migpar_amendment, migpar_records, migpar_subjects = migpar_binding(root)
+        findings += migpar_records + migpar_subjects
+        if migpar_amendment is not None:
+            if choice_amendment is None:
+                findings.append("POLARIS: migration parity requires effective choice floor v2.37")
+            else:
+                a, extra_a = compose_figure_by_id(a, migpar_amendment, MIGPAR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, migpar_amendment, MIGPAR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        impfacts_amendment, impfacts_records, impfacts_subjects = impfacts_binding(root)
+        findings += impfacts_records + impfacts_subjects
+        if impfacts_amendment is not None:
+            if migpar_amendment is None:
+                findings.append("POLARIS: import facts require effective migration parity v2.38")
+            else:
+                a, extra_a = compose_figure_by_id(a, impfacts_amendment, IMPFACTS_REPLACES)
+                b, extra_b = compose_figure_by_name(b, impfacts_amendment, IMPFACTS_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        walk_amendment, walk_records, walk_subjects = walk_binding(root)
+        findings += walk_records + walk_subjects
+        if walk_amendment is not None:
+            if impfacts_amendment is None:
+                findings.append("POLARIS: figure walks require effective import facts v2.39")
+            else:
+                a, extra_a = compose_figure_by_id(a, walk_amendment, WALK_REPLACES)
+                b, extra_b = compose_figure_by_name(b, walk_amendment, WALK_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        tnames_amendment, tnames_records, tnames_subjects = tnames_binding(root)
+        findings += tnames_records + tnames_subjects
+        if tnames_amendment is not None:
+            if walk_amendment is None:
+                findings.append("POLARIS: test-name recognizers require effective figure walks v2.40")
+            else:
+                a, extra_a = compose_figure_by_id(a, tnames_amendment, TNAMES_REPLACES)
+                b, extra_b = compose_figure_by_name(b, tnames_amendment, TNAMES_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        migbound_amendment, migbound_records, migbound_subjects = migbound_binding(root)
+        findings += migbound_records + migbound_subjects
+        if migbound_amendment is not None:
+            if tnames_amendment is None:
+                findings.append("POLARIS: migration bounds require effective test-name recognizers v2.42")
+            else:
+                a, extra_a = compose_figure_by_id(a, migbound_amendment, MIGBOUND_REPLACES)
+                b, extra_b = compose_figure_by_name(b, migbound_amendment, MIGBOUND_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        rough_amendment, rough_records, rough_subjects = rough_binding(root)
+        findings += rough_records + rough_subjects
+        if rough_amendment is not None:
+            if migbound_amendment is None:
+                findings.append("POLARIS: rough-edge markers require effective migration bounds v2.43")
+            else:
+                a, extra_a = compose_figure_by_id(a, rough_amendment, ROUGH_REPLACES)
+                b, extra_b = compose_figure_by_name(b, rough_amendment, ROUGH_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        doccode_amendment, doccode_records, doccode_subjects = doccode_binding(root)
+        findings += doccode_records + doccode_subjects
+        if doccode_amendment is not None:
+            if rough_amendment is None:
+                findings.append("POLARIS: docs and code require effective rough-edge markers v2.44")
+            else:
+                a, extra_a = compose_figure_by_id(a, doccode_amendment, DOCCODE_REPLACES)
+                b, extra_b = compose_figure_by_name(b, doccode_amendment, DOCCODE_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        impwit_amendment, impwit_records, impwit_subjects = impwit_binding(root)
+        findings += impwit_records + impwit_subjects
+        if impwit_amendment is not None:
+            if doccode_amendment is None:
+                findings.append("POLARIS: imports corroboration require effective docs and code v2.48")
+            else:
+                a, extra_a = compose_figure_by_id(a, impwit_amendment, IMPWIT_REPLACES)
+                b, extra_b = compose_figure_by_name(b, impwit_amendment, IMPWIT_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        viewlvl_amendment, viewlvl_records, viewlvl_subjects = viewlvl_binding(root)
+        findings += viewlvl_records + viewlvl_subjects
+        if viewlvl_amendment is not None:
+            if impwit_amendment is None:
+                findings.append("POLARIS: view levels require effective imports corroboration v2.49")
+            else:
+                a, extra_a = compose_figure_by_id(a, viewlvl_amendment, VIEWLVL_REPLACES)
+                b, extra_b = compose_figure_by_name(b, viewlvl_amendment, VIEWLVL_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        walkadv_amendment, walkadv_records, walkadv_subjects = walkadv_binding(root)
+        findings += walkadv_records + walkadv_subjects
+        if walkadv_amendment is not None:
+            if viewlvl_amendment is None:
+                findings.append("POLARIS: walk advice require effective view levels v2.50")
+            else:
+                a, extra_a = compose_figure_by_id(a, walkadv_amendment, WALKADV_REPLACES)
+                b, extra_b = compose_figure_by_name(b, walkadv_amendment, WALKADV_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        walkerr_amendment, walkerr_records, walkerr_subjects = walkerr_binding(root)
+        findings += walkerr_records + walkerr_subjects
+        if walkerr_amendment is not None:
+            if walkadv_amendment is None:
+                findings.append("POLARIS: walk errata require effective walk advice v2.51")
+            else:
+                a, extra_a = compose_figure_by_id(a, walkerr_amendment, WALKERR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, walkerr_amendment, WALKERR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        codeex_amendment, codeex_records, codeex_subjects = codeex_binding(root)
+        findings += codeex_records + codeex_subjects
+        if codeex_amendment is not None:
+            if walkerr_amendment is None:
+                findings.append("POLARIS: code excerpts require effective walk errata v2.53")
+            else:
+                a, extra_a = compose_figure_by_id(a, codeex_amendment, CODEEX_REPLACES)
+                b, extra_b = compose_figure_by_name(b, codeex_amendment, CODEEX_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        vlerr_amendment, vlerr_records, vlerr_subjects = vlerr_binding(root)
+        findings += vlerr_records + vlerr_subjects
+        if vlerr_amendment is not None:
+            if codeex_amendment is None:
+                findings.append("POLARIS: view levels errata require effective code excerpts v2.54")
+            else:
+                a, extra_a = compose_figure_by_id(a, vlerr_amendment, VLERR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, vlerr_amendment, VLERR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        cxerr_amendment, cxerr_records, cxerr_subjects = cxerr_binding(root)
+        findings += cxerr_records + cxerr_subjects
+        if cxerr_amendment is not None:
+            if vlerr_amendment is None:
+                findings.append("POLARIS: code excerpts errata require effective view levels errata v2.55")
+            else:
+                a, extra_a = compose_figure_by_id(a, cxerr_amendment, CXERR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, cxerr_amendment, CXERR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        idscr_amendment, idscr_records, idscr_subjects = idscr_binding(root)
+        findings += idscr_records + idscr_subjects
+        if idscr_amendment is not None:
+            if cxerr_amendment is None:
+                findings.append("POLARIS: identity screening require effective code excerpts errata v2.56")
+            else:
+                a, extra_a = compose_figure_by_id(a, idscr_amendment, IDSCR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, idscr_amendment, IDSCR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        wcov_amendment, wcov_records, wcov_subjects = wcov_binding(root)
+        findings += wcov_records + wcov_subjects
+        if wcov_amendment is not None:
+            if idscr_amendment is None:
+                findings.append("POLARIS: walk coverage require effective identity screening v2.57")
+            else:
+                a, extra_a = compose_figure_by_id(a, wcov_amendment, WCOV_REPLACES)
+                b, extra_b = compose_figure_by_name(b, wcov_amendment, WCOV_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        chlog_amendment, chlog_records, chlog_subjects = chlog_binding(root)
+        findings += chlog_records + chlog_subjects
+        if chlog_amendment is not None:
+            if wcov_amendment is None:
+                findings.append("POLARIS: changelog timeline requires effective walk coverage v2.58")
+            else:
+                a, extra_a = compose_figure_by_id(a, chlog_amendment, CHLOG_REPLACES)
+                b, extra_b = compose_figure_by_name(b, chlog_amendment, CHLOG_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        cliffs_amendment, cliffs_records, cliffs_subjects = cliffs_binding(root)
+        findings += cliffs_records + cliffs_subjects
+        if cliffs_amendment is not None:
+            if chlog_amendment is None:
+                findings.append("POLARIS: cliffs require effective changelog timeline v2.61")
+            else:
+                a, extra_a = compose_figure_by_id(a, cliffs_amendment, CLIFFS_REPLACES)
+                b, extra_b = compose_figure_by_name(b, cliffs_amendment, CLIFFS_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        hpole_amendment, hpole_records, hpole_subjects = hpole_binding(root)
+        findings += hpole_records + hpole_subjects
+        if hpole_amendment is not None:
+            if cliffs_amendment is None:
+                findings.append("POLARIS: hero Poles require effective cliffs v2.62")
+            else:
+                a, extra_a = compose_figure_by_id(a, hpole_amendment, HPOLE_REPLACES)
+                b, extra_b = compose_figure_by_name(b, hpole_amendment, HPOLE_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        hfig_amendment, hfig_records, hfig_subjects = hfig_binding(root)
+        findings += hfig_records + hfig_subjects
+        if hfig_amendment is not None:
+            if hpole_amendment is None:
+                findings.append("POLARIS: HTML figure kinds require effective hero Poles v2.59")
+            else:
+                a, extra_a = compose_figure_by_id(a, hfig_amendment, HFIG_REPLACES)
+                b, extra_b = compose_figure_by_name(b, hfig_amendment, HFIG_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        rdep_amendment, rdep_records, rdep_subjects = rdep_binding(root)
+        findings += rdep_records + rdep_subjects
+        if rdep_amendment is not None:
+            if hfig_amendment is None:
+                findings.append("POLARIS: reading depth requires effective HTML figure kinds v2.64")
+            else:
+                a, extra_a = compose_figure_by_id(a, rdep_amendment, RDEP_REPLACES)
+                b, extra_b = compose_figure_by_name(b, rdep_amendment, RDEP_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        sal_amendment, sal_records, sal_subjects = sal_binding(root)
+        findings += sal_records + sal_subjects
+        if sal_amendment is not None:
+            if rdep_amendment is None:
+                findings.append("POLARIS: salience ranking requires effective reading depth v2.65")
+            else:
+                a, extra_a = compose_figure_by_id(a, sal_amendment, SAL_REPLACES)
+                b, extra_b = compose_figure_by_name(b, sal_amendment, SAL_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        rex_amendment, rex_records, rex_subjects = rex_binding(root)
+        findings += rex_records + rex_subjects
+        if rex_amendment is not None:
+            if sal_amendment is None:
+                findings.append("POLARIS: running example requires effective salience ranking v2.80")
+            else:
+                a, extra_a = compose_figure_by_id(a, rex_amendment, REX_REPLACES)
+                b, extra_b = compose_figure_by_name(b, rex_amendment, REX_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        stf_amendment, stf_records, stf_subjects = stf_binding(root)
+        findings += stf_records + stf_subjects
+        if stf_amendment is not None:
+            if rex_amendment is None:
+                findings.append("POLARIS: state figures require effective running example v2.66")
+            else:
+                a, extra_a = compose_figure_by_id(a, stf_amendment, STF_REPLACES)
+                b, extra_b = compose_figure_by_name(b, stf_amendment, STF_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        vscreen_amendment, vscreen_records, vscreen_subjects = vscreen_binding(root)
+        findings += vscreen_records + vscreen_subjects
+        if vscreen_amendment is not None:
+            if covhold_amendment is None:
+                findings.append("POLARIS: verdict screening require effective coverage hold v2.28")
+            else:
+                a, extra_a = compose_figure_by_id(a, vscreen_amendment, VSCREEN_REPLACES)
+                b, extra_b = compose_figure_by_name(b, vscreen_amendment, VSCREEN_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        cleq_amendment, cleq_records, cleq_subjects = cleq_binding(root)
+        findings += cleq_records + cleq_subjects
+        if cleq_amendment is not None:
+            if stf_amendment is None:
+                findings.append("POLARIS: claim-ledger equality requires effective state figures v2.67")
+            else:
+                a, extra_a = compose_figure_by_id(a, cleq_amendment, CLEQ_REPLACES)
+                b, extra_b = compose_figure_by_name(b, cleq_amendment, CLEQ_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        tuc_amendment, tuc_records, tuc_subjects = tuc_binding(root)
+        findings += tuc_records + tuc_subjects
+        if tuc_amendment is not None:
+            if cleq_amendment is None:
+                findings.append("POLARIS: top-unit coverage requires effective claim-ledger equality v2.83")
+            else:
+                a, extra_a = compose_figure_by_id(a, tuc_amendment, TUC_REPLACES)
+                b, extra_b = compose_figure_by_name(b, tuc_amendment, TUC_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        stferr_amendment, stferr_records, stferr_subjects = stferr_binding(root)
+        findings += stferr_records + stferr_subjects
+        if stferr_amendment is not None:
+            if tuc_amendment is None:
+                findings.append("POLARIS: state figure errata require effective top-unit coverage v2.84")
+            else:
+                a, extra_a = compose_figure_by_id(a, stferr_amendment, STFERR_REPLACES)
+                b, extra_b = compose_figure_by_name(b, stferr_amendment, STFERR_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        clip_amendment, clip_records, clip_subjects = clip_binding(root)
+        findings += clip_records + clip_subjects
+        if clip_amendment is not None:
+            if stferr_amendment is None:
+                findings.append("POLARIS: CLI and library packs require effective state figure errata v2.68")
+            else:
+                a, extra_a = compose_figure_by_id(a, clip_amendment, CLIP_REPLACES)
+                b, extra_b = compose_figure_by_name(b, clip_amendment, CLIP_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        sizecov_amendment, sizecov_records, sizecov_subjects = sizecov_binding(root)
+        findings += sizecov_records + sizecov_subjects
+        if sizecov_amendment is not None:
+            if clip_amendment is None:
+                findings.append("POLARIS: size and coverage require effective CLI and library packs v2.69")
+            else:
+                a, extra_a = compose_figure_by_id(a, sizecov_amendment, SIZECOV_REPLACES)
+                b, extra_b = compose_figure_by_name(b, sizecov_amendment, SIZECOV_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        exprem_amendment, exprem_records, exprem_subjects = exprem_binding(root)
+        findings += exprem_records + exprem_subjects
+        if exprem_amendment is not None:
+            if sizecov_amendment is None:
+                findings.append("POLARIS: example premise require effective Size and coverage v2.70")
+            else:
+                a, extra_a = compose_figure_by_id(a, exprem_amendment, EXPREM_REPLACES)
+                b, extra_b = compose_figure_by_name(b, exprem_amendment, EXPREM_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        drc_amendment, drc_records, drc_subjects = drc_binding(root)
+        findings += drc_records + drc_subjects
+        if drc_amendment is not None:
+            if exprem_amendment is None:
+                findings.append("POLARIS: declarative recognizers require effective Example premise v2.71")
+            else:
+                a, extra_a = compose_figure_by_id(a, drc_amendment, DRC_REPLACES)
+                b, extra_b = compose_figure_by_name(b, drc_amendment, DRC_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        atlas_amendment, atlas_records, atlas_subjects = atlas_binding(root)
+        findings += atlas_records + atlas_subjects
+        if atlas_amendment is not None:
+            if drc_amendment is None:
+                findings.append("POLARIS: atlas pages require effective Declarative recognizers v2.72")
+            else:
+                a, extra_a = compose_figure_by_id(a, atlas_amendment, ATLAS_REPLACES)
+                b, extra_b = compose_figure_by_name(b, atlas_amendment, ATLAS_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        pagev_amendment, pagev_records, pagev_subjects = pagev_binding(root)
+        findings += pagev_records + pagev_subjects
+        if pagev_amendment is not None:
+            if atlas_amendment is None:
+                findings.append("POLARIS: page views require effective Atlas pages v2.73")
+            else:
+                a, extra_a = compose_figure_by_id(a, pagev_amendment, PAGEV_REPLACES)
+                b, extra_b = compose_figure_by_name(b, pagev_amendment, PAGEV_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        dharv_amendment, dharv_records, dharv_subjects = dharv_binding(root)
+        findings += dharv_records + dharv_subjects
+        if dharv_amendment is not None:
+            if pagev_amendment is None:
+                findings.append("POLARIS: decision-record harvest requires effective Page views v2.74")
+            else:
+                a, extra_a = compose_figure_by_id(a, dharv_amendment, DHARV_REPLACES)
+                b, extra_b = compose_figure_by_name(b, dharv_amendment, DHARV_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        gterm_amendment, gterm_records, gterm_subjects = gterm_binding(root)
+        findings += gterm_records + gterm_subjects
+        if gterm_amendment is not None:
+            if dharv_amendment is None:
+                findings.append("POLARIS: glossary terms require effective Decision-record harvest v2.75")
+            else:
+                a, extra_a = compose_figure_by_id(a, gterm_amendment, GTERM_REPLACES)
+                b, extra_b = compose_figure_by_name(b, gterm_amendment, GTERM_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        depview_amendment, depview_records, depview_subjects = depview_binding(root)
+        findings += depview_records + depview_subjects
+        if depview_amendment is not None:
+            if pagev_amendment is None:
+                findings.append("POLARIS: deployment view require effective page views v2.74")
+            else:
+                a, extra_a = compose_figure_by_id(a, depview_amendment, DEPVIEW_REPLACES)
+                b, extra_b = compose_figure_by_name(b, depview_amendment, DEPVIEW_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        tord_amendment, tord_records, tord_subjects = tord_binding(root)
+        findings += tord_records + tord_subjects
+        if tord_amendment is not None:
+            if pagev_amendment is None:
+                findings.append("POLARIS: term order requires effective page views v2.74")
+            else:
+                a, extra_a = compose_figure_by_id(a, tord_amendment, TORD_REPLACES)
+                b, extra_b = compose_figure_by_name(b, tord_amendment, TORD_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        leanrun_amendment, leanrun_records, leanrun_subjects = leanrun_binding(root)
+        findings += leanrun_records + leanrun_subjects
+        if leanrun_amendment is not None:
+            if url_amendment is None:
+                findings.append("POLARIS: URL lean run requires effective URL declared-source v2.1")
+            else:
+                a, extra_a = compose_figure_by_id(a, leanrun_amendment, LEANRUN_REPLACES)
+                b, extra_b = compose_figure_by_name(b, leanrun_amendment, LEANRUN_REPLACES)
+                pa += extra_a
+                pb += extra_b
+        urlalign_amendment, urlalign_records, urlalign_subjects = urlalign_binding(root)
+        findings += urlalign_records + urlalign_subjects
+        if urlalign_amendment is not None:
+            a, extra_a = compose_figure_by_id(a, urlalign_amendment, URLALIGN_REPLACES)
+            b, extra_b = compose_figure_by_name(b, urlalign_amendment, URLALIGN_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
             findings.append("POLARIS: ID-keyed and name-keyed compositions "
                             "disagree")
         out["POLARIS"] = a
-        if include_p111:
-            out["POLARIS"], _ = p111_current(root, a, findings)
     return out, findings
-
-
-def is_supervisor_composition_row(line):
-    from p111_supervisor_binding import SPEC
-
-    return _is_reviewed_version_row(line, SUPERVISOR_COMPOSITION_TAG, (SPEC,))
-
-
-def p111_selection(root):
-    from p111_supervisor_binding import select
-    return select(root)
-
-
-def p111_current(root, predecessor, findings):
-    """Select only the current REQ-048 member and leave history in predecessor."""
-    from p111_supervisor_binding import KEY, Refusal
-    try:
-        binding = p111_selection(root)
-    except Refusal as error:
-        findings.append(f"POLARIS P111: {error}")
-        return predecessor, "invalid"
-    if binding.text is None:
-        return predecessor, binding.state
-    by_id, errors_a = compose_figure_by_id(predecessor, binding.text, (KEY,))
-    by_name, errors_b = compose_figure_by_name(predecessor, binding.text, (KEY,))
-    if (errors_a or errors_b or by_id != by_name
-            or {ident for ident in predecessor if by_id.get(ident) != predecessor[ident]} != {KEY}):
-        findings.append("POLARIS P111: current REQ-048 compositions disagree")
-        return predecessor, "invalid"
-    return by_id, binding.state
-
-
-def check_p111_status(root, predecessor, findings):
-    from p111_supervisor_binding import KEY, SPEC, Refusal, assert_count
-    selected, state = p111_current(root, predecessor, findings)
-    if state not in {"staged", "effective"}:
-        return
-    historical_total = len(predecessor), sum(len(row["scenarios"]) for row in predecessor.values())
-    current_total = len(selected), sum(len(row["scenarios"]) for row in selected.values())
-    blocks = [len(block["scenarios"]) for block in _polaris_blocks_manual(read_text(root, SPEC) or "")
-              if block["section"] == "MODIFIED" and tuple(block["ids"]) == (KEY,)]
-    if len(blocks) != 1 or KEY not in predecessor:
-        findings.append("POLARIS P111: cannot count the reviewed REQ-048 successor")
-        return
-    delta = blocks[0] - len(predecessor[KEY]["scenarios"])
-    try:
-        if assert_count(root, state, historical_total, delta) != current_total:
-            findings.append("POLARIS P111: independently counted current projection differs")
-    except Refusal as error:
-        findings.append(f"POLARIS P111: {error}")
 
 
 def census_json(pop):
@@ -6268,6 +9370,38 @@ def census_json(pop):
     return json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
 
 
+def vscreen_predecessor_population(root, current, findings):
+    """`current` with REQ-035 restored to the v2.28 coverage-hold text, read by both block parsers."""
+    text = read_text(root, COVHOLD_SPEC) or ""
+    restored = dict(current)
+    for ident in VSCREEN_REPLACES:
+        by_regex = [(name, scenarios) for kind, ids, name, scenarios in _polaris_blocks_regex(text)
+                    if kind == "MODIFIED" and tuple(ids) == (ident,)]
+        by_lines = [(block["name"], block["scenarios"]) for block in _polaris_blocks_manual(text)
+                    if block["section"] == "MODIFIED" and tuple(block["ids"]) == (ident,)]
+        if len(by_regex) != 1 or by_regex != by_lines or ident not in current:
+            findings.append(f"POLARIS verdict screening: cannot restore the v2.28 text of {ident[-3:]} for the screening projection")
+            return None
+        restored[ident] = {"name": by_regex[0][0], "scenarios": by_regex[0][1]}
+    return restored
+
+
+def leanrun_predecessor_population(root, current, findings):
+    """`current` with REQ-025 and REQ-047 restored to the v2.1 texts, read by both block parsers."""
+    text = read_text(root, URL_SOURCE_SPEC) or ""
+    restored = dict(current)
+    for ident in LEANRUN_REPLACES:
+        by_regex = [(name, scenarios) for kind, ids, name, scenarios in _polaris_blocks_regex(text)
+                    if kind == "MODIFIED" and tuple(ids) == (ident,)]
+        by_lines = [(block["name"], block["scenarios"]) for block in _polaris_blocks_manual(text)
+                    if block["section"] == "MODIFIED" and tuple(block["ids"]) == (ident,)]
+        if len(by_regex) != 1 or by_regex != by_lines or ident not in current:
+            findings.append(f"POLARIS URL lean run: cannot restore the v2.1 text of {ident[-3:]} for the screening projection")
+            return None
+        restored[ident] = {"name": by_regex[0][0], "scenarios": by_regex[0][1]}
+    return restored
+
+
 def vbase_screening_projects(root, pop, findings):
     """Regenerate both sides of the tag transition using independent parsers."""
     state, _text, _records, _subjects = vbase_screening_binding(root)
@@ -6276,10 +9410,28 @@ def vbase_screening_projects(root, pop, findings):
     antecedent, _records, _subjects = figplan_binding(root)
     amendment = read_text(root, VBASE_SCREENING_SPEC)
     current = pop.get("POLARIS", {})
+    # The screening transition states the census of its own time: REQ-025 and REQ-047 as v2.1
+    # wrote them. The v2.46 URL lean run is applied after the projection, like every later version.
+    leanrun_amendment, _records, _subjects = leanrun_binding(root)
+    projected_from = current
+    urlalign_amendment, _records, _subjects = urlalign_binding(root)
+    if urlalign_amendment is not None:
+        projected_from = urlalign_population(root, projected_from, findings)
+        if projected_from is None:
+            return pop, None
+    if leanrun_amendment is not None:
+        projected_from = leanrun_predecessor_population(root, projected_from, findings)
+        if projected_from is None:
+            return pop, None
+    # Likewise REQ-035 as coverage hold v2.28 wrote it; the v2.63 verdict screening is applied after.
+    if vscreen_binding(root)[0] is not None:
+        projected_from = vscreen_predecessor_population(root, projected_from, findings)
+        if projected_from is None:
+            return pop, None
     projections = {}
     for label, source in (("pretag", antecedent), ("active", amendment)):
-        by_id, errors_a = compose_figure_by_id(current, source or "", VBASE_SCREENING_REPLACES)
-        by_name, errors_b = compose_figure_by_name(current, source or "", VBASE_SCREENING_REPLACES)
+        by_id, errors_a = compose_figure_by_id(projected_from, source or "", VBASE_SCREENING_REPLACES)
+        by_name, errors_b = compose_figure_by_name(projected_from, source or "", VBASE_SCREENING_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append(f"POLARIS derived-base screening {label}: census projections disagree")
             return pop, None
@@ -6292,6 +9444,291 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, advice, VBASE_SCREENING_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS source-example advice: selected census projections disagree")
+        selected_population = by_id
+        choice_amendment, _records, _subjects = choice_binding(root)
+        if choice_amendment is not None:
+            by_id, errors_a = compose_figure_by_id(selected_population, choice_amendment, CHOICE_REPLACES)
+            by_name, errors_b = compose_figure_by_name(selected_population, choice_amendment, CHOICE_REPLACES)
+            if errors_a or errors_b or by_id != by_name:
+                findings.append("POLARIS choice floor: selected census projections disagree")
+            selected_population = by_id
+            migpar_amendment, _records, _subjects = migpar_binding(root)
+            if migpar_amendment is not None:
+                by_id, errors_a = compose_figure_by_id(selected_population, migpar_amendment, MIGPAR_REPLACES)
+                by_name, errors_b = compose_figure_by_name(selected_population, migpar_amendment, MIGPAR_REPLACES)
+                if errors_a or errors_b or by_id != by_name:
+                    findings.append("POLARIS migration parity: selected census projections disagree")
+                selected_population = by_id
+                impfacts_amendment, _records, _subjects = impfacts_binding(root)
+                if impfacts_amendment is not None:
+                    by_id, errors_a = compose_figure_by_id(selected_population, impfacts_amendment, IMPFACTS_REPLACES)
+                    by_name, errors_b = compose_figure_by_name(selected_population, impfacts_amendment, IMPFACTS_REPLACES)
+                    if errors_a or errors_b or by_id != by_name:
+                        findings.append("POLARIS import facts: selected census projections disagree")
+                    selected_population = by_id
+                    walk_amendment, _records, _subjects = walk_binding(root)
+                    if walk_amendment is not None:
+                        by_id, errors_a = compose_figure_by_id(selected_population, walk_amendment, WALK_REPLACES)
+                        by_name, errors_b = compose_figure_by_name(selected_population, walk_amendment, WALK_REPLACES)
+                        if errors_a or errors_b or by_id != by_name:
+                            findings.append("POLARIS figure walks: selected census projections disagree")
+                        selected_population = by_id
+                        tnames_amendment, _records, _subjects = tnames_binding(root)
+                        if tnames_amendment is not None:
+                            by_id, errors_a = compose_figure_by_id(selected_population, tnames_amendment, TNAMES_REPLACES)
+                            by_name, errors_b = compose_figure_by_name(selected_population, tnames_amendment, TNAMES_REPLACES)
+                            if errors_a or errors_b or by_id != by_name:
+                                findings.append("POLARIS test-name recognizers: selected census projections disagree")
+                            selected_population = by_id
+                            migbound_amendment, _records, _subjects = migbound_binding(root)
+                            if migbound_amendment is not None:
+                                by_id, errors_a = compose_figure_by_id(selected_population, migbound_amendment, MIGBOUND_REPLACES)
+                                by_name, errors_b = compose_figure_by_name(selected_population, migbound_amendment, MIGBOUND_REPLACES)
+                                if errors_a or errors_b or by_id != by_name:
+                                    findings.append("POLARIS migration bounds: selected census projections disagree")
+                                selected_population = by_id
+                                rough_amendment, _records, _subjects = rough_binding(root)
+                                if rough_amendment is not None:
+                                    by_id, errors_a = compose_figure_by_id(selected_population, rough_amendment, ROUGH_REPLACES)
+                                    by_name, errors_b = compose_figure_by_name(selected_population, rough_amendment, ROUGH_REPLACES)
+                                    if errors_a or errors_b or by_id != by_name:
+                                        findings.append("POLARIS rough-edge markers: selected census projections disagree")
+                                    selected_population = by_id
+                                    doccode_amendment, _records, _subjects = doccode_binding(root)
+                                    if doccode_amendment is not None:
+                                        by_id, errors_a = compose_figure_by_id(selected_population, doccode_amendment, DOCCODE_REPLACES)
+                                        by_name, errors_b = compose_figure_by_name(selected_population, doccode_amendment, DOCCODE_REPLACES)
+                                        if errors_a or errors_b or by_id != by_name:
+                                            findings.append("POLARIS docs and code: selected census projections disagree")
+                                        selected_population = by_id
+                                        impwit_amendment, _records, _subjects = impwit_binding(root)
+                                        if impwit_amendment is not None:
+                                            by_id, errors_a = compose_figure_by_id(selected_population, impwit_amendment, IMPWIT_REPLACES)
+                                            by_name, errors_b = compose_figure_by_name(selected_population, impwit_amendment, IMPWIT_REPLACES)
+                                            if errors_a or errors_b or by_id != by_name:
+                                                findings.append("POLARIS imports corroboration: selected census projections disagree")
+                                            selected_population = by_id
+                                            viewlvl_amendment, _records, _subjects = viewlvl_binding(root)
+                                            if viewlvl_amendment is not None:
+                                                by_id, errors_a = compose_figure_by_id(selected_population, viewlvl_amendment, VIEWLVL_REPLACES)
+                                                by_name, errors_b = compose_figure_by_name(selected_population, viewlvl_amendment, VIEWLVL_REPLACES)
+                                                if errors_a or errors_b or by_id != by_name:
+                                                    findings.append("POLARIS view levels: selected census projections disagree")
+                                                selected_population = by_id
+                                                walkadv_amendment, _records, _subjects = walkadv_binding(root)
+                                                if walkadv_amendment is not None:
+                                                    by_id, errors_a = compose_figure_by_id(selected_population, walkadv_amendment, WALKADV_REPLACES)
+                                                    by_name, errors_b = compose_figure_by_name(selected_population, walkadv_amendment, WALKADV_REPLACES)
+                                                    if errors_a or errors_b or by_id != by_name:
+                                                        findings.append("POLARIS walk advice: selected census projections disagree")
+                                                    selected_population = by_id
+                                                    walkerr_amendment, _records, _subjects = walkerr_binding(root)
+                                                    if walkerr_amendment is not None:
+                                                        by_id, errors_a = compose_figure_by_id(selected_population, walkerr_amendment, WALKERR_REPLACES)
+                                                        by_name, errors_b = compose_figure_by_name(selected_population, walkerr_amendment, WALKERR_REPLACES)
+                                                        if errors_a or errors_b or by_id != by_name:
+                                                            findings.append("POLARIS walk errata: selected census projections disagree")
+                                                        selected_population = by_id
+                                                        codeex_amendment, _records, _subjects = codeex_binding(root)
+                                                        if codeex_amendment is not None:
+                                                            by_id, errors_a = compose_figure_by_id(selected_population, codeex_amendment, CODEEX_REPLACES)
+                                                            by_name, errors_b = compose_figure_by_name(selected_population, codeex_amendment, CODEEX_REPLACES)
+                                                            if errors_a or errors_b or by_id != by_name:
+                                                                findings.append("POLARIS code excerpts: selected census projections disagree")
+                                                            selected_population = by_id
+                                                            vlerr_amendment, _records, _subjects = vlerr_binding(root)
+                                                            if vlerr_amendment is not None:
+                                                                by_id, errors_a = compose_figure_by_id(selected_population, vlerr_amendment, VLERR_REPLACES)
+                                                                by_name, errors_b = compose_figure_by_name(selected_population, vlerr_amendment, VLERR_REPLACES)
+                                                                if errors_a or errors_b or by_id != by_name:
+                                                                    findings.append("POLARIS view levels errata: selected census projections disagree")
+                                                                selected_population = by_id
+                                                                cxerr_amendment, _records, _subjects = cxerr_binding(root)
+                                                                if cxerr_amendment is not None:
+                                                                    by_id, errors_a = compose_figure_by_id(selected_population, cxerr_amendment, CXERR_REPLACES)
+                                                                    by_name, errors_b = compose_figure_by_name(selected_population, cxerr_amendment, CXERR_REPLACES)
+                                                                    if errors_a or errors_b or by_id != by_name:
+                                                                        findings.append("POLARIS code excerpts errata: selected census projections disagree")
+                                                                    selected_population = by_id
+                                                                    idscr_amendment, _records, _subjects = idscr_binding(root)
+                                                                    if idscr_amendment is not None:
+                                                                        by_id, errors_a = compose_figure_by_id(selected_population, idscr_amendment, IDSCR_REPLACES)
+                                                                        by_name, errors_b = compose_figure_by_name(selected_population, idscr_amendment, IDSCR_REPLACES)
+                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                            findings.append("POLARIS identity screening: selected census projections disagree")
+                                                                        selected_population = by_id
+                                                                        wcov_amendment, _records, _subjects = wcov_binding(root)
+                                                                        if wcov_amendment is not None:
+                                                                            by_id, errors_a = compose_figure_by_id(selected_population, wcov_amendment, WCOV_REPLACES)
+                                                                            by_name, errors_b = compose_figure_by_name(selected_population, wcov_amendment, WCOV_REPLACES)
+                                                                            if errors_a or errors_b or by_id != by_name:
+                                                                                findings.append("POLARIS walk coverage: selected census projections disagree")
+                                                                            selected_population = by_id
+                                                                            chlog_amendment, _records, _subjects = chlog_binding(root)
+                                                                            if chlog_amendment is not None:
+                                                                                by_id, errors_a = compose_figure_by_id(selected_population, chlog_amendment, CHLOG_REPLACES)
+                                                                                by_name, errors_b = compose_figure_by_name(selected_population, chlog_amendment, CHLOG_REPLACES)
+                                                                                if errors_a or errors_b or by_id != by_name:
+                                                                                    findings.append("POLARIS changelog timeline: selected census projections disagree")
+                                                                                selected_population = by_id
+                                                                                cliffs_amendment, _records, _subjects = cliffs_binding(root)
+                                                                                if cliffs_amendment is not None:
+                                                                                    by_id, errors_a = compose_figure_by_id(selected_population, cliffs_amendment, CLIFFS_REPLACES)
+                                                                                    by_name, errors_b = compose_figure_by_name(selected_population, cliffs_amendment, CLIFFS_REPLACES)
+                                                                                    if errors_a or errors_b or by_id != by_name:
+                                                                                        findings.append("POLARIS cliffs: selected census projections disagree")
+                                                                                    selected_population = by_id
+                                                                                    hpole_amendment, _records, _subjects = hpole_binding(root)
+                                                                                    if hpole_amendment is not None:
+                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, hpole_amendment, HPOLE_REPLACES)
+                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, hpole_amendment, HPOLE_REPLACES)
+                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                            findings.append("POLARIS hero Poles: selected census projections disagree")
+                                                                                        selected_population = by_id
+                                                                                        hfig_amendment, _records, _subjects = hfig_binding(root)
+                                                                                        if hfig_amendment is not None:
+                                                                                            by_id, errors_a = compose_figure_by_id(selected_population, hfig_amendment, HFIG_REPLACES)
+                                                                                            by_name, errors_b = compose_figure_by_name(selected_population, hfig_amendment, HFIG_REPLACES)
+                                                                                            if errors_a or errors_b or by_id != by_name:
+                                                                                                findings.append("POLARIS HTML figure kinds: selected census projections disagree")
+                                                                                            selected_population = by_id
+                                                                                        rdep_amendment, _records, _subjects = rdep_binding(root)
+                                                                                        if rdep_amendment is not None:
+                                                                                            by_id, errors_a = compose_figure_by_id(selected_population, rdep_amendment, RDEP_REPLACES)
+                                                                                            by_name, errors_b = compose_figure_by_name(selected_population, rdep_amendment, RDEP_REPLACES)
+                                                                                            if errors_a or errors_b or by_id != by_name:
+                                                                                                findings.append("POLARIS reading depth: selected census projections disagree")
+                                                                                            selected_population = by_id
+                                                                                            sal_amendment, _records, _subjects = sal_binding(root)
+                                                                                            if sal_amendment is not None:
+                                                                                                by_id, errors_a = compose_figure_by_id(selected_population, sal_amendment, SAL_REPLACES)
+                                                                                                by_name, errors_b = compose_figure_by_name(selected_population, sal_amendment, SAL_REPLACES)
+                                                                                                if errors_a or errors_b or by_id != by_name:
+                                                                                                    findings.append("POLARIS salience ranking: selected census projections disagree")
+                                                                                                selected_population = by_id
+                                                                                                rex_amendment, _records, _subjects = rex_binding(root)
+                                                                                                if rex_amendment is not None:
+                                                                                                    by_id, errors_a = compose_figure_by_id(selected_population, rex_amendment, REX_REPLACES)
+                                                                                                    by_name, errors_b = compose_figure_by_name(selected_population, rex_amendment, REX_REPLACES)
+                                                                                                    if errors_a or errors_b or by_id != by_name:
+                                                                                                        findings.append("POLARIS running example: selected census projections disagree")
+                                                                                                    selected_population = by_id
+                                                                                                    stf_amendment, _records, _subjects = stf_binding(root)
+                                                                                                    if stf_amendment is not None:
+                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, stf_amendment, STF_REPLACES)
+                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, stf_amendment, STF_REPLACES)
+                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                            findings.append("POLARIS state figures: selected census projections disagree")
+                                                                                                        selected_population = by_id
+                                                                                                        cleq_amendment, _records, _subjects = cleq_binding(root)
+                                                                                                        if cleq_amendment is not None:
+                                                                                                            by_id, errors_a = compose_figure_by_id(selected_population, cleq_amendment, CLEQ_REPLACES)
+                                                                                                            by_name, errors_b = compose_figure_by_name(selected_population, cleq_amendment, CLEQ_REPLACES)
+                                                                                                            if errors_a or errors_b or by_id != by_name:
+                                                                                                                findings.append("POLARIS claim-ledger equality: selected census projections disagree")
+                                                                                                            selected_population = by_id
+                                                                                                            tuc_amendment, _records, _subjects = tuc_binding(root)
+                                                                                                            if tuc_amendment is not None:
+                                                                                                                by_id, errors_a = compose_figure_by_id(selected_population, tuc_amendment, TUC_REPLACES)
+                                                                                                                by_name, errors_b = compose_figure_by_name(selected_population, tuc_amendment, TUC_REPLACES)
+                                                                                                                if errors_a or errors_b or by_id != by_name:
+                                                                                                                    findings.append("POLARIS top-unit coverage: selected census projections disagree")
+                                                                                                                selected_population = by_id
+                                                                                                                stferr_amendment, _records, _subjects = stferr_binding(root)
+                                                                                                                if stferr_amendment is not None:
+                                                                                                                    by_id, errors_a = compose_figure_by_id(selected_population, stferr_amendment, STFERR_REPLACES)
+                                                                                                                    by_name, errors_b = compose_figure_by_name(selected_population, stferr_amendment, STFERR_REPLACES)
+                                                                                                                    if errors_a or errors_b or by_id != by_name:
+                                                                                                                        findings.append("POLARIS state figure errata: selected census projections disagree")
+                                                                                                                    selected_population = by_id
+                                                                                                                clip_amendment, _records, _subjects = clip_binding(root)
+                                                                                                                if clip_amendment is not None:
+                                                                                                                    by_id, errors_a = compose_figure_by_id(selected_population, clip_amendment, CLIP_REPLACES)
+                                                                                                                    by_name, errors_b = compose_figure_by_name(selected_population, clip_amendment, CLIP_REPLACES)
+                                                                                                                    if errors_a or errors_b or by_id != by_name:
+                                                                                                                        findings.append("POLARIS CLI and library packs: selected census projections disagree")
+                                                                                                                    selected_population = by_id
+                                                                                                                    sizecov_amendment, _records, _subjects = sizecov_binding(root)
+                                                                                                                    if sizecov_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, sizecov_amendment, SIZECOV_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, sizecov_amendment, SIZECOV_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS size and coverage: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                                                                    exprem_amendment, _records, _subjects = exprem_binding(root)
+                                                                                                                    if exprem_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, exprem_amendment, EXPREM_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, exprem_amendment, EXPREM_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS example premise: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                                                                    drc_amendment, _records, _subjects = drc_binding(root)
+                                                                                                                    if drc_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, drc_amendment, DRC_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, drc_amendment, DRC_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS declarative recognizers: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                                                                    atlas_amendment, _records, _subjects = atlas_binding(root)
+                                                                                                                    if atlas_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, atlas_amendment, ATLAS_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, atlas_amendment, ATLAS_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS atlas pages: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                                                                    pagev_amendment, _records, _subjects = pagev_binding(root)
+                                                                                                                    if pagev_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, pagev_amendment, PAGEV_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, pagev_amendment, PAGEV_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS page views: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                                                                    dharv_amendment, _records, _subjects = dharv_binding(root)
+                                                                                                                    if dharv_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, dharv_amendment, DHARV_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, dharv_amendment, DHARV_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS decision-record harvest: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                                                                    gterm_amendment, _records, _subjects = gterm_binding(root)
+                                                                                                                    if gterm_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, gterm_amendment, GTERM_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, gterm_amendment, GTERM_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS glossary terms: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                                                                    depview_amendment, _records, _subjects = depview_binding(root)
+                                                                                                                    if depview_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, depview_amendment, DEPVIEW_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, depview_amendment, DEPVIEW_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS deployment view: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                                                                    tord_amendment, _records, _subjects = tord_binding(root)
+                                                                                                                    if tord_amendment is not None:
+                                                                                                                        by_id, errors_a = compose_figure_by_id(selected_population, tord_amendment, TORD_REPLACES)
+                                                                                                                        by_name, errors_b = compose_figure_by_name(selected_population, tord_amendment, TORD_REPLACES)
+                                                                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                                                                            findings.append("POLARIS term order: selected census projections disagree")
+                                                                                                                        selected_population = by_id
+                                                                    vscreen_amendment, _records, _subjects = vscreen_binding(root)
+                                                                    if vscreen_amendment is not None:
+                                                                        by_id, errors_a = compose_figure_by_id(selected_population, vscreen_amendment, VSCREEN_REPLACES)
+                                                                        by_name, errors_b = compose_figure_by_name(selected_population, vscreen_amendment, VSCREEN_REPLACES)
+                                                                        if errors_a or errors_b or by_id != by_name:
+                                                                            findings.append("POLARIS verdict screening: selected census projections disagree")
+                                                                        selected_population = by_id
+    if leanrun_amendment is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, leanrun_amendment, LEANRUN_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, leanrun_amendment, LEANRUN_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS URL lean run: selected census projections disagree")
+        selected_population = by_id
+    if urlalign_amendment is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, urlalign_amendment, URLALIGN_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, urlalign_amendment, URLALIGN_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS attended URL supervisor: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -6608,6 +10045,18 @@ def polaris_expected(root, findings):
             findings.append("POLARIS dossier close measures: cannot count predecessor and successor for 033")
         else:
             n_scen += current[ident] - prior[ident]
+    session_usage_amendment, _records, _subjects = session_usage_binding(root)
+    if session_usage_amendment is not None:
+        # Only 033 moves, after close measures v2.31.
+        ident = SESSION_USAGE_REPLACES[0]
+        prior = {b["ids"][0]: len(b["scenarios"]) for b in _polaris_blocks_manual(step_measures_amendment or "")
+                 if len(b["ids"]) == 1}
+        current = {b["ids"][0]: len(b["scenarios"]) for b in _polaris_blocks_manual(session_usage_amendment)
+                   if len(b["ids"]) == 1}
+        if set(current) != {ident} or ident not in prior:
+            findings.append("POLARIS dossier session usage: cannot count predecessor and successor for 033")
+        else:
+            n_scen += current[ident] - prior[ident]
     covhold_amendment, _records, _subjects = covhold_binding(root)
     if covhold_amendment is not None:
         # Only 035 moves, after the run-tree read bounds v2.18.
@@ -6682,6 +10131,88 @@ def polaris_expected(root, findings):
             n_scen += replacement[0] - previous[0]
     if p5_advice_binding(root)[0] == "effective":
         n_scen += p5_advice_delta(root, findings)
+    if choice_binding(root)[0] is not None:
+        n_scen += choice_delta(root, findings)
+    if migpar_binding(root)[0] is not None:
+        n_scen += migpar_delta(root, findings)
+    if impfacts_binding(root)[0] is not None:
+        n_scen += impfacts_delta(root, findings)
+    if walk_binding(root)[0] is not None:
+        n_scen += walk_delta(root, findings)
+    if tnames_binding(root)[0] is not None:
+        n_scen += tnames_delta(root, findings)
+    if migbound_binding(root)[0] is not None:
+        n_scen += migbound_delta(root, findings)
+    if rough_binding(root)[0] is not None:
+        n_scen += rough_delta(root, findings)
+    if doccode_binding(root)[0] is not None:
+        n_scen += doccode_delta(root, findings)
+    if impwit_binding(root)[0] is not None:
+        n_scen += impwit_delta(root, findings)
+    if viewlvl_binding(root)[0] is not None:
+        n_scen += viewlvl_delta(root, findings)
+    if walkadv_binding(root)[0] is not None:
+        n_scen += walkadv_delta(root, findings)
+    if walkerr_binding(root)[0] is not None:
+        n_scen += walkerr_delta(root, findings)
+    if codeex_binding(root)[0] is not None:
+        n_scen += codeex_delta(root, findings)
+    if vlerr_binding(root)[0] is not None:
+        n_scen += vlerr_delta(root, findings)
+    if cxerr_binding(root)[0] is not None:
+        n_scen += cxerr_delta(root, findings)
+    if idscr_binding(root)[0] is not None:
+        n_scen += idscr_delta(root, findings)
+    if wcov_binding(root)[0] is not None:
+        n_scen += wcov_delta(root, findings)
+    if chlog_binding(root)[0] is not None:
+        n_scen += chlog_delta(root, findings)
+    if cliffs_binding(root)[0] is not None:
+        n_scen += cliffs_delta(root, findings)
+    if hpole_binding(root)[0] is not None:
+        n_scen += hpole_delta(root, findings)
+    if hfig_binding(root)[0] is not None:
+        n_scen += hfig_delta(root, findings)
+    if rdep_binding(root)[0] is not None:
+        n_scen += rdep_delta(root, findings)
+    if sal_binding(root)[0] is not None:
+        n_scen += sal_delta(root, findings)
+    if rex_binding(root)[0] is not None:
+        n_scen += rex_delta(root, findings)
+    if stf_binding(root)[0] is not None:
+        n_scen += stf_delta(root, findings)
+    if vscreen_binding(root)[0] is not None:
+        n_scen += vscreen_delta(root, findings)
+    if cleq_binding(root)[0] is not None:
+        n_scen += cleq_delta(root, findings)
+    if tuc_binding(root)[0] is not None:
+        n_scen += tuc_delta(root, findings)
+    if stferr_binding(root)[0] is not None:
+        n_scen += stferr_delta(root, findings)
+    if clip_binding(root)[0] is not None:
+        n_scen += clip_delta(root, findings)
+    if sizecov_binding(root)[0] is not None:
+        n_scen += sizecov_delta(root, findings)
+    if exprem_binding(root)[0] is not None:
+        n_scen += exprem_delta(root, findings)
+    if drc_binding(root)[0] is not None:
+        n_scen += drc_delta(root, findings)
+    if atlas_binding(root)[0] is not None:
+        n_scen += atlas_delta(root, findings)
+    if pagev_binding(root)[0] is not None:
+        n_scen += pagev_delta(root, findings)
+    if dharv_binding(root)[0] is not None:
+        n_scen += dharv_delta(root, findings)
+    if gterm_binding(root)[0] is not None:
+        n_scen += gterm_delta(root, findings)
+    if depview_binding(root)[0] is not None:
+        n_scen += depview_delta(root, findings)
+    if tord_binding(root)[0] is not None:
+        n_scen += tord_delta(root, findings)
+    if leanrun_binding(root)[0] is not None:
+        n_scen += leanrun_delta(root, findings)
+    if urlalign_binding(root)[0] is not None:
+        n_scen += urlalign_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -6699,7 +10230,7 @@ def poc_scenarios_added(root):
 
 
 def check_census(root, report):
-    pop, findings = census(root, include_p111=False)
+    pop, findings = census(root)
     examined = 0
     p_req, p_scen, p_ids = polaris_expected(root, findings)
     signed_reference = reference_signed(root)
@@ -6917,6 +10448,9 @@ def check_generated(root, pop, report):
     step_measures_amendment, _records, _subjects = step_measures_binding(root)
     if step_measures_amendment is not None:
         files += tracked(root, STEP_MEASURES_HOME)
+    session_usage_amendment, _records, _subjects = session_usage_binding(root)
+    if session_usage_amendment is not None:
+        files += tracked(root, SESSION_USAGE_HOME)
     covhold_amendment, _records, _subjects = covhold_binding(root)
     if covhold_amendment is not None:
         files += tracked(root, COVHOLD_HOME)
@@ -6934,6 +10468,129 @@ def check_generated(root, pop, report):
         files += tracked(root, VBASE_SCREENING_HOME)
         if vbase_amendment is None:
             vbase_amendment = read_text(root, VBASE_SCREENING_SPEC)
+    choice_amendment, _records, _subjects = choice_binding(root)
+    if choice_amendment is not None:
+        files += tracked(root, CHOICE_HOME)
+    migpar_amendment, _records, _subjects = migpar_binding(root)
+    if migpar_amendment is not None:
+        files += tracked(root, MIGPAR_HOME)
+    impfacts_amendment, _records, _subjects = impfacts_binding(root)
+    if impfacts_amendment is not None:
+        files += tracked(root, IMPFACTS_HOME)
+    walk_amendment, _records, _subjects = walk_binding(root)
+    if walk_amendment is not None:
+        files += tracked(root, WALK_HOME)
+    tnames_amendment, _records, _subjects = tnames_binding(root)
+    if tnames_amendment is not None:
+        files += tracked(root, TNAMES_HOME)
+    migbound_amendment, _records, _subjects = migbound_binding(root)
+    if migbound_amendment is not None:
+        files += tracked(root, MIGBOUND_HOME)
+    rough_amendment, _records, _subjects = rough_binding(root)
+    if rough_amendment is not None:
+        files += tracked(root, ROUGH_HOME)
+    doccode_amendment, _records, _subjects = doccode_binding(root)
+    if doccode_amendment is not None:
+        files += tracked(root, DOCCODE_HOME)
+    impwit_amendment, _records, _subjects = impwit_binding(root)
+    if impwit_amendment is not None:
+        files += tracked(root, IMPWIT_HOME)
+    viewlvl_amendment, _records, _subjects = viewlvl_binding(root)
+    if viewlvl_amendment is not None:
+        files += tracked(root, VIEWLVL_HOME)
+    walkadv_amendment, _records, _subjects = walkadv_binding(root)
+    if walkadv_amendment is not None:
+        files += tracked(root, WALKADV_HOME)
+    walkerr_amendment, _records, _subjects = walkerr_binding(root)
+    if walkerr_amendment is not None:
+        files += tracked(root, WALKERR_HOME)
+    codeex_amendment, _records, _subjects = codeex_binding(root)
+    if codeex_amendment is not None:
+        files += tracked(root, CODEEX_HOME)
+    vlerr_amendment, _records, _subjects = vlerr_binding(root)
+    if vlerr_amendment is not None:
+        files += tracked(root, VLERR_HOME)
+    cxerr_amendment, _records, _subjects = cxerr_binding(root)
+    if cxerr_amendment is not None:
+        files += tracked(root, CXERR_HOME)
+    idscr_amendment, _records, _subjects = idscr_binding(root)
+    if idscr_amendment is not None:
+        files += tracked(root, IDSCR_HOME)
+    wcov_amendment, _records, _subjects = wcov_binding(root)
+    if wcov_amendment is not None:
+        files += tracked(root, WCOV_HOME)
+    chlog_amendment, _records, _subjects = chlog_binding(root)
+    if chlog_amendment is not None:
+        files += tracked(root, CHLOG_HOME)
+    cliffs_amendment, _records, _subjects = cliffs_binding(root)
+    if cliffs_amendment is not None:
+        files += tracked(root, CLIFFS_HOME)
+    hpole_amendment, _records, _subjects = hpole_binding(root)
+    if hpole_amendment is not None:
+        files += tracked(root, HPOLE_HOME)
+    hfig_amendment, _records, _subjects = hfig_binding(root)
+    if hfig_amendment is not None:
+        files += tracked(root, HFIG_HOME)
+    rdep_amendment, _records, _subjects = rdep_binding(root)
+    if rdep_amendment is not None:
+        files += tracked(root, RDEP_HOME)
+    sal_amendment, _records, _subjects = sal_binding(root)
+    if sal_amendment is not None:
+        files += tracked(root, SAL_HOME)
+    rex_amendment, _records, _subjects = rex_binding(root)
+    if rex_amendment is not None:
+        files += tracked(root, REX_HOME)
+    stf_amendment, _records, _subjects = stf_binding(root)
+    if stf_amendment is not None:
+        files += tracked(root, STF_HOME)
+    vscreen_amendment, _records, _subjects = vscreen_binding(root)
+    if vscreen_amendment is not None:
+        files += tracked(root, VSCREEN_HOME)
+    cleq_amendment, _records, _subjects = cleq_binding(root)
+    if cleq_amendment is not None:
+        files += tracked(root, CLEQ_HOME)
+    tuc_amendment, _records, _subjects = tuc_binding(root)
+    if tuc_amendment is not None:
+        files += tracked(root, TUC_HOME)
+    stferr_amendment, _records, _subjects = stferr_binding(root)
+    if stferr_amendment is not None:
+        files += tracked(root, STFERR_HOME)
+    clip_amendment, _records, _subjects = clip_binding(root)
+    if clip_amendment is not None:
+        files += tracked(root, CLIP_HOME)
+    sizecov_amendment, _records, _subjects = sizecov_binding(root)
+    if sizecov_amendment is not None:
+        files += tracked(root, SIZECOV_HOME)
+    exprem_amendment, _records, _subjects = exprem_binding(root)
+    if exprem_amendment is not None:
+        files += tracked(root, EXPREM_HOME)
+    drc_amendment, _records, _subjects = drc_binding(root)
+    if drc_amendment is not None:
+        files += tracked(root, DRC_HOME)
+    atlas_amendment, _records, _subjects = atlas_binding(root)
+    if atlas_amendment is not None:
+        files += tracked(root, ATLAS_HOME)
+    pagev_amendment, _records, _subjects = pagev_binding(root)
+    if pagev_amendment is not None:
+        files += tracked(root, PAGEV_HOME)
+    dharv_amendment, _records, _subjects = dharv_binding(root)
+    if dharv_amendment is not None:
+        files += tracked(root, DHARV_HOME)
+    gterm_amendment, _records, _subjects = gterm_binding(root)
+    if gterm_amendment is not None:
+        files += tracked(root, GTERM_HOME)
+    depview_amendment, _records, _subjects = depview_binding(root)
+    if depview_amendment is not None:
+        files += tracked(root, DEPVIEW_HOME)
+    tord_amendment, _records, _subjects = tord_binding(root)
+    if tord_amendment is not None:
+        files += tracked(root, TORD_HOME)
+    leanrun_amendment, _records, _subjects = leanrun_binding(root)
+    if leanrun_amendment is not None:
+        files += tracked(root, LEANRUN_HOME)
+    urlalign_amendment, _records, _subjects = urlalign_binding(root)
+    if urlalign_amendment is not None:
+        files += tracked(root, URLALIGN_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -6999,11 +10656,53 @@ def check_generated(root, pop, report):
                         (qfile_amendment, QFILE_UNION),
                         (scripted_grade_amendment, SCRIPTED_GRADE_UNION),
                         (step_measures_amendment, STEP_MEASURES_UNION),
+                        (session_usage_amendment, SESSION_USAGE_UNION),
                         (covhold_amendment, COVHOLD_UNION),
                         (term_brief_amendment, TERM_BRIEF_UNION),
                         (qkind_amendment, QKIND_UNION),
                         (figplan_amendment, FIGPLAN_UNION),
-                        (vbase_amendment, VBASE_SCREENING_UNION)):
+                        (vbase_amendment, VBASE_SCREENING_UNION),
+                        (choice_amendment, CHOICE_UNION),
+                        (migpar_amendment, MIGPAR_UNION),
+                        (impfacts_amendment, IMPFACTS_UNION),
+                        (walk_amendment, WALK_UNION),
+                        (tnames_amendment, TNAMES_UNION),
+                        (migbound_amendment, MIGBOUND_UNION),
+                        (rough_amendment, ROUGH_UNION),
+                        (doccode_amendment, DOCCODE_UNION),
+                        (impwit_amendment, IMPWIT_UNION),
+                        (viewlvl_amendment, VIEWLVL_UNION),
+                        (walkadv_amendment, WALKADV_UNION),
+                        (walkerr_amendment, WALKERR_UNION),
+                        (codeex_amendment, CODEEX_UNION),
+                        (vlerr_amendment, VLERR_UNION),
+                        (cxerr_amendment, CXERR_UNION),
+                        (idscr_amendment, IDSCR_UNION),
+                        (wcov_amendment, WCOV_UNION),
+                        (chlog_amendment, CHLOG_UNION),
+                        (cliffs_amendment, CLIFFS_UNION),
+                        (hpole_amendment, HPOLE_UNION),
+                        (hfig_amendment, HFIG_UNION),
+                        (rdep_amendment, RDEP_UNION),
+                        (sal_amendment, SAL_UNION),
+                        (rex_amendment, REX_UNION),
+                        (stf_amendment, STF_UNION),
+                        (vscreen_amendment, VSCREEN_UNION),
+                        (cleq_amendment, CLEQ_UNION),
+                        (tuc_amendment, TUC_UNION),
+                        (stferr_amendment, STFERR_UNION),
+                        (clip_amendment, CLIP_UNION),
+                        (sizecov_amendment, SIZECOV_UNION),
+                        (exprem_amendment, EXPREM_UNION),
+                        (drc_amendment, DRC_UNION),
+                        (atlas_amendment, ATLAS_UNION),
+                        (pagev_amendment, PAGEV_UNION),
+                        (dharv_amendment, DHARV_UNION),
+                        (gterm_amendment, GTERM_UNION),
+                        (depview_amendment, DEPVIEW_UNION),
+                        (tord_amendment, TORD_UNION),
+                        (leanrun_amendment, LEANRUN_UNION),
+                        (urlalign_amendment, URLALIGN_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -7525,6 +11224,24 @@ def check_routes(root, pop, report):
             findings.append(f"`{STATUS}` calls dossier close measures v2.31 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(STEP_MEASURES_CHANGE, [])):
             findings.append(f"`{OPENSPEC_README}` calls dossier close measures v2.31 adopted while it is not in force")
+    session_usage_amendment, _records, _subjects = session_usage_binding(root)
+    session_usage_fields = [line.strip() for line in visible_route_lines(status)
+                            if line.strip().startswith(SESSION_USAGE_STATUS_PREFIX)]
+    if session_usage_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and SESSION_USAGE_TAG in line
+                   for line in rows.get(SESSION_USAGE_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route dossier session usage v2.45 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = session_usage_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or session_usage_fields != [f"{SESSION_USAGE_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route dossier session usage v2.45 and its adoption {identity}")
+    elif SESSION_USAGE_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in session_usage_fields):
+            findings.append(f"`{STATUS}` calls dossier session usage v2.45 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(SESSION_USAGE_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls dossier session usage v2.45 adopted while it is not in force")
     covhold_amendment, _records, _subjects = covhold_binding(root)
     covhold_fields = [line.strip() for line in visible_route_lines(status)
                      if line.strip().startswith(COVHOLD_STATUS_PREFIX)]
@@ -7597,6 +11314,741 @@ def check_routes(root, pop, report):
             findings.append(f"`{STATUS}` calls figure plan v2.33 adopted while it is not in force")
         if any("Agent adoption" in line for line in rows.get(FIGPLAN_CHANGE, [])):
             findings.append(f"`{OPENSPEC_README}` calls figure plan v2.33 adopted while it is not in force")
+    choice_amendment, _records, _subjects = choice_binding(root)
+    choice_fields = [line.strip() for line in visible_route_lines(status)
+                    if line.strip().startswith(CHOICE_STATUS_PREFIX)]
+    if choice_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CHOICE_TAG in line
+                   for line in rows.get(CHOICE_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route choice floor v2.37 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = choice_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or choice_fields != [f"{CHOICE_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route choice floor v2.37 and its adoption {identity}")
+    elif CHOICE_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in choice_fields):
+            findings.append(f"`{STATUS}` calls choice floor v2.37 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CHOICE_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls choice floor v2.37 adopted while it is not in force")
+    migpar_amendment, _records, _subjects = migpar_binding(root)
+    migpar_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(MIGPAR_STATUS_PREFIX)]
+    if migpar_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and MIGPAR_TAG in line
+                   for line in rows.get(MIGPAR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route migration parity v2.38 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = migpar_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or migpar_fields != [f"{MIGPAR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route migration parity v2.38 and its adoption {identity}")
+    elif MIGPAR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in migpar_fields):
+            findings.append(f"`{STATUS}` calls migration parity v2.38 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(MIGPAR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls migration parity v2.38 adopted while it is not in force")
+    impfacts_amendment, _records, _subjects = impfacts_binding(root)
+    impfacts_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(IMPFACTS_STATUS_PREFIX)]
+    if impfacts_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and IMPFACTS_TAG in line
+                   for line in rows.get(IMPFACTS_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route import facts v2.39 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = impfacts_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or impfacts_fields != [f"{IMPFACTS_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route import facts v2.39 and its adoption {identity}")
+    elif IMPFACTS_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in impfacts_fields):
+            findings.append(f"`{STATUS}` calls import facts v2.39 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(IMPFACTS_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls import facts v2.39 adopted while it is not in force")
+    walk_amendment, _records, _subjects = walk_binding(root)
+    walk_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(WALK_STATUS_PREFIX)]
+    if walk_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and WALK_TAG in line
+                   for line in rows.get(WALK_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route figure walks v2.40 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = walk_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or walk_fields != [f"{WALK_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route figure walks v2.40 and its adoption {identity}")
+    elif WALK_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in walk_fields):
+            findings.append(f"`{STATUS}` calls figure walks v2.40 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(WALK_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls figure walks v2.40 adopted while it is not in force")
+    tnames_amendment, _records, _subjects = tnames_binding(root)
+    tnames_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(TNAMES_STATUS_PREFIX)]
+    if tnames_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and TNAMES_TAG in line
+                   for line in rows.get(TNAMES_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route test-name recognizers v2.42 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = tnames_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or tnames_fields != [f"{TNAMES_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route test-name recognizers v2.42 and its adoption {identity}")
+    elif TNAMES_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in tnames_fields):
+            findings.append(f"`{STATUS}` calls test-name recognizers v2.42 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(TNAMES_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls test-name recognizers v2.42 adopted while it is not in force")
+    migbound_amendment, _records, _subjects = migbound_binding(root)
+    migbound_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(MIGBOUND_STATUS_PREFIX)]
+    if migbound_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and MIGBOUND_TAG in line
+                   for line in rows.get(MIGBOUND_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route migration bounds v2.43 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = migbound_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or migbound_fields != [f"{MIGBOUND_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route migration bounds v2.43 and its adoption {identity}")
+    elif MIGBOUND_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in migbound_fields):
+            findings.append(f"`{STATUS}` calls migration bounds v2.43 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(MIGBOUND_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls migration bounds v2.43 adopted while it is not in force")
+    rough_amendment, _records, _subjects = rough_binding(root)
+    rough_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(ROUGH_STATUS_PREFIX)]
+    if rough_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and ROUGH_TAG in line
+                   for line in rows.get(ROUGH_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route rough-edge markers v2.44 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = rough_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or rough_fields != [f"{ROUGH_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route rough-edge markers v2.44 and its adoption {identity}")
+    elif ROUGH_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in rough_fields):
+            findings.append(f"`{STATUS}` calls rough-edge markers v2.44 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(ROUGH_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls rough-edge markers v2.44 adopted while it is not in force")
+    doccode_amendment, _records, _subjects = doccode_binding(root)
+    doccode_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(DOCCODE_STATUS_PREFIX)]
+    if doccode_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and DOCCODE_TAG in line
+                   for line in rows.get(DOCCODE_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route docs and code v2.48 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = doccode_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or doccode_fields != [f"{DOCCODE_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route docs and code v2.48 and its adoption {identity}")
+    elif DOCCODE_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in doccode_fields):
+            findings.append(f"`{STATUS}` calls docs and code v2.48 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(DOCCODE_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls docs and code v2.48 adopted while it is not in force")
+    impwit_amendment, _records, _subjects = impwit_binding(root)
+    impwit_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(IMPWIT_STATUS_PREFIX)]
+    if impwit_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and IMPWIT_TAG in line
+                   for line in rows.get(IMPWIT_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route imports corroboration v2.49 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = impwit_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or impwit_fields != [f"{IMPWIT_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route imports corroboration v2.49 and its adoption {identity}")
+    elif IMPWIT_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in impwit_fields):
+            findings.append(f"`{STATUS}` calls imports corroboration v2.49 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(IMPWIT_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls imports corroboration v2.49 adopted while it is not in force")
+    viewlvl_amendment, _records, _subjects = viewlvl_binding(root)
+    viewlvl_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(VIEWLVL_STATUS_PREFIX)]
+    if viewlvl_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and VIEWLVL_TAG in line
+                   for line in rows.get(VIEWLVL_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route view levels v2.50 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = viewlvl_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or viewlvl_fields != [f"{VIEWLVL_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route view levels v2.50 and its adoption {identity}")
+    elif VIEWLVL_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in viewlvl_fields):
+            findings.append(f"`{STATUS}` calls view levels v2.50 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(VIEWLVL_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls view levels v2.50 adopted while it is not in force")
+    walkadv_amendment, _records, _subjects = walkadv_binding(root)
+    walkadv_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(WALKADV_STATUS_PREFIX)]
+    if walkadv_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and WALKADV_TAG in line
+                   for line in rows.get(WALKADV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route walk advice v2.51 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = walkadv_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or walkadv_fields != [f"{WALKADV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route walk advice v2.51 and its adoption {identity}")
+    elif WALKADV_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in walkadv_fields):
+            findings.append(f"`{STATUS}` calls walk advice v2.51 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(WALKADV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls walk advice v2.51 adopted while it is not in force")
+    walkerr_amendment, _records, _subjects = walkerr_binding(root)
+    walkerr_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(WALKERR_STATUS_PREFIX)]
+    if walkerr_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and WALKERR_TAG in line
+                   for line in rows.get(WALKERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route walk errata v2.53 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = walkerr_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or walkerr_fields != [f"{WALKERR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route walk errata v2.53 and its adoption {identity}")
+    elif WALKERR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in walkerr_fields):
+            findings.append(f"`{STATUS}` calls walk errata v2.53 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(WALKERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls walk errata v2.53 adopted while it is not in force")
+    codeex_amendment, _records, _subjects = codeex_binding(root)
+    codeex_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(CODEEX_STATUS_PREFIX)]
+    if codeex_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CODEEX_TAG in line
+                   for line in rows.get(CODEEX_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route code excerpts v2.54 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = codeex_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or codeex_fields != [f"{CODEEX_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route code excerpts v2.54 and its adoption {identity}")
+    elif CODEEX_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in codeex_fields):
+            findings.append(f"`{STATUS}` calls code excerpts v2.54 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CODEEX_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls code excerpts v2.54 adopted while it is not in force")
+    vlerr_amendment, _records, _subjects = vlerr_binding(root)
+    vlerr_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(VLERR_STATUS_PREFIX)]
+    if vlerr_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and VLERR_TAG in line
+                   for line in rows.get(VLERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route view levels errata v2.55 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = vlerr_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or vlerr_fields != [f"{VLERR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route view levels errata v2.55 and its adoption {identity}")
+    elif VLERR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in vlerr_fields):
+            findings.append(f"`{STATUS}` calls view levels errata v2.55 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(VLERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls view levels errata v2.55 adopted while it is not in force")
+    cxerr_amendment, _records, _subjects = cxerr_binding(root)
+    cxerr_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(CXERR_STATUS_PREFIX)]
+    if cxerr_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CXERR_TAG in line
+                   for line in rows.get(CXERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route code excerpts errata v2.56 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = cxerr_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or cxerr_fields != [f"{CXERR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route code excerpts errata v2.56 and its adoption {identity}")
+    elif CXERR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in cxerr_fields):
+            findings.append(f"`{STATUS}` calls code excerpts errata v2.56 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CXERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls code excerpts errata v2.56 adopted while it is not in force")
+    idscr_amendment, _records, _subjects = idscr_binding(root)
+    idscr_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(IDSCR_STATUS_PREFIX)]
+    if idscr_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and IDSCR_TAG in line
+                   for line in rows.get(IDSCR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route identity screening v2.57 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = idscr_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or idscr_fields != [f"{IDSCR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route identity screening v2.57 and its adoption {identity}")
+    elif IDSCR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in idscr_fields):
+            findings.append(f"`{STATUS}` calls identity screening v2.57 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(IDSCR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls identity screening v2.57 adopted while it is not in force")
+    wcov_amendment, _records, _subjects = wcov_binding(root)
+    wcov_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(WCOV_STATUS_PREFIX)]
+    if wcov_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and WCOV_TAG in line
+                   for line in rows.get(WCOV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route walk coverage v2.58 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = wcov_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or wcov_fields != [f"{WCOV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route walk coverage v2.58 and its adoption {identity}")
+    elif WCOV_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in wcov_fields):
+            findings.append(f"`{STATUS}` calls walk coverage v2.58 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(WCOV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls walk coverage v2.58 adopted while it is not in force")
+    chlog_amendment, _records, _subjects = chlog_binding(root)
+    chlog_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(CHLOG_STATUS_PREFIX)]
+    if chlog_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CHLOG_TAG in line
+                   for line in rows.get(CHLOG_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route changelog timeline v2.61 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = chlog_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or chlog_fields != [f"{CHLOG_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route changelog timeline v2.61 and its adoption {identity}")
+    elif CHLOG_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in chlog_fields):
+            findings.append(f"`{STATUS}` calls changelog timeline v2.61 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CHLOG_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls changelog timeline v2.61 adopted while it is not in force")
+    cliffs_amendment, _records, _subjects = cliffs_binding(root)
+    cliffs_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(CLIFFS_STATUS_PREFIX)]
+    if cliffs_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CLIFFS_TAG in line
+                   for line in rows.get(CLIFFS_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route cliffs v2.62 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = cliffs_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or cliffs_fields != [f"{CLIFFS_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route cliffs v2.62 and its adoption {identity}")
+    elif CLIFFS_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in cliffs_fields):
+            findings.append(f"`{STATUS}` calls cliffs v2.62 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CLIFFS_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls cliffs v2.62 adopted while it is not in force")
+    hpole_amendment, _records, _subjects = hpole_binding(root)
+    hpole_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(HPOLE_STATUS_PREFIX)]
+    if hpole_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and HPOLE_TAG in line
+                   for line in rows.get(HPOLE_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route hero Poles v2.59 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = hpole_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or hpole_fields != [f"{HPOLE_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route hero Poles v2.59 and its adoption {identity}")
+    elif HPOLE_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in hpole_fields):
+            findings.append(f"`{STATUS}` calls hero Poles v2.59 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(HPOLE_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls hero Poles v2.59 adopted while it is not in force")
+    hfig_amendment, _records, _subjects = hfig_binding(root)
+    hfig_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(HFIG_STATUS_PREFIX)]
+    if hfig_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and HFIG_TAG in line
+                   for line in rows.get(HFIG_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route HTML figure kinds v2.64 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = hfig_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or hfig_fields != [f"{HFIG_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route HTML figure kinds v2.64 and its adoption {identity}")
+    elif HFIG_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in hfig_fields):
+            findings.append(f"`{STATUS}` calls HTML figure kinds v2.64 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(HFIG_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls HTML figure kinds v2.64 adopted while it is not in force")
+    rdep_amendment, _records, _subjects = rdep_binding(root)
+    rdep_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(RDEP_STATUS_PREFIX)]
+    if rdep_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and RDEP_TAG in line
+                   for line in rows.get(RDEP_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route reading depth v2.65 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = rdep_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or rdep_fields != [f"{RDEP_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route reading depth v2.65 and its adoption {identity}")
+    elif RDEP_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in rdep_fields):
+            findings.append(f"`{STATUS}` calls reading depth v2.65 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(RDEP_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls reading depth v2.65 adopted while it is not in force")
+    sal_amendment, _records, _subjects = sal_binding(root)
+    sal_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(SAL_STATUS_PREFIX)]
+    if sal_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and SAL_TAG in line
+                   for line in rows.get(SAL_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route salience ranking v2.80 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = sal_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or sal_fields != [f"{SAL_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route salience ranking v2.80 and its adoption {identity}")
+    elif SAL_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in sal_fields):
+            findings.append(f"`{STATUS}` calls salience ranking v2.80 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(SAL_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls salience ranking v2.80 adopted while it is not in force")
+    rex_amendment, _records, _subjects = rex_binding(root)
+    rex_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(REX_STATUS_PREFIX)]
+    if rex_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and REX_TAG in line
+                   for line in rows.get(REX_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route running example v2.66 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = rex_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or rex_fields != [f"{REX_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route running example v2.66 and its adoption {identity}")
+    elif REX_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in rex_fields):
+            findings.append(f"`{STATUS}` calls running example v2.66 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(REX_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls running example v2.66 adopted while it is not in force")
+    stf_amendment, _records, _subjects = stf_binding(root)
+    stf_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(STF_STATUS_PREFIX)]
+    if stf_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and STF_TAG in line
+                   for line in rows.get(STF_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route state figures v2.67 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = stf_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or stf_fields != [f"{STF_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route state figures v2.67 and its adoption {identity}")
+    elif STF_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in stf_fields):
+            findings.append(f"`{STATUS}` calls state figures v2.67 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(STF_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls state figures v2.67 adopted while it is not in force")
+    vscreen_amendment, _records, _subjects = vscreen_binding(root)
+    vscreen_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(VSCREEN_STATUS_PREFIX)]
+    if vscreen_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and VSCREEN_TAG in line
+                   for line in rows.get(VSCREEN_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route verdict screening v2.63 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = vscreen_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or vscreen_fields != [f"{VSCREEN_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route verdict screening v2.63 and its adoption {identity}")
+    elif VSCREEN_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in vscreen_fields):
+            findings.append(f"`{STATUS}` calls verdict screening v2.63 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(VSCREEN_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls verdict screening v2.63 adopted while it is not in force")
+    cleq_amendment, _records, _subjects = cleq_binding(root)
+    cleq_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(CLEQ_STATUS_PREFIX)]
+    if cleq_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CLEQ_TAG in line
+                   for line in rows.get(CLEQ_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route claim-ledger equality v2.83 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = cleq_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or cleq_fields != [f"{CLEQ_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route claim-ledger equality v2.83 and its adoption {identity}")
+    elif CLEQ_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in cleq_fields):
+            findings.append(f"`{STATUS}` calls claim-ledger equality v2.83 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CLEQ_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls claim-ledger equality v2.83 adopted while it is not in force")
+    tuc_amendment, _records, _subjects = tuc_binding(root)
+    tuc_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(TUC_STATUS_PREFIX)]
+    if tuc_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and TUC_TAG in line
+                   for line in rows.get(TUC_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route top-unit coverage v2.84 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = tuc_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or tuc_fields != [f"{TUC_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route top-unit coverage v2.84 and its adoption {identity}")
+    elif TUC_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in tuc_fields):
+            findings.append(f"`{STATUS}` calls top-unit coverage v2.84 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(TUC_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls top-unit coverage v2.84 adopted while it is not in force")
+    stferr_amendment, _records, _subjects = stferr_binding(root)
+    stferr_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(STFERR_STATUS_PREFIX)]
+    if stferr_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and STFERR_TAG in line
+                   for line in rows.get(STFERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route state figure errata v2.68 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = stferr_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or stferr_fields != [f"{STFERR_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route state figure errata v2.68 and its adoption {identity}")
+    elif STFERR_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in stferr_fields):
+            findings.append(f"`{STATUS}` calls state figure errata v2.68 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(STFERR_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls state figure errata v2.68 adopted while it is not in force")
+    clip_amendment, _records, _subjects = clip_binding(root)
+    clip_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(CLIP_STATUS_PREFIX)]
+    if clip_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and CLIP_TAG in line
+                   for line in rows.get(CLIP_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route CLI and library packs v2.69 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = clip_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or clip_fields != [f"{CLIP_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route CLI and library packs v2.69 and its adoption {identity}")
+    elif CLIP_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in clip_fields):
+            findings.append(f"`{STATUS}` calls CLI and library packs v2.69 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(CLIP_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls CLI and library packs v2.69 adopted while it is not in force")
+    sizecov_amendment, _records, _subjects = sizecov_binding(root)
+    sizecov_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(SIZECOV_STATUS_PREFIX)]
+    if sizecov_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and SIZECOV_TAG in line
+                   for line in rows.get(SIZECOV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route size and coverage v2.70 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = sizecov_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or sizecov_fields != [f"{SIZECOV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route size and coverage v2.70 and its adoption {identity}")
+    elif SIZECOV_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in sizecov_fields):
+            findings.append(f"`{STATUS}` calls size and coverage v2.70 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(SIZECOV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls size and coverage v2.70 adopted while it is not in force")
+    exprem_amendment, _records, _subjects = exprem_binding(root)
+    exprem_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(EXPREM_STATUS_PREFIX)]
+    if exprem_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and EXPREM_TAG in line
+                   for line in rows.get(EXPREM_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route example premise v2.71 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = exprem_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or exprem_fields != [f"{EXPREM_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route example premise v2.71 and its adoption {identity}")
+    elif EXPREM_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in exprem_fields):
+            findings.append(f"`{STATUS}` calls example premise v2.71 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(EXPREM_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls example premise v2.71 adopted while it is not in force")
+    drc_amendment, _records, _subjects = drc_binding(root)
+    drc_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(DRC_STATUS_PREFIX)]
+    if drc_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and DRC_TAG in line
+                   for line in rows.get(DRC_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route declarative recognizers v2.72 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = drc_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or drc_fields != [f"{DRC_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route declarative recognizers v2.72 and its adoption {identity}")
+    elif DRC_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in drc_fields):
+            findings.append(f"`{STATUS}` calls declarative recognizers v2.72 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(DRC_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls declarative recognizers v2.72 adopted while it is not in force")
+    atlas_amendment, _records, _subjects = atlas_binding(root)
+    atlas_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(ATLAS_STATUS_PREFIX)]
+    if atlas_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and ATLAS_TAG in line
+                   for line in rows.get(ATLAS_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route atlas pages v2.73 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = atlas_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or atlas_fields != [f"{ATLAS_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route atlas pages v2.73 and its adoption {identity}")
+    elif ATLAS_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in atlas_fields):
+            findings.append(f"`{STATUS}` calls atlas pages v2.73 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(ATLAS_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls atlas pages v2.73 adopted while it is not in force")
+    pagev_amendment, _records, _subjects = pagev_binding(root)
+    pagev_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(PAGEV_STATUS_PREFIX)]
+    if pagev_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and PAGEV_TAG in line
+                   for line in rows.get(PAGEV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route page views v2.74 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = pagev_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or pagev_fields != [f"{PAGEV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route page views v2.74 and its adoption {identity}")
+    elif PAGEV_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in pagev_fields):
+            findings.append(f"`{STATUS}` calls page views v2.74 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(PAGEV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls page views v2.74 adopted while it is not in force")
+    dharv_amendment, _records, _subjects = dharv_binding(root)
+    dharv_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(DHARV_STATUS_PREFIX)]
+    if dharv_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and DHARV_TAG in line
+                   for line in rows.get(DHARV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route decision-record harvest v2.75 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = dharv_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or dharv_fields != [f"{DHARV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route decision-record harvest v2.75 and its adoption {identity}")
+    elif DHARV_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in dharv_fields):
+            findings.append(f"`{STATUS}` calls decision-record harvest v2.75 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(DHARV_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls decision-record harvest v2.75 adopted while it is not in force")
+    gterm_amendment, _records, _subjects = gterm_binding(root)
+    gterm_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(GTERM_STATUS_PREFIX)]
+    if gterm_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and GTERM_TAG in line
+                   for line in rows.get(GTERM_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route glossary terms v2.76 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = gterm_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or gterm_fields != [f"{GTERM_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route glossary terms v2.76 and its adoption {identity}")
+    elif GTERM_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in gterm_fields):
+            findings.append(f"`{STATUS}` calls glossary terms v2.76 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(GTERM_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls glossary terms v2.76 adopted while it is not in force")
+    depview_amendment, _records, _subjects = depview_binding(root)
+    depview_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(DEPVIEW_STATUS_PREFIX)]
+    if depview_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and DEPVIEW_TAG in line
+                   for line in rows.get(DEPVIEW_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route deployment view v2.77 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = depview_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or depview_fields != [f"{DEPVIEW_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route deployment view v2.77 and its adoption {identity}")
+    elif DEPVIEW_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in depview_fields):
+            findings.append(f"`{STATUS}` calls deployment view v2.77 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(DEPVIEW_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls deployment view v2.77 adopted while it is not in force")
+    tord_amendment, _records, _subjects = tord_binding(root)
+    tord_fields = [line.strip() for line in visible_route_lines(status)
+                       if line.strip().startswith(TORD_STATUS_PREFIX)]
+    if tord_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and TORD_TAG in line
+                   for line in rows.get(TORD_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route term order v2.78 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = tord_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or tord_fields != [f"{TORD_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route term order v2.78 and its adoption {identity}")
+    elif TORD_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in tord_fields):
+            findings.append(f"`{STATUS}` calls term order v2.78 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(TORD_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls term order v2.78 adopted while it is not in force")
+    leanrun_amendment, _records, _subjects = leanrun_binding(root)
+    leanrun_fields = [line.strip() for line in visible_route_lines(status)
+                      if line.strip().startswith(LEANRUN_STATUS_PREFIX)]
+    if leanrun_amendment is not None:
+        examined += 2
+        if not any(Path(AGENT_ADOPTIONS).name in line and LEANRUN_TAG in line
+                   for line in rows.get(LEANRUN_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` does not route URL lean run v2.46 "
+                            f"to `{AGENT_ADOPTIONS}` and its version tag")
+        identity = leanrun_rows(root)[0][0]
+        if AGENT_ADOPTIONS not in status or leanrun_fields != [f"{LEANRUN_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route URL lean run v2.46 and its adoption {identity}")
+    elif LEANRUN_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in field for field in leanrun_fields):
+            findings.append(f"`{STATUS}` calls URL lean run v2.46 adopted while it is not in force")
+        if any("Agent adoption" in line for line in rows.get(LEANRUN_CHANGE, [])):
+            findings.append(f"`{OPENSPEC_README}` calls URL lean run v2.46 adopted while it is not in force")
+    urlalign_amendment, _records, _subjects = urlalign_binding(root)
+    urlalign_fields = scoped_route_lines(status, (URLALIGN_STATUS_PREFIX,))
+    index_rows = rows.get(URLALIGN_CHANGE, [])
+    if urlalign_amendment is not None:
+        examined += 2
+        identity = urlalign_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and URLALIGN_TAG in line for line in index_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the attended URL supervisor to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or urlalign_fields != [f"{URLALIGN_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the attended URL supervisor to {identity}")
+    elif URLALIGN_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in urlalign_fields) or any(
+                "Agent adoption" in line for line in index_rows):
+            findings.append("The attended URL supervisor is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -7794,6 +12246,333 @@ def check_routes(root, pop, report):
             declarations.append(match.groups() if match else None)
         selected = 1 if screening_state == "effective" else 0
         advice_state, _advice, _records, _subjects = p5_advice_binding(root)
+        if urlalign_binding(root)[0] is not None:
+            if scoped_route_lines(status, (URLALIGN_COUNT_SCOPE,)) != [
+                    f"{URLALIGN_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact attended URL supervisor census")
+            want = (want[0], str(int(want[1]) - urlalign_delta(root, findings)))
+        elif scoped_route_lines(status, (URLALIGN_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an attended URL supervisor census while it is not in force")
+        if tord_binding(root)[0] is not None:
+            # The term order's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (TORD_COUNT_SCOPE,)) != [
+                    f"{TORD_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact term order census")
+            want = (want[0], str(int(want[1]) - tord_delta(root, findings)))
+        elif scoped_route_lines(status, (TORD_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a term order census while it is not in force")
+        if depview_binding(root)[0] is not None:
+            # The deployment view's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (DEPVIEW_COUNT_SCOPE,)) != [
+                    f"{DEPVIEW_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact deployment view census")
+            want = (want[0], str(int(want[1]) - depview_delta(root, findings)))
+        elif scoped_route_lines(status, (DEPVIEW_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a deployment view census while it is not in force")
+        if gterm_binding(root)[0] is not None:
+            # The glossary terms' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (GTERM_COUNT_SCOPE,)) != [
+                    f"{GTERM_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact glossary terms census")
+            want = (want[0], str(int(want[1]) - gterm_delta(root, findings)))
+        elif scoped_route_lines(status, (GTERM_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a glossary terms census while it is not in force")
+        if dharv_binding(root)[0] is not None:
+            # The decision-record harvest's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (DHARV_COUNT_SCOPE,)) != [
+                    f"{DHARV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact decision-record harvest census")
+            want = (want[0], str(int(want[1]) - dharv_delta(root, findings)))
+        elif scoped_route_lines(status, (DHARV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a decision-record harvest census while it is not in force")
+        if pagev_binding(root)[0] is not None:
+            # The page views' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (PAGEV_COUNT_SCOPE,)) != [
+                    f"{PAGEV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact page views census")
+            want = (want[0], str(int(want[1]) - pagev_delta(root, findings)))
+        elif scoped_route_lines(status, (PAGEV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an page views census while it is not in force")
+        if atlas_binding(root)[0] is not None:
+            # The atlas pages' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (ATLAS_COUNT_SCOPE,)) != [
+                    f"{ATLAS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact atlas pages census")
+            want = (want[0], str(int(want[1]) - atlas_delta(root, findings)))
+        elif scoped_route_lines(status, (ATLAS_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an atlas pages census while it is not in force")
+        if drc_binding(root)[0] is not None:
+            # The declarative recognizers' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (DRC_COUNT_SCOPE,)) != [
+                    f"{DRC_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact declarative recognizers census")
+            want = (want[0], str(int(want[1]) - drc_delta(root, findings)))
+        elif scoped_route_lines(status, (DRC_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a declarative recognizers census while it is not in force")
+        if exprem_binding(root)[0] is not None:
+            # The example premise's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (EXPREM_COUNT_SCOPE,)) != [
+                    f"{EXPREM_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact example premise census")
+            want = (want[0], str(int(want[1]) - exprem_delta(root, findings)))
+        elif scoped_route_lines(status, (EXPREM_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an example premise census while it is not in force")
+        if sizecov_binding(root)[0] is not None:
+            # The size and coverage's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (SIZECOV_COUNT_SCOPE,)) != [
+                    f"{SIZECOV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact size and coverage census")
+            want = (want[0], str(int(want[1]) - sizecov_delta(root, findings)))
+        elif scoped_route_lines(status, (SIZECOV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a size and coverage census while it is not in force")
+        if clip_binding(root)[0] is not None:
+            # The CLI and library packs's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CLIP_COUNT_SCOPE,)) != [
+                    f"{CLIP_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact CLI and library packs census")
+            want = (want[0], str(int(want[1]) - clip_delta(root, findings)))
+        elif scoped_route_lines(status, (CLIP_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a CLI and library packs census while it is not in force")
+        if stferr_binding(root)[0] is not None:
+            # The state figure errata's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (STFERR_COUNT_SCOPE,)) != [
+                    f"{STFERR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact state figure errata census")
+            want = (want[0], str(int(want[1]) - stferr_delta(root, findings)))
+        elif scoped_route_lines(status, (STFERR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a state figure errata census while it is not in force")
+        if tuc_binding(root)[0] is not None:
+            # The top-unit coverage's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (TUC_COUNT_SCOPE,)) != [
+                    f"{TUC_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact top-unit coverage census")
+            want = (want[0], str(int(want[1]) - tuc_delta(root, findings)))
+        elif scoped_route_lines(status, (TUC_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a top-unit coverage census while it is not in force")
+        if cleq_binding(root)[0] is not None:
+            # The claim-ledger equality's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CLEQ_COUNT_SCOPE,)) != [
+                    f"{CLEQ_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact claim-ledger equality census")
+            want = (want[0], str(int(want[1]) - cleq_delta(root, findings)))
+        elif scoped_route_lines(status, (CLEQ_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a claim-ledger equality census while it is not in force")
+        if stf_binding(root)[0] is not None:
+            # The state figures's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (STF_COUNT_SCOPE,)) != [
+                    f"{STF_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact state figures census")
+            want = (want[0], str(int(want[1]) - stf_delta(root, findings)))
+        elif scoped_route_lines(status, (STF_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a state figures census while it is not in force")
+        if rex_binding(root)[0] is not None:
+            # The running example's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (REX_COUNT_SCOPE,)) != [
+                    f"{REX_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact running example census")
+            want = (want[0], str(int(want[1]) - rex_delta(root, findings)))
+        elif scoped_route_lines(status, (REX_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a running example census while it is not in force")
+        if vscreen_binding(root)[0] is not None:
+            # The verdict screening's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (VSCREEN_COUNT_SCOPE,)) != [
+                    f"{VSCREEN_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact verdict screening census")
+            want = (want[0], str(int(want[1]) - vscreen_delta(root, findings)))
+        elif scoped_route_lines(status, (VSCREEN_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a verdict screening census while it is not in force")
+        if sal_binding(root)[0] is not None:
+            # The salience ranking's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (SAL_COUNT_SCOPE,)) != [
+                    f"{SAL_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact salience ranking census")
+            want = (want[0], str(int(want[1]) - sal_delta(root, findings)))
+        elif scoped_route_lines(status, (SAL_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a salience ranking census while it is not in force")
+        if rdep_binding(root)[0] is not None:
+            # The reading depth's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (RDEP_COUNT_SCOPE,)) != [
+                    f"{RDEP_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact reading depth census")
+            want = (want[0], str(int(want[1]) - rdep_delta(root, findings)))
+        elif scoped_route_lines(status, (RDEP_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a reading depth census while it is not in force")
+        if hfig_binding(root)[0] is not None:
+            # The HTML figure kinds' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (HFIG_COUNT_SCOPE,)) != [
+                    f"{HFIG_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact HTML figure kinds census")
+            want = (want[0], str(int(want[1]) - hfig_delta(root, findings)))
+        elif scoped_route_lines(status, (HFIG_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an HTML figure kinds census while it is not in force")
+        if hpole_binding(root)[0] is not None:
+            # The hero Poles's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (HPOLE_COUNT_SCOPE,)) != [
+                    f"{HPOLE_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact hero Poles census")
+            want = (want[0], str(int(want[1]) - hpole_delta(root, findings)))
+        elif scoped_route_lines(status, (HPOLE_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a hero Poles census while it is not in force")
+        if cliffs_binding(root)[0] is not None:
+            # The cliffs' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CLIFFS_COUNT_SCOPE,)) != [
+                    f"{CLIFFS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact cliffs census")
+            want = (want[0], str(int(want[1]) - cliffs_delta(root, findings)))
+        elif scoped_route_lines(status, (CLIFFS_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a cliffs census while it is not in force")
+        if chlog_binding(root)[0] is not None:
+            # The changelog timeline's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CHLOG_COUNT_SCOPE,)) != [
+                    f"{CHLOG_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact changelog timeline census")
+            want = (want[0], str(int(want[1]) - chlog_delta(root, findings)))
+        elif scoped_route_lines(status, (CHLOG_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a changelog timeline census while it is not in force")
+        if wcov_binding(root)[0] is not None:
+            # The walk coverage's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (WCOV_COUNT_SCOPE,)) != [
+                    f"{WCOV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact walk coverage census")
+            want = (want[0], str(int(want[1]) - wcov_delta(root, findings)))
+        elif scoped_route_lines(status, (WCOV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a walk coverage census while it is not in force")
+        if idscr_binding(root)[0] is not None:
+            # The identity screening's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (IDSCR_COUNT_SCOPE,)) != [
+                    f"{IDSCR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact identity screening census")
+            want = (want[0], str(int(want[1]) - idscr_delta(root, findings)))
+        elif scoped_route_lines(status, (IDSCR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an identity screening census while it is not in force")
+        if cxerr_binding(root)[0] is not None:
+            # The code excerpts errata's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CXERR_COUNT_SCOPE,)) != [
+                    f"{CXERR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact code excerpts errata census")
+            want = (want[0], str(int(want[1]) - cxerr_delta(root, findings)))
+        elif scoped_route_lines(status, (CXERR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a code excerpts errata census while it is not in force")
+        if vlerr_binding(root)[0] is not None:
+            # The view levels errata's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (VLERR_COUNT_SCOPE,)) != [
+                    f"{VLERR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact view levels errata census")
+            want = (want[0], str(int(want[1]) - vlerr_delta(root, findings)))
+        elif scoped_route_lines(status, (VLERR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a view levels errata census while it is not in force")
+        if codeex_binding(root)[0] is not None:
+            # The code excerpts's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CODEEX_COUNT_SCOPE,)) != [
+                    f"{CODEEX_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact code excerpts census")
+            want = (want[0], str(int(want[1]) - codeex_delta(root, findings)))
+        elif scoped_route_lines(status, (CODEEX_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a code excerpts census while it is not in force")
+        if walkerr_binding(root)[0] is not None:
+            # The walk errata's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (WALKERR_COUNT_SCOPE,)) != [
+                    f"{WALKERR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact walk errata census")
+            want = (want[0], str(int(want[1]) - walkerr_delta(root, findings)))
+        elif scoped_route_lines(status, (WALKERR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a walk errata census while it is not in force")
+        if walkadv_binding(root)[0] is not None:
+            # The walk advice's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (WALKADV_COUNT_SCOPE,)) != [
+                    f"{WALKADV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact walk advice census")
+            want = (want[0], str(int(want[1]) - walkadv_delta(root, findings)))
+        elif scoped_route_lines(status, (WALKADV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a walk advice census while it is not in force")
+        if viewlvl_binding(root)[0] is not None:
+            # The view levels's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (VIEWLVL_COUNT_SCOPE,)) != [
+                    f"{VIEWLVL_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact view levels census")
+            want = (want[0], str(int(want[1]) - viewlvl_delta(root, findings)))
+        elif scoped_route_lines(status, (VIEWLVL_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a view levels census while it is not in force")
+        if impwit_binding(root)[0] is not None:
+            # The imports corroboration's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (IMPWIT_COUNT_SCOPE,)) != [
+                    f"{IMPWIT_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact imports corroboration census")
+            want = (want[0], str(int(want[1]) - impwit_delta(root, findings)))
+        elif scoped_route_lines(status, (IMPWIT_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a imports corroboration census while it is not in force")
+        if doccode_binding(root)[0] is not None:
+            # The docs and code' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (DOCCODE_COUNT_SCOPE,)) != [
+                    f"{DOCCODE_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact docs and code census")
+            want = (want[0], str(int(want[1]) - doccode_delta(root, findings)))
+        elif scoped_route_lines(status, (DOCCODE_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a docs and code census while it is not in force")
+        if leanrun_binding(root)[0] is not None:
+            # The URL lean run's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (LEANRUN_COUNT_SCOPE,)) != [
+                    f"{LEANRUN_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact URL lean run census")
+            want = (want[0], str(int(want[1]) - leanrun_delta(root, findings)))
+        elif scoped_route_lines(status, (LEANRUN_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a URL lean run census while it is not in force")
+        if rough_binding(root)[0] is not None:
+            # The rough-edge markers' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (ROUGH_COUNT_SCOPE,)) != [
+                    f"{ROUGH_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact rough-edge markers census")
+            want = (want[0], str(int(want[1]) - rough_delta(root, findings)))
+        elif scoped_route_lines(status, (ROUGH_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a rough-edge markers census while it is not in force")
+        if migbound_binding(root)[0] is not None:
+            # The migration bounds' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (MIGBOUND_COUNT_SCOPE,)) != [
+                    f"{MIGBOUND_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact migration bounds census")
+            want = (want[0], str(int(want[1]) - migbound_delta(root, findings)))
+        elif scoped_route_lines(status, (MIGBOUND_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a migration bounds census while it is not in force")
+        if tnames_binding(root)[0] is not None:
+            # The test-name recognizers' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (TNAMES_COUNT_SCOPE,)) != [
+                    f"{TNAMES_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact test-name recognizers census")
+            want = (want[0], str(int(want[1]) - tnames_delta(root, findings)))
+        elif scoped_route_lines(status, (TNAMES_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a test-name recognizers census while it is not in force")
+        if walk_binding(root)[0] is not None:
+            # The figure walks' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (WALK_COUNT_SCOPE,)) != [
+                    f"{WALK_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact figure walks census")
+            want = (want[0], str(int(want[1]) - walk_delta(root, findings)))
+        elif scoped_route_lines(status, (WALK_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an figure walks census while it is not in force")
+        if impfacts_binding(root)[0] is not None:
+            # The import facts' own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (IMPFACTS_COUNT_SCOPE,)) != [
+                    f"{IMPFACTS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact import facts census")
+            want = (want[0], str(int(want[1]) - impfacts_delta(root, findings)))
+        elif scoped_route_lines(status, (IMPFACTS_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an import facts census while it is not in force")
+        if migpar_binding(root)[0] is not None:
+            # The migration parity's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (MIGPAR_COUNT_SCOPE,)) != [
+                    f"{MIGPAR_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact migration parity census")
+            want = (want[0], str(int(want[1]) - migpar_delta(root, findings)))
+        elif scoped_route_lines(status, (MIGPAR_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an migration parity census while it is not in force")
+        if choice_binding(root)[0] is not None:
+            # The choice floor's own sentence states the current total; the earlier sentences state theirs.
+            if scoped_route_lines(status, (CHOICE_COUNT_SCOPE,)) != [
+                    f"{CHOICE_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact choice floor census")
+            want = (want[0], str(int(want[1]) - choice_delta(root, findings)))
+        elif scoped_route_lines(status, (CHOICE_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a choice floor census while it is not in force")
         screening_want = want
         if advice_state in {"staged", "effective"}:
             added = p5_advice_delta(root, findings)
@@ -7810,7 +12589,6 @@ def check_routes(root, pop, report):
     elif figures != [want]:
         findings.append(f"`{STATUS}`: Polaris composition figure {figures} "
                         f"!= census {want}")
-    check_p111_status(root, reqs, findings)
     report.add("R5", "default routes name the terminal records", examined,
                findings, f"{len(changes)} tracked change directories")
 
@@ -7999,6 +12777,237 @@ def scoped_check_outcomes(root, report):
         check_outcomes(root, report)
 
 
+# --------------------------------------------------------------------------
+# R8: each reviewed-version adoption row's pinned commit holds its subjects.
+# --------------------------------------------------------------------------
+
+#: Ledger rows outside R8's population that pin a commit whose bytes differ
+#: from a subject digest this module holds, each recorded by exact name with
+#: its reason: (row, commit, path) -> (sha256 of the path at that commit,
+#: reason). R8 reads no other row outside its population, so an entry is a
+#: recorded explanation, never an exemption from a sweep; R8 fails when one no
+#: longer describes the ledger and the object store.
+ROW_PIN_OUTSIDE = {
+    ("A-331", "62791aa4454f2e8fef50fc1341e72c8aa29c3226", CAP1_ROOT_SPEC): (
+        "493c6a8c4dbb27a9c04c1fca3b6c07e9de0df74e68912829d205ed9a01accd4e",
+        "CAP1 root adjudication is bound by its own Git reading (`cap1_root_git`), not "
+        "`_reviewed_version_binding`: its subject digest names the candidate text with "
+        f"`{CAP1_ROOT_CANDIDATE_MARKER}`, and the row's commit holds it with "
+        f"`{CAP1_ROOT_VERSION_MARKER}`"),
+}
+
+
+def _reviewed_calls(source):
+    """Every call of `_reviewed_version_binding` in `source`, in any statement form, by `ast`.
+
+    Returns (population, sites, lines): one (version tag constant, subjects constant,
+    label) per call whose `version_tag` and `subjects_map` are plain names and
+    whose `label` is a string literal, and the number of calls. A call that
+    does not read so is counted in `sites` and missing from the population,
+    which R8 refuses. `lines` holds each call's line in `source`.
+    """
+    import ast
+    population, sites, lines = [], 0, []
+    for node in ast.walk(ast.parse(source)):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "_reviewed_version_binding"):
+            continue
+        sites += 1
+        lines.append(node.func.lineno)
+        keywords = {keyword.arg: keyword.value for keyword in node.keywords}
+        tag, subjects, label = (keywords.get(k) for k in ("version_tag", "subjects_map", "label"))
+        if (isinstance(tag, ast.Name) and isinstance(subjects, ast.Name)
+                and isinstance(label, ast.Constant) and isinstance(label.value, str)):
+            population.append((tag.id, subjects.id, label.value))
+    return population, sites, lines
+
+
+#: The text R8 reads for this module's own calls; None reads this file. The
+#: selftest's code replays set it to the replayed text.
+_SOURCE_OVERRIDE = None
+
+
+def _binding_name_lines(source):
+    """The line of every `_reviewed_version_binding` name token in `source`, strings and comments aside."""
+    import tokenize
+    return [token.start[0] for token in tokenize.generate_tokens(io.StringIO(source).readline)
+            if token.type == tokenize.NAME and token.string == "_reviewed_version_binding"]
+
+
+def _names_in(code):
+    """Every global name a code object or any code nested in it loads."""
+    names = set(code.co_names)
+    for const in code.co_consts:
+        if isinstance(const, type(code)):
+            names |= _names_in(const)
+    return names
+
+
+@functools.lru_cache(maxsize=None)
+def _reviewed_bindings():
+    """This module's reviewed-version bindings as (tag, subjects, label), and its call-site count.
+
+    Only the functions whose code (or code nested in them) loads the name
+    `_reviewed_version_binding` are parsed, each from its own source, so the
+    whole file is never parsed; a function defined in this module, memoized
+    or not, is found whatever its name. Parsed once per process.
+    """
+    import inspect
+    import textwrap
+    population, sites, found = [], 0, []
+    for value in list(globals().values()):
+        function = inspect.unwrap(getattr(value, "unmemoized", value))
+        if (inspect.isfunction(function) and function.__module__ == __name__
+                and "_reviewed_version_binding" in _names_in(function.__code__)):
+            names, count, lines = _reviewed_calls(textwrap.dedent(inspect.getsource(function)))
+            population += names
+            sites += count
+            found += [function.__code__.co_firstlineno + line - 1 for line in lines]
+    # Every name token in the module text is its def or a call read above; any
+    # other (a call at module level, in a class body, a reference) is a stray,
+    # which R8 refuses by line.
+    source = (_SOURCE_OVERRIDE if _SOURCE_OVERRIDE is not None
+              else Path(__file__).read_text(encoding="utf-8"))
+    stray = collections.Counter(_binding_name_lines(source))
+    stray.subtract(found + [globals()["_reviewed_version_binding"].__code__.co_firstlineno])
+    strays = tuple(sorted(line for line, n in stray.items() for _ in range(max(n, 0))))
+    return (tuple((globals()[tag], globals()[subjects], label) for tag, subjects, label in population),
+            sites, strays)
+
+
+def _is_reviewed_row(line):
+    """A ledger row some reviewed-version binding recognizes, by the recognizer every one of them uses."""
+    return any(_is_reviewed_version_row(line, tag, subjects) for tag, subjects, _l, *_ in _reviewed_bindings()[0])
+
+
+#: (object store, commit, path) -> ('absent-commit' | 'unfetched' | 'absent-path', None) or
+#: ('blob', sha256): what one `git cat-file --batch` read found, kept for the process.
+_PIN_READS = {}
+
+
+def _git_env():
+    """Local objects only: no replacement objects and no lazy fetch of a missing one."""
+    return {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1", "GIT_NO_LAZY_FETCH": "1"}
+
+
+def _read_pins(git_root, wanted):
+    """Fill `_PIN_READS` for every (commit, path) in `wanted` with one `git cat-file --batch`.
+
+    Each pair asks two objects, `<commit>^{commit}` and `<commit>:<path>`. A
+    commit the store lacks is 'absent-commit'. A path the commit's tree does
+    not list is 'absent-path'; one it lists whose blob the store lacks (a
+    blobless clone) is 'unfetched'. Both of the last are told apart by one
+    `ls-tree`, only for a pair whose blob is missing.
+    """
+    todo = sorted({pair for pair in wanted if (git_root, *pair) not in _PIN_READS})
+    if not todo:
+        return
+    request = "".join(f"{oid}^{{commit}}\n{oid}:{rel}\n" for oid, rel in todo).encode("utf-8")
+    try:
+        out = subprocess.run(["git", "-C", git_root, "cat-file", "--batch"], input=request,
+                             env=_git_env(), capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        out = b""
+    at, answers = 0, []
+    for _ in range(2 * len(todo)):
+        end = out.find(b"\n", at)
+        if end < 0:
+            answers.append(None)
+            continue
+        header = out[at:end].split(b" ")
+        at = end + 1
+        if header[-1] == b"missing" or len(header) != 3:
+            answers.append(None)
+            continue
+        size = int(header[2])
+        answers.append(out[at:at + size])
+        at += size + 1
+    for index, (oid, rel) in enumerate(todo):
+        commit, blob = answers[2 * index], answers[2 * index + 1]
+        if commit is None:
+            result = ("absent-commit", None)
+        elif blob is not None:
+            result = ("blob", sha(blob))
+        else:
+            listed = subprocess.run(["git", "-C", git_root, "ls-tree", "-z", "--name-only", oid, "--", rel],
+                                    env=_git_env(), capture_output=True).stdout
+            result = ("unfetched", None) if listed.rstrip(b"\0") == rel.encode("utf-8") else ("absent-path", None)
+        _PIN_READS[(git_root, oid, rel)] = result
+
+
+#: The clone this checker file sits in, fixed at import: `ROOT` is rebound to a
+#: scratch tree by the selftest's CLI controls, and a scratch tree has no `.git`.
+_CHECKER_CLONE = Path(__file__).resolve().parent.parent
+
+
+def _pin_git_root(root):
+    """The object store a pin is read from: the tree's own, or this checker's clone for a scratch copy.
+
+    A commit names its bytes, so any clone holding it gives the same answer;
+    a scratch copy of the inputs has no `.git` and reads the checker's clone.
+    Where neither is a clone, every pin reads as absent: Unknown, never a pass.
+    """
+    return str(Path(root) if (Path(root) / ".git").exists() else _CHECKER_CLONE)
+
+
+def check_row_pins(root, report):
+    findings = []
+    population, sites, strays = _reviewed_bindings()
+    findings += [f"line {line}: `_reviewed_version_binding` is neither its def nor a call R8 reads; "
+                 "the population is Unknown" for line in strays]
+    git_root = _pin_git_root(root)
+    ledger = [[cell.strip() for cell in line.split("|")[1:-1]] + [line]
+              for line in adoption_table_rows(root)]
+    pinning = [cells for cells in ledger if len(cells) > 3 and re.fullmatch(r"`[0-9a-f]{40}`", cells[2])]
+    work, examined = [], 0
+    for tag, subjects, label in population:
+        examined += 1
+        for cells in pinning:
+            if _is_reviewed_version_row(cells[-1], tag, subjects):
+                work.append((label, cells[0], cells[2][1:-1], subjects))
+    outside = [(identity, oid, rel) for identity, oid, rel in ROW_PIN_OUTSIDE]
+    _read_pins(git_root, [(oid, rel) for _l, _i, oid, subjects in work for rel in subjects]
+               + [(oid, rel) for _i, oid, rel in outside])
+    if examined != sites or len(population) != sites:
+        findings.append(f"{sites} `_reviewed_version_binding` call sites, {len(population)} read and "
+                        f"{examined} examined; the population is Unknown")
+    pairs = 0
+    in_population = set()
+    for label, identity, oid, subjects in work:
+        in_population.add((identity, oid))
+        for rel, digest in subjects.items():
+            pairs += 1
+            state, got = _PIN_READS[(git_root, oid, rel)]
+            if state == "absent-commit":
+                findings.append(f"{label}: {identity} pins `{oid}`, a commit this clone does not "
+                                "hold; the pin is Unknown, never a pass")
+            elif state == "unfetched":
+                findings.append(f"{label}: {identity} pins `{oid}`, whose `{rel}` blob this clone has "
+                                "not fetched; the pin is Unknown, never a pass")
+            elif state == "absent-path":
+                findings.append(f"{label}: {identity} pins `{oid}`, which holds no `{rel}`")
+            elif got != digest:
+                findings.append(f"{label}: {identity} pins `{oid}`, whose `{rel}` is sha256 "
+                                f"{got}, not the reviewed subject {digest}")
+    named = []
+    for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
+        named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
+        if not any(cells[0] == identity and cells[2] == f"`{oid}`" for cells in pinning):
+            findings.append(f"recorded outside: {identity} names `{oid}`, which no {identity} row pins")
+        elif (identity, oid) in in_population:
+            findings.append(f"recorded outside: {identity} is in the population")
+        elif _PIN_READS[(git_root, oid, rel)] != ("blob", digest):
+            findings.append(f"recorded outside: `{rel}` at `{oid}` is no longer the recorded bytes")
+    unread = len({(cells[0], cells[2][1:-1]) for cells in pinning} - in_population)
+    report.add("R8", "adoption row pins", pairs, findings,
+               note=(f"population: the {len(population)} reviewed-version bindings of {sites} "
+                     f"`_reviewed_version_binding` call sites; {len(in_population)} ledger rows among them "
+                     f"pin a commit, {pairs} (row, subject) pairs read from that commit; of the "
+                     f"{len(pinning)} ledger rows that pin a full commit, "
+                     f"{unread} are outside the population and not read (report only); recorded outside it, "
+                     f"by name: {'; '.join(named)}"))
+
+
 @_reverse_cache_scope()
 def run(root):
     report = Report()
@@ -8009,6 +13018,7 @@ def run(root):
         check_routes(root, pop, report)
         check_pins(root, report)
         check_unions(root, report)
+        check_row_pins(root, report)
     return report
 
 
@@ -8090,12 +13100,54 @@ def inputs(root):
     paths |= {QFILE_UNION, *QFILE_SUBJECTS}
     paths |= {SCRIPTED_GRADE_UNION, *SCRIPTED_GRADE_SUBJECTS}
     paths |= {STEP_MEASURES_UNION, *STEP_MEASURES_SUBJECTS}
+    paths |= {SESSION_USAGE_UNION, *SESSION_USAGE_SUBJECTS}
     paths |= {COVHOLD_UNION, *COVHOLD_SUBJECTS}
     paths |= {TERM_BRIEF_UNION, *TERM_BRIEF_SUBJECTS}
     paths |= {QKIND_UNION, *QKIND_SUBJECTS}
     paths |= {FIGPLAN_UNION, *FIGPLAN_SUBJECTS}
     paths |= {VBASE_UNION, *VBASE_SUBJECTS}
     paths |= {VBASE_SCREENING_PROJECTION, *VBASE_SCREENING_SUBJECTS, *P5_ADVICE_SUBJECTS}
+    paths |= {CHOICE_UNION, *CHOICE_SUBJECTS}
+    paths |= {MIGPAR_UNION, *MIGPAR_SUBJECTS}
+    paths |= {IMPFACTS_UNION, *IMPFACTS_SUBJECTS}
+    paths |= {WALK_UNION, *WALK_SUBJECTS}
+    paths |= {TNAMES_UNION, *TNAMES_SUBJECTS}
+    paths |= {MIGBOUND_UNION, *MIGBOUND_SUBJECTS}
+    paths |= {ROUGH_UNION, *ROUGH_SUBJECTS}
+    paths |= {DOCCODE_UNION, *DOCCODE_SUBJECTS}
+    paths |= {IMPWIT_UNION, *IMPWIT_SUBJECTS}
+    paths |= {VIEWLVL_UNION, *VIEWLVL_SUBJECTS}
+    paths |= {WALKADV_UNION, *WALKADV_SUBJECTS}
+    paths |= {WALKERR_UNION, *WALKERR_SUBJECTS}
+    paths |= {CODEEX_UNION, *CODEEX_SUBJECTS}
+    paths |= {VLERR_UNION, *VLERR_SUBJECTS}
+    paths |= {CXERR_UNION, *CXERR_SUBJECTS}
+    paths |= {IDSCR_UNION, *IDSCR_SUBJECTS}
+    paths |= {WCOV_UNION, *WCOV_SUBJECTS}
+    paths |= {CHLOG_UNION, *CHLOG_SUBJECTS}
+    paths |= {CLIFFS_UNION, *CLIFFS_SUBJECTS}
+    paths |= {HPOLE_UNION, *HPOLE_SUBJECTS}
+    paths |= {HFIG_UNION, *HFIG_SUBJECTS}
+    paths |= {RDEP_UNION, *RDEP_SUBJECTS}
+    paths |= {SAL_UNION, *SAL_SUBJECTS}
+    paths |= {REX_UNION, *REX_SUBJECTS}
+    paths |= {STF_UNION, *STF_SUBJECTS}
+    paths |= {VSCREEN_UNION, *VSCREEN_SUBJECTS}
+    paths |= {CLEQ_UNION, *CLEQ_SUBJECTS}
+    paths |= {TUC_UNION, *TUC_SUBJECTS}
+    paths |= {STFERR_UNION, *STFERR_SUBJECTS}
+    paths |= {CLIP_UNION, *CLIP_SUBJECTS}
+    paths |= {SIZECOV_UNION, *SIZECOV_SUBJECTS}
+    paths |= {EXPREM_UNION, *EXPREM_SUBJECTS}
+    paths |= {DRC_UNION, *DRC_SUBJECTS}
+    paths |= {ATLAS_UNION, *ATLAS_SUBJECTS}
+    paths |= {PAGEV_UNION, *PAGEV_SUBJECTS}
+    paths |= {DHARV_UNION, *DHARV_SUBJECTS}
+    paths |= {GTERM_UNION, *GTERM_SUBJECTS}
+    paths |= {DEPVIEW_UNION, *DEPVIEW_SUBJECTS}
+    paths |= {TORD_UNION, *TORD_SUBJECTS}
+    paths |= {LEANRUN_UNION, *LEANRUN_SUBJECTS}
+    paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS}
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
 
@@ -8231,6 +13283,22 @@ def _tree_framing_mutant(root):
             (REGISTRY, POLICY, FAMILY_SPECS["PWB"]), package, "R6=0")
 
 
+def _repin(new_oid, newest=True):
+    """The ledger's last (or, with `newest` false, first) reviewed-version row that pins a full
+    commit, with that commit replaced everywhere in the row by `new_oid(commit)`: the newest or
+    oldest such row the tree holds, whichever history the selftest has projected it to."""
+    def mutate(text):
+        lines = text.split("\n")
+        for at in (range(len(lines) - 1, -1, -1) if newest else range(len(lines))):
+            cells = [cell.strip() for cell in lines[at].split("|")[1:-1]]
+            if (len(cells) > 2 and re.fullmatch(r"`[0-9a-f]{40}`", cells[2])
+                    and _is_reviewed_row(lines[at])):
+                lines[at] = lines[at].replace(cells[2][1:-1], new_oid(cells[2][1:-1]))
+                break
+        return "\n".join(lines)
+    return mutate
+
+
 def mutants(root):
     cap1, poc, base, und, pwb = CHILDREN
     union_act = und["successors"][0]
@@ -8238,6 +13306,26 @@ def mutants(root):
     poc_spec = FAMILY_SPECS["POC"]
     pwb_spec = FAMILY_SPECS["PWB"]
     return (
+        # R8: the newest reviewed-version row pinned to its spec commit's
+        # first parent (a row left on a pre-rebuild commit), to a commit no
+        # clone holds, and its named exemption made stale.
+        ("adoption-row-pin-predecessor", AGENT_ADOPTIONS,
+         _repin(lambda oid: subprocess.run(
+             ["git", "-C", str(_CHECKER_CLONE), "rev-parse", f"{oid}^"], capture_output=True,
+             text=True, check=True).stdout.strip()),
+         "R8:not the reviewed subject"),
+        ("adoption-row-pin-oldest-predecessor", AGENT_ADOPTIONS,
+         _repin(lambda oid: subprocess.run(
+             ["git", "-C", str(_CHECKER_CLONE), "rev-parse", f"{oid}^"], capture_output=True,
+             text=True, check=True).stdout.strip(), newest=False),
+         # The oldest row's parent may predate the subject's path ("holds no"),
+         # or hold other bytes ("not the reviewed subject"); both name the pin.
+         "R8:pins `"),
+        ("adoption-row-pin-unfetched", AGENT_ADOPTIONS,
+         _repin(lambda oid: "f" * 40),
+         "R8:a commit this clone does not hold"),
+        ("adoption-row-pin-exemption-stale", AGENT_ADOPTIONS,
+         _replace("| A-331 | ", "| A-331x | "), "R8:recorded outside: A-331 names"),
         ("stale-act-phrase", cap1["record"], _first_hex_flip(cap1["label"]),
          "R1"),
         ("stale-act-aggregate", AGGREGATE, _first_hex_flip(und["label"]), "R1"),
@@ -8488,6 +13576,10 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
     step_retired = step_measures_disposition(tree, step_rows)
     step_records = 2 if step_retired else int(bool(step_rows))
     step_subjects = STEP_MEASURES_BOUND_PARTS if step_rows and not step_retired else 0
+    usage_rows_now = session_usage_rows(tree)
+    usage_retired = session_usage_disposition(tree, usage_rows_now)
+    usage_records = 2 if usage_retired else int(bool(usage_rows_now))
+    usage_subjects = SESSION_USAGE_BOUND_PARTS if usage_rows_now and not usage_retired else 0
     qkind_rows_now = qkind_rows(tree)
     qkind_retired = qkind_disposition(tree, qkind_rows_now)
     qkind_records = 2 if qkind_retired else int(bool(qkind_rows_now))
@@ -8496,6 +13588,166 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
     figplan_retired = figplan_disposition(tree, figplan_rows_now)
     figplan_records = 2 if figplan_retired else int(bool(figplan_rows_now))
     figplan_subjects = FIGPLAN_BOUND_PARTS if figplan_rows_now and not figplan_retired else 0
+    choice_rows_now = choice_rows(tree)
+    choice_retired = choice_disposition(tree, choice_rows_now)
+    choice_records = 2 if choice_retired else int(bool(choice_rows_now))
+    choice_subjects = CHOICE_BOUND_PARTS if choice_rows_now and not choice_retired else 0
+    migpar_rows_now = migpar_rows(tree)
+    migpar_retired = migpar_disposition(tree, migpar_rows_now)
+    migpar_records = 2 if migpar_retired else int(bool(migpar_rows_now))
+    migpar_subjects = MIGPAR_BOUND_PARTS if migpar_rows_now and not migpar_retired else 0
+    impfacts_rows_now = impfacts_rows(tree)
+    impfacts_retired = impfacts_disposition(tree, impfacts_rows_now)
+    impfacts_records = 2 if impfacts_retired else int(bool(impfacts_rows_now))
+    impfacts_subjects = IMPFACTS_BOUND_PARTS if impfacts_rows_now and not impfacts_retired else 0
+    walk_rows_now = walk_rows(tree)
+    walk_retired = walk_disposition(tree, walk_rows_now)
+    walk_records = 2 if walk_retired else int(bool(walk_rows_now))
+    walk_subjects = WALK_BOUND_PARTS if walk_rows_now and not walk_retired else 0
+    tnames_rows_now = tnames_rows(tree)
+    tnames_retired = tnames_disposition(tree, tnames_rows_now)
+    tnames_records = 2 if tnames_retired else int(bool(tnames_rows_now))
+    tnames_subjects = TNAMES_BOUND_PARTS if tnames_rows_now and not tnames_retired else 0
+    migbound_rows_now = migbound_rows(tree)
+    migbound_retired = migbound_disposition(tree, migbound_rows_now)
+    migbound_records = 2 if migbound_retired else int(bool(migbound_rows_now))
+    migbound_subjects = MIGBOUND_BOUND_PARTS if migbound_rows_now and not migbound_retired else 0
+    rough_rows_now = rough_rows(tree)
+    rough_retired = rough_disposition(tree, rough_rows_now)
+    rough_records = 2 if rough_retired else int(bool(rough_rows_now))
+    rough_subjects = ROUGH_BOUND_PARTS if rough_rows_now and not rough_retired else 0
+    doccode_rows_now = doccode_rows(tree)
+    doccode_retired = doccode_disposition(tree, doccode_rows_now)
+    doccode_records = 2 if doccode_retired else int(bool(doccode_rows_now))
+    doccode_subjects = DOCCODE_BOUND_PARTS if doccode_rows_now and not doccode_retired else 0
+    impwit_rows_now = impwit_rows(tree)
+    impwit_retired = impwit_disposition(tree, impwit_rows_now)
+    impwit_records = 2 if impwit_retired else int(bool(impwit_rows_now))
+    impwit_subjects = IMPWIT_BOUND_PARTS if impwit_rows_now and not impwit_retired else 0
+    viewlvl_rows_now = viewlvl_rows(tree)
+    viewlvl_retired = viewlvl_disposition(tree, viewlvl_rows_now)
+    viewlvl_records = 2 if viewlvl_retired else int(bool(viewlvl_rows_now))
+    viewlvl_subjects = VIEWLVL_BOUND_PARTS if viewlvl_rows_now and not viewlvl_retired else 0
+    walkadv_rows_now = walkadv_rows(tree)
+    walkadv_retired = walkadv_disposition(tree, walkadv_rows_now)
+    walkadv_records = 2 if walkadv_retired else int(bool(walkadv_rows_now))
+    walkadv_subjects = WALKADV_BOUND_PARTS if walkadv_rows_now and not walkadv_retired else 0
+    walkerr_rows_now = walkerr_rows(tree)
+    walkerr_retired = walkerr_disposition(tree, walkerr_rows_now)
+    walkerr_records = 2 if walkerr_retired else int(bool(walkerr_rows_now))
+    walkerr_subjects = WALKERR_BOUND_PARTS if walkerr_rows_now and not walkerr_retired else 0
+    codeex_rows_now = codeex_rows(tree)
+    codeex_retired = codeex_disposition(tree, codeex_rows_now)
+    codeex_records = 2 if codeex_retired else int(bool(codeex_rows_now))
+    codeex_subjects = CODEEX_BOUND_PARTS if codeex_rows_now and not codeex_retired else 0
+    vlerr_rows_now = vlerr_rows(tree)
+    vlerr_retired = vlerr_disposition(tree, vlerr_rows_now)
+    vlerr_records = 2 if vlerr_retired else int(bool(vlerr_rows_now))
+    vlerr_subjects = VLERR_BOUND_PARTS if vlerr_rows_now and not vlerr_retired else 0
+    cxerr_rows_now = cxerr_rows(tree)
+    cxerr_retired = cxerr_disposition(tree, cxerr_rows_now)
+    cxerr_records = 2 if cxerr_retired else int(bool(cxerr_rows_now))
+    cxerr_subjects = CXERR_BOUND_PARTS if cxerr_rows_now and not cxerr_retired else 0
+    idscr_rows_now = idscr_rows(tree)
+    idscr_retired = idscr_disposition(tree, idscr_rows_now)
+    idscr_records = 2 if idscr_retired else int(bool(idscr_rows_now))
+    idscr_subjects = IDSCR_BOUND_PARTS if idscr_rows_now and not idscr_retired else 0
+    wcov_rows_now = wcov_rows(tree)
+    wcov_retired = wcov_disposition(tree, wcov_rows_now)
+    wcov_records = 2 if wcov_retired else int(bool(wcov_rows_now))
+    wcov_subjects = WCOV_BOUND_PARTS if wcov_rows_now and not wcov_retired else 0
+    chlog_rows_now = chlog_rows(tree)
+    chlog_retired = chlog_disposition(tree, chlog_rows_now)
+    chlog_records = 2 if chlog_retired else int(bool(chlog_rows_now))
+    chlog_subjects = CHLOG_BOUND_PARTS if chlog_rows_now and not chlog_retired else 0
+    cliffs_rows_now = cliffs_rows(tree)
+    cliffs_retired = cliffs_disposition(tree, cliffs_rows_now)
+    cliffs_records = 2 if cliffs_retired else int(bool(cliffs_rows_now))
+    cliffs_subjects = CLIFFS_BOUND_PARTS if cliffs_rows_now and not cliffs_retired else 0
+    hpole_rows_now = hpole_rows(tree)
+    hpole_retired = hpole_disposition(tree, hpole_rows_now)
+    hpole_records = 2 if hpole_retired else int(bool(hpole_rows_now))
+    hpole_subjects = HPOLE_BOUND_PARTS if hpole_rows_now and not hpole_retired else 0
+    hfig_rows_now = hfig_rows(tree)
+    hfig_retired = hfig_disposition(tree, hfig_rows_now)
+    hfig_records = 2 if hfig_retired else int(bool(hfig_rows_now))
+    hfig_subjects = HFIG_BOUND_PARTS if hfig_rows_now and not hfig_retired else 0
+    rdep_rows_now = rdep_rows(tree)
+    rdep_retired = rdep_disposition(tree, rdep_rows_now)
+    rdep_records = 2 if rdep_retired else int(bool(rdep_rows_now))
+    rdep_subjects = RDEP_BOUND_PARTS if rdep_rows_now and not rdep_retired else 0
+    sal_rows_now = sal_rows(tree)
+    sal_retired = sal_disposition(tree, sal_rows_now)
+    sal_records = 2 if sal_retired else int(bool(sal_rows_now))
+    sal_subjects = SAL_BOUND_PARTS if sal_rows_now and not sal_retired else 0
+    rex_rows_now = rex_rows(tree)
+    rex_retired = rex_disposition(tree, rex_rows_now)
+    rex_records = 2 if rex_retired else int(bool(rex_rows_now))
+    rex_subjects = REX_BOUND_PARTS if rex_rows_now and not rex_retired else 0
+    stf_rows_now = stf_rows(tree)
+    stf_retired = stf_disposition(tree, stf_rows_now)
+    stf_records = 2 if stf_retired else int(bool(stf_rows_now))
+    stf_subjects = STF_BOUND_PARTS if stf_rows_now and not stf_retired else 0
+    vscreen_rows_now = vscreen_rows(tree)
+    vscreen_retired = vscreen_disposition(tree, vscreen_rows_now)
+    vscreen_records = 2 if vscreen_retired else int(bool(vscreen_rows_now))
+    vscreen_subjects = VSCREEN_BOUND_PARTS if vscreen_rows_now and not vscreen_retired else 0
+    cleq_rows_now = cleq_rows(tree)
+    cleq_retired = cleq_disposition(tree, cleq_rows_now)
+    cleq_records = 2 if cleq_retired else int(bool(cleq_rows_now))
+    cleq_subjects = CLEQ_BOUND_PARTS if cleq_rows_now and not cleq_retired else 0
+    tuc_rows_now = tuc_rows(tree)
+    tuc_retired = tuc_disposition(tree, tuc_rows_now)
+    tuc_records = 2 if tuc_retired else int(bool(tuc_rows_now))
+    tuc_subjects = TUC_BOUND_PARTS if tuc_rows_now and not tuc_retired else 0
+    stferr_rows_now = stferr_rows(tree)
+    stferr_retired = stferr_disposition(tree, stferr_rows_now)
+    stferr_records = 2 if stferr_retired else int(bool(stferr_rows_now))
+    stferr_subjects = STFERR_BOUND_PARTS if stferr_rows_now and not stferr_retired else 0
+    clip_rows_now = clip_rows(tree)
+    clip_retired = clip_disposition(tree, clip_rows_now)
+    clip_records = 2 if clip_retired else int(bool(clip_rows_now))
+    clip_subjects = CLIP_BOUND_PARTS if clip_rows_now and not clip_retired else 0
+    sizecov_rows_now = sizecov_rows(tree)
+    sizecov_retired = sizecov_disposition(tree, sizecov_rows_now)
+    sizecov_records = 2 if sizecov_retired else int(bool(sizecov_rows_now))
+    sizecov_subjects = SIZECOV_BOUND_PARTS if sizecov_rows_now and not sizecov_retired else 0
+    exprem_rows_now = exprem_rows(tree)
+    exprem_retired = exprem_disposition(tree, exprem_rows_now)
+    exprem_records = 2 if exprem_retired else int(bool(exprem_rows_now))
+    exprem_subjects = EXPREM_BOUND_PARTS if exprem_rows_now and not exprem_retired else 0
+    drc_rows_now = drc_rows(tree)
+    drc_retired = drc_disposition(tree, drc_rows_now)
+    drc_records = 2 if drc_retired else int(bool(drc_rows_now))
+    drc_subjects = DRC_BOUND_PARTS if drc_rows_now and not drc_retired else 0
+    atlas_rows_now = atlas_rows(tree)
+    atlas_retired = atlas_disposition(tree, atlas_rows_now)
+    atlas_records = 2 if atlas_retired else int(bool(atlas_rows_now))
+    atlas_subjects = ATLAS_BOUND_PARTS if atlas_rows_now and not atlas_retired else 0
+    pagev_rows_now = pagev_rows(tree)
+    pagev_retired = pagev_disposition(tree, pagev_rows_now)
+    pagev_records = 2 if pagev_retired else int(bool(pagev_rows_now))
+    pagev_subjects = PAGEV_BOUND_PARTS if pagev_rows_now and not pagev_retired else 0
+    dharv_rows_now = dharv_rows(tree)
+    dharv_retired = dharv_disposition(tree, dharv_rows_now)
+    dharv_records = 2 if dharv_retired else int(bool(dharv_rows_now))
+    dharv_subjects = DHARV_BOUND_PARTS if dharv_rows_now and not dharv_retired else 0
+    gterm_rows_now = gterm_rows(tree)
+    gterm_retired = gterm_disposition(tree, gterm_rows_now)
+    gterm_records = 2 if gterm_retired else int(bool(gterm_rows_now))
+    gterm_subjects = GTERM_BOUND_PARTS if gterm_rows_now and not gterm_retired else 0
+    depview_rows_now = depview_rows(tree)
+    depview_retired = depview_disposition(tree, depview_rows_now)
+    depview_records = 2 if depview_retired else int(bool(depview_rows_now))
+    depview_subjects = DEPVIEW_BOUND_PARTS if depview_rows_now and not depview_retired else 0
+    tord_rows_now = tord_rows(tree)
+    tord_retired = tord_disposition(tree, tord_rows_now)
+    tord_records = 2 if tord_retired else int(bool(tord_rows_now))
+    tord_subjects = TORD_BOUND_PARTS if tord_rows_now and not tord_retired else 0
+    leanrun_rows_now = leanrun_rows(tree)
+    leanrun_retired = leanrun_disposition(tree, leanrun_rows_now)
+    leanrun_records = 2 if leanrun_retired else int(bool(leanrun_rows_now))
+    leanrun_subjects = LEANRUN_BOUND_PARTS if leanrun_rows_now and not leanrun_retired else 0
     vbase_rows_now = vbase_rows(tree)
     vbase_retired = vbase_disposition(tree, vbase_rows_now)
     vbase_records = 2 if vbase_retired else int(bool(vbase_rows_now))
@@ -8512,7 +13764,7 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
                             and not is_bounds_row(line)
                       and not is_corr_row(line) and not is_coverage_row(line)
                       and not is_readmit_row(line) and not is_raw_read_row(line) and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line)
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line)
                       and not is_infra_row(line)
                       and not is_findpages_row(line) and not is_subsec_row(line) and not is_reltype_row(line) and not is_hero_row(line) and not is_readers_row(line) and not is_cont_row(line) and not is_model_row(line) and not is_worth_row(line)
                       and not is_edit_account_row(line))
@@ -8528,8 +13780,8 @@ def declared_source_historical_cases(tmp, base, clean, witnesses, failures):
             and declared_source_binding(tree) == (None, [], [])
             and not report.failed
             and examined(report, "R1") == examined(clean, "R1") - 1 - had_url_source - had_figure - had_derived - had_ledger - had_kinds - had_manifests
-            - had_reach - had_repairs - had_maps - had_bounds - had_corr - had_coverage - had_readmit - had_infra - had_findpages - had_subsec - had_reltype - had_hero - had_readers - had_cont - had_model - had_worth - had_raw_read - had_treeread - had_verify - had_qfile - had_scripted_grade - had_covhold - had_term_brief - edit_records - step_records - qkind_records - figplan_records - vbase_records
-            and examined(report, "R2") == examined(clean, "R2") - 3 - edit_subjects - step_subjects - qkind_subjects - figplan_subjects - vbase_subjects
+            - had_reach - had_repairs - had_maps - had_bounds - had_corr - had_coverage - had_readmit - had_infra - had_findpages - had_subsec - had_reltype - had_hero - had_readers - had_cont - had_model - had_worth - had_raw_read - had_treeread - had_verify - had_qfile - had_scripted_grade - had_covhold - had_term_brief - edit_records - step_records - usage_records - qkind_records - figplan_records - vbase_records - choice_records - migpar_records - impfacts_records - walk_records - tnames_records - migbound_records - rough_records - doccode_records - impwit_records - viewlvl_records - walkadv_records - walkerr_records - codeex_records - vlerr_records - cxerr_records - idscr_records - wcov_records - chlog_records - cliffs_records - hpole_records - hfig_records - rdep_records - sal_records - rex_records - stf_records - vscreen_records - cleq_records - tuc_records - stferr_records - clip_records - sizecov_records - exprem_records - drc_records - atlas_records - pagev_records - dharv_records - gterm_records - depview_records - tord_records - leanrun_records
+            and examined(report, "R2") == examined(clean, "R2") - 3 - edit_subjects - step_subjects - usage_subjects - qkind_subjects - figplan_subjects - vbase_subjects - choice_subjects - migpar_subjects - impfacts_subjects - walk_subjects - tnames_subjects - migbound_subjects - rough_subjects - doccode_subjects - impwit_subjects - viewlvl_subjects - walkadv_subjects - walkerr_subjects - codeex_subjects - vlerr_subjects - cxerr_subjects - idscr_subjects - wcov_subjects - chlog_subjects - cliffs_subjects - hpole_subjects - hfig_subjects - rdep_subjects - sal_subjects - rex_subjects - stf_subjects - vscreen_subjects - cleq_subjects - tuc_subjects - stferr_subjects - clip_subjects - sizecov_subjects - exprem_subjects - drc_subjects - atlas_subjects - pagev_subjects - dharv_subjects - gterm_subjects - depview_subjects - tord_subjects - leanrun_subjects
             - (URL_SOURCE_BOUND_PARTS if had_url_source else 0)
             - (FIGURE_BOUND_PARTS if had_figure else 0)
             - (DERIVED_BOUND_PARTS if had_derived else 0)
@@ -8687,7 +13939,7 @@ def url_source_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_url_source_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -11668,7 +16920,7 @@ def reach_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_reach_row(line) and not is_readmit_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -11788,7 +17040,7 @@ def raw_read_cases(tmp, base, witnesses, failures):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_raw_read_row(line) and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, findings = census(tree)
     oid = "0123456789abcdef" * 2 + "01234567"
@@ -11860,7 +17112,7 @@ def treeread_cases(tmp, base, witnesses, failures):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, findings = census(tree)
     oid = "0123456789abcdef" * 2 + "89abcdef"
@@ -11945,7 +17197,7 @@ def verify_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line))
+                      if not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -12075,7 +17327,7 @@ def qfile_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line))
+                      if not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -12206,7 +17458,7 @@ def scripted_grade_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_scripted_grade_row(line) and not is_step_measures_row(line))
+                      if not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -12300,7 +17552,7 @@ def step_measures_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_step_measures_row(line))
+                      if not is_step_measures_row(line) and not is_session_usage_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -12377,6 +17629,100 @@ def step_measures_cases(tmp, base, witnesses, failures):
 
 
 
+def session_usage_cases(tmp, base, witnesses, failures):
+    """Guard the REQ033 succession over close measures, the checked spec bytes and retirement."""
+    original = read_text(base, SESSION_USAGE_SPEC)
+    if original is None or SESSION_USAGE_TAG is None or step_measures_binding(base)[0] is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"session-usage-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-session-usage"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_session_usage_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    requirement = SESSION_USAGE_REPLACES[0]
+    held = (session_usage_binding(tree) == (None, [], []) and not before_findings
+            and len(prior[requirement]["scenarios"]) == 25)
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "prior 033 has 25 scenarios",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{SESSION_USAGE_SPEC}"
+    row = (f"| A-999 | 2026-11-27 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{SESSION_USAGE_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-27 | `{later}` | "
+    citations = (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{SESSION_USAGE_TAG}` | `git revert {later}` | — |\n"),
+    )
+    for state, prefix, expected in (("pending", pending, None), ("adopted", pending + row, original)):
+        for name, citation in citations:
+            ledger.write_text(prefix + citation)
+            text, r1, r2 = session_usage_binding(tree)
+            record(f"{state}-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+                   "an unrelated row does not claim this adoption", r1 + r2,
+                   text == expected and not r1 and not r2, baseline=True)
+
+    ledger.write_text(pending + row)
+    after, after_findings = census(tree)
+    effective = after["POLARIS"]
+    held = (session_usage_binding(tree) == (original, [], []) and not after_findings
+            and len(effective[requirement]["scenarios"]) == 28
+            and set(prior) == set(effective)
+            and all(prior[other] == body for other, body in effective.items() if other != requirement))
+    record("adopted", AGENT_ADOPTIONS, "<no row>", row, "only 033 moves from 25 to 28 scenarios",
+           after_findings, held, baseline=True)
+
+    for name, old, new, detail in (
+        ("duplicate-row", row, row + row, "seven-column"),
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", SESSION_USAGE_TAG, SESSION_USAGE_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = session_usage_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    predecessor = next(line for line in pending.splitlines(keepends=True) if is_step_measures_row(line))
+    ledger.write_text(pending.replace(predecessor, "", 1) + row)
+    text, r1, r2 = session_usage_binding(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, predecessor, "", "R1 requires effective v2.31", r1 + r2,
+           text is None and not r2 and any("prior v2.31" in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / SESSION_USAGE_SPEC
+    current = "Money SHALL always be Unknown (`no-price-receipt`)."
+    changed = "Money SHALL be estimated from a price list."
+    assert original.count(current) == 1
+    spec.write_text(original.replace(current, changed, 1))
+    text, r1, r2 = session_usage_binding(tree)
+    record("modified-money", SESSION_USAGE_SPEC, current, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and not r1 and len(r2) == 1 and SESSION_USAGE_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-27 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (session_usage_disposition(tree, session_usage_rows(tree)) == "A-1000"
+            and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 033", found, held, baseline=True)
+
+
 def qkind_cases(tmp, base, witnesses, failures):
     """Guard the REQ034 succession over the terminology brief, the checked spec bytes and retirement."""
     original = read_text(base, QKIND_SPEC)
@@ -12395,7 +17741,7 @@ def qkind_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line))
+                      if not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -12488,7 +17834,7 @@ def figplan_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_figplan_row(line) and not is_vbase_row(line))
+                      if not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -12563,6 +17909,3536 @@ def figplan_cases(tmp, base, witnesses, failures):
             and not found and retired["POLARIS"] == prior)
     record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
 
+
+def walk_cases(tmp, base, witnesses, failures):
+    """Guard the figure walks' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.39 import facts this version stands on is not effective there either, and the figure walks
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, WALK_SPEC)
+    if original is None or WALK_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"figure-walks-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-figure-walks"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = walk_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no figure walks binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{WALK_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{WALK_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{WALK_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = walk_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.39 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = walk_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.39", r1 + r2,
+           text is None and not r2 and any("prior v2.39 import facts" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", WALK_TAG, WALK_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = walk_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / WALK_SPEC
+    current_bound = "is a list of 2 to 12 steps in reading order"
+    changed = "is a list of 2 to 16 steps in reading order"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = walk_binding(tree)
+    record("modified-step-bound", WALK_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and WALK_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (walk_disposition(tree, walk_rows(tree)) == "A-1000"
+            and walk_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def migbound_cases(tmp, base, witnesses, failures):
+    """Guard the migration bounds' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.42 test-name recognizers this version stands on is not effective there either, and the migration bounds
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, MIGBOUND_SPEC)
+    if original is None or MIGBOUND_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"migration-bounds-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-migration-bounds"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = migbound_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no migration bounds binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{MIGBOUND_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{MIGBOUND_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{MIGBOUND_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = migbound_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.42 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = migbound_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.42", r1 + r2,
+           text is None and not r2 and any("prior v2.42 test-name recognizers" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", MIGBOUND_TAG, MIGBOUND_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = migbound_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / MIGBOUND_SPEC
+    current_bound = "number at most 200 in all, across every diagram,"
+    changed = "number at most 220 in all, across every diagram,"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = migbound_binding(tree)
+    record("modified-model-total", MIGBOUND_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and MIGBOUND_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (migbound_disposition(tree, migbound_rows(tree)) == "A-1000"
+            and migbound_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def rough_cases(tmp, base, witnesses, failures):
+    """Guard the rough-edge markers' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.43 migration bounds this version stands on is not effective there either, and the rough-edge markers
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, ROUGH_SPEC)
+    if original is None or ROUGH_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"rough-edges-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-rough-edges"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = rough_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no rough-edge markers binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{ROUGH_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{ROUGH_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{ROUGH_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = rough_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.43 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = rough_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.43", r1 + r2,
+           text is None and not r2 and any("prior v2.43 migration bounds" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", ROUGH_TAG, ROUGH_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = rough_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / ROUGH_SPEC
+    current_bound = "the recognizer reads and lists at most 1000 files"
+    changed = "the recognizer reads and lists at most 1001 files"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = rough_binding(tree)
+    record("modified-model-total", ROUGH_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and ROUGH_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (rough_disposition(tree, rough_rows(tree)) == "A-1000"
+            and rough_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def walkadv_cases(tmp, base, witnesses, failures):
+    """Guard the walk advice's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.50 view levels this version stands on is not effective there either, and the walk advice
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, WALKADV_SPEC)
+    if original is None or WALKADV_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"walk-advice-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-walk-advice"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = walkadv_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no walk advice binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{WALKADV_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{WALKADV_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{WALKADV_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = walkadv_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.50 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = walkadv_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.50", r1 + r2,
+           text is None and not r2 and any("prior v2.50 view levels" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", WALKADV_TAG, WALKADV_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = walkadv_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / WALKADV_SPEC
+    current_bound = "The threshold is zero new words: the rule never fires at one."
+    changed = "The threshold is one new word."
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = walkadv_binding(tree)
+    record("modified-threshold", WALKADV_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and WALKADV_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (walkadv_disposition(tree, walkadv_rows(tree)) == "A-1000"
+            and walkadv_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def hpole_cases(tmp, base, witnesses, failures):
+    """Guard the hero Poles's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.62 cliffs this version stands on is not effective there either, and the hero Poles
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, HPOLE_SPEC)
+    if original is None or HPOLE_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"hero-poles-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-hero-poles"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = hpole_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no hero Poles binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{HPOLE_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{HPOLE_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{HPOLE_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = hpole_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.62 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = hpole_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.62", r1 + r2,
+           text is None and not r2 and any("prior v2.62 cliffs" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", HPOLE_TAG, HPOLE_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = hpole_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / HPOLE_SPEC
+    current_bound = "where two or more Poles have that `label`"
+    changed = "where three or more Poles have that `label`"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = hpole_binding(tree)
+    record("modified-withheld", HPOLE_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and HPOLE_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (hpole_disposition(tree, hpole_rows(tree)) == "A-1000"
+            and hpole_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def hfig_cases(tmp, base, witnesses, failures):
+    """Guard the HTML figure kinds' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.59 hero Poles this version stands on is not effective there either, and the HTML figure kinds
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, HFIG_SPEC)
+    if original is None or HFIG_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"html-figure-kinds-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-html-figure-kinds"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = hfig_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no HTML figure kinds binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{HFIG_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{HFIG_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{HFIG_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = hfig_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.59 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = hfig_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.59", r1 + r2,
+           text is None and not r2 and any("prior v2.59 hero Poles" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", HFIG_TAG, HFIG_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = hfig_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / HFIG_SPEC
+    current_bound = "computes it only for a matrix whose"
+    changed = "computes it only for a matrix with"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = hfig_binding(tree)
+    record("modified-withheld", HFIG_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and HFIG_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (hfig_disposition(tree, hfig_rows(tree)) == "A-1000"
+            and hfig_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def rdep_cases(tmp, base, witnesses, failures):
+    """Guard the reading depth's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.64 HTML figure kinds this version stands on is not effective there either, and the reading depth
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, RDEP_SPEC)
+    if original is None or RDEP_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"reading-depth-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-reading-depth"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = rdep_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no reading depth binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{RDEP_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{RDEP_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{RDEP_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = rdep_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.64 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = rdep_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.64", r1 + r2,
+           text is None and not r2 and any("prior v2.64 HTML figure kinds" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", RDEP_TAG, RDEP_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = rdep_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / RDEP_SPEC
+    current_bound = "and is promoted to their depth"
+    changed = "and is promoted to a deeper depth"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = rdep_binding(tree)
+    record("modified-withheld", RDEP_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and RDEP_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (rdep_disposition(tree, rdep_rows(tree)) == "A-1000"
+            and rdep_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def sal_cases(tmp, base, witnesses, failures):
+    """Guard the salience ranking's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.65 reading depth this version stands on is not effective there either, and the salience ranking
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, SAL_SPEC)
+    if original is None or SAL_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"salience-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-salience"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_sal_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = sal_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no salience ranking binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{SAL_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{SAL_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{SAL_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = sal_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.65 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = sal_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.65", r1 + r2,
+           text is None and not r2 and any("prior v2.65 reading depth" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", SAL_TAG, SAL_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = sal_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / SAL_SPEC
+    current_bound = "a value that is null sorts below every count"
+    changed = "a value that is null sorts above every count"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = sal_binding(tree)
+    record("modified-withheld", SAL_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and SAL_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (sal_disposition(tree, sal_rows(tree)) == "A-1000"
+            and sal_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+def stf_cases(tmp, base, witnesses, failures):
+    """Guard the state figures's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.66 running example this version stands on is not effective there either, and the state figures
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, STF_SPEC)
+    if original is None or STF_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"state-figures-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-state-figures"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_stf_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = stf_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no state figures binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{STF_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{STF_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{STF_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = stf_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.66 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = stf_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.66", r1 + r2,
+           text is None and not r2 and any("prior v2.66 running example" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", STF_TAG, STF_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = stf_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / STF_SPEC
+    current_bound = "laid-out width is W = 464 + 20 x L px"
+    changed = "laid-out width is W = 444 + 20 x L px"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = stf_binding(tree)
+    record("modified-width", STF_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and STF_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (stf_disposition(tree, stf_rows(tree)) == "A-1000"
+            and stf_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def rex_cases(tmp, base, witnesses, failures):
+    """Guard the running example's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.80 salience ranking this version stands on is not effective there either, and the running example
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, REX_SPEC)
+    if original is None or REX_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"running-example-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-running-example"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_rex_row(line) and not is_stf_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = rex_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no running example binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{REX_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{REX_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{REX_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = rex_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.80 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = rex_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.80", r1 + r2,
+           text is None and not r2 and any("prior v2.80 salience ranking" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", REX_TAG, REX_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = rex_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / REX_SPEC
+    current_bound = "a value that is null sorts below every count"
+    changed = "a value that is null sorts above every count"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = rex_binding(tree)
+    record("modified-withheld", REX_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and REX_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (rex_disposition(tree, rex_rows(tree)) == "A-1000"
+            and rex_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def cleq_cases(tmp, base, witnesses, failures):
+    """Guard the claim-ledger equality's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.67 state figures this version stands on is not effective there either, and the claim-ledger equality
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CLEQ_SPEC)
+    if original is None or CLEQ_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"claim-ledger-equality-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-claim-ledger-equality"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = cleq_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no claim-ledger equality binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CLEQ_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CLEQ_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CLEQ_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = cleq_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.67 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = cleq_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.67", r1 + r2,
+           text is None and not r2 and any("prior v2.67 state figures" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CLEQ_TAG, CLEQ_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = cleq_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CLEQ_SPEC
+    current_bound = "nothing gives one claim atom with no citation"
+    changed = "nothing gives no claim atom"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = cleq_binding(tree)
+    record("modified-withheld", CLEQ_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CLEQ_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (cleq_disposition(tree, cleq_rows(tree)) == "A-1000"
+            and cleq_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def clip_cases(tmp, base, witnesses, failures):
+    """Guard the CLI and library packs's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.68 state figure errata this version stands on is not effective there either, and the CLI and library packs
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CLIP_SPEC)
+    if original is None or CLIP_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"state-figures-errata-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-cli-library-packs"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_clip_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = clip_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no CLI and library packs binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CLIP_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CLIP_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CLIP_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = clip_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.68 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = clip_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.68", r1 + r2,
+           text is None and not r2 and any("prior v2.68 state figure errata" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CLIP_TAG, CLIP_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = clip_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CLIP_SPEC
+    current_bound = "a file named `__main__.py`;"
+    changed = "a file named `main.py`;"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = clip_binding(tree)
+    record("modified-brief-sentence", CLIP_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CLIP_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (clip_disposition(tree, clip_rows(tree)) == "A-1000"
+            and clip_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def sizecov_cases(tmp, base, witnesses, failures):
+    """Guard the size and coverage's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.69 CLI and library packs this version stands on is not effective there either, and the size and coverage
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, SIZECOV_SPEC)
+    if original is None or SIZECOV_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"size-coverage-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-size-coverage"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_sizecov_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = sizecov_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no size and coverage binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{SIZECOV_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{SIZECOV_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{SIZECOV_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = sizecov_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.69 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = sizecov_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.69", r1 + r2,
+           text is None and not r2 and any("prior v2.69 CLI and library packs" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", SIZECOV_TAG, SIZECOV_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = sizecov_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / SIZECOV_SPEC
+    current_bound = "ranked: B <= 40000000 bytes and U <= 300"
+    changed = "ranked: B <= 50000000 bytes and U <= 300"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = sizecov_binding(tree)
+    record("modified-bounds", SIZECOV_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and SIZECOV_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (sizecov_disposition(tree, sizecov_rows(tree)) == "A-1000"
+            and sizecov_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def exprem_cases(tmp, base, witnesses, failures):
+    """Guard the example premise's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.70 Size and coverage this version stands on is not effective there either, and the example premise
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, EXPREM_SPEC)
+    if original is None or EXPREM_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"example-premise-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-example-premise"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_exprem_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = exprem_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no example premise binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{EXPREM_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{EXPREM_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{EXPREM_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = exprem_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.70 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = exprem_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.70", r1 + r2,
+           text is None and not r2 and any("prior v2.70 Size and coverage" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", EXPREM_TAG, EXPREM_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = exprem_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / EXPREM_SPEC
+    current_bound = "and never only `src/note.c`,"
+    changed = "and never only `src/note.h`,"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = exprem_binding(tree)
+    record("modified-bounds", EXPREM_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and EXPREM_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (exprem_disposition(tree, exprem_rows(tree)) == "A-1000"
+            and exprem_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def drc_cases(tmp, base, witnesses, failures):
+    """Guard the declarative recognizers' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.71 Example premise this version stands on is not effective there either, and the declarative recognizers
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, DRC_SPEC)
+    if original is None or DRC_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"declarative-recognizers-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-declarative-recognizers"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_drc_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = drc_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no declarative recognizers binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{DRC_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{DRC_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{DRC_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = drc_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.71 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = drc_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.71", r1 + r2,
+           text is None and not r2 and any("prior v2.71 Example premise" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", DRC_TAG, DRC_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = drc_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / DRC_SPEC
+    current_bound = "`format` is one of `json`, `toml` and `yaml`;"
+    changed = "`format` is one of `json` and `toml`;"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = drc_binding(tree)
+    record("modified-bounds", DRC_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and DRC_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (drc_disposition(tree, drc_rows(tree)) == "A-1000"
+            and drc_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def atlas_cases(tmp, base, witnesses, failures):
+    """Guard the atlas pages' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.72 Declarative recognizers this version stands on is not effective there either, and the atlas pages
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, ATLAS_SPEC)
+    if original is None or ATLAS_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"atlas-pages-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-atlas-pages"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_atlas_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = atlas_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no atlas pages binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{ATLAS_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{ATLAS_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{ATLAS_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = atlas_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.72 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = atlas_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.72", r1 + r2,
+           text is None and not r2 and any("prior v2.72 Declarative recognizers" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", ATLAS_TAG, ATLAS_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = atlas_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / ATLAS_SPEC
+    current_bound = "The first 2,000 cards in that order are listed"
+    changed = "The first 2,500 cards in that order are listed"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = atlas_binding(tree)
+    record("modified-bounds", ATLAS_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and ATLAS_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (atlas_disposition(tree, atlas_rows(tree)) == "A-1000"
+            and atlas_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def pagev_cases(tmp, base, witnesses, failures):
+    """Guard the page views' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.73 Atlas pages this version stands on is not effective there either, and the page views
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, PAGEV_SPEC)
+    if original is None or PAGEV_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"page-views-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-page-views"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_pagev_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = pagev_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no page views binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{PAGEV_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{PAGEV_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{PAGEV_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = pagev_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.73 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = pagev_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.73", r1 + r2,
+           text is None and not r2 and any("prior v2.73 Atlas pages" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", PAGEV_TAG, PAGEV_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = pagev_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / PAGEV_SPEC
+    current_bound = "U+0009 to U+000D and U+0020 and no other code point"
+    changed = "U+0009 to U+000D, U+0020 and U+00A0 and no other code point"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = pagev_binding(tree)
+    record("modified-bounds", PAGEV_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and PAGEV_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (pagev_disposition(tree, pagev_rows(tree)) == "A-1000"
+            and pagev_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def dharv_cases(tmp, base, witnesses, failures):
+    """Guard the decision-record harvest's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.74 Page views this version stands on is not effective there either, and the decision-record harvest
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, DHARV_SPEC)
+    if original is None or DHARV_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"decision-harvest-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-decision-harvest"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_dharv_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = dharv_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no decision-record harvest binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{DHARV_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{DHARV_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{DHARV_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = dharv_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.74 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = dharv_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.74", r1 + r2,
+           text is None and not r2 and any("prior v2.74 Page views" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", DHARV_TAG, DHARV_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = dharv_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / DHARV_SPEC
+    current_bound = "`harvesters`, a list of one to four entries"
+    changed = "`harvesters`, a list of one to five entries"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = dharv_binding(tree)
+    record("modified-bounds", DHARV_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and DHARV_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (dharv_disposition(tree, dharv_rows(tree)) == "A-1000"
+            and dharv_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def gterm_cases(tmp, base, witnesses, failures):
+    """Guard the glossary terms' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.75 Decision-record harvest this version stands on is not effective there either, and the glossary terms
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, GTERM_SPEC)
+    if original is None or GTERM_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"glossary-terms-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-glossary-terms"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_gterm_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = gterm_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no glossary terms binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{GTERM_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{GTERM_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{GTERM_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = gterm_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.75 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = gterm_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.75", r1 + r2,
+           text is None and not r2 and any("prior v2.75 Decision-record harvest" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", GTERM_TAG, GTERM_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = gterm_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / GTERM_SPEC
+    current_bound = "the first 20 are listed in `undefinedTerms`"
+    changed = "the first 25 are listed in `undefinedTerms`"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = gterm_binding(tree)
+    record("modified-bounds", GTERM_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and GTERM_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (gterm_disposition(tree, gterm_rows(tree)) == "A-1000"
+            and gterm_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def depview_cases(tmp, base, witnesses, failures):
+    """Guard the deployment view's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.76 glossary terms this version stands on is not effective there either, and the deployment view
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, DEPVIEW_SPEC)
+    if original is None or DEPVIEW_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"deployment-view-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-deployment-view"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_depview_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = depview_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no deployment view binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{DEPVIEW_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{DEPVIEW_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{DEPVIEW_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = depview_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.76 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = depview_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.76", r1 + r2,
+           text is None and not r2 and any("prior v2.76 glossary terms" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", DEPVIEW_TAG, DEPVIEW_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = depview_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / DEPVIEW_SPEC
+    current_bound = "U+0009 to U+000D and U+0020 and no other code point"
+    changed = "U+0009 to U+000D, U+0020 and U+00A0 and no other code point"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = depview_binding(tree)
+    record("modified-bounds", DEPVIEW_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and DEPVIEW_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (depview_disposition(tree, depview_rows(tree)) == "A-1000"
+            and depview_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def tord_cases(tmp, base, witnesses, failures):
+    """Guard the term order's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.77 deployment view this version stands on is not effective there either, and the term order
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, TORD_SPEC)
+    if original is None or TORD_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"term-order-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-term-order"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = tord_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no term order binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{TORD_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{TORD_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{TORD_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = tord_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.77 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = tord_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.77", r1 + r2,
+           text is None and not r2 and any("prior v2.77 deployment view" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", TORD_TAG, TORD_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = tord_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / TORD_SPEC
+    current_bound = "the first 50 are listed in `early`"
+    changed = "the first 60 are listed in `early`"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = tord_binding(tree)
+    record("modified-bounds", TORD_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and TORD_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (tord_disposition(tree, tord_rows(tree)) == "A-1000"
+            and tord_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def stferr_cases(tmp, base, witnesses, failures):
+    """Guard the state figure errata's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.84 top-unit coverage this version stands on is not effective there either, and the state figure errata
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, STFERR_SPEC)
+    if original is None or STFERR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"cli-library-packs-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-state-figures-errata"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_stferr_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = stferr_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no state figure errata binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{STFERR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{STFERR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{STFERR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = stferr_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.84 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = stferr_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.84", r1 + r2,
+           text is None and not r2 and any("prior v2.84 top-unit coverage" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", STFERR_TAG, STFERR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = stferr_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / STFERR_SPEC
+    current_bound = "`lifecycle` and `state-machine` are still accepted and draw as a graph, as before."
+    changed = "`lifecycle` and `state-machine` are still accepted and draw as a graph of nodes, as before."
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = stferr_binding(tree)
+    record("modified-brief-sentence", STFERR_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and STFERR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (stferr_disposition(tree, stferr_rows(tree)) == "A-1000"
+            and stferr_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def tuc_cases(tmp, base, witnesses, failures):
+    """Guard the top-unit coverage's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.83 claim-ledger equality this version stands on is not effective there either, and the top-unit coverage
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, TUC_SPEC)
+    if original is None or TUC_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"top-unit-coverage-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-top-unit-coverage"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = tuc_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no top-unit coverage binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{TUC_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{TUC_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{TUC_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = tuc_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.83 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = tuc_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.83", r1 + r2,
+           text is None and not r2 and any("prior v2.83 claim-ledger equality" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", TUC_TAG, TUC_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = tuc_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / TUC_SPEC
+    current_bound = "The top units are the first 10 units of the ranking in rank order"
+    changed = "The top units are the first 11 units of the ranking in rank order"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = tuc_binding(tree)
+    record("modified-withheld", TUC_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and TUC_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (tuc_disposition(tree, tuc_rows(tree)) == "A-1000"
+            and tuc_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def wcov_cases(tmp, base, witnesses, failures):
+    """Guard the walk coverage's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.57 identity screening this version stands on is not effective there either, and the walk coverage
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, WCOV_SPEC)
+    if original is None or WCOV_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"walk-coverage-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-walk-coverage"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_wcov_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = wcov_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no walk coverage binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{WCOV_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{WCOV_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{WCOV_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = wcov_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.57 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = wcov_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.57", r1 + r2,
+           text is None and not r2 and any("prior v2.57 identity screening" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", WCOV_TAG, WCOV_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = wcov_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / WCOV_SPEC
+    current_bound = "exit status or readiness, names no threshold"
+    changed = "exit status or readiness, names a threshold"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = wcov_binding(tree)
+    record("modified-withheld", WCOV_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and WCOV_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (wcov_disposition(tree, wcov_rows(tree)) == "A-1000"
+            and wcov_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def chlog_cases(tmp, base, witnesses, failures):
+    """Guard the changelog timeline's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.58 walk coverage this version stands on is not effective there either, and the changelog timeline
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CHLOG_SPEC)
+    if original is None or CHLOG_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"changelog-timeline-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-changelog-timeline"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_chlog_row(line) and not is_cliffs_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = chlog_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no changelog timeline binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CHLOG_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CHLOG_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CHLOG_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = chlog_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.58 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = chlog_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.58", r1 + r2,
+           text is None and not r2 and any("prior v2.58 walk coverage" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CHLOG_TAG, CHLOG_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = chlog_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CHLOG_SPEC
+    current_bound = "the recognizer reads and lists at most 200 files"
+    changed = "the recognizer reads and lists at most 201 files"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = chlog_binding(tree)
+    record("modified-withheld", CHLOG_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CHLOG_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (chlog_disposition(tree, chlog_rows(tree)) == "A-1000"
+            and chlog_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def cliffs_cases(tmp, base, witnesses, failures):
+    """Guard the cliffs' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.58 walk coverage this version stands on is not effective there either, and the cliffs
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CLIFFS_SPEC)
+    if original is None or CLIFFS_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"cliffs-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-cliffs"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_cliffs_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = cliffs_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no cliffs binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CLIFFS_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CLIFFS_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CLIFFS_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = cliffs_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.58 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = cliffs_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.61", r1 + r2,
+           text is None and not r2 and any("prior v2.61 changelog timeline" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CLIFFS_TAG, CLIFFS_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = cliffs_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CLIFFS_SPEC
+    current_bound = "past the read limit of 1000 source files or 250 configuration files"
+    changed = "past the read limit of 1001 source files or 250 configuration files"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = cliffs_binding(tree)
+    record("modified-read-limit", CLIFFS_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CLIFFS_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (cliffs_disposition(tree, cliffs_rows(tree)) == "A-1000"
+            and cliffs_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def idscr_cases(tmp, base, witnesses, failures):
+    """Guard the identity screening's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.56 code excerpts errata this version stands on is not effective there either, and the identity screening
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, IDSCR_SPEC)
+    if original is None or IDSCR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"identity-screening-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-identity-screening"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = idscr_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no identity screening binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{IDSCR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{IDSCR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{IDSCR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = idscr_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.56 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = idscr_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.56", r1 + r2,
+           text is None and not r2 and any("prior v2.56 code excerpts errata" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", IDSCR_TAG, IDSCR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = idscr_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / IDSCR_SPEC
+    current_bound = "or that screening cannot decide, SHALL be left out"
+    changed = "or that screening cannot decide, SHALL be kept"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = idscr_binding(tree)
+    record("modified-withheld", IDSCR_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and IDSCR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (idscr_disposition(tree, idscr_rows(tree)) == "A-1000"
+            and idscr_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def vscreen_cases(tmp, base, witnesses, failures):
+    """Guard the verdict screening's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, where the
+    v2.28 coverage hold this version stands on is in force; a tree without that row witnesses the refusal.
+    """
+    original = read_text(base, VSCREEN_SPEC)
+    if original is None or VSCREEN_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"verdict-screening-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-verdict-screening"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_vscreen_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = vscreen_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no verdict screening binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{VSCREEN_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{VSCREEN_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{VSCREEN_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = vscreen_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.28 predecessor (its row removed, as a veto leaves it) is refused, names
+    # the predecessor, and the census composes no 2.63 text.
+    no_covhold = "".join(line for line in pending.splitlines(keepends=True) if not is_covhold_row(line))
+    assert no_covhold != pending and covhold_binding(tree)[0] is not None
+    ledger.write_text(no_covhold + row)
+    text, r1, r2 = vscreen_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<v2.28 row>", "<no v2.28 row>", "R1 requires effective v2.28", r1 + r2,
+           text is None and not r2 and "verdict screening: prior v2.28 coverage hold adoption is unavailable" in r1
+           and not any("verdict screening require" in finding for finding in after_findings))
+
+    # With v2.28 in force the row binds, and the census composes 035 with the six added scenarios.
+    ledger.write_text(pending + row)
+    text, r1, r2 = vscreen_binding(tree)
+    bound, bound_findings = census(tree)
+    record("effective", AGENT_ADOPTIONS, "<no row>", row, "the 2.63 text composes over v2.28", r1 + r2 + bound_findings,
+           text == original and not r1 and not r2 and bound["POLARIS"].keys() == prior.keys()
+           and len(bound["POLARIS"][VSCREEN_REPLACES[0]]["scenarios"]) == len(prior[VSCREEN_REPLACES[0]]["scenarios"]) + 6
+           and all(bound["POLARIS"][ident] == prior[ident] for ident in prior if ident != VSCREEN_REPLACES[0]), baseline=True)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", VSCREEN_TAG, VSCREEN_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = vscreen_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / VSCREEN_SPEC
+    current_bound = "or that screening cannot decide, is a validation failure at its path"
+    changed = "is a validation failure at its path"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = vscreen_binding(tree)
+    record("modified-undecided", VSCREEN_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and VSCREEN_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (vscreen_disposition(tree, vscreen_rows(tree)) == "A-1000"
+            and vscreen_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 035", found, held, baseline=True)
+
+
+def cxerr_cases(tmp, base, witnesses, failures):
+    """Guard the code excerpts errata's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.55 view levels errata this version stands on is not effective there either, and the code excerpts errata
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CXERR_SPEC)
+    if original is None or CXERR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"code-excerpts-errata-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-code-excerpts-errata"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = cxerr_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no code excerpts errata binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CXERR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CXERR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CXERR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = cxerr_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.55 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = cxerr_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.55", r1 + r2,
+           text is None and not r2 and any("prior v2.55 view levels errata" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CXERR_TAG, CXERR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = cxerr_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CXERR_SPEC
+    current_bound = "citation therefore skips none of them"
+    changed = "citation therefore skips them"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = cxerr_binding(tree)
+    record("modified-skip", CXERR_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CXERR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (cxerr_disposition(tree, cxerr_rows(tree)) == "A-1000"
+            and cxerr_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def vlerr_cases(tmp, base, witnesses, failures):
+    """Guard the view levels errata's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.54 code excerpts this version stands on is not effective there either, and the view levels errata
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, VLERR_SPEC)
+    if original is None or VLERR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"view-levels-errata-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-view-levels-errata"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = vlerr_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no view levels errata binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{VLERR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{VLERR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{VLERR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = vlerr_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.54 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = vlerr_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.54", r1 + r2,
+           text is None and not r2 and any("prior v2.54 code excerpts" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", VLERR_TAG, VLERR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = vlerr_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / VLERR_SPEC
+    current_bound = "Syzygy SHALL refuse the render and write no page, rather than pass that view over"
+    changed = "Syzygy SHALL pass that view over"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = vlerr_binding(tree)
+    record("modified-refusal", VLERR_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and VLERR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (vlerr_disposition(tree, vlerr_rows(tree)) == "A-1000"
+            and vlerr_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def codeex_cases(tmp, base, witnesses, failures):
+    """Guard the code excerpts's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.53 walk errata this version stands on is not effective there either, and the code excerpts
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CODEEX_SPEC)
+    if original is None or CODEEX_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"code-excerpts-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-code-excerpts"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = codeex_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no code excerpts binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CODEEX_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CODEEX_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CODEEX_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = codeex_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.53 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = codeex_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.53", r1 + r2,
+           text is None and not r2 and any("prior v2.53 walk errata" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CODEEX_TAG, CODEEX_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = codeex_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CODEEX_SPEC
+    current_bound = "so that every line of the bands, as every line of the gutter, opens with an element"
+    changed = "so that every line of the bands, as every line of the gutter, may open with a line feed"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = codeex_binding(tree)
+    record("modified-bands", CODEEX_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CODEEX_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (codeex_disposition(tree, codeex_rows(tree)) == "A-1000"
+            and codeex_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def walkerr_cases(tmp, base, witnesses, failures):
+    """Guard the walk errata's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.51 walk advice this version stands on is not effective there either, and the walk errata
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, WALKERR_SPEC)
+    if original is None or WALKERR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"walk-errata-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-walk-errata"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_vscreen_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = walkerr_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no walk errata binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{WALKERR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{WALKERR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{WALKERR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = walkerr_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.51 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = walkerr_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.51", r1 + r2,
+           text is None and not r2 and any("prior v2.51 walk advice" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", WALKERR_TAG, WALKERR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = walkerr_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / WALKERR_SPEC
+    current_bound = "make every box of a walk's layer take the pointer, whether or not it holds a badge or a link"
+    changed = "make every box of a walk's layer that holds a badge take the pointer"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = walkerr_binding(tree)
+    record("modified-pointer", WALKERR_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and WALKERR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (walkerr_disposition(tree, walkerr_rows(tree)) == "A-1000"
+            and walkerr_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def viewlvl_cases(tmp, base, witnesses, failures):
+    """Guard the view levels's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.49 imports corroboration this version stands on is not effective there either, and the view levels
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, VIEWLVL_SPEC)
+    if original is None or VIEWLVL_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"view-levels-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-view-levels"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = viewlvl_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no view levels binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{VIEWLVL_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{VIEWLVL_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{VIEWLVL_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = viewlvl_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.49 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = viewlvl_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.49", r1 + r2,
+           text is None and not r2 and any("prior v2.49 imports corroboration" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", VIEWLVL_TAG, VIEWLVL_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = viewlvl_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / VIEWLVL_SPEC
+    current_bound = "a container view, those three and the five container types, every type but `module`;"
+    changed = "a container view, every type;"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = viewlvl_binding(tree)
+    record("modified-level-table", VIEWLVL_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and VIEWLVL_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (viewlvl_disposition(tree, viewlvl_rows(tree)) == "A-1000"
+            and viewlvl_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def impwit_cases(tmp, base, witnesses, failures):
+    """Guard the imports corroboration's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.48 docs and code this version stands on is not effective there either, and the imports corroboration
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, IMPWIT_SPEC)
+    if original is None or IMPWIT_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"imports-corroboration-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-imports-corroboration"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = impwit_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no imports corroboration binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{IMPWIT_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{IMPWIT_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{IMPWIT_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = impwit_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.48 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = impwit_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.48", r1 + r2,
+           text is None and not r2 and any("prior v2.48 docs and code" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", IMPWIT_TAG, IMPWIT_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = impwit_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / IMPWIT_SPEC
+    current_bound = "never `challenged`, whatever the member's `coverage`,"
+    changed = "`challenged` where the member's `coverage` is `complete`,"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = impwit_binding(tree)
+    record("modified-absence-rule", IMPWIT_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and IMPWIT_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (impwit_disposition(tree, impwit_rows(tree)) == "A-1000"
+            and impwit_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def doccode_cases(tmp, base, witnesses, failures):
+    """Guard the docs and code' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.44 rough-edge markers this version stands on is not effective there either, and the docs and code
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, DOCCODE_SPEC)
+    if original is None or DOCCODE_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"docs-and-code-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-docs-and-code"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = doccode_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no docs and code binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{DOCCODE_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{DOCCODE_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{DOCCODE_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = doccode_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.44 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = doccode_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.44", r1 + r2,
+           text is None and not r2 and any("prior v2.44 rough-edge markers" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", DOCCODE_TAG, DOCCODE_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = doccode_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / DOCCODE_SPEC
+    current_bound = "past the read limit of 1000 documents or 1000 code files"
+    changed = "past the read limit of 1001 documents or 1000 code files"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = doccode_binding(tree)
+    record("modified-model-total", DOCCODE_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and DOCCODE_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (doccode_disposition(tree, doccode_rows(tree)) == "A-1000"
+            and doccode_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def leanrun_cases(tmp, base, witnesses, failures):
+    """Guard the URL lean run's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base drops this row and its routes with the source-example history, but keeps the
+    v2.1 URL declared-source run it stands on, so here the lean run is pending, effective once its
+    row returns, refused without v2.1, and inactive after a veto.
+    """
+    original = read_text(base, LEANRUN_SPEC)
+    if original is None or LEANRUN_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"url-lean-run-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-url-lean-run"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_leanrun_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = (leanrun_binding(tree) == (None, [], []) and not before_findings
+            and url_source_binding(tree)[0] is not None)
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>",
+           "no URL lean run binding, a clean census and an effective v2.1", before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{LEANRUN_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert {oid}` | `{LEANRUN_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{LEANRUN_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = leanrun_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row over the effective v2.1 applies: REQ-025 and REQ-047 take the lean run's text, nothing else moves.
+    ledger.write_text(pending + row)
+    text, r1, r2 = leanrun_binding(tree)
+    after, after_findings = census(tree)
+    by_id, _errors = compose_figure_by_id(prior, text or "", LEANRUN_REPLACES)
+    changed = sorted(ident for ident in after["POLARIS"] if after["POLARIS"][ident] != prior.get(ident))
+    record("effective", AGENT_ADOPTIONS, "<no row>", row, "REQ-025 and REQ-047 replaced, census clean",
+           after_findings + r1 + r2,
+           text is not None and not r1 and not r2 and not after_findings
+           and after["POLARIS"] == by_id and changed == list(LEANRUN_REPLACES), baseline=True)
+
+    # Without an effective v2.1 the row is refused and the census keeps v2.1's absence as it was.
+    ledger.write_text("".join(line for line in pending.splitlines(keepends=True)
+                              if not is_url_source_row(line)) + row)
+    text, r1, r2 = leanrun_binding(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<v2.1 row>", "<no v2.1 row>", "R1 requires effective v2.1",
+           r1 + r2, text is None and not r2 and any("prior v2.1 URL declared-source" in finding for finding in r1))
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", LEANRUN_TAG, LEANRUN_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = leanrun_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / LEANRUN_SPEC
+    current_clause = "no credential"
+    assert original.count(current_clause) >= 1
+    changed_clause = "a stored credential"
+    spec.write_text(original.replace(current_clause, changed_clause, 1))
+    text, r1, r2 = leanrun_binding(tree)
+    record("modified-credential", LEANRUN_SPEC, current_clause, changed_clause, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and LEANRUN_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (leanrun_disposition(tree, leanrun_rows(tree)) == "A-1000"
+            and leanrun_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 025 and 047", found, held, baseline=True)
+
+
+def urlalign_cases(tmp, witnesses, failures):
+    """Exercise the exact predecessor, scope and review-subject checks."""
+    original = read_text(ROOT, URLALIGN_SPEC)
+    if original is None:
+        return
+    tree = Path(tmp) / "attended-url-supervisor"
+    scratch(ROOT, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_urlalign_row(line))
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{URLALIGN_SPEC}"
+    row = (f"| A-9901 | 2026-12-02 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert {oid}` | `{URLALIGN_TAG}` |\n")
+
+    def record(name, rel, old, new, expected, details, passed, baseline=False):
+        mutant = f"attended-url-supervisor-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": details,
+                          "outcome": ("held" if baseline else "killed") if passed else "SURVIVED"})
+        if not passed:
+            failures.append(mutant)
+
+    ledger.write_text(pending)
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no effective amendment", [],
+           urlalign_binding(tree) == (None, [], []), baseline=True)
+    ledger.write_text(pending + row)
+    text, r1, r2 = urlalign_binding(tree)
+    findings = []
+    delta = urlalign_delta(tree, findings)
+    record("effective", AGENT_ADOPTIONS, "<no row>", row, "three exact MODIFIED requirements and delta -37",
+           r1 + r2 + findings, text == original and not r1 and not r2 and not findings and delta == -37,
+           baseline=True)
+
+    for version, claims in (("2.46", is_leanrun_row), ("2.45", is_session_usage_row),
+                            ("2.63", is_vscreen_row), ("2.18", is_treeread_row)):
+        absent = []
+        present = []
+        for line in pending.splitlines(keepends=True):
+            (absent if claims(line) else present).append(line)
+        ledger.write_text("".join(present) + row)
+        text, r1, r2 = urlalign_binding(tree)
+        record(f"missing-{version}", AGENT_ADOPTIONS, "".join(absent), "",
+               "R1 refuses without an effective predecessor", r1 + r2,
+               len(absent) == 1 and text is None and not r2 and any("prior v2.46" in f for f in r1))
+
+    wrong_link = snapshot.replace("/blob/", "/tree/")
+    ledger.write_text(pending + row.replace(snapshot, wrong_link))
+    text, r1, r2 = urlalign_binding(tree)
+    record("incorrect-snapshot", AGENT_ADOPTIONS, snapshot, wrong_link,
+           "R1 refuses an unbound adoption row", r1 + r2,
+           text is None and not r2 and any("does not name" in f for f in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / URLALIGN_SPEC
+    old, new = "The attended URL run is the form started by", "The attended URL run may be started by"
+    assert original.count(old) == 1
+    spec.write_text(original.replace(old, new))
+    text, r1, r2 = urlalign_binding(tree)
+    record("unreviewed-text", URLALIGN_SPEC, old, new, "R2 refuses bytes changed after review", r1 + r2,
+           text is None and not r1 and len(r2) == 1 and URLALIGN_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-9902 | 2026-12-02 | `8a468bc` | Veto A-9901 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "the three predecessors are again effective", [],
+           urlalign_disposition(tree, urlalign_rows(tree)) == "A-9902"
+           and urlalign_binding(tree) == (None, [], []), baseline=True)
+
+
+def tnames_cases(tmp, base, witnesses, failures):
+    """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.39 import facts and the v2.40 figure walks this version stands on are not effective there either,
+    and the test-name recognizers can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, TNAMES_SPEC)
+    if original is None or TNAMES_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"test-names-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-test-names"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = tnames_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no test-name recognizers binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{TNAMES_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{TNAMES_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{TNAMES_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = tnames_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.40 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = tnames_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.40", r1 + r2,
+           text is None and not r2 and any("prior v2.40 figure walks" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", TNAMES_TAG, TNAMES_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = tnames_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / TNAMES_SPEC
+    current_bound = "each recognizer reads and lists at most 250 files"
+    changed = "each recognizer reads and lists at most 251 files"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = tnames_binding(tree)
+    record("modified-limit", TNAMES_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and TNAMES_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (tnames_disposition(tree, tnames_rows(tree)) == "A-1000"
+            and tnames_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def impfacts_cases(tmp, base, witnesses, failures):
+    """Guard the import facts' row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.38 migration parity this version stands on is not effective there either, and the import facts
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, IMPFACTS_SPEC)
+    if original is None or IMPFACTS_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"import-facts-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-import-facts"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = impfacts_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no import facts binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{IMPFACTS_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{IMPFACTS_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{IMPFACTS_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = impfacts_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.38 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = impfacts_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.38", r1 + r2,
+           text is None and not r2 and any("prior v2.38 migration parity" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", IMPFACTS_TAG, IMPFACTS_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = impfacts_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / IMPFACTS_SPEC
+    current_bound = "with its object bound set to 262,144 bytes"
+    changed = "with its object bound set to 524,288 bytes"
+    assert original.count(current_bound) == 1
+    spec.write_text(original.replace(current_bound, changed, 1))
+    text, r1, r2 = impfacts_binding(tree)
+    record("modified-read-bound", IMPFACTS_SPEC, current_bound, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and IMPFACTS_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (impfacts_disposition(tree, impfacts_rows(tree)) == "A-1000"
+            and impfacts_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def migpar_cases(tmp, base, witnesses, failures):
+    """Guard the migration parity's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, so the
+    v2.37 choice floor this version stands on is not effective there either, and the migration parity
+    can only be pending or refused here; `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, MIGPAR_SPEC)
+    if original is None or MIGPAR_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"migration-parity-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-migration-parity"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = migpar_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no migration parity binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{MIGPAR_SPEC}"
+    row = (f"| A-999 | 2026-11-28 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{MIGPAR_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-28 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{MIGPAR_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = migpar_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.37 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = migpar_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.37", r1 + r2,
+           text is None and not r2 and any("prior v2.37 choice floor" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", MIGPAR_TAG, MIGPAR_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = migpar_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / MIGPAR_SPEC
+    changed = "is not itself rendered as a withheld item, both of whose end nodes renders"
+    current_capacity = "is not itself rendered as a withheld item, either of whose end nodes renders"
+    assert original.count(current_capacity) == 1
+    spec.write_text(original.replace(current_capacity, changed, 1))
+    text, r1, r2 = migpar_binding(tree)
+    record("modified-exception", MIGPAR_SPEC, current_capacity, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and MIGPAR_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (migpar_disposition(tree, migpar_rows(tree)) == "A-1000"
+            and migpar_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
+def choice_cases(tmp, base, witnesses, failures):
+    """Guard the choice floor's row, its predecessor, its checked spec bytes and its retirement.
+
+    The selftest base is projected onto the history before the v2.36 source-example advice, whose
+    effectiveness needs its protected Git tag, so the choice floor can only be pending or refused here;
+    `--check` on the delivered tree witnesses it effective.
+    """
+    original = read_text(base, CHOICE_SPEC)
+    if original is None or CHOICE_TAG is None:
+        return
+
+    def record(name, rel, old, new, expected, found, held, baseline=False):
+        mutant = f"choice-floor-{name}"
+        witnesses.append({"mutant": mutant, "path": rel, "old": old, "new": new,
+                          "expected": expected, "failed": found,
+                          "outcome": ("held" if baseline else "killed") if held else "SURVIVED"})
+        if not held:
+            failures.append(mutant)
+
+    tree = Path(tmp) / "dossier-choice-floor"
+    shutil.copytree(base, tree)
+    ledger = tree / AGENT_ADOPTIONS
+    pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
+                      if not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
+    ledger.write_text(pending)
+    before, before_findings = census(tree)
+    prior = before["POLARIS"]
+    held = choice_binding(tree) == (None, [], []) and not before_findings
+    record("pending", AGENT_ADOPTIONS, "<no row>", "<unchanged>", "no choice floor binding and a clean census",
+           before_findings, held, baseline=True)
+
+    oid = "0123456789abcdef0123456789abcdef01234567"
+    snapshot = f"https://github.com/tzeusy-org/syzygy/blob/{oid}/{CHOICE_SPEC}"
+    row = (f"| A-999 | 2026-11-25 | `{oid}` | [spec]({snapshot}) | Selftest | "
+           f"`git revert -m 1 {oid}` | `{CHOICE_TAG}` |\n")
+    later = "f" * 40
+    unrelated = f"| A-1001 | 2026-11-25 | `{later}` | "
+    for name, citation in (
+        ("prior-snapshot", unrelated + f"[prior spec]({snapshot}) | Other work | `git revert {later}` | — |\n"),
+        ("tag-in-reason", unrelated + f"Other work | `{CHOICE_TAG}` | `git revert {later}` | — |\n"),
+    ):
+        ledger.write_text(pending + citation)
+        text, r1, r2 = choice_binding(tree)
+        record(f"pending-{name}", AGENT_ADOPTIONS, "<no citation>", citation,
+               "an unrelated row does not claim this adoption", r1 + r2,
+               text is None and not r1 and not r2, baseline=True)
+
+    # The row without an effective v2.36 predecessor is refused, and the census keeps the predecessor.
+    ledger.write_text(pending + row)
+    text, r1, r2 = choice_binding(tree)
+    after, after_findings = census(tree)
+    record("prior-unavailable", AGENT_ADOPTIONS, "<no row>", row, "R1 requires effective v2.36", r1 + r2,
+           text is None and not r2 and any("prior v2.36 source-example advice" in finding for finding in r1)
+           and after["POLARIS"] == prior)
+
+    for name, old, new, detail in (
+        ("malformed-tagged", "| Selftest | ", "| ", "seven-column"),
+        ("wrong-tag", CHOICE_TAG, CHOICE_TAG + "-wrong", "malformed"),
+        ("wrong-snapshot", snapshot, snapshot.replace("/blob/", "/tree/"), "does not name"),
+        ("wrong-revert", f"git revert -m 1 {oid}", f"git revert {'0' * 40}", "revert"),
+    ):
+        assert row.count(old) == 1 and old != new
+        ledger.write_text(pending + row.replace(old, new, 1))
+        text, r1, r2 = choice_binding(tree)
+        record(name, AGENT_ADOPTIONS, old, new, f"R1 refusal mentioning {detail}", r1 + r2,
+               text is None and not r2 and any(detail in finding for finding in r1))
+
+    ledger.write_text(pending + row)
+    spec = tree / CHOICE_SPEC
+    changed = "A group with fewer than four items on record is one advisory"
+    current_capacity = "A group with fewer than three items on record is one advisory"
+    assert original.count(current_capacity) == 1
+    spec.write_text(original.replace(current_capacity, changed, 1))
+    text, r1, r2 = choice_binding(tree)
+    record("modified-floor", CHOICE_SPEC, current_capacity, changed, "R2 bound-subject refusal",
+           r1 + r2, text is None and len(r2) == 1 and CHOICE_SPEC in r2[0])
+    spec.write_text(original)
+
+    veto = "| A-1000 | 2026-11-25 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | — |\n"
+    ledger.write_text(pending + row + veto)
+    retired, found = census(tree)
+    held = (choice_disposition(tree, choice_rows(tree)) == "A-1000"
+            and choice_binding(tree) == (None, [], []) and not found and retired["POLARIS"] == prior)
+    record("vetoed", AGENT_ADOPTIONS, row, row + veto, "restore exact previous 034", found, held, baseline=True)
+
+
 def vbase_cases(tmp, base, witnesses, failures):
     """Guard the REQ034 succession over the figure plan, the checked spec bytes and retirement."""
     original = read_text(base, VBASE_SPEC)
@@ -12581,7 +21457,7 @@ def vbase_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_vbase_row(line))
+                      if not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before, before_findings = census(tree)
     prior = before["POLARIS"]
@@ -12800,7 +21676,7 @@ def term_brief_cases(tmp, base, witnesses, failures):
     shutil.copytree(base, tree)
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
-                      if not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line))
+                      if not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     before_pop, before_findings = census(tree)
     before = before_pop["POLARIS"]
@@ -13004,7 +21880,7 @@ def readmit_cases(tmp, base, witnesses, failures):
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_readmit_row(line) and not is_raw_read_row(line)
                       and not is_treeread_row(line)
-                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line))
+                      and not is_verify_row(line) and not is_qfile_row(line) and not is_scripted_grade_row(line) and not is_step_measures_row(line) and not is_session_usage_row(line) and not is_covhold_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line))
     ledger.write_text(pending)
     pending_pop, pending_findings = census(tree)
     predecessor = pending_pop["POLARIS"]
@@ -13636,48 +22512,45 @@ def adopted_mutants():
     )
 
 
-def project_supervisor_composition_history(root):
-    """Leave the preceding spec fixtures on their own authored inputs."""
-    from p111_supervisor_binding import (
-        DEPENDENCIES, INDEX_PREFIX, REVIEWED_SUBJECTS, SPEC, STATUS_COUNT_SCOPE, STATUS_PREFIX,
-    )
-
-    rows = adoption_table_rows(root)
-    claim, = (row for row in rows if is_supervisor_composition_row(row))
-    cells = [cell.strip() for cell in claim.split("|")[1:-1]]
-    identity, source = cells[0], cells[2].strip("`")
-    withdrawal = recorded_disposition(root, identity, source, SUPERVISOR_COMPOSITION_TAG,
-                                      (SPEC, DEPENDENCIES), plain_revert=True, ledger_rows=rows)
-    removed = {claim, *(row for row in rows if withdrawal and row.split("|")[1].strip() == withdrawal)}
-    ledger = root / AGENT_ADOPTIONS
-    ledger.write_text("".join(line for line in ledger.read_text(encoding="utf-8").splitlines(keepends=True)
-                              if line.rstrip("\n") not in removed), encoding="utf-8")
-    for rel, prefixes in ((STATUS, (STATUS_PREFIX, STATUS_COUNT_SCOPE)), (OPENSPEC_README, (INDEX_PREFIX,))):
-        path = root / rel
-        path.write_text("".join(line for line in path.read_text(encoding="utf-8").splitlines(keepends=True)
-                                if not line.strip().startswith(prefixes)), encoding="utf-8")
-    for rel in REVIEWED_SUBJECTS:
-        (root / rel).unlink(missing_ok=True)
-
-
 def project_source_example_history(root):
     """Keep the established screening mutants on the earlier advisory-free history."""
     ledger = root / AGENT_ADOPTIONS
     body = ledger.read_text(encoding="utf-8")
     ledger.write_text("".join(line for line in body.splitlines(keepends=True)
-                              if not is_source_example_row(line.rstrip("\n"))), encoding="utf-8")
+                              if not is_source_example_row(line.rstrip("\n"))
+                              and not is_choice_row(line.rstrip("\n"))
+                              and not is_migpar_row(line.rstrip("\n"))
+                              and not is_impfacts_row(line.rstrip("\n"))
+                              and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
-    prefixes = (P5_ADVICE_STATUS_PREFIX, P5_ADVICE_COUNT_SCOPE)
+    # The v2.37 choice floor stands on v2.36, the v2.38 migration parity on v2.37, the v2.39 import facts
+    # on v2.38, the v2.40 figure walks on v2.39, the v2.42 test-name recognizers on v2.40, the v2.43
+    # migration bounds on v2.42, the v2.44 rough-edge markers on v2.43 and the v2.48 docs and code on v2.44,
+    # so their routes leave with it; the v2.58 walk coverage, the v2.61 changelog timeline on it and the v2.62 cliffs on
+    # that leave too.
+    # The v2.46 URL lean run stands on v2.1,
+    # but its count sentence follows the rough-edge markers' sentence, so its row and routes leave too.
+    prefixes = (P5_ADVICE_STATUS_PREFIX, P5_ADVICE_COUNT_SCOPE, CHOICE_STATUS_PREFIX, CHOICE_COUNT_SCOPE,
+                MIGPAR_STATUS_PREFIX, MIGPAR_COUNT_SCOPE, IMPFACTS_STATUS_PREFIX, IMPFACTS_COUNT_SCOPE,
+                WALK_STATUS_PREFIX, WALK_COUNT_SCOPE, TNAMES_STATUS_PREFIX, TNAMES_COUNT_SCOPE,
+                MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE, URLALIGN_STATUS_PREFIX, URLALIGN_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
     lines = index.read_text(encoding="utf-8").splitlines(keepends=True)
     index.write_text("".join(
-        P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX) else line
+        P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
+        else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
+
+
+def _candidate_index_row(line):
+    cells = line.rstrip("\n").split(" | ")
+    cells[2] = "**Candidate.** Specification version and adoption pending"
+    return " | ".join(cells) + "\n"
 
 
 def project_vbase_screening_history(root):
@@ -13814,7 +22687,6 @@ def vbase_screening_git_cases(tmp, witnesses, failures):
         if git("tag", "--list", SOURCE_EXAMPLE_TAG):
             git("tag", "-d", SOURCE_EXAMPLE_TAG)
     git("checkout", "--quiet", "--detach", head)
-    git("update-ref", "-d", f"refs/tags/{SUPERVISOR_COMPOSITION_TAG}")
     ledger = repo / AGENT_ADOPTIONS
     initial = ledger.read_text()
     row = vbase_screening_rows(adoption_table_rows(repo))[0]
@@ -14009,7 +22881,6 @@ def source_example_git_cases(tmp, witnesses, failures):
                    f"{source}..{current}", "--", AGENT_ADOPTIONS).splitlines()[0]
     before_source = git("rev-parse", f"{source}^")
     git("checkout", "--quiet", "--detach", authored)
-    git("update-ref", "-d", f"refs/tags/{SUPERVISOR_COMPOSITION_TAG}")
     ledger = repo / AGENT_ADOPTIONS
     protected = "refs/remotes/origin/main"
     tag = f"refs/tags/{SOURCE_EXAMPLE_TAG}"
@@ -14127,8 +22998,6 @@ def selftest(witness_path=None):
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp) / "base"
         scratch(ROOT, base)
-        if any(is_supervisor_composition_row(row) for row in adoption_table_rows(base)):
-            project_supervisor_composition_history(base)
         if p5_advice_claims(adoption_table_rows(base)):
             source_example_git_cases(tmp, witnesses, failures)
             project_source_example_history(base)
@@ -14223,7 +23092,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         ledger = figure_base / AGENT_ADOPTIONS
         rows = ledger.read_text().splitlines(keepends=True)
         ledger.write_text("".join(line for line in rows
-                                  if not is_edit_account_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line)))
+                                  if not is_edit_account_row(line) and not is_term_brief_row(line) and not is_qkind_row(line) and not is_figplan_row(line) and not is_vbase_row(line) and not is_choice_row(line) and not is_migpar_row(line) and not is_impfacts_row(line) and not is_walk_row(line) and not is_tnames_row(line) and not is_migbound_row(line) and not is_rough_row(line) and not is_doccode_row(line) and not is_impwit_row(line) and not is_viewlvl_row(line) and not is_walkadv_row(line) and not is_walkerr_row(line) and not is_codeex_row(line) and not is_vlerr_row(line) and not is_cxerr_row(line) and not is_idscr_row(line) and not is_wcov_row(line) and not is_chlog_row(line) and not is_cliffs_row(line) and not is_hpole_row(line) and not is_hfig_row(line) and not is_rdep_row(line) and not is_sal_row(line) and not is_rex_row(line) and not is_stf_row(line) and not is_vscreen_row(line) and not is_cleq_row(line) and not is_tuc_row(line) and not is_stferr_row(line) and not is_clip_row(line) and not is_sizecov_row(line) and not is_exprem_row(line) and not is_drc_row(line) and not is_atlas_row(line) and not is_pagev_row(line) and not is_dharv_row(line) and not is_gterm_row(line) and not is_depview_row(line) and not is_tord_row(line) and not is_leanrun_row(line)))
     # The families below run side by side, each in its own fresh fork, and
     # their witnesses, failures and printed lines are merged in this order
     # (syzygy-7rkx). A family added here must keep three rules, or a
@@ -14259,8 +23128,50 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
     families += [
         lambda w, f: _scripted_addition_cases(tmp, added, w, f),
         lambda w, f: step_measures_cases(tmp, base, w, f),
+        lambda w, f: session_usage_cases(tmp, base, w, f),
         lambda w, f: qkind_cases(tmp, base, w, f),
         lambda w, f: figplan_cases(tmp, base, w, f),
+        lambda w, f: choice_cases(tmp, base, w, f),
+        lambda w, f: migpar_cases(tmp, base, w, f),
+        lambda w, f: impfacts_cases(tmp, base, w, f),
+        lambda w, f: walk_cases(tmp, base, w, f),
+        lambda w, f: tnames_cases(tmp, base, w, f),
+        lambda w, f: migbound_cases(tmp, base, w, f),
+        lambda w, f: rough_cases(tmp, base, w, f),
+        lambda w, f: doccode_cases(tmp, base, w, f),
+        lambda w, f: impwit_cases(tmp, base, w, f),
+        lambda w, f: viewlvl_cases(tmp, base, w, f),
+        lambda w, f: walkadv_cases(tmp, base, w, f),
+        lambda w, f: walkerr_cases(tmp, base, w, f),
+        lambda w, f: codeex_cases(tmp, base, w, f),
+        lambda w, f: vlerr_cases(tmp, base, w, f),
+        lambda w, f: cxerr_cases(tmp, base, w, f),
+        lambda w, f: idscr_cases(tmp, base, w, f),
+        lambda w, f: wcov_cases(tmp, base, w, f),
+        lambda w, f: chlog_cases(tmp, base, w, f),
+        lambda w, f: cliffs_cases(tmp, base, w, f),
+        lambda w, f: hpole_cases(tmp, base, w, f),
+        lambda w, f: hfig_cases(tmp, base, w, f),
+        lambda w, f: rdep_cases(tmp, base, w, f),
+        lambda w, f: sal_cases(tmp, base, w, f),
+        lambda w, f: rex_cases(tmp, base, w, f),
+        lambda w, f: stf_cases(tmp, base, w, f),
+        lambda w, f: vscreen_cases(tmp, base, w, f),
+        lambda w, f: cleq_cases(tmp, base, w, f),
+        lambda w, f: tuc_cases(tmp, base, w, f),
+        lambda w, f: stferr_cases(tmp, base, w, f),
+        lambda w, f: clip_cases(tmp, base, w, f),
+        lambda w, f: sizecov_cases(tmp, base, w, f),
+        lambda w, f: exprem_cases(tmp, base, w, f),
+        lambda w, f: drc_cases(tmp, base, w, f),
+        lambda w, f: atlas_cases(tmp, base, w, f),
+        lambda w, f: pagev_cases(tmp, base, w, f),
+        lambda w, f: dharv_cases(tmp, base, w, f),
+        lambda w, f: gterm_cases(tmp, base, w, f),
+        lambda w, f: depview_cases(tmp, base, w, f),
+        lambda w, f: tord_cases(tmp, base, w, f),
+        lambda w, f: leanrun_cases(tmp, base, w, f),
+        lambda w, f: urlalign_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(families, witnesses, failures)
@@ -14796,6 +23707,7 @@ def _entry_kind_cases(tmp, base, witnesses, failures):
         if got:
             failures.append(f"{name}: must read as before and pass; {got}")
     _fifo_control(tmp, base, witnesses, failures)
+    _r8_cases(tmp, base, witnesses, failures)
     _after_refusal_cases(tmp, base, witnesses, failures)
 
 
@@ -14888,6 +23800,122 @@ def _after_refusal_cases(tmp, base, witnesses, failures):
             failures.append(f"{name}: expected {wanted}; {got}")
 
 
+#: R8's code mutants: (name, fragment of this file, its replacement, the
+#: ledger fixture, what the unmutated R8 reports on it). Each replays R8 from
+#: this file's source with the one fragment replaced, over its fixture, and is
+#: killed when R8's findings there differ from the unmutated R8's.
+R8_CODE_MUTANTS = (
+    ("r8-code-skip-one-binding",
+     "    for tag, subjects, label in population:\n        examined += 1\n",
+     "    for tag, subjects, label in population[1:]:\n        examined += 1\n",
+     None, "the population is Unknown"),
+    ("r8-code-absent-commit-passes",
+     '            if state == "absent-commit":\n                findings.append(',
+     '            if state == "absent-commit":\n                continue\n            if False:\n                findings.append(',
+     "unfetched", "a commit this clone does not hold"),
+    ("r8-code-reads-the-working-tree",
+     "            state, got = _PIN_READS[(git_root, oid, rel)]\n",
+     "            state, got = (\"blob\", sha(read_bytes(root, rel) or b\"\"))\n",
+     "predecessor", "not the reviewed subject"),
+    ("r8-code-wrong-subject-path",
+     "            state, got = _PIN_READS[(git_root, oid, rel)]\n",
+     "            state, got = _PIN_READS.get((git_root, oid, CAP1_ROOT_SPEC), (\"absent-path\", None))\n",
+     None, "<no finding>"),
+    ("r8-code-discovery-misses-memoized-bindings",
+     '        function = inspect.unwrap(getattr(value, "unmemoized", value))\n',
+     '        function = value\n',
+     "predecessor", "not the reviewed subject"),
+    ("r8-code-module-level-call",
+     '\nif __name__ == "__main__":\n',
+     '\nif False:\n    _reviewed_version_binding(ROOT, [], None, version_tag=DHARV_TAG, '
+     'subjects_map=DHARV_SUBJECTS, spec=DHARV_SPEC, label="module level")\n'
+     '\nif __name__ == "__main__":\n',
+     None, "line "),
+    ("r8-code-call-count-dropped",
+     "            continue\n        sites += 1\n",
+     "            continue\n",
+     "source", "3 call sites, 2 read"),
+)
+
+#: A module text with three calls, one per statement form, the last with a
+#: label R8 cannot read: R8 must count three call sites and read two.
+R8_CALL_FORMS = '''
+def a_binding(root):
+    return _reviewed_version_binding(root, [], None, version_tag=A_TAG, subjects_map=A_SUBJECTS,
+                                     spec=A_SPEC, label="a")
+
+
+def b_binding(root):
+    text, records, subjects = _reviewed_version_binding(
+        root, rows, None, version_tag=B_TAG, subjects_map=B_SUBJECTS, spec=B_SPEC, label="b")
+    return text
+
+
+def c_binding(root):
+    out = _reviewed_version_binding(root, [], None, version_tag=C_TAG, subjects_map=C_SUBJECTS,
+                                    spec=C_SPEC, label=f"c{1}")
+    return out
+'''
+
+
+def _r8_cases(tmp, base, witnesses, failures):
+    """R8's statement-form control and its code mutants (rule 6, syzygy-3efd.104)."""
+    import types
+    population, sites, _lines = _reviewed_calls(R8_CALL_FORMS)
+    got = [] if (sites, [label for _t, _s, label in population]) == (3, ["a", "b"]) else [
+        f"{sites} call sites, labels {[label for _t, _s, label in population]}"]
+    witnesses.append({"mutant": "r8-control-call-forms", "path": "<scripted control>",
+                      "old": "<no call>", "new": "<return, assignment and unreadable calls>",
+                      "expected": "3 call sites, 2 read", "failed": got,
+                      "outcome": "BROKEN" if got else "held"})
+    if got:
+        failures.append(f"r8-control-call-forms: {got}")
+    source = Path(__file__).read_text(encoding="utf-8")
+    parent = lambda oid: subprocess.run(  # noqa: E731
+        ["git", "-C", str(_CHECKER_CLONE), "rev-parse", f"{oid}^"], capture_output=True,
+        text=True, check=True).stdout.strip()
+    fixtures = {None: None, "unfetched": _repin(lambda oid: "f" * 40),
+                "predecessor": _repin(parent)}
+    for name, old, new, fixture, finding in R8_CODE_MUTANTS:
+        commit = subprocess.run(["git", "-C", str(_CHECKER_CLONE), "rev-parse", "HEAD"],
+                                capture_output=True, text=True).stdout.strip()
+        if source.count(old) != 1:
+            failures.append(f"{name}: the fragment is not in this file exactly once")
+            continue
+        module = types.ModuleType(f"r8_mutant_{name.replace('-', '_')}")
+        module.__file__ = __file__
+        exec(compile(source.replace(old, new, 1), __file__, "exec"), module.__dict__)
+        module._SOURCE_OVERRIDE = source.replace(old, new, 1)
+        if fixture == "source":
+            mutated = module._reviewed_calls(R8_CALL_FORMS)[:2]
+            clean = _reviewed_calls(R8_CALL_FORMS)[:2]
+            before, after = (clean[1], len(clean[0])), (mutated[1], len(mutated[0]))
+        else:
+            tree = Path(tmp) / name
+            shutil.copytree(base, tree)
+            if fixtures[fixture] is not None:
+                ledger = tree / AGENT_ADOPTIONS
+                ledger.write_text(fixtures[fixture](ledger.read_text(encoding="utf-8")), encoding="utf-8")
+
+            def findings(mod):
+                report = mod.Report()
+                try:
+                    mod.check_row_pins(tree, report)
+                except Exception as exc:  # a mutant that raises is caught by the selftest too
+                    return [f"raised {type(exc).__name__}"]
+                return report.findings["R8"]
+            here = types.SimpleNamespace(Report=Report, check_row_pins=check_row_pins)
+            before, after = findings(here), findings(module)
+        killed = before != after and (finding != "line " or any(f.startswith("line ") for f in after))
+        witnesses.append({"mutant": name, "path": "scripts/check_spec_reconciliation.py",
+                          "old": old, "new": new, "commit": commit,
+                          "expected": f"R8 differs from the unmutated R8 ({finding})",
+                          "failed": ["R8"] if killed else [],
+                          "outcome": "killed" if killed else "SURVIVED"})
+        if not killed:
+            failures.append(f"{name}: R8 under the mutant reads as unmutated")
+
+
 def _fifo_control(tmp, base, witnesses, failures):
     """A FIFO whose writer supplies a finite stream reads as on main: the
     library passes and every CLI mode exits 0 without a refusal or a write
@@ -14947,8 +23975,7 @@ def regenerate(root):
     """
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import build_polaris_dependency_unions as unions
-    pop, findings = census(root, include_p111=False)
-    check_p111_status(root, pop.get("POLARIS", {}), findings)
+    pop, findings = census(root)
     if findings:
         raise SystemExit("census refused:\n" + "\n".join(findings))
     baseline, projection = vbase_screening_projects(root, pop, findings)
@@ -15047,8 +24074,8 @@ def _main(args):
         return 0
     report = run(ROOT)
     print("\n".join(report.lines))
-    ok = 7 - len(report.failed)
-    print(f"{ok} of 7 predicates without FAIL; "
+    ok = 8 - len(report.failed)
+    print(f"{ok} of 8 predicates without FAIL; "
           f"{'FAIL' if report.failed else 'PASS'} — counts derived, not "
           "asserted")
     return 1 if report.failed else 0

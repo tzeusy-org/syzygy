@@ -1,11 +1,24 @@
 import * as path from 'node:path';
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
-import { checkShape, ref, handle, leadInQuotations, lineCount, locateQuote, normaliseTracked, retainedWithMarkers, spanTouchesWithheld, verifiedRedactedBody, type VerifiedRedactedBody, type TrackedText, type Schema } from '@syzygy/polaris-generation-core/live';
+import { DIAGRAM_KINDS, checkShape, ref, handle, leadInQuotations, lineCount, locateQuote, normaliseTracked, retainedWithMarkers, spanTouchesWithheld, verifiedRedactedBody, type VerifiedRedactedBody, type TrackedText, type Schema } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
-import { FIGURE_MEMBERS, LOCAL_DRAFT_SCHEMA_VERSION, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
+import { EXAMPLE_FIELD, STATE_KIND, exampleDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasIntroductionForm, introductionDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
 import { isEntryPoint } from './derive.js';
+import { admitOf, baseFieldVersionFindings, baseSchemaReading } from './derived-base.js';
+import { levelFieldVersionFindings, levelFieldVersionPaths, withoutLevels } from './view-level.js';
+import { codeMarkFieldVersionFindings, codeMarkFieldVersionPaths } from './code-marks.js';
+import { heroRegionFieldVersion } from './hero-regions.js';
+import { walkFieldVersionFindings, walkFieldVersionPaths, withoutWalks } from './walk.js';
+import { expandModel, modelFieldVersionFindings, modelFieldVersionPaths, modelIndex } from './system-model.js';
+import { htmlFigureFieldVersionFindings, htmlFigureFieldVersionPaths } from './html-figures.js';
+import { stateFieldVersionFindings, stateFieldVersionPaths } from './state-figures.js';
+import { pageViewFieldVersionFindings, pageViewFieldVersionPaths } from './page-views.js';
+import { termFieldVersionFindings, termFieldVersionPaths } from './glossary-terms.js';
+import { introductionFieldVersionFindings, introductionFieldVersionPaths } from './term-order.js';
+import { containmentName, containmentDiagrams, containmentFieldVersionFindings, containmentFieldVersionPaths, containmentStructuralFindings, groupName, groupsOf } from './containment.js';
 import { UNIT_FAULT_WORDS, UNIT_TEXT_LIMIT, decideWitness, unitFault, unitOf, type EdgeEnd, type RelationType, type UnitFault, type UnitTree, type WitnessDecision, type WitnessInputs } from './relation-witness.js';
 import { BLOB_MODES, type PinnedObjectReader, type TreeEntry } from './git-object-reader.js';
+import { handleOr, identityWords, isHandle } from './finding-names.js';
 import { secretPathOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { DEFAULT_POLE_LIMIT } from './run-config.js';
 import { type CheckFinding, type CitedBlob, type ExcludedQuotation, type VerifiedQuotation, blobRedaction, line, list, text } from './check-model.js';
@@ -14,15 +27,16 @@ import { type CheckFinding, type CitedBlob, type ExcludedQuotation, type Verifie
 
 /** What one derivation found. `admitted` holds the text of every cited blob this step read, re-hashed and screening admitted, by path:
  * the only bytes a render may quote or put on a source page. */
-/** The most lines a code excerpt may name (REQ-polaris-generation-034, v1.3). */
-export const CODE_EXCERPT_MAX_LINES = 60;
+/** The most lines a code excerpt may name (REQ-polaris-generation-034, v1.3), defined beside the check model so code-marks.ts reads it too. */
+export { CODE_EXCERPT_MAX_LINES } from './check-model.js';
+import { CODE_EXCERPT_MAX_LINES } from './check-model.js';
 
 /** Markup a short label may not carry (v1.3 "Short label carries no claim"): an angle bracket, an ampersand, a backtick, a Markdown link
  * or image, or an emphasis mark at a word edge. A label renders as plain text, so any of these would show as written or mislead. */
 const LABEL_MARKUP = /[<>&`]|!?\[[^\]\n]*\]\(|(?:^|[\s(])(?:\*{1,2}|_{1,2})(?=\S)|(?<=\S)(?:\*{1,2}|_{1,2})(?:$|[\s).,;:!?])/u;
 
 /** The JSON path of every presentation element in the draft. */
-const ELEMENT_KINDS = new Set(['table', 'callout', 'steps', 'definitions', 'cards', 'details', 'code']);
+const ELEMENT_KINDS = PRESENTATION_ELEMENT_KINDS;
 function elementEntries(doc: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = [];
   walk(doc, '$', (value, at) => { if (ELEMENT_KINDS.has(text(value['kind']) ?? '') && /\.(?:paragraphs|elements|children)\[\d+\]$/u.test(at)) out.push(at); });
@@ -47,6 +61,9 @@ export function elementLabels(doc: Readonly<Record<string, unknown>>): { at: str
   list(doc[TASK_ROUTE_FIELD]).forEach((route, i) => { if (isRecord(route) && typeof route['task'] === 'string') out.push({ at: `$.${TASK_ROUTE_FIELD}[${i}].task`, value: route['task'] }); });
   // And so does a v8 subsection's title (version 2.16); in an earlier draft the member is field-version and nothing in it is read.
   subsectionsOf(doc, (subsection, at) => { if (typeof subsection['title'] === 'string') out.push({ at: `${at}.title`, value: subsection['title'] }); });
+  // And so does a v22 running example's title (version 2.66); in an earlier draft the member is a schema finding and nothing in it is read.
+  const example = doc[EXAMPLE_FIELD];
+  if (hasExampleForm(doc['schemaVersion']) && isRecord(example) && typeof example['title'] === 'string') out.push({ at: `$.${EXAMPLE_FIELD}.title`, value: example['title'] });
   return out;
 }
 
@@ -105,7 +122,7 @@ export interface SubjectRules {
   /** The declared clarification-question limit, where the subject records questions. */
   readonly maxQuestions: number | null;
   /** The subject's references and required records, after identities are checked. */
-  readonly structural: (doc: Readonly<Record<string, unknown>>, add: (finding: CheckFinding) => void) => void;
+  readonly structural: (doc: Readonly<Record<string, unknown>>, add: (finding: CheckFinding) => void, inputs?: Pick<DeriveInputs, 'screen'>) => void;
   readonly blocks: (doc: Readonly<Record<string, unknown>>) => readonly SubjectBlock[];
   /** The self-reported account of what the session read: its key, and the parts other than `inspected` that list `{path, reason}`. */
   readonly account: { readonly key: string; readonly parts: readonly string[] };
@@ -124,7 +141,12 @@ type BlobState =
 /** Every check over a parsed subject. Each walker tolerates a subject of the wrong shape, so one submission reports every finding it
  * carries, not only its schema faults. It freezes and writes nothing: `checkSubject` freezes, and `render` derives again from a frozen
  * revision with it. */
-export async function deriveFindings(subject: unknown, inputs: DeriveInputs, rules: SubjectRules): Promise<Derived> {
+export async function deriveFindings(given: unknown, inputs: DeriveInputs, rules: SubjectRules): Promise<Derived> {
+  // A v16 draft's walks (version 2.40) and a v17 draft's view levels (version 2.50) are presentation, read by their own findings alone: no
+  // other check reads them.
+  // A v18 draft's code excerpts' highlights and notes (version 2.54) are stripped by both callers that can hand it one (check.ts and
+  // render.ts), whose own readers of the draft need them stripped too; this subject does not strip them again.
+  const subject = withoutLevels(withoutWalks(given));
   const findings: CheckFinding[] = [];
   const add = (finding: CheckFinding): void => { findings.push(finding); };
   const { noun } = rules;
@@ -148,10 +170,10 @@ export async function deriveFindings(subject: unknown, inputs: DeriveInputs, rul
     if (id === undefined) return;
     const first = seen.get(id);
     if (first === undefined) seen.set(id, at);
-    else add({ kind: 'duplicate-id', at, detail: `the identity ${JSON.stringify(id)} is already used at ${first}` });
+    else add({ kind: 'duplicate-id', at, detail: `the identity ${identityWords(id)} is already used at ${first}` });
   });
 
-  rules.structural(doc, add);
+  rules.structural(doc, add, inputs);
   const executionIds = new Set(list(doc['executions']).flatMap((execution) => (isRecord(execution) && text(execution['id']) !== undefined ? [text(execution['id'])!] : [])));
 
   // A presentation element's short labels are plain text that claims nothing: markup in one is a finding at its path.
@@ -335,7 +357,7 @@ export async function deriveFindings(subject: unknown, inputs: DeriveInputs, rul
     const located = locateQuote(source, tracked, inner, state.retainedLines === undefined ? startLine : 1,
       state.retainedLines === undefined ? endLine : endLine - startLine + 1);
     if (!located.found) {
-      add({ kind: located.kind, at: `${block.at}.${block.textKey}`, blockId, citationId, detail: `quotation ${index + 1} ${QUOTE_FAILURE[located.kind]} (citation ${JSON.stringify(citationId)})` });
+      add({ kind: located.kind, at: `${block.at}.${block.textKey}`, blockId, citationId, detail: `quotation ${index + 1} ${QUOTE_FAILURE[located.kind]} (citation ${identityWords(citationId)})` });
       continue;
     }
     const base = state.lineByteOffsets?.[startLine - 1] ?? 0;
@@ -400,7 +422,7 @@ function diagramName(diagram: Readonly<Record<string, unknown>>, i: number): str
   return typeof id === 'string' && checkShape({ root: handle, defs: {} }, id).length === 0 ? `the diagram ${JSON.stringify(id)}` : `the diagram $.diagrams[${i}]`;
 }
 
-const membersWords = (members: readonly string[]): string => `\`${members[0]}\` and \`${members[1]}\``;
+const membersWords = (members: readonly string[]): string => (members.length === 1 ? `\`${members[0]}\`` : `\`${members[0]}\` and \`${members[1]}\``);
 
 /** The `figure-kind` findings of a v7 draft (REQ-polaris-generation-034 version 2.5): one at `$.diagrams[<i>].<member>` for each member a
  * diagram carries that its kind does not take, and one at `$.diagrams[<i>]` naming each member its kind takes that it lacks. `member` is the
@@ -410,12 +432,13 @@ export function figureKindFindings(doc: Readonly<Record<string, unknown>>): read
   const out: (CheckFinding & { readonly member: string })[] = [];
   list(doc['diagrams']).forEach((diagram, i) => {
     if (!isRecord(diagram)) return;
-    const takes = membersOfKind(diagram['kind']);
+    const takes = membersOfKind(diagram['kind'], doc['schemaVersion']);
     if (takes === undefined) return;
     const kind = diagram['kind'] as string;
     const name = diagramName(diagram, i);
     const what = (DIAGRAM_GRAPH_KINDS.has(kind) ? `a ${kind} diagram` : `a ${kind}`);
-    for (const member of FIGURE_MEMBERS) {
+    // A v11 draft's diagrams also take or refuse `groups` (version 2.23); an earlier draft's `groups` is field-version, never figure-kind.
+    for (const member of figureMembersOf(doc['schemaVersion'])) {
       const at = `$.diagrams[${i}]`;
       if (Object.hasOwn(diagram, member) && !takes.includes(member)) {
         out.push({ kind: 'figure-kind', at: `${at}.${member}`, member: `${at}.${member}`, detail: `${name}: ${what} takes ${membersWords(takes)}, not \`${member}\`` });
@@ -454,15 +477,39 @@ function figureStructure(doc: Readonly<Record<string, unknown>>, add: (finding: 
         if (Object.hasOwn(diagram, member)) add({ kind: 'field-version', at: `$.diagrams[${i}].${member}`, detail: `${name}: \`${member}\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION_V7}` });
       }
     });
+    for (const finding of containmentFieldVersionFindings(doc)) add(finding);
+    for (const finding of modelFieldVersionFindings(doc)) add(finding);
+    for (const finding of htmlFigureFieldVersionFindings(doc)) add(finding);
+    for (const finding of stateFieldVersionFindings(doc)) add(finding);
+    for (const finding of pageViewFieldVersionFindings(doc)) add(finding);
+    for (const finding of termFieldVersionFindings(doc)) add(finding);
+    for (const finding of introductionFieldVersionFindings(doc)) add(finding);
     return;
   }
   for (const { member: _member, ...finding } of figureKindFindings(doc)) add(finding);
+  // A containment kind or `groups` in a v7 to v10 draft (version 2.23): field-version, after that version's figure-kind findings.
+  for (const finding of containmentFieldVersionFindings(doc)) add(finding);
+  // `model` or a diagram's `view` in a v11 or earlier draft (version 2.24): likewise.
+  for (const finding of modelFieldVersionFindings(doc)) add(finding);
+  // One of the four HTML figure kinds or their members in a v19 or earlier draft (version 2.64): likewise.
+  for (const finding of htmlFigureFieldVersionFindings(doc)) add(finding);
+  // The state kind or its members in a v22 or earlier draft (version 2.67): likewise, immediately after the HTML kinds'.
+  for (const finding of stateFieldVersionFindings(doc)) add(finding);
+  // A diagram's `question` or a page's `pageType` or `viewOmitted` in a v23 or earlier draft (version 2.74): likewise, immediately after the
+  // state kind's.
+  for (const finding of pageViewFieldVersionFindings(doc)) add(finding);
+  // `term` or `aliases` on a terminology item in a v24 or earlier draft (version 2.76): likewise, immediately after those.
+  for (const finding of termFieldVersionFindings(doc)) add(finding);
+  // `introducedIn` on a terminology item in a v26 or earlier draft (version 2.78): likewise, immediately after those.
+  for (const finding of introductionFieldVersionFindings(doc)) add(finding);
   const idsOf = (values: unknown): Set<string> => new Set(list(values).flatMap((entry) => (isRecord(entry) && text(entry['id']) !== undefined ? [text(entry['id'])!] : [])));
   list(doc['diagrams']).forEach((diagram, i) => {
     if (!isRecord(diagram)) return;
     const name = diagramName(diagram, i);
     const [owners, uses, ends, owner, use] = diagram['kind'] === 'sequence' ? ['participants', 'messages', ['from', 'to'], 'participant', 'message'] as const
-      : diagram['kind'] === 'swimlane' ? ['lanes', 'steps', ['lane'], 'lane', 'step'] as const : [];
+      : diagram['kind'] === 'swimlane' ? ['lanes', 'steps', ['lane'], 'lane', 'step'] as const
+      // A v23 state figure (version 2.67): the sequence's checks with its nouns, each transition's `from` before its `to`.
+      : diagram['kind'] === STATE_KIND && hasStateForm(doc['schemaVersion']) ? ['states', 'transitions', ['from', 'to'], 'state', 'transition'] as const : [];
     if (owners === undefined) return;
     const known = idsOf(diagram[owners]);
     const named = new Set<string>();
@@ -472,7 +519,7 @@ function figureStructure(doc: Readonly<Record<string, unknown>>, add: (finding: 
         const target = text(entry[end]);
         if (target === undefined) continue;
         named.add(target);
-        if (!known.has(target)) add({ kind: 'unresolved-reference', at: `$.diagrams[${i}].${uses}[${j}].${end}`, detail: `${name}: no ${owner} of this diagram has the identity ${JSON.stringify(target)}` });
+        if (!known.has(target)) add({ kind: 'unresolved-reference', at: `$.diagrams[${i}].${uses}[${j}].${end}`, detail: `${name}: no ${owner} of this diagram has the identity ${identityWords(target)}` });
       }
     });
     // An unnamed column needs the other list to name it from: a missing list is the figure-kind finding's.
@@ -481,8 +528,9 @@ function figureStructure(doc: Readonly<Record<string, unknown>>, add: (finding: 
       const id = isRecord(entry) ? text(entry['id']) : undefined;
       if (id === undefined || named.has(id)) return;
       add({ kind: 'figure-unused', at: `$.diagrams[${i}].${owners}[${k}]`, detail: owner === 'participant'
-        ? `${name}: no message names the participant ${JSON.stringify(id)} as its sender or receiver; every participant sends or receives a message`
-        : `${name}: no step names the lane ${JSON.stringify(id)}; every lane holds a step` });
+        ? `${name}: no message names the participant ${identityWords(id)} as its sender or receiver; every participant sends or receives a message`
+        : owner === 'state' ? `${name}: no transition leaves or enters the state ${identityWords(id)}; every state is left or entered by a transition`
+        : `${name}: no step names the lane ${identityWords(id)}; every lane holds a step` });
     });
   });
 }
@@ -561,7 +609,8 @@ function subsectionStructure(doc: Readonly<Record<string, unknown>>, add: (findi
 /** Whether a diagram is drawn as a graph of `nodes` and `edges` at its draft's version: every diagram before v7, and from v7 one whose kind
  * is not `sequence` or `swimlane`. */
 const graphDiagram = (doc: Readonly<Record<string, unknown>>, diagram: Readonly<Record<string, unknown>>): boolean =>
-  !hasFigureKindForm(doc['schemaVersion']) || (diagram['kind'] !== 'sequence' && diagram['kind'] !== 'swimlane');
+  !hasFigureKindForm(doc['schemaVersion']) || (diagram['kind'] !== 'sequence' && diagram['kind'] !== 'swimlane'
+    && !(hasContainmentForm(doc['schemaVersion']) && diagram['kind'] === CONTAINMENT_KIND));
 
 /** Each graph diagram's nodes and edges (records only), in draft order, with their JSON paths. */
 function graphElements(doc: Readonly<Record<string, unknown>>, visit: (member: 'nodes' | 'edges', element: Readonly<Record<string, unknown>>, at: string, diagram: Readonly<Record<string, unknown>>, i: number) => void): void {
@@ -586,7 +635,7 @@ function relationFieldVersionPaths(doc: Readonly<Record<string, unknown>>): stri
 }
 
 /** A schema fault at or below a graph node's `unit`: the unit's own path, as group 1. */
-const UNIT_FAULT_PATH = /^(\$\.diagrams\[\d+\]\.nodes\[\d+\]\.unit)(?:\..*|\[.*)?$/u;
+const UNIT_FAULT_PATH = /^((?:\$\.diagrams\[\d+\]\.(?:nodes\[\d+\]|groups\[\d+\](?:\.children\[\d+\])*)|\$\.model\.elements\[\d+\])\.unit)(?:\..*|\[.*)?$/u;
 
 /** Relation types (REQ-polaris-generation-034 version 2.19). In an earlier draft: `field-version` at a graph edge's `relation` and a graph
  * node's `unit`, in place of the schema finding at that path. In a v9 draft: a `schema` finding at a unit's directory name, name, job key
@@ -598,8 +647,8 @@ function relationStructure(doc: Readonly<Record<string, unknown>>, add: (finding
   if (!hasRelationForm(doc['schemaVersion'])) return;
   // Only a unit the schema passes (one of the six forms, each text within 256 code points) is tested here, so a unit gets one schema
   // finding at most, at the node's `unit`, naming its first text past the bound.
-  graphElements(doc, (member, element, at) => {
-    const unit = member === 'nodes' ? unitOf(element[UNIT_FIELD]) : undefined;
+  const bounded = (element: Readonly<Record<string, unknown>>, at: string): void => {
+    const unit = unitOf(element[UNIT_FIELD]);
     if (unit === undefined) return;
     const texts = (['path', 'name', 'job', 'service'] as const).flatMap((key) => {
       const value = (unit as Readonly<Record<string, unknown>>)[key];
@@ -608,27 +657,39 @@ function relationStructure(doc: Readonly<Record<string, unknown>>, add: (finding
     if (texts.some(([, value]) => [...value].length > UNIT_TEXT_LIMIT)) return;
     const over = texts.find(([, value]) => value.length > UNIT_TEXT_LIMIT);
     if (over !== undefined) add({ kind: 'schema', at: `${at}.${UNIT_FIELD}`, detail: `\`${over[0]}\` must be 1 to ${UNIT_TEXT_LIMIT} code units; is ${over[1].length}` });
-  });
+  };
+  graphElements(doc, (member, element, at) => { if (member === 'nodes') bounded(element, at); });
+  // A v11 containment's groups take a node's unit rules (version 2.23), at every level.
+  for (const { diagram, i } of containmentDiagrams(doc)) for (const { group, at } of groupsOf(diagram, i)) bounded(group, at);
+  // A v12 model's elements take a node's unit rules (version 2.24).
+  if (hasModelForm(doc['schemaVersion'])) for (const { element, at } of modelIndex(doc).elements) bounded(element, at);
 }
 
 /** A node or edge as a finding names it (version 2.19): by its identity, or by its path where it has none. */
 const elementName = (noun: 'node' | 'edge', element: Readonly<Record<string, unknown>>, at: string): string =>
-  (typeof element['id'] === 'string' ? `the ${noun} ${JSON.stringify(element['id'])}` : `the ${noun} at ${at}`);
+  (isHandle(element['id']) ? `the ${noun} ${JSON.stringify(element['id'])}` : `the ${noun} at ${at}`);
 
 /** What rule `relation-witness` gives each edge of a v9 draft's produced graph diagrams, and which of its nodes' units name no unit of
  * their kind, in draft order. */
 export interface RelationDecisions {
   readonly units: readonly { readonly at: string; readonly name: string; readonly kind: string; readonly fault: UnitFault }[];
   readonly edges: readonly { readonly at: string; readonly id: string; readonly name: string; readonly relation: RelationType; readonly decision: WitnessDecision }[];
+  /** A v11 containment's groups at levels 1 to 3 whose units name no unit of their kind, in diagram order and preorder (version 2.23). */
+  readonly groupUnits: readonly { readonly at: string; readonly name: string; readonly kind: string; readonly fault: UnitFault }[];
+  /** Each nesting of a decided containment, by the child group's path and identity, its diagram's index and `<diagram>`, in diagram order and
+   * preorder of the child (version 2.23): a `contains` edge from the parent group to the child group. */
+  readonly nestings: readonly { readonly at: string; readonly id: string; readonly parentId: string; readonly diagram: number; readonly diagramName: string; readonly decision: WitnessDecision }[];
 }
 
-/** Rule `relation-witness` version 1 over a v9 draft (version 2.19): `asserted` says whether the draft asserts an edge (labelled Inferred and
+/** Rule `relation-witness` version 2 (version 1 plus the `imports` row, version 2.49) over a v9 draft (version 2.19): `asserted` says whether the draft asserts an edge (labelled Inferred and
  * not a withheld item), `tree` is the blob test's view of the pinned tree (undefined where it could not be listed), and `facts` the facts
  * the caller derived. A unit is tested only where it is one of the six forms; an edge is decided only in a produced graph diagram. Empty for
  * any other draft. */
-export function relationDecisions(doc: Readonly<Record<string, unknown>>, asserted: (edge: Readonly<Record<string, unknown>>) => boolean, tree: UnitTree | undefined, facts: WitnessInputs): RelationDecisions {
+export function relationDecisions(doc: Readonly<Record<string, unknown>>, asserted: (edge: Readonly<Record<string, unknown>>) => boolean, tree: UnitTree | undefined, facts: WitnessInputs,
+  withheld: (element: Readonly<Record<string, unknown>>) => boolean = () => false, undecided: ReadonlySet<number> = new Set()): RelationDecisions {
   const units: RelationDecisions['units'][number][] = [], edges: RelationDecisions['edges'][number][] = [];
-  if (!hasRelationForm(doc['schemaVersion'])) return { units, edges };
+  const groupUnits: RelationDecisions['groupUnits'][number][] = [], nestings: RelationDecisions['nestings'][number][] = [];
+  if (!hasRelationForm(doc['schemaVersion'])) return { units, edges, groupUnits, nestings };
   const ends = new Map<Readonly<Record<string, unknown>>, Map<string, EdgeEnd>>();
   graphElements(doc, (member, element, at, diagram) => {
     if (member !== 'nodes') return;
@@ -646,7 +707,36 @@ export function relationDecisions(doc: Readonly<Record<string, unknown>>, assert
     const end = (key: string): EdgeEnd => (typeof element[key] === 'string' ? own?.get(element[key] as string) : undefined);
     edges.push({ at, id: element['id'], name: elementName('edge', element, at), relation, decision: decideWitness({ asserted: asserted(element), relation, from: end('from'), to: end('to') }, facts) });
   });
-  return { units, edges };
+  // A v11 containment (version 2.23): each group's unit is tested as a node's at levels 1 to 3, and each nesting of a produced containment
+  // that `undecided` (the caller's: a figure-kind, depth, size or flat finding) does not name is decided as a `contains` edge from the parent
+  // group to the child group, labelled as the child is; a withheld group on either end leaves it unasserted.
+  for (const { diagram, i } of containmentDiagrams(doc)) {
+    const ends = new Map<Readonly<Record<string, unknown>>, EdgeEnd>();
+    for (const { group, at, level } of groupsOf(diagram, i)) {
+      const unit = unitOf(group[UNIT_FIELD]);
+      const fault = unit === undefined || level > CONTAINMENT_BOUNDS.levels ? undefined : unitFault(unit, tree);
+      if (unit !== undefined && fault !== undefined) groupUnits.push({ at: `${at}.${UNIT_FIELD}`, name: groupName(group, at), kind: unit.kind, fault });
+      ends.set(group, unit === undefined ? undefined : { unit, invalid: fault !== undefined });
+    }
+    if (!isRecord(diagram['disposition']) || diagram['disposition']['kind'] !== 'produced' || undecided.has(i)) continue;
+    const diagramName = containmentName(diagram, i);
+    for (const { group, at, parent } of groupsOf(diagram, i)) {
+      if (parent === undefined || typeof group['id'] !== 'string' || typeof parent.group['id'] !== 'string') continue;
+      const decision = decideWitness({ asserted: asserted(group) && !withheld(parent.group), relation: 'contains', from: ends.get(parent.group), to: ends.get(group) }, facts);
+      nestings.push({ at, id: group['id'], parentId: parent.group['id'], diagram: i, diagramName, decision });
+    }
+  }
+  return { units, edges, groupUnits, nestings };
+}
+
+/** Check's findings for a v11 draft's containments that follow its structural findings (version 2.23): a `unit-reference` finding per group
+ * unit that names no unit of its kind, then a `relation-challenged` finding per challenged nesting, at the child group's path. */
+export function containmentRelationFindings(decisions: Pick<RelationDecisions, 'groupUnits' | 'nestings'>): CheckFinding[] {
+  return [
+    ...decisions.groupUnits.map(({ at, name, kind, fault }): CheckFinding => ({ kind: 'unit-reference', at, detail: `${name}: its ${kind} unit names no unit of that kind: ${UNIT_FAULT_WORDS[fault]}` })),
+    ...decisions.nestings.flatMap(({ at, id, diagramName, decision }): CheckFinding[] => (decision.state !== 'challenged' ? [] : [{ kind: 'relation-challenged', at,
+      detail: `${diagramName}: no ${decision.factKind} fact joins the units of group ${handleOr(id, at)} and the group it is drawn in, in what rule ${decision.rule} version ${decision.ruleVersion} derived at the pinned revision; correct the nesting or its groups' units` }])),
+  ];
 }
 
 /** Check's findings of version 2.19, reported after every finding version 2.16 reports: a `unit-reference` finding per unit that names no
@@ -671,7 +761,14 @@ export function applyHeroFindings(doc: Readonly<Record<string, unknown>>, findin
   if (index >= 0) findings[index] = { kind: 'field-version', at: '$.hero', detail: `\`hero\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION_V10}` };
 }
 
-function heroFindings(doc: Readonly<Record<string, unknown>>): CheckFinding[] {
+function heroFindings(given: Readonly<Record<string, unknown>>): CheckFinding[] {
+  // Version 2.59: a v10 to v18 hero's `regions`, `field-version`, in place of the `hero` finding at `$.hero` for that member; the other hero
+  // findings read the hero without it.
+  const { findings: regions, doc } = heroRegionFieldVersion(given);
+  return [...regions, ...heroFormFindings(doc)];
+}
+
+function heroFormFindings(doc: Readonly<Record<string, unknown>>): CheckFinding[] {
   if (!Object.hasOwn(doc, 'hero')) {
     return [{ kind: 'hero', at: '$.hero', detail: 'a v10 draft names its hero figure or declares it omitted with a reason' }];
   }
@@ -689,10 +786,12 @@ function heroFindings(doc: Readonly<Record<string, unknown>>): CheckFinding[] {
   const home = diagram['home'];
   const findings: CheckFinding[] = [];
   if (!isRecord(home) || home['kind'] !== 'overview' || Object.keys(home).length !== 1) {
-    findings.push({ kind: 'hero', at, detail: `${hero.value}: the hero is a figure homed on the overview` });
+    findings.push({ kind: 'hero', at, detail: `${isHandle(hero.value) ? hero.value : at}: the hero is a figure homed on the overview` });
   }
-  if (membersOfKind(diagram['kind'])?.[0] !== 'nodes') {
-    findings.push({ kind: 'hero', at, detail: `${hero.value}: the hero is a figure of a graph kind` });
+  // One of the six graph kinds. Before v12 those are exactly the kinds whose members are `nodes`; from v12 a graph kind takes `view`, so
+  // the members test refused every v12 or later graph hero (syzygy-3efd.61, row A-356, 2.59's graph-kind paragraph), and the kind alone is read.
+  if (!(DIAGRAM_KINDS as readonly unknown[]).includes(diagram['kind'])) {
+    findings.push({ kind: 'hero', at, detail: `${isHandle(hero.value) ? hero.value : at}: the hero is a figure of a graph kind` });
   }
   return findings;
 }
@@ -712,6 +811,13 @@ function questionKindsFieldVersionPaths(doc: Readonly<Record<string, unknown>>):
   return !hasWorthKnowingForm(doc['schemaVersion']) && Object.hasOwn(doc, QUESTION_KINDS_FIELD) ? [`$.${QUESTION_KINDS_FIELD}`] : [];
 }
 
+/** A `figurePlan` in a draft of schema v13 or earlier: a field-version finding at `$.figurePlan`, in place of the schema finding there
+ * (version 2.33). A v14 draft's plan is read by its own findings (figure-plan.ts), never here. */
+function figurePlanFieldVersionPaths(doc: Readonly<Record<string, unknown>>): string[] {
+  return !hasFigurePlanForm(doc['schemaVersion']) && LOCAL_DRAFT_SCHEMA_VERSIONS.some((known) => known === doc['schemaVersion'])
+    && Object.hasOwn(doc, FIGURE_PLAN_FIELD) ? [`$.${FIGURE_PLAN_FIELD}`] : [];
+}
+
 /** Where a v13 block may carry the worth-knowing mark: one of a section's own paragraphs, never a child, an element's claim, a subsection,
  * a deep dive, the introduction or a route step. */
 const WORTH_KNOWING_PLACE = /^\$\.sections\[\d+\]\.paragraphs\[\d+\]$/u;
@@ -723,9 +829,10 @@ const WORTH_KNOWING_PLACE = /^\$\.sections\[\d+\]\.paragraphs\[\d+\]$/u;
 function worthKnowingStructure(doc: Readonly<Record<string, unknown>>, add: (finding: CheckFinding) => void): void {
   for (const at of worthKnowingFieldVersionPaths(doc)) {
     const member = at.endsWith(WORTH_KNOWING_NONE_FIELD) ? WORTH_KNOWING_NONE_FIELD : WORTH_KNOWING_FIELD;
-    add({ kind: 'field-version', at, detail: `\`${member}\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION}` });
+    add({ kind: 'field-version', at, detail: `\`${member}\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION_V13}` });
   }
-  for (const at of questionKindsFieldVersionPaths(doc)) add({ kind: 'field-version', at, detail: `\`${QUESTION_KINDS_FIELD}\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION}` });
+  for (const at of questionKindsFieldVersionPaths(doc)) add({ kind: 'field-version', at, detail: `\`${QUESTION_KINDS_FIELD}\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION_V13}` });
+  for (const at of figurePlanFieldVersionPaths(doc)) add({ kind: 'field-version', at, detail: `\`${FIGURE_PLAN_FIELD}\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION_V14}` });
   if (!hasWorthKnowingForm(doc['schemaVersion'])) return;
   walk(doc, '$', (value, at) => {
     if (value[WORTH_KNOWING_FIELD] !== true || value['label'] !== 'inferred') return;
@@ -741,9 +848,27 @@ function worthKnowingStructure(doc: Readonly<Record<string, unknown>>, add: (fin
 /** The authoring draft's rules: its schema and question limit, references, understanding record, blocks and discovery account. */
 export function draftRules(pinned: string, maxQuestions: number, poleLimit: number = DEFAULT_POLE_LIMIT): SubjectRules {
   const parameters = { pinnedRevision: pinned, maxQuestions };
-  const current = localDraftSchema({ ...parameters, hero: 'required' });
+  // v14 joins v12's members and v13's (version 2.33); its plan is read apart from the schema (figure-plan.ts).
+  const current = issuedDraftSchema(parameters);
+  // v20 is the v14 to v19 schema with the four HTML figure kinds (version 2.64).
+  const htmlKinds = htmlKindsDraftSchema(parameters);
+  // v22 is v20's and v21's schema with the running example and the analogy (version 2.66).
+  const example = exampleDraftSchema(parameters);
+  // v23 is v22's schema with the state kind (version 2.67).
+  const state = stateDraftSchema(parameters);
+  // v24 is v23's schema with a diagram's `question` and a page's `pageType` and `viewOmitted`, each any string (version 2.74).
+  const pageViews = pageViewDraftSchema(parameters);
+  // v25 is v24's schema with the terminology item's `term` and `aliases` (version 2.76).
+  const terms = termDraftSchema(parameters);
+  // v27 is v26's schema (v25's, version 2.77) with the terminology item's `introducedIn`, any string (version 2.78).
+  const introductions = introductionDraftSchema(parameters);
+  const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
   const v10 = localDraftSchema({ ...parameters, hero: 'required' }, 'home', 'required', 'taken', 'taken', 'taken', 'absent');
+  // v11 is v10 with the containment kind and its recursive group (version 2.23).
+  const v11 = localDraftSchema({ ...parameters, hero: 'required' }, 'home', 'required', 'taken', 'taken', 'taken', 'absent', 'taken');
+  // v12 is v11 with the system model and its views (version 2.24).
+  const v12 = localDraftSchema({ ...parameters, hero: 'required' }, 'home', 'required', 'taken', 'taken', 'taken', 'absent', 'taken', 'taken');
   const v9 = localDraftSchema(parameters, 'home', 'required', 'taken', 'taken', 'taken', 'absent');
   const v8 = localDraftSchema(parameters, 'home', 'required', 'taken', 'taken', 'absent', 'absent');
   const v7 = localDraftSchema(parameters, 'home', 'required', 'taken', 'absent', 'absent', 'absent');
@@ -774,6 +899,31 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       for (const at of worthKnowingFieldVersionPaths(doc)) subsectionPaths.add(at);
       // The question-kind declarations in a v10 or earlier draft: likewise (version 2.32).
       for (const at of questionKindsFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // A `figurePlan` in a v13 or earlier draft: likewise (version 2.33).
+      for (const at of figurePlanFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // A section's or deep dive's `walk` in a v15 or earlier draft: likewise (version 2.40).
+      for (const at of walkFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // A view's `level` or `scope` in a v12, v14, v15 or v16 draft: likewise (version 2.50).
+      for (const at of levelFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // A code excerpt's `highlights` or `notes` in a v3 to v17 draft: likewise (version 2.54).
+      for (const at of codeMarkFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // A containment kind or `groups` in a v10 or earlier draft: likewise (version 2.23).
+      for (const at of containmentFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // `model` or a diagram's `view` in a v11 or earlier draft: likewise (version 2.24).
+      for (const at of modelFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // One of the four HTML figure kinds or their members in a v19 or earlier draft: likewise (version 2.64).
+      for (const at of htmlFigureFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // The state kind or its members in a v22 or earlier draft: likewise (version 2.67).
+      for (const at of stateFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // A diagram's `question` or a page's `pageType` or `viewOmitted` in a v23 or earlier draft: likewise (version 2.74).
+      for (const at of pageViewFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // `term` or `aliases` on a terminology item in a v24 or earlier draft: likewise (version 2.76).
+      for (const at of termFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // `introducedIn` on a terminology item in a v26 or earlier draft: likewise (version 2.78).
+      for (const at of introductionFieldVersionPaths(doc)) subsectionPaths.add(at);
+      // A view's `base` or a relationship's base end in a v12 or v14 draft: likewise; in a v15 draft, each read by its own form (version 2.35).
+      const baseReading = baseSchemaReading(doc, current.defs);
+      for (const at of baseReading.fieldVersioned) subsectionPaths.add(at);
       const fieldVersioned = (path: string): boolean => subsectionPaths.has(path) || relationPaths.has(path)
         || (hasHeroForm(version) && (path === '$.hero' || path === '$.hero.figure'));
       if (hasFigureKindForm(version)) {
@@ -791,20 +941,21 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
           const match = /^\$\.diagrams\[(\d+)\]$/u.exec(error.path);
           if (match === null || !error.detail.startsWith('matches none of the permitted forms')) return undefined;
           const diagram = diagrams[Number(match[1])];
-          if (isRecord(diagram) && membersOfKind(diagram['kind']) !== undefined) return undefined;
+          if (isRecord(diagram) && membersOfKind(diagram['kind'], version) !== undefined) return undefined;
           return checkShape(hasRelationForm(version) ? unnamedV9 : unnamedV8, diagram).map((fault) => ({ path: `${error.path}${fault.path.slice(1)}`, detail: fault.detail }));
         };
         // A v9 or later node's `unit` of any other form or carrying any other member is one schema finding at the node's `unit` (version 2.19),
         // whatever fault within it the generic check names: each fault below a unit is reported once, at the unit, with the oneOf detail.
         const unitsReported = new Set<string>();
-        const replaced = !hasRelationForm(version) ? unnamed : (error: { readonly path: string; readonly detail: string }) => (unnamed(error) ?? [error]).flatMap((fault) => {
+        const unitsRead = !hasRelationForm(version) ? unnamed : (error: { readonly path: string; readonly detail: string }) => (unnamed(error) ?? [error]).flatMap((fault) => {
           const unit = UNIT_FAULT_PATH.exec(fault.path)?.[1];
           if (unit === undefined) return [fault];
           if (unitsReported.has(unit)) return [];
           unitsReported.add(unit);
           return [{ path: unit, detail: unitFormsDetail }];
         });
-        const schema = hasWorthKnowingForm(version) ? current : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
+        const replaced = (error: { readonly path: string; readonly detail: string }) => baseReading.replaced(error) ?? unitsRead(error);
+        const schema = hasIntroductionForm(version) ? introductions : hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
         return { schema, reported: { test: (path) => standing.has(path) || fieldVersioned(path) }, replaced };
       }
       const fieldVersion = new Set(figureFieldVersionPaths(doc));
@@ -812,7 +963,16 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       return { schema, reported: { test: (path) => fieldVersion.has(path) || fieldVersioned(path) || (also !== null && also.test(path)) } };
     },
     maxQuestions,
-    structural: (doc, add) => { draftStructure(doc, add, poleLimit); thesisStructure(doc, add); figureStructure(doc, add); subsectionStructure(doc, add); relationStructure(doc, add); worthKnowingStructure(doc, add); },
+    // A v12 draft's diagram references and produced dispositions are read from its views' expansion (version 2.24), each path moved back.
+    structural: (doc, add, inputs) => { if (hasModelForm(doc['schemaVersion'])) { const { doc: expanded, move } = expandModel(doc); draftStructure(expanded, (finding) => add({ ...finding, at: move(finding.at) }), poleLimit); } else draftStructure(doc, add, poleLimit); thesisStructure(doc, add); figureStructure(doc, add); subsectionStructure(doc, add); relationStructure(doc, add); worthKnowingStructure(doc, add);
+      // Version 2.35: a v12 or v14 draft's `base` and base ends, each `field-version`, its detail screened.
+      for (const finding of baseFieldVersionFindings(doc, inputs === undefined ? () => 'unavailable' : admitOf(inputs.screen))) add(finding);
+      // Version 2.40: a v15 or earlier draft's `walk`, `field-version`.
+      for (const finding of walkFieldVersionFindings(doc)) add(finding);
+      // Version 2.50: a v12, v14, v15 or v16 draft's view `level` and `scope`, `field-version`.
+      for (const finding of levelFieldVersionFindings(doc)) add(finding);
+      // Version 2.54: a v3 to v17 draft's code excerpts' `highlights` and `notes`, `field-version`.
+      for (const finding of codeMarkFieldVersionFindings(doc)) add(finding); },
     blocks: collectBlocks,
     account: { key: 'discovery', parts: ['selected', 'excluded', 'unresolved', 'deferred'] },
   };
@@ -827,19 +987,19 @@ function draftStructure(doc: Readonly<Record<string, unknown>>, add: (finding: C
   const v5 = hasHomeForm(doc['schemaVersion']);
   const diagramFinding = (diagram: Readonly<Record<string, unknown>>, at: string, detail: string, kind: 'diagram-home' | 'unresolved-reference' | 'field-version' = 'diagram-home'): void => {
     const id = text(diagram['id']);
-    add({ kind, at, detail: id === undefined ? detail : `the diagram ${JSON.stringify(id)}: ${detail}` });
+    add({ kind, at, detail: !isHandle(id) ? detail : `the diagram ${JSON.stringify(id)}: ${detail}` });
   };
   if (!v5) {
     list(doc['diagrams']).forEach((diagram, i) => {
       if (!isRecord(diagram)) return;
       const sectionId = text(diagram['sectionId']);
-      if (sectionId !== undefined && !sectionIds.has(sectionId)) add({ kind: 'unresolved-reference', at: `$.diagrams[${i}].sectionId`, detail: `no section has the identity ${JSON.stringify(sectionId)}` });
+      if (sectionId !== undefined && !sectionIds.has(sectionId)) add({ kind: 'unresolved-reference', at: `$.diagrams[${i}].sectionId`, detail: `no section has the identity ${identityWords(sectionId)}` });
     });
   }
   list(doc['deepDives']).forEach((dive, i) => {
     if (!isRecord(dive)) return;
     const sectionId = text(dive['sectionId']);
-    if (sectionId !== undefined && !sectionIds.has(sectionId)) add({ kind: 'unresolved-reference', at: `$.deepDives[${i}].sectionId`, detail: `no section has the identity ${JSON.stringify(sectionId)}` });
+    if (sectionId !== undefined && !sectionIds.has(sectionId)) add({ kind: 'unresolved-reference', at: `$.deepDives[${i}].sectionId`, detail: `no section has the identity ${identityWords(sectionId)}` });
   });
   list(doc['diagrams']).forEach((diagram, i) => {
     if (!isRecord(diagram)) return;
@@ -861,7 +1021,7 @@ function draftStructure(doc: Readonly<Record<string, unknown>>, add: (finding: C
       if (Object.hasOwn(home, 'target')) diagramFinding(diagram, `${at}.home.target`, 'the overview is one page and takes no `target`');
     } else if (kind === 'section' || kind === 'deep-dive') {
       if (target === undefined) diagramFinding(diagram, `${at}.home`, `a ${kind} home names its ${kind === 'section' ? 'section' : 'deep dive'} in \`target\``);
-      else if (!(kind === 'section' ? sectionIds : diveIds).has(target)) diagramFinding(diagram, `${at}.home.target`, `no ${kind === 'section' ? 'section' : 'deep dive'} has the identity ${JSON.stringify(target)}`, 'unresolved-reference');
+      else if (!(kind === 'section' ? sectionIds : diveIds).has(target)) diagramFinding(diagram, `${at}.home.target`, `no ${kind === 'section' ? 'section' : 'deep dive'} has the identity ${identityWords(target)}`, 'unresolved-reference');
     } else {
       diagramFinding(diagram, `${at}.home.kind`, 'a home\'s `kind` is `section`, `deep-dive` or `overview`');
     }
@@ -873,7 +1033,7 @@ function draftStructure(doc: Readonly<Record<string, unknown>>, add: (finding: C
       if (!isRecord(edge)) return;
       for (const end of ['from', 'to'] as const) {
         const target = text(edge[end]);
-        if (target !== undefined && !nodes.has(target)) add({ kind: 'unresolved-reference', at: `$.diagrams[${i}].edges[${j}].${end}`, detail: `no node of this diagram has the identity ${JSON.stringify(target)}` });
+        if (target !== undefined && !nodes.has(target)) add({ kind: 'unresolved-reference', at: `$.diagrams[${i}].edges[${j}].${end}`, detail: `no node of this diagram has the identity ${identityWords(target)}` });
       }
     });
   });
@@ -886,7 +1046,7 @@ function draftStructure(doc: Readonly<Record<string, unknown>>, add: (finding: C
       const own = new Set<string>();
       walk(asset, '$', (value, at) => { const id = text(value['id']); if (id !== undefined && !/\.(?:citations|evidence)\[|\.citation$/u.test(at)) own.add(id); });
       list(asset['disposition']['assetIds']).forEach((assetId, k) => {
-        if (typeof assetId === 'string' && !own.has(assetId)) add({ kind: 'unresolved-reference', at: `$.${part}[${i}].disposition.assetIds[${k}]`, detail: `${JSON.stringify(assetId)} is not this asset or a part of it` });
+        if (typeof assetId === 'string' && !own.has(assetId)) add({ kind: 'unresolved-reference', at: `$.${part}[${i}].disposition.assetIds[${k}]`, detail: `${isHandle(assetId) ? JSON.stringify(assetId) : 'the identity named here'} is not this asset or a part of it` });
       });
     });
   }
@@ -908,8 +1068,8 @@ function draftStructure(doc: Readonly<Record<string, unknown>>, add: (finding: C
         if (!Object.hasOwn(value, 'repeatsDiagram')) return;
         const named = text(value['repeatsDiagram']);
         if (named === undefined) return;
-        if (!diagramSections.has(named)) add({ kind: 'repeats-diagram', at: `${at}.repeatsDiagram`, detail: `no diagram has the identity ${JSON.stringify(named)}` });
-        else if (diagramSections.get(named) !== sectionId) add({ kind: 'repeats-diagram', at: `${at}.repeatsDiagram`, detail: `the diagram ${JSON.stringify(named)} is not in this list's section; a list repeats a diagram of its own section` });
+        if (!diagramSections.has(named)) add({ kind: 'repeats-diagram', at: `${at}.repeatsDiagram`, detail: `no diagram has the identity ${identityWords(named)}` });
+        else if (diagramSections.get(named) !== sectionId) add({ kind: 'repeats-diagram', at: `${at}.repeatsDiagram`, detail: `the diagram ${identityWords(named)} is not in this list's section; a list repeats a diagram of its own section` });
       });
     });
   }
@@ -929,7 +1089,7 @@ function draftStructure(doc: Readonly<Record<string, unknown>>, add: (finding: C
       sections.forEach((section, k) => {
         const id = text(section);
         if (id === undefined) return;
-        if (!sectionIds.has(id)) add({ kind: 'unresolved-reference', at: `$.poles[${i}].sections[${k}]`, detail: `no section has the identity ${JSON.stringify(id)}` });
+        if (!sectionIds.has(id)) add({ kind: 'unresolved-reference', at: `$.poles[${i}].sections[${k}]`, detail: `no section has the identity ${identityWords(id)}` });
         else homes.set(id, [...(homes.get(id) ?? []), i]);
       });
     });
@@ -937,14 +1097,14 @@ function draftStructure(doc: Readonly<Record<string, unknown>>, add: (finding: C
       const id = isRecord(section) ? text(section['id']) : undefined;
       if (id === undefined) return;
       const home = homes.get(id) ?? [];
-      if (home.length === 0) add({ kind: 'pole', at: `$.sections[${i}]`, detail: `the section ${JSON.stringify(id)} is in no Pole; with Poles, every section is in exactly one` });
-      else if (home.length > 1) add({ kind: 'pole', at: `$.sections[${i}]`, detail: `the section ${JSON.stringify(id)} is in ${home.length} Poles (${home.map((n) => `$.poles[${n}]`).join(', ')}); every section is in exactly one` });
+      if (home.length === 0) add({ kind: 'pole', at: `$.sections[${i}]`, detail: `the section ${identityWords(id)} is in no Pole; with Poles, every section is in exactly one` });
+      else if (home.length > 1) add({ kind: 'pole', at: `$.sections[${i}]`, detail: `the section ${identityWords(id)} is in ${home.length} Poles (${home.map((n) => `$.poles[${n}]`).join(', ')}); every section is in exactly one` });
     });
     const why = text(doc['whySection']);
     if (why === undefined) add({ kind: 'pole', at: '$.whySection', detail: 'a draft with Poles names in `whySection` the section that answers why the project exists' });
-    else if (!sectionIds.has(why)) add({ kind: 'pole', at: '$.whySection', detail: `\`whySection\` names ${JSON.stringify(why)}, which is no section of this draft` });
+    else if (!sectionIds.has(why)) add({ kind: 'pole', at: '$.whySection', detail: `\`whySection\` names ${isHandle(why) ? JSON.stringify(why) : 'a value'}, which is no section of this draft` });
   } else if (v4 && text(doc['whySection']) !== undefined && !sectionIds.has(text(doc['whySection'])!)) {
-    add({ kind: 'unresolved-reference', at: '$.whySection', detail: `no section has the identity ${JSON.stringify(text(doc['whySection']))}` });
+    add({ kind: 'unresolved-reference', at: '$.whySection', detail: `no section has the identity ${identityWords(text(doc['whySection']))}` });
   }
 
   // Task routes (the index-and-task-routes change): a member of a v5 or later draft. Each step is a claim block (`collectBlocks`), so its citations,
@@ -957,7 +1117,7 @@ function draftStructure(doc: Readonly<Record<string, unknown>>, add: (finding: C
       if (!isRecord(see)) return;
       const kind = text(see['kind']), target = text(see['target']);
       if (target === undefined || (kind !== 'section' && kind !== 'deep-dive')) return;
-      if (!(kind === 'section' ? sectionIds : diveIds).has(target)) add({ kind: 'unresolved-reference', at: `${at}.see.target`, detail: `no ${kind === 'section' ? 'section' : 'deep dive'} has the identity ${JSON.stringify(target)}` });
+      if (!(kind === 'section' ? sectionIds : diveIds).has(target)) add({ kind: 'unresolved-reference', at: `${at}.see.target`, detail: `no ${kind === 'section' ? 'section' : 'deep dive'} has the identity ${identityWords(target)}` });
     });
   }
 
@@ -985,7 +1145,7 @@ function walk(value: unknown, at: string, visit: (value: Readonly<Record<string,
 
 /** Every claim form in one entry of a section's or deep dive's `paragraphs`, with its JSON path: a block and its children, or each
  * text-bearing cell or item of a v1.3 rich element (syzygy-mea.10.5). An element's labels are presentation and are no claim. */
-export function contentClaims(at: string, entry: unknown, visit: (at: string, value: Readonly<Record<string, unknown>>) => void): void {
+export function contentClaims(at: string, entry: unknown, visit: (at: string, value: Readonly<Record<string, unknown>>) => void, analogies = false): void {
   if (!isRecord(entry)) return;
   const each = (key: string, inner: (item: Readonly<Record<string, unknown>>, at: string) => void): void =>
     list(entry[key]).forEach((item, k) => { if (isRecord(item)) inner(item, `${at}.${key}[${k}]`); });
@@ -997,11 +1157,14 @@ export function contentClaims(at: string, entry: unknown, visit: (at: string, va
     case 'table':
       each('rows', (row, rowAt) => list(row['cells']).forEach((cell, c) => { if (isRecord(cell) && cell['kind'] !== 'empty') visit(`${rowAt}.cells[${c}]`, cell); }));
       return;
-    case 'callout': each('children', (child, childAt) => contentClaims(childAt, child, visit)); return;
+    case 'callout': each('children', (child, childAt) => contentClaims(childAt, child, visit, analogies)); return;
     case 'steps': each('items', (item, itemAt) => visit(itemAt, item)); return;
     case 'definitions': each('entries', (item, itemAt) => { if (isRecord(item['definition'])) visit(`${itemAt}.definition`, item['definition']); }); return;
     case 'cards': each('items', (item, itemAt) => { if (isRecord(item['body'])) visit(`${itemAt}.body`, item['body']); }); return;
-    case 'details': each('elements', (item, itemAt) => contentClaims(itemAt, item, visit)); return;
+    case 'details': each('elements', (item, itemAt) => contentClaims(itemAt, item, visit, analogies)); return;
+    // A v22 analogy (version 2.66): its likeness and its limit are claim blocks, as a callout's blocks are. In an earlier draft the kind is
+    // a schema finding and its halves are no block, so check reports what version 2.80 reports.
+    case 'analogy': if (!analogies) return; for (const key of ['likeness', 'limit'] as const) if (isRecord(entry[key])) visit(`${at}.${key}`, entry[key]); return;
     default: return;
   }
 }
@@ -1018,6 +1181,7 @@ function routeSteps(doc: Readonly<Record<string, unknown>>, visit: (step: Readon
  * of task routes) and the understanding record's items. */
 export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
   const out: Block[] = [];
+  const analogies = hasExampleForm(doc['schemaVersion']);
   const claim = (at: string, value: Readonly<Record<string, unknown>>): Block =>
     ({ at, value, textKey: 'text', allowed: ['inferred', 'unknown', 'non-normative'], quotable: 'inferred', unquotable: CLAIM_UNQUOTABLE });
   if (isRecord(doc['introduction'])) out.push(claim('$.introduction', doc['introduction']));
@@ -1028,12 +1192,12 @@ export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
   for (const part of ['sections', 'deepDives'] as const) {
     list(doc[part]).forEach((container, i) => {
       if (!isRecord(container)) return;
-      list(container['paragraphs']).forEach((entry, j) => contentClaims(`$.${part}[${i}].paragraphs[${j}]`, entry, (at, value) => out.push(claim(at, value))));
+      list(container['paragraphs']).forEach((entry, j) => contentClaims(`$.${part}[${i}].paragraphs[${j}]`, entry, (at, value) => out.push(claim(at, value)), analogies));
       // A v8 section's subsections follow its own paragraphs (version 2.16): each answer, then that subsection's paragraphs. Their claims
       // are the section's for every rule; in an earlier draft the member is field-version and none of it is a block.
       if (part === 'sections') subsectionsOfSection(doc, container, `$.sections[${i}]`, (subsection, at) => {
         if (isRecord(subsection['answer'])) out.push(claim(`${at}.answer`, subsection['answer']));
-        list(subsection['paragraphs']).forEach((entry, k) => contentClaims(`${at}.paragraphs[${k}]`, entry, (inner, value) => out.push(claim(inner, value))));
+        list(subsection['paragraphs']).forEach((entry, k) => contentClaims(`${at}.paragraphs[${k}]`, entry, (inner, value) => out.push(claim(inner, value)), analogies));
       });
     });
   }

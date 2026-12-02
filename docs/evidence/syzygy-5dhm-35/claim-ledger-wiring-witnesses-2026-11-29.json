@@ -1,0 +1,119 @@
+{
+  "bead": "syzygy-5dhm.35",
+  "command": "python3 scripts/check_spec_reconciliation.py --selftest --witnesses FILE",
+  "commit": "5721e84bc995b63e1afecd0719c44f0e6922aea6",
+  "selftestCommit": "5721e84bc995b63e1afecd0719c44f0e6922aea6",
+  "script": "scripts/check_spec_reconciliation.py",
+  "subject": "scripts/check_spec_reconciliation.py",
+  "subjectSha256": "7ec44306961454e8b1fc8341c39f36362aacaaba118ed14c06285ef40c0d4c4c",
+  "selftest": "SELFTEST PASS: 847 of 847 mutants killed by their expected predicate; 276 of 276 controls held",
+  "witnesses": [
+    {
+      "mutant": "claim-ledger-equality-pending",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "<no row>",
+      "new": "<unchanged>",
+      "expected": "no claim-ledger equality binding and a clean census",
+      "failed": [],
+      "outcome": "held"
+    },
+    {
+      "mutant": "claim-ledger-equality-pending-prior-snapshot",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "<no citation>",
+      "new": "| A-1001 | 2026-11-28 | `ffffffffffffffffffffffffffffffffffffffff` | [prior spec](https://github.com/tzeusy-org/syzygy/blob/0123456789abcdef0123456789abcdef01234567/openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md) | Other work | `git revert ffffffffffffffffffffffffffffffffffffffff` | \u2014 |\n",
+      "expected": "an unrelated row does not claim this adoption",
+      "failed": [],
+      "outcome": "held"
+    },
+    {
+      "mutant": "claim-ledger-equality-pending-tag-in-reason",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "<no citation>",
+      "new": "| A-1001 | 2026-11-28 | `ffffffffffffffffffffffffffffffffffffffff` | Other work | `polaris-dossier-claim-ledger-equality-v2.83` | `git revert ffffffffffffffffffffffffffffffffffffffff` | \u2014 |\n",
+      "expected": "an unrelated row does not claim this adoption",
+      "failed": [],
+      "outcome": "held"
+    },
+    {
+      "mutant": "claim-ledger-equality-prior-unavailable",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "<no row>",
+      "new": "| A-999 | 2026-11-28 | `0123456789abcdef0123456789abcdef01234567` | [spec](https://github.com/tzeusy-org/syzygy/blob/0123456789abcdef0123456789abcdef01234567/openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md) | Selftest | `git revert -m 1 0123456789abcdef0123456789abcdef01234567` | `polaris-dossier-claim-ledger-equality-v2.83` |\n",
+      "expected": "R1 requires effective v2.65",
+      "failed": [
+        "claim-ledger equality: prior v2.65 reading depth adoption is unavailable"
+      ],
+      "outcome": "killed"
+    },
+    {
+      "mutant": "claim-ledger-equality-malformed-tagged",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "| Selftest | ",
+      "new": "| ",
+      "expected": "R1 refusal mentioning seven-column",
+      "failed": [
+        "claim-ledger equality: prior v2.65 reading depth adoption is unavailable",
+        "claim-ledger equality: expected one seven-column agent adoption row"
+      ],
+      "outcome": "killed"
+    },
+    {
+      "mutant": "claim-ledger-equality-wrong-tag",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "polaris-dossier-claim-ledger-equality-v2.83",
+      "new": "polaris-dossier-claim-ledger-equality-v2.83-wrong",
+      "expected": "R1 refusal mentioning malformed",
+      "failed": [
+        "claim-ledger equality: prior v2.65 reading depth adoption is unavailable",
+        "claim-ledger equality: malformed adoption identity, date, commit, reason or tag"
+      ],
+      "outcome": "killed"
+    },
+    {
+      "mutant": "claim-ledger-equality-wrong-snapshot",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "https://github.com/tzeusy-org/syzygy/blob/0123456789abcdef0123456789abcdef01234567/openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md",
+      "new": "https://github.com/tzeusy-org/syzygy/tree/0123456789abcdef0123456789abcdef01234567/openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md",
+      "expected": "R1 refusal mentioning does not name",
+      "failed": [
+        "claim-ledger equality: prior v2.65 reading depth adoption is unavailable",
+        "claim-ledger equality: adoption row does not name `openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md`"
+      ],
+      "outcome": "killed"
+    },
+    {
+      "mutant": "claim-ledger-equality-wrong-revert",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "git revert -m 1 0123456789abcdef0123456789abcdef01234567",
+      "new": "git revert 0000000000000000000000000000000000000000",
+      "expected": "R1 refusal mentioning revert",
+      "failed": [
+        "claim-ledger equality: prior v2.65 reading depth adoption is unavailable",
+        "claim-ledger equality: revert does not name the landed commit"
+      ],
+      "outcome": "killed"
+    },
+    {
+      "mutant": "claim-ledger-equality-modified-withheld",
+      "path": "openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md",
+      "old": "nothing gives one claim atom with no citation",
+      "new": "nothing gives no claim atom",
+      "expected": "R2 bound-subject refusal",
+      "failed": [
+        "claim-ledger equality: prior v2.65 reading depth adoption is unavailable",
+        "claim-ledger equality: `openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md` differs from the reviewed v2.83 subject"
+      ],
+      "outcome": "killed"
+    },
+    {
+      "mutant": "claim-ledger-equality-vetoed",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "| A-999 | 2026-11-28 | `0123456789abcdef0123456789abcdef01234567` | [spec](https://github.com/tzeusy-org/syzygy/blob/0123456789abcdef0123456789abcdef01234567/openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md) | Selftest | `git revert -m 1 0123456789abcdef0123456789abcdef01234567` | `polaris-dossier-claim-ledger-equality-v2.83` |\n",
+      "new": "| A-999 | 2026-11-28 | `0123456789abcdef0123456789abcdef01234567` | [spec](https://github.com/tzeusy-org/syzygy/blob/0123456789abcdef0123456789abcdef01234567/openspec/changes/dossier-claim-ledger-equality/proposed/polaris-generation/spec.md) | Selftest | `git revert -m 1 0123456789abcdef0123456789abcdef01234567` | `polaris-dossier-claim-ledger-equality-v2.83` |\n| A-1000 | 2026-11-28 | `8a468bc` | Veto A-999 | Test only | `git revert 8a468bc` | \u2014 |\n",
+      "expected": "restore exact previous 034",
+      "failed": [],
+      "outcome": "held"
+    }
+  ]
+}

@@ -1,0 +1,911 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.62",
+  "date": "2026-11-29",
+  "ranAt": "2b556d85a422c6e636819eb601c1f5fe89f500c9",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts": "421238b627a8c88a16a868cd037d615fa8323e345cf05fa176d2d3a562903201",
+    "apps/three-surface-poc/src/polaris-generation/dossier-style-tokens.ts": "e3fa4de9401d896f9a07664d6e5537be176e1d3c9568d00e630ed4ba08ba2864",
+    "apps/three-surface-poc/src/polaris-generation/html-figures.browser.test.ts": "58f5dbcd0b134ab6c215c5e49e99d2ea61431850f4ba4f8fbc977e5bc750516e",
+    "packages/polaris-dossier/src/brief.test.ts": "3c7f9160b0354c9b47dc630a767836c3d17f54100d8f1e4f70bbcc37bc5850cb",
+    "packages/polaris-dossier/src/brief.ts": "c020d245968a8bf16e909c9267d6542aafc0ab5ab400b32cd341fa2f82b74ca3",
+    "packages/polaris-dossier/src/check-derive.ts": "7e8f9e4675e3849388d2daf56b66108a898c4ef52bc67060884c714d2ef205ad",
+    "packages/polaris-dossier/src/check.ts": "990ae58a1acc67da4ad3232a0486544f2ed7537b6f64b7c3545f7a86509a882d",
+    "packages/polaris-dossier/src/draft-schema.test.ts": "fb8542afb41706becdda9c0b6083aef9ae27a40fc0d14dd66e00f8893e9977b3",
+    "packages/polaris-dossier/src/draft-schema.ts": "e52eaf0ee5f1858df48ee4d971fb91b834d2bf6c9b1e6906e4aa579827ffed22",
+    "packages/polaris-dossier/src/figure-fit.ts": "cfcf5fb9442fb844df37b9c7d8376e682741d9c9b148b7099677a48dc273039c",
+    "packages/polaris-dossier/src/figure-plan.ts": "179eba9eac1966723b07a9f8b5759783e488ac8ba5f71a9b17f19ce081fe0039",
+    "packages/polaris-dossier/src/hero-regions.test.ts": "e16e95bcd7af1c4dca76a12d2b2b5de2de4f68bff39bd7d124cb63ea1ef7afcc",
+    "packages/polaris-dossier/src/html-figures.test.ts": "4f37ff82e81922ac470040ceaf067aeea9e3ec7c5ef2790b0006fdc5fa5a529f",
+    "packages/polaris-dossier/src/html-figures.ts": "ee19b281a19b9253bde4b8a28e74aa9f773aab5e575296780577bdd30de5490f",
+    "packages/polaris-dossier/src/render.ts": "0e7c811ce87d40fa506d5570f9e402d8844f2b73e50c75172837699a77f7fa2b",
+    "packages/polaris-dossier/src/review-reach.ts": "fd467b5e91c224732ac511cf2349697585f9e2eefc27159f98ca99a93665d2b6"
+  },
+  "command": "SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run packages/polaris-dossier/src/html-figures.test.ts apps/three-surface-poc/src/polaris-generation/html-figures.browser.test.ts packages/polaris-dossier/src/hero-regions.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/draft-schema.test.ts --reporter=json",
+  "round": 1,
+  "method": "Each mutant replaces old with new once in the named file at ranAt, runs the five test files (the browser test with the Chromium named in command), and restores the file",
+  "mutants": [
+    {
+      "id": "diagrams-any-version",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": "  if (!hasHtmlFigureForm(doc['schemaVersion'])) return [];\n  return list(doc['diagrams'])",
+      "new": "  return list(doc['diagrams'])",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "when-unread",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": "typeof event['when'] === 'string' ?",
+      "new": "false ?",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads an event's `when` under every rule for a short label",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'label-markup', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "fv-unknown-version",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": " || !LOCAL_DRAFT_SCHEMA_VERSIONS.some((known) => known === version)) return [];",
+      "new": ") return [];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports field-version in a v19 draft at the kind and each member, in place of the schema finding there",
+          "message": "AssertionError: expected [ …(2) ] to deeply equal []"
+        }
+      ]
+    },
+    {
+      "id": "fv-kind-dropped",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": "...(isHtmlFigureKind(diagram['kind']) ? [{ kind: 'field-version'",
+      "new": "...(false ? [{ kind: 'field-version'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports field-version in a v19 draft at the kind and each member, in place of the schema finding there",
+          "message": "AssertionError: expected [ { kind: 'field-version', …(2) } ] to deeply equal [ …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "fv-members-dropped",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": "flatMap((member) => (Object.hasOwn(diagram, member)",
+      "new": "flatMap((member) => (false",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports field-version in a v19 draft at the kind and each member, in place of the schema finding there",
+          "message": "AssertionError: expected [ { kind: 'field-version', …(2) } ] to deeply equal [ …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "matrix-fewer-only",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": "row['cells'].length === columns) return;",
+      "new": "row['cells'].length >= columns) return;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-matrix at a row holding fewer cells than the matrix has columns, after every other finding",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'figure-matrix', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "matrix-more-only",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": "row['cells'].length === columns) return;",
+      "new": "row['cells'].length <= columns) return;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-matrix at a row holding fewer cells than the matrix has columns, after every other finding",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "matrix-columns-guard",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": " || schemaPaths.has(`$.diagrams[${i}].columns`)) continue;",
+      "new": ") continue;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "matrix-cells-guard",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": " || schemaPaths.has(at) || ",
+      "new": " || ",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "matrix-counts-swapped",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": "this row holds ${row['cells'].length} cells and the matrix ${columns} columns",
+      "new": "this row holds ${columns} cells and the matrix ${row['cells'].length} columns",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-matrix at a row holding fewer cells than the matrix has columns, after every other finding",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "matrix-name-raw",
+      "file": "packages/polaris-dossier/src/html-figures.ts",
+      "old": "    const name = containmentName(diagram, i);\n    list(diagram['rows'])",
+      "new": "    const name = String(diagram['id']);\n    list(diagram['rows'])",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-matrix at a row holding fewer cells than the matrix has columns, after every other finding",
+          "message": "AssertionError: expected { kind: 'figure-matrix', …(2) } to deeply equal { kind: 'figure-matrix', …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "cd-fv-dropped",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "  for (const finding of htmlFigureFieldVersionFindings(doc)) add(finding);\n  const idsOf",
+      "new": "  const idsOf",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports field-version in a v19 draft at the kind and each member, in place of the schema finding there",
+          "message": "AssertionError: expected [] to deeply equal [ …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "cd-fv-paths-dropped",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "      for (const at of htmlFigureFieldVersionPaths(doc)) subsectionPaths.add(at);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports field-version in a v19 draft at the kind and each member, in place of the schema finding there",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal []"
+        }
+      ]
+    },
+    {
+      "id": "cd-schema-v19",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "hasHtmlFigureForm(version) ? htmlKinds : ",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check with no finding",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "renders each as page text in its own list, with its tally, its list of every component and no drawing, source or script",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment)\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[1]\",\"detail\":"
+        },
+        {
+          "test": "carries the shared rules and each rendered kind's, and no other kind's, on that page alone",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment)\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[1]\",\"detail\":"
+        },
+        {
+          "test": "withholds a field citing a withheld file, and an event's `when` with its label",
+          "message": "Error: fixture draft: [{\"kind\":\"schema\",\"at\":\"$.diagrams[0]\",\"detail\":\"matches none of the permitted forms (kind flow; kind lifecycle; kind state-machine; kind boundary; kind dependency; kind placement; kind sequence; kind swimlane; kind containment)\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[1]\",\"detail\":"
+        },
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reports figure-matrix at a row holding fewer cells than the matrix has columns, after every other finding",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "reports figure-kind for a member the kind does not take and one it lacks",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "reads an event's `when` under every rule for a short label",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'label-markup', …(2) } ]"
+        },
+        {
+          "test": "lets a v20 plan entry name one of the four kinds, which a v19 plan entry may not",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        }
+      ]
+    },
+    {
+      "id": "cd-when-unchecked",
+      "file": "packages/polaris-dossier/src/check-derive.ts",
+      "old": "  out.push(...timelineWhens(doc));\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads an event's `when` under every rule for a short label",
+          "message": "AssertionError: expected [] to deeply equal [ { kind: 'label-markup', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ck-matrix-dropped",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "isRecord(walked)) findings.push(...htmlFigureFindings(",
+      "new": "false) findings.push(...htmlFigureFindings(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-matrix at a row holding fewer cells than the matrix has columns, after every other finding",
+          "message": "AssertionError: expected { outcome: 'passed', findings: [] } to deeply equal { outcome: 'findings', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "rd-matrix-dropped",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "  findings.push(...htmlFigureFindings(walked,",
+      "new": "  void (walked,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "(suite) packages/polaris-dossier/src/brief.test.ts",
+          "message": "Transform failed with 1 error:"
+        },
+        {
+          "test": "(suite) packages/polaris-dossier/src/hero-regions.test.ts",
+          "message": "Transform failed with 1 error:"
+        },
+        {
+          "test": "(suite) packages/polaris-dossier/src/html-figures.test.ts",
+          "message": "Transform failed with 1 error:"
+        }
+      ],
+      "equivalent": "render reads only the frozen revision check passed, and check reports the same figure-matrix findings over the same bytes, so no draft reaching this line carries one; the line mirrors 2.59, which render.ts also re-reports"
+    },
+    {
+      "id": "rd-when-not-withheld",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "when: withheldNote(value) === undefined ? title(value['when']) : ''",
+      "new": "when: title(value['when'])",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a field citing a withheld file, and an event's `when` with its label",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><ol class=\"f…' to be '<div class=\"figure-html\"><ol class=\"f…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "rd-kind-unread",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "hasHtmlFigureForm(doc['schemaVersion']) && isHtmlFigureKind(diagram['kind']) ? diagram['kind'] : undefined);",
+      "new": "undefined);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders each as page text in its own list, with its tally, its list of every component and no drawing, source or script",
+          "message": "Error: no figure header"
+        },
+        {
+          "test": "carries the shared rules and each rendered kind's, and no other kind's, on that page alone",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.figure-html{container-type:inline-si…'"
+        },
+        {
+          "test": "withholds a field citing a withheld file, and an event's `when` with its label",
+          "message": "Error: no figure header"
+        },
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "Error: no figure stores"
+        }
+      ]
+    },
+    {
+      "id": "rd-elements-graph",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "    if (isHtmlFigureKind(kind)) return htmlElementsOf(diagram, 0).map(({ element: part }) => part);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a field citing a withheld file, and an event's `when` with its label",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<figcaption id=\"diagram-title-0\">With…'"
+        }
+      ]
+    },
+    {
+      "id": "rr-unreached",
+      "file": "packages/polaris-dossier/src/review-reach.ts",
+      "old": "if (hasHtmlFigureForm(doc['schemaVersion']) && isHtmlFigureKind(diagram['kind'])) for",
+      "new": "if (false) for",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "ds-fields-lower",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "fields: [1, 32] as const",
+      "new": "fields: [0, 32] as const",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: fields: expected [] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-layers-lower",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "layers: [2, 12] as const",
+      "new": "layers: [1, 12] as const",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: layers: expected [] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-events-lower",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "events: [2, 30] as const",
+      "new": "events: [1, 30] as const",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: events: expected [] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-columns-lower",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "columns: [2, 5] as const",
+      "new": "columns: [1, 5] as const",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: expected [ { kind: 'figure-matrix', …(2) } ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-rows-lower",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "rows: [1, 20] as const",
+      "new": "rows: [0, 20] as const",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: rows: expected [] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-cells-upper",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "cells: [2, 5] as const",
+      "new": "cells: [2, 6] as const",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: expected [ { kind: 'figure-matrix', …(2) } ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-members-unversioned",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "(hasHtmlFigureForm(version) && isHtmlFigureKind(kind) ? HTML_KIND_MEMBERS[kind]\n  : ",
+      "new": "(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-kind for a member the kind does not take and one it lacks",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "examines each and lists none that fits by construction, and Unknown for one whose form cannot be computed",
+          "message": "TypeError: Cannot read properties of undefined (reading 'includes')"
+        }
+      ]
+    },
+    {
+      "id": "ds-matrix-rows-optional",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "matrix: ['columns', 'rows'],",
+      "new": "matrix: ['columns'],",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reports figure-matrix at a row holding fewer cells than the matrix has columns, after every other finding",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) }, …(1) ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "reports figure-kind for a member the kind does not take and one it lacks",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "examines each and lists none that fits by construction, and Unknown for one whose form cannot be computed",
+          "message": "AssertionError: expected [ { diagram: 'stores', …(1) } ] to deeply equal []"
+        },
+        {
+          "test": "lets a v20 plan entry name one of the four kinds, which a v19 plan entry may not",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        }
+      ]
+    },
+    {
+      "id": "ds-v20-members-unlisted",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "[...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD, ...HTML_FIGURE_MEMBERS]",
+      "new": "[...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD]",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reports figure-kind for a member the kind does not take and one it lacks",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "examines each and lists none that fits by construction, and Unknown for one whose form cannot be computed",
+          "message": "AssertionError: expected [] to deeply equal [ { diagram: 'header', …(1) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ds-regions-not-v20",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "version === LOCAL_DRAFT_SCHEMA_VERSION_V19 || hasHtmlFigureForm(version);",
+      "new": "version === LOCAL_DRAFT_SCHEMA_VERSION_V19;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes a v19 draft whose regions name drawn nodes and Poles of the draft, and one whose hero carries none",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "passes check with no finding",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "renders each as page text in its own list, with its tally, its list of every component and no drawing, source or script",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].fields\",\"detail\":\"is not a field of this form\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"sch"
+        },
+        {
+          "test": "carries the shared rules and each rendered kind's, and no other kind's, on that page alone",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].fields\",\"detail\":\"is not a field of this form\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"sch"
+        },
+        {
+          "test": "withholds a field citing a withheld file, and an event's `when` with its label",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].fields\",\"detail\":\"is not a field of this form\"},{\"kind\":\"schema\",\"at\":\"$.diagrams[0].sectionId\",\"detail\":\"is required\"},{\"kind\":\"sch"
+        },
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reports figure-matrix at a row holding fewer cells than the matrix has columns, after every other finding",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'findings', …(1) }"
+        },
+        {
+          "test": "draws a schema finding and no figure-matrix for a list out of its bounds",
+          "message": "AssertionError: expected [ …(11) ] to deeply equal [ { kind: 'schema', …(2) } ]"
+        },
+        {
+          "test": "reports figure-kind for a member the kind does not take and one it lacks",
+          "message": "AssertionError: expected [ …(11) ] to deeply equal [ { kind: 'figure-kind', …(2) } ]"
+        },
+        {
+          "test": "reads an event's `when` under every rule for a short label",
+          "message": "AssertionError: expected [ …(11) ] to deeply equal [ { kind: 'label-markup', …(2) } ]"
+        },
+        {
+          "test": "renders a v20 draft with none of the four kinds as the same draft in v19 renders it",
+          "message": "Error: fixture draft: [{\"kind\":\"field-version\",\"at\":\"$.hero\",\"detail\":\"`hero` needs draft schema polaris-dossier-local-draft-v10\"},{\"kind\":\"field-version\",\"at\":\"$.thesisBasis\",\"detail\":\"`thesisBasis` needs draft schema polaris-dossier-local-draft-v6\"},{\"kind\":\"field-version\",\"at\":\"$.model\",\"detail\":"
+        },
+        {
+          "test": "lets a v20 plan entry name one of the four kinds, which a v19 plan entry may not",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        },
+        {
+          "test": "reads none of them for figure advice",
+          "message": "AssertionError: expected undefined to be +0 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ds-doc-without-kinds",
+      "file": "packages/polaris-dossier/src/draft-schema.ts",
+      "old": "    diagrams: withHtmlKinds((planned as ObjectSchema).properties['diagrams'] as ArraySchema) } }",
+      "new": "    diagrams: (planned as ObjectSchema).properties['diagrams'] as ArraySchema } }",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "ff-unknown-dropped",
+      "file": "packages/polaris-dossier/src/figure-fit.ts",
+      "old": "if (!htmlFormComputable(diagram, version)) entries.push(",
+      "new": "if (false) entries.push(",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "examines each and lists none that fits by construction, and Unknown for one whose form cannot be computed",
+          "message": "AssertionError: expected [] to deeply equal [ { diagram: 'stores', …(1) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ff-cells-unchecked",
+      "file": "packages/polaris-dossier/src/figure-fit.ts",
+      "old": " && row['cells'].length === columns);",
+      "new": ");",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "examines each and lists none that fits by construction, and Unknown for one whose form cannot be computed",
+          "message": "AssertionError: expected [] to deeply equal [ { diagram: 'stores', …(1) } ]"
+        }
+      ]
+    },
+    {
+      "id": "ff-members-unchecked",
+      "file": "packages/polaris-dossier/src/figure-fit.ts",
+      "old": "  if (figureMembersOf(version).some((member) => Object.hasOwn(diagram, member) !== takes.includes(member))) return false;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "examines each and lists none that fits by construction, and Unknown for one whose form cannot be computed",
+          "message": "AssertionError: expected [] to deeply equal [ { diagram: 'header', …(1) } ]"
+        }
+      ]
+    },
+    {
+      "id": "fp-kinds-unversioned",
+      "file": "packages/polaris-dossier/src/figure-plan.ts",
+      "old": "const entry = entryOf(value, planKindsOf(doc['schemaVersion']));",
+      "new": "const entry = entryOf(value, PLAN_FIGURE_KINDS);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lets a v20 plan entry name one of the four kinds, which a v19 plan entry may not",
+          "message": "AssertionError: expected { outcome: 'findings', …(1) } to deeply equal { outcome: 'passed', findings: [] }"
+        }
+      ]
+    },
+    {
+      "id": "br-paragraph-dropped",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "    HTML_FIGURE_KINDS_PARAGRAPH,\n    '',\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions and HTML figure kinds paragraphs, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-unknown-unmarked",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const shown = (element: DraftFigureElement): string => `${escape(element.label)}${element.epistemic === 'unknown' ? ' ?' : ''}`;\n    const item",
+      "new": "const shown = (element: DraftFigureElement): string => escape(element.label);\n    const item",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders each as page text in its own list, with its tally, its list of every component and no drawing, source or script",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><ol class=\"f…' to be '<div class=\"figure-html\"><ol class=\"f…' // Object.is equality"
+        },
+        {
+          "test": "withholds a field citing a withheld file, and an event's `when` with its label",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><ol class=\"f…' to be '<div class=\"figure-html\"><ol class=\"f…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-when-unspanned",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "`<span class=\"timeline-when\">${escape(event.when)}</span> `",
+      "new": "`${escape(event.when)} `",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders each as page text in its own list, with its tally, its list of every component and no drawing, source or script",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><ol class=\"f…' to be '<div class=\"figure-html\"><ol class=\"f…' // Object.is equality"
+        },
+        {
+          "test": "withholds a field citing a withheld file, and an event's `when` with its label",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><ol class=\"f…' to be '<div class=\"figure-html\"><ol class=\"f…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-list-when-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "listed(event, `${event.when === '' ? '' : `${escape(event.when)}: `}${escape(event.label)}`)",
+      "new": "listed(event, escape(event.label))",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders each as page text in its own list, with its tally, its list of every component and no drawing, source or script",
+          "message": "AssertionError: expected [ 'First release', 'Plugins' ] to deeply equal [ 'v1.0: First release', …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "site-column-not-hidden",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<span class=\"matrix-column\" aria-hidden=\"true\">",
+      "new": "<span class=\"matrix-column\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><table class…' to be '<div class=\"figure-html\"><table class…' // Object.is equality"
+        },
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected [ [ 'cell:', …(2) ], [ …(3) ] ] to deeply equal [ [ 'cell:', …(2) ], [ …(3) ] ]"
+        }
+      ]
+    },
+    {
+      "id": "site-col-scope-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<th scope=\"col\" role=\"columnheader\" class=",
+      "new": "<th class=",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><table class…' to be '<div class=\"figure-html\"><table class…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-row-roles-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "<tr role=\"row\"><th scope=\"row\" role=\"rowheader\" class=",
+      "new": "<tr><th scope=\"row\" class=",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><table class…' to be '<div class=\"figure-html\"><table class…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-cell-role-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "`<td role=\"cell\" class=\"${cell.epistemic}\">",
+      "new": "`<td class=\"${cell.epistemic}\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<div class=\"figure-html\"><table class…' to be '<div class=\"figure-html\"><table class…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "site-rows-tally",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "counted(figure.rows.length, 'row', 'rows')",
+      "new": "counted(figure.rows.length, 'rows', 'rows')",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' to contain '<p class=\"diagram-tally\">2 columns, 1…'"
+        }
+      ]
+    },
+    {
+      "id": "site-structure-cells",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "cells: row.cells.map(cell => cell.id) }))",
+      "new": "cells: [] }))",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected [ { diagram: 'stores', …(4) } ] to deeply equal [ { diagram: 'stores', …(4) } ]"
+        }
+      ]
+    },
+    {
+      "id": "site-css-unflagged",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    kinds.add(figure.kind);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the shared rules and each rendered kind's, and no other kind's, on that page alone",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.figure-html{container-type:inline-si…'"
+        },
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.figure-matrix{table-layout:fixed;wid…'"
+        },
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected { headShown: true, …(3) } to deeply equal { headShown: true, …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "site-css-all-kinds",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "HTML_FIGURE_KINDS.filter(kind => kinds.has(kind)).map(htmlKindCss)",
+      "new": "HTML_FIGURE_KINDS.map(htmlKindCss)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the shared rules and each rendered kind's, and no other kind's, on that page alone",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain '.figure-matrix'"
+        },
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain '.figure-record{'"
+        }
+      ]
+    },
+    {
+      "id": "css-wrap-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "var(--font-mono);overflow-wrap:anywhere;margin:${tokens.spacing.small}",
+      "new": "var(--font-mono);margin:${tokens.spacing.small}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the shared rules and each rendered kind's, and no other kind's, on that page alone",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.figure-html{container-type:inline-si…'"
+        },
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "css-head-not-clipped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ".figure-matrix thead{position:absolute;",
+      "new": ".figure-matrix thead{",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected { headShown: true, …(3) } to deeply equal { headShown: false, …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "css-column-always",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "`.figure-matrix thead td{border:none}.matrix-column{display:none}@container",
+      "new": "`.figure-matrix thead td{border:none}@container",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.matrix-column{display:none}@containe…'"
+        },
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected { headShown: true, …(3) } to deeply equal { headShown: true, …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "css-rows-not-blocks",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "{.figure-matrix,.figure-matrix tbody,.figure-matrix tr,.figure-matrix th,.figure-matrix td{display:block}",
+      "new": "{.figure-matrix tbody,.figure-matrix tr{display:block}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected { headShown: false, …(3) } to deeply equal { headShown: false, …(3) }"
+        }
+      ]
+    },
+    {
+      "id": "css-header-uppercase",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": ";letter-spacing:${tokens.type.normalTracking};text-transform:none}",
+      "new": ";letter-spacing:${tokens.type.normalTracking}}",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected [ [ 'cell:', …(2) ], [ …(3) ] ] to deeply equal [ [ 'cell:', …(2) ], [ …(3) ] ]"
+        }
+      ]
+    },
+    {
+      "id": "css-borders-solid",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "`.figure-html .inferred{border-style:dashed}.figure-html .unknown{border-style:dotted}`",
+      "new": "''",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the shared rules and each rendered kind's, and no other kind's, on that page alone",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.figure-html .inferred{border-style:d…'"
+        },
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected [ '13px', 'auto', 'solid', 'solid' ] to deeply equal [ '13px', 'auto', 'dashed', 'dotted' ]"
+        }
+      ]
+    },
+    {
+      "id": "tok-threshold",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-style-tokens.ts",
+      "old": "matrixBlocks: '480px',",
+      "new": "matrixBlocks: '200px',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "passes check and renders a table whose header cells carry their scope and role",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '.matrix-column{display:none}@containe…'"
+        },
+        {
+          "test": "reflows the four HTML figures at 1440 and 390 px with no sideways scroll, the matrix keeping its table semantics",
+          "message": "AssertionError: expected { headShown: true, …(3) } to deeply equal { headShown: false, …(3) }"
+        }
+      ]
+    }
+  ],
+  "killed": 52,
+  "killedByAssertion": 51,
+  "total": 55,
+  "equivalent": 1,
+  "survivedNotEquivalent": [
+    "diagrams-any-version",
+    "rr-unreached",
+    "ds-doc-without-kinds"
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "commit": "a405a5ba6bb3d1cdb453d647045b2f5b2113b323",
+  "script": "docs/evidence/syzygy-5dhm-78/top_units_reconcile_mutation.py",
+  "baseline": {
+    "python3 scripts/check_spec_reconciliation.py --check": {
+      "exit": 0
+    },
+    "python3 scripts/count_polaris_effective_scenarios.py": {
+      "exit": 0
+    }
+  },
+  "mutants": [
+    {
+      "mutant": "status-count-off",
+      "path": "PROJECT-STATUS.md",
+      "old": "Polaris has 39 requirements and 762 scenarios.",
+      "new": "Polaris has 39 requirements and 761 scenarios.",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "does not declare the exact top-unit coverage census",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "status-count-off-counter",
+      "path": "PROJECT-STATUS.md",
+      "old": "Polaris has 39 requirements and 762 scenarios.",
+      "new": "Polaris has 39 requirements and 761 scenarios.",
+      "command": "python3 scripts/count_polaris_effective_scenarios.py",
+      "expected": "top-unit coverage count differs",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "status-route-old-id",
+      "path": "PROJECT-STATUS.md",
+      "old": "is agent-adopted in A-363.",
+      "new": "is agent-adopted in A-361.",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "does not route top-unit coverage v2.84",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "index-old-tag",
+      "path": "openspec/README.md",
+      "old": "`polaris-dossier-top-unit-coverage-v2.84`",
+      "new": "`polaris-dossier-top-unit-coverage-v2.74`",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "does not route top-unit coverage v2.84",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "spec-one-byte",
+      "path": "openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md",
+      "old": "# Dossier top-unit coverage",
+      "new": "# Dossier top-unit coveragf",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "differs from the reviewed v2.84 subject",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "row-old-tag",
+      "path": ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      "old": "| `polaris-dossier-top-unit-coverage-v2.84` |",
+      "new": "| `polaris-dossier-top-unit-coverage-v2.74` |",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "calls top-unit coverage v2.84 adopted while it is not in force",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "row-test-is-choice",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "for line in adoption_table_rows(root) if is_tuc_row(line)]",
+      "new": "for line in adoption_table_rows(root) if is_choice_row(line)]",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "top-unit coverage: malformed adoption identity",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "census-skips-tuc",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "                a, extra_a = compose_figure_by_id(a, tuc_amendment, TUC_REPLACES)\n                b, extra_b = compose_figure_by_name(b, tuc_amendment, TUC_REPLACES)\n",
+      "new": "                extra_a = extra_b = []\n",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "FAIL  R3",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "expected-skips-tuc",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "        n_scen += tuc_delta(root, findings)\n",
+      "new": "        pass\n",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "FAIL  R3",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "projection-skips-tuc",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "                                                                                                                    findings.append(\"POLARIS top-unit coverage: selected census projections disagree\")\n                                                                                                                selected_population = by_id\n",
+      "new": "                                                                                                                    findings.append(\"POLARIS top-unit coverage: selected census projections disagree\")\n",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "selected census differs",
+      "exit": 1,
+      "outcome": "killed"
+    },
+    {
+      "mutant": "status-want-unadjusted",
+      "path": "scripts/check_spec_reconciliation.py",
+      "old": "            want = (want[0], str(int(want[1]) - tuc_delta(root, findings)))\n",
+      "new": "",
+      "command": "python3 scripts/check_spec_reconciliation.py --check",
+      "expected": "FAIL  R5",
+      "exit": 1,
+      "outcome": "killed"
+    }
+  ]
+}

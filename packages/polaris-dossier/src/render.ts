@@ -2,24 +2,46 @@ import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
-  backtickSpans, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
+  backtickSpans, COST_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
   type EpistemicMarking, type EvidenceAnchor, type GenerationExclusionReason, type GenerationSource, type LocalBlock,
-  type LocalDerivedFact, type LocalDerivedStructure, type LocalDisclosureItem, type LocalDraftLayer, type LocalEdgeRelation, type LocalPage, type LocalPageItem, type LocalRenderInput, type LocalSegment, type WithheldNote,
-  type DossierDraft, type DraftBlock, type DraftDiagramHome, type DraftFigure, type DraftFigureElement, type DraftParagraph,
+  type LocalBase, type LocalDerivedFact, type LocalDerivedStructure, type LocalDisclosureItem, type LocalDraftLayer, type LocalEdgeRelation, type LocalPage, type LocalPageItem, type LocalRenderInput, type LocalSegment, type WithheldNote,
+  type DossierDraft, type DraftBlock, type DraftDiagramHome, type DraftContainmentGroup, type DraftFigure, type DraftFigureElement, type DraftTimelineEvent, type HtmlFigureKind, type DraftParagraph,
 } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { collectBlocks, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
+import { figurePlanFindings, withoutFigurePlan } from './figure-plan.js';
+import { pagesShowingDeploymentView, withoutPageScaffolding } from './page-views.js';
+import { deploymentView } from './deployment-view.js';
+import { levelFindings, viewLevelsAt, withoutLevels } from './view-level.js';
+import { codeMarkFindings, codeMarksAt, withoutCodeMarks } from './code-marks.js';
+import { heroRegionFindings, heroRegionsAt, withoutHeroRegions } from './hero-regions.js';
+import { htmlElementsOf, htmlFigureFindings } from './html-figures.js';
+import { analogyFindings, exampleFindings, examplePlacement } from './running-example.js';
+import { walkFindings, walksAt, withoutWalks } from './walk.js';
 import { applyHeroFindings, relationDecisions } from './check-derive.js';
+import { applyContainmentFindings, groupsOf } from './containment.js';
+import { expandModel, localModelOf, modelFindings, modelIndex, viewLists } from './system-model.js';
+import { BASE_BASIS, admitOf, renderBaseMaps, renderBases, resolveBasePath, type Admission, type PendingBase } from './derived-base.js';
+import type { BaseMapName } from './draft-schema.js';
 import { secretOrUnder } from './derive.js';
 import { BLOB_MODES } from './git-object-reader.js';
-import { witnessAtRender, witnessWords, type RelationType } from './relation-witness.js';
+import { witnessAtRender, witnessWords, type ImportFactsInput, type RelationType } from './relation-witness.js';
+import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { UNDERSTANDING_ITEMS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasFigureKindForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { ALIASES_FIELD, TERM_FIELD, hasTermForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
-import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry } from './git-object-reader.js';
+import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
+import { importFactsDigest } from './import-facts.js';
+import { topUnitCoverage, withTopUnitCoverage } from './top-unit-coverage.js';
+import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
+import { deriveRoughEdges, roughEdgesUnknown, type RoughEdges } from './rough-edges.js';
+import { changelogTimelineUnknown, deriveChangelogTimeline, type ChangelogTimeline } from './changelog-timeline.js';
+import { deriveSalience } from './salience.js';
+import { deriveDocsAndCode, docsAndCodeUnknown, type DocsAndCode } from './doc-references.js';
+import { deriveLimits, limitsUnknown, type LimitsAndDefaults } from './limits.js';
 import { errno, latestInventorySession, logStep, openRun, promptRecordName, readRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput } from './design-review.js';
 import { derivedStructureAt, readCurrencyPolicy, secretPathOf, type CurrencyPolicy } from './derived-record.js';
@@ -28,8 +50,11 @@ import { designReviewOfRecord, latestPassedDraft, reviewOfRecord, type DesignRev
 import type { ReverifyRefusal } from './reverify.js';
 import { readRunRecord } from './run-record.js';
 import { NO_WORK_ITEM_REASON } from './run-record.js';
+import { costLine, sessionUsage } from './session-usage.js';
 import { CLASS_NOT_CONSENTED, unconsentedClass, unconsentedText } from './class-gate.js';
 import { placementSubjectOf, screenLoaderOf, type DossierScreen, type ScreenExclusion } from './screen.js';
+import { deriveSizeMap, sizedPaths, type SizeEntry, type SizeMap } from './size-coverage.js';
+import { deriveAtlas, type Atlas, type AtlasImports } from './atlas.js';
 import { readBriefRecord } from './run-dir.js';
 import { RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
@@ -172,6 +197,20 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   } catch {
     return refuse('draft', `draft revision ${draftRev.revision} is not one bounded JSON object`);
   }
+  // A v14 draft renders exactly as the same draft without its figure plan (version 2.33); the plan's findings join the re-derivation.
+  const planFindings = figurePlanFindings(doc);
+  // A v24 draft renders exactly as the same draft without its pages' `pageType` and `viewOmitted` (version 2.74).
+  // A v26 or v27 draft's deployment pages that home no placement and carry no `viewOmitted` (version 2.77), read before the scaffolding goes; each
+  // shows the deployment view, or says this render did not derive it.
+  const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesShowingDeploymentView(doc) : undefined;
+  doc = withoutPageScaffolding(withoutFigurePlan(doc));
+  // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
+  // other reader is handed the draft without them.
+  const walked = doc;
+  const walkFindingsNow = walkFindings(walked, {});
+  // A v17 draft's view levels (version 2.50) likewise: checked again after every other finding, without the maps.
+  // A v18 draft's code excerpts' highlights and notes (version 2.54) likewise.
+  doc = withoutHeroRegions(withoutCodeMarks(withoutLevels(withoutWalks(doc))));
 
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, now)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
@@ -187,6 +226,18 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   }
   const findings = [...derived.findings];
   applyHeroFindings(doc, findings);
+  applyContainmentFindings(doc, findings);
+  // A v12 draft's model and view findings (version 2.24), as check reports them without the tree.
+  if (hasModelForm(doc['schemaVersion'])) findings.push(...modelFindings(doc, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at)), undefined));
+  findings.push(...planFindings);
+  findings.push(...walkFindingsNow);
+  findings.push(...levelFindings(walked, findings, {}));
+  findings.push(...codeMarkFindings(walked, findings));
+  findings.push(...heroRegionFindings(walked));
+  findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
+  // A v22 draft's analogies and running example (version 2.66), as check reports them.
+  const schemaPaths = new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at));
+  findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));
   if (findings.length > 0) {
     return refuse('rederive', `draft revision ${draftRev.revision} passed its check, but checking it again at this render from the objects read now finds ${findings.length} finding(s); the stored result is not trusted, so nothing is rendered`,
       { reasons: findings.map((finding) => `${finding.kind} at ${finding.at}`) });
@@ -194,22 +245,82 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
 
   const review = await reviewOfRecord(opened, deps);
 
-  const input = buildLocalInput({ opened, doc, derived, review, screen, credential, algorithm: reader.algorithm });
-  if (!input.ok) return refuse(input.stage, input.reason);
   // The derived structure (REQ-polaris-generation-034 version 2.3): the record check kept for this draft revision, compared with the facts
   // re-derived now from the tree this reader lists, under the currency policy committed at the Syzygy checkout. No draft member reaches it.
-  const derivedStructure = await derivedStructureAt({
-    run, revision: draftRev.revision, pinned, repositoryId: subject.repository.repositoryId, reader, isSecretPath: secretPathOf(screen),
-    policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
-  });
   // The declared manifest facts (version 2.9, syzygy-3efd.36): derived here by the rules of version 2.7, from the tree this render lists, the
   // blobs a pinned reader whose object bound is 1 MiB reads one call per file, the bound screen and the run's content classes, as check
   // derives its member. Never read from a stored check record, which lies within the agent sessions' write reach.
-  const manifestFacts = await renderManifestFacts(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  const readMaps = async (): Promise<{ readonly derivedStructure: LocalDerivedStructure; readonly manifestFacts: ManifestFacts }> => ({
+    derivedStructure: await derivedStructureAt({
+      run, revision: draftRev.revision, pinned, repositoryId: subject.repository.repositoryId, reader, isSecretPath: secretPathOf(screen),
+      policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
+    }),
+    manifestFacts: await renderManifestFacts(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader),
+  });
+  // A v15 draft's bases (version 2.35) are drawn from the maps as this render derives them, so for it alone the maps are read before the
+  // figures are built; every earlier draft reads them where it always has, after its input is built (R38 finding 7).
+  const early = hasBaseForm(doc['schemaVersion']) ? await readMaps() : undefined;
+  const bases = early === undefined ? NO_BASES : baseViewsAt(doc, early.derivedStructure, early.manifestFacts, screen, establishedAtCheck(run, draftRev.revision, early.derivedStructure));
+  if (bases.disagreed.length > 0) {
+    return refuse('rederive', `draft revision ${draftRev.revision} passed its check against a derived map, but the map this render derives gives its base view(s) a finding; the stored result is not trusted, so nothing is rendered`,
+      { reasons: bases.disagreed.map((i) => `base view at $.diagrams[${i}]`) });
+  }
+
+  // A v12 draft's figures are drawn from its views' expansion (version 2.24): each view as the schema-v11 diagram it stands for.
+  const figureDoc = hasModelForm(doc['schemaVersion']) ? { ...withRefused(expandModel(doc, bases.resolved).doc, bases.refused), schemaVersion: doc['schemaVersion'] } : doc;
+  const input = buildLocalInput({ opened, doc: figureDoc, derived, review, screen, credential, algorithm: reader.algorithm, ...(bases.pending.size === 0 ? {} : { bases: bases.pending }) });
+  if (!input.ok) return refuse(input.stage, input.reason);
+  const { derivedStructure, manifestFacts } = early ?? await readMaps();
   // Version 2.19 (syzygy-3efd.28): a v9 draft's edges, each decided again by rule `relation-witness` from the facts this render derives itself.
   const edgeRelations = hasRelationForm(doc['schemaVersion'])
-    ? edgeRelationsAt({ doc, derivedStructure, manifestFacts, screen, withheld: input.local.withheldElements ?? new Map(), listTree: () => reader.listTree() }) : undefined;
-  const built = { ...input, local: { ...input.local, derivedStructure, manifestFacts, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }) } };
+    ? edgeRelationsAt({ doc: figureDoc, derivedStructure, manifestFacts, imports: importFactsOfRecord(run, draftRev.revision), revision: pinned, screen, withheld: input.local.withheldElements ?? new Map(), listTree: () => reader.listTree() }) : undefined;
+  // A base end names the fact identity it resolves to in the map this render derives (version 2.35), whether or not a drawn view shows it;
+  // null where the map is not established at this render or the path names no one element of it (R38 finding 9).
+  const endMaps = early === undefined ? undefined : renderBaseMaps(early.derivedStructure, early.manifestFacts);
+  const drawnEnd = (end: Readonly<Record<string, unknown>>): string | null => {
+    const map = endMaps?.[end['map'] === 'units' ? 'units' : 'directories'];
+    const named = map === undefined || typeof end['path'] !== 'string' ? [] : resolveBasePath(map, end['path']);
+    return named.length === 1 ? map!.elements[named[0]!]!.factId : null;
+  };
+  const model = hasModelForm(doc['schemaVersion']) ? localModelOf(doc, drawnEnd) : undefined;
+  // Version 2.38 (syzygy-5dhm.45): the declared test names, derived here the same way, for the test-names reference page.
+  const testNames = await renderTestNames(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // Version 2.43 (syzygy-5dhm.46): the rough-edge markers, derived here the same way, for the rough-edges reference page; version 2.48
+  // (syzygy-5dhm.119): the documents' paths and identifiers, resolved here the same way, for the docs-and-code page. Both read their
+  // bodies one at a time through one session of the same bounded reader (syzygy-5dhm.138), so the store is opened once, not per file.
+  const bodies = openBodyReads(subject.clone.path, pinned, deps);
+  let roughEdges: RoughEdges, docsAndCode: DocsAndCode;
+  try {
+    roughEdges = await renderRoughEdges(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, bodies.read);
+    docsAndCode = await renderDocsAndCode(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, bodies.read);
+  } finally {
+    await bodies.close();
+  }
+  // Version 2.61 (syzygy-5dhm.47): the changelog timeline, derived here the same way, for the timeline reference page.
+  const changelogTimeline = await renderChangelogTimeline(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // Version 2.80 (syzygy-5dhm.77): the salience ranking, computed from the derived structure, the rendered revision's stored import facts
+  // and the test names above; it reads no blob.
+  const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
+  // Version 2.84 (syzygy-5dhm.78): which of the ranking's top units the reading content cites, stated as a count on the review page.
+  const topUnits = topUnitCoverage(figureDoc, salience);
+  // Version 2.70 (syzygy-3efd.47): the pinned tree's size and coverage in first-party bytes, each size read from its object's header alone.
+  const sized = await renderSizeMap(derivedStructure, reader, screen, figureDoc);
+  const sizeMap = sized.sizeMap;
+  // Version 2.73 (syzygy-3efd.48): the atlas, decided and carded from the same listing, the size map, the render's manifest member and
+  // the rendered revision's stored import edges; it reads no blob.
+  const atlas: Atlas = deriveAtlas({ sizeMap, structure: derivedStructure, entries: sized.entries, screen: sized.screen, inspected: sized.inspected,
+    manifest: manifestFacts, imports: importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))) });
+  // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
+  const walks = walksAt(walked, bases.resolved);
+  // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
+  const viewLevels = viewLevelsAt(walked);
+  // Version 2.54: a v18 draft's code excerpts, numbered, with their highlights and notes.
+  const codeMarks = codeMarksAt(walked);
+  // Version 2.62 (syzygy-5dhm.116): the limits and defaults, derived here the same way, for the cliffs page.
+  const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
+  const heroRegions = heroRegionsAt(walked);
+  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -280,14 +391,19 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   return { ok: true, report };
 }
 
-/** A v9 draft's graph edges at a render (REQ-polaris-generation-034 version 2.19), by edge id: rule `relation-witness` version 1 decided again
- * from the derived structure the region states at this render (its facts, and the counts this render re-derives from the tree) and the
- * render's own manifest member, a unit tested for a blob against the tree this render lists. An edge is witnessed only where its joining fact
- * renders Observed here; otherwise `fact-not-current`. An edge the draft labels Unknown or that renders as a withheld item is never asserted. */
+/** A v9 draft's graph edges at a render (REQ-polaris-generation-034 version 2.19), by edge id: rule `relation-witness` version 2 (version 1
+ * plus the `imports` row, version 2.49) decided again from the derived structure the region states at this render (its facts, and the counts
+ * this render re-derives from the tree), the render's own manifest member, and the `importFacts` member of the rendered revision's check
+ * record, a unit tested for a blob against the tree this render lists. An edge is witnessed only where its joining fact renders Observed
+ * here; otherwise `fact-not-current`. An edge the draft labels Unknown or that renders as a withheld item is never asserted. */
 export async function edgeRelationsAt(inputs: {
   readonly doc: Readonly<Record<string, unknown>>;
   readonly derivedStructure: LocalDerivedStructure;
   readonly manifestFacts: ManifestFacts;
+  /** The `importFacts` member of the rendered draft revision's check record (version 2.49), with its digest, or Unknown. */
+  readonly imports?: RecordImportFacts;
+  /** The pinned revision the evidence text names. */
+  readonly revision?: string;
   readonly screen: Pick<DossierScreen, 'screenPath' | 'screenBody'>;
   readonly withheld: ReadonlyMap<string, unknown>;
   readonly listTree: () => Promise<readonly Pick<TreeEntry, 'path' | 'mode'>[]>;
@@ -304,15 +420,28 @@ export async function edgeRelationsAt(inputs: {
   // An edge is asserted where it is labelled Inferred and is no withheld item. `withheld` is the render's `withheldElements`, whose graph
   // edges are keyed by bare id and entered by `isWithheldItem` (review-reach.ts), the predicate check's `isWithheldElement` applies, over
   // the same frozen revision: one notion of a withheld edge in both.
-  const decisions = relationDecisions(doc, (edge) => edge['epistemic'] === 'inferred' && !withheld.has(text(edge['id']) ?? ''),
+  // A v12 view's relationship either of whose elements renders as a withheld item is unasserted too (version 2.24), as check reads it.
+  const endHeld = (id: unknown): boolean => hasModelForm(doc['schemaVersion']) && withheld.has(text(id) ?? '');
+  // A base element and a base `contains` arrow (version 2.35) are Syzygy's: only a base element's nesting inside an element is asserted.
+  const decisions = relationDecisions(doc, (edge) => (edge['basis'] === BASE_BASIS ? edge['grouped'] === true
+    : edge['epistemic'] === 'inferred' && !withheld.has(text(edge['id']) ?? '') && !endHeld(edge['from']) && !endHeld(edge['to'])),
     blobs === undefined ? undefined : { hidden, isBlob: (repositoryPath) => blobs.has(repositoryPath) }, {
       structure: derived.state !== 'derived' ? { state: 'unknown' }
         : { state: 'derived', facts: derived.facts, secretPathsLeftOut: derived.tree.secretPathsLeftOut, submodules: derived.tree.submodules, unitsNotListed: derived.tree.unitsNotListed },
       manifest: manifestFacts.state === 'derived' ? manifestFacts : { state: 'unknown' },
+      imports: inputs.imports?.state === 'derived' ? inputs.imports : { state: 'unknown' },
       hidden,
-    });
+    }, (element) => withheld.has(text(element['id']) ?? ''));
   const facts = derived.state === 'derived' ? new Map(derived.facts.map((fact) => [fact.id, fact])) : new Map<string, LocalDerivedFact>();
-  return new Map(decisions.edges.map(({ id, relation, decision: checked }): [string, LocalEdgeRelation] => {
+  // A v11 containment's nestings (version 2.23) are keyed by the child group's id, read as `contains` edges; a render follows a passing
+  // check, so no containment here has a finding that leaves its nestings undecided.
+  // A base `contains` arrow and the root's nesting of a directory are the record's facts, which the site states in Syzygy's words (version
+  // 2.35); a base element grouped inside a draft element is the draft's nesting, read by rule `relation-witness` as an element's parent is,
+  // so its decision is kept (R38 finding 2). Every identity Syzygy gives starts with `_`, which no draft identity may.
+  const grouped = groupedBaseIds(doc);
+  const decided = [...decisions.edges.filter(({ id }) => !id.startsWith('_')),
+    ...decisions.nestings.filter(({ id }) => !id.startsWith('_') || grouped.has(id)).map(({ id, decision }) => ({ id, relation: 'contains' as RelationType, decision }))];
+  return new Map(decided.map(({ id, relation, decision: checked }): [string, LocalEdgeRelation] => {
     // At version 1 every eligible fact is a structure fact, so `facts` (the structure record's, as this render derives them) holds every
     // fact a decision can name, and the evidence names that record; a fact found in no rendered record is not current.
     const decision = witnessAtRender(checked, (factId) => facts.get(factId)?.epistemic === 'observed');
@@ -320,9 +449,154 @@ export async function edgeRelationsAt(inputs: {
       return [id, { relation, witness: { state: 'witnessed', reason: null, fact: decision.fact, rule: decision.rule, ruleVersion: decision.ruleVersion },
         evidence: { words: witnessWords(relation as RelationType)!, factKind: decision.factKind, revision: derived.recordRevision, recordSha256: derived.sha256 } }];
     }
+    if (decision.state === 'corroborated') {
+      // A corroboration is decided only from a derived member, which `imports` then holds with its digest.
+      const imports = inputs.imports as Extract<RecordImportFacts, { state: 'derived' }>;
+      return [id, { relation, witness: { state: 'corroborated', reason: null, fact: decision.fact, rule: decision.rule, ruleVersion: decision.ruleVersion },
+        corroboration: { form: decision.form, revision: inputs.revision ?? '', importFactsSha256: imports.sha256 } }];
+    }
     const reason = decision.state === 'witnessed' ? 'fact-not-current' : decision.reason;
     return [id, { relation, witness: { state: decision.state === 'witnessed' ? 'unknown' : decision.state, reason, fact: null, rule: null, ruleVersion: null } }];
   }));
+}
+
+/** The `importFacts` member as the rendered revision's check record holds it (version 2.49): its facts, and the SHA-256 of the member's
+ * bytes in that record (two-space JSON indented one level, as `check` writes it). Unknown where the record cannot be read under the read
+ * bound, holds no member (written before version 2.39, or bounded), or holds one in state `unknown`. No file body is read. */
+export type RecordImportFacts = (ImportFactsInput & { readonly state: 'derived'; readonly sha256: string; readonly scanned: number }) | { readonly state: 'unknown' };
+export function importFactsOfRecord(run: string, revision: number): RecordImportFacts {
+  let record: unknown;
+  try { record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return { state: 'unknown' }; }
+  if (!isCheckRecordOf(record, revision) || !isRecord(record) || !isRecord(record['importFacts'])) return { state: 'unknown' };
+  const member = record['importFacts'];
+  if (member['state'] !== 'derived' || !Array.isArray(member['facts'])) return { state: 'unknown' };
+  // The record lies within the agent sessions' write reach (version 2.10), and a fact's identity and form reach the page, the drawing and
+  // machine.json: every fact must hold its closed forms, or the whole member is Unknown, never read in part.
+  const facts: ImportFactOfRecord[] = [];
+  for (const fact of member['facts'] as unknown[]) {
+    const checked = importFactOf(fact);
+    if (checked === undefined) return { state: 'unknown' };
+    facts.push(checked);
+  }
+  // How many candidate files the import rules scanned (version 2.80, the salience ranking's inbound term): where none was, no import was
+  // read, and an inbound count of 0 would be a claim with no evidence.
+  const scanned = typeof member['scanned'] === 'number' && Number.isSafeInteger(member['scanned']) && member['scanned'] >= 0 ? member['scanned'] : 0;
+  return { state: 'derived', facts, sha256: importFactsDigest(member), scanned };
+}
+
+/** The listed `edges` of the rendered revision's `importFacts` member and its `scanned` (version 2.73, an atlas card's dependents). The
+ * record lies within the agent sessions' write reach, so every edge must hold its closed form, or the member is Unknown, never read in
+ * part: exactly the members `from`, `to` and `statements`; `statements` a positive safe integer; `from` and `to` two different
+ * `package.json` paths, each a path of the pinned tree (`tree`, where it could be listed); and no pair listed twice (R48 code review,
+ * note 3). Unknown too where the record cannot be read, holds no member, or holds one in state `unknown`. No file body is read. */
+export function importEdgesOfRecord(run: string, revision: number, tree: ReadonlySet<string> | null): AtlasImports {
+  let record: unknown;
+  try { record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return { state: 'unknown' }; }
+  if (!isCheckRecordOf(record, revision) || !isRecord(record) || !isRecord(record['importFacts'])) return { state: 'unknown' };
+  const member = record['importFacts'];
+  const scanned = member['scanned'];
+  if (member['state'] !== 'derived' || !Array.isArray(member['edges']) || typeof scanned !== 'number' || !Number.isSafeInteger(scanned) || scanned < 0) return { state: 'unknown' };
+  const edges: { from: string; to: string }[] = [];
+  const seen = new Set<string>();
+  for (const edge of member['edges'] as unknown[]) {
+    if (!isRecord(edge) || Object.keys(edge).sort().join(',') !== 'from,statements,to') return { state: 'unknown' };
+    const { from, to, statements } = edge;
+    if (!isImportUnitPath(from, tree) || !isImportUnitPath(to, tree) || from === to) return { state: 'unknown' };
+    if (typeof statements !== 'number' || !Number.isSafeInteger(statements) || statements < 1) return { state: 'unknown' };
+    const key = `${from}\u0000${to}`;
+    if (seen.has(key)) return { state: 'unknown' };
+    seen.add(key);
+    edges.push({ from, to });
+  }
+  return { state: 'derived', edges, scanned };
+}
+
+/** An import unit as an edge names it: a `package.json` path, of the pinned tree where the tree could be listed. */
+const isImportUnitPath = (value: unknown, tree: ReadonlySet<string> | null): value is string =>
+  typeof value === 'string' && (value === 'package.json' || value.endsWith('/package.json')) && (tree === null || tree.has(value));
+
+type ImportFactOfRecord = Extract<ImportFactsInput, { readonly state: 'derived' }>['facts'][number];
+const IMPORT_FACT_ID = /^_import-[1-9][0-9]*$/u;
+const IMPORT_FORMS: ReadonlySet<unknown> = new Set(['import', 'import-type', 'side-effect', 're-export', 're-export-type']);
+const STATEMENT_OUTCOMES: ReadonlySet<unknown> = new Set(['edge', 'same-unit', 'external', 'no-unit', 'unknown']);
+const IMPORT_RULES: ReadonlySet<unknown> = new Set(['typescript-relative-import', 'typescript-package-import']);
+const endOf = (value: unknown): value is string | null => value === null || typeof value === 'string';
+/** A stored import fact in the members the `imports` row reads, each in its closed form, or undefined where any is not. */
+function importFactOf(fact: unknown): ImportFactOfRecord | undefined {
+  if (!isRecord(fact)) return undefined;
+  const { id, rule, ruleVersion, form, outcome, from, to } = fact;
+  if (typeof id !== 'string' || !IMPORT_FACT_ID.test(id) || !IMPORT_RULES.has(rule) || ruleVersion !== 1 || !IMPORT_FORMS.has(form)
+    || !STATEMENT_OUTCOMES.has(outcome) || !endOf(from) || !endOf(to)) return undefined;
+  return { id, rule: rule as string, ruleVersion, form: form as string, outcome: outcome as string, from, to };
+}
+
+/** The base elements a v15 containment groups inside a draft element (version 2.35), by fact identity. */
+function groupedBaseIds(doc: Readonly<Record<string, unknown>>): ReadonlySet<string> {
+  const out = new Set<string>();
+  const visit = (group: unknown): void => {
+    if (!isRecord(group)) return;
+    if (group['grouped'] === true && typeof group['id'] === 'string') out.add(group['id']);
+    list(group['children']).forEach(visit);
+  };
+  for (const diagram of list(doc['diagrams'])) if (isRecord(diagram)) list(diagram['groups']).forEach(visit);
+  return out;
+}
+
+const NO_BASES: ReturnType<typeof baseViewsAt> = { resolved: new Map(), pending: new Map(), refused: new Map(), disagreed: [] };
+
+/** Whether each base map was established at check (version 2.35): the directory map where the record check kept is readable and not
+ * `unknown` (this render's derived structure is `derived` exactly then, or is Unknown for the tree alone); the unit map where the check
+ * record's `manifestFacts` member is not `unknown`. A check record that cannot be read counts as not established, so its view's base is
+ * the notice, which draws nothing. */
+function establishedAtCheck(run: string, revision: number, derivedStructure: LocalDerivedStructure): Readonly<Record<BaseMapName, boolean>> {
+  let units = false;
+  try {
+    const record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`));
+    const member = isRecord(record) ? record['manifestFacts'] : undefined;
+    units = isRecord(member) && member['state'] === 'derived';
+  } catch { units = false; }
+  return { directories: derivedStructure.state === 'derived', units };
+}
+
+/** A v15 draft's bases at a render (REQ-polaris-generation-034 version 2.35): the maps as this render derives them, the views any finding of
+ * version 2.35 would name at this render (each such view's notice says its base does not resolve), and the reasons screened. Empty for any
+ * other draft. */
+export function baseViewsAt(doc: Readonly<Record<string, unknown>>, derivedStructure: LocalDerivedStructure, manifestFacts: ManifestFacts, screen: DossierScreen,
+  established: Readonly<Record<BaseMapName, boolean>>): ReturnType<typeof renderBases> & { readonly disagreed: readonly number[] } {
+  if (!hasBaseForm(doc['schemaVersion'])) return { resolved: new Map(), pending: new Map(), refused: new Map(), disagreed: [] };
+  const maps = renderBaseMaps(derivedStructure, manifestFacts);
+  const isSecretPath = secretPathOf(screen);
+  const hidden = (repositoryPath: string): boolean => secretOrUnder(repositoryPath.split('/'), isSecretPath) || screen.screenPath(repositoryPath) === 'denied-path';
+  // The draft passed check and its re-derivation without the maps, so every finding here is one version 2.35 computes against them.
+  const found = modelFindings(doc, new Set(), undefined, { maps, admit: admitOf(screen), hidden });
+  const relationships = modelIndex(doc).relationships;
+  const late = new Set<number>();
+  for (const { at } of found) {
+    const view = /^\$\.diagrams\[(\d+)\]/u.exec(at)?.[1];
+    if (view !== undefined) { late.add(Number(view)); continue; }
+    const k = /^\$\.model\.relationships\[(\d+)\]/u.exec(at)?.[1];
+    const id = k === undefined ? undefined : text(relationships.find((entry) => entry.j === Number(k))?.relationship['id']);
+    if (id === undefined) continue;
+    list(doc['diagrams']).forEach((diagram, i) => { if (isRecord(diagram) && viewLists(diagram).relationships.includes(id)) late.add(i); });
+  }
+  const screenReason = (reason: string): Admission => {
+    try { return screen.screenBody(reason) === 'secret-detector-match' ? 'withheld' : 'admitted'; } catch { return 'unavailable'; }
+  };
+  // A finding at this render for a view whose map check established is a disagreement between check and render, never the late notice,
+  // whose words say check could not read the map (R38 finding 8).
+  const mapOf = (i: number): BaseMapName | undefined => { const diagram = list(doc['diagrams'])[i]; const view = isRecord(diagram) ? diagram['view'] : undefined;
+    const base = isRecord(view) ? view['base'] : undefined; return isRecord(base) && (base['map'] === 'units' || base['map'] === 'directories') ? base['map'] : undefined; };
+  const disagreed = [...late].filter((i) => { const map = mapOf(i); return map !== undefined && established[map]; }).sort((a, b) => a - b);
+  return { ...renderBases(doc, maps, late, screenReason), disagreed };
+}
+
+/** The expansion with each refused base figure (version 2.35) unresolved for the fixed reason, citing nothing, so neither form draws it. */
+function withRefused(expanded: Record<string, unknown>, refused: ReadonlyMap<number, string>): Record<string, unknown> {
+  if (refused.size === 0) return expanded;
+  return { ...expanded, diagrams: list(expanded['diagrams']).map((diagram, i) => {
+    const reason = refused.get(i);
+    return reason === undefined || !isRecord(diagram) ? diagram : { ...diagram, disposition: { kind: 'unresolved', reason, references: [] } };
+  }) };
 }
 
 /** The render's own manifest-facts member (version 2.9): the tree listed by `reader`, each manifest read alone through a second pinned
@@ -338,6 +612,94 @@ export async function renderManifestFacts(clonePath: string, pinned: string, dep
   }
   const manifestReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
   return deriveManifestFacts({ entries, screen, consented, read: async (manifestPath) => (await manifestReader.readBlobs([manifestPath]))[0]! });
+}
+
+/** The render's own test-names member (version 2.42): as `renderManifestFacts`, each test file read alone through its own pinned reader
+ * whose object bound is `MANIFEST_BLOB_LIMIT`; `unknown` where the tree cannot be listed. */
+export async function renderTestNames(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<TestNames> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return testNamesUnknown(cause.reason);
+  }
+  const testReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  return deriveTestNames({ entries, screen, consented, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });
+}
+
+/** One reader bound at `MANIFEST_BLOB_LIMIT` on the clone, read one blob per call (syzygy-5dhm.138). Where the reader offers a blob
+ * session, every call goes through one session, which opens the object store once and still re-hashes each blob's way down from the
+ * pinned commit under a fresh per-call budget; otherwise each call is `readBlobs([path])`. What either returns or refuses is the same. */
+export function openBodyReads(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>): { readonly read: (path: string) => Promise<VerifiedBlob>; readonly close: () => Promise<void> } {
+  const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  const session = reader.openBlobSession?.();
+  if (session === undefined) return { read: async (blobPath) => (await reader.readBlobs([blobPath]))[0]!, close: async () => undefined };
+  return { read: (blobPath) => session.readBlob(blobPath), close: () => session.close() };
+}
+
+/** The render's own rough-edges member (version 2.43): as `renderTestNames`, each source file read alone, through `read` where the
+ * caller shares one (`openBodyReads`), else through reads of its own of the same kind; `unknown` where the tree cannot be listed. */
+export async function renderRoughEdges(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<RoughEdges> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return roughEdgesUnknown(cause.reason);
+  }
+  if (read !== undefined) return deriveRoughEdges({ entries, screen, consented, read });
+  const own = openBodyReads(clonePath, pinned, deps);
+  try { return await deriveRoughEdges({ entries, screen, consented, read: own.read }); } finally { await own.close(); }
+}
+
+/** The render's own docs-and-code member (version 2.48): as `renderRoughEdges`, each document and code file read alone, through `read`
+ * where the caller shares one (`openBodyReads`), else through reads of its own of the same kind; `unknown` where the tree cannot be
+ * listed. */
+export async function renderDocsAndCode(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<DocsAndCode> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return docsAndCodeUnknown(cause.reason);
+  }
+  if (read !== undefined) return deriveDocsAndCode({ entries, screen, consented, read });
+  const own = openBodyReads(clonePath, pinned, deps);
+  try { return await deriveDocsAndCode({ entries, screen, consented, read: own.read }); } finally { await own.close(); }
+}
+
+/** The render's own changelog timeline (version 2.61): as `renderRoughEdges`, each changelog file read alone through its own pinned reader
+ * whose object bound is `MANIFEST_BLOB_LIMIT`; `unknown` where the tree cannot be listed. */
+export async function renderChangelogTimeline(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<ChangelogTimeline> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return changelogTimelineUnknown(cause.reason);
+  }
+  const changelogReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  return deriveChangelogTimeline({ entries, screen, consented, read: async (filePath) => (await changelogReader.readBlobs([filePath]))[0]! });
+}
+
+/** The render's own limits-and-defaults member (version 2.62): as `renderDocsAndCode`, through its own pinned reader whose object bound is
+ * `MANIFEST_BLOB_LIMIT`, but `LIMITS_READ_BATCH` files to a call; `unknown` where the tree cannot be listed. */
+export async function renderLimits(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<LimitsAndDefaults> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return limitsUnknown(cause.reason);
+  }
+  const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
+  return deriveLimits({ entries, screen, consented, readMany: (paths) => bodyReader.readBlobs(paths) });
 }
 
 /** Write the site into a new numbered directory under `site/`, through a staging directory renamed into place only when every file is
@@ -375,6 +737,8 @@ interface BuildInputs {
   readonly screen: DossierScreen;
   readonly credential: CredentialStepResult;
   readonly algorithm: 'sha1' | 'sha256';
+  /** A v15 draft's bases as the render read them (version 2.35), by diagram identity; their display names' citations are read here. */
+  readonly bases?: ReadonlyMap<string, PendingBase>;
 }
 
 type Built = { readonly ok: true; readonly local: LocalRenderInput; readonly sources: readonly GenerationSource[] } | { readonly ok: false; readonly stage: RenderStage; readonly reason: string };
@@ -384,6 +748,32 @@ type Built = { readonly ok: true; readonly local: LocalRenderInput; readonly sou
 export const redactedExtent = ({ withheld, lines }: { readonly withheld: number; readonly lines: number }): string => (withheld >= lines
   ? `retained by screening as redacted-span with every one of its ${lines} line(s) withheld`
   : `partially retained by screening as redacted-span: ${withheld} of its ${lines} line(s) withheld`);
+
+/** The size map of version 2.70 at this render: the tree listed, the first-party sizes the rule may use read from their headers in one
+ * call (a refused call leaves every size Unknown, never 0), and the draft's discovery account's `inspected` list where it can be read. */
+async function renderSizeMap(structure: Parameters<typeof deriveSizeMap>[0]['structure'], reader: Pick<PinnedObjectReader, 'listTree' | 'blobSizes'>, screen: DossierScreen, doc: Readonly<Record<string, unknown>>): Promise<{
+  readonly sizeMap: SizeMap; readonly entries: readonly SizeEntry[] | null; readonly inspected: readonly string[] | null;
+  readonly screen: { readonly screenPath: DossierScreen['screenPath']; readonly isSecretPath: (path: string) => boolean; readonly visibility: DossierScreen['visibility'] };
+}> {
+  let entries: readonly SizeEntry[] | null = null;
+  try { entries = await reader.listTree(); } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
+  const discovery = isRecord(doc['discovery']) ? doc['discovery'] : undefined;
+  const listed = discovery?.['inspected'];
+  const inspected = Array.isArray(listed) && listed.every((p) => typeof p === 'string') ? listed as string[] : null;
+  const sizeScreen = { screenPath: screen.screenPath, isSecretPath: secretPathOf(screen), visibility: screen.visibility };
+  const sizes = new Map<string, number | null>();
+  if (entries !== null && reader.blobSizes !== undefined) {
+    const sized = sizedPaths(entries, sizeScreen);
+    // Nothing to size, as in every private repository: the object store is not opened.
+    if (sized.length > 0) {
+      try {
+        const read = await reader.blobSizes(sized.map((entry) => entry.id));
+        sized.forEach((entry, i) => sizes.set(entry.path, read[i] ?? null));
+      } catch (e) { if (!(e instanceof GitObjectReadRefusal)) throw e; }
+    }
+  }
+  return { sizeMap: deriveSizeMap({ structure, entries, sizes, screen: sizeScreen, inspected }), entries, inspected, screen: sizeScreen };
+}
 
 /** A redacted body's provenance as the discovery row states it: the detectors that matched and the withheld line ranges, never the
  * matched text (syzygy-ts8u). */
@@ -659,7 +1049,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     if (value['kind'] === 'code') return [excerptHeld(value)];
     if (value['kind'] === 'empty') return [];
     const own = typeof value['id'] === 'string' && blocks.has(value['id']) ? [blocks.get(value['id'])!.withheld !== undefined] : [];
-    return [...own, ...['children', 'items', 'entries', 'rows', 'cells', 'elements', 'definition', 'body', 'paragraphs'].flatMap((key) => leaves(value[key]))];
+    return [...own, ...['children', 'items', 'entries', 'rows', 'cells', 'elements', 'definition', 'body', 'paragraphs', 'likeness', 'limit'].flatMap((key) => leaves(value[key]))];
   };
   const heldOver = (value: unknown): boolean => { const all = leaves(value); return all.length > 0 && all.every(Boolean); };
   const over = (content: unknown, value: unknown): string => (heldOver(content) ? WITHHELD_LABEL : label(value));
@@ -677,6 +1067,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       case 'steps': return { ...shell, element: { kind: 'steps', items: list(record['items']).map(paragraph), ...repeats(record) } };
       case 'definitions': return { ...shell, element: { kind: 'definitions', entries: records('entries').map((item) => ({ term: over(item['definition'], item['term']), definition: paragraph(item['definition']) })), ...repeats(record) } };
       case 'cards': return { ...shell, element: { kind: 'cards', items: records('items').map((item) => ({ label: over(item['body'], item['label']), body: paragraph(item['body']) })), ...repeats(record) } };
+      case 'analogy': return { ...shell, element: { kind: 'analogy', likeness: paragraph(record['likeness']), limit: paragraph(record['limit']) } };
       case 'details': return { ...shell, element: { kind: 'details', summary: over(record['elements'], record['summary']), elements: list(record['elements']).map(entry) } };
       case 'code': {
         const cited = isRecord(record['citation']) ? record['citation'] : {};
@@ -696,6 +1087,13 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     return { kind: record['kind'] === 'omitted' ? 'omitted' : 'unresolved', reason: clean(text(record['reason']) ?? ''), references: citedSources(record) };
   };
   const title = (value: unknown): string => clean(text(value) ?? '');
+  // A figure element's mark: Inferred where the draft says so and it is no withheld item, else Unknown; a base element or base `contains`
+  // arrow (version 2.35) keeps its fact's own mark, Observed included.
+  // The base marks are keyed on the fact identities this render resolved, never on members a draft object could carry (R38 note 10).
+  const baseMarks = new Map<string, 'observed' | 'inferred' | 'unknown'>([...(inputs.bases?.values() ?? [])].flatMap((base) => (base.state !== 'drawn' ? []
+    : base.elements.flatMap((element) => [[element.factId, element.epistemic] as const, ...(element.contains === null ? [] : [[element.contains.factId, element.contains.epistemic] as const])]))));
+  const markOf = (value: Readonly<Record<string, unknown>>, gone: WithheldNote | undefined): 'observed' | 'inferred' | 'unknown' =>
+    baseMarks.get(text(value['id']) ?? '') ?? (gone === undefined && value['epistemic'] === 'inferred' ? 'inferred' : 'unknown');
   // Diagram nodes and edges, and understanding items, that are withheld items, by claim id (v1.5).
   const withheldElements = new Map<string, WithheldNote>();
   const element = (prefix: string, value: Readonly<Record<string, unknown>>): { readonly held: WithheldNote | undefined } => {
@@ -704,12 +1102,20 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     return { held };
   };
   // A v7 sequence or swimlane (version 2.5): its participants, lanes and steps are rendered as nodes are, its messages as edges are.
-  const figureKind = (diagram: Readonly<Record<string, unknown>>): 'sequence' | 'swimlane' | undefined =>
-    (hasFigureKindForm(doc['schemaVersion']) && (diagram['kind'] === 'sequence' || diagram['kind'] === 'swimlane') ? diagram['kind'] : undefined);
+  // A v11 containment (version 2.23): each group, at every level, is rendered as a node is.
+  // A v20 record, stack, timeline or matrix (version 2.64): each field, layer, event, column, row and cell is rendered as a node is.
+  // A v23 state figure (version 2.67): each state is rendered as a node is, each transition as an edge is.
+  const figureKind = (diagram: Readonly<Record<string, unknown>>): 'sequence' | 'swimlane' | typeof CONTAINMENT_KIND | typeof STATE_KIND | HtmlFigureKind | undefined =>
+    (hasFigureKindForm(doc['schemaVersion']) && (diagram['kind'] === 'sequence' || diagram['kind'] === 'swimlane') ? diagram['kind']
+      : hasStateForm(doc['schemaVersion']) && diagram['kind'] === STATE_KIND ? STATE_KIND
+      : hasContainmentForm(doc['schemaVersion']) && diagram['kind'] === CONTAINMENT_KIND ? CONTAINMENT_KIND
+      : hasHtmlFigureForm(doc['schemaVersion']) && isHtmlFigureKind(diagram['kind']) ? diagram['kind'] : undefined);
   const elementsOf = (diagram: Readonly<Record<string, unknown>>): unknown[] => {
     const kind = figureKind(diagram);
-    return kind === 'sequence' ? [...list(diagram['participants']), ...list(diagram['messages'])]
-      : kind === 'swimlane' ? [...list(diagram['lanes']), ...list(diagram['steps'])] : [...list(diagram['nodes']), ...list(diagram['edges'])];
+    if (isHtmlFigureKind(kind)) return htmlElementsOf(diagram, 0).map(({ element: part }) => part);
+    return kind === CONTAINMENT_KIND ? groupsOf(diagram, 0).map(({ group }) => group) : kind === 'sequence' ? [...list(diagram['participants']), ...list(diagram['messages'])]
+      : kind === 'swimlane' ? [...list(diagram['lanes']), ...list(diagram['steps'])] : kind === STATE_KIND ? [...list(diagram['states']), ...list(diagram['transitions'])]
+      : [...list(diagram['nodes']), ...list(diagram['edges'])];
   };
   const diagramHeld = (diagram: Readonly<Record<string, unknown>>): boolean => {
     const parts = elementsOf(diagram).filter(isRecord);
@@ -726,6 +1132,9 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     return held ? WITHHELD_LABEL : title(container['title']);
   };
   const diagramRecords = list(doc['diagrams']).filter(isRecord);
+  // A v24 diagram's question (version 2.74), read as its title is: screened, and `Withheld item` where every element it draws is withheld.
+  const questionOf = (diagram: Readonly<Record<string, unknown>>, held: boolean): { readonly question?: string } =>
+    (hasPageViewForm(doc['schemaVersion']) && typeof diagram[QUESTION_FIELD] === 'string' ? { question: held ? WITHHELD_LABEL : title(diagram[QUESTION_FIELD]) } : {});
   // A v5 diagram names its page in `home` (syzygy-3efd.18). On a section it becomes the same diagram a v4 draft's `sectionId` gives, so
   // its page is byte-identical; on a deep dive it belongs to that deep dive's section; on the overview, to none.
   const diveSection = new Map(list(doc['deepDives']).filter(isRecord).map((dive) => [text(dive['id'])!, text(dive['sectionId'])!]));
@@ -748,26 +1157,38 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       if (kind !== undefined) {
         const claimOf = (value: Readonly<Record<string, unknown>>): DraftFigureElement => {
           const { held: gone } = element('', value);
-          return { id: text(value['id'])!, label: gone === undefined ? title(value['label']) : WITHHELD_LABEL, sourceIds: cites(text(value['id'])!, value), epistemic: gone === undefined && value['epistemic'] === 'inferred' ? 'inferred' as const : 'unknown' as const };
+          return { id: text(value['id'])!, label: gone === undefined ? title(value['label']) : WITHHELD_LABEL, sourceIds: cites(text(value['id'])!, value), epistemic: markOf(value, gone) };
         };
         const records = (key: string): Readonly<Record<string, unknown>>[] => list(diagram[key]).filter(isRecord);
-        const figure: DraftFigure = kind === 'sequence'
+        const groupOf = (value: Readonly<Record<string, unknown>>): DraftContainmentGroup => ({ ...claimOf(value), children: list(value['children']).filter(isRecord).map(groupOf) });
+        // A withheld event's `when` is withheld with its label (version 2.64): it renders as nothing.
+        const eventOf = (value: Readonly<Record<string, unknown>>): DraftTimelineEvent => {
+          const claim = claimOf(value);
+          return { ...claim, when: withheldNote(value) === undefined ? title(value['when']) : '' };
+        };
+        const figure: DraftFigure = kind === 'record' ? { kind, fields: records('fields').map(claimOf) } : kind === 'stack' ? { kind, layers: records('layers').map(claimOf) }
+          : kind === 'timeline' ? { kind, events: records('events').map(eventOf) }
+          : kind === 'matrix' ? { kind, columns: records('columns').map(claimOf), rows: records('rows').map((row) => ({ ...claimOf(row), cells: list(row['cells']).filter(isRecord).map(claimOf) })) }
+          : kind === CONTAINMENT_KIND ? { kind, groups: records('groups').map(groupOf) }
+          : kind === STATE_KIND ? { kind, states: records('states').map(claimOf), transitions: records('transitions').map((move) => ({ ...claimOf(move), from: text(move['from'])!, to: text(move['to'])! })) }
+          : kind === 'sequence'
           ? { kind, participants: records('participants').map(claimOf), messages: records('messages').map((message) => ({ ...claimOf(message), from: text(message['from'])!, to: text(message['to'])! })) }
           : { kind, lanes: records('lanes').map(claimOf), steps: records('steps').map((step) => ({ ...claimOf(step), lane: text(step['lane'])! })) };
         return {
           id: text(diagram['id'])!, title: held ? WITHHELD_LABEL : title(diagram['title']), ...placement(diagram), kind, relationship: held ? WITHHELD_LABEL : title(diagram['relationship']),
-          nodes: [], edges: [], figure, disposition: disposition(diagram['disposition']),
+          nodes: [], edges: [], figure, disposition: disposition(diagram['disposition']), ...questionOf(diagram, held),
         };
       }
       return {
         id: text(diagram['id'])!, title: held ? WITHHELD_LABEL : title(diagram['title']), ...placement(diagram), kind: diagram['kind'] as DossierDraft['diagrams'][number]['kind'], relationship: held ? WITHHELD_LABEL : title(diagram['relationship']),
+        ...questionOf(diagram, held),
         nodes: list(diagram['nodes']).filter(isRecord).map((node) => {
           const { held: gone } = element('', node);
-          return { id: text(node['id'])!, label: gone === undefined ? title(node['label']) : WITHHELD_LABEL, sourceIds: cites(text(node['id'])!, node), epistemic: gone === undefined && node['epistemic'] === 'inferred' ? 'inferred' as const : 'unknown' as const };
+          return { id: text(node['id'])!, label: gone === undefined ? title(node['label']) : WITHHELD_LABEL, sourceIds: cites(text(node['id'])!, node), epistemic: markOf(node, gone) };
         }),
         edges: list(diagram['edges']).filter(isRecord).map((edge) => {
           const { held: gone } = element('', edge);
-          return { id: text(edge['id'])!, from: text(edge['from'])!, to: text(edge['to'])!, label: gone === undefined ? title(edge['label']) : WITHHELD_LABEL, sourceIds: cites(text(edge['id'])!, edge), epistemic: gone === undefined && edge['epistemic'] === 'inferred' ? 'inferred' as const : 'unknown' as const };
+          return { id: text(edge['id'])!, from: text(edge['from'])!, to: text(edge['to'])!, label: gone === undefined ? title(edge['label']) : WITHHELD_LABEL, sourceIds: cites(text(edge['id'])!, edge), epistemic: markOf(edge, gone) };
         }),
         disposition: disposition(diagram['disposition']),
       };
@@ -794,11 +1215,31 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     };
   };
   // A term drawn from a withheld item renders nowhere in the glossary (v1.5); the understanding page counts it as withheld.
-  const glossary = list(understanding['terminology']).filter((value) => !isRecord(value) || withheldNote(value) === undefined).map((value) => understandingItem('glossary', value));
+  // A v25 entry (version 2.76) is titled by its term, and carries it and its aliases; an earlier draft's entry is titled by its id, as before.
+  const termed = hasTermForm(doc['schemaVersion']);
+  // A v25 item's term and aliases are its own text (version 2.76, R-EA8 code review finding 1): where a secret detector matches any of
+  // them, or screening throws, the item enters no glossary entry, Index name or link form, and the understanding page titles it with the
+  // withheld text, never the value (fail closed, SEC-5).
+  const termHeld = (value: unknown): boolean => termed && isRecord(value) && [value[TERM_FIELD], ...list(value[ALIASES_FIELD])].some((member) => {
+    if (typeof member !== 'string') return false;
+    try { return screen.screenBody(member) === 'secret-detector-match'; } catch { return true; }
+  });
+  const glossary = list(understanding['terminology']).filter((value) => !isRecord(value) || (withheldNote(value) === undefined && !termHeld(value))).map((value) => {
+    const entry = understandingItem('glossary', value);
+    const record = isRecord(value) ? value : {};
+    if (!termed || typeof record[TERM_FIELD] !== 'string') return entry;
+    const aliases = list(record[ALIASES_FIELD]).filter((alias): alias is string => typeof alias === 'string');
+    return { ...entry, title: record[TERM_FIELD], term: record[TERM_FIELD], ...(aliases.length === 0 ? {} : { aliases }) };
+  });
+  // A v25 terminology item is titled by its term on the understanding page too (version 2.76): no page shows its handle as its title.
+  const titledByTerm = (key: string, value: unknown, entry: LocalPageItem): LocalPageItem => {
+    if (key !== 'terminology' || !termed || !isRecord(value) || typeof value[TERM_FIELD] !== 'string' || withheldNote(value) !== undefined) return entry;
+    return { ...entry, title: termHeld(value) ? WITHHELD_TEXT : value[TERM_FIELD] };
+  };
   const understandingPage: LocalPage = {
     path: 'understanding.html', title: 'Understanding',
     intro: 'The agent\'s understanding record, which it reports forming before it drafted the argument (that order is its own report). Every item is its self-reported understanding: Inferred where it cites the files it rests on, Unknown with its reason where it could not be established.',
-    groups: UNDERSTANDING_ITEMS.map((key) => ({ id: `understanding-${key}`, heading: UNDERSTANDING_HEADINGS[key], note: 'Self-reported by the agent; Inferred or Unknown.', empty: 'No entry.', items: list(understanding[key]).map((value) => understandingItem('understanding', value)) })),
+    groups: UNDERSTANDING_ITEMS.map((key) => ({ id: `understanding-${key}`, heading: UNDERSTANDING_HEADINGS[key], note: 'Self-reported by the agent; Inferred or Unknown.', empty: 'No entry.', items: list(understanding[key]).map((value) => titledByTerm(key, value, understandingItem('understanding', value))) })),
   };
   const discovery = isRecord(doc['discovery']) ? doc['discovery'] : {};
   const reported = (part: string): LocalPageItem[] => list(discovery[part]).filter(isRecord).map((entry, i) => ({
@@ -896,12 +1337,22 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       ? { id: 'review-status/fidelity', text: `Fidelity review: one counts, bound to packet ${review.packetSha256} rebuilt at this render; its verdict, ${review.verdict.readiness}, is the review session's.${fidelityContinuation!.continuing ? ' Its reviewer continued across revisions (see the review page).' : ''}`, label: 'Inferred' }
       : { id: 'review-status/fidelity', text: `Fidelity review: none counts (${review.why}).`, label: 'Unknown' },
     designStatusItem(design, run),
+    costStatusItem(run),
   ];
 
   const declaredHero = heroOf(doc);
   const hero: LocalRenderInput['hero'] = declaredHero?.form === 'figure' && typeof declaredHero.value === 'string'
     ? { form: 'figure', diagram: declaredHero.value }
     : declaredHero?.form === 'omitted' ? { form: 'omitted', reason: paragraph(declaredHero.value) } : undefined;
+  // A v15 view's display names (version 2.35): each a claim of the draft, its citations read as a node's are, withheld as a node is.
+  const localBases = inputs.bases === undefined ? undefined : new Map([...inputs.bases].map(([diagramId, base]): [string, LocalBase] => [diagramId, base.state !== 'drawn' ? base : {
+    ...base, names: base.names.map((name) => {
+      const record: Readonly<Record<string, unknown>> = { ...name.record, id: name.id };
+      const { held: gone } = element('', record);
+      return { id: name.id, factId: name.factId, path: name.path, label: gone === undefined ? title(record['label']) : WITHHELD_LABEL, sourceIds: cites(name.id, record),
+        epistemic: gone === undefined && record['epistemic'] === 'inferred' ? 'inferred' as const : 'unknown' as const };
+    }),
+  }]));
   const editorial = draftLayer.state === 'editorial-draft';
   const pages = editorial ? [understandingPage, discoveryPage, clarificationsPage, executionsPage, reviewPage] : [discoveryPage, executionsPage, reviewPage];
   return {
@@ -911,6 +1362,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       draft, withheldTitle: `Dossier of ${subject.repository.url} at ${pinned.slice(0, 12)}`, draftLayer, blocks, glossary, disclosure,
       sourceAnchors, pages, reviewStatus, withheldElements, citationLines,
       authoring: { tool: declared.agentTool, model: declared.model },
+      ...(localBases === undefined ? {} : { bases: localBases }),
       selectionReasons,
       // A v6 draft's thesis basis (version 2.4): the code-reading line renders only while the draft layer and the introduction both show.
       ...(hasThesisBasisForm(doc['schemaVersion']) && (doc['thesisBasis'] === 'stated' || doc['thesisBasis'] === 'code-reading' || doc['thesisBasis'] === 'none') ? { thesisBasis: {
@@ -942,6 +1394,12 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       // and the Poles that say none was found. The reason a Pole gives is never rendered. Only a block the counted review found supported,
       // rendering Inferred, neither withheld nor matched by a secret detector, is lifted into the callout; any other marked block stays
       // in its section, as it renders there unmarked, so the callout never carries an Unknown or withheld claim under "Worth knowing".
+      // A v21 draft takes reading depth (version 2.65): its sections render each part at its depth, with the switch in the legend.
+      ...(hasDepthForm(doc['schemaVersion']) ? { readingDepth: true as const } : {}),
+      ...(hasPageViewForm(doc['schemaVersion']) ? { figureQuestions: true as const } : {}),
+      // A v22 draft's running example (version 2.66): where check placed every step on a page, its title, screened as a short label is,
+      // and its steps' and passed-by sections' pages. The reasons are never read.
+      ...runningExampleOf(doc, screen),
       ...(hasWorthKnowingForm(doc['schemaVersion']) ? { worthKnowing: {
         blockIds: list(doc['sections']).filter(isRecord).flatMap((section) => list(section['paragraphs'])
           .flatMap((entry) => (isRecord(entry) && entry[WORTH_KNOWING_FIELD] === true && typeof entry['id'] === 'string'
@@ -965,6 +1423,20 @@ const liftable = (block: LocalBlock | undefined): boolean => block !== undefined
 
 /** The Syzygy-written short label over content that is all withheld (dossier spec v1.5). */
 export const WITHHELD_LABEL = 'Withheld item';
+
+/** A v22 draft's running example as the site draws its ribbon (REQ-polaris-generation-034 version 2.66): the title, `Withheld item` where a
+ * secret detector matches it, as a short label is withheld; each step's paragraph and page; and the pages of the sections `passesBy` names.
+ * None for any other draft, or where a step or an entry has no page, which check refuses. No reason is read. */
+function runningExampleOf(doc: Readonly<Record<string, unknown>>, screen: DossierScreen): { readonly runningExample?: NonNullable<LocalRenderInput['runningExample']> } {
+  const example = doc[EXAMPLE_FIELD];
+  if (!hasExampleForm(doc['schemaVersion']) || !isRecord(example) || typeof example['title'] !== 'string') return {};
+  const { steps, passedBy } = examplePlacement(doc);
+  const placed = steps.flatMap(({ block, page }) => (page === null ? [] : [{ block, page }]));
+  const pages = passedBy.flatMap((page) => (page === null ? [] : [page]));
+  if (placed.length !== steps.length || pages.length !== passedBy.length) return {};
+  const title = screen.screenBody(example['title']) === 'secret-detector-match' ? WITHHELD_LABEL : example['title'];
+  return { runningExample: { title, steps: placed, passedBy: [...new Set(pages)] } };
+}
 const WITHHELD_BASIS = 'every source it cites is withheld from this dossier by screening, or it quotes a withheld file, so the agent\'s text for it is not shown';
 const JUDGEMENT_BASIS = 'the agent\'s own judgement, which cites nothing and asserts no project fact; the counted fidelity review found it advisory';
 
@@ -987,7 +1459,15 @@ export function designStatusItem(design: DesignReviewOfRecord | undefined, run: 
   return { id: 'review-status/design', text: `Rendered-design review: one counts, bound to packet ${design.packetSha256}, which Syzygy built at this render from these pages outside this region; its verdict, ${design.verdict.readiness}${design.verdict.blocking ? ' beside a blocking finding' : ''}, is the review session's. ${continuation.text} (Inferred, from ${continuation.basis}.)`, label: 'Inferred' };
 }
 
-const UNDERSTANDING_HEADINGS: Readonly<Record<(typeof UNDERSTANDING_ITEMS)[number], string>> = {
+/** The cost line, read at this render from the launched sessions' own transcripts (version 2.45, `session-usage.ts`). It lives in the
+ * review-status region, the only part of a page a later render may change without retiring the rendered-design review, since every render
+ * reads it anew; the renderer shows it on the review page alone. */
+export function costStatusItem(run: string): LocalDisclosureItem {
+  const line = costLine(sessionUsage(run));
+  return { id: COST_STATUS_ID, text: `${line.text.replace(/\.$/u, '')}, as read at this render.`, label: line.label };
+}
+
+const UNDERSTANDING_HEADINGS:Readonly<Record<(typeof UNDERSTANDING_ITEMS)[number], string>> = {
   purpose: 'Purpose', beneficiary: 'Beneficiary', proposition: 'Proposition', capabilities: 'Capabilities', components: 'Components and relationships',
   choices: 'Choices and alternatives', tradeOffs: 'Trade-offs', limits: 'Limits', terminology: 'Terminology', contradictions: 'Contradictory accounts', openQuestions: 'Open questions',
 };

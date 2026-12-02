@@ -36,6 +36,10 @@ export interface BrowserPage {
   /** Dispatches a real key press (down + up) through the browser's input pipeline. */
   press(key: KeyName, modifiers?: { readonly shift?: boolean }): Promise<void>;
   mouseMove(x: number, y: number): Promise<void>;
+  /** Emulates a CSS media type, `print` or `screen`, for the page's style rules; an empty string restores the page's own. */
+  emulateMedia(media: '' | 'print' | 'screen'): Promise<void>;
+  /** A PNG of the page region `clip` names, in CSS pixels from the document's top left, at the viewport's scale (syzygy-3efd.65). */
+  screenshot(clip: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): Promise<Uint8Array>;
   axTree(): Promise<readonly AxNode[]>;
   /** The browser-computed accessible name of each element of the array
    * `expression` evaluates to, in order (PWB-REQ-016 distinct names). The
@@ -215,6 +219,16 @@ class CdpPage implements BrowserPage {
 
   async mouseMove(x: number, y: number): Promise<void> {
     await this.connection.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, this.sessionId);
+  }
+
+  async emulateMedia(media: '' | 'print' | 'screen'): Promise<void> {
+    await this.connection.send('Emulation.setEmulatedMedia', { media }, this.sessionId);
+  }
+
+  async screenshot(clip: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): Promise<Uint8Array> {
+    const shot = await this.connection.send<{ readonly data: string }>('Page.captureScreenshot',
+      { format: 'png', clip: { ...clip, scale: 1 }, captureBeyondViewport: true, fromSurface: true }, this.sessionId);
+    return Uint8Array.from(Buffer.from(shot.data, 'base64'));
   }
 
   async axTree(): Promise<readonly AxNode[]> {
@@ -573,6 +587,14 @@ export async function launchBrowser(executable: string): Promise<Browser> {
       '--no-default-browser-check',
       '--disable-extensions',
       '--disable-background-networking',
+      // Google Chrome's component updater downloads into directories of its own
+      // under the temp directory (`com.google.Chrome.chrome_chrome_url_fetcher_*`)
+      // and leaves them when the browser is closed under it: the hosted e2e run's
+      // temp census found two (syzygy-3efd.98). A disposable browser needs no
+      // components. Giving Chrome a temp directory inside its profile instead
+      // would also move its singleton socket there, past the 107-byte socket
+      // path limit under a long run root.
+      '--disable-component-update',
       // Chrome drops every same-document navigation past 200 in a ten-second
       // window ("Throttling navigation to prevent the browser from hanging").
       // A scripted sweep presses Enter on hundreds of fragment links far

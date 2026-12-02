@@ -1,0 +1,69 @@
+{
+  "subject": "REQ-polaris-generation-034 version 2.84 top-unit coverage (syzygy-5dhm.78)",
+  "rule": "AGENTS.md verification rule 6",
+  "commit": "1ac4bef15242c76b796f874afe2f85393e22ce08",
+  "files": [
+    "packages/polaris-dossier/src/top-unit-coverage.ts",
+    "packages/polaris-dossier/src/check.ts",
+    "packages/polaris-dossier/src/render.ts"
+  ],
+  "tests": [
+    "packages/polaris-dossier/src/top-unit-coverage.test.ts",
+    "packages/polaris-dossier/src/salience.test.ts",
+    "packages/polaris-dossier/src/check.test.ts",
+    "packages/polaris-dossier/src/render.test.ts"
+  ],
+  "command": "npx vitest run packages/polaris-dossier/src/top-unit-coverage.test.ts packages/polaris-dossier/src/salience.test.ts packages/polaris-dossier/src/check.test.ts packages/polaris-dossier/src/render.test.ts",
+  "baseline": {
+    "exit": 0,
+    "failed": 0,
+    "passed": 498,
+    "fileFailures": 0
+  },
+  "restored": {
+    "exit": 0,
+    "failed": 0,
+    "passed": 498,
+    "fileFailures": 0
+  },
+  "mutants": 2,
+  "killed": 2,
+  "survived": [],
+  "notApplied": [],
+  "byLayer": {
+    "cover": {
+      "mutants": 1,
+      "killed": 1
+    },
+    "check": {
+      "mutants": 1,
+      "killed": 1
+    }
+  },
+  "results": [
+    {
+      "id": "root-path-names-unit",
+      "layer": "cover",
+      "file": "packages/polaris-dossier/src/top-unit-coverage.ts",
+      "old": "return slash <= 0 ? null : path.slice(0, slash); };",
+      "new": "return slash <= 0 ? path : path.slice(0, slash); };",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    },
+    {
+      "id": "check-imports-cut",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "      : { state: 'derived', facts: importFacts.facts, scanned: importFacts.scanned, sha256: importFactsDigest(importFacts) },",
+      "new": "      : { state: 'unknown' },",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 497,
+      "fileFailures": 1
+    }
+  ]
+}

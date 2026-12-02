@@ -58,7 +58,9 @@ export const DEFAULT_SPACING: DiagramSpacing = { gapX: 120, gapY: 40, stackWider
  * is stacked to fit the phone's column, because the one drawing serves every screen width (syzygy-3efd.66). */
 export const READABLE_SPACING: DiagramSpacing = { gapX: 200, gapY: 64, stackWiderThan: STACK_COLUMN, edgeChars: 22, edgeLines: 3, charWidth: 7.9, labelsOnTop: true, backEdgeStep: 56 };
 
-interface LayoutNodeInput { readonly id: string }
+/** `below`: extra height a node's slot takes under its box and any note, for a line drawn there (a base element's display name, version
+ * 2.35); absent or 0 for every other node, so every other layout keeps its numbers. */
+interface LayoutNodeInput { readonly id: string; readonly below?: number }
 interface LayoutEdgeInput { readonly id: string; readonly from: string; readonly to: string }
 interface LaidOutNode { readonly id: string; readonly layer: number; readonly row: number; readonly x: number; readonly y: number }
 interface LaidOutEdge {
@@ -170,9 +172,11 @@ export function layoutDiagram(nodes: readonly LayoutNodeInput[], edges: readonly
       labelX: (sx + tx) / 2, labelY: spacing.labelsOnTop ? contentBottom + BACK_LABEL_CLEARANCE + lane * spacing.backEdgeStep : (sy + ty + 6 * depth) / 8 };
   });
   const lowestBackEdge = backCount === 0 ? contentBottom + (spacing.labelsOnTop ? 32 : 24) : contentBottom + BACK_EDGE_DROP + (backCount - 1) * spacing.backEdgeStep;
+  // A line drawn under a box (version 2.35) lengthens the drawing by the most any node takes; every row gap already holds it.
+  const below = Math.max(0, ...nodes.map(node => node.below ?? 0));
   return {
     width,
-    height: Math.ceil(lowestBackEdge + MARGIN),
+    height: Math.ceil(lowestBackEdge + MARGIN + below),
     nodeWidth: NODE_WIDTH,
     nodes: laidNodes,
     edges: laidEdges,
@@ -266,7 +270,8 @@ function stackDiagram(
   const slotHeight = spacing.edgeLines * 15 + 6 + LABEL_CLEARANCE + 1;
   const connected = new Set(ends.flatMap(end => [end.from, end.to]));
   // The note under a node with no edges takes the top of the gap below it.
-  const noteAbove = Array.from({ length: order.length + 1 }, (_, g) => g > 0 && !connected.has(order[g - 1]!) ? noteHeight(nodeWidth) : 0);
+  const noteAbove = Array.from({ length: order.length + 1 }, (_, g) => g === 0 ? 0
+    : (!connected.has(order[g - 1]!) ? noteHeight(nodeWidth) : 0) + (nodes[order[g - 1]!]!.below ?? 0));
   const slots = Array.from({ length: order.length + 1 }, () => 0);
   const slotOf = ends.map((end, e) => {
     const gap = back[e] ? position[end.to]! + 1 : position[end.to]!;
@@ -446,49 +451,31 @@ export function placeEdgeLabels(wanted: readonly WantedLabel[], nodes: readonly 
 interface RenderableNode extends LayoutNodeInput { readonly label: string; readonly epistemic: EpistemicMarking }
 interface RenderableEdge extends LayoutEdgeInput { readonly label: string; readonly epistemic: EpistemicMarking }
 
-/**
- * Renders a laid-out diagram as static SVG. Every piece of text passes through
- * `escape`; every attribute value is a number, a path, or an id/class built here.
- * The caller must still pass the result through `assertInertSvg`.
- */
-export function renderDiagramSvg(
+/** A label's lines as a drawing shows them: wrapped, an Unknown label ending in ` ?`. */
+function shownLabel(label: string, marking: EpistemicMarking, maxChars: number, maxLines: number): string[] {
+  const lines = wrapLabel(label, maxChars, maxLines);
+  if (marking === 'unknown') lines[lines.length - 1] = `${lines[lines.length - 1]} ?`;
+  return lines;
+}
+
+/** Each edge label's wrapped lines, its wanted size and its placed centre, and the leader run of a label the placement moved, as the
+ * drawing places them (REQ-polaris-generation-034 version 2.11): one placement that `renderDiagramSvg` draws and `diagramEdgeLabelBoxes`
+ * reads (version 2.58), so the two never disagree. */
+function edgeLabelPlacement(
   diagram: { readonly nodes: readonly RenderableNode[]; readonly edges: readonly RenderableEdge[] },
-  index: number | string,
-  escape: (value: string) => string,
-  spacing: DiagramSpacing = DEFAULT_SPACING,
-  /** Attributes Syzygy adds to each drawn element's group, by element id (built by the caller from Syzygy's own values, escaped). */
-  elementAttributes: (id: string) => string = () => '',
-): string {
-  const layout = layoutDiagram(diagram.nodes, diagram.edges, spacing);
-  const markerId = `arrow-${index}`;
+  layout: DiagramLayout, spacing: DiagramSpacing, decorate: (id: string) => BoxDecoration | undefined,
+): { readonly edgeLines: readonly string[][]; readonly wanted: readonly { readonly x: number; readonly y: number; readonly back: boolean; readonly width: number; readonly height: number }[];
+  readonly placed: readonly { readonly x: number; readonly y: number }[]; readonly runs: readonly ({ readonly from: Point; readonly to: Point } | undefined)[] } {
+  const nodeWidth = layout.nodeWidth;
   const connected = new Set(diagram.edges.flatMap(edge => [edge.from, edge.to]));
-  const shown = (label: string, marking: EpistemicMarking, maxChars: number, maxLines: number): string[] => {
-    const lines = wrapLabel(label, maxChars, maxLines);
-    if (marking === 'unknown') lines[lines.length - 1] = `${lines[lines.length - 1]} ?`;
-    return lines;
-  };
-  const textLines = (lines: readonly string[], x: number, firstBaseline: number, lineHeight: number): string =>
-    `<text x="${num(x)}" y="${num(firstBaseline)}" text-anchor="middle">${lines.map((line, i) => `<tspan x="${num(x)}" dy="${i === 0 ? 0 : lineHeight}">${escape(line)}</tspan>`).join('')}</text>`;
-  // A node's label wraps to 22 characters at the full width, fewer in a narrowed stacked node (8 px a character, 12 px padding a side).
-  const nodeWidth = layout.nodeWidth, nodeChars = Math.min(22, Math.floor((nodeWidth - 24) / 8));
-  const nodes = diagram.nodes.map((node, i) => {
-    const at = layout.nodes[i]!;
-    const lines = shown(node.label, node.epistemic, nodeChars, 2);
-    const baseline = at.y + NODE_HEIGHT / 2 + 5 - (lines.length - 1) * 8;
-    const noteX = num(at.x + nodeWidth / 2);
-    const note = connected.has(node.id) ? '' : nodeWidth < NOTE_ONE_LINE
-      ? `<text class="note" x="${noteX}" y="${num(at.y + NODE_HEIGHT + 18)}" text-anchor="middle"><tspan x="${noteX}" dy="0">No relationship</tspan><tspan x="${noteX}" dy="16">supplied</tspan></text>`
-      : `<text class="note" x="${noteX}" y="${num(at.y + NODE_HEIGHT + 18)}" text-anchor="middle">No relationship supplied</text>`;
-    return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title><rect x="${num(at.x)}" y="${num(at.y)}" width="${nodeWidth}" height="${NODE_HEIGHT}" rx="6"/>${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${note}</g>`;
-  }).join('');
-  const edgeLines = diagram.edges.map(edge => shown(edge.label, edge.epistemic, spacing.edgeChars, spacing.edgeLines));
+  const edgeLines = diagram.edges.map(edge => shownLabel(edge.label, edge.epistemic, spacing.edgeChars, spacing.edgeLines));
   const wanted = edgeLines.map((lines, i) => ({
     x: layout.edges[i]!.labelX, y: layout.edges[i]!.labelY, back: layout.edges[i]!.back,
     width: Math.max(...lines.map(line => [...line].length)) * spacing.charWidth + 12, height: lines.length * 15 + 6,
   }));
   const standing = diagram.nodes.map((node, i) => {
     const at = layout.nodes[i]!;
-    return { left: at.x, top: at.y, right: at.x + nodeWidth, bottom: at.y + NODE_HEIGHT + (connected.has(node.id) ? 0 : noteHeight(nodeWidth)) };
+    return { left: at.x, top: at.y, right: at.x + nodeWidth, bottom: at.y + NODE_HEIGHT + (connected.has(node.id) ? 0 : noteHeight(nodeWidth)) + (decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT) };
   });
   const placed: { x: number; y: number }[] = [...(spacing.labelsOnTop ? placeEdgeLabels(wanted, standing, layout.width) : wanted)].map(({ x, y }) => ({ x, y }));
   const curves = spacing.labelsOnTop ? layout.edges.map(edge => curveSamples(edge.d)) : [];
@@ -536,6 +523,48 @@ export function renderDiagramSvg(
     return false;
   };
   layout.edges.forEach(slide);
+  return { edgeLines, wanted, placed, runs };
+}
+
+/**
+ * Renders a laid-out diagram as static SVG. Every piece of text passes through
+ * `escape`; every attribute value is a number, a path, or an id/class built here.
+ * The caller must still pass the result through `assertInertSvg`.
+ */
+export function renderDiagramSvg(
+  diagram: { readonly nodes: readonly RenderableNode[]; readonly edges: readonly RenderableEdge[] },
+  index: number | string,
+  escape: (value: string) => string,
+  spacing: DiagramSpacing = DEFAULT_SPACING,
+  /** Attributes Syzygy adds to each drawn element's group, by element id (built by the caller from Syzygy's own values, escaped). */
+  elementAttributes: (id: string) => string = () => '',
+  /** A base element's double border and its display-name line (version 2.35), by node id; none for every other node. */
+  decorate: (id: string) => BoxDecoration | undefined = () => undefined,
+): string {
+  const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
+  const markerId = `arrow-${index}`;
+  const connected = new Set(diagram.edges.flatMap(edge => [edge.from, edge.to]));
+  const shown = shownLabel;
+  const textLines = (lines: readonly string[], x: number, firstBaseline: number, lineHeight: number): string =>
+    `<text x="${num(x)}" y="${num(firstBaseline)}" text-anchor="middle">${lines.map((line, i) => `<tspan x="${num(x)}" dy="${i === 0 ? 0 : lineHeight}">${escape(line)}</tspan>`).join('')}</text>`;
+  // A node's label wraps to 22 characters at the full width, fewer in a narrowed stacked node (8 px a character, 12 px padding a side).
+  const nodeWidth = layout.nodeWidth, nodeChars = Math.min(22, Math.floor((nodeWidth - 24) / 8));
+  const nodes = diagram.nodes.map((node, i) => {
+    const at = layout.nodes[i]!;
+    const lines = shown(node.label, node.epistemic, nodeChars, 2);
+    const baseline = at.y + NODE_HEIGHT / 2 + 5 - (lines.length - 1) * 8;
+    const noteX = num(at.x + nodeWidth / 2);
+    const decoration = decorate(node.id);
+    // A display name's line sits directly under the box, above any note, which moves down by its height (version 2.35).
+    const called = decoration?.called === undefined ? '' : calledLine(decoration.called, at.x + nodeWidth / 2, at.y + NODE_HEIGHT + 16, escape);
+    const noteTop = at.y + NODE_HEIGHT + (decoration?.called === undefined ? 0 : CALLED_HEIGHT);
+    const note = connected.has(node.id) ? '' : nodeWidth < NOTE_ONE_LINE
+      ? `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle"><tspan x="${noteX}" dy="0">No relationship</tspan><tspan x="${noteX}" dy="16">supplied</tspan></text>`
+      : `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle">No relationship supplied</text>`;
+    const inner = decoration?.double === true ? doubleRect(at.x, at.y, nodeWidth, NODE_HEIGHT) : '';
+    return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title><rect x="${num(at.x)}" y="${num(at.y)}" width="${nodeWidth}" height="${NODE_HEIGHT}" rx="6"/>${inner}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
+  }).join('');
+  const { edgeLines, wanted, placed, runs } = edgeLabelPlacement(diagram, layout, spacing, decorate);
   const edges = diagram.edges.map((edge, i) => {
     const at = layout.edges[i]!, lines = edgeLines[i]!, { x, y, width, height } = { ...wanted[i]!, ...placed[i]! };
     const top = y - height / 2;
@@ -551,6 +580,42 @@ export function renderDiagramSvg(
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${height}" width="${layout.width}" height="${height}" role="img" aria-labelledby="diagram-title-${index}" aria-describedby="diagram-text-${index}"><defs><marker id="${markerId}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z"/></marker></defs>${lines}${nodes}${labels}</svg>`;
 }
 
+/** The box each node of a graph figure is drawn in, in the drawing's node order and its own coordinates, and the drawing's width
+ * (REQ-polaris-generation-034 version 2.40): from the same layout `renderDiagramSvg` draws with the same inputs, each box the node's `rect`
+ * (a base element's outer border, never its `called` line). Each number is written as the drawing writes it. */
+export function diagramNodeBoxes(
+  diagram: { readonly nodes: readonly RenderableNode[]; readonly edges: readonly RenderableEdge[] },
+  spacing: DiagramSpacing = DEFAULT_SPACING,
+  decorate: (id: string) => BoxDecoration | undefined = () => undefined,
+): { readonly width: number; readonly boxes: readonly { readonly id: string; readonly x: string; readonly y: string; readonly width: string; readonly height: string }[] } {
+  const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
+  return { width: layout.width, boxes: diagram.nodes.map((node, i) => ({ id: node.id, x: num(layout.nodes[i]!.x), y: num(layout.nodes[i]!.y), width: num(layout.nodeWidth), height: num(NODE_HEIGHT) })) };
+}
+/** The box each edge's label is drawn in, in the drawing's edge order and its own coordinates (REQ-polaris-generation-034 version 2.58):
+ * from the same layout and label placement `renderDiagramSvg` draws with the same inputs, each box the label's `rect`. Each number is
+ * written as the drawing writes it. */
+export function diagramEdgeLabelBoxes(
+  diagram: { readonly nodes: readonly RenderableNode[]; readonly edges: readonly RenderableEdge[] },
+  spacing: DiagramSpacing = DEFAULT_SPACING,
+  decorate: (id: string) => BoxDecoration | undefined = () => undefined,
+): readonly { readonly id: string; readonly x: string; readonly y: string; readonly width: string; readonly height: string }[] {
+  const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
+  const { wanted, placed } = edgeLabelPlacement(diagram, layout, spacing, decorate);
+  return diagram.edges.map((edge, i) => {
+    const { width, height } = wanted[i]!, { x, y } = placed[i]!;
+    return { id: edge.id, x: num(x - width / 2), y: num(y - height / 2), width: num(width), height: num(height) };
+  });
+}
+/** Whether a walk renders over a drawing this wide (version 2.40): every width but 1048 px, the one width version 2.2 lets shrink to its
+ * column, where the layer's CSS pixels would no longer be the drawing's. */
+export const walkableWidth = (width: number): boolean => width !== 1048;
+/** A walk box's position and size as the `style` its layer gives it (version 2.40): the layout's own coordinates, which the readable layout
+ * draws at CSS pixels (it never scales a drawing but one 1048 px wide, which no walk is laid over). Layout data, not a design value. */
+export const walkBoxStyle = (box: { readonly x: string; readonly y: string; readonly width: string; readonly height: string }): string =>
+  `left:${box.x}px;top:${box.y}px;width:${box.width}px;height:${box.height}px`;
+/** A containment group's layer box as its `style` (version 2.50): the box the layout draws the group in, in the drawing's coordinates. */
+export const containmentBoxStyle = (box: ContainmentBox): string => walkBoxStyle({ x: num(box.x), y: num(box.y), width: num(box.width), height: num(box.height) });
+
 /**
  * The figure kinds' fixed-pitch layouts (REQ-polaris-generation-034 version 2.5, syzygy-3efd.30). Each reads identities, references and
  * counts, never a label's width, so the same record always gives the same coordinates. With n participants or lanes in draft order,
@@ -564,6 +629,17 @@ export function renderDiagramSvg(
  * A layout throws where a count is outside its bounds, an identity repeats, a reference names nothing in its own figure, or a participant
  * or lane is named by nothing: the figure is then not drawn, and its fit is Unknown.
  */
+/** A base element's box (REQ-polaris-generation-034 version 2.35): a double border, an inner line 3 px inside the box's own, in the same
+ * line style; and, where the draft names it, the `called <name>` line under the box in the figure's 13 px italic text (the page's `called`
+ * rule), its slot `CALLED_HEIGHT` taller. `attributes` are Syzygy's, built and escaped by the caller. */
+export interface BoxDecoration { readonly double: boolean; readonly called?: { readonly text: string; readonly attributes: string } }
+export const CALLED_HEIGHT = 18;
+const DOUBLE_GAP = 3;
+const doubleRect = (x: number, y: number, width: number, height: number): string =>
+  `<rect class="double-inner" x="${num(x + DOUBLE_GAP)}" y="${num(y + DOUBLE_GAP)}" width="${num(width - 2 * DOUBLE_GAP)}" height="${num(height - 2 * DOUBLE_GAP)}" rx="3"/>`;
+const calledLine = (called: NonNullable<BoxDecoration['called']>, x: number, y: number, escape: (value: string) => string): string =>
+  `<text class="called" x="${num(x)}" y="${num(y)}" text-anchor="middle"${called.attributes}>${escape(called.text)}</text>`;
+
 export const FIGURE_COLUMN = 176;
 const FIGURE_PITCH = 184;
 const FIGURE_BOX = 56;
@@ -721,3 +797,182 @@ export function renderSwimlaneSvg(figure: { readonly lanes: readonly FigureClaim
   const steps = figure.steps.map((step, k) => figureBox(step, layout.steps[k]!, escape)).join('');
   return figureSvg(index, layout.width, layout.height, `${bands}${order}${heads}${steps}`, true);
 }
+
+
+/**
+ * A state figure (REQ-polaris-generation-034 version 2.67, schema v23), read from identities, references and counts alone, never from a
+ * label's width. State i is a 176 x 56 box at x = 24 and y = 24 + 104 i. A transition whose `to` is the state after its `from`, with no
+ * earlier transition the step between the same two, is a step: a straight arrow at x = 112 from y = 80 + 104 i to y = 128 + 104 i, its
+ * badge at (112, 104 + 104 i). Every other transition takes the next lane, j, at x = 224 + 20 j: it leaves its `from` box's right side at
+ * y = 44 + 104 a, runs to its lane, along it to y = 60 + 104 b and back to the `to` box, its badge midway on the lane. The key starts at
+ * K = 224 + 20 L, row k's badge at (K + 9, 34 + 40 k) and its label from x = K + 26. W = 464 + 20 L, H = max(104 n, 40 t + 40). The layout
+ * throws where a count is outside its bounds (2 to 12 states, 1 to 30 transitions), an identity repeats, a reference names no state or a
+ * state is met by no transition: the figure is then not drawn, and its fit is Unknown.
+ */
+const STATE_PITCH = 104;
+const STATE_LANE_X = 224;
+const STATE_LANE_PITCH = 20;
+const STATE_STEP_X = MARGIN + FIGURE_COLUMN / 2;
+const STATE_BOX_RIGHT = MARGIN + FIGURE_COLUMN;
+const STATE_KEY_PITCH = 40;
+const STATE_KEY_LABEL = 26;
+/** The room a key line has after K + 26: 24 characters of the 13 px figure text at 7.9 px each, 190 px, with 24 px to spare. */
+const STATE_KEY_ROOM = 214;
+const STATE_BADGE = 9;
+
+interface StateEnd { readonly id: string; readonly from: string; readonly to: string }
+export interface StateLayout {
+  readonly width: number; readonly height: number; readonly lanes: number;
+  readonly states: readonly FigureBox[];
+  /** Each transition in draft order: a step or the lane it takes, its path, ending at the box it enters, and its badge's centre. */
+  readonly transitions: readonly { readonly id: string; readonly lane: number | null; readonly d: string; readonly badge: { readonly x: number; readonly y: number } }[];
+  /** The key's left edge K, and each row's badge centre and label start, in draft order. */
+  readonly key: { readonly x: number; readonly rows: readonly { readonly id: string; readonly badge: { readonly x: number; readonly y: number }; readonly labelX: number; readonly top: number }[] };
+}
+
+// Test seam: exported for the tests; production code reaches it only inside this file and `dossier-site.ts`.
+export function layoutState(states: readonly { readonly id: string }[], transitions: readonly StateEnd[]): StateLayout {
+  const index = new Map<string, number>();
+  if (states.length < 2 || states.length > 12 || transitions.length < 1 || transitions.length > 30) throw new Error('figure-count');
+  states.forEach((state, i) => {
+    if (index.has(state.id)) throw new Error('duplicate-node');
+    index.set(state.id, i);
+  });
+  const met = new Set<number>();
+  const stepped = new Set<number>();
+  let lanes = 0;
+  const laid = transitions.map(transition => {
+    const a = index.get(transition.from), b = index.get(transition.to);
+    if (a === undefined || b === undefined) throw new Error('unknown-node');
+    met.add(a).add(b);
+    if (b === a + 1 && !stepped.has(a)) {
+      stepped.add(a);
+      const top = MARGIN + FIGURE_BOX + STATE_PITCH * a;
+      return { id: transition.id, lane: null, d: `M ${num(STATE_STEP_X)} ${num(top)} L ${num(STATE_STEP_X)} ${num(top + 48)}`, badge: { x: STATE_STEP_X, y: top + 24 } };
+    }
+    const lane = lanes++;
+    const x = STATE_LANE_X + STATE_LANE_PITCH * lane, leave = 44 + STATE_PITCH * a, enter = 60 + STATE_PITCH * b;
+    return { id: transition.id, lane, d: `M ${num(STATE_BOX_RIGHT)} ${num(leave)} L ${num(x)} ${num(leave)} L ${num(x)} ${num(enter)} L ${num(STATE_BOX_RIGHT)} ${num(enter)}`,
+      badge: { x, y: (leave + enter) / 2 } };
+  });
+  if (states.some((_, i) => !met.has(i))) throw new Error('figure-unused');
+  const keyX = STATE_LANE_X + STATE_LANE_PITCH * lanes;
+  return {
+    width: keyX + STATE_KEY_LABEL + STATE_KEY_ROOM, height: Math.max(STATE_PITCH * states.length, STATE_KEY_PITCH * transitions.length + 40), lanes,
+    states: states.map((state, i) => ({ id: state.id, x: MARGIN, y: MARGIN + STATE_PITCH * i })),
+    transitions: laid,
+    key: { x: keyX, rows: transitions.map((transition, k) => ({ id: transition.id, badge: { x: keyX + STATE_BADGE, y: 34 + STATE_KEY_PITCH * k }, labelX: keyX + STATE_KEY_LABEL, top: MARGIN + STATE_KEY_PITCH * k })) },
+  };
+}
+
+const stateBadge = (at: { readonly x: number; readonly y: number }, n: number): string =>
+  `<circle class="badge" cx="${num(at.x)}" cy="${num(at.y)}" r="${STATE_BADGE}"/><text class="badge-number" x="${num(at.x)}" y="${num(at.y + 4)}" text-anchor="middle">${n}</text>`;
+
+/** A state figure as static SVG: the transitions' lines, each in its own marking's group with its badge, then the state boxes, then the
+ * key, a row per transition with its badge and its label's lines (wrapped at 22 characters, an Unknown one's last line ending ` ?`). Each
+ * box, transition and key row carries a `<title>` of its whole label and marking. Every text passes through `escape`; the caller must still
+ * pass the result through `assertInertSvg`. */
+export function renderStateSvg(figure: { readonly states: readonly FigureClaim[]; readonly transitions: readonly (FigureClaim & { readonly from: string; readonly to: string })[] },
+  index: number | string, escape: (value: string) => string): string {
+  const layout = layoutState(figure.states, figure.transitions);
+  const title = (element: FigureClaim): string => `<title>${escape(element.label)} (${element.epistemic})</title>`;
+  const lines = figure.transitions.map((transition, k) => {
+    const at = layout.transitions[k]!;
+    return `<g class="edge ${transition.epistemic}">${title(transition)}<path d="${at.d}" marker-end="url(#arrow-${index})"/>${stateBadge(at.badge, k + 1)}</g>`;
+  }).join('');
+  const boxes = figure.states.map((state, i) => figureBox(state, layout.states[i]!, escape)).join('');
+  const key = figure.transitions.map((transition, k) => {
+    const row = layout.key.rows[k]!;
+    const text = figureLines(transition, MESSAGE_CHARS);
+    const baseline = row.badge.y + 5 - (text.length - 1) * 8;
+    return `<g class="key-row ${transition.epistemic}">${title(transition)}${stateBadge(row.badge, k + 1)}<text x="${num(row.labelX)}" y="${num(baseline)}">`
+      + `${text.map((line, i) => `<tspan x="${num(row.labelX)}" dy="${i === 0 ? 0 : 16}">${escape(line)}</tspan>`).join('')}</text></g>`;
+  }).join('');
+  return figureSvg(index, layout.width, layout.height, `${lines}${boxes}${key}`);
+}
+/**
+ * A containment (REQ-polaris-generation-034 version 2.23, schema v11): groups drawn as boxes within boxes, read from the tree and its counts
+ * alone, never from a label's width. With n top-level groups, column i is 176 px wide at x = 24 + 184 i and W = 40 + 184 n. A group at level
+ * l is 176 - 24 (l - 1) px wide, 12 (l - 1) px right of its column's left edge; a leaf is 48 px high, a group with k children
+ * 40 + h1 + ... + hk + 8 (k - 1) + 12 px. A top-level group's top is at y = 24, a first child's 40 px below its parent's top, and each further
+ * child's 8 px below the foot of the one before. H = 48 + the tallest top-level group. The layout throws where a count is outside its bounds
+ * (one to five top-level groups, at most eight children, at most 40 groups, at most three levels, at least one nesting) or an identity
+ * repeats: the figure is then not drawn, and its fit is Unknown.
+ */
+const CONTAINMENT_LEAF = 48;
+const CONTAINMENT_HEAD = 40;
+const CONTAINMENT_GAP = 8;
+const CONTAINMENT_FOOT = 12;
+const CONTAINMENT_INDENT = 12;
+const CONTAINMENT_NARROWING = 24;
+/** A group's label wraps at 19, 16 or 13 characters at level 1, 2 or 3. */
+const CONTAINMENT_CHARS = [19, 16, 13] as const;
+
+export interface ContainmentGroupInput { readonly id: string; readonly children: readonly ContainmentGroupInput[]; readonly below?: number }
+export interface ContainmentBox { readonly id: string; readonly level: number; readonly x: number; readonly y: number; readonly width: number; readonly height: number; readonly leaf: boolean }
+export interface ContainmentLayout { readonly width: number; readonly height: number; readonly levels: number; readonly boxes: readonly ContainmentBox[] }
+
+// Test seam: exported for the tests; production code reaches it only inside this file and `dossier-site.ts`.
+export function layoutContainment(groups: readonly ContainmentGroupInput[]): ContainmentLayout {
+  if (groups.length < 1 || groups.length > 5) throw new Error('figure-count');
+  const seen = new Set<string>();
+  let levels = 0;
+  const heightOf = (group: ContainmentGroupInput, level: number): number => {
+    if (level > 3 || group.children.length > 8) throw new Error('figure-count');
+    if (seen.has(group.id)) throw new Error('duplicate-node');
+    seen.add(group.id);
+    levels = Math.max(levels, level);
+    if (group.children.length === 0) return CONTAINMENT_LEAF;
+    // A child's slot takes the line drawn under its box (version 2.35).
+    const inner = group.children.reduce((sum, child) => sum + heightOf(child, level + 1) + (child.below ?? 0), 0);
+    return CONTAINMENT_HEAD + inner + CONTAINMENT_GAP * (group.children.length - 1) + CONTAINMENT_FOOT;
+  };
+  const heights = new Map<ContainmentGroupInput, number>();
+  const tallest = Math.max(...groups.map(group => {
+    const height = heightOf(group, 1) + (group.below ?? 0);
+    heights.set(group, height);
+    return height;
+  }));
+  if (seen.size > 40 || levels < 2) throw new Error('figure-count');
+  const boxes: ContainmentBox[] = [];
+  const place = (group: ContainmentGroupInput, level: number, column: number, y: number): number => {
+    const box = { id: group.id, level, x: columnX(column) + CONTAINMENT_INDENT * (level - 1), y, width: FIGURE_COLUMN - CONTAINMENT_NARROWING * (level - 1), height: 0, leaf: group.children.length === 0 };
+    boxes.push(box);
+    let top = y + CONTAINMENT_HEAD;
+    for (const child of group.children) top = place(child, level + 1, column, top) + (child.below ?? 0) + CONTAINMENT_GAP;
+    const height = group.children.length === 0 ? CONTAINMENT_LEAF : top - CONTAINMENT_GAP + CONTAINMENT_FOOT - y;
+    boxes[boxes.indexOf(box)] = { ...box, height };
+    return y + height;
+  };
+  groups.forEach((group, i) => place(group, 1, i, MARGIN));
+  return { width: figureWidth(groups.length), height: 48 + tallest, levels, boxes };
+}
+
+/** A containment as static SVG: each group's box in preorder, a parent before the groups drawn inside it, each in its marking's line style,
+ * its label in its first 40 px (or its whole box where it has no children). No line, arrow or connector. Every text passes through
+ * `escape`; the caller must still pass the result through `assertInertSvg`. */
+export function renderContainmentSvg(roots: readonly ContainmentClaim[], index: number | string, escape: (value: string) => string,
+  /** Attributes Syzygy adds to each group's box, by group id (built by the caller from Syzygy's own values, escaped): a v12 shared element's
+   * `data-element` (version 2.24). */
+  elementAttributes: (id: string) => string = () => '',
+  /** A base element's double border and display-name line (version 2.35), by group id. */
+  decorate: (id: string) => BoxDecoration | undefined = () => undefined): string {
+  const below = (group: ContainmentClaim): ContainmentGroupInput => ({ id: group.id, children: group.children.map(below), below: decorate(group.id)?.called === undefined ? 0 : CALLED_HEIGHT });
+  const layout = layoutContainment(roots.map(below));
+  const claims: ContainmentClaim[] = [];
+  const visit = (group: ContainmentClaim): void => { claims.push(group); group.children.forEach(visit); };
+  roots.forEach(visit);
+  const body = claims.map((group, k) => {
+    const at = layout.boxes[k]!;
+    const lines = figureLines(group, CONTAINMENT_CHARS[at.level - 1]!);
+    const band = at.leaf ? CONTAINMENT_LEAF : CONTAINMENT_HEAD;
+    const baseline = at.y + band / 2 + 5 - (lines.length - 1) * 8;
+    const decoration = decorate(group.id);
+    const inner = decoration?.double === true ? doubleRect(at.x, at.y, at.width, at.height) : '';
+    const called = decoration?.called === undefined ? '' : calledLine(decoration.called, at.x + at.width / 2, at.y + at.height + 14, escape);
+    return `<g class="node ${group.epistemic}"${elementAttributes(group.id)}><title>${escape(group.label)} (${group.epistemic})</title><rect x="${num(at.x)}" y="${num(at.y)}" width="${at.width}" height="${at.height}" rx="6"/>${inner}${figureText(lines, at.x + at.width / 2, baseline, 16, escape)}${called}</g>`;
+  }).join('');
+  // No marker is defined: the drawing has no arrow to head.
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" role="img" aria-labelledby="diagram-title-${index}" aria-describedby="diagram-text-${index}">${body}</svg>`;
+}
+export interface ContainmentClaim extends FigureClaim { readonly children: readonly ContainmentClaim[] }

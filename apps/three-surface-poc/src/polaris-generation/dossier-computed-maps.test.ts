@@ -464,3 +464,33 @@ describe('computed maps on the site', () => {
     expect(typeof renderDossierSite).toBe('function');
   });
 });
+
+// REQ-polaris-generation-034 version 2.74 (syzygy-3efd.41, R-VIEWS-SPEC-1 B1): each figure Syzygy draws itself holds a fixed question in a
+// v24 draft's dossier, and none in any other.
+describe('a map figure\'s fixed question (version 2.74)', () => {
+  const asked = (figureQuestions: boolean) => {
+    const input = readingInput();
+    return renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: structure(1, [['.github', 1], ['packages', 2]]), manifestFacts: workspaceMember(),
+      ...(figureQuestions ? { figureQuestions: true as const } : {}) } }).files;
+  };
+  const RULE = '.figure-question{display:block;font-weight:normal;color:var(--muted)}';
+  it('ends each map\'s and the derived figure\'s caption with its question, the page carrying the rule once', () => {
+    const files = asked(true);
+    const cases: [string, string][] = [
+      ['maps/directories.html', 'What are the repository&#39;s top-level directories?'],
+      ['maps/units.html', 'Which packages and modules does this place declare?'],
+      ['maps/ci.html', 'Which jobs does this workflow run, and what does each need?'],
+    ];
+    for (const [page, question] of cases) {
+      const html = files.get(page)!;
+      const figures = figuresOf(html);
+      expect(figures.length, page).toBeGreaterThan(0);
+      for (const figure of figures) expect(figure, page).toMatch(new RegExp(`<figcaption id="diagram-title-[^"]+">[^<]+<span class="figure-question">${question.replace(/[?]/gu, '\\?')}</span></figcaption>`, 'u'));
+      expect(html.split(RULE).length - 1, page).toBe(1);
+    }
+    expect(files.get('index.html')!).toContain('Derived by Syzygy from the pinned tree<span class="figure-question">What does the repository hold at its top level?</span></figcaption>');
+  });
+  it('holds no question and no rule without the flag', () => {
+    for (const [page, html] of asked(false)) expect(html, page).not.toContain('figure-question');
+  });
+});

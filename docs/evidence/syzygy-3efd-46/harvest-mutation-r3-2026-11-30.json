@@ -1,0 +1,42 @@
+{
+ "format": "mutation-run/1",
+ "bead": "syzygy-3efd.46",
+ "date": "2026-11-30",
+ "ranAt": "c1942adca49b65e12edccfb7aebd6f7b337ed8ab",
+ "command": "npx vitest run packages/polaris-dossier/src/harvests.test.ts packages/polaris-dossier/src/shape-packs.test.ts packages/polaris-dossier/src/reference-tables.test.ts packages/polaris-dossier/src/manifest-facts.test.ts --reporter=json; npx vitest run packages/polaris-dossier/src/check.test.ts -t harvest|reference tables|injected pack --reporter=json",
+ "round": 3,
+ "method": "Each mutant replaces old with new once in the named file, runs the four unit test files and the filtered check tests, and restores the file; the unmutated tree passed first (97 tests)",
+ "mutants": [
+  {
+   "id": "gate-after-symlink",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    if (candidate.mode === '120000') { unread.push(unknownFile(path, 'symbolic-link', false).entry); continue; }\n",
+   "new": "    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    if (candidate.mode === '120000') { unread.push(unknownFile(path, 'symbolic-link', false).entry); continue; }\n    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "counts a symbolic link and an uncitable path at the gate, before the dispositions that would name them",
+     "message": "AssertionError: expected [ 4, +0, 1, 3, [ { \u2026(6) }, \u2026(3) ] ] to deeply equal [ 4, 3, 1, +0, [ { \u2026(6) } ] ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  },
+  {
+   "id": "gate-after-path-not-citable",
+   "file": "packages/polaris-dossier/src/manifest-facts.ts",
+   "old": "    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n",
+   "new": "    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n",
+   "killed": true,
+   "failedTests": [
+    {
+     "test": "counts a symbolic link and an uncitable path at the gate, before the dispositions that would name them",
+     "message": "AssertionError: expected [ 4, 1, 1, 2, [ { \u2026(6) }, \u2026(2) ] ] to deeply equal [ 4, 3, 1, +0, [ { \u2026(6) } ] ]"
+    }
+   ],
+   "filesFailedToLoad": []
+  }
+ ],
+ "killed": 2,
+ "total": 2,
+ "survived": []
+}
