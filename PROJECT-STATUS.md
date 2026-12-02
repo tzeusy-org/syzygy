@@ -651,6 +651,13 @@ verification are tracked by `syzygy-ea4w.3`.
 
 With the overview architecture version effective, Polaris has 39 requirements and 848 scenarios.
 
+[System map candidate inventory amendment 2.90](openspec/changes/dossier-system-map-inventory) is agent-adopted in A-383.
+The check advice names scoped screened candidates and records the state of its
+input population. Implementation and product verification are tracked by
+`syzygy-ea4w.3`.
+
+With the system map candidate inventory version effective, Polaris has 39 requirements and 857 scenarios.
+
 
 **Implementation is in progress.**
 
