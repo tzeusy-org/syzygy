@@ -47,11 +47,12 @@ function inAbsoluteDirectory(absolute, operation) {
   return inDirectory(root, absolute.slice(root.length).split(path.sep).filter(Boolean), operation);
 }
 
-function readArtifact(root, relative, limit) {
+function readArtifact(root, relative, limit, prefixLength) {
   const parts = relative.split('/');
   const leaf = parts.pop();
   return inDirectory(root, parts, (parent) => {
-    const bytes = readBoundedFile(path.join(parent, leaf), limit, { followLink: false, refuseGrowth: true });
+    const contents = readBoundedFile(path.join(parent, leaf), limit, { followLink: false, refuseGrowth: true });
+    const bytes = prefixLength === undefined ? contents : contents.subarray(0, prefixLength);
     return { bytes, sha256: sha256(bytes) };
   });
 }
@@ -100,7 +101,7 @@ function readClosedRun(stateRoot, runId) {
   return { stateRoot, runId, identity, repositoryId, locator, commit, closed, record, latest, recordSha256: artifact.sha256 };
 }
 
-function readRetained(run, relative, limit) {
+function readRetained(run, relative, limit, { appendOnly = false } = {}) {
   const rows = run.record.stored.files.filter((row) => row?.path === relative);
   if (rows.length !== 1 || !Number.isSafeInteger(rows[0].bytes) || rows[0].bytes <= 0 || rows[0].bytes > limit
     || typeof rows[0].sha256 !== 'string' || !DIGEST.test(rows[0].sha256)) {
@@ -113,7 +114,10 @@ function readRetained(run, relative, limit) {
       if (opened.dev !== run.identity.dev || opened.ino !== run.identity.ino) {
         throw new ReachError('run directory changed after the execution record was read');
       }
-      return readArtifact(dir, relative, rows[0].bytes);
+      const recordedLength = rows[0].bytes;
+      return appendOnly
+        ? readArtifact(dir, relative, limit, recordedLength)
+        : readArtifact(dir, relative, recordedLength);
     });
   } catch {
     throw new ReachError(`${run.runId}: unreadable retained ${relative}`);
@@ -127,10 +131,11 @@ function readRetained(run, relative, limit) {
 function policyBinding(run) {
   let binding = run.record.subject.screeningPolicy;
   if (run.record.format === 'polaris-dossier-execution-record/1') {
-    // Earlier records placed the screen binding on the checked draft. Follow
-    // the render receipt, which binds the chosen site to its draft revision.
+    // Earlier records placed the screen binding on the checked draft. The
+    // execution record snapshots the step log before appending its close
+    // receipt, so the render receipt must be in the exact stored prefix.
     const site = path.posix.dirname(run.latest.path);
-    const steps = readRetained(run, 'steps.jsonl', RECORD_LIMIT);
+    const steps = readRetained(run, 'steps.jsonl', RECORD_LIMIT, { appendOnly: true });
     let render;
     try {
       for (const line of utf8.decode(steps.bytes).split('\n').filter(Boolean)) {

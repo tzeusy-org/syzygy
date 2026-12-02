@@ -61,6 +61,11 @@ function putRun(root, {
     steps: { entries: [{ step: 'render', at: closedAt, outcome: 'rendered' }], unreadable: 0, label: 'Inferred' },
     stored: { files: stored },
   });
+  if (legacy) {
+    fs.appendFileSync(path.join(dir, 'steps.jsonl'), JSON.stringify({
+      format: 'polaris-dossier-step/1', step: 'close', at: closedAt, outcome: 'closed', usage: 'not-recorded',
+    }) + '\n');
+  }
   return dir;
 }
 
@@ -135,4 +140,20 @@ test('refuses a retained site directory linked into a synthetic session director
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /Unknown: .*unreadable retained site\/10\/machine\.json/u);
   assert.doesNotMatch(result.stderr, /synthetic statement|\.agents/u);
+});
+
+test('refuses a modified legacy step log prefix even when the close receipt remains', (t) => {
+  const root = fixture(t);
+  const before = putRun(root, {
+    id: runId('2'), closedAt: '2026-11-19T00:00:00.000Z', policyFile: oldPolicy, files: ['src/cache.c'], legacy: true,
+  });
+  putRun(root, { id: runId('f'), closedAt: '2026-11-21T00:00:00.000Z', policyFile: newPolicy, files: ['src/cache.c'] });
+  const steps = path.join(before, 'steps.jsonl');
+  const previous = fs.readFileSync(steps, 'utf8');
+  fs.writeFileSync(steps, previous.replace('"draftRevision":4', '"draftRevision":5'));
+
+  const result = compare(root);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Unknown: .*retained steps\.jsonl differs/u);
 });
