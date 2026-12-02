@@ -603,7 +603,7 @@ It replaces REQ-polaris-generation-034 after term order 2.78. Provider drawings 
 Draft-preview drawings describe their lists with the summary and Mermaid source outside the description target.
 The provider golden covers the changed HTML and recomputed size counts.
 
-With figure accessibility effective, Polaris has 39 requirements and 855 scenarios.
+With figure accessibility effective, Polaris has 39 requirements and 818 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
@@ -621,6 +621,15 @@ With figure accessibility effective, Polaris has 39 requirements and 855 scenari
     adds no adoption or permission; run the checker in the battery below.
     The checker reads CC-SPEC and its own bytes as history, bound by a
     retained history review ([how](docs/evidence/polaris-understanding-reconciliation-2026-09-28/HISTORY-READING.md)).
+
+[Attended URL supervisor amendment 2.85](openspec/changes/dossier-url-supervisor-alignment) is agent-adopted in A-378.
+It replaces REQ-polaris-generation-033, 035 and 048 with the attended local CLI,
+ordinary review packets, author-only D11 raw-read disclosure and screened
+inventory inputs. The [review disposition](docs/reviews/syzygy-k54o-3-4/R-K54O34-URL-SUPERVISOR-1-DISPOSITION.md)
+records the unmet inventory handoff (`syzygy-fclj`) and missing model-selection
+and termination evidence (`syzygy-54m3`).
+
+With the attended URL supervisor version effective, Polaris has 39 requirements and 815 scenarios.
 
 **Implementation is in progress.**
 
