@@ -105,7 +105,8 @@
           "type": "string",
           "pattern": "^(?!-)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?:[^/<>\\\\\\u0000-\\u001f]+/)*<key>(?:/[^/<>\\\\\\u0000-\\u001f]+)+(?![\\s\\S])"
         },
-        "companion": { "$ref": "#/$defs/relativePath" }
+        "companion": { "$ref": "#/$defs/relativePath" },
+        "rootIndexRequired": { "type": "boolean", "default": true }
       }
     },
     "extractionClass": {

@@ -195,7 +195,8 @@ const verdict = (packetSha256: string): Doc => ({
 
 /** A briefed run with a passed draft revision; with `reviewed`, an inventory of record and a counted fidelity review. */
 /** A briefed run with `doc` as its draft, checked once; the check may have failed. */
-async function started(doc: Doc, layoutFigure?: FigureLayout): Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
+async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial<CheckDeps> = {}):
+    Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
   const clone = path.join(tempDir('dossier-render-clone-'), 'kestrel');
   execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
   const run = path.join(tempDir('dossier-render-state-'), RUN_ID);
@@ -210,7 +211,7 @@ async function started(doc: Doc, layoutFigure?: FigureLayout): Promise<{ run: st
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
-  return { run, checked: await checkDraft(run, {}, { ...checkDeps(), layoutFigure }) };
+  return { run, checked: await checkDraft(run, {}, { ...checkDeps(), layoutFigure, ...overrides }) };
 }
 async function prepared(doc: Doc = draft(), reviewed = true, extraSupport: readonly Doc[] = [], edit: { readonly inventory?: (inv: Doc) => void; readonly verdict?: (v: Doc, spans: readonly { id: string; path: string; startLine: number }[]) => void } = {}): Promise<string> {
   const { run, checked } = await started(doc);
@@ -3793,6 +3794,96 @@ describe('the operator pillar map (v28)', () => {
       expect(reason).toEqual(expect.objectContaining({ disposition: 'unknown', marking: 'unknown', reason: 'Applicability evidence is unresolved' }));
       expect(overview).not.toContain(COPY);
     }
+  });
+
+  const pillarDraftFixtures = [['v28', draft28], ['v29', draftWithOmittedArchitecture]] as const;
+
+  async function withPillarCitationSource(fixturePath: string, probe: () => Promise<void>): Promise<void> {
+    const previous = [origin, commit] as const;
+    const fixtureOrigin = tempDir('dossier-render-pillar-metadata-');
+    execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, fixtureOrigin], { env: GIT_ENV });
+    const git = (...args: string[]): string => execFileSync('git', ['-C', fixtureOrigin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+    fs.writeFileSync(path.join(fixtureOrigin, fixturePath), 'int synthetic_source = 1;\n');
+    git('add', '--', fixturePath);
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'pillar metadata fixture');
+    [origin, commit] = [fixtureOrigin, git('rev-parse', 'HEAD')];
+    fixturePolicy = policyFixture().bytes;
+    try { await probe(); } finally { [origin, commit] = previous; }
+  }
+
+  it.each(pillarDraftFixtures)('%s applies the agent-text detectors to a pillar citation path before check, fidelity and site output', async (_version, draftWithPillars) => {
+    // A classification marker without credentials matches as agent text, but the same words are allowed inside a Stage-1 source.
+    const fixturePath = `src/${['kind', 'Secret'].join(':')},fixture.c`;
+    await withPillarCitationSource(fixturePath, async () => {
+      const loaded = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+      if (!loaded.ok) throw new Error(loaded.why);
+      expect(loaded.screen.stageOf(fixturePath)).toBe(1);
+      expect(loaded.screen.screenPath(fixturePath)).toBeUndefined();
+      expect(loaded.screen.screenBody(fixturePath)).toBe('secret-detector-match');
+
+      const doc = draftWithPillars();
+      const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
+      reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
+      const reads = new Set<string>();
+      const openReader = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+        const reader = openPinnedObjectReader(options);
+        return { ...reader, readBlobs: (paths) => {
+          for (const file of paths) reads.add(file);
+          return reader.readBlobs(paths);
+        } };
+      };
+      const { run, checked } = await started(doc, undefined, { openReader });
+      if (!checked.ok) throw new Error(checked.refusal.reason);
+      if (checked.report.outcome !== 'passed') throw new Error('the fixture draft did not pass check');
+      expect(reads.has(fixturePath)).toBe(false);
+      expect(checked.report.citedBlobs).toContainEqual({ path: null, objectId: null, read: false, outcome: 'secret-detector-match' });
+      expect(JSON.stringify(checked.report).includes(fixturePath)).toBe(false);
+      expect(fs.readFileSync(checked.report.checkFile, 'utf8').includes(fixturePath)).toBe(false);
+
+      const { packet } = await handedPacket(run);
+      const packetBytes = fs.readFileSync(path.join(packet.report.directory, 'packet.json'), 'utf8');
+      expect(packetBytes.includes(fixturePath)).toBe(false);
+      const packetDoc = JSON.parse(packetBytes) as Doc;
+      expect(packetDoc.draft.document.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable).toMatchObject({
+        id: CLAIM, text: 'Applicability evidence is unresolved', citations: [], quotations: [],
+      });
+      expect(packetDoc.spans.some((span: Doc) => span.citedBy.some((citation: Doc) => citation.citationId === 'c-pillar-reason'))).toBe(false);
+
+      const reviewed = await prepared(doc, true, extra('withheld'));
+      const { files, overview, machine } = await renderedPillars(reviewed);
+      expect(machine.pillars.find((row: Doc) => row.id === 'history-and-decisions')).toEqual(expect.objectContaining({
+        disposition: 'unknown', marking: 'unknown', reason: 'Applicability evidence is unresolved',
+      }));
+      expect(overview.includes(COPY)).toBe(false);
+      expect([...files].filter(([, bytes]) => bytes.includes(fixturePath)).map(([file]) => file)).toEqual([]);
+    });
+  });
+
+  it.each(pillarDraftFixtures)('%s keeps a screened literal pathname as data when that pathname looks like markup', async (_version, draftWithPillars) => {
+    const fixturePath = 'src/<em>.c';
+    await withPillarCitationSource(fixturePath, async () => {
+      const loaded = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+      if (!loaded.ok) throw new Error(loaded.why);
+      expect(loaded.screen.screenPath(fixturePath)).toBeUndefined();
+      expect(loaded.screen.screenBody(fixturePath)).toBe('active-content');
+      const doc = draftWithPillars();
+      const reason = doc.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable;
+      reason.citations = [cite('c-pillar-reason', fixturePath, 1, 1)];
+      const run = await prepared(doc, true, extra(), {
+        verdict: (value, spans) => {
+          value.blockSupport.find((row: Doc) => row.blockId === CLAIM).spanIds = spans.filter(span => span.path === fixturePath).map(span => span.id);
+        },
+      });
+      const { files, overview, machine } = await renderedPillars(run);
+      expect(machine.pillars.find((row: Doc) => row.id === 'history-and-decisions')).toMatchObject({
+        disposition: 'notApplicable', marking: 'inferred', reason: { text: COPY },
+      });
+      expect(overview).toContain(COPY);
+      const html = [...files].filter(([file]) => file.endsWith('.html')).map(([, content]) => content);
+      expect(html.some(content => content.includes('src/&lt;em&gt;.c'))).toBe(true);
+      expect(html.some(content => content.includes(fixturePath))).toBe(false);
+      expect(machine.limitsAndDefaults.recognizer.files.some((file: Doc) => file.path === fixturePath)).toBe(true);
+    });
   });
 
   it('keeps screened reason text and citations out of the packet and both rendered forms', async () => {
