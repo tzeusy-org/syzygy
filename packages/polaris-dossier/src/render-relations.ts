@@ -130,7 +130,7 @@ export function expandFigureModel(doc: Readonly<Record<string, unknown>>, bases:
   readonly resolved: ReadonlyMap<number, ResolvedBase>;
   readonly refused: ReadonlyMap<number, string>;
 }): Record<string, unknown> {
-  const expanded = { ...expandModel(doc, bases.resolved).doc, schemaVersion: doc['schemaVersion'] };
+  const expanded: Record<string, unknown> = { ...expandModel(doc, bases.resolved).doc, schemaVersion: doc['schemaVersion'] };
   if (bases.refused.size === 0) return expanded;
   return { ...expanded, diagrams: list(expanded['diagrams']).map((diagram, i) => {
     const reason = bases.refused.get(i);
