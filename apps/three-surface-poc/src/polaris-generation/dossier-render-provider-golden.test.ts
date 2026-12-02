@@ -14,6 +14,8 @@ import { runSyntheticProject, syntheticProjects } from './pipeline-demo.js';
  * holds the sha256 of each file; the capture ran on the renderer as it stood
  * at commit 182d2688 (`SYZYGY_CAPTURE_PROVIDER_GOLDEN=1` rewrites it, and
  * only an intended provider-mode change may).
+ * Figure accessibility 2.86 recaptures the output after resolving caption
+ * and description references and recalculating the affected size reports.
  */
 
 const GOLDEN = new URL('./dossier-render-provider-golden.json', import.meta.url);
@@ -35,6 +37,31 @@ async function cases(): Promise<[string, DossierRenderInput][]> {
 }
 
 describe('provider-mode render output is unchanged by the operator-agent inputs', () => {
+  it('resolves every ARIA ID reference on every provider fixture page', async () => {
+    let drawings = 0;
+    for (const [name, input] of await cases()) {
+      for (const [path, html] of renderDossier(input).files) {
+        if (!path.endsWith('.html')) continue;
+        const where = `${name} ${path}`;
+        const ids = new Map<string, number>();
+        for (const [, id] of html.matchAll(/<[a-z][\w:-]*\b[^>]*\sid="([^"]+)"/giu)) {
+          ids.set(id!, (ids.get(id!) ?? 0) + 1);
+        }
+        for (const [drawing] of html.matchAll(/<svg\b[^>]*\srole="img"[^>]*>/gu)) {
+          drawings++;
+          expect(drawing, where).toMatch(/\saria-labelledby="diagram-title-\d+"/u);
+          expect(drawing, where).toMatch(/\saria-describedby="diagram-text-\d+"/u);
+        }
+        for (const [, attribute, list] of html.matchAll(/\s(aria-labelledby|aria-describedby)="([^"]*)"/gu)) {
+          for (const id of list!.trim().split(/\s+/u)) {
+            expect(ids.get(id), `${where} ${attribute}="${id}"`).toBe(1);
+          }
+        }
+      }
+    }
+    expect(drawings).toBe(8);
+  });
+
   it('renders every fixture run to the captured bytes, file by file', async () => {
     const rendered: Record<string, Record<string, string>> = {};
     for (const [name, input] of await cases()) {

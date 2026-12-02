@@ -430,12 +430,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // Every operator-agent figure drawn from the draft says it is curated (RFC7-28, version 2.3); the provider mode's bytes are pinned.
   const curated = local === undefined ? '' : ' data-visual-provenance="curated"';
   // The drawing is `role="img"`, named by its caption and described by its lists (`aria-labelledby="diagram-title-N"`,
-  // `aria-describedby="diagram-text-N"`): an operator-agent figure carries the caption's id, and a `<div>` with the other id wraps its
-  // two lists alone, so the description holds neither the summary nor the Mermaid source (syzygy-3efd.70). The provider mode's bytes
-  // are pinned, so its figures keep the references without the ids or the wrapper, as they always have.
-  const figureIds = (index: number): { readonly title: string; readonly textOpen: string; readonly textClose: string } => local === undefined
-    ? { title: '', textOpen: '', textClose: '' }
-    : { title: ` id="diagram-title-${index}"`, textOpen: `<div id="diagram-text-${index}">`, textClose: '</div>' };
+  // `aria-describedby="diagram-text-N"`). The description target contains only the existing lists.
+  const figureIds = (index: number): { readonly title: string; readonly textOpen: string; readonly textClose: string } => ({
+    title: ` id="diagram-title-${index}"`, textOpen: `<div id="diagram-text-${index}">`, textClose: '</div>',
+  });
   if (poleSpec !== undefined) {
     const homes = draft.sections.map(section => poles.filter(pole => pole.sections.includes(section.id)).length);
     if (poles.length === 0 || homes.some(count => count !== 1) || poles.some(pole => pole.sections.length === 0 || pole.sections.some(id => !draft.sections.some(section => section.id === id)))
