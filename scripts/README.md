@@ -32,6 +32,7 @@ Inferred. Read the two revisions alongside the delta. Differences between runs
 can reflect the source tree and the authoring choices as well as the policy.
 
 The tool reads only stored run artifacts and the two supplied policy files.
+It requires Linux with procfs descriptor access and refuses symlinks along input paths.
 It does not start runs, read source bodies or session logs, or include source
 paths or text in its output. Run the synthetic fixtures after building with
 `node --test scripts/dossier_cited_source_reach.test.mjs`.

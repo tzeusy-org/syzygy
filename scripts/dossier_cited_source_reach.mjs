@@ -17,20 +17,43 @@ const SITE_MACHINE = /^site\/((?:0|[1-9][0-9]*))\/machine\.json$/u;
 const CLASSES = ['code-content', 'project-documentation', 'governance-text'];
 const RECORD_LIMIT = 16_777_216;
 const MACHINE_LIMIT = 64 * 1024 * 1024;
+const DIRECTORY_FLAGS = fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
+const fdPath = (fd) => `/proc/self/fd/${fd}`;
 
 class ReachError extends Error {}
 
 const inSessionDirectory = (file) => file.split(path.sep).some((part) => /^run-.*\.(?:agents|sessions)$/u.test(part));
 
-function readArtifact(file, limit) {
-  // Refuse symlinked run directories and intermediate components before opening
-  // the fixed artifact name. The bounded reader also refuses symlinks at open.
-  const parent = path.dirname(file);
-  if (inSessionDirectory(parent) || fs.realpathSync(parent) !== parent) {
-    throw new ReachError('artifact directory is outside the read scope');
+function inDirectory(root, parts, operation) {
+  // Each non-link directory descriptor pins the parent for the next open.
+  let parent = root;
+  let fd;
+  try {
+    for (const part of parts) {
+      const previous = fd;
+      fd = fs.openSync(path.join(parent, part), DIRECTORY_FLAGS);
+      parent = fdPath(fd);
+      if (previous !== undefined) fs.closeSync(previous);
+    }
+    return operation(parent, fd);
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
   }
-  const bytes = readBoundedFile(file, limit, { followLink: false, refuseGrowth: true });
-  return { bytes, sha256: sha256(bytes) };
+}
+
+function inAbsoluteDirectory(absolute, operation) {
+  if (inSessionDirectory(absolute)) throw new ReachError('artifact directory is outside the read scope');
+  const root = path.parse(absolute).root;
+  return inDirectory(root, absolute.slice(root.length).split(path.sep).filter(Boolean), operation);
+}
+
+function readArtifact(root, relative, limit) {
+  const parts = relative.split('/');
+  const leaf = parts.pop();
+  return inDirectory(root, parts, (parent) => {
+    const bytes = readBoundedFile(path.join(parent, leaf), limit, { followLink: false, refuseGrowth: true });
+    return { bytes, sha256: sha256(bytes) };
+  });
 }
 
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -43,10 +66,12 @@ function readObject(artifact) {
 }
 
 function readClosedRun(stateRoot, runId) {
-  const dir = path.join(stateRoot, runId);
-  let artifact, record;
+  let artifact, record, identity;
   try {
-    artifact = readArtifact(path.join(dir, 'record.json'), RECORD_LIMIT);
+    ({ artifact, identity } = inDirectory(stateRoot, [runId], (dir, fd) => ({
+      artifact: readArtifact(dir, 'record.json', RECORD_LIMIT),
+      identity: fs.fstatSync(fd, { bigint: true }),
+    })));
     record = readObject(artifact);
   } catch (error) {
     if (error.code === 'ENOENT') return null;
@@ -72,7 +97,7 @@ function readClosedRun(stateRoot, runId) {
   }
   const latest = renders.sort((a, b) => Number(SITE_MACHINE.exec(b.path)[1]) - Number(SITE_MACHINE.exec(a.path)[1]))[0];
   if (latest === undefined) return null;
-  return { dir, runId, repositoryId, locator, commit, closed, record, latest, recordSha256: artifact.sha256 };
+  return { stateRoot, runId, identity, repositoryId, locator, commit, closed, record, latest, recordSha256: artifact.sha256 };
 }
 
 function readRetained(run, relative, limit) {
@@ -83,7 +108,13 @@ function readRetained(run, relative, limit) {
   }
   let artifact;
   try {
-    artifact = readArtifact(path.join(run.dir, relative), rows[0].bytes);
+    artifact = inDirectory(run.stateRoot, [run.runId], (dir, fd) => {
+      const opened = fs.fstatSync(fd, { bigint: true });
+      if (opened.dev !== run.identity.dev || opened.ino !== run.identity.ino) {
+        throw new ReachError('run directory changed after the execution record was read');
+      }
+      return readArtifact(dir, relative, rows[0].bytes);
+    });
   } catch {
     throw new ReachError(`${run.runId}: unreadable retained ${relative}`);
   }
@@ -127,7 +158,9 @@ function policyBinding(run) {
 
 function readPolicy(file) {
   try {
-    const policy = readArtifact(path.resolve(file), 1_048_576);
+    const absolute = path.resolve(file);
+    const policy = inAbsoluteDirectory(path.dirname(absolute),
+      (dir) => readArtifact(dir, path.basename(absolute), 1_048_576));
     const { policyId, policyVersion } = readObject(policy);
     if (typeof policyId !== 'string' || typeof policyVersion !== 'string') throw new ReachError('policy identity is invalid');
     return { bytes: policy.bytes, sha256: policy.sha256, policyId, policyVersion };
@@ -176,8 +209,11 @@ function measure(run, policy) {
 function compare(stateRoot, successorId, baselinePolicy, successorPolicy) {
   if (!RUN_ID.test(successorId)) throw new ReachError('successor requires a run ID of the form run-<32 hex digits>');
   if (baselinePolicy.sha256 === successorPolicy.sha256) throw new ReachError('comparison requires two policy digests');
-  const root = fs.realpathSync(stateRoot);
-  if (inSessionDirectory(root)) throw new ReachError('state root points into an agent session directory');
+  return inAbsoluteDirectory(path.resolve(stateRoot),
+    (root) => compareClosedRuns(root, successorId, baselinePolicy, successorPolicy));
+}
+
+function compareClosedRuns(root, successorId, baselinePolicy, successorPolicy) {
   const successor = readClosedRun(root, successorId);
   if (successor === null || !samePolicy(policyBinding(successor), successorPolicy)) {
     throw new ReachError('successor requires a closed rendered run bound to the successor policy');
@@ -218,6 +254,9 @@ export function main(argv) {
   try {
     const { values } = parseArgs({ args: argv, options });
     if (Object.keys(options).some((name) => !values[name])) throw new ReachError(USAGE);
+    if (process.platform !== 'linux' || !fs.existsSync('/proc/self/fd')) {
+      throw new ReachError('comparison requires Linux with /proc/self/fd available');
+    }
     const report = compare(values['state-root'], values['successor-run'], readPolicy(values['baseline-policy']), readPolicy(values['successor-policy']));
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     return 0;

@@ -117,3 +117,22 @@ test('refuses missing prior-policy evidence instead of treating it as zero cited
   assert.equal(result.stdout, '');
   assert.match(result.stderr, /Unknown: no earlier closed render/u);
 });
+
+test('refuses a retained site directory linked into a synthetic session directory', (t) => {
+  const root = fixture(t);
+  putRun(root, { id: runId('2'), closedAt: '2026-11-19T00:00:00.000Z', policyFile: oldPolicy, files: ['src/cache.c'] });
+  const id = runId('f');
+  const after = putRun(root, { id, closedAt: '2026-11-21T00:00:00.000Z', policyFile: newPolicy, files: ['src/cache.c'] });
+  const site = path.join(after, 'site', '10');
+  const sessions = path.join(root, `${id}.agents`);
+  const linked = path.join(sessions, 'site');
+  fs.mkdirSync(sessions);
+  fs.renameSync(site, linked);
+  fs.symlinkSync(linked, site);
+
+  const result = compare(root);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Unknown: .*unreadable retained site\/10\/machine\.json/u);
+  assert.doesNotMatch(result.stderr, /synthetic statement|\.agents/u);
+});
