@@ -20,6 +20,7 @@ import type { FigureLayout } from './figure-fit.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { checkInventory, openRun } from './inventory.js';
+import { DOSSIER_POLICY_PATH } from './policy-snapshot.js';
 import { NO_RENDERER, redactedExtent, redactionDetails, renderRun, type DossierRenderer, type DossierRendererInput, type RenderDeps } from './render.js';
 import { buildStoredDesignPacket, designReviewOfRecord, reviewCheck, reviewPacket } from './review.js';
 import { parseRunConfig } from './run-config.js';
@@ -3501,6 +3502,162 @@ describe('the operator pillar map (v28)', () => {
     expect(overview.match(/data-system-map-element="/gu)).toHaveLength(30);
     expect(overview).toContain('id="figure-group-0"');
     expect(files.get('poles/2.html')).toContain('id="figure-group-1"');
+  });
+
+  it('renders the operating categories of the screened Butlers historical evidence fixture', async () => {
+    // The coordinates came from screened source at Butlers revision 563078d0838b6f8a5274f6dd46e8ee150e839c08.
+    // This fixture keeps synthetic bytes at those coordinates and makes no claim about runtime.
+    const parts = [
+      { id: 'daemon-support', type: 'daemon', label: 'Daemon support', source: 'src/butlers/daemon_utils.py', line: 56 },
+      { id: 'scheduled-work', type: 'job', label: 'Scheduled work claims', source: 'src/butlers/core/scheduler/claim.py', line: 110 },
+      { id: 'storage', type: 'database', label: 'PostgreSQL storage', source: 'src/butlers/chronicler/storage.py', line: 59 },
+      { id: 'mcp-ingress', type: 'ingress', label: 'Public MCP server', source: 'src/butlers/mcp_public/server.py', line: 83 },
+      { id: 'mcp-egress', type: 'egress', label: 'Outbound MCP client', source: 'src/butlers/connectors/mcp_client.py', line: 256 },
+      { id: 'remote-mcp', type: 'external', label: 'Configured MCP peer', source: 'src/butlers/connectors/mcp_client.py', line: 311 },
+      { id: 'health-client', type: 'external', label: 'Google Health client', source: 'src/butlers/connectors/google_health_client.py', line: 251 },
+    ];
+    const saved = { origin, commit };
+    try {
+      origin = path.join(tempDir('dossier-render-historical-evidence-'), 'repository');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+      const linesByPath = new Map<string, number>();
+      for (const part of parts) linesByPath.set(part.source, Math.max(linesByPath.get(part.source) ?? 0, part.line));
+      for (const [source, lines] of linesByPath) {
+        const target = path.join(origin, source);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, '# Synthetic marker line.\n'.repeat(lines));
+        git('add', source);
+      }
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'historical architecture fixture');
+      commit = git('rev-parse', 'HEAD');
+      fixturePolicy = policy(['.c', '.txt', '.py']);
+
+      const doc = architectureDraft();
+      doc.model.elements = parts.map(({ id, type, label, source, line }) => ({
+        id, type, label, epistemic: 'inferred', citations: [cite(`c-${id}`, source, line, line)],
+      }));
+      doc.model.relationships = [{
+        id: 'calls-peer', from: 'mcp-egress', to: 'remote-mcp', relation: 'calls', label: 'Calls a configured remote MCP endpoint',
+        epistemic: 'inferred', citations: [cite('c-calls-peer', 'src/butlers/connectors/mcp_client.py', 311, 311)],
+      }];
+      doc.diagrams[0].view = { elements: parts.map(({ id }) => id), relationships: ['calls-peer'] };
+      const renderer = await import(RENDERER_MODULE) as { figureLaidOutWidth: FigureLayout };
+      const { run, checked } = await started(doc, renderer.figureLaidOutWidth);
+      if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(JSON.stringify(checked.ok ? checked.report.findings : checked.refusal));
+      const savedCheck = JSON.parse(fs.readFileSync(checked.report.checkFile, 'utf8')) as Doc;
+      expect(savedCheck.figureFit).toMatchObject({ examined: 1, entries: [], viewports: [{ viewportPx: 1440 }, { viewportPx: 390 }] });
+      const { overview, machine } = await renderedPillars(run);
+      expect(machine.systemMap).toMatchObject({ state: 'drawn', elements: parts.map(({ id }) => id), relationships: ['calls-peer'] });
+      for (const { id, type, label, line } of parts) {
+        expect(overview).toContain(`data-system-map-element="${id}"`);
+        expect(overview).toContain(`${label} <span class="architecture-type">(${type})</span>`);
+        expect(overview).toContain(`#L${line}"`);
+      }
+      expect(overview).toMatch(/data-system-map-relationship="calls-peer"[^>]*data-epistemic="inferred"/u);
+    } finally {
+      ({ origin, commit } = saved);
+    }
+  });
+
+  it('advises from the screened source candidates through the ordinary v29 check', async () => {
+    const saved = { origin, commit };
+    try {
+      origin = path.join(tempDir('dossier-render-candidate-inventory-'), 'repository');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+      const cron = 'cron/nightly.sh';
+      const workflow = '.github/workflows/nightly.yml';
+      const compose = 'compose.yaml';
+      const npm = 'package.json';
+      const source: Record<string, string> = {
+        [cron]: '#!/bin/sh\n# A scheduled script candidate.\n',
+        [workflow]: "name: Nightly\non:\n  schedule:\n    - cron: '0 2 * * *'\n  push:\njobs:\n  nightly:\n    runs-on: ubuntu-latest\n",
+        [compose]: 'services:\n  fixture:\n    image: fixture\n    note: "<script>INERT-CANDIDATE-BODY-MARKER</script>"\n',
+        [npm]: '{\n  "dependencies":{"redis":"1","ioredis":"2","redis-other":"3"},\n  "devDependencies":{"redis":"4"},\n  "optionalDependencies":{"ioredis":"5"}\n}\n',
+        'cron/nightly.cron': '0 2 * * * fixture\n',
+        'etc/cron.d/Makefile': 'fixture:\n\ttrue\n',
+      };
+      for (const [file, content] of Object.entries(source)) {
+        const target = path.join(origin, file);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, content);
+        git('add', file);
+      }
+      fs.symlinkSync('../src/kestrel.c', path.join(origin, 'cron/symlink.sh'));
+      git('add', 'cron/symlink.sh');
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'candidate inventory fixture');
+      commit = git('rev-parse', 'HEAD');
+      fixturePolicy = new Uint8Array(execFileSync('git', ['-C', REAL_ROOT, 'show', `HEAD:${DOSSIER_POLICY_PATH}`], { env: GIT_ENV }));
+
+      const doc = architectureDraft();
+      doc.model.elements[0].type = 'service';
+      doc.model.elements[0].citations.push(cite('c-service-cron', cron, 1, 1));
+      doc.introduction.citations.push(cite('c-cron-one', cron, 1, 1), cite('c-cron-two', cron, 2, 2),
+        cite('c-schedule', workflow, 3, 4), cite('c-dependencies', npm, 2, 2));
+      const calls: string[][] = [];
+      const traced = (target: string[][]) => (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+        const reader = openPinnedObjectReader(options);
+        return {
+          ...reader,
+          readBlobs: async (files) => { target.push([...files]); return reader.readBlobs(files); },
+          openBlobSession: () => {
+            const session = reader.openBlobSession!();
+            return { ...session, readBlob: async (file) => { target.push([file]); return session.readBlob(file); } };
+          },
+        };
+      };
+      const { run, checked } = await started(doc, undefined, { openReader: traced(calls) });
+      if (!checked.ok) throw new Error(checked.refusal.reason);
+      const report = checked.report;
+      expect(report.outcome).toBe('passed');
+      expect(report.systemMapCandidateAdvice).toEqual({
+        state: 'partial', scopeReasons: ['manifest-coverage-partial'], measured: 5, omitted: 0,
+        rows: [
+          { kind: 'workflow-schedule', path: workflow, lines: [3, 4], rule: 'github-actions-workflow', ruleVersion: 1, label: 'Inferred', advice: 'missing-model' },
+          { kind: 'withheld-infrastructure', path: compose, rule: 'compose-file', ruleVersion: 1, label: 'Unknown', reason: 'excluded-content' },
+          { kind: 'cron-script', path: cron, label: 'Inferred', advice: 'missing-model' },
+          ...['ioredis', 'redis'].map((name) => ({
+            kind: 'redis-client', name, path: npm, lines: [2, 2], rule: 'npm-package-manifest', ruleVersion: 1, label: 'Inferred', advice: 'missing-model',
+          })),
+        ],
+      });
+      const written = fs.readFileSync(report.checkFile, 'utf8');
+      expect(JSON.parse(written).systemMapCandidateAdvice).toBeUndefined();
+      expect(written + JSON.stringify(report)).not.toContain('INERT-CANDIDATE-BODY-MARKER');
+      expect(calls.filter((files) => files.includes(compose))).toHaveLength(1);
+
+      const legacy = structuredClone(doc);
+      const legacyStructure = draft28();
+      legacy.schemaVersion = legacyStructure.schemaVersion;
+      legacy.hero = legacyStructure.hero;
+      legacy.diagrams = legacyStructure.diagrams;
+      legacy.figurePlan = legacyStructure.figurePlan;
+      delete legacy.systemMapDeclarations;
+      const legacyCalls: string[][] = [];
+      const older = await started(legacy, undefined, { openReader: traced(legacyCalls) });
+      if (!older.checked.ok) throw new Error(older.checked.refusal.reason);
+      expect(older.checked.report.findings.filter(({ kind }) => kind === 'schema')).toEqual([]);
+      expect(older.checked.report.systemMapCandidateAdvice).toBeUndefined();
+      expect(legacyCalls).toEqual(calls);
+
+      for (const [id, type, citation] of [
+        ['cron-job', 'job', cite('c-model-cron', cron, 2, 2)],
+        ['workflow-job', 'job', cite('c-model-schedule', workflow, 3, 3)],
+        ['redis-cache', 'cache', cite('c-model-redis', npm, 2, 2)],
+      ] as const) {
+        const citations = id === 'workflow-job' ? [citation, cite('c-model-schedule-end', workflow, 4, 4)] : [citation];
+        doc.model.elements.push({ id, type, label: id, epistemic: 'inferred', citations });
+        doc.diagrams[0].view.elements.push(id);
+      }
+      fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc));
+      const updated = await checkDraft(run, {}, checkDeps());
+      if (!updated.ok) throw new Error(updated.refusal.reason);
+      const rows = updated.report.systemMapCandidateAdvice?.rows ?? [];
+      expect(rows.map((row) => 'advice' in row ? row.advice : row.reason)).toEqual(['missing-model', 'excluded-content', null, null, null]);
+    } finally {
+      ({ origin, commit } = saved);
+    }
   });
 
   it('uses the active declaration tuple and existing evidence route, while keeping a single model fidelity subject', async () => {

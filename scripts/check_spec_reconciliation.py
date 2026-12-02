@@ -4376,6 +4376,21 @@ ARCHITECTURE_MAP_SUBJECTS = {
 }
 
 
+SYSTEM_MAP_INVENTORY_CHANGE = "dossier-system-map-inventory"
+SYSTEM_MAP_INVENTORY_HOME = f"{CHANGES}/{SYSTEM_MAP_INVENTORY_CHANGE}"
+SYSTEM_MAP_INVENTORY_SPEC = f"{SYSTEM_MAP_INVENTORY_HOME}/proposed/polaris-generation/spec.md"
+SYSTEM_MAP_INVENTORY_UNION = f"{SYSTEM_MAP_INVENTORY_HOME}/GOVERNING-DEPENDENCIES.json"
+SYSTEM_MAP_INVENTORY_TAG = "polaris-dossier-system-map-inventory-v2.90"
+SYSTEM_MAP_INVENTORY_STATUS_PREFIX = f"[System map candidate inventory amendment 2.90]({SYSTEM_MAP_INVENTORY_HOME})"
+SYSTEM_MAP_INVENTORY_INDEX_PREFIX = f"| [`{SYSTEM_MAP_INVENTORY_CHANGE}`]("
+SYSTEM_MAP_INVENTORY_COUNT_SCOPE = "With the system map candidate inventory"
+SYSTEM_MAP_INVENTORY_COUNT_PREFIX = f"{SYSTEM_MAP_INVENTORY_COUNT_SCOPE} version effective, Polaris has "
+SYSTEM_MAP_INVENTORY_REPLACES = (POLARIS_ID + "034",)
+SYSTEM_MAP_INVENTORY_SUBJECTS = {
+    SYSTEM_MAP_INVENTORY_SPEC: "f579e6fca598757bc4c4bf52aed6f345751d77d24d0c263fdd61720804e9a1d9",
+}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -6183,6 +6198,16 @@ def architecture_map_delta(root, findings):
     return added
 
 
+def system_map_inventory_delta(root, findings):
+    """Count the scenarios added by the complete REQ-034 successor."""
+    added = p5_advice_member_delta(read_text(root, ARCHITECTURE_MAP_SPEC) or "",
+                                   read_text(root, SYSTEM_MAP_INVENTORY_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS system map candidate inventory: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
 def is_tord_row(line):
     return _is_reviewed_version_row(line, TORD_TAG, TORD_SUBJECTS)
 
@@ -6407,6 +6432,34 @@ def architecture_map_binding(root):
         spec=ARCHITECTURE_MAP_SPEC, predecessor=pillar_accounting_binding,
         predecessor_label="v2.88 pillar accounting",
         version="v2.89", label="overview architecture",
+    )
+
+
+def is_system_map_inventory_row(line):
+    return _is_reviewed_version_row(line, SYSTEM_MAP_INVENTORY_TAG, SYSTEM_MAP_INVENTORY_SUBJECTS)
+
+
+def system_map_inventory_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_system_map_inventory_row(line)]
+
+
+def system_map_inventory_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), SYSTEM_MAP_INVENTORY_TAG,
+                                    SYSTEM_MAP_INVENTORY_SUBJECTS, plain_revert=True)
+    return None
+
+
+def system_map_inventory_binding(root):
+    """Verify the system map candidate inventory over the effective v2.89 overview architecture."""
+    return _reviewed_version_binding(
+        root, system_map_inventory_rows(root), system_map_inventory_disposition,
+        version_tag=SYSTEM_MAP_INVENTORY_TAG, subjects_map=SYSTEM_MAP_INVENTORY_SUBJECTS,
+        spec=SYSTEM_MAP_INVENTORY_SPEC, predecessor=architecture_map_binding,
+        predecessor_label="v2.89 overview architecture",
+        version="v2.90", label="system map candidate inventory",
     )
 
 
@@ -7698,6 +7751,14 @@ def check_outcomes(root, report):
         subjects_seen += len(ARCHITECTURE_MAP_SUBJECTS)
     r1 += architecture_records
     r2 += architecture_subjects
+    system_map_inventory, inventory_records, inventory_subjects = system_map_inventory_binding(root)
+    if system_map_inventory_disposition(root, system_map_inventory_rows(root)):
+        records += 2
+    elif system_map_inventory is not None or inventory_records or inventory_subjects:
+        records += 1
+        subjects_seen += len(SYSTEM_MAP_INVENTORY_SUBJECTS)
+    r1 += inventory_records
+    r2 += inventory_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -9632,6 +9693,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, architecture_map, ARCHITECTURE_MAP_REPLACES)
             pa += extra_a
             pb += extra_b
+        system_map_inventory, inventory_records, inventory_subjects = system_map_inventory_binding(root)
+        findings += inventory_records + inventory_subjects
+        if system_map_inventory is not None:
+            a, extra_a = compose_figure_by_id(a, system_map_inventory, SYSTEM_MAP_INVENTORY_REPLACES)
+            b, extra_b = compose_figure_by_name(b, system_map_inventory, SYSTEM_MAP_INVENTORY_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -10044,6 +10112,13 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, architecture_map, ARCHITECTURE_MAP_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS overview architecture: selected census projections disagree")
+        selected_population = by_id
+    system_map_inventory, _records, _subjects = system_map_inventory_binding(root)
+    if system_map_inventory is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, system_map_inventory, SYSTEM_MAP_INVENTORY_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, system_map_inventory, SYSTEM_MAP_INVENTORY_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS system map candidate inventory: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -10536,6 +10611,8 @@ def polaris_expected(root, findings):
         n_scen += pillar_accounting_delta(root, findings)
     if architecture_map_binding(root)[0] is not None:
         n_scen += architecture_map_delta(root, findings)
+    if system_map_inventory_binding(root)[0] is not None:
+        n_scen += system_map_inventory_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -10926,6 +11003,9 @@ def check_generated(root, pop, report):
     architecture_map, _records, _subjects = architecture_map_binding(root)
     if architecture_map is not None:
         files += tracked(root, ARCHITECTURE_MAP_HOME)
+    system_map_inventory, _records, _subjects = system_map_inventory_binding(root)
+    if system_map_inventory is not None:
+        files += tracked(root, SYSTEM_MAP_INVENTORY_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -11040,7 +11120,8 @@ def check_generated(root, pop, report):
                         (leanrun_amendment, LEANRUN_UNION),
                         (urlalign_amendment, URLALIGN_UNION), (attended_view, ATTENDED_VIEW_UNION),
                         (pillar_accounting, PILLAR_ACCOUNTING_UNION),
-                        (architecture_map, ARCHITECTURE_MAP_UNION)):
+                        (architecture_map, ARCHITECTURE_MAP_UNION),
+                        (system_map_inventory, SYSTEM_MAP_INVENTORY_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -12447,6 +12528,21 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in architecture_fields) or any(
                 "Agent adoption" in line for line in architecture_rows):
             findings.append("The overview architecture is described as adopted while it is not in force")
+    system_map_inventory, _records, _subjects = system_map_inventory_binding(root)
+    inventory_fields = scoped_route_lines(status, (SYSTEM_MAP_INVENTORY_STATUS_PREFIX,))
+    inventory_rows = rows.get(SYSTEM_MAP_INVENTORY_CHANGE, [])
+    if system_map_inventory is not None:
+        examined += 2
+        identity = system_map_inventory_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and SYSTEM_MAP_INVENTORY_TAG in line for line in inventory_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the system map candidate inventory to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or inventory_fields != [f"{SYSTEM_MAP_INVENTORY_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the system map candidate inventory to {identity}")
+    elif SYSTEM_MAP_INVENTORY_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in inventory_fields) or any(
+                "Agent adoption" in line for line in inventory_rows):
+            findings.append("The system map candidate inventory is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -12642,6 +12738,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if system_map_inventory_binding(root)[0] is not None:
+            if scoped_route_lines(status, (SYSTEM_MAP_INVENTORY_COUNT_SCOPE,)) != [
+                    f"{SYSTEM_MAP_INVENTORY_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact system map candidate inventory census")
+            want = (want[0], str(int(want[1]) - system_map_inventory_delta(root, findings)))
+        elif scoped_route_lines(status, (SYSTEM_MAP_INVENTORY_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a system map candidate inventory census while it is not in force")
         if architecture_map_binding(root)[0] is not None:
             if scoped_route_lines(status, (ARCHITECTURE_MAP_COUNT_SCOPE,)) != [
                     f"{ARCHITECTURE_MAP_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -13576,7 +13679,8 @@ def inputs(root):
     paths |= {LEANRUN_UNION, *LEANRUN_SUBJECTS}
     paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS, ATTENDED_VIEW_UNION, *ATTENDED_VIEW_SUBJECTS,
               PILLAR_ACCOUNTING_UNION, *PILLAR_ACCOUNTING_SUBJECTS,
-              ARCHITECTURE_MAP_UNION, *ARCHITECTURE_MAP_SUBJECTS}
+              ARCHITECTURE_MAP_UNION, *ARCHITECTURE_MAP_SUBJECTS,
+              SYSTEM_MAP_INVENTORY_UNION, *SYSTEM_MAP_INVENTORY_SUBJECTS}
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
 
@@ -21793,6 +21897,17 @@ def architecture_map_cases(tmp, witnesses, failures):
     )
 
 
+def system_map_inventory_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="system-map-inventory", member=SYSTEM_MAP_INVENTORY_SPEC,
+        tag=SYSTEM_MAP_INVENTORY_TAG, is_row=is_system_map_inventory_row, binding=system_map_inventory_binding,
+        count_delta=system_map_inventory_delta, disposition=system_map_inventory_disposition,
+        prior_version="v2.89", is_prior_row=is_architecture_map_row, prior_binding=architecture_map_binding,
+        added=9, old="No omitted row gives an extra advisory.",
+        new="An omitted row gives an extra advisory.",
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -23222,7 +23337,8 @@ def project_source_example_history(root):
                               and not is_walk_row(line.rstrip("\n")) and not is_tnames_row(line.rstrip("\n")) and not is_migbound_row(line.rstrip("\n")) and not is_rough_row(line.rstrip("\n")) and not is_doccode_row(line.rstrip("\n")) and not is_impwit_row(line.rstrip("\n")) and not is_viewlvl_row(line.rstrip("\n")) and not is_walkadv_row(line.rstrip("\n")) and not is_walkerr_row(line.rstrip("\n")) and not is_codeex_row(line.rstrip("\n")) and not is_vlerr_row(line.rstrip("\n")) and not is_cxerr_row(line.rstrip("\n")) and not is_idscr_row(line.rstrip("\n")) and not is_wcov_row(line.rstrip("\n")) and not is_chlog_row(line.rstrip("\n")) and not is_cliffs_row(line.rstrip("\n")) and not is_hpole_row(line.rstrip("\n")) and not is_hfig_row(line.rstrip("\n")) and not is_rdep_row(line.rstrip("\n")) and not is_sal_row(line.rstrip("\n")) and not is_rex_row(line.rstrip("\n")) and not is_stf_row(line.rstrip("\n")) and not is_vscreen_row(line.rstrip("\n")) and not is_cleq_row(line.rstrip("\n")) and not is_tuc_row(line.rstrip("\n")) and not is_stferr_row(line.rstrip("\n")) and not is_clip_row(line.rstrip("\n")) and not is_sizecov_row(line.rstrip("\n")) and not is_exprem_row(line.rstrip("\n")) and not is_drc_row(line.rstrip("\n")) and not is_atlas_row(line.rstrip("\n")) and not is_pagev_row(line.rstrip("\n")) and not is_dharv_row(line.rstrip("\n")) and not is_gterm_row(line.rstrip("\n")) and not is_depview_row(line.rstrip("\n")) and not is_tord_row(line.rstrip("\n")) and not is_figure_accessibility_row(line.rstrip("\n")) and not is_leanrun_row(line.rstrip("\n")) and not is_urlalign_row(line.rstrip("\n"))
                               and not is_attended_view_row(line.rstrip("\n"))
                               and not is_pillar_accounting_row(line.rstrip("\n"))
-                              and not is_architecture_map_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_architecture_map_row(line.rstrip("\n"))
+                              and not is_system_map_inventory_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -23239,7 +23355,8 @@ def project_source_example_history(root):
                 MIGBOUND_STATUS_PREFIX, MIGBOUND_COUNT_SCOPE, ROUGH_STATUS_PREFIX, ROUGH_COUNT_SCOPE, DOCCODE_STATUS_PREFIX, DOCCODE_COUNT_SCOPE, IMPWIT_STATUS_PREFIX, IMPWIT_COUNT_SCOPE, VIEWLVL_STATUS_PREFIX, VIEWLVL_COUNT_SCOPE, WALKADV_STATUS_PREFIX, WALKADV_COUNT_SCOPE, WALKERR_STATUS_PREFIX, WALKERR_COUNT_SCOPE, CODEEX_STATUS_PREFIX, CODEEX_COUNT_SCOPE, VLERR_STATUS_PREFIX, VLERR_COUNT_SCOPE, CXERR_STATUS_PREFIX, CXERR_COUNT_SCOPE, IDSCR_STATUS_PREFIX, IDSCR_COUNT_SCOPE, WCOV_STATUS_PREFIX, WCOV_COUNT_SCOPE, CHLOG_STATUS_PREFIX, CHLOG_COUNT_SCOPE, CLIFFS_STATUS_PREFIX, CLIFFS_COUNT_SCOPE, HPOLE_STATUS_PREFIX, HPOLE_COUNT_SCOPE, HFIG_STATUS_PREFIX, HFIG_COUNT_SCOPE, RDEP_STATUS_PREFIX, RDEP_COUNT_SCOPE, SAL_STATUS_PREFIX, REX_STATUS_PREFIX, SAL_COUNT_SCOPE, REX_COUNT_SCOPE, STF_STATUS_PREFIX, STF_COUNT_SCOPE, VSCREEN_STATUS_PREFIX, VSCREEN_COUNT_SCOPE, CLEQ_STATUS_PREFIX, CLEQ_COUNT_SCOPE, TUC_STATUS_PREFIX, TUC_COUNT_SCOPE, STFERR_STATUS_PREFIX, STFERR_COUNT_SCOPE, CLIP_STATUS_PREFIX, CLIP_COUNT_SCOPE, SIZECOV_STATUS_PREFIX, SIZECOV_COUNT_SCOPE, EXPREM_STATUS_PREFIX, EXPREM_COUNT_SCOPE, DRC_STATUS_PREFIX, DRC_COUNT_SCOPE, ATLAS_STATUS_PREFIX, ATLAS_COUNT_SCOPE, PAGEV_STATUS_PREFIX, PAGEV_COUNT_SCOPE, DHARV_STATUS_PREFIX, DHARV_COUNT_SCOPE, GTERM_STATUS_PREFIX, GTERM_COUNT_SCOPE, DEPVIEW_STATUS_PREFIX, DEPVIEW_COUNT_SCOPE, FIGURE_A11Y_STATUS_PREFIX, FIGURE_A11Y_COUNT_SCOPE, TORD_STATUS_PREFIX, TORD_COUNT_SCOPE, LEANRUN_STATUS_PREFIX, LEANRUN_COUNT_SCOPE, URLALIGN_STATUS_PREFIX, URLALIGN_COUNT_SCOPE,
                 ATTENDED_VIEW_STATUS_PREFIX, ATTENDED_VIEW_COUNT_SCOPE,
                 PILLAR_ACCOUNTING_STATUS_PREFIX, PILLAR_ACCOUNTING_COUNT_SCOPE,
-                ARCHITECTURE_MAP_STATUS_PREFIX, ARCHITECTURE_MAP_COUNT_SCOPE)
+                ARCHITECTURE_MAP_STATUS_PREFIX, ARCHITECTURE_MAP_COUNT_SCOPE,
+                SYSTEM_MAP_INVENTORY_STATUS_PREFIX, SYSTEM_MAP_INVENTORY_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -23248,7 +23365,7 @@ def project_source_example_history(root):
         P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
         else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, FIGURE_A11Y_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX,
                                                        ATTENDED_VIEW_INDEX_PREFIX, PILLAR_ACCOUNTING_INDEX_PREFIX,
-                                                       ARCHITECTURE_MAP_INDEX_PREFIX)) else line
+                                                       ARCHITECTURE_MAP_INDEX_PREFIX, SYSTEM_MAP_INVENTORY_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -23882,6 +23999,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: attended_view_cases(tmp, w, f),
         lambda w, f: pillar_accounting_cases(tmp, w, f),
         lambda w, f: architecture_map_cases(tmp, w, f),
+        lambda w, f: system_map_inventory_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(families, witnesses, failures)

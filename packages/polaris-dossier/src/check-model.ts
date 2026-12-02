@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import type { ShapePack } from './shape-packs.js';
 import { sha256 } from '@syzygy/support';
 import type { PillarDepthAdvice } from './pillar-check.js';
+import type { SystemMapCandidateAdvice } from './architecture-inventory.js';
 import { type CredentialStepResult } from './credential-probe.js';
 import type { StructureRecord } from './derive.js';
 import type { ReferenceTables } from './reference-tables.js';
@@ -253,6 +254,8 @@ export interface CheckReportMembers {
   readonly readerAdvice?: ReaderAdvice;
   /** Registry identities and admitted counts for the author. This advice is report-only. */
   readonly pillarDepthAdvice?: readonly PillarDepthAdvice[];
+  /** Screened candidate hints in the author-facing report for a v29 draft. */
+  readonly systemMapCandidateAdvice?: SystemMapCandidateAdvice;
   /** Whether each produced figure fits the content column (`figure-fit.ts`, syzygy-3efd.20): advice, never a finding, and unlike the
    * advice around it also kept in the draft's check record, so a later check can be compared with this one. */
   readonly figureFit?: FigureFit;

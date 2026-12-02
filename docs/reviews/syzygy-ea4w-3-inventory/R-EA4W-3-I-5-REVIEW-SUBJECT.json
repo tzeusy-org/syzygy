@@ -1,0 +1,27 @@
+{
+  "predecessor": "aa4fe967abfd04bdbf9dd4c91d275ca688b8f3db",
+  "governingMember": {
+    "commit": "2a70ddeb9dc56b9cfb11daae2a1900c09cb12dc5",
+    "path": "openspec/changes/dossier-system-map-inventory/proposed/polaris-generation/spec.md",
+    "sha256": "f579e6fca598757bc4c4bf52aed6f345751d77d24d0c263fdd61720804e9a1d9"
+  },
+  "provisionalAdoptionCommit": "2860dfaed03759e42fd2f237047862eb4a33b2f0",
+  "codeCommit": "5e0d175b7046d5ce1e3f478a2117bcb33bb9bba9",
+  "tree": "1ef8cb291cceae20ad852c170e500e380919d21a",
+  "diffSha256": "a2b55ddc289d1ed1f124ec464fe3084b9230d303f0382feded65a65c26253aae",
+  "files": {
+    "packages/polaris-dossier/src/architecture-inventory.test.ts": "435eb5349086916f88631f8b9cc6aa7afe4496ff5722f9d1b19dc2d5925f91bf",
+    "packages/polaris-dossier/src/architecture-inventory.ts": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+    "packages/polaris-dossier/src/check-model.ts": "a52a64c4a2eb9869d677115cdefe7f112939f74b03a022bdc1a1d04d34c9f479",
+    "packages/polaris-dossier/src/check.ts": "8d20a0f9691d7b142b6eebb0ae3fd08798c6407e55d5b9572e763c0478a9f134",
+    "packages/polaris-dossier/src/cli.test.ts": "bdeaf41a97df30429861e03e47f882ed66536d3fc3d80553d73171a707d0ed23",
+    "packages/polaris-dossier/src/render.test.ts": "2714f3cad5b48b77b539a651a57d8cc5e6629078b0cee09b1d5eaa60909e0495"
+  },
+  "acceptance": [
+    "ordinary admitted local v29 check only, with valid shape and identities and passing required credential check",
+    "fixed screen-compatible signals with fail-closed class, path, prefix and agent-text gates",
+    "admitted in-bounds matching citation and compatible model type; manifest range covers both endpoints",
+    "exact canonical tuple, de-duplication and cap before advice, unavailable and partial scope",
+    "no additions to raw source reads, report persistence, provider output, verdict, readiness or site output"
+  ]
+}

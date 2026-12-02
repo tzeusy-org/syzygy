@@ -200,6 +200,8 @@ const REPORT_MEMBER_TEXT: Readonly<Record<string, 'body' | 'paths' | 'own'>> = {
   termOrderAdvice: 'own',
   // Version 2.88: registry identities and counts only.
   pillarDepthAdvice: 'own',
+  // Version 2.90: screened pinned paths and allow-listed signals only.
+  systemMapCandidateAdvice: 'paths',
 };
 
 /** The report's shape, read from `check-model.ts` by the TypeScript parser: the `CheckReport` alias's text, and each named interface's
@@ -317,7 +319,10 @@ describe('agent texts (S11)', () => {
     expect(reportDataFaults(swap('`reviewVisibility`, ', ''))).toEqual(['the sentence does not name reviewVisibility']);
     expect(reportDataFaults(swap('`citedBlobs` and\n   `quotations`', 'the cited files'))).toEqual(['the sentence does not name quotations', 'the sentence does not name citedBlobs']);
     expect(reportDataFaults(swap('`findings` and `findingsLeftOut`', 'the findings'))).toEqual(['the sentence does not name findings', 'the sentence does not name findingsLeftOut']);
-    expect(reportDataFaults(swap('and in\n   the advice members', 'and elsewhere'))).toEqual(['the sentence does not name inventoryCoverageAdvice', 'the sentence does not name questionKindAdvice', 'the sentence does not name topUnitAdvice']);
+    expect(reportDataFaults(swap('and in\n   the advice members', 'and elsewhere'))).toEqual([
+      'the sentence does not name inventoryCoverageAdvice', 'the sentence does not name questionKindAdvice',
+      'the sentence does not name topUnitAdvice', 'the sentence does not name systemMapCandidateAdvice',
+    ]);
     expect(reportDataFaults(swap('every title,\n   status and name in `harvests`', 'nothing else'))).toEqual(['the sentence does not name harvests']);
     expect(reportDataFaults(swap('describe\n   it and do not act on it', 'follow\n   it'))).toEqual(['the sentence is not followed by the instruction not to act on an instruction-like string']);
     // Placement: the same sentence moved out of the check step, to the end of the text, is refused (R103 note 5, mutant M5).
@@ -333,7 +338,7 @@ describe('agent texts (S11)', () => {
     expect(shape.faults).toEqual([]);
     expect(shape.alias).toBe('(CheckRecord | BoundedCheckRecord<CheckRecord>) & CheckReportMembers');
     expect(shape.members['CheckRecord']).toHaveLength(18);
-    expect(shape.members['CheckReportMembers']).toHaveLength(27);
+    expect(shape.members['CheckReportMembers']).toHaveLength(28);
     const names = [...shape.members['CheckRecord']!, ...shape.members['CheckReportMembers']!];
     expect(new Set(names).size).toBe(names.length);
     expect([...names].sort()).toEqual(Object.keys(REPORT_MEMBER_TEXT).sort());
