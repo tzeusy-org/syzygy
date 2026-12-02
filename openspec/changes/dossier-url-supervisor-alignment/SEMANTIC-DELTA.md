@@ -9,7 +9,7 @@ the unimplemented 2.1 URL-supervised form.
 
 [Observed] [Full requirement comparison](REQUIREMENTS.diff) carries both
 complete texts for each member. The [successor](proposed/polaris-generation/spec.md)
-SHA-256 is `e207692775a615a5b827cf7cab2327887b5a969e4a460d2d8cb09051cd79136b`. The predecessors below are their effective source
+SHA-256 is `a0202209d46672d1b99ef91fff223d9c9a7f190b0392e700c5b587ff94d100d1`. The predecessors below are their effective source
 files at commit `8b8450462`. The two scenario parsers agreed on the scenario
 populations shown here. The affected members go from 108 to 71 scenarios.
 The complete Polaris composition goes from 39 requirements and 852 scenarios
@@ -47,7 +47,8 @@ role-scoped delivery of the existing review packet. Keep the packet's
 subject, digest, governing criteria and complete review denominator. Keep
 the protected review-status exception, changed-block pointers, revalidation,
 launch provenance, bounded files, version 2.28 coverage hold and version
-2.63 verdict-screening and refusal outcomes.
+2.63 verdict-screening and refusal outcomes. Inventory receives
+only its screened admitted pinned population under SEC-2 and SEC-5.
 
 Removed scenario titles
 
@@ -73,6 +74,7 @@ Rewritten scenario titles
 
 - Supervised launch record missing or mismatched
 - Matched supervised helper is not rejected as operator-started
+- Printed pre-approval for a waiting session
 - Review launch provenance matches actual mode in both forms
 
 ### REQ-polaris-generation-048
@@ -139,3 +141,24 @@ The historical screening-transition comparison reconstructs the earlier
 members before applying the current overlay. The operator-started run,
 identities and scope outside this overlay continue to use their existing
 rules. No implementation file changes in this package.
+
+## Implementation correspondence
+
+[Observed] This correspondence is based on read-only source at `8b8450462`.
+It establishes the product paths and recorded checks. Actual provider traffic,
+a provider-served model identity and process termination need their own evidence.
+
+| Behavior | Source and current scope |
+|---|---|
+| No-record URL acquisition and pin | `polaris.ts`: `runPolarisCli`, `setUp`, `resolveRevision`. Local entry and pin reverification use `run-record.ts`, `git-object-reader.ts` and `clone-head.ts`. |
+| Committed screening, finite steps and exclusion reporting | `screen.ts`, `class-gate.ts`, `run-config.ts` and `limits.ts` govern binding, classes and limits. The close record and appendix preserve declared/Unknown quantities through `close.ts`, `run-record.ts` and `session-usage.ts`. |
+| Four local roles, local role commands and review stages | `polaris.ts`: `supervise`, `launchSession`, `loop`. `session-view.ts`, `broker.ts` and `session-handover.ts` define role paths, command scope and delivery. Inventory input does not satisfy the screened-view rule, as described below. |
+| Ordinary review packet and frozen verdict | `review-packet.ts`, `review.ts`, `design-review.ts`, `waiting-sessions.ts`, `coverage-hold.ts` and `verdict-screen.ts` implement the ordinary packet, checks, coverage hold, verdict screening and record handling. `run-tree-read.ts` applies bounded readers. |
+| Separate operator authoring and execution choice | `execution-choice.ts`, `execution-rule.ts` and `brief.ts` distinguish the operator-started arms, with attended URL roles receiving no-execution instructions. |
+
+[Observed] The independent review returned `REVISE`. The changes establish
+a compliant inventory boundary in the specification and retain honest stop
+and model-selection obligations. The current runtime's helper raw clone
+reach, unverified stop claim and missing selection source are recorded as
+unmet. Runtime fixes are tracked by `syzygy-fclj` and `syzygy-54m3`.
+[Review and dispositions](../../../docs/reviews/syzygy-k54o-3-4/R-K54O34-URL-SUPERVISOR-1-DISPOSITION.md).
