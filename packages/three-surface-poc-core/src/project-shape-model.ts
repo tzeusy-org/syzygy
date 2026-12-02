@@ -46,6 +46,7 @@ import {
 import { createExactObjectReader } from './git-object-reader.js';
 import {
   buildProjectShapeCoverage,
+  rootIndexBodyRead,
   type ClassCoverage,
   type DeclarationAnchor,
   type ItemCoverage,
@@ -571,16 +572,18 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       // every read; it is listed once per evaluation (syzygy-bpyt.6.5).
       if (tree === undefined) throw new Error('an observed phase A always carries the tree it listed');
       const reader = createExactObjectReader({ runGit: input.runGit, tree, ledger, bodies });
-      // Root-dependent plans consult the screened Phase-A root before any Phase-B source read.
-      const rootIndexRead = observation.manifest.rootIndex.state === 'read';
+      const phaseARootRead = observation.manifest.rootIndex.state === 'read';
+      const qualifyRoot = phaseARootRead && observation.manifest.sources.some((source) => source.treePopulation?.rootIndexRequired === true)
+        ? rootIndexBodyRead
+        : undefined;
       // Policy before admission (P2.4), literal grammar (P2.5) on the transient body.
       const population = classifyManifestSources<SourceExtraction>(
         observation.manifest,
         reader,
         (source, text) => extractSource(source, text, ledger.chargeFor(source.path)),
         policy,
-        (source) => {
-          if (!rootIndexRead && source.rule !== 'root-index' && sourceNeedsRootIndex(source)) {
+        (source, rootQualified) => {
+          if (!(rootQualified ?? phaseARootRead) && source.rule !== 'root-index' && sourceNeedsRootIndex(source)) {
             return { kind: 'root-index-not-read' };
           }
           if (source.rule !== 'baseline-spec-tree') return { kind: 'body' };
@@ -591,6 +594,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
           return { kind: 'derived', value };
         },
         ledger,
+        qualifyRoot,
       );
       // Phase B has read: the phase-A bodies the ledger held are dropped.
       bodies.release();

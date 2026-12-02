@@ -533,13 +533,30 @@ describe('the selected Phase-B root dependency', () => {
   });
 
   it('admits the dependent body and path-only identity once the selected root body was read', () => {
-    const { shape, calls } = build({ profile, texts });
+    const { shape, calls } = build({ profile, texts, limits: { maxParsePassesPerSource: 14 } });
     if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
     expect(shape.rootIndexRead).toBe(true);
+    expect(shape.limitBreaches).toEqual([]);
     expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
     expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['baseline-spec', 'alpha'], ['roster-identity', 'atlas']]);
     expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
       [texts[root], texts[dependent], texts[independent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it.each([9, 13])('withholds both dependent sources when the Phase-B root exceeds %i parse passes', (cap) => {
+    const { shape, calls } = build({ profile, texts, limits: { maxParsePassesPerSource: cap } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.limitBreaches).toEqual([{ limit: 'maxParsePassesPerSource', declared: cap, observed: cap + 1, path: root }]);
+    const byPath = new Map(shape.sources.map((source) => [source.path, source]));
+    for (const path of [dependent, baseline]) {
+      expect(byPath.get(path)).toMatchObject({ record: unavailable, itemDenominator: { kind: 'unknown' } });
+    }
+    expect(byPath.get(independent)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['roster-identity', 'atlas']]);
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent]].map((text) => sha1Blob(encoder.encode(text))),
     );
   });
 

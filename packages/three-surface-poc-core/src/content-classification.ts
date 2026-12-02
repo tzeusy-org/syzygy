@@ -524,17 +524,31 @@ export function classifyManifestSources<T>(
   reader: ExactObjectReader,
   consume: (source: ManifestSource, text: string, record: ClassificationRecord & { readonly outcome: 'classified' }) => T,
   policy: SecretClassificationPolicy = PWB_SECRET_POLICY,
-  planRead?: (source: ManifestSource) => SourceReadPlan<T>,
+  planRead?: (source: ManifestSource, rootQualified?: boolean) => SourceReadPlan<T>,
   // The evaluation-wide ledger; when given, every detector run is a charged
   // registry pass on its source.
   ledger?: ResourceLedger,
+  qualifyRoot?: (entry: ClassifiedSource<T>) => boolean,
 ): ClassifiedPopulation<T> {
   const detectors = compileDetectors(policy);
   const input: ClassifyInput = { policy, detectors, manifest };
-  const plans = new Map(manifest.sources.map((source) => [source.path, planRead?.(source) ?? { kind: 'body' as const }]));
-  const bodySources = manifest.sources.filter((source) => plans.get(source.path)?.kind === 'body');
+  const classifyBody = (source: ManifestSource, read: ObjectReadRecord, text: string | undefined): ClassifiedSource<T> => {
+    const classification = classifySource(input, source, read, text, ledger?.chargeFor(source.path));
+    if (classification.kind === 'withheld') return { source, read, record: classification.record };
+    return { source, read, record: classification.record, value: consume(source, classification.text, classification.record) };
+  };
+  // The configured dependency needs the actual Phase-B result, including the
+  // parse budget. Settle the root once and retain its position in the results.
+  const rootSource = qualifyRoot === undefined ? undefined : manifest.sources.find((source) => source.rule === 'root-index');
+  const rootRead = rootSource === undefined ? undefined : readManifestSources({ sources: [rootSource] }, reader, (_source, text) => text)[0];
+  const rootEntry = rootRead === undefined ? undefined : classifyBody(rootRead.source, rootRead.record, rootRead.value);
+  const rootQualified = qualifyRoot === undefined ? undefined : rootEntry !== undefined && qualifyRoot(rootEntry);
+  const plannedSources = manifest.sources.filter((source) => source !== rootSource);
+  const plans = new Map(plannedSources.map((source) => [source.path, planRead?.(source, rootQualified) ?? { kind: 'body' as const }]));
+  const bodySources = plannedSources.filter((source) => plans.get(source.path)?.kind === 'body');
   const bodyReads = new Map(readManifestSources({ sources: bodySources }, reader, (_source, text) => text).map((entry) => [entry.source.path, entry]));
   const results: ClassifiedSource<T>[] = manifest.sources.map((source) => {
+    if (source === rootEntry?.source) return rootEntry;
     const plan = plans.get(source.path);
     if (plan?.kind === 'root-index-not-read') {
       const read: ObjectReadRecord = {
@@ -568,10 +582,7 @@ export function classifyManifestSources<T>(
     }
     const bodyRead = bodyReads.get(source.path);
     if (bodyRead === undefined) throw new Error(`no body-read result for ${source.path}`);
-    const { record: read, value: text } = bodyRead;
-    const classification = classifySource(input, source, read, text, ledger?.chargeFor(source.path));
-    if (classification.kind === 'withheld') return { source, read, record: classification.record };
-    return { source, read, record: classification.record, value: consume(source, classification.text, classification.record) };
+    return classifyBody(source, bodyRead.record, bodyRead.value);
   });
   const exclusions = results.flatMap((r) => (r.record.outcome === 'excluded' ? [r.record.exclusion] : []));
   const counts = classificationCounts(results.map((result) => result.record));

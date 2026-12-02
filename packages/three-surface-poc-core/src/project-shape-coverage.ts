@@ -570,6 +570,12 @@ function rootDisclosures(
   return { precedence, rootSummary };
 }
 
+// A root whose grammar fails was still read if its body was admitted and
+// classification and extraction stayed within limits.
+export function rootIndexBodyRead(entry: CoverageSourceInput | undefined): boolean {
+  return entry !== undefined && entry.record.outcome === 'classified' && entry.record.basis === 'body' && entry.value?.kind !== 'over-limit';
+}
+
 export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCoverage {
   const policy = input.policy ?? PWB_SECRET_POLICY;
   const sources = input.sources.map((entry) => sourceCoverage(entry, policy));
@@ -587,10 +593,7 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
     population.add(entry.source.path);
     for (const item of entry.value.items) admitted.push({ item, anchor: anchorOf(item, entry.record.contentDigest) });
   }
-  // The root index is read when its body is: admitted and within limits. A
-  // root whose grammar fails is still read.
-  const rootEntry = input.sources.find((entry) => entry.source.rule === 'root-index');
-  const rootIndexRead = rootEntry !== undefined && rootEntry.record.outcome === 'classified' && rootEntry.record.basis === 'body' && rootEntry.value?.kind !== 'over-limit';
+  const rootIndexRead = rootIndexBodyRead(input.sources.find((entry) => entry.source.rule === 'root-index'));
   const independentPaths = new Set(input.sources.filter(({ source }) => !sourceNeedsRootIndex(source)).map(({ source }) => source.path));
   const populationWithoutReadRootIndex = !rootIndexRead && independentPaths.size > 0;
   const rosterKeys = new Set(admitted.filter((a) => a.item.class === 'roster-identity').map((a) => a.item.key));
