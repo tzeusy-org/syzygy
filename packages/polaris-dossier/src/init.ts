@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { resolveCloneHead } from './clone-head.js';
 import { cloneGitDirShape, cloneStoreShape } from './clone-shape.js';
-import type { GateSources, GateState } from './gate-sources.js';
+import type { GateSources } from './gate-sources.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { deriveIdentity, normaliseIdentityOption, readLocator } from './launch-identity.js';
 import { governedSubject, type GovernedDecision } from './governed.js';
@@ -11,14 +11,12 @@ import { parseRunConfig, type RunConfigRefusal } from './run-config.js';
 import { DOSSIER_CONTENT_CLASSES, NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 import { createRunDirectory, stateRootViolation, type RunPorts } from './state-directory.js';
 import { isoOf } from './iso-of.js';
-import type { LaunchPorts, LaunchRefusal } from './launch.js';
-import type { CopyEnd } from './launch-copy.js';
 import { buildDossierScreen } from './screen.js';
 
 /** Declared local-source entry (033/046, D10). No consent, statement, act,
  * launch terminal or governance write is part of this operation. F-3 owns
  * acquisition; this entry reads the supplied pinned clone only. */
-export type InitStage = 'failure' | 'launch' | 'url' | 'config' | 'state-root' | 'repository' | 'start-gates' | 'policy' | 'visibility' | 'head' | 'revision' | 'clone-shape' | 'listing' | 'statement' | 'write';
+export type InitStage = 'url' | 'config' | 'state-root' | 'repository' | 'policy' | 'visibility' | 'head' | 'revision' | 'clone-shape' | 'listing' | 'write';
 
 export interface InitRefusal {
   readonly command: 'init';
@@ -26,15 +24,8 @@ export interface InitRefusal {
   readonly stage: InitStage;
   readonly reason: string;
   readonly refusals?: readonly RunConfigRefusal[];
-  readonly startGates?: { readonly registryEntry: GateState; readonly screeningPolicy: GateState };
-  readonly consentedRevisions?: readonly { readonly label: string; readonly commit: string }[];
   readonly objectRead?: ReturnType<GitObjectReadRefusal['toJSON']>;
   readonly governed?: GovernedDecision;
-  /** A launch refusal (REQ-polaris-generation-046, 047): what is missing and the command the operator runs next. */
-  readonly launch?: LaunchRefusal;
-  /** In a copy-class launch whose copy step started: the copy removed, or kept where its removal failed (REQ-polaris-generation-047). */
-  readonly copy?: CopyEnd | null;
-  readonly copyStatement?: string;
   /** Whether any repository object was read before the refusal (the path listing, by object identifier). */
   readonly objectsRead: boolean;
   readonly disclosures: readonly string[];
@@ -61,8 +52,6 @@ export interface InitRequest {
   readonly visibility?: 'public' | 'private';
   readonly identity?: string;
   readonly upstream?: string;
-  /** The command line the operator ran, which a launch refusal names. */
-  readonly command?: string;
   readonly configText: string;
   readonly stateRoot: string;
 }
@@ -72,17 +61,9 @@ export interface InitPorts extends RunPorts {
   readonly now: () => number;
   /** The object reader; the default is the re-hashing in-process reader. Injected only to observe that no read precedes the gates. */
   readonly openReader?: (options: PinnedObjectReaderOptions) => PinnedObjectReader;
-  /** Legacy acquisition adapter retained for F-3 callers; the declared local entry never invokes it. */
-  readonly launch?: Omit<LaunchPorts, 'sources' | 'now' | 'openReader' | 'copyRoot'>;
 }
 
 export { COPY_DIRECTORY } from './state-directory.js';
-
-/** init's output where an interrupt arrived after the run directory was written, in the run's class (R-PDJA-33-SLICE-CD-3 finding 5): a
- * copy-class run names its copy; a no-copy run's form is that no copy was made. */
-export const interruptAfterCreation = (copyDir: string | null): string => copyDir === null
-  ? 'An interrupt arrived after the run was created; the run is kept, and nothing was undone. No copy was made. Remove the run directory to discard it.'
-  : `An interrupt arrived after the run was created; the run is kept, with its copy at ${copyDir}, and nothing was undone. Remove the run directory and the copy to discard it.`;
 
 const DISCLOSURES = [
   'the clone\'s .git was checked at init to hold the pinned commit alone, and is not checked again; the working tree outside .git is not inspected, though the agent reads the checked-out files, so anything placed there, a nested repository included, is not seen by that check; nor is the content of the hook samples, info/exclude, description and index, or FETCH_HEAD\'s text other than identifiers; the clone\'s own config was checked, but global, system and environment git configuration (~/.gitconfig, /etc/gitconfig, GIT_CONFIG_*) is on the operator\'s host and was not',

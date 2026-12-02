@@ -5,15 +5,10 @@ import { tempDir } from '@syzygy/test-kit';
 import { describe, expect, it } from 'vitest';
 import { resolveCloneHead } from './clone-head.js';
 import { patchFs } from './fs-patch.testkit.js';
-import { readCloneSnapshot } from './launch-clone.js';
 import { readVerifyText } from './verify-text-run.js';
 
-// syzygy-3efd.83 (R-RUN-TREE-READ-BOUNDS-SPEC-1 finding 3): the three remaining stat-then-read readers of files an agent can write, the
-// clone's HEAD, references, packed-refs and configuration (REQ-polaris-generation-033 init, REQ-polaris-generation-047 launch) and the
-// `verify --text` file, read by the version 2.10 reader rule (`readBoundedFile`): one open without blocking, the type and size from that
-// descriptor, at most one byte past the bound. The bounds are the code's own and no requirement states them yet (syzygy-nffo); each is
-// written here as a literal: 4,096 bytes for a reference, 16,777,216 for packed-refs, 4,194,304 for the text. Every expected reason is a
-// literal written from the reader's own words before this change, so a file within its bound reads as it did.
+// syzygy-3efd.83: verify the bounded read of clone references (init) and the verify --text input.
+// Expected limits are literal: 4,096 bytes per reference, 16,777,216 for packed-refs and 4,194,304 for text.
 
 const A = 'a'.repeat(40);
 const REF_BOUND = 4096;
@@ -93,81 +88,6 @@ describe('init: the clone HEAD resolver reads HEAD, a loose branch and packed-re
   it('still resolves a branch within its bounds, loose or packed', () => {
     expect(resolveCloneHead(clone({ HEAD: 'ref: refs/heads/main\n', 'refs/heads/main': `${A}\n` }).root)).toMatchObject({ ok: true, commit: A, via: 'refs/heads/main' });
     expect(resolveCloneHead(clone({ HEAD: 'ref: refs/heads/main\n', 'packed-refs': `${A} refs/heads/main\n` }).root)).toMatchObject({ ok: true, commit: A, via: 'refs/heads/main' });
-  });
-});
-
-describe('launch: the clone snapshot reads HEAD, references, packed-refs and the configuration by the reader rule', () => {
-  it('refuses a FIFO, a directory and a symbolic link at HEAD, never blocking and never following the link', () => {
-    for (const plant of [fifo, directory, linkTo('/dev/zero')]) {
-      const { root, gitDir } = clone({ HEAD: plant });
-      expect(readCloneSnapshot(root)).toEqual({ ok: false, reason: `${path.join(gitDir, 'HEAD')} is not a regular file; it is refused, never followed` });
-    }
-  });
-
-  it('refuses a FIFO swapped in after the lstat that found the entry, never blocking', () => {
-    const { root, gitDir } = clone({ HEAD: fifo });
-    const head = path.join(gitDir, 'HEAD');
-    const regular = path.join(tempDir('syzygy-clone-ref-regular-'), 'file');
-    fs.writeFileSync(regular, 'ref: refs/heads/main\n');
-    // The race, staged: the lstat sees a regular file, as it would had the FIFO been swapped in just after it.
-    const restore = patchFs('lstatSync', (lstatSync) => ((p: fs.PathLike, ...rest: unknown[]) =>
-      (lstatSync as (...args: unknown[]) => fs.Stats)(path.resolve(String(p)) === head ? regular : p, ...rest)) as typeof fs.lstatSync);
-    let read: ReturnType<typeof readCloneSnapshot>;
-    try { read = readCloneSnapshot(root); } finally { restore(); }
-    expect(read).toEqual({ ok: false, reason: `${head} is not a regular file; it is refused, never followed` });
-  });
-
-  it('reads a HEAD of exactly 4,096 bytes and refuses one of 4,097', () => {
-    const atBound = clone({ HEAD: 'x'.repeat(REF_BOUND) });
-    expect(readCloneSnapshot(atBound.root)).toEqual({ ok: false, reason: 'HEAD is neither a full commit identifier nor a reference' });
-    const past = clone({ HEAD: 'x'.repeat(REF_BOUND + 1) });
-    expect(readCloneSnapshot(past.root)).toEqual({ ok: false, reason: `${path.join(past.gitDir, 'HEAD')} is larger than 4096 bytes` });
-  });
-
-  it('refuses a HEAD grown past 4,096 bytes after its size was taken', () => {
-    const { root, gitDir } = clone({ HEAD: `${A}\n${'x'.repeat(REF_BOUND - 41)}` });
-    const head = path.join(gitDir, 'HEAD');
-    expect(grownAfterFstat(head, REF_BOUND, () => readCloneSnapshot(root))).toEqual({ ok: false, reason: `${head} is larger than 4096 bytes` });
-  });
-
-  it('refuses packed-refs of 16,777,217 bytes from its size, and a directory there', () => {
-    const past = clone({ HEAD: `${A}\n`, 'packed-refs': sparse(PACKED_BOUND + 1) });
-    expect(readCloneSnapshot(past.root)).toEqual({ ok: false, reason: `${path.join(past.gitDir, 'packed-refs')} is larger than 16777216 bytes` });
-    const dir = clone({ HEAD: `${A}\n`, 'packed-refs': directory });
-    expect(readCloneSnapshot(dir.root)).toEqual({ ok: false, reason: `${path.join(dir.gitDir, 'packed-refs')} is not a regular file; it is refused, never followed` });
-  });
-
-  it('refuses a configuration that is a FIFO or past 16,777,216 bytes', () => {
-    for (const [plant, words] of [[fifo, 'is not a regular file; it is refused, never followed'], [sparse(PACKED_BOUND + 1), 'is larger than 16777216 bytes']] as const) {
-      const { root, gitDir } = clone({ HEAD: `${A}\n`, config: plant });
-      expect(readCloneSnapshot(root)).toEqual({ ok: false, reason: `${path.join(gitDir, 'config')} ${words}` });
-    }
-  });
-
-  // R83 review note 1: before this reader read by the rule it refused a file that grew while it was read, within its limit too; it still does.
-  it('refuses a HEAD grown within 4,096 bytes after its size was taken, as grown while being read', () => {
-    const { root, gitDir } = clone({ HEAD: `${A}\n` });
-    const head = path.join(gitDir, 'HEAD');
-    expect(grownAfterFstat(head, 41, () => readCloneSnapshot(root))).toEqual({ ok: false, reason: `${head} grew while being read` });
-  });
-
-  // R83 review note 3: a file removed between the existence look and the open is absent, never a refusal.
-  it('treats packed-refs removed after the lstat that found it as absent', () => {
-    const { root, gitDir } = clone({ HEAD: `${A}\n`, config: '[core]\n' });
-    const packed = path.join(gitDir, 'packed-refs');
-    const regular = path.join(tempDir('syzygy-clone-ref-regular-'), 'file');
-    fs.writeFileSync(regular, `${A} refs/heads/main\n`);
-    // The race, staged: the lstat sees a regular file, as it would had packed-refs been removed just after it.
-    const restore = patchFs('lstatSync', (lstatSync) => ((p: fs.PathLike, ...rest: unknown[]) =>
-      (lstatSync as (...args: unknown[]) => fs.Stats)(path.resolve(String(p)) === packed ? regular : p, ...rest)) as typeof fs.lstatSync);
-    let read: ReturnType<typeof readCloneSnapshot>;
-    try { read = readCloneSnapshot(root); } finally { restore(); }
-    expect(read).toMatchObject({ ok: true });
-  });
-
-  it('treats an absent packed-refs as none, opening nothing for it', () => {
-    const { root } = clone({ HEAD: `${A}\n`, config: '[core]\n' });
-    expect(readCloneSnapshot(root)).toMatchObject({ ok: true });
   });
 });
 

@@ -1,7 +1,7 @@
 import {
   LOCAL_AGENT_GIT_SOURCE_SIGNOFF_FORM, createPackageAdmissionRecordsPort, readDigestBoundActState, readPolicyActChain, readVersionedSignoffState,
   DECISIONS_DIR, SLOT, recorderTemplate,
-  type ActState, type ConsentedRevision, type DigestBoundAct, type DigestBoundActForm, type ExemptRecord, type ObservationRecordSummary, type PackageReaderFs, type RecorderTemplate,
+  type ActState, type ConsentedRevision, type DigestBoundAct, type DigestBoundActForm, type ExemptRecord, type PackageReaderFs, type RecorderTemplate,
   type VersionedSignoffForm,
 } from '@syzygy/polaris-generation-consent/live';
 import { readdir } from 'node:fs/promises';
@@ -10,7 +10,8 @@ import { readCommittedPolicy, type PolicySnapshot } from './policy-snapshot.js';
 import type { DrawerStatement } from './governed.js';
 import { normaliseUrl } from './launch-identity.js';
 
-/** The records Syzygy's start gates read (REQ-polaris-generation-033, 036), each re-read on every call and never cached.
+/** Record readers for dossier execution and historical evidence tools, re-read on every call and never cached.
+ * The declared-source path uses the committed screening policy. The brief and execution choice still check D9.
  *
  * Every source establishes "in force" by the act cross-check of RFC3-16(a): an owner-act record in its recorder's form whose argument
  * is the sha256 of the artifact's current bytes and whose instant is not after `now`; never by a status word or a file's presence
@@ -64,10 +65,6 @@ export interface GateSources {
    * REQ-polaris-generation-047 ("unless its named identifier is named by an in-force observation consent made by another act"). It reads the
    * same records as `observationConsentFor` and nothing else. */
   readonly observationConsentNaming: (revision: string) => Promise<ConsentAnswer>;
-  /** Every observation consent these sources hold, in any state, with its subject, `Upstream:` URL as written and admitted revisions:
-   * the records "made by any other act" that REQ-polaris-generation-046 matches by identity, by normalised `Upstream:` URL, by the pinned
-   * revision or by a parent. Refused, never empty, when the records cannot be read. Grants nothing. */
-  readonly observationRecords: () => Promise<{ readonly ok: true; readonly records: readonly ObservationRecordSummary[] } | { readonly ok: false; readonly why: string }>;
   readonly registryEntry: () => Promise<GateState>;
   /** The classification and screening policy that covers public sources: one policy file carries both (the public-source scope of
    * `project:syzygy`'s secret-classification policy), under one act chain. */
@@ -76,14 +73,7 @@ export interface GateSources {
   readonly rfc720Ruling: () => Promise<GateState>;
   readonly projectInput: ProjectInputSource;
   readonly providerStatements: ProviderStatementSource;
-  /** These sources without launch consent records, where they were added (`withLaunchRecords`): what "an observation consent made by
-   * another act" is decided from (REQ-polaris-generation-047's first branch and class rule; 046's records "made by any other act").
-   * Absent, these sources hold no launch record. */
-  readonly otherActs?: GateSources;
 }
-
-/** The sources an "another act" decision reads: never a launch consent record (R-PDJA-33-SLICE-B-1 finding 1). */
-export const otherActsOf = (sources: GateSources): GateSources => sources.otherActs ?? sources;
 
 /** The implementation the source-acquisition registry entry must name for the dossier's reads (git-object-reader.ts): the local-agent
  * entry, signed off by version tag (`LOCAL_AGENT_GIT_SOURCE_SIGNOFF_FORM`), names it with implementation version 1.0.0. */
@@ -544,8 +534,6 @@ export function createPackageGateSources(options: PackageGateSourceOptions): Gat
       const answer = await port.check({ kind: 'observation-consent', repositoryId, revision });
       return answer.satisfied ? { satisfied: true, record: answer.record } : { satisfied: false, why: answer.why };
     },
-    observationRecords: async () => (port.observationRecords === undefined
-      ? { ok: false, why: 'the admission records port cannot list its observation records' } : port.observationRecords()),
     observationConsentNaming: async revision => {
       if (port.observationConsentNaming === undefined) return { satisfied: false, why: 'the admission records port cannot answer by revision alone' };
       const answer = await port.observationConsentNaming(revision);

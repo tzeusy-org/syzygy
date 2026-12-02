@@ -2,7 +2,6 @@ import * as path from 'node:path';
 import { CLASS_NOT_CONSENTED, unconsentedClass } from './class-gate.js';
 import { BLOB_MODES, GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions, type TreeEntry } from './git-object-reader.js';
 import { screenLoaderOf, type DossierScreen, type DossierScreenSubject, type ScreenLoader } from './screen.js';
-import type { VisibilityOf } from './source-visibility-gate.js';
 
 /** The path-only census of what the review session will not see (owner direction OWNER-DIRECTION-REDIS-SCREENING-NEXT-2026-11-03,
  * item 1; bead syzygy-mea.3).
@@ -96,8 +95,6 @@ export interface CensusInput {
 
 export interface CensusDeps {
   readonly loadScreen?: ScreenLoader;
-  /** The visibility decision the default loader asks under version 8 (`screenLoaderOf`); by default it reads the consent records. */
-  readonly visibilityOf?: VisibilityOf;
   readonly openReader?: (options: PinnedObjectReaderOptions) => PinnedObjectReader;
 }
 

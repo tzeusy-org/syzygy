@@ -2,17 +2,11 @@ import { commitPolicyFixture, policyFixture } from './full-run.testkit.js';
 import { DOSSIER_POLICY_PATH } from './policy-snapshot.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { DECISIONS_DIR, POLICY_PATH } from '@syzygy/polaris-generation-consent';
-import { loadRecorderForms, renderPolicyAct } from '@syzygy/polaris-generation-consent/testing';
-import { sha256 } from '@syzygy/support';
 import { tempDir } from '@syzygy/test-kit';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { NON_PUBLIC_SUCCESSOR, policyAdmitsNonPublic } from './launch-cli.js';
 import { buildDossierScreen, loadDossierScreen, type DossierScreen } from './screen.js';
 import { V7, V8 } from './screening-v8.testkit.js';
-import type { VisibilityDecision } from './source-visibility-gate.js';
 
-await loadRecorderForms();
 
 /** Screening scope version 8 (variant `pv`) in the dossier's screen. A public repository is screened exactly as under version 7, which
  * keeps the existing Redis consent's runs as they are; a private one never retains a body as redacted-span; and a policy without
@@ -80,13 +74,6 @@ describe.runIf(V7 !== null)('a policy without sourceVisibility (version 7)', () 
 
 describe('declared source visibility and committed policy loading', () => {
   const NOW = Date.UTC(2026, 10, 10);
-  const recordsRoot = (policy: string): string => {
-    const root = tempDir('dossier-screen-v8-legacy-');
-    for (const [rel, body] of [[POLICY_PATH, policy], [`${DECISIONS_DIR}/PWB-SECRET-CLASSIFICATION-POLICY-PUBLIC-SOURCE-SCOPE-ACT.md`, renderPolicyAct(sha256(policy), '2026-10-04', '2026-10-04T10:00:00Z')]] as const) {
-      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), body);
-    }
-    return root;
-  };
   it('uses the declaration, with private as the conservative default', async () => {
     const root = commitPolicyFixture(tempDir('dossier-screen-declared-'), policyFixture().bytes);
     const pub = await loadDossierScreen(root, NOW, { ...REDIS, visibility: 'public' });
@@ -101,9 +88,5 @@ describe('declared source visibility and committed policy loading', () => {
     fs.appendFileSync(path.join(root, DOSSIER_POLICY_PATH), ' ');
     expect(await loadDossierScreen(root, NOW)).toMatchObject({ ok: false });
   });
-  it('the launch admits a repository not declared public only under version 8 (REQ-polaris-generation-046, line 25)', async () => {
-    expect(await policyAdmitsNonPublic(recordsRoot(V8), NOW)).toEqual({ admitted: true, successor: NON_PUBLIC_SUCCESSOR });
-    if (V7 !== null) expect(await policyAdmitsNonPublic(recordsRoot(V7), NOW)).toEqual({ admitted: false, successor: NON_PUBLIC_SUCCESSOR });
-    expect(await policyAdmitsNonPublic(recordsRoot(V8), Date.UTC(2026, 9, 1))).toEqual({ admitted: false, successor: NON_PUBLIC_SUCCESSOR });
-  });
+
 });
