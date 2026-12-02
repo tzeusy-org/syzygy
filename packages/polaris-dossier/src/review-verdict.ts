@@ -92,6 +92,7 @@ export function validateVerdict(verdict: Readonly<Record<string, unknown>>, buil
   // block. Either entry marked accurate or supported is refused, and so is either value on an entry it does not fit.
   const standing = standingBySubject(built.spans);
   const withheldBlocks = new Set(claimBlocks.filter((block) => isWithheldItem(block.value, standing.draft)).map((block) => text(block.value['id'])));
+  for (const id of built.withheldPillarBlocks ?? []) withheldBlocks.add(id);
   const judgements = new Set(claimBlocks.filter((block) => isUncitedJudgement(block.value)).map((block) => text(block.value['id'])));
   const withheldEntries = new Set(list(built.inventory.doc['entries']).filter(isRecord).filter((entry) => isWithheldItem(entry, standing.inventory)).map((entry) => text(entry['id'])));
   const fit = (key: string, idKey: string, valueKey: string, held: ReadonlySet<string | undefined>, judged: ReadonlySet<string | undefined>, judgedAs: string | null): void => {

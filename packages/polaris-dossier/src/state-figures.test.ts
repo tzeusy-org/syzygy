@@ -395,7 +395,7 @@ describe('state figure: plan, fit and advice (version 2.67)', () => {
 describe('state figure: the schema document (version 2.67)', () => {
   it('offers the state kind with its two members', () => {
     const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
-    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v27');
+    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v28');
     const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
     const state = arms.filter((arm) => JSON.stringify(arm['properties']['kind']['enum']) === '["state"]');
     expect(state.length).toBe(1);
@@ -424,8 +424,9 @@ const oldNames = (version: string): Doc => {
   s1['walk'] = { figure: 'machine', steps: [{ element: 'm-idle', block: 'p1' }, { element: 'm-run', block: 'p2' }] };
   return doc;
 };
+const digest = (body: string): string => createHash('sha256').update(body, 'utf8').digest('hex');
 const digests = (files: ReadonlyMap<string, string>): Record<string, string> =>
-  Object.fromEntries([...files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, body]) => [name, createHash('sha256').update(body, 'utf8').digest('hex')]));
+  Object.fromEntries([...files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, body]) => [name, digest(body)]));
 
 describe('state figure: the old names stay graph kinds (version 2.67)', () => {
   it('passes check in v20 and v23 with no finding, and names no state structure', async () => {
@@ -529,14 +530,33 @@ const V266_SEQUENCE: Readonly<Record<string, string>> = {
 /** The v22 sequence draft of the width-rules scenario. */
 const SEQ = (): Doc => kinded('talk', 'sequence', { participants: [part('client', 'Client'), part('server', 'Server')], messages: [move('m1', 'client', 'server', 'Get a key')] });
 
-describe('state figure: byte identity with version 2.66', () => {
-  it('renders the v20 old-names draft as version 2.66 does, every file', async () => {
-    expect(digests((await rendered(A, oldNames(V20))).files)).toEqual(V266_OLD_NAMES);
+const PILLAR_LEGACY_NOTICE = '<p>Pillars not accounted</p>';
+
+describe('state figure: byte identity with version 2.66 after the v2.88 legacy notice', () => {
+  it('keeps the v20 old-names pages and measures the legacy notice', async () => {
+    const { files } = await rendered(A, oldNames(V20));
+    const index = files.get('index.html')!;
+    expect(index.split(PILLAR_LEGACY_NOTICE)).toHaveLength(2);
+    expect(digest(index.replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_OLD_NAMES['index.html']);
+    expect(digests(files)).toEqual({
+      ...V266_OLD_NAMES,
+      'index.html': '7f985ac43f4763ed26f16ff5d77a03721ea1cd67cd072a2c01faa24d595d465c',
+      'size-report.html': 'f216c22293d9319839a7b2605d14747f8589993fabdc0b7c131d5affc2386d3b',
+      'size-report.json': '1425d2e585c0543c0b35181844d150cc4d52e378ac9d6d8632a3aa658bac4de0',
+    });
   });
 
-  it('renders a v22 sequence draft as version 2.66 does, with no state width rule, badge or key rule', async () => {
+  it('keeps the v22 sequence pages without the state width, badge or key rules', async () => {
     const { files } = await rendered(A, draftOf([SEQ()], V22));
-    expect(digests(files)).toEqual(V266_SEQUENCE);
+    const index = files.get('index.html')!;
+    expect(index.split(PILLAR_LEGACY_NOTICE)).toHaveLength(2);
+    expect(digest(index.replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_SEQUENCE['index.html']);
+    expect(digests(files)).toEqual({
+      ...V266_SEQUENCE,
+      'index.html': '839e6764f04e16ccf1635ab442b96041c0423dd844102b9c977b94ef9c24878b',
+      'size-report.html': '06c606f241241b2a3fb765a0ed3bb68809d7c6a0f692f22c2908513ba113c783',
+      'size-report.json': '82bb5e6b2a3aa0aef703a01caa6b8e71a5e4b3c35790a4bb4d8f0364015cfaff',
+    });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');
       expect(body, name).not.toContain('circle.badge');

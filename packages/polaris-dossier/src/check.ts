@@ -1,9 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { BoundedJsonError, parseBoundedJson } from '@syzygy/polaris-generation-core/live';
+import { BoundedJsonError, lineCount, parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialStepResult } from './credential-probe.js';
-import { SESSION_ID_PATTERN } from './draft-schema.js';
+import { hasPillarForm, SESSION_ID_PATTERN } from './draft-schema.js';
 import { executionFlags } from './execution-flags.js';
 import { GitObjectReadRefusal, openPinnedObjectReader } from './git-object-reader.js';
 import { isoOf } from './iso-of.js';
@@ -16,8 +16,9 @@ import { REVISION_FILE, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { figureFitClass, readerAdvice, type ReaderAdvice } from './reader-advice.js';
 import { RUN_ADVICE_FILE, computeRunAdvice, mechanismEntries, writeRunAdvice } from './run-advice.js';
 import { figureFit, type FigureFit } from './figure-fit.js';
+import { admittedSectionPaths, pillarDepthAdvice, type PillarDepthAdvice } from './pillar-check.js';
 import { readingDifference, readingLedger, type ReadingDifference, type ReadingLedger } from './reading-ledger.js';
-import { isWithheldElement, reviewReachAdvice, type ReviewReachAdvice } from './review-reach.js';
+import { citationReach, isWithheldElement, reviewReachAdvice, type ReviewReachAdvice } from './review-reach.js';
 import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './census.js';
 import { deriveStructure, deriveTreeFacts, premiseHeldPaths, secretOrUnder, structureUnknown, type StructureRecord, type TreeFacts } from './derive.js';
 import { inventoryCoverageAdvice, type InventoryCoverageAdvice } from './inventory-coverage.js';
@@ -33,7 +34,7 @@ import { declaresRecognizer, deriveReferenceTablesCounted, referenceTablesUnknow
 import { declaresHarvester, deriveHarvests, harvestsUnknown, type Harvests } from './harvests.js';
 import { SHIPPED_PACKS, injectedPacksRefusal, selectShapePacks } from './shape-packs.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
-import { type Derived, type SubjectRules, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
+import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
 import { BASE_BASIS, type BaseContext, type ResolvedBase, admitOf, baseNestingFindings, checkBaseMaps, readBases } from './derived-base.js';
 import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFindings, modelUndecided, undecidedViews } from './system-model.js';
@@ -120,7 +121,7 @@ export interface SubjectPlan<R extends object, G> {
   readonly checksDir: string;
   /** The file checked when none is named, or why none is. */
   readonly defaultFile: (run: string) => string;
-  readonly rules: (pinned: string, declared: RunConfig) => SubjectRules;
+  readonly rules: (pinned: string, declared: RunConfig, poleLimit: number) => SubjectRules;
   readonly gate: (run: string, doc: unknown) => SubjectGate<G>;
   readonly record: (checked: CheckedRevision, found: G, declared: RunConfig) => R;
   readonly disclosures: readonly string[];
@@ -129,7 +130,7 @@ export interface SubjectPlan<R extends object, G> {
 /** `screenCensus` (`census.ts`), `structureRecord` (`derive.ts`), `referenceTables` (`reference-tables.ts`, version 2.72), `harvests` (`harvests.ts`, version 2.75), `readerAdvice` (`reader-advice.ts`), `reviewReach` (`review-reach.ts`) and `inventoryCoverageAdvice` (`inventory-coverage.ts`) and `questionKindAdvice` (`question-kinds.ts`) are on `check`'s report only: advice to the author, never written
  * to the check record and never a finding. */
 /** The record part is the record written: the full record, or its bounded form (version 2.10), whose report adds `findingsLeftOut`. */
-export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly referenceTables?: ReferenceTables; readonly harvests?: Harvests; readonly readerAdvice?: ReaderAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly topUnitAdvice?: TopUnitAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
+export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly referenceTables?: ReferenceTables; readonly harvests?: Harvests; readonly readerAdvice?: ReaderAdvice; readonly pillarDepthAdvice?: readonly PillarDepthAdvice[]; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly topUnitAdvice?: TopUnitAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
 export type SubjectResult<R extends object> = Outcome<SubjectReport<R>, CheckRefusal>;
 
 const DRAFT_PLAN: SubjectPlan<CheckRecord, null> = {
@@ -138,7 +139,7 @@ const DRAFT_PLAN: SubjectPlan<CheckRecord, null> = {
   frozenDir: RUN_LAYOUT.drafts,
   checksDir: RUN_LAYOUT.checks,
   defaultFile: (run) => path.join(run, RUN_LAYOUT.drafts, DEFAULT_DRAFT),
-  rules: (pinned, declared) => draftRules(pinned, declared.maxQuestions, poleLimitOf(declared)),
+  rules: (pinned, declared, poleLimit) => draftRules(pinned, declared.maxQuestions, poleLimit),
   gate: () => ({ ok: true, found: null }),
   record: (checked, _found, declared) => ({
     format: CHECK_RECORD_FORMAT,
@@ -269,7 +270,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   else {
     let derived: Derived;
     try {
-      derived = await deriveFindings(doc, { pinned, screen, reader }, plan.rules(pinned, declared));
+      derived = await deriveFindings(doc, { pinned, screen, reader }, plan.rules(pinned, declared, poleLimitOf(declared, checked.record.defaultPoleLimit)));
     } catch (cause) {
       if (cause instanceof GitObjectReadRefusal) return refuse('object-read', `an object at the pinned revision could not be read: ${cause.message}`, { objectRead: cause.toJSON() });
       throw cause;
@@ -582,6 +583,24 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // A terminology item is linked only where it is not a withheld item, by the predicate the render's glossary reads (R52-CODE note 1).
   const termOrder = plan.command === 'check' && parseFault === null ? termOrderAdvice(paged, (value) => screen.screenBody(value) === 'secret-detector-match',
     (item) => isWithheldElement(item, { citedBlobs, admitted, screen, consented: checked.contentClasses })) : undefined;
+  let depthAdvice: readonly PillarDepthAdvice[] | undefined;
+  if (plan.command === 'check' && shapeValid && isRecord(doc) && hasPillarForm(doc['schemaVersion'])
+      && identities.findings.length === 0 && (!credential.required || credential.passed)) {
+    const lineCounts = new Map<string, number>();
+    const reachInputs = { citedBlobs, admitted, screen, consented: checked.contentClasses };
+    const support = admittedSectionPaths(collectCitations(doc), ({ value }, path, end) => {
+      const blob = admitted.get(path);
+      if (blob === undefined) return false;
+      let lines = lineCounts.get(path);
+      if (lines === undefined) {
+        lines = blob.retainedLines?.length ?? lineCount(blob.raw);
+        lineCounts.set(path, lines);
+      }
+      if (end > lines) return false;
+      try { return citationReach(value, reachInputs) === 'reaches-review'; } catch { return false; }
+    });
+    depthAdvice = pillarDepthAdvice(doc, support);
+  }
   const sourceExample = full && plan.command === 'check' && shapeValid && isRecord(doc)
     ? sourceExampleAdvice(doc) : undefined;
   // Version 2.33: a v14 draft with no schema finding has figure advice; a failure to compute it leaves the member out, never fails check.
@@ -610,7 +629,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     command: plan.command, run, checkFile, ...written, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
     ...(structureRecord === undefined ? {} : { structureRecord }), ...(referenceTables === undefined ? {} : { referenceTables }),
     ...(harvests === undefined ? {} : { harvests }),
-    ...(advice === undefined ? {} : { readerAdvice: advice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),
+    ...(advice === undefined ? {} : { readerAdvice: advice }), ...(depthAdvice === undefined ? {} : { pillarDepthAdvice: depthAdvice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),
     ...(visibility === null ? {} : { reviewVisibility: visibility }),
     ...(coverage === undefined ? {} : { inventoryCoverageAdvice: coverage }),
     ...(kinds === undefined ? {} : { questionKindAdvice: kinds }),

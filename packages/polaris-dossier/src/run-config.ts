@@ -27,16 +27,19 @@ export interface RunConfig {
   readonly maxQuestions: number;
   readonly audience: string;
   readonly operatorIsOwner: boolean;
-  /** The most Poles a schema-v4 draft may declare (dossier spec v1.5), as declared; null when the operator declared none, and the
-   * limit is then `DEFAULT_POLE_LIMIT`. Kept apart from the default so an undeclared limit is never written into run.json. */
+  /** The operator's Pole limit when declared. The recorded implicit default is a separate fact. */
   readonly poleLimit: number | null;
 }
 
-/** The Pole limit when the run declares none (dossier spec v1.5: "Unlike the run limits above, the Pole limit has a default, five"). */
+/** The implicit limit of retained records predating the recorded default. */
 export const DEFAULT_POLE_LIMIT = 5;
 
-/** The Pole limit in force for a run. */
-export const poleLimitOf = (config: Pick<RunConfig, 'poleLimit'>): number => config.poleLimit ?? DEFAULT_POLE_LIMIT;
+/** The implicit limit selected for a newly initialized operator-agent run. */
+export const CURRENT_DEFAULT_POLE_LIMIT = 6;
+
+export function poleLimitOf(config: Pick<RunConfig, 'poleLimit'>, recordedDefault?: typeof CURRENT_DEFAULT_POLE_LIMIT): number {
+  return config.poleLimit ?? recordedDefault ?? DEFAULT_POLE_LIMIT;
+}
 
 export type RunConfigRefusalKind =
   | 'unreadable-json' | 'not-an-object' | 'unknown-field' | 'execution-choice-in-config'

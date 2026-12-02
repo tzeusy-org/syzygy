@@ -179,7 +179,7 @@ describe('deployment view (rule deployment-view version 1, version 2.77)', () =>
     expect(DEPLOYMENT_VIEW_RULE).toEqual({ id: 'deployment-view', version: 1 });
   });
 
-  it('reads table v2 as table v1, every row and kind unchanged, with one derived view on the deployment row, for v26 alone (R42-CODE N4)', () => {
+  it('reads table v2 as table v1, every row and kind unchanged, with one derived view on the deployment row, for v26 and its successors (R42-CODE N4)', () => {
     const V1_ROWS = {
       'building-blocks': ['containment', 'boundary', 'dependency'], runtime: ['flow', 'sequence', 'swimlane', 'state', 'lifecycle', 'state-machine'],
       deployment: ['placement'], workflow: ['sequence', 'swimlane'], alternatives: ['matrix'], narrative: [],
@@ -189,7 +189,7 @@ describe('deployment view (rule deployment-view version 1, version 2.77)', () =>
     expect(PAGE_VIEW_DERIVED_V2['deployment']).toEqual([DEPLOYMENT_VIEW_RULE.id]);
     expect([PAGE_VIEW_TABLE_ID, PAGE_VIEW_TABLE_V2_ID]).toEqual(['polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2']);
     expect(['polaris-dossier-local-draft-v23', 'polaris-dossier-local-draft-v24', 'polaris-dossier-local-draft-v25', 'polaris-dossier-local-draft-v26', 'polaris-dossier-local-draft-v27', 'polaris-dossier-local-draft-v28']
-      .map(pageViewTableOf)).toEqual([null, 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2', 'polaris-dossier-page-views-v2', null]);
+      .map(pageViewTableOf)).toEqual([null, 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2', 'polaris-dossier-page-views-v2', 'polaris-dossier-page-views-v2']);
   });
 });
 
