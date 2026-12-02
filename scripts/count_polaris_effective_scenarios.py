@@ -2583,6 +2583,7 @@ AMENDMENT_LABELS = (
     ("tord", "tord", "term order"),
     ("leanrun", "leanrun", "URL lean run"),
     ("urlalign", "urlalign", "attended URL supervisor"),
+    ("attended_view", "attended_view", "attended operator view"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )
