@@ -82,11 +82,36 @@ PY
 - **THEN** an authored page may add that depth using the normal pinned references and evidence labels
 - **AND** a candidate with a zero-only reading section fails the design review for that page
 
-#### Scenario: Refused evidence yields a scoped disclosure
+#### Scenario: Missing support stays Unknown
 
-- **WHEN** the skill proposes a claim with no current admitted support or a reference fails the core's versioned screen
-- **THEN** the applicable check refuses the effect or the visible claim carries a scoped Unknown with its reason
-- **AND** the appendix supplies the one visible omission record and a stable link reaches it from the affected reading path without carrying excluded content
+- **WHEN** a claim in an otherwise admissible draft has no current admitted support
+- **THEN** the affected claim is Unknown with its reason in both projections
+- **AND** a stable link reaches the omission's safe disclosure from the affected reading passage
+
+#### Scenario: Refused evidence stays excluded
+
+- **WHEN** matching or unclassifiable material fails the versioned required screen for a proposed reference
+- **THEN** the core refuses the affected effect, withholds a candidate that fails a required check, and keeps the material out of artifacts, machine views and provider payloads
+- **AND** the run records the safe exclusion reason and any otherwise admissible view links to its disclosure without the excluded bytes
+
+#### Scenario: The D11 disclosure survives without a page
+
+- **WHEN** the authoring session has the disclosed D11 raw-clone view for the declared provider and the run closes without pages
+- **THEN** the run record still discloses the unscreened raw reads and that a secret in the clone may have reached that provider, with uncaptured transmissions Unknown
+- **AND** a rendered run also has the disclosure in its human appendix and in every rendered page's machine form, and Syzygy screens material the author returns in either case
+
+#### Scenario: A checked citation identifies its claim and target
+
+- **WHEN** a non-quotation assertion has a resolvable but unrelated link, and a separate assertion has a covering admitted anchor to its exact target state
+- **THEN** the core checks identity, admission and target resolution and keeps each claim-to-anchor association in both projections
+- **AND** the independent fidelity verdict identifies the unsupported assertion and can support the covered one on its own evidence
+- **AND** any non-normative or epistemically labeled alternative retains its designation in both projections
+
+#### Scenario: The independent design verdict covers unlinked routes
+
+- **WHEN** the frozen site has a declared useful reading path and a valid exact-source or review evidence destination, and also emits an unplanned populated legacy report
+- **THEN** the independent design reviewer counts the entire site-route population, recognizes the evidence destination, and records a finding for the unplanned report
+- **AND** the core counts only a verdict bound to the exact reviewed site, and author preparation carries no independent verdict
 
 #### Scenario: Review binds the delivered bytes
 
