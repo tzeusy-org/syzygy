@@ -24,6 +24,7 @@ import {
   type RenderingTier,
   type UnknownReason,
 } from '@syzygy/cap1-core';
+import { isRecord } from '@syzygy/support';
 
 import { discloseAuthority, type AuthorityDisclosure } from './authority-disclosure.js';
 import {
@@ -43,7 +44,7 @@ import {
   type FixedUnknown,
   type SecretClassificationPolicy,
 } from './content-classification.js';
-import { createExactObjectReader } from './git-object-reader.js';
+import { admitExactObjectRead, createExactObjectReader } from './git-object-reader.js';
 import {
   buildProjectShapeCoverage,
   rootIndexBodyRead,
@@ -56,7 +57,7 @@ import {
   type SourceCoverage,
   type SurfacedUnenumeratedHeading,
 } from './project-shape-coverage.js';
-import { PROJECT_ACCOUNT_KEYS, extractBaselineSpec, extractSource, type ProjectAccountKey, type SourceExtraction } from './project-shape-extraction.js';
+import { PROJECT_ACCOUNT_KEYS, extractSource, unreadableProfileClasses, type ProjectAccountKey, type SourceExtraction } from './project-shape-extraction.js';
 import {
   type ExtractionClass,
   type ManifestSource,
@@ -575,21 +576,24 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         ? rootIndexBodyRead
         : undefined;
       // Policy before admission (P2.4), literal grammar (P2.5) on the transient body.
+      const unreadableClasses = unreadableProfileClasses(profile);
       const population = classifyManifestSources<SourceExtraction>(
         observation.manifest,
         reader,
-        (source, text) => extractSource(source, text, ledger.chargeFor(source.path), profile),
+        (source, text) => extractSource(source, text, ledger.chargeFor(source.path), profile, unreadableClasses),
         policy,
         (source, rootQualified) => {
           if (source.treePopulation?.rootIndexRequired === true && rootQualified !== true) {
             return { kind: 'root-index-not-read' };
           }
           if (source.rule !== 'baseline-spec-tree') return { kind: 'body' };
-          const extracted = extractBaselineSpec(source.path);
-          const value: SourceExtraction = extracted.kind === 'items'
-            ? { kind: 'extracted', path: source.path, classes: source.extractionClasses, items: extracted.items, denominators: { 'baseline-spec': extracted.items.length } }
-            : { kind: 'unknown', path: source.path, classes: source.extractionClasses, failure: extracted.failure, failures: [extracted.failure] };
-          return { kind: 'derived', value };
+          // Refused metadata takes the existing exact-reader refusal path.
+          // Those paths cannot reach a Git blob command.
+          if (source.anchor.kind !== 'blob'
+              || admitExactObjectRead(tree, source.path, source.anchor.objectId).kind === 'refused') {
+            return { kind: 'body' };
+          }
+          return { kind: 'derived', value: extractSource(source, '', undefined, profile, unreadableClasses) };
         },
         ledger,
         qualifyRoot,
@@ -601,26 +605,23 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         degradationState: PWB_FAILURE_STATES.sourceMissingOrUnreadable.degradationState,
         unknownReason: PWB_FAILURE_STATES.sourceMissingOrUnreadable.unknownReason,
       };
-      const classesForPillar: Readonly<Record<PillarKey, readonly ExtractionClass[]>> = {
-        'heart-and-soul': ['project-account-section', 'principle', 'success-criterion', 'catalog-entry'],
-        'legends-and-lore': ['design-contract'],
-        // Baseline-spec identity is owned by the independent exact-tree rule,
-        // not by an optional openspec/README.md body.
-        'spec-and-spine': [],
-        'lay-and-land': ['topology-component'],
-        'craft-and-care': ['craft-policy'],
-      };
-      const uncoveredDiscovery = observation.manifest.pillars.filter(
-        (pillar) => pillar.state === 'unknown' && !observation.manifest.sources.some(
-          (source) => source.pillar === pillar.key && source.extractionClasses.some((cls) => classesForPillar[pillar.key].includes(cls)),
-        ),
-      );
+      const discoveryUncertainties = observation.manifest.pillars.flatMap(pillar => {
+        if (pillar.state !== 'unknown') return [];
+        const classes = profile.extractionClasses.filter(cls => profile.grammarRows.some(row =>
+          row.class === cls && isRecord(row.source) && 'pillar' in row.source && row.source.pillar === pillar.key));
+        const recorded = new Set(observation.manifest.sources
+          .filter(source => source.pillar === pillar.key)
+          .flatMap(source => source.extractionClasses));
+        const unrecorded = classes.filter(cls => !recorded.has(cls));
+        // A classless pillar still contributes uncertainty to the project as a whole.
+        return classes.length > 0 && unrecorded.length === 0 ? [] : [{ classes: unrecorded, unknown: discoveryUnknown }];
+      });
       // Coverage and precedence (P2.6).
       const coverage = buildProjectShapeCoverage({
         sources: population.results,
         policy,
-        discoveryUncertainties: uncoveredDiscovery
-          .map((pillar) => ({ classes: classesForPillar[pillar.key], unknown: discoveryUnknown })),
+        unreadableClasses,
+        discoveryUncertainties,
       });
 
       const evaluationId = authority.evaluationId;
@@ -673,7 +674,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       // reason is secondary (PWB-REQ-007: exactly one primary). Observer
       // degradation is disclosed as data beside it; the population never
       // shrinks, so every degraded source is itself an Unknown member.
-      const discoveryReasons = uncoveredDiscovery.length > 0
+      const discoveryReasons = discoveryUncertainties.length > 0
         ? [PWB_FAILURE_STATES.sourceMissingOrUnreadable.unknownReason]
         : [];
       const memberReasons = [

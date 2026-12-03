@@ -24,7 +24,7 @@
 // the PWB-REQ-005 gate admits, and only for the paths listed in
 // `phaseAReads`. Rules 3 and 4 use tree metadata alone.
 
-import { deepFreeze, sha256 } from '@syzygy/support';
+import { deepFreeze, isRecord, sha256 } from '@syzygy/support';
 
 import {
   indexGitTree,
@@ -40,6 +40,7 @@ import {
   recognizeCodeContexts,
   spanRangesWithin,
 } from './markdown-code-context.js';
+import { grammarRowsFor } from './project-shape-grammar-rows.js';
 import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile, type TreeRule } from './project-shape-profile.js';
 import {
   BUILT_IN_PROJECT_SHAPE_DISCOVERY,
@@ -190,6 +191,9 @@ export function manifestProfileError(profile: ProjectShapeProfile): InvalidManif
     return { kind: 'invalid-input', reason: `profile index depth must be ${PWB_INDEX_DEPTH} for this discovery traversal` };
   }
   if (!isProfilePath(profile.rootIndex)) return { kind: 'invalid-input', reason: 'invalid profile root index path' };
+  if (!Array.isArray(profile.grammarRows) || !profile.grammarRows.every(isRecord) || !Array.isArray(profile.extractionClasses)) {
+    return { kind: 'invalid-input', reason: 'invalid profile extraction rows' };
+  }
   for (const rule of SOURCE_RULES) {
     const requiresRoot = profile.sourceRules[rule];
     if (typeof requiresRoot !== 'boolean' || (!isTreeRule(rule) && !requiresRoot)) {
@@ -310,13 +314,7 @@ function extractionClassesFor(
   pillar?: PillarKey,
   relativePath?: string,
 ): readonly ExtractionClass[] {
-  const bound = new Set<ExtractionClass>();
-  for (const { class: cls, source } of profile.grammarRows) {
-    if (source.rule !== rule) continue;
-    if ('pillar' in source && source.pillar !== pillar) continue;
-    if ('relativePath' in source && source.relativePath !== relativePath) continue;
-    bound.add(cls);
-  }
+  const bound = new Set(grammarRowsFor(profile, { rule, pillar, relativePath }).map(row => row.class));
   return profile.extractionClasses.filter(cls => bound.has(cls));
 }
 

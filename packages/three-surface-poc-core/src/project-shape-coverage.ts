@@ -423,6 +423,7 @@ interface CoverageInput {
   // there is no seam for injected facts or rules.
   readonly sources: readonly CoverageSourceInput[];
   readonly policy?: SecretClassificationPolicy;
+  readonly unreadableClasses?: readonly ExtractionClass[];
   readonly discoveryUncertainties?: readonly {
     readonly classes: readonly ExtractionClass[];
     readonly unknown: FixedUnknown;
@@ -649,6 +650,7 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
     const reasons = [...new Set([
       ...unknownSources.map((s) => (outcomeOf(s) as Extract<ClassDenominator, { kind: 'unknown' }>).unknownReason),
       ...discoveryUnknowns.map((entry) => entry.unknown.unknownReason),
+      ...(unknownSources.length === 0 && input.unreadableClasses?.includes(cls) ? ['mapping-coverage-absent' as const] : []),
     ])];
     const unenumeratedCount = sources.reduce((sum, s) => sum + s.unenumeratedHeadings.filter((heading) => heading.class === cls).length, 0);
     const declared = ofClass.length;
