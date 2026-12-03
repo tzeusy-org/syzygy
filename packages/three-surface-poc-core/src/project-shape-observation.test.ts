@@ -593,11 +593,23 @@ describe('observeProjectShapeSources — determinism', () => {
     ['empty catalog', { catalogKeys: [''] }],
     ['absent catalog list', { catalogKeys: undefined }],
     ['sparse catalog list', { catalogKeys: Array<string>(1) }],
+    ['canonically duplicate catalog', { catalogKeys: ['Cafe\u0301s', 'Caf\u00e9s'] }],
+    ['canonically duplicate account', { projectAccountKeys: ['re\u0301sume\u0301', 'r\u00e9sum\u00e9'] }],
   ] as const)('refuses a profile with %s keys before Git or identity', (_case, variant) => {
     const profile = { ...BUILT_IN_PROJECT_SHAPE_PROFILE, ...variant } as ProjectShapeProfile;
     const { result, calls } = observe({ profile });
     expect(result).toEqual({ kind: 'invalid-input', reason: 'invalid profile projection keys' });
     expect(calls).toEqual([]);
+  });
+
+  it('hashes the exact selected profile data before NFC projection', () => {
+    const composed = { ...BUILT_IN_PROJECT_SHAPE_PROFILE, projectAccountKeys: ['r\u00e9sum\u00e9'] };
+    const decomposed = { ...composed, projectAccountKeys: ['re\u0301sume\u0301'] };
+    const first = observed({ profile: composed }).observation.deterministicInputs.profileDigest;
+    const second = observed({ profile: decomposed }).observation.deterministicInputs.profileDigest;
+    expect(first).toBe(fixtureDigest(composed));
+    expect(second).toBe(fixtureDigest(decomposed));
+    expect(second).not.toBe(first);
   });
 
   it('a changed seed body, revision or limit changes the digest', () => {

@@ -1,6 +1,11 @@
 // Shared internally by the built-in readers and their profile.
 import { deepFreeze } from '@syzygy/support';
 
+// PWB-REQ-002 compares grammar literals in NFC.
+export function normalizeGrammarLiteral(value: string): string {
+  return value.normalize('NFC');
+}
+
 export const PILLAR_LABELS = {
   'heart-and-soul': 'Heart and Soul',
   'legends-and-lore': 'Legends and Lore',

@@ -1068,7 +1068,7 @@ describe('precedence from the selected project-shape profile', () => {
   it('applies the owning layer to a selected catalog key with two independent declarations', () => {
     const main = 'about/heart-and-soul/v1.md';
     const other = 'about/lay-and-land/field-stations.md';
-    const catalogKey = 'Field stations';
+    const catalogKey = 'Cafe\u0301s';
     const selected: ProjectShapeProfile = {
       ...profile,
       catalogKeys: [catalogKey],
@@ -1086,13 +1086,13 @@ describe('precedence from the selected project-shape profile', () => {
     };
     const texts = {
       ...textsWithTable(alternateTable),
-      [main]: V1.replace('### Butlers', '### Field stations'),
+      [main]: V1.replace('### Butlers', '### Caf\u00e9s'),
       'about/lay-and-land/README.md': `${BASE_TEXTS['about/lay-and-land/README.md']}\n[Stations](field-stations.md)\n`,
-      [other]: '### Field stations\n\n- **Cedar** - watches\n',
+      [other]: '### Caf\u00e9s\n\n- **Cedar** - watches\n',
     };
     const shape = observed({ texts, profile: selected });
     const catalogFacts = shape.facts.filter(({ fact }) => fact.fact.startsWith('catalog-count:'));
-    expect(catalogFacts.map(({ fact }) => fact.fact)).toEqual(['catalog-count:Field stations']);
+    expect(catalogFacts.map(({ fact }) => fact.fact)).toEqual(['catalog-count:Caf\u00e9s']);
     expect(catalogFacts[0]?.fact).toMatchObject({
       state: 'modeled',
       value: '2',

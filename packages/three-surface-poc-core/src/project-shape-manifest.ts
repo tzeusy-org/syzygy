@@ -47,6 +47,7 @@ import {
   PWB_INDEX_DEPTH,
   SOURCE_RULES,
   SOURCE_RULE_NEEDS_ROOT_INDEX,
+  normalizeGrammarLiteral,
   type ExtractionClass,
   type PillarKey,
   type SourceRule,
@@ -184,8 +185,10 @@ function isProfilePath(path: string): boolean {
 }
 
 function isProjectionKeyList(keys: unknown): boolean {
-  return Array.isArray(keys) && Array.from(keys).every(key => typeof key === 'string' && key.length > 0)
-    && new Set(keys).size === keys.length;
+  if (!Array.isArray(keys)) return false;
+  const entries = Array.from(keys);
+  return entries.every(key => typeof key === 'string' && key.length > 0)
+    && new Set(entries.map(normalizeGrammarLiteral)).size === entries.length;
 }
 
 // This implementation traverses root index → pillar index → named file.

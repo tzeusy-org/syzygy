@@ -39,6 +39,7 @@ import {
   PRECEDENCE_HEADING,
   ROOT_SUMMARY_HEADING,
   STATED_COUNT_FACTS,
+  normalizeGrammarLiteral as nfc,
 } from './project-shape-profile-vocabulary.js';
 import type { ExtractionClass, ManifestSource, SourceRule } from './project-shape-manifest.js';
 import { grammarRowsFor, type ProjectShapeGrammarRow } from './project-shape-grammar-rows.js';
@@ -198,8 +199,6 @@ export type SourceExtraction =
 
 // ---------------------------------------------------------------------
 // Inert line parsing.
-
-const nfc = (s: string): string => s.normalize('NFC');
 
 interface Doc {
   readonly lines: readonly string[];

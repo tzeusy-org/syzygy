@@ -1232,8 +1232,8 @@ function shapeClaims(shape: ProjectShape): readonly ProjectShapeClaim[] {
 
 /** The shape claims the page renders as their own tuples (syzygy-u05.4;
  * S4-F4), the rule the walkthrough preflight states: reconciled facts fold into their
- * account statements and project-account-section items into the account
- * itself; only contradictions render as fact claims. */
+ * account statements. A projected project-account item is shown as its
+ * statement; only contradictions render as fact claims. */
 function presentedClaims(shape: ProjectShape): readonly ProjectShapeClaim[] {
   if (shape.kind !== 'observed') return [shape.claim];
   return [

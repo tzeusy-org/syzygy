@@ -209,8 +209,8 @@ function shapeClaimPopulation(shape: ProjectShape): readonly ProjectShapeClaim[]
 /** The claims Polaris presents with their own tuple: everything above except
  * the reconciled facts (whose content reaches the reader through the item
  * rows and class aggregates; only a contradicted fact is presented as such)
- * and the project-account-section items (presented once, as the account's
- * own section claims, never as an item table). */
+ * and the projected project-account items (presented once as the account's
+ * own section claims). */
 function presentedClaimPopulation(shape: ProjectShape): readonly ProjectShapeClaim[] {
   if (shape.kind !== 'observed') return [shape.claim];
   const omitted = new Set([...shape.facts.map((fact) => fact.claim.claimId), ...shape.items.filter((item) => !renderedSeparately(shape, item)).map((item) => item.claim.claimId)]);
@@ -634,7 +634,7 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
           class: 'project-account-section',
           source: { rule: 'pillar-named-file', pillar: 'heart-and-soul', relativePath: 'vision.md' },
           container: { kind: 'heading-section', headings: [{ level: 2, text: 'What We Are Building' }] },
-          itemKey: { kind: 'fixed', key: 'charter' },
+          itemKey: { kind: 'fixed', key: 're\u0301sume\u0301' },
         },
         {
           class: 'project-account-section',
@@ -653,13 +653,13 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
           source: { rule: 'pillar-named-file', pillar: 'heart-and-soul', relativePath: 'v1.md' },
           container: {
             kind: 'top-level-bulleted-list',
-            headings: [{ level: 3, text: 'Field stations' }, { level: 3, text: 'Core Infrastructure' }],
+            headings: [{ level: 3, text: 'Cafe\u0301s' }, { level: 3, text: 'Core Infrastructure' }],
           },
           itemKey: { kind: 'leading-bold-or-code' },
         },
       ],
-      projectAccountKeys: ['architecture', 'charter', 'later-review'],
-      catalogKeys: ['Field stations', 'Core Infrastructure'],
+      projectAccountKeys: ['architecture', 're\u0301sume\u0301', 'later-review', 'R\u00e9sum\u00e9', 'r\u00e9sum\u00e9!', 'resume'],
+      catalogKeys: ['Cafe\u0301s', 'Core Infrastructure', 'caf\u00e9s', 'Caf\u00e9s!', 'Cafes'],
       rootSummary: { heading: { level: 2, text: 'Summary' }, statedCountFacts: [] },
       precedence: { heading: { level: 3, text: 'Precedence' }, columns: [], rows: [] },
     } satisfies NonNullable<ProjectShapeModelInput['profile']>;
@@ -672,25 +672,28 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
           'about/heart-and-soul/README.md': '[Vision](vision.md) [Architecture](architecture.md) [V1](v1.md)\n',
           'about/heart-and-soul/vision.md': '## What We Are Building\n\nField notes.\n\n## What Butlers Should Make True\n\nPreserve the literal declaration.\n',
           'about/heart-and-soul/architecture.md': '## Recording\n\nOne verified source.\n',
-          'about/heart-and-soul/v1.md': '### Field stations\n\n- **Atlas** - maps\n- **Bishop** - moves\n\n### Core Infrastructure\n\n- **Bus** - the message bus\n',
+          'about/heart-and-soul/v1.md': '### Caf\u00e9s\n\n- **Atlas** - maps\n- **Bishop** - moves\n\n### Core Infrastructure\n\n- **Bus** - the message bus\n',
         }),
       },
     });
     const shape = model.projectShape;
     if (shape.kind !== 'observed') throw new Error(`expected observed, got ${JSON.stringify(shape)}`);
     expect(shape.projectAccount.map(({ key, claim }) => [key, claim.epistemic.label])).toEqual([
-      ['architecture', 'Observed'], ['charter', 'Observed'], ['later-review', 'Unknown'],
+      ['architecture', 'Observed'], ['r\u00e9sum\u00e9', 'Observed'], ['later-review', 'Unknown'],
+      ['R\u00e9sum\u00e9', 'Unknown'], ['r\u00e9sum\u00e9!', 'Unknown'], ['resume', 'Unknown'],
     ]);
     const projected = shape.facts.filter(({ fact }) => /^(project-account|catalog-count):/.test(fact.fact));
     expect(projected.map(({ fact }) => fact.fact)).toEqual([
-      'catalog-count:Field stations', 'catalog-count:Core Infrastructure', 'project-account:architecture', 'project-account:charter',
+      'catalog-count:Caf\u00e9s', 'catalog-count:Core Infrastructure', 'project-account:architecture', 'project-account:r\u00e9sum\u00e9',
     ]);
     expect(projected.slice(0, 2).map(({ fact }) => fact.state === 'modeled' && fact.value)).toEqual(['2', '1']);
     const html = renderPolarisPage(model);
     const sections = containers(html, 'data-polaris-section').map(section => section.value);
     expect(sections.filter(section => section.startsWith('claim:project-account:')).sort()).toEqual([
-      'claim:project-account:architecture', 'claim:project-account:charter', 'claim:project-account:later-review',
-    ]);
+      'claim:project-account:architecture', 'claim:project-account:r\u00e9sum\u00e9',
+      'claim:project-account:later-review', 'claim:project-account:R\u00e9sum\u00e9',
+      'claim:project-account:r\u00e9sum\u00e9!', 'claim:project-account:resume',
+    ].sort());
     expect(containers(html, 'data-unknown-disclosure').map(section => section.value)).toContain('claim:project-account:later-review');
     expect(sweep(model).reports.filter(report => report.onlyHuman.length + report.onlyMachine.length > 0)).toEqual([]);
   });
