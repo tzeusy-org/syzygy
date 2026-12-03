@@ -28,7 +28,7 @@ import { questionKindAdvice, type QuestionKindAdvice } from './question-kinds.js
 import { deriveSalience, salienceUnknown, type Salience, type SalienceImports } from './salience.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { topUnitAdvice, type TopUnitAdvice } from './top-unit-coverage.js';
-import { derivedRecordFile, encodeDerivedRecord, secretPathOf } from './derived-record.js';
+import { derivedRecordFile, encodeDerivedRecord, readCurrencyPolicy, secretPathOf } from './derived-record.js';
 import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsDigest, importFactsUnknown, type ImportFacts } from './import-facts.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
@@ -36,11 +36,11 @@ import { declaresRecognizer, deriveReferenceTablesCounted, referenceTablesUnknow
 import { declaresHarvester, deriveHarvests, harvestsUnknown, type Harvests } from './harvests.js';
 import { SHIPPED_PACKS, injectedPacksRefusal, selectShapePacks } from './shape-packs.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
-import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
+import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, isChartPath, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
 import { BASE_BASIS, type BaseContext, type ResolvedBase, admitOf, baseNestingFindings, checkBaseMaps, readBases } from './derived-base.js';
 import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFindings, modelUndecided, undecidedViews } from './system-model.js';
-import { hasArchitectureMapForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
+import { hasArchitectureMapForm, hasChartForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
 import { pageViewFindings, withoutPageScaffolding } from './page-views.js';
@@ -56,6 +56,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
+import { chartProofFindings, evaluateChartEvidence } from './chart-evidence.js';
 import { glossaryAdvice, glossaryTermFindings } from './glossary-terms.js';
 import { termOrderAdvice } from './term-order.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
@@ -267,11 +268,14 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
 
   const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned });
   const findings: CheckFinding[] = [];
+  const chartStructure: CheckFinding[] = [];
   let quotations: VerifiedQuotation[] = [], excludedContent: ExcludedQuotation[] = [], citedBlobs: CitedBlob[] = [];
   let admitted: Derived['admitted'] = new Map();
   let shapeValid = false;
   if (parseFault !== null) findings.push({ kind: 'not-json', at: '$', detail: parseFault });
-  else {
+  else if (plan.command === 'check' && isRecord(doc) && hasChartForm(doc['schemaVersion']) && checked.quantitativeBrief !== true) {
+    findings.push({ kind: 'field-version', at: '$.schemaVersion', detail: 'v30 requires the issued quantitative brief and its exact schema binding' });
+  } else {
     let derived: Derived;
     try {
       derived = await deriveFindings(doc, { pinned, screen, reader }, plan.rules(pinned, declared, poleLimitOf(declared, checked.record.defaultPoleLimit)));
@@ -279,7 +283,11 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       if (cause instanceof GitObjectReadRefusal) return refuse('object-read', `an object at the pinned revision could not be read: ${cause.message}`, { objectRead: cause.toJSON() });
       throw cause;
     }
-    findings.push(...derived.findings);
+    for (const finding of derived.findings) {
+      if (isRecord(doc) && hasChartForm(doc['schemaVersion'])
+        && (finding.kind === 'chart-structure' || finding.kind === 'schema' && isChartPath(doc, finding.at))) chartStructure.push(finding);
+      findings.push(finding);
+    }
     ({ quotations, excludedContent, citedBlobs, admitted, shapeValid } = derived);
   }
   // The author's path-only census of what the review will not see (syzygy-mea.3, lead ruling): every blob of the pinned tree, through the
@@ -470,6 +478,25 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings, deploymentView(manifestFacts).state));
   // Version 2.76: after them, a v25, v26 or v27 draft's `glossary-term` findings, before the identity screen's, which stay last.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...glossaryTermFindings(walked));
+  // Page-view and figure checks above still see chart schema faults about their own inputs.
+  if (chartStructure.length > 0) {
+    const deferred = new Set(chartStructure);
+    const ordinary = findings.filter((finding) => !deferred.has(finding));
+    findings.length = 0;
+    for (const finding of ordinary) findings.push(finding);
+    for (const finding of chartStructure) findings.push(finding);
+  }
+  if (plan.command === 'check' && shapeValid && isRecord(walked) && hasChartForm(walked['schemaVersion'])) {
+    const binding = { run: runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(bytes), asOf: isoOf(started) };
+    const evaluated = evaluateChartEvidence(walked, {
+      binding, screen, classes: checked.contentClasses, algorithm: reader.algorithm, admitted,
+      excluded: new Set(citedBlobs.flatMap((blob) => blob.path !== null && blob.outcome !== 'admitted' ? [blob.path] : [])),
+      counts: { stage: 'check', fresh: treeFacts, digest: derivedRecord === undefined ? undefined : sha256(derivedRecord),
+        policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))() },
+      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
+    });
+    findings.push(...chartProofFindings(evaluated));
+  }
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.

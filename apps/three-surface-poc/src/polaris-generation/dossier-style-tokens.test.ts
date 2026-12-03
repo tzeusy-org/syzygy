@@ -91,6 +91,8 @@ function sourceText(node: ts.Expression, expressions: ts.Expression[]): string {
   return slot;
 }
 
+const FORM_WIDTHS = new Set(['figureFormWidths', 'containmentFormWidths', 'quantitativeFormWidths']);
+
 function knownStylesheet(node: ts.Expression, isToken: (value: ts.Expression) => boolean): boolean {
   if (ts.isStringLiteralLike(node)) return true;
   if (ts.isTemplateExpression(node)) return node.templateSpans.every(span => isToken(span.expression) || computedFigureWidth(span.expression, isToken));
@@ -107,7 +109,7 @@ function knownStylesheet(node: ts.Expression, isToken: (value: ts.Expression) =>
       || map.expression.name.text !== 'map' || map.arguments.length !== 1) return false;
   const widths = map.expression.expression;
   const callback = map.arguments[0]!;
-  return ts.isPropertyAccessExpression(widths) && (widths.name.text === 'figureFormWidths' || widths.name.text === 'containmentFormWidths') && isToken(widths)
+  return ts.isPropertyAccessExpression(widths) && FORM_WIDTHS.has(widths.name.text) && isToken(widths)
     && ts.isArrowFunction(callback) && ts.isTemplateExpression(callback.body) && knownStylesheet(callback.body, isToken);
 }
 
@@ -251,7 +253,7 @@ function computedFigureWidth(expression: ts.Expression, isToken: (value: ts.Expr
   if (ts.isVariableDeclaration(parent)) return ts.isIdentifier(parent.name) && DRAWING_WIDTH_QUERIES.has(parent.name.text);
   if (!ts.isCallExpression(parent) || !ts.isPropertyAccessExpression(parent.expression) || parent.expression.name.text !== 'map') return false;
   const widths = parent.expression.expression;
-  return ts.isPropertyAccessExpression(widths) && (widths.name.text === 'figureFormWidths' || widths.name.text === 'containmentFormWidths') && isToken(widths);
+  return ts.isPropertyAccessExpression(widths) && FORM_WIDTHS.has(widths.name.text) && isToken(widths);
 }
 
 function tokenBinding(file: ts.SourceFile, checker: ts.TypeChecker): (expression: ts.Expression) => boolean {

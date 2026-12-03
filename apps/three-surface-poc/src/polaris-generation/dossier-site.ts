@@ -3,7 +3,7 @@ import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 import {
   CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
-  generationSourceIdentity, generationSpanRange, validateGenerationSources,
+  generationSourceIdentity, generationSpanRange, quantitativeLiteralSource, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
   COMPUTED_MAP_MAX_BOXES, type LocalArchitectureMap, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
@@ -22,6 +22,7 @@ import { SIZE_COVERAGE_PAGE, sizeCoverageMachine, sizeCoveragePage } from './dos
 import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './dossier-atlas.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
+import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, sourceLines, type CitationRange, type SourceHighlight } from './dossier-source-lines.js';
@@ -1038,8 +1039,27 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // The pages holding a `zoom-link` (version 2.50) carry the positioning, zoom and pass-through rules.
   const zoomPages = new Set<string>();
   const architectureWidths = new Set<number>();
+  const chartView = local?.quantitativeCharts;
+  const quantitative = new Map((withheld ? [] : chartView?.figures ?? []).map((chart) => [chart.id, chart]));
   const diagram = (from: string, asDrafted: DraftDiagram, index: number, asHero = false): string => {
     if (asDrafted.disposition.kind !== 'produced') return notice(from, asDrafted.id, asDrafted.disposition, asHero);
+    const chart = quantitative.get(asDrafted.id);
+    if (chart !== undefined && chartView !== undefined) {
+      drawnFigures.add(chart.id);
+      figureHomes.push({ id: chart.id, title: chart.title, home: { page: from, fragment: 'figure-' + chart.id, label: 'Figure' } });
+      return quantitativeChartMarkup(chart, chartView, (anchor) => {
+        if (anchor.kind === 'estimate-claim') {
+          const target = indexed.find((block) => block.id === anchor.claim);
+          return target === undefined ? href(from, from, 'block-' + anchor.claim) : href(from, target.page, target.fragment);
+        }
+        if (anchor.kind === 'derived-tree-fact') return href(from, DERIVED_SITE_FILE);
+        const source = quantitativeLiteralSource(quotable, anchor);
+        const target = source === undefined ? undefined : sourcePaths.get(source.sourceId);
+        if (source === undefined || target === undefined) return undefined;
+        noteCitation(from, source.sourceId);
+        return href(from, target, lineFragment(source.sourceId, [{ start: anchor.line, end: anchor.line }]));
+      });
+    }
     // A view whose base is not drawn at this render (version 2.35): the notice alone, and no element of the view.
     const based = baseOf(asDrafted.id);
     if (based !== undefined && based.state !== 'drawn') {
@@ -1530,7 +1550,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
@@ -2012,6 +2032,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       format: 'polaris-dossier-local-machine-view/1',
       title,
       draftLayer: local.draftLayer,
+      ...(chartView === undefined || withheld ? {} : { quantitativeCharts: chartView }),
       ...(pillarRows === undefined ? {} : { pillars: pillarRows.map(row => ({
         ...row, marking: row.disposition === 'unknown' ? 'unknown' : 'inferred',
       })) }),

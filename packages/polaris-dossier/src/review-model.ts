@@ -1,3 +1,4 @@
+import type { ChartBinding, ChartEvaluationState } from './chart-evidence.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { sha256 } from '@syzygy/support';
@@ -71,6 +72,8 @@ export type PacketBuild =
      * `redacted-span`, its retained text, every withheld line emptied. */
     readonly blobs: ReadonlyMap<string, string>;
     readonly withheldPillarBlocks?: ReadonlySet<string>;
+    /** Internal comparison only. This digest represents the packet with the proved count states at check. */
+    readonly beforeCountLossSha256?: string;
     readonly modelClaims?: readonly Readonly<Record<string, unknown>>[];
     readonly withheldModelLabels?: ReadonlySet<string>;
     /** Why the packet may not be issued yet: inventory entries with no outcome in the draft (`coverage-hold.ts`, version 2.28). Absent
@@ -86,6 +89,8 @@ export interface ReviewDeps {
   readonly openReader?: (options: PinnedObjectReaderOptions) => PinnedObjectReader;
   /** By default, the derived-fact currency policy committed at the records root's HEAD. */
   readonly currencyPolicy?: () => CurrencyPolicy | null;
+  /** Only evaluation state already admitted for this bound subject. It is never supplied by a packet or run files. */
+  readonly chartEvaluation?: (binding: ChartBinding) => readonly ChartEvaluationState[];
 }
 
 export type ReviewProblemKind =

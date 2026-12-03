@@ -1,6 +1,7 @@
 import { isRecord } from '@syzygy/support';
 import { type CheckFinding, list } from './check-model.js';
-import { LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSIONS, PAGE_TYPE_FIELD, QUESTION_FIELD, VIEW_OMITTED_FIELD, hasDeploymentViewForm, hasPageViewForm, hasIntroductionForm, INTRODUCED_IN_FIELD } from './draft-schema.js';
+import { LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V30, hasChartForm, LOCAL_DRAFT_SCHEMA_VERSIONS, PAGE_TYPE_FIELD, QUESTION_FIELD, VIEW_OMITTED_FIELD, hasDeploymentViewForm, hasPageViewForm, hasIntroductionForm, INTRODUCED_IN_FIELD } from './draft-schema.js';
+import { CHART_KINDS, isChartKind } from './chart-draft.js';
 import { handleOr, isHandle } from './finding-names.js';
 
 /** A figure's question and a page's view (REQ-polaris-generation-034 version 2.74, schema v24, syzygy-3efd.41).
@@ -24,7 +25,12 @@ export const PAGE_VIEW_TABLE: Readonly<Record<string, readonly string[]>> = Obje
   alternatives: Object.freeze(['matrix']),
   narrative: Object.freeze([]),
 });
-const PAGE_TYPES: readonly string[] = Object.freeze(Object.keys(PAGE_VIEW_TABLE));
+export const PERFORMANCE_AND_COST_VIEW = 'performance-and-cost';
+export const PAGE_VIEW_TABLE_V3_ID = 'polaris-dossier-page-views-v3';
+export const PAGE_VIEW_TABLE_V3: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  ...PAGE_VIEW_TABLE, [PERFORMANCE_AND_COST_VIEW]: CHART_KINDS,
+});
+const pageViewsOf = (version: unknown): Readonly<Record<string, readonly string[]>> => hasChartForm(version) ? PAGE_VIEW_TABLE_V3 : PAGE_VIEW_TABLE;
 /** Page-view table v2 (version 2.77, syzygy-3efd.42): table v1, every row unchanged, with one entry more, the derived view on the
  * `deployment` row. Table v1 stays the table a v24 or v25 draft is read against; v2 is the table a v26 or v27 draft is read against. */
 export const PAGE_VIEW_TABLE_V2_ID = 'polaris-dossier-page-views-v2';
@@ -32,7 +38,7 @@ export const PAGE_VIEW_TABLE_V2_ID = 'polaris-dossier-page-views-v2';
  * row's kinds wherever its state is `drawn`. Only the `deployment` row names one. */
 export const PAGE_VIEW_DERIVED_V2: Readonly<Record<string, readonly string[]>> = Object.freeze({ deployment: Object.freeze(['deployment-view']) });
 /** The table a draft of `version` is read against: v2 for v26 and v27, v1 for v24 and v25, none for any other version. */
-export const pageViewTableOf = (version: unknown): string | null => (hasDeploymentViewForm(version) ? PAGE_VIEW_TABLE_V2_ID : hasPageViewForm(version) ? PAGE_VIEW_TABLE_ID : null);
+export const pageViewTableOf = (version: unknown): string | null => (hasChartForm(version) ? PAGE_VIEW_TABLE_V3_ID : hasDeploymentViewForm(version) ? PAGE_VIEW_TABLE_V2_ID : hasPageViewForm(version) ? PAGE_VIEW_TABLE_ID : null);
 
 /** The bound a `question` and a `viewOmitted` take, a figure plan entry's `question` bound (version 2.33). */
 const TEXT_LIMIT = 300;
@@ -49,9 +55,9 @@ const kindsWords = (kinds: readonly string[]): string => (kinds.length === 1 ? k
 
 export const PAGE_VIEW_DETAIL = Object.freeze({
   question: (diagram: string) => `${diagram}: \`question\` is the one question the figure answers, 1 to 300 code points and not white space alone`,
-  pageType: (place: string) => `${place}: \`pageType\` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative`,
+  pageType: (place: string, chart = false) => `${place}: \`pageType\` is one of building-blocks, runtime, deployment, workflow, alternatives and narrative`,
   viewOmitted: (place: string) => `${place}: \`viewOmitted\` says, in 1 to 300 code points and not white space alone, why the page has no figure of its view`,
-  missing: (place: string, type: string) => `${place}: page type ${type} owes a figure of kind ${kindsWords(PAGE_VIEW_TABLE[type]!)}, produced and homed on it; draw one, or say why it has none in \`viewOmitted\``,
+  missing: (place: string, type: string) => `${place}: page type ${type} owes a figure of kind ${kindsWords(PAGE_VIEW_TABLE_V3[type]!)}, produced and homed on it; draw one, or say why it has none in \`viewOmitted\``,
   drawn: (place: string) => `${place}: the page draws the view its type owes; remove \`viewOmitted\``,
   owesNone: (place: string) => `${place}: the page owes no view; remove \`viewOmitted\``,
   derived: (place: string) => `${place}: Syzygy draws the deployment view the repository declares on this page; remove \`viewOmitted\``,
@@ -77,7 +83,7 @@ const atOrBelow = (at: string, path: string): boolean => at === path || at.start
  * The pages that show the derived deployment view (version 2.77) are those of `deployment`; read before the scaffolding is removed. */
 export function pagesOwingView(doc: Doc, type: string): { readonly kind: 'section' | 'deep-dive'; readonly id: string }[] {
   if (!hasPageViewForm(doc['schemaVersion'])) return [];
-  const kinds = PAGE_VIEW_TABLE[type] ?? [];
+  const kinds = pageViewsOf(doc['schemaVersion'])[type] ?? [];
   const poles = doc['poles'];
   const listed = Array.isArray(poles) ? new Set(poles.flatMap((pole) => (isRecord(pole) ? list(pole['sections']) : []))) : undefined;
   const diagrams = list(doc['diagrams']).filter(isRecord);
@@ -105,11 +111,12 @@ export function pagesShowingDeploymentView(doc: Doc): { readonly kind: 'section'
  * is the state of the deployment view check derives from its own facts (version 2.77), read for a v26 or v27 draft alone. None in any other version. */
 export function pageViewFindings(doc: Doc, prior: readonly CheckFinding[], deploymentViewState?: string): CheckFinding[] {
   if (!hasPageViewForm(doc['schemaVersion'])) return [];
+  const views = pageViewsOf(doc['schemaVersion']);
   const diagrams = list(doc['diagrams']).flatMap((diagram, i) => (isRecord(diagram) ? [{ diagram, i }] : []));
   // Any diagram's `home` with a finding at or below it: the page it is meant for cannot be read, so no page is told to draw one.
   const homeUnread = diagrams.some(({ i }) => prior.some((finding) => atOrBelow(finding.at, `$.diagrams[${i}].home`)));
   // A diagram with a `schema` or `figure-kind` finding at or below it.
-  const malformed = (i: number): boolean => prior.some((finding) => (finding.kind === 'schema' || finding.kind === 'figure-kind') && atOrBelow(finding.at, `$.diagrams[${i}]`));
+  const malformed = (i: number): boolean => prior.some((finding) => (finding.kind === 'schema' || finding.kind === 'figure-kind' || finding.kind === 'chart-structure') && atOrBelow(finding.at, `$.diagrams[${i}]`));
   // In a draft carrying `poles`, a section no Pole lists renders on no page and owes no view (note 2).
   const poles = doc['poles'];
   const listed = Array.isArray(poles) ? new Set(poles.flatMap((pole) => (isRecord(pole) ? list(pole['sections']) : []))) : undefined;
@@ -122,9 +129,10 @@ export function pageViewFindings(doc: Doc, prior: readonly CheckFinding[], deplo
   }
   for (const { page, at, place, home } of pagesOf(doc)) {
     const type = page[PAGE_TYPE_FIELD], omitted = page[VIEW_OMITTED_FIELD];
-    const typed = typeof type === 'string' && PAGE_TYPES.includes(type);
+    if (type === PERFORMANCE_AND_COST_VIEW && !hasChartForm(doc['schemaVersion'])) continue;
+    const typed = typeof type === 'string' && Object.hasOwn(views, type);
     if (!Object.hasOwn(page, PAGE_TYPE_FIELD) || (typeof type === 'string' && !typed)) {
-      out.push({ kind: 'page-view', at: `${at}.${PAGE_TYPE_FIELD}`, detail: PAGE_VIEW_DETAIL.pageType(place) });
+      out.push({ kind: 'page-view', at: `${at}.${PAGE_TYPE_FIELD}`, detail: PAGE_VIEW_DETAIL.pageType(place, hasChartForm(doc['schemaVersion'])) });
     }
     const omits = Object.hasOwn(page, VIEW_OMITTED_FIELD);
     if (omits && typeof omitted === 'string' && !isBoundedText(omitted)) {
@@ -132,13 +140,14 @@ export function pageViewFindings(doc: Doc, prior: readonly CheckFinding[], deplo
       continue;
     }
     if (!typed || (omits && typeof omitted !== 'string')) continue;
-    const kinds = PAGE_VIEW_TABLE[type as string]!;
+    const kinds = views[type as string]!;
     const owes = kinds.length > 0 && produced(page) && (home !== 'section' || listed === undefined || listed.has(page['id']));
     const homedHere = diagrams.filter(({ diagram }) => {
       const target = isRecord(diagram['home']) ? diagram['home'] : undefined;
       return target !== undefined && target['kind'] === home && typeof page['id'] === 'string' && target['target'] === page['id'];
     });
-    const has = owes && homedHere.some(({ diagram }) => typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind']) && produced(diagram));
+    const has = owes && homedHere.some(({ diagram, i }) => typeof diagram['kind'] === 'string' && kinds.includes(diagram['kind'])
+      && produced(diagram) && (!isChartKind(diagram['kind']) || !malformed(i)));
     const unread = homeUnread || homedHere.some(({ i }) => malformed(i));
     // A v26 or v27 draft (version 2.77): a page of a row naming a derived view, with no figure of its own, has its view where Syzygy draws it.
     const derived = owes && !has && hasDeploymentViewForm(doc['schemaVersion']) && (PAGE_VIEW_DERIVED_V2[type as string] ?? []).length > 0 && deploymentViewState === 'drawn';
@@ -179,7 +188,11 @@ export function withoutPageScaffolding<T>(doc: T): T {
  * path. None in a v24 draft or one of an unknown version. */
 export function pageViewFieldVersionFindings(doc: Doc): CheckFinding[] {
   const version = doc['schemaVersion'];
-  if (hasPageViewForm(version) || !LOCAL_DRAFT_SCHEMA_VERSIONS.some((known) => known === version)) return [];
+  if (!LOCAL_DRAFT_SCHEMA_VERSIONS.some((known) => known === version) || hasChartForm(version)) return [];
+  if (hasPageViewForm(version)) {
+    return pagesOf(doc).flatMap(({ page, at }): CheckFinding[] => page[PAGE_TYPE_FIELD] === PERFORMANCE_AND_COST_VIEW
+      ? [{ kind: 'field-version', at: at + '.' + PAGE_TYPE_FIELD, detail: 'performance-and-cost needs draft schema ' + LOCAL_DRAFT_SCHEMA_VERSION_V30 }] : []);
+  }
   const needs = (name: string, member: string): string => `${name}: \`${member}\` needs draft schema ${LOCAL_DRAFT_SCHEMA_VERSION_V24}`;
   return [
     ...list(doc['diagrams']).flatMap((diagram, i): CheckFinding[] => (isRecord(diagram) && Object.hasOwn(diagram, QUESTION_FIELD)

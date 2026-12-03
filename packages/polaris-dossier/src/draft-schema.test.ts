@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkDraftShape, draftSchemaDocument, localDraftSchema, localInventorySchema, termDraftSchema, introductionDraftSchema } from './draft-schema.js';
+import { checkDraftShape, draftSchemaDocument, LOCAL_DRAFT_SCHEMA_VERSION_V29, localDraftSchema, localInventorySchema, termDraftSchema, introductionDraftSchema } from './draft-schema.js';
 
 // syzygy-qkea.6 (S5): the local-agent draft schema (design "The local-agent draft schema"). A hand-built valid draft passes; each
 // mutation below breaks one labelling, citation, revision or limit rule and must be refused at the path named. Expected paths and
@@ -172,7 +172,7 @@ describe('local-agent draft schema: the thesis basis (v6)', () => {
 });
 
 describe('draft.schema.json', () => {
-  const document = draftSchemaDocument({ pinnedRevision: REV, maxQuestions: 1 });
+  const document = draftSchemaDocument({ pinnedRevision: REV, maxQuestions: 1 }, LOCAL_DRAFT_SCHEMA_VERSION_V29);
   const refs = (value: unknown): string[] => (value !== null && typeof value === 'object'
     ? Object.entries(value).flatMap(([key, child]) => (key === '$ref' ? [child as string] : refs(child))) : []);
 
@@ -378,7 +378,7 @@ describe('local-agent draft schema: the introduction (v27)', () => {
   });
 
   it('describes the member to the authoring session in draft.schema.json, optional on both arms', () => {
-    const document = draftSchemaDocument({ pinnedRevision: REV, maxQuestions: 1 }) as { $id: string; $defs: Record<string, { oneOf: { properties: Record<string, { type?: string; description?: string }>; required: string[] }[] }> };
+    const document = draftSchemaDocument({ pinnedRevision: REV, maxQuestions: 1 }, LOCAL_DRAFT_SCHEMA_VERSION_V29) as { $id: string; $defs: Record<string, { oneOf: { properties: Record<string, { type?: string; description?: string }>; required: string[] }[] }> };
     expect(document.$id).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v29');
     const arms = document.$defs['terminologyItem']!.oneOf;
     expect(arms.map((arm) => [arm.required.includes('introducedIn'), arm.properties['introducedIn']!.type])).toEqual([[false, 'string'], [false, 'string']]);

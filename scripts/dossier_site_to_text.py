@@ -8,7 +8,8 @@ One text file per HTML page of SITE_DIR (the page's path with `.md` for `.html`)
 or must be empty. Only the page's `main` element is kept: no navigation, banner, style or script. A heading becomes a line of
 `#` marks and its text, a list item a `- ` line, a table row its cells joined by ` | `, a figure caption a `Figure: ` line, an
 SVG one `[figure text: ...]` line of its distinct title and text labels, an image its alternative text, and a citation its
-visible mark and its pop-up as `[mark: file and lines]`. The raw source pages (every page under `sources/` except
+visible mark and its pop-up as [mark: file and lines]. Quantitative figures also carry their safe projection and local
+evidence routes in a JSON block. The raw source pages (every page under `sources/` except
 `sources/index.html`) are left out: they are the repository's files, not the dossier's explanation.
 
 `--reader` (the reader's edition, syzygy-5dhm.136) also leaves out every page of class `run`, the pages about the run itself that
@@ -108,6 +109,11 @@ class _Converter(html.parser.HTMLParser):
             self.flush()
             if tag == 'figcaption':
                 self.cur.append('Figure: ')
+            if tag == 'div' and not self.skip and 'hidden' in a and 'data-chart-export' in a:
+                # This is the same admitted projection the site emits in machine.json, scoped to the figure on this page.
+                projection = json.loads(a['data-chart-export'])
+                block = json.dumps(projection, ensure_ascii=False, indent=2).replace('`', '\\u0060')
+                self.lines.append('Quantitative figure evidence\n\n```json\n' + block + '\n```')
         elif tag == 'img' and a.get('alt'):
             self.cur.append(f"[image: {a['alt']}]")
         if tag == 'a' and 'cite' in (a.get('class') or '').split():
@@ -238,6 +244,15 @@ def selftest():
     got = page_text(FIXTURE)
     if got != FIXTURE_TEXT:
         failures.append(f'the fixture page converted to {got!r}')
+    chart_record = {'quantitativeCharts': {'figures': [{'title': '" < & ```'}]}, 'evidenceRoutes': {'chart-1': '../evidence.html#L2'}}
+    encoded_chart = html.escape(json.dumps(chart_record), quote=True)
+    carrier = f'<div hidden data-chart-export="{encoded_chart}"></div>'
+    chart_text = page_text(f'<main><figure><figcaption>Chart</figcaption>{carrier}</figure></main>')
+    blocks = chart_text.split('```')
+    if len(blocks) != 3 or not blocks[0].startswith('Figure: Chart') or json.loads(blocks[1].removeprefix('json\n')) != chart_record:
+        failures.append('the chart text lost projection data or allowed its contents to close the JSON block')
+    if page_text(f'<main><template>{carrier}</template></main>{carrier}') != '\n':
+        failures.append('the chart text included a projection outside ordinary main content')
     # One mutated page per rule: each must change the text (rule 6).
     mutations = (
         ('text outside main', FIXTURE.replace('<nav>', '<main><nav>', 1).replace('</nav>', '</nav></main>', 1)),
@@ -297,7 +312,7 @@ def selftest():
             failures.append(f'{candidate}: session path read as {not want}')
     for failure in failures:
         print(f'FAIL {failure}')
-    print(f'selftest: 1 fixture page, {len(mutations)} mutations, 5 marks, {len(paths)} paths, {len(classes)} page classes, '
+    print(f'selftest: 2 fixture pages, {len(mutations)} mutations, 5 marks, {len(paths)} paths, {len(classes)} page classes, '
           f'1 reader-form site, {len(sessions)} session paths; {len(failures)} failure(s)')
     return 1 if failures else 0
 

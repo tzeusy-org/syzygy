@@ -101,6 +101,17 @@ describe('assertInertSvg allow-list boundary', () => {
     expect(() => assertInertSvg(beforeClose('<circle cx="1" cy="1" r="1"><animate attributeName="r" dur="1s"/></circle>')(valid))).toThrow('unsafe-svg');
   });
 
+  it('keeps chart quantities and evidence data inert and narrowly formed', () => {
+    const withMark = (attrs: string): string => beforeClose('<path d="M 2 5 h 24" ' + attrs + '></path>')(valid);
+    const amount = 'data-chart-amount="0.000000000000000009"';
+    const anchor = 'data-chart-anchor="%7B%22kind%22%3A%22estimate-claim%22%7D"';
+    expect(() => assertInertSvg(withMark(amount + ' ' + anchor))).not.toThrow();
+    for (const bad of ['data-chart-amount="-0"', 'data-chart-amount="1e-12"', 'data-chart-anchor="https://example.invalid"',
+      'data-chart-anchor="%7b%ZZ%7D"', 'data-chart-anchor="&#123;"', 'data-chart-expected-slots="5"']) {
+      expect(() => assertInertSvg(withMark(bad)), bad).toThrow('unsafe-svg');
+    }
+  });
+
   it('refuses non-SVG input outright', () => {
     for (const input of ['', '<g></g>', 'text', '<svg xmlns="http://www.w3.org/2000/svg"/>']) {
       expect(() => assertInertSvg(input)).toThrow('unsafe-svg');

@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { draftSchemaDocument } from './draft-schema.js';
+import { draftSchemaDocument, LOCAL_DRAFT_SCHEMA_VERSION_V29 } from './draft-schema.js';
 import { packetDraftView } from './review-packet.js';
 import { issueBrief } from './brief.js';
 import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
@@ -601,7 +601,7 @@ describe('page views: the review packet (version 2.74)', () => {
 
 describe('page views: the published schema (version 2.74)', () => {
   it('types the three members as strings, describes each, and requires none', () => {
-    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }, LOCAL_DRAFT_SCHEMA_VERSION_V29) as Doc;
     expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v29');
     const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
     expect(arms.length).toBeGreaterThan(0);
