@@ -15,10 +15,9 @@
 # "the battery is clean" are the same claim rather than two claims a reader
 # conflates. When a check is added there, add it here.
 #
-# The steps run in four parallel jobs: `governance` holds every check but the
-# three slow selftests, which have a job each. The aggregate `checks` job is
-# the required check. Time-to-green target: 7 minutes (CONTRIBUTING.md,
-# "CI time budget").
+# Governance jobs and selftest shards run in parallel. The required `checks`
+# aggregate needs every expected job to succeed. The seven-minute target is
+# documented in CONTRIBUTING.md under "CI time budget".
 name: governance-docs
 
 on:
@@ -727,6 +726,12 @@ jobs:
     steps:
       - name: every job passed
         env:
-          NEEDS_RESULTS: ${{ toJSON(needs.*.result) }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          jq -e 'type == "array" and length > 0 and all(.[]; . == "success")' <<< "$NEEDS_RESULTS"
+          jq -e '
+            type == "object" and
+            keys == ["governance-1", "governance-2", "governance-3", "governance-4",
+                     "governance-5", "governance-6", "governance-7", "p115-selftest",
+                     "readability-selftest", "reconciliation-selftest"] and
+            all(.[]; .result == "success")
+          ' <<< "$NEEDS"
