@@ -5,7 +5,7 @@ by side in forked workers, and every `run()` opens one per-run scope of memos
 (syzygy-7rkx). Neither shows in the selftest's own witness record: a family
 pool that drops a failure, or a `run()` that stops memoizing, still prints
 PASS. These tests pin both over synthetic families and a stubbed P115 answer.
-They also bind the hosted shard matrix to the same partition as the runner.
+They also bind the hosted shard jobs to the same partition as the runner.
 
 Run from the repository root:
 
@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import contextlib
 import io
-import json
 import os
 from pathlib import Path
 import re
@@ -239,11 +238,14 @@ class ForkMapTest(unittest.TestCase):
 class HostedShardsTest(unittest.TestCase):
     def test_workflow_schedules_each_supported_shard_once(self):
         workflow = (checker.ROOT / ".github/workflows/governance-docs.yml").read_text()
-        matches = re.findall(r"(?m)^        shard: (\[.*\])$", workflow)
-        self.assertEqual(len(matches), 1)
-        machine_shards = [checker._selftest_shard(raw) for raw in json.loads(matches[0])]
-        self.assertCountEqual(machine_shards, [*checker.SELFTEST_HISTORY_SHARDS,
-                                             *range(1, checker.SELFTEST_POOL_SHARDS + 1)])
+        declared = re.findall(r"(?m)^  reconciliation-([a-z0-9-]+):$", workflow)
+        required = re.findall(r"(?m)^      - reconciliation-([a-z0-9-]+)$", workflow)
+        configured = re.findall(r"(?m)^      RECONCILIATION_SELFTEST_SHARD: '([^']+)'$", workflow)
+        self.assertEqual(configured, declared)
+        self.assertCountEqual(required, declared)
+        self.assertCountEqual([checker._selftest_shard(raw) for raw in configured],
+                              [*checker.SELFTEST_HISTORY_SHARDS,
+                               *range(1, checker.SELFTEST_POOL_SHARDS + 1)])
 
     def test_pool_shards_partition_uneven_populations_without_reordering(self):
         items = list(range(2 * checker.SELFTEST_POOL_SHARDS + 3))
