@@ -15,10 +15,11 @@ import { rmSync } from 'node:fs';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { PocModel, ProjectShape, ProjectShapeClaim } from '@syzygy/three-surface-poc-core';
-import { responseIdentityPreimage } from '@syzygy/three-surface-poc-core';
+import type { PocModel, ProjectShape, ProjectShapeClaim, ProjectShapeModelInput } from '@syzygy/three-surface-poc-core';
+import { PWB_RESOURCE_LIMITS, responseIdentityPreimage } from '@syzygy/three-surface-poc-core';
 
-import { renderPolarisPage } from './polaris.js';
+import { POLARIS_HUMAN_PATH, POLARIS_TAILNET_PATH, renderPolarisPage } from './polaris.js';
+import { TAILNET_HOST } from './browser-origin.js';
 import { POC_MACHINE_PATH, POLARIS_PRESENTATION_PATH, pocRoutes } from './routes.js';
 import { reobserveRoutes } from './reobserve-action.js';
 import { buildFixtureModel, fixtureRepoWithGit } from './test-model-fixture.js';
@@ -186,7 +187,10 @@ function short(digest: string): string {
 
 type Observed = Extract<ProjectShape, { kind: 'observed' }>;
 const CLASSES = ['project-account-section', 'principle', 'topology-component', 'success-criterion', 'catalog-entry', 'roster-identity', 'design-contract', 'baseline-spec', 'craft-policy'] as const;
-const CLASSES_WITH_ITEM_TABLES = CLASSES.filter((cls) => cls !== 'project-account-section');
+function renderedSeparately(shape: Observed, item: Observed['items'][number]): boolean {
+  if (item.class !== 'project-account-section') return true;
+  return !shape.projectAccount.find(statement => statement.key === item.key);
+}
 
 /** The shape's whole claim population (reconciled facts included), the
  * denominator of the shape-level reason counts. */
@@ -209,7 +213,7 @@ function shapeClaimPopulation(shape: ProjectShape): readonly ProjectShapeClaim[]
  * own section claims, never as an item table). */
 function presentedClaimPopulation(shape: ProjectShape): readonly ProjectShapeClaim[] {
   if (shape.kind !== 'observed') return [shape.claim];
-  const omitted = new Set([...shape.facts.map((fact) => fact.claim.claimId), ...shape.items.filter((item) => item.class === 'project-account-section').map((item) => item.claim.claimId)]);
+  const omitted = new Set([...shape.facts.map((fact) => fact.claim.claimId), ...shape.items.filter((item) => !renderedSeparately(shape, item)).map((item) => item.claim.claimId)]);
   return [...shapeClaimPopulation(shape).filter((claim) => !omitted.has(claim.claimId)), ...shape.contradictions.map((fact) => fact.claim)];
 }
 
@@ -317,6 +321,7 @@ function sweep(model: PocModel): SweepResult {
   // Shape identity.
   expected.set('shape-revision', observed === undefined ? [] : [observed.identity.revision.slice(0, 12)]);
   expected.set('shape-manifest-digest', observed === undefined ? [] : [short(observed.identity.manifestDigest)]);
+  expected.set('shape-profile-digest', observed === undefined ? [] : [observed.identity.deterministicInputs.profileDigest]);
   expected.set('shape-observation-digest', observed === undefined ? [] : [short(observed.identity.observationDigest)]);
   expected.set('shape-tree', observed === undefined || observed.claim.epistemic.label !== 'Observed' ? [] : ['git-ls-tree']);
   // Sources: one row per source, population never shrinking.
@@ -513,15 +518,15 @@ function sweep(model: PocModel): SweepResult {
     // Expected rows come from the machine answer alone, never gated on the
     // container being detected: a class whose container vanished reports its
     // items as missing instead of an empty-versus-empty pass.
-    if (observed !== undefined && (CLASSES_WITH_ITEM_TABLES as readonly string[]).includes(section.value)) {
-      itemExpected.push(...observed.items.filter((item) => item.class === section.value).map((item) => `${section.value}:${item.claim.claimId}`));
+    if (observed !== undefined) {
+      itemExpected.push(...observed.items.filter((item) => item.class === section.value && renderedSeparately(observed, item)).map((item) => `${section.value}:${item.claim.claimId}`));
     }
   }
   reports.push(compareMultisets('item-rows', itemRows, itemExpected));
   // A class item container (table or compact list) exists exactly when the
   // machine holds at least one item of that class; an empty class is an
   // aggregate statement, never an empty container.
-  reports.push(compareMultisets('classes-with-item-tables', classesWithTables, observed === undefined ? [] : CLASSES_WITH_ITEM_TABLES.filter((cls) => observed.items.some((item) => item.class === cls))));
+  reports.push(compareMultisets('classes-with-item-tables', classesWithTables, observed === undefined ? [] : CLASSES.filter((cls) => observed.items.some((item) => item.class === cls && renderedSeparately(observed, item)))));
   reports.push(compareMultisets('source-rows', containers(html, 'data-polaris-source').map((row) => row.value), observed === undefined ? [] : observed.sources.map((source) => source.claim.claimId)));
   reports.push(compareMultisets('exclusions', containers(html, 'data-polaris-exclusion').map((row) => row.value), observed === undefined ? [] : observed.exclusions.map((exclusion) => exclusion.repositoryRelativePath)));
   reports.push(compareMultisets('contradictions', containers(html, 'data-polaris-fact').map((row) => row.value), observed === undefined ? [] : observed.contradictions.map((fact) => fact.claim.claimId)));
@@ -586,7 +591,7 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     const model = modelFor('observed-degraded', 'lawful-state-2');
     const { reports, parityFields } = sweep(model);
     const nonEmpty = new Set(reports.filter((report) => report.human > 0).map((report) => report.family));
-    for (const family of ['claim-tuple', 'claim-population', 'unknown-disclosure', 'unknown-relationships', 'reason-counts:primary', 'coverage-counts', 'item-rows', 'source-rows', 'gaps', 'judgment-state', 'parity-field:authority-state', 'parity-field:authority-disclosure', 'parity-field:shape-pillar-state', 'parity-field:judgment-disclosure', 'parity-field:judgment-traversed-path', 'parity-field:shape-anchor', 'parity-field:shape-source-path', 'catalog-reconciliation']) {
+    for (const family of ['claim-tuple', 'claim-population', 'unknown-disclosure', 'unknown-relationships', 'reason-counts:primary', 'coverage-counts', 'item-rows', 'source-rows', 'gaps', 'judgment-state', 'parity-field:authority-state', 'parity-field:authority-disclosure', 'parity-field:shape-profile-digest', 'parity-field:shape-pillar-state', 'parity-field:judgment-disclosure', 'parity-field:judgment-traversed-path', 'parity-field:shape-anchor', 'parity-field:shape-source-path', 'catalog-reconciliation']) {
       expect(nonEmpty.has(family), family).toBe(true);
     }
     expect(parityFields).toContain('judgment-independently-verified');
@@ -610,6 +615,135 @@ describe('PWB-REQ-020 exhaustive Polaris parity sweep', () => {
     // The traversed-path fixture repeats a path; both channels keep three.
     const traversed = leafMarkers(html, 'data-parity-field').filter((m) => m.attrs.get('data-parity-field') === 'judgment-traversed-path').map((m) => m.text);
     expect(traversed).toEqual(['/polaris', '/entry', '/polaris']);
+  });
+
+  it('uses only the selected projection keys and keeps their disclosures aligned', () => {
+    const profile = {
+      profileVersion: 'project-shape-profile-v1',
+      rootIndex: 'about/README.md',
+      indexDepth: 3,
+      pillars: [{ key: 'heart-and-soul', label: 'Heart and Soul' }],
+      sourceRules: {
+        'root-index': true, 'pillar-index': true, 'pillar-named-file': true,
+        'baseline-spec-tree': false, 'roster-tree': false,
+      },
+      treePopulations: [],
+      extractionClasses: ['project-account-section', 'catalog-entry'],
+      grammarRows: [
+        {
+          class: 'project-account-section',
+          source: { rule: 'pillar-named-file', pillar: 'heart-and-soul', relativePath: 'vision.md' },
+          container: { kind: 'heading-section', headings: [{ level: 2, text: 'What We Are Building' }] },
+          itemKey: { kind: 'fixed', key: 'charter' },
+        },
+        {
+          class: 'project-account-section',
+          source: { rule: 'pillar-named-file', pillar: 'heart-and-soul', relativePath: 'vision.md' },
+          container: { kind: 'heading-section', headings: [{ level: 2, text: 'What Butlers Should Make True' }] },
+          itemKey: { kind: 'fixed', key: 'promises' },
+        },
+        {
+          class: 'project-account-section',
+          source: { rule: 'pillar-named-file', pillar: 'heart-and-soul', relativePath: 'architecture.md' },
+          container: { kind: 'every-level-2-section' },
+          itemKey: { kind: 'fixed', key: 'architecture' },
+        },
+        {
+          class: 'catalog-entry',
+          source: { rule: 'pillar-named-file', pillar: 'heart-and-soul', relativePath: 'v1.md' },
+          container: {
+            kind: 'top-level-bulleted-list',
+            headings: [{ level: 3, text: 'Field stations' }, { level: 3, text: 'Core Infrastructure' }],
+          },
+          itemKey: { kind: 'leading-bold-or-code' },
+        },
+      ],
+      projectAccountKeys: ['architecture', 'charter', 'later-review'],
+      catalogKeys: ['Field stations', 'Core Infrastructure'],
+      rootSummary: { heading: { level: 2, text: 'Summary' }, statedCountFacts: [] },
+      precedence: { heading: { level: 3, text: 'Precedence' }, columns: [], rows: [] },
+    } satisfies NonNullable<ProjectShapeModelInput['profile']>;
+    const model = buildFixtureModel(cleanups, {
+      projectShape: {
+        authority: ADMITTING_AUTHORITY,
+        profile,
+        runGit: projectShapeFixtureGit({
+          'about/README.md': '[Heart and Soul](heart-and-soul/)\n',
+          'about/heart-and-soul/README.md': '[Vision](vision.md) [Architecture](architecture.md) [V1](v1.md)\n',
+          'about/heart-and-soul/vision.md': '## What We Are Building\n\nField notes.\n\n## What Butlers Should Make True\n\nPreserve the literal declaration.\n',
+          'about/heart-and-soul/architecture.md': '## Recording\n\nOne verified source.\n',
+          'about/heart-and-soul/v1.md': '### Field stations\n\n- **Atlas** - maps\n- **Bishop** - moves\n\n### Core Infrastructure\n\n- **Bus** - the message bus\n',
+        }),
+      },
+    });
+    const shape = model.projectShape;
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${JSON.stringify(shape)}`);
+    expect(shape.projectAccount.map(({ key, claim }) => [key, claim.epistemic.label])).toEqual([
+      ['architecture', 'Observed'], ['charter', 'Observed'], ['later-review', 'Unknown'],
+    ]);
+    const projected = shape.facts.filter(({ fact }) => /^(project-account|catalog-count):/.test(fact.fact));
+    expect(projected.map(({ fact }) => fact.fact)).toEqual([
+      'catalog-count:Field stations', 'catalog-count:Core Infrastructure', 'project-account:architecture', 'project-account:charter',
+    ]);
+    expect(projected.slice(0, 2).map(({ fact }) => fact.state === 'modeled' && fact.value)).toEqual(['2', '1']);
+    const html = renderPolarisPage(model);
+    const sections = containers(html, 'data-polaris-section').map(section => section.value);
+    expect(sections.filter(section => section.startsWith('claim:project-account:')).sort()).toEqual([
+      'claim:project-account:architecture', 'claim:project-account:charter', 'claim:project-account:later-review',
+    ]);
+    expect(containers(html, 'data-unknown-disclosure').map(section => section.value)).toContain('claim:project-account:later-review');
+    expect(sweep(model).reports.filter(report => report.onlyHuman.length + report.onlyMachine.length > 0)).toEqual([]);
+  });
+
+  it('discloses refusal and failed profile validation without a profile identity in either surface', () => {
+    const profile = { indexDepth: 3, rootIndex: '../out-of-scope.md' } as NonNullable<ProjectShapeModelInput['profile']>;
+    let gitCalls = 0;
+    const runGit = (): never => {
+      gitCalls += 1;
+      throw new Error('fixture must not read Git');
+    };
+    const fixtureRepo = fixtureRepoWithGit(cleanups);
+    const denied = buildFixtureModel(cleanups, { fixtureRepo, projectShape: { authority: REJECTING_AUTHORITY, runGit, profile } });
+    const before = buildFixtureModel(cleanups, { fixtureRepo, projectShape: { authority: REJECTING_AUTHORITY, runGit } });
+    expect(denied.projectShape).toEqual(before.projectShape);
+    const invalid = buildFixtureModel(cleanups, { fixtureRepo, projectShape: { authority: ADMITTING_AUTHORITY, runGit, profile } });
+    for (const model of [denied, invalid]) {
+      const shape = model.projectShape;
+      expect(shape.kind).toBe(model === denied ? 'not-admitted' : 'observation-failed');
+      expect(shape).not.toHaveProperty('identity');
+      const { reports } = sweep(model);
+      expect(reports.find(report => report.family === 'parity-field:shape-profile-digest')).toMatchObject({ human: 0, machine: 0 });
+      expect(reports.filter(report => report.onlyHuman.length + report.onlyMachine.length > 0)).toEqual([]);
+    }
+    expect(gitCalls).toBe(0);
+  });
+
+  it('serves the exact profile digest within direct, mounted, and machine ceilings', () => {
+    const model = modelFor('observed', 'lawful-state-2');
+    const shape = model.projectShape;
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    const digest = shape.identity.deterministicInputs.profileDigest;
+    const routes = pocRoutes(() => model, PWB_RESOURCE_LIMITS);
+    const samples = [
+      { path: POLARIS_HUMAN_PATH, headers: { host: '127.0.0.1:1' }, limit: PWB_RESOURCE_LIMITS.maxHumanResponseBytes },
+      { path: POLARIS_TAILNET_PATH, headers: { host: TAILNET_HOST }, limit: PWB_RESOURCE_LIMITS.maxHumanResponseBytes },
+      { path: POC_MACHINE_PATH, headers: { host: '127.0.0.1:1' }, limit: PWB_RESOURCE_LIMITS.maxMachineResponseBytes },
+    ] as const;
+    for (const { path, headers, limit } of samples) {
+      const route = routes.find(candidate => candidate.path === path);
+      if (route === undefined) throw new Error(`missing route ${path}`);
+      const answer = route.handle({ request: { method: 'GET', path, query: new URLSearchParams(), headers } });
+      if (answer instanceof Promise) throw new Error(`expected a synchronous route for ${path}`);
+      expect(answer.status, path).toBe(200);
+      expect(Buffer.byteLength(answer.body, 'utf8'), path).toBeLessThanOrEqual(limit);
+      if (path === POC_MACHINE_PATH) {
+        const machine = JSON.parse(answer.body) as PocModel;
+        expect(machine.projectShape).toEqual(shape);
+      } else {
+        const disclosed = leafMarkers(answer.body, 'data-parity-field').filter(marker => marker.attrs.get('data-parity-field') === 'shape-profile-digest');
+        expect(disclosed.map(marker => marker.text), path).toEqual([digest]);
+      }
+    }
   });
 
   it('renders the currency probe without a freshness field and keeps its identity/counts aligned with the machine evidence block', () => {

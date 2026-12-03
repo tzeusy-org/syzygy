@@ -183,6 +183,11 @@ function isProfilePath(path: string): boolean {
     && !path.startsWith('-') && !/[<>\\\x00-\x1f]/.test(path);
 }
 
+function isProjectionKeyList(keys: unknown): boolean {
+  return Array.isArray(keys) && Array.from(keys).every(key => typeof key === 'string' && key.length > 0)
+    && new Set(keys).size === keys.length;
+}
+
 // This implementation traverses root index → pillar index → named file.
 // A different depth must have a corresponding traversal before it can be
 // admitted. Registry ceiling enforcement is separate.
@@ -191,6 +196,9 @@ export function manifestProfileError(profile: ProjectShapeProfile): InvalidManif
     return { kind: 'invalid-input', reason: `profile index depth must be ${PWB_INDEX_DEPTH} for this discovery traversal` };
   }
   if (!isProfilePath(profile.rootIndex)) return { kind: 'invalid-input', reason: 'invalid profile root index path' };
+  if (!isProjectionKeyList(profile.projectAccountKeys) || !isProjectionKeyList(profile.catalogKeys)) {
+    return { kind: 'invalid-input', reason: 'invalid profile projection keys' };
+  }
   if (!Array.isArray(profile.grammarRows) || !profile.grammarRows.every(isRecord) || !Array.isArray(profile.extractionClasses)) {
     return { kind: 'invalid-input', reason: 'invalid profile extraction rows' };
   }

@@ -16,7 +16,7 @@ import type { BodyReadAuthorityEvaluation } from './body-read-authority.js';
 import { PWB_SECRET_POLICY, classifyPhaseASeed, compileDetectors } from './content-classification.js';
 import { indexGitTree, type GitTreeEntry } from './git-tree.js';
 import { observeProjectShape } from './project-shape-observer.js';
-import { BUILT_IN_PROJECT_SHAPE_PROFILE } from './project-shape-profile.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
 import { createResourceLedger, type ParsePassCharge } from './resource-ledger.js';
 import { createTransientBodies } from './transient-bodies.js';
 import {
@@ -39,6 +39,20 @@ const REPOSITORY = 'repository:butlers-configured-poc';
 const COMMIT = '3'.repeat(40);
 const COMMITTED_AT = '2026-08-15T10:00:00+00:00';
 const CAPTURED_AT = '2026-09-03T12:34:56.000Z';
+// Independent JSON encoder for these fixture bytes. Object keys are collected
+// first and sorted globally for JSON's property-list replacer. Arrays keep
+// their positions and undefined members are omitted by JSON itself.
+function fixtureDigest(value: unknown): string {
+  const keys = new Set<string>();
+  JSON.stringify(value, (_key, entry: unknown) => {
+    if (entry !== null && typeof entry === 'object' && !Array.isArray(entry)) {
+      for (const key of Object.keys(entry)) keys.add(key);
+    }
+    return entry;
+  });
+  return `sha256:${createHash('sha256').update(JSON.stringify(value, [...keys].sort())).digest('hex')}`;
+}
+
 const PHASE_A_DETECTORS = compileDetectors(PWB_SECRET_POLICY);
 const classifyPhaseA = (text: string) => classifyPhaseASeed(PHASE_A_DETECTORS, text);
 
@@ -160,7 +174,7 @@ function runner(options: RunnerOptions = {}) {
   return { runGit, calls };
 }
 
-function observe(options: RunnerOptions & { capturedAt?: string; revision?: string; limits?: PwbResourceLimits; authority?: BodyReadAuthorityEvaluation } = {}) {
+function observe(options: RunnerOptions & { capturedAt?: string; revision?: string; limits?: PwbResourceLimits; authority?: BodyReadAuthorityEvaluation; profile?: ProjectShapeProfile } = {}) {
   const git = runner(options);
   const result = observeProjectShapeSources({
     repositoryId: REPOSITORY,
@@ -170,6 +184,7 @@ function observe(options: RunnerOptions & { capturedAt?: string; revision?: stri
     classifyPhaseA,
     ...(options.limits === undefined ? {} : { resourceLimits: options.limits }),
     ...(options.authority === undefined ? {} : { authority: options.authority }),
+    ...(options.profile === undefined ? {} : { profile: options.profile }),
   });
   return { result, calls: git.calls };
 }
@@ -271,6 +286,7 @@ describe('observeProjectShapeSources — identities, instants and scope', () => 
       implementationId: 'three-surface-poc-core/project-shape-observer',
       implementationVersion: '1.0.0',
       manifestDigest: observation.manifest.digest,
+      profileDigest: fixtureDigest(BUILT_IN_PROJECT_SHAPE_PROFILE),
       resourceLimitsDigest: resourceLimitsDigest(PWB_RESOURCE_LIMITS),
       authority: {
         kind: 'evaluated',
@@ -524,8 +540,64 @@ describe('observeProjectShapeSources — determinism', () => {
   // observation without `observationDigest`, its top-level `capturedAt` and each source stamp's `capturedAt`, then SHA-256
   // (docs/evidence/syzygy-bpyt-6-13/derive-literals.py). A change to the fixture, the observer identity, the limits or the
   // observation shape moves it, on purpose: the observation digest is an identity (class 3).
-  it('digests the observation without its capture instants: the fixture observation has this digest', () => {
-    expect(observed().observation.observationDigest).toBe('sha256:adeac2c5388357ea3b14ab865f65cb6864753a95f98553fe5fdce0b1f03cb428');
+  it('binds the semantic profile and preserves the pre-profile observation witness', () => {
+    const { capturedAt: _capturedAt, observationDigest, deterministicInputs, sources, ...rest } = observed().observation;
+    const { profileDigest, ...priorInputs } = deterministicInputs;
+    const stable = {
+      ...rest,
+      sources: sources.map(({ stamp: { capturedAt: _stampCapturedAt, ...stamp }, ...source }) => ({ ...source, stamp })),
+    };
+    expect(profileDigest).toBe(fixtureDigest(BUILT_IN_PROJECT_SHAPE_PROFILE));
+    expect(observationDigest).toBe(fixtureDigest({ ...stable, deterministicInputs }));
+    expect(fixtureDigest({ ...stable, deterministicInputs: priorInputs })).toBe('sha256:adeac2c5388357ea3b14ab865f65cb6864753a95f98553fe5fdce0b1f03cb428');
+  });
+
+  it('ignores profile object insertion order, while binding every semantic field and ordered rows', () => {
+    const original = BUILT_IN_PROJECT_SHAPE_PROFILE;
+    const reverseObjectKeys = (_key: string, value: unknown): unknown =>
+      value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).reverse())
+        : value;
+    const reordered = JSON.parse(JSON.stringify(original, reverseObjectKeys)) as ProjectShapeProfile;
+    const first = observed({ profile: original }).observation;
+    const later = observed({ profile: reordered, capturedAt: '2026-09-04T00:00:00Z' }).observation;
+    expect(later.deterministicInputs.profileDigest).toBe(first.deterministicInputs.profileDigest);
+    expect(later.observationDigest).toBe(first.observationDigest);
+
+    const variants: Partial<ProjectShapeProfile>[] = [
+      { rootIndex: 'guide/README.md' },
+      { pillars: original.pillars.map((pillar, index) => index === 0 ? { ...pillar, label: 'Alternate first pillar' } : pillar) },
+      { sourceRules: { ...original.sourceRules, 'roster-tree': !original.sourceRules['roster-tree'] } },
+      { treePopulations: original.treePopulations.map(rule => rule.rule === 'roster-tree' ? { ...rule, companion: 'PROFILE.md' } : rule) },
+      { extractionClasses: original.extractionClasses.slice(1) },
+      { grammarRows: original.grammarRows.slice(1) },
+      { grammarRows: [...original.grammarRows].reverse() },
+      { projectAccountKeys: [...original.projectAccountKeys].reverse() },
+      { catalogKeys: original.catalogKeys.slice(1) },
+      { rootSummary: { ...original.rootSummary, heading: { text: 'Alternate summary' } } },
+      { precedence: { ...original.precedence, columns: [...original.precedence.columns].reverse() } },
+    ];
+    for (const variant of variants) {
+      const profile = { ...original, ...variant };
+      const changed = observed({ profile }).observation;
+      expect(changed.deterministicInputs.profileDigest, Object.keys(variant).join()).toBe(fixtureDigest(profile));
+      expect(changed.deterministicInputs.profileDigest).not.toBe(first.deterministicInputs.profileDigest);
+      expect(changed.observationDigest).not.toBe(first.observationDigest);
+    }
+    // Version and the fixed discovery depth participate in the independent
+    // recomputation. The current traversal admits only one depth.
+  });
+
+  it.each([
+    ['duplicate account', { projectAccountKeys: ['purpose', 'purpose'] }],
+    ['empty catalog', { catalogKeys: [''] }],
+    ['absent catalog list', { catalogKeys: undefined }],
+    ['sparse catalog list', { catalogKeys: Array<string>(1) }],
+  ] as const)('refuses a profile with %s keys before Git or identity', (_case, variant) => {
+    const profile = { ...BUILT_IN_PROJECT_SHAPE_PROFILE, ...variant } as ProjectShapeProfile;
+    const { result, calls } = observe({ profile });
+    expect(result).toEqual({ kind: 'invalid-input', reason: 'invalid profile projection keys' });
+    expect(calls).toEqual([]);
   });
 
   it('a changed seed body, revision or limit changes the digest', () => {

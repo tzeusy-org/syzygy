@@ -197,6 +197,7 @@ export interface DeterministicInputs {
   readonly implementationId: string;
   readonly implementationVersion: string;
   readonly manifestDigest: string;
+  readonly profileDigest: string;
   readonly resourceLimitsDigest: string;
   readonly authority:
     | { readonly kind: 'not-evaluated' }
@@ -567,6 +568,7 @@ function observeListed(input: ObserveProjectShapeSourcesInput, listed: { tree?: 
     implementationId: PWB_OBSERVER_IDENTITY.implementationId,
     implementationVersion: PWB_OBSERVER_IDENTITY.implementationVersion,
     manifestDigest: manifest.digest,
+    profileDigest: `sha256:${sha256(canonicalJson(profile))}`,
     resourceLimitsDigest: resourceLimitsDigest(limits),
     authority: authorityInputs(input.authority),
   };
