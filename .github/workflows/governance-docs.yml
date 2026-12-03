@@ -15,10 +15,9 @@
 # "the battery is clean" are the same claim rather than two claims a reader
 # conflates. When a check is added there, add it here.
 #
-# The steps run in four parallel jobs: `governance` holds every check but the
-# three slow selftests, which have a job each. The aggregate `checks` job is
-# the required check. Time-to-green target: 7 minutes (CONTRIBUTING.md,
-# "CI time budget").
+# Governance jobs and selftest shards run in parallel. The required `checks`
+# aggregate needs every expected job to succeed. The seven-minute target is
+# documented in CONTRIBUTING.md under "CI time budget".
 name: governance-docs
 
 on:
@@ -42,13 +41,13 @@ permissions:
   contents: read
 
 jobs:
-  # Every check but the three parallel selftests, in step order.
-  governance:
-    name: checks (governance)
+  # The canonical governance checks keep their commands and within-job order.
+  # The seven jobs split the measured critical path while keeping each
+  # prerequisite on the runner that consumes it.
+  governance-1:
+    name: checks (governance 1/7)
     runs-on: ubuntu-latest
-    # 15 minutes was outgrown on 2026-11-28: passing runs took 11-14 min and
-    # three runs were cancelled at the limit mid-step (syzygy bead on CI timeout).
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -209,6 +208,22 @@ jobs:
       - name: record_versioned_signoff --check polaris-dossier-local-agent-mode v1.6
         run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-local-agent-mode --version 1.6
 
+  governance-2:
+    name: checks (governance 2/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the launch-administration validator resolves the
+          # commit a record names, and a depth-1 checkout would make every
+          # such check silently unrunnable rather than red.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: record_versioned_signoff --check polaris-dossier-launch-consent
         run: python3 scripts/record_versioned_signoff.py --check polaris-dossier-launch-consent --version 1.0
 
@@ -226,6 +241,22 @@ jobs:
 
       - name: record_versioned_signoff --selftest
         run: python3 scripts/record_versioned_signoff.py --selftest
+
+  governance-3:
+    name: checks (governance 3/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the launch-administration validator resolves the
+          # commit a record names, and a depth-1 checkout would make every
+          # such check silently unrunnable rather than red.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: prepare_three_surface_poc_governedby_reference_recording --check
         run: python3 scripts/prepare_three_surface_poc_governedby_reference_recording.py --check
@@ -284,6 +315,22 @@ jobs:
       - name: build_polaris_dossier_local_agent_mode_v1_2 --selftest
         run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_2.py --selftest
 
+  governance-4:
+    name: checks (governance 4/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the launch-administration validator resolves the
+          # commit a record names, and a depth-1 checkout would make every
+          # such check silently unrunnable rather than red.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       # The dossier v1.3 builder (#734): patches over the signed v1.2 bytes
       # (presentation elements); the earlier builders peel or fail on unsigned v1.3 bytes.
       - name: build_polaris_dossier_local_agent_mode_v1_3 --check
@@ -303,6 +350,22 @@ jobs:
       - name: build_polaris_dossier_local_agent_mode_v1_5 --check
         run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_5.py --check
 
+  governance-5:
+    name: checks (governance 5/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the launch-administration validator resolves the
+          # commit a record names, and a depth-1 checkout would make every
+          # such check silently unrunnable rather than red.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
       - name: build_polaris_dossier_local_agent_mode_v1_5 --selftest
         run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_5.py --selftest
 
@@ -312,6 +375,22 @@ jobs:
 
       - name: build_polaris_dossier_local_agent_mode_v1_6 --selftest
         run: python3 scripts/build_polaris_dossier_local_agent_mode_v1_6.py --selftest
+
+  governance-6:
+    name: checks (governance 6/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the launch-administration validator resolves the
+          # commit a record names, and a depth-1 checkout would make every
+          # such check silently unrunnable rather than red.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       # Signed launch-consent v1.0: verify the applied subject and its status figure.
       - name: build_polaris_dossier_launch_consent --check
@@ -330,6 +409,22 @@ jobs:
       # Signed launch-consent v1.2: verify the applied copy-step and URL-scope delta.
       - name: build_polaris_dossier_launch_consent_v1_2 --check
         run: python3 scripts/build_polaris_dossier_launch_consent_v1_2.py --check
+
+  governance-7:
+    name: checks (governance 7/7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the launch-administration validator resolves the
+          # commit a record names, and a depth-1 checkout would make every
+          # such check silently unrunnable rather than red.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: build_polaris_dossier_launch_consent_v1_2 --selftest
         run: python3 scripts/build_polaris_dossier_launch_consent_v1_2.py --selftest
@@ -551,17 +646,22 @@ jobs:
       - name: test_dossier_pilot
         run: python3 scripts/test_dossier_pilot.py
 
-  # The slow selftests run beside the governance job, each on its own
-  # runner, so the wall clock is the longest job rather than the sum
-  # (syzygy-j5m0). Their steps are unchanged; CG-26 compares run lines, not
-  # jobs. The reconciliation selftest grows with every spec version's cases:
-  # it took 9 to 15 minutes on 2026-11-23 and was cancelled at 15, so its
-  # limit is 30.
-  reconciliation-selftest:
-    name: checks (reconciliation selftest)
+      # The selftest's family pool and per-run scope, which its own witness
+      # record cannot show (syzygy-7rkx); seconds, so it runs first.
+      - name: test_reconciliation_pool
+        run: python3 scripts/test_reconciliation_pool.py
+
+  # The historical fixtures own their two jobs. Eight further jobs split
+  # the independent case and family pools. An ordinary local selftest
+  # continues to run the full population in the existing order.
+  # Each hosted shard has its own required result.
+  reconciliation-source-history:
+    name: checks (reconciliation selftest source-history)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: 'source-history'
+    steps: &reconciliation-steps
       - uses: actions/checkout@v4
         with:
           # Full history, as in the governance job: the selftests clone the
@@ -572,13 +672,80 @@ jobs:
         with:
           python-version: '3.11'
 
-      # The selftest's family pool and per-run scope, which its own witness
-      # record cannot show (syzygy-7rkx); seconds, so it runs first.
-      - name: test_reconciliation_pool
-        run: python3 scripts/test_reconciliation_pool.py
-
       - name: check_spec_reconciliation --selftest
         run: python3 scripts/check_spec_reconciliation.py --selftest
+
+  reconciliation-screening-history:
+    name: checks (reconciliation selftest screening-history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: 'screening-history'
+    steps: *reconciliation-steps
+
+  reconciliation-1:
+    name: checks (reconciliation selftest 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: '1'
+    steps: *reconciliation-steps
+
+  reconciliation-2:
+    name: checks (reconciliation selftest 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: '2'
+    steps: *reconciliation-steps
+
+  reconciliation-3:
+    name: checks (reconciliation selftest 3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: '3'
+    steps: *reconciliation-steps
+
+  reconciliation-4:
+    name: checks (reconciliation selftest 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: '4'
+    steps: *reconciliation-steps
+
+  reconciliation-5:
+    name: checks (reconciliation selftest 5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: '5'
+    steps: *reconciliation-steps
+
+  reconciliation-6:
+    name: checks (reconciliation selftest 6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: '6'
+    steps: *reconciliation-steps
+
+  reconciliation-7:
+    name: checks (reconciliation selftest 7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: '7'
+    steps: *reconciliation-steps
+
+  reconciliation-8:
+    name: checks (reconciliation selftest 8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RECONCILIATION_SELFTEST_SHARD: '8'
+    steps: *reconciliation-steps
 
   p115-selftest:
     name: checks (P115 recording selftest)
@@ -623,18 +790,38 @@ jobs:
   # `checks`.
   checks:
     runs-on: ubuntu-latest
-    needs: [governance, reconciliation-selftest, p115-selftest, readability-selftest]
+    needs:
+      - governance-1
+      - governance-2
+      - governance-3
+      - governance-4
+      - governance-5
+      - governance-6
+      - governance-7
+      - p115-selftest
+      - readability-selftest
+      - reconciliation-1
+      - reconciliation-2
+      - reconciliation-3
+      - reconciliation-4
+      - reconciliation-5
+      - reconciliation-6
+      - reconciliation-7
+      - reconciliation-8
+      - reconciliation-screening-history
+      - reconciliation-source-history
     if: ${{ always() }}
     steps:
       - name: every job passed
         env:
-          GOVERNANCE: ${{ needs.governance.result }}
-          RECONCILIATION: ${{ needs.reconciliation-selftest.result }}
-          P115: ${{ needs.p115-selftest.result }}
-          READABILITY: ${{ needs.readability-selftest.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "governance=${GOVERNANCE} reconciliation=${RECONCILIATION} p115=${P115} readability=${READABILITY}"
-          test "${GOVERNANCE}" = success
-          test "${RECONCILIATION}" = success
-          test "${P115}" = success
-          test "${READABILITY}" = success
+          jq -e '
+            type == "object" and
+            keys == ["governance-1", "governance-2", "governance-3", "governance-4",
+                     "governance-5", "governance-6", "governance-7", "p115-selftest",
+                     "readability-selftest", "reconciliation-1", "reconciliation-2", "reconciliation-3",
+                     "reconciliation-4", "reconciliation-5", "reconciliation-6", "reconciliation-7",
+                     "reconciliation-8", "reconciliation-screening-history", "reconciliation-source-history"] and
+            all(.[]; .result == "success")
+          ' <<< "$NEEDS"

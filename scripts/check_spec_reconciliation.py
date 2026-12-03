@@ -24045,17 +24045,41 @@ def source_example_git_cases(tmp, witnesses, failures):
         _VBASE_SELFTEST_GIT_ROOT = saved
 
 
+SELFTEST_HISTORY_SHARDS = ("source-history", "screening-history")
+SELFTEST_POOL_SHARDS = 8
+
+
+def _selftest_shard(raw):
+    if raw is None:
+        return None
+    if raw in SELFTEST_HISTORY_SHARDS:
+        return raw
+    if raw in {str(index) for index in range(1, SELFTEST_POOL_SHARDS + 1)}:
+        return int(raw)
+    raise ValueError(f"invalid RECONCILIATION_SELFTEST_SHARD: {raw!r}")
+
+
+def _pool_slice(items, shard):
+    if shard is None:
+        return items
+    return items[shard - 1::SELFTEST_POOL_SHARDS]
+
+
 # The case workers fork after the parent warms this invocation's cache.
 @_reverse_cache_scope()
-def selftest(witness_path=None):
+def selftest(witness_path=None, shard=None):
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
                             capture_output=True, text=True).stdout.strip()
     witnesses, failures = [], []
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp) / "base"
         scratch(ROOT, base)
-        if p5_advice_claims(adoption_table_rows(base)):
+        source_history = p5_advice_claims(adoption_table_rows(base))
+        if source_history and shard in (None, "source-history"):
             source_example_git_cases(tmp, witnesses, failures)
+        if shard == "source-history":
+            return _selftest_result(commit, witnesses, failures, witness_path, shard)
+        if source_history:
             project_source_example_history(base)
         _propose_candidate(base)
         clean = run(base)
@@ -24064,14 +24088,17 @@ def selftest(witness_path=None):
             print("SELFTEST FAIL: the unmutated scratch copy does not pass")
             return 1
         if vbase_screening_binding(base)[0] == "staged":
-            vbase_screening_document_cases(base, witnesses, failures)
-            vbase_screening_git_cases(tmp, witnesses, failures)
+            if shard in (None, "screening-history"):
+                vbase_screening_document_cases(base, witnesses, failures)
+                vbase_screening_git_cases(tmp, witnesses, failures)
             project_vbase_screening_history(base)
             clean = run(base)
             if clean.failed:
                 print("\n".join(clean.lines))
                 print("SELFTEST FAIL: the historical derived-base projection does not pass")
                 return 1
+        if shard == "screening-history":
+            return _selftest_result(commit, witnesses, failures, witness_path, shard)
         # The signed-addition hook: a synthetic addition, signed and
         # regenerated, must pass, and each of its mutants must fail.
         added = Path(tmp) / "with-signed-addition"
@@ -24109,14 +24136,14 @@ def selftest(witness_path=None):
                 return 1
             return _selftest_cases(tmp, commit, witnesses, failures, witness_path,
                                    base, clean, added, with_addition, adopted,
-                                   with_adopted)
+                                   with_adopted, shard)
         finally:
             del ADOPTED_ADDITIONS[ADOPTED]
             globals()["adopted_binding"] = binding_of
 
 
 def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
-                    added, with_addition, adopted, with_adopted):
+                    added, with_addition, adopted, with_adopted, shard=None):
     cases = ([(base, clean, m) for m in mutants(ROOT)]
              + [(base, clean, m) for m in cap1_overlay_mutants()]
              + [(base, clean, m) for m in cap1_root_mutants()]
@@ -24124,6 +24151,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
              + [(added, with_addition, m)
                 for m in addition_mutants()]
              + [(adopted, with_adopted, m) for m in adopted_mutants()])
+    cases = _pool_slice(cases, shard)
     # Each case copies its own tree, so the cases are independent: they run
     # in forked workers (which inherit the selftest's patched globals and the
     # unpicklable mutation closures) and report in case order, so the
@@ -24237,7 +24265,11 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: charts_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
-    _run_families(families, witnesses, failures)
+    _run_families(_pool_slice(families, shard), witnesses, failures)
+    return _selftest_result(commit, witnesses, failures, witness_path, shard)
+
+
+def _selftest_result(commit, witnesses, failures, witness_path, shard):
     doc = {"commit": commit, "script": "scripts/check_spec_reconciliation.py",
            "mutants": witnesses}
     if witness_path:
@@ -24250,6 +24282,9 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
     if failures:
         print("\n".join(f"SELFTEST FAIL: {f}" for f in failures))
         return 1
+    if shard is not None:
+        print(f"Reconciliation selftest shard {shard} ran {len(witnesses)} witnesses")
+        return 0
     held = sum(w["outcome"] == "held" for w in witnesses)
     print(f"SELFTEST PASS: clean scratch copy and its signed- and "
           f"adopted-addition variants pass; {len(witnesses) - held} of "
@@ -25078,7 +25113,11 @@ def main(argv):
             # entry's own read error, so it never collects.
             _CAP1_SELFTEST_GIT_ROOT = ROOT
             _VBASE_SELFTEST_GIT_ROOT = ROOT
-            return selftest(args.witnesses)
+            try:
+                shard = _selftest_shard(os.environ.get("RECONCILIATION_SELFTEST_SHARD"))
+            except ValueError as exc:
+                parser.error(str(exc))
+            return selftest(args.witnesses, shard)
         _COLLECT_REFUSALS = True
         return _main(args)
     except SignoffEntriesRefused as exc:
