@@ -4,7 +4,8 @@ description: Draft a dossier page for a distinct implementation boundary, trade-
 metadata:
   owner: tze
   authors: [OpenAI Codex]
-  status: draft
+  status: active
+  last_reviewed: "2026-12-04"
 ---
 
 # Deep dive

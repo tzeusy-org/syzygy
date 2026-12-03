@@ -4,7 +4,8 @@ description: Draft a dossier page for a reader tracing the behavior that produce
 metadata:
   owner: tze
   authors: [OpenAI Codex]
-  status: draft
+  status: active
+  last_reviewed: "2026-12-04"
 ---
 
 # How it works

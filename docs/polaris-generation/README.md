@@ -6,10 +6,12 @@ accepted behavior.
 
 This kit grants no source access, provider egress, authorship adoption or release.
 
-The [lean reading-plan candidate](candidates/polaris-dossier-lean/SKILL.md)
-rehearses page selection under the A-384 direction. The current run brief and
-installed Polaris dossier skill still govern authoring and delivery. The
-candidate receives admitted metadata and records its page suggestions.
+The installed [Claude](../../.claude/skills/polaris-dossier/SKILL.md) and
+[Codex](../../.codex/skills/polaris-dossier/SKILL.md) skills route authoring
+by the form bound by Syzygy. Their shared Lean page guidance covers the
+separately selected form in [A-387](../../openspec/changes/polaris-lean-dossier-successor/design.md).
+The reading-plan helper can rehearse page selection with admitted metadata.
+The runner's issued brief and schema govern every dossier.
 
 **The proving ground** is a set of open-source repositories, each scored
 against its own human-made site: [targets](TARGETS.md), the working

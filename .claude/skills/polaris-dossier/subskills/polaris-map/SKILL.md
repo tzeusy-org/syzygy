@@ -4,7 +4,8 @@ description: Draft a dossier map when multiple admitted units and their observed
 metadata:
   owner: tze
   authors: [OpenAI Codex]
-  status: draft
+  status: active
+  last_reviewed: "2026-12-04"
 ---
 
 # Map
