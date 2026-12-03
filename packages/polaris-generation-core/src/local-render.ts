@@ -116,6 +116,8 @@ export interface LocalPageItem {
   readonly title: string | null;
   readonly text: string;
   readonly details: readonly string[];
+  /** Screened identifiers kept with the other record details in a report. */
+  readonly identifiers?: readonly string[];
   /** Sources with a page that the item cites. */
   readonly sourceIds: readonly string[];
   /** A v25 glossary entry's term as the draft writes it (REQ-polaris-generation-034 version 2.76): the entry is titled and linked by it and
@@ -130,6 +132,7 @@ export interface LocalPageGroup {
   /** What the group is and how it is labelled, stated above it. */
   readonly note: string;
   readonly items: readonly LocalPageItem[];
+  readonly columns?: readonly [subject: string, detail: string];
   /** Shown when the group holds no item. */
   readonly empty: string;
 }
@@ -140,6 +143,10 @@ export interface LocalPage {
   readonly title: string;
   readonly intro: string;
   readonly groups: readonly LocalPageGroup[];
+  readonly report?: {
+    readonly answer: string;
+    readonly counts: readonly { readonly label: string; readonly value: number | string }[];
+  };
 }
 
 /** RFC7-20 as the owner's reading applies it to an operator-computed draft: the editorial-draft state only while every condition holds. */

@@ -246,6 +246,7 @@ export type ReviewOfRecord =
     /** The verdict's content: its readiness, whether it blocks, and its support judgement of each claim block, by block id. */
     readonly verdict: {
       readonly readiness: 'ready' | 'not-ready'; readonly blocking: boolean;
+      readonly findingCount: number;
       readonly blockSupport: Readonly<Record<string, 'supported' | 'anchor-does-not-support' | 'unresolved' | 'withheld' | 'advisory'>>;
       readonly declaredBy: 'the review session'; readonly label: 'Inferred';
     };
@@ -346,6 +347,7 @@ export async function reviewOfRecord(opened: Extract<OpenedRun, { ok: true }>, d
     counts: true, kind: 'fidelity', number, session, packetSha256: built.sha256,
     verdict: {
       readiness: verdict['readiness'] as 'ready' | 'not-ready', blocking: derivedBlocking(verdict),
+      findingCount: list(verdict['findings']).length,
       blockSupport: Object.fromEntries(list(verdict['blockSupport']).filter(isRecord).map((row) => [row['blockId'] as string, row['verdict'] as 'supported' | 'anchor-does-not-support' | 'unresolved' | 'withheld' | 'advisory'])),
       declaredBy: 'the review session', label: 'Inferred',
     },

@@ -22,6 +22,7 @@ import { SIZE_COVERAGE_PAGE, sizeCoverageMachine, sizeCoveragePage } from './dos
 import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './dossier-atlas.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
+import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
 import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
@@ -719,6 +720,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const item = (from: string, tag: string, entry: LocalPageItem): string => claim(tag, entry.id, entry.marking,
     `${entry.title === null ? '' : `<strong>${escape(entry.title)}</strong>: `}${(local === undefined ? escape : prose)(entry.text)} ${marking(entry.marking)}${entry.unknownReason === null ? '' : ` <span class="unknown-reason">(${escape(entry.unknownReason)})</span>`}${entry.details.length === 0 ? '' : `<ul class="item-details">${entry.details.map(detail => `<li>${escape(detail)}</li>`).join('')}</ul>`} ${refs(from, entry.sourceIds, entry.id)}`,
     entry.unknownReason === null ? '' : ` data-unknown-reason="${escape(entry.unknownReason)}"`, entry.unknownReason);
+  const reportItem = (from: string, entry: LocalPageItem, table: boolean): string => {
+    const recordDetails = new Set(entry.identifiers);
+    const identifiers = reportIdentifiers(escape, entry.identifiers);
+    const name = escape(identifiers.text(entry.title ?? ''));
+    const reason = entry.unknownReason === null ? '' : ` <span class="unknown-reason">(${escape(entry.unknownReason)})</span>`;
+    const details = reportList(entry.details.filter(detail => !recordDetails.has(detail))
+      .map(detail => `<li>${escape(identifiers.text(detail))}</li>`), 'Record details', escape);
+    const body = `${prose(identifiers.text(entry.text))} ${marking(entry.marking)}${reason}${details} ${refs(from, entry.sourceIds, entry.id)}${identifiers.details()}`;
+    const row = table ? `<th scope="row">${name}</th><td>${body}</td>` : `${name === '' ? '' : `<strong>${name}</strong>: `}${body}`;
+    return claim(table ? 'tr' : 'li', entry.id, entry.marking, row,
+      entry.unknownReason === null ? '' : ` data-unknown-reason="${escape(entry.unknownReason)}"`, entry.unknownReason);
+  };
   // A v1.3 rich element (operator-agent drafts only, syzygy-mea.10.5): semantic, inert HTML. Its labels are escaped presentation; every
   // claim inside renders through `paragraph`, so it carries its marking, reason and numbered sources as any block does.
   const TONE_NAME: Readonly<Record<string, string>> = { note: 'Note', tip: 'Tip', caution: 'Caution', important: 'Important' };
@@ -1416,7 +1429,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   };
   const topicAttr = (id: string): string => ` data-topics="${escape((topics[id] ?? []).join(' '))}"`;
   const localPages = local?.pages ?? [];
-  const reserved = new Set(['index.html', 'contents.html', 'glossary.html', 'dossier.json', 'size-report.json', 'size-report.html', APPENDIX, LOCAL_MACHINE_VIEW, DERIVED_SITE_FILE, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, ...deepPaths.values(), ...sourcePaths.values(),
+  const accountParts = localPages.filter(localPage => localPage.report !== undefined && ACCOUNT_PART_PATHS.has(localPage.path));
+  const hasAccountReport = accountParts.length > 0;
+  const accountPaths = new Set(accountParts.map(part => part.path));
+  const standaloneLocalPages = localPages.filter(localPage => !accountPaths.has(localPage.path));
+  const reserved = new Set(['index.html', 'contents.html', 'glossary.html', 'dossier.json', 'size-report.json', 'size-report.html', APPENDIX, LOCAL_MACHINE_VIEW, DERIVED_SITE_FILE, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, ...(hasAccountReport ? [ACCOUNT_REPORT.path] : []), ...deepPaths.values(), ...sourcePaths.values(),
     ...poles.flatMap(pole => pole.path === null ? [] : [pole.path])]);
   for (const localPage of localPages) {
     if (!isDossierPagePath(localPage.path) || localPage.path.includes('/') || !localPage.path.endsWith('.html') || reserved.has(localPage.path)) throw new DossierRenderError('page-path-collision');
@@ -1461,7 +1478,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       .map(link => ({ title: link.title, link, dives: [], hue: null })),
   ];
   // How the dossier was made stays apart from its subject. The appendix is the last page of the reading order.
-  const reportLinks = [...localPages, { path: 'size-report.html', title: 'Size report' }, ...(local === undefined ? [] : [{ path: APPENDIX, title: 'Appendix' }])];
+  const reportLinks = [...(hasAccountReport ? [ACCOUNT_REPORT] : []), ...standaloneLocalPages, { path: 'size-report.html', title: 'Size report' }, ...(local === undefined ? [] : [{ path: APPENDIX, title: 'Appendix' }])];
   const navigationLink = (from: string, link: DossierNavLink): string =>
     `<a href="${escape(href(from, link.path))}"${local !== undefined && from === link.path ? ' aria-current="page"' : ''}>${escape(link.title)}</a>`;
   const navigationItems = (from: string, links: readonly DossierNavLink[]): string =>
@@ -1502,15 +1519,24 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const runSentence = local === undefined ? '' : withheld
     ? 'The draft layer of this dossier is Unknown, so none of the agent\'s draft is shown; no human review is recorded.'
     : `This is a draft written by ${local.authoring?.tool ?? 'the operator\'s agent tool'} with ${local.authoring?.model ?? 'an operator-declared model'}; no human review is recorded.${tally.length === 0 ? '' : ` It has ${tally.join(' and ')}.`}`;
+  const runIdentifiers = reportIdentifiers(escape);
+  const reportRunSentence = hasAccountReport ? runIdentifiers.text(runSentence) : runSentence;
+  const reportRunRecords = runIdentifiers.details();
   const chrome: PageChrome | undefined = local === undefined ? undefined : {
     notice: withheld ? 'Operator-agent dossier — draft layer Unknown (unconsented-source-or-provider)' : 'Operator-agent editorial draft — not adopted; how it was made is stated below',
     // Dossier spec v1.5: one sentence of human text and a link to the appendix, which holds the disclosure in human form; the machine form
     // stays whole on every page, as these attributes read with the machine view.
-    disclosure: (path: string) => `<p class="run-sentence">${escape(runSentence)} <a href="${escape(href(path, APPENDIX))}">How this dossier was made, its counts and its open questions</a></p>`,
+    disclosure: (path: string) => {
+      const isCombinedReport = hasAccountReport && reportLinks.some(link => link.path === path);
+      const sentence = isCombinedReport ? reportRunSentence : runSentence;
+      const label = hasAccountReport ? 'Run disclosure and open questions' : 'How this dossier was made, its counts and its open questions';
+      return `<p class="run-sentence">${escape(sentence)} <a href="${escape(href(path, APPENDIX))}">${label}</a></p>`
+        + (isCombinedReport ? reportRunRecords : '');
+    },
     mainAttributes: `${local.draftLayer.state === 'editorial-draft'
       ? ` data-draft-state="editorial-draft" data-inference-model="${escape(local.draftLayer.inferenceProvenance.modelIdentity)}" data-inference-model-version="${escape(local.draftLayer.inferenceProvenance.modelVersion ?? 'not shown by the agent tool')}"`
       : ' data-draft-state="unknown" data-unknown-reason="unconsented-source-or-provider"'} data-disclosure-ids="${escape(local.disclosure.map(item => item.id).join(' '))}"`,
-    region: regionMarkup(local.reviewStatus, escape),
+    region: regionMarkup(local.reviewStatus, escape, hasAccountReport),
     pageTurn,
   };
 
@@ -1569,8 +1595,15 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // The structure Syzygy derived from the pinned tree (version 2.3), in its own region at the end of the landing page's main content.
   const derivedRegion = local?.derivedStructure === undefined ? '' : renderDerivedRegion(local.derivedStructure, maps !== undefined, asked);
   // The open questions: on the overview for a provider run; for an operator-agent run, on the appendix (v1.5), drawn there.
-  const openQuestionClaims = (at: string): string => withheld ? '' : draft.unresolved.map((item, index) => claim('aside', `unresolved/${index + 1}`, 'unknown',
-    `<strong>${escape(item.question)}</strong>: ${escape(item.reason)} ${marking('unknown')} <span class="asset-references">(${assetReferences(at, item.references)})</span>`)).join('');
+  const openQuestionClaims = (at: string): string => {
+    if (withheld) return '';
+    const identifiers = reportIdentifiers(escape);
+    const clean = at === APPENDIX && hasAccountReport ? identifiers.text : (value: string) => value;
+    const rows = draft.unresolved.map((item, index) => claim('aside', `unresolved/${index + 1}`, 'unknown',
+      `<strong>${escape(clean(item.question))}</strong>: ${escape(clean(item.reason))} ${marking('unknown')} <span class="asset-references">(${assetReferences(at, item.references)})</span>`));
+    return at === APPENDIX && hasAccountReport && rows.length > 0
+      ? `${reportList(rows.map(row => `<li>${row}</li>`), 'Open questions', escape)}${identifiers.details()}` : rows.join('');
+  };
   const unresolved = local === undefined ? openQuestionClaims(from) : '';
   const notGenerated = (id: string, kind: string): string => claim('aside', `not-generated/${id}`, 'unknown',
     `<strong>${escape(id)}</strong> (${escape(kind)}): not generated; the run stopped before it was written (${escape(stop!.shown)}). ${marking('unknown')}`,
@@ -1967,26 +2000,47 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     for (const page of atlasDomainPages(atlasPages)) add(page.path, 1, page.title, page.main);
   }
 
-  // --- the operator-agent run's own pages: understanding, discovery, clarifications, executions, review
-  for (const localPage of localPages) {
+  // --- the operator-agent report and its four independently linkable accounts.
+  if (hasAccountReport) {
+    const account = accountParts.map(part => reportPart(part, 2, (entry, table) => reportItem(ACCOUNT_REPORT.path, entry, table), escape)).join('');
+    const links = accountParts.map(part => `<li><a href="#${escape(reportPartId(part.path))}">${escape(part.title)}</a></li>`).join('');
+    add(ACCOUNT_REPORT.path, 1, ACCOUNT_REPORT.title, `<div class="dossier-report"><h1>${ACCOUNT_REPORT.title}</h1>`
+      + reportLead('How the agent developed the dossier and what Syzygy checked at this render.', [
+        { label: 'Accounts available', value: accountParts.length },
+        { label: 'Open questions in the argument', value: withheld ? 'Unknown' : openQuestions },
+      ], escape)
+      + `<nav aria-label="On this page"><ul>${links}</ul></nav>${account}</div>`, REPORT_CSS);
+  }
+  for (const localPage of standaloneLocalPages) {
+    if (localPage.report !== undefined) {
+      add(localPage.path, 1, localPage.title, `<div class="dossier-report">${reportPart(localPage, 1, (entry, table) => reportItem(localPage.path, entry, table), escape)}</div>`, REPORT_CSS);
+      continue;
+    }
     const groups = localPage.groups.map(group => `<section id="${escape(group.id)}" data-reading-level="1" data-topics=""><h2>${escape(group.heading)}</h2><p class="group-note">${escape(group.note)}</p>${group.items.length === 0 ? `<p>${escape(group.empty)}</p>` : `<ul class="local-items">${group.items.map(entry => item(localPage.path, 'li', entry)).join('')}</ul>`}</section>`).join('');
     add(localPage.path, 1, localPage.title, `<section id="page-${escape(localPage.path.replace(/\.html$/u, ''))}" data-topics=""><h1>${escape(localPage.title)}</h1><p>${escape(localPage.intro)}</p>${groups}</section>`);
   }
   // --- the appendix (v1.5): the last page of the reading order, holding the run disclosure in human form, the counts and the open questions.
+  const reportDraftUnavailable = hasAccountReport && withheld;
   if (local !== undefined) {
     const counts = local.counts;
+    const draftCount = (value: number): number | string => reportDraftUnavailable ? 'Unknown' : value;
     const countRows: [string, string][] = counts === undefined ? [] : [
-      ['uncited-judgements', `Blocks the agent marks as its own judgement and that cite nothing: ${counts.uncitedJudgements}.`],
-      ['withheld-items', `Withheld items, whose every cited source screening withholds, shown Unknown in Syzygy's words: ${counts.withheldItems}.`],
-      ['withheld-excerpts', `Code excerpts withheld: ${counts.withheldExcerpts}.`],
+      ['uncited-judgements', `Blocks the agent marks as its own judgement and that cite nothing: ${draftCount(counts.uncitedJudgements)}.`],
+      ['withheld-items', `Withheld items, whose every cited source screening withholds, shown Unknown in Syzygy's words: ${draftCount(counts.withheldItems)}.`],
+      ['withheld-excerpts', `Code excerpts withheld: ${draftCount(counts.withheldExcerpts)}.`],
       ['withheld-inventory-entries', counts.withheldInventoryEntries === null ? 'Inventory entries withheld: Unknown, since no fidelity review counts at this render.' : `Inventory entries withheld, rendered nowhere: ${counts.withheldInventoryEntries}.`],
     ];
     const questions = hero === undefined ? openQuestionClaims(APPENDIX) : !withheld && draft.unresolved.length > 0
       ? `<p><a href="${href(APPENDIX, from, 'open-questions')}">Read the open questions in the overview.</a></p>` : '';
-    add(APPENDIX, 1, 'Appendix', `<section id="appendix"><h1>Appendix</h1><p>${escape(runSentence)}</p>`
-      + `<section id="appendix-disclosure" class="run-disclosure" aria-label="How this dossier was made"><h2>How this dossier was made</h2>${disclosureList(local.disclosure, escape)}<p>Syzygy can see only the marking: whether an unmarked claim rests on the agent's building or running of the project is the agent's report.</p></section>`
-      + `<section id="appendix-counts"><h2>Counts</h2><ul>${countRows.map(([id, words]) => `<li data-count="${id}">${escape(words)}</li>`).join('')}<li data-count="unknown-claims">${escape(`Unknown claims in the argument: ${unknownClaims}.`)}</li><li data-count="open-questions">${escape(`Open questions: ${openQuestions}.`)}</li></ul></section>`
-      + `<section id="appendix-questions"><h2>Open questions</h2>${questions === '' ? '<p>The draft records no open question.</p>' : questions}</section></section>`);
+    const knownQuestions = draftCount(openQuestions);
+    const knownClaims = draftCount(unknownClaims);
+    const lead = hasAccountReport ? reportLead('The run disclosure, the argument’s evidence counts and its open questions.', [
+      { label: 'Open questions', value: knownQuestions }, { label: 'Unknown claims', value: knownClaims },
+    ], escape) : '';
+    add(APPENDIX, 1, 'Appendix', `<section id="appendix"${hasAccountReport ? ' class="dossier-report"' : ''}><h1>Appendix</h1>${lead}<p>${escape(reportRunSentence)}</p>`
+      + `<section id="appendix-disclosure" class="run-disclosure" aria-label="${hasAccountReport ? 'Run disclosure' : 'How this dossier was made'}"><h2>${hasAccountReport ? 'Run disclosure' : 'How this dossier was made'}</h2>${disclosureList(local.disclosure, escape, hasAccountReport)}<p>Syzygy can see only the marking: whether an unmarked claim rests on the agent's building or running of the project is the agent's report.</p></section>`
+      + `<section id="appendix-counts"><h2>Counts</h2><ul>${countRows.map(([id, words]) => `<li data-count="${id}">${escape(words)}</li>`).join('')}<li data-count="unknown-claims">${escape(`Unknown claims in the argument: ${knownClaims}.`)}</li><li data-count="open-questions">${escape(`Open questions: ${knownQuestions}.`)}</li></ul></section>`
+      + `<section id="appendix-questions"><h2>Open questions</h2>${questions === '' ? `<p>${knownQuestions === 'Unknown' ? 'The draft is unavailable.' : 'The draft records no open question.'}</p>` : questions}</section></section>`, hasAccountReport ? REPORT_CSS : '');
   }
   if (local !== undefined) {
     const ids = claimsByPage.map(entry => entry.id);
@@ -2018,11 +2072,25 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // An operator-agent report names a source page by its file, not its hashed route.
   const pageNames = new Map(local === undefined ? [] : quotable.map(source => [sourcePaths.get(source.sourceId)!, source.path]));
   const count = (value: number | null): string => value === null ? 'Unknown' : String(value);
-  files.set('size-report.html', page(`Size report — ${title}`, 'size-report.html', nav('size-report.html'), `<section id="size-report"><h1>Size report</h1>`
-    + `<p>What a reader loads before choosing where to go: the first reading level of <a href="index.html">the overview</a>, ${count(first.bytesThroughFirstLevel)} bytes and ${count(first.words)} words, of an entry page of ${first.entryPageBytes} bytes. All ${cost.pages.length} pages: ${cost.pages.reduce((n, p) => n + p.bytes, 0)} bytes. No budget is declared, so nothing here is within or over one.</p>`
-    + `<table><thead><tr><th>Link depth</th><th>Pages</th><th>Bytes</th><th>Words</th></tr></thead><tbody>${cost.perPageDepth.map(row => `<tr><td>${row.depth}</td><td>${row.pages}</td><td>${row.bytes}</td><td>${row.words}</td></tr>`).join('')}</tbody></table>`
-    + `<table><thead><tr><th>Page</th><th>Depth</th><th>Bytes</th><th>Words</th></tr></thead><tbody>${cost.pages.map(row => `<tr><td><a href="${escape(row.path)}"${local === undefined ? '' : ' style="overflow-wrap:anywhere"'}>${escape(pageNames.get(row.path) ?? row.path)}</a></td><td>${row.depth}</td><td>${row.bytes}</td><td>${Object.values(row.wordsByReadingLevel).reduce((n, w) => n + w, 0) + row.unlabelledWords}</td></tr>`).join('')}</tbody></table>`
-    + `<p>Measured from the rendered bytes by the evaluation harness's scanner. This page and size-report.json are not counted${local === undefined ? '' : ', and each page is measured without its review-status region and its glossary entries'}.</p></section>`, chrome));
+  const totalPageBytes = cost.pages.reduce((n, p) => n + p.bytes, 0);
+  const sizeLead = hasAccountReport ? reportLead('How much the overview asks of a reader and how large the rendered dossier is.', [
+    { label: 'Bytes through the first reading level', value: count(first.bytesThroughFirstLevel) },
+    { label: 'Words through the first reading level', value: count(first.words) },
+    { label: 'Entry page bytes', value: first.entryPageBytes },
+    { label: 'Measured pages', value: cost.pages.length },
+  ], escape) + `<p>The ${cost.pages.length} measured pages total ${totalPageBytes} bytes. No budget is declared. <a href="index.html">Open the overview</a>.</p>`
+    : `<p>What a reader loads before choosing where to go: the first reading level of <a href="index.html">the overview</a>, ${count(first.bytesThroughFirstLevel)} bytes and ${count(first.words)} words, of an entry page of ${first.entryPageBytes} bytes. All ${cost.pages.length} pages: ${totalPageBytes} bytes. No budget is declared, so nothing here is within or over one.</p>`;
+  const col = hasAccountReport ? ' scope="col"' : '';
+  const sizeRowHeader = (content: string): string => hasAccountReport ? `<th scope="row">${content}</th>` : `<td>${content}</td>`;
+  const sizeIdentifiers = reportIdentifiers(escape);
+  const sizePageName = (path: string): string => {
+    const name = pageNames.get(path) ?? path;
+    return escape(hasAccountReport ? sizeIdentifiers.text(name) : name);
+  };
+  files.set('size-report.html', page(`Size report — ${title}`, 'size-report.html', nav('size-report.html'), `<section id="size-report"${hasAccountReport ? ' class="dossier-report"' : ''}><h1>Size report</h1>${sizeLead}`
+    + `<table><thead><tr><th${col}>Link depth</th><th${col}>Pages</th><th${col}>Bytes</th><th${col}>Words</th></tr></thead><tbody>${cost.perPageDepth.map(row => `<tr>${sizeRowHeader(String(row.depth))}<td>${row.pages}</td><td>${row.bytes}</td><td>${row.words}</td></tr>`).join('')}</tbody></table>`
+    + `<table><thead><tr><th${col}>Page</th><th${col}>Depth</th><th${col}>Bytes</th><th${col}>Words</th></tr></thead><tbody>${cost.pages.map(row => `<tr>${sizeRowHeader(`<a href="${escape(row.path)}"${local === undefined ? '' : ' style="overflow-wrap:anywhere"'}>${sizePageName(row.path)}</a>`)}<td>${row.depth}</td><td>${row.bytes}</td><td>${Object.values(row.wordsByReadingLevel).reduce((n, w) => n + w, 0) + row.unlabelledWords}</td></tr>`).join('')}</tbody></table>${sizeIdentifiers.details()}`
+    + `<p>Measured from the rendered bytes by the evaluation harness's scanner. This page and size-report.json are not counted${local === undefined ? '' : ', and each page is measured without its review-status region and its glossary entries'}.</p></section>`, chrome, '', hasAccountReport ? REPORT_CSS : ''));
   // The kept record, published byte for byte; none where no derived record is in force for this render.
   if (local?.derivedStructure?.state === 'derived') files.set(DERIVED_SITE_FILE, local.derivedStructure.recordText);
   if (local !== undefined) {
@@ -2072,8 +2140,16 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         names: nameIndex.map(entry => ({ kind: entry.kind, name: entry.name, home: entry.home === null ? null : { page: entry.home.page, fragment: entry.home.fragment }, blocks: entry.blocks.map(target => ({ page: target.page, fragment: target.fragment })), ...(entry.namedBy === undefined ? {} : { namedBy: entry.namedBy }) })) },
       quotations,
       sources: quotable.map(source => ({ sourceId: source.sourceId, page: sourcePaths.get(source.sourceId)!, anchor: local.sourceAnchors.get(source.sourceId)!, ...(source.redaction === undefined ? {} : { redaction: { redactionClass: source.redaction.redactionClass, withheldLines: source.redaction.withheldLines } }) })),
-      localPages: localPages,
-      ...(local.counts === undefined ? {} : { counts: local.counts }),
+      localPages: localPages.map(({ report: _report, groups, ...localPage }) => ({
+        ...localPage,
+        groups: groups.map(({ columns: _columns, items, ...group }) => ({
+          ...group,
+          items: items.map(({ identifiers: _identifiers, ...entry }) => entry),
+        })),
+      })),
+      ...(local.counts === undefined ? {} : { counts: reportDraftUnavailable ? {
+        ...local.counts, uncitedJudgements: null, withheldItems: null, withheldExcerpts: null,
+      } : local.counts }),
       ...(local.withheldElements === undefined || local.withheldElements.size === 0 ? {} : { withheldElements: Object.fromEntries(local.withheldElements) }),
     }, null, 2)}\n`);
   }

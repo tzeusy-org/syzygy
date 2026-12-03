@@ -143,8 +143,15 @@ const findingsOf = async (tree: Pinned, doc: Doc) => {
 const PASSED = { outcome: 'passed', findings: [] };
 
 /** The site of a run whose draft passed check, rendered without a review. */
-async function rendered(tree: Pinned, doc: Doc, over: Partial<RenderDeps> = {}): Promise<{ files: Map<string, string>; machine: Doc }> {
+async function rendered(tree: Pinned, doc: Doc, options: Partial<RenderDeps> & { priorReportLayout?: boolean } = {}): Promise<{ files: Map<string, string>; machine: Doc }> {
+  const { priorReportLayout, ...over } = options;
   const { run, result } = await checked(tree, doc);
+  if (priorReportLayout) {
+    const file = path.join(run, 'brief.json');
+    const record = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>;
+    delete record['reviewReportLayout'];
+    fs.writeFileSync(file, JSON.stringify(record));
+  }
   if (!result.ok || result.report.outcome !== 'passed') throw new Error(`fixture draft: ${JSON.stringify(result.ok ? result.report.findings : result.refusal)}`);
   const out = await renderRun(run, { sources: sources(tree.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier, ...over });
   if (!out.ok) throw new Error(`render refused at ${out.refusal.stage}: ${out.refusal.reason}`);
@@ -537,7 +544,7 @@ const PILLAR_LEGACY_NOTICE = '<p>Pillars not accounted</p>';
 
 describe('state figure: byte identity with version 2.66 after the v2.88 legacy notice', () => {
   it('keeps the v20 old-names pages and measures the legacy notice', async () => {
-    const { files } = await rendered(A, oldNames(V20));
+    const { files } = await rendered(A, oldNames(V20), { priorReportLayout: true });
     const index = files.get('index.html')!;
     expect(index.split(PILLAR_LEGACY_NOTICE)).toHaveLength(2);
     expect(digest(index.replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_OLD_NAMES['index.html']);
@@ -550,7 +557,7 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
   });
 
   it('keeps the v22 sequence pages without the state width, badge or key rules', async () => {
-    const { files } = await rendered(A, draftOf([SEQ()], V22));
+    const { files } = await rendered(A, draftOf([SEQ()], V22), { priorReportLayout: true });
     const index = files.get('index.html')!;
     expect(index.split(PILLAR_LEGACY_NOTICE)).toHaveLength(2);
     expect(digest(index.replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_SEQUENCE['index.html']);

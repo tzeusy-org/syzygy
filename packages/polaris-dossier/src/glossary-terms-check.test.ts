@@ -226,7 +226,7 @@ describe('glossary terms: a secret-shaped term or alias is withheld (version 2.7
       expect(JSON.stringify(machine).includes(token)).toBe(false);
       const glossary = files.get('glossary.html')!;
       expect([...glossary.matchAll(/<dt id="([^"]+)">/gu)].map((match) => match[1])).toEqual(['term-glossary/io']);
-      expect(files.get('understanding.html')!).toContain('[withheld: a secret detector matches this text]');
+      expect(files.get('how-this-dossier-was-made.html')!).toContain('[withheld: a secret detector matches this text]');
       // The withheld entry gives no link form: neither its term nor its other alias links.
       expect(termLinks(files.get('index.html')!)).toEqual(['I/O -> io']);
       const names = (machine['nameIndex'] as { names: { kind: string; name: string }[] }).names;

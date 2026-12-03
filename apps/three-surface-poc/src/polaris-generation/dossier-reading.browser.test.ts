@@ -488,6 +488,55 @@ it.skipIf(executable === undefined)('fits every dossier page at 390 by 844 and s
   }
 }, 60_000);
 
+it.skipIf(executable === undefined)('reaches a report part and discloses its long list and exact digest with the keyboard', async () => {
+  if (!executable) throw Error('Browser required');
+  const { local, sources } = navigationInput();
+  const digest = 'ab'.repeat(32);
+  const discovery = {
+    path: 'discovery.html', title: 'Discovery', intro: 'The agent’s account.',
+    report: { answer: 'What the agent read before drafting.', counts: [{ label: 'Inspected', value: 11 }, { label: 'Selected', value: 1 }] },
+    groups: [{ id: 'discovery-inspected', heading: 'Inspected', note: 'Self-reported.', empty: 'None.', items: [{
+      id: 'discovery/inspected', marking: 'inferred' as const, unknownReason: null, title: 'Reported paths', text: 'Eleven paths inspected.',
+      details: Array.from({ length: 11 }, (_, i) => `file-${i + 1}.txt`), identifiers: [digest], sourceIds: [],
+    }] }],
+  };
+  const pages = [...local.pages, discovery];
+  const files = renderLocalDossier({ sources, local: { ...local, pages } }).files;
+  const directory = await mkdtemp(join(tmpdir(), 'polaris-reports-'));
+  let browser: Browser | undefined;
+  try {
+    const name = 'how-this-dossier-was-made.html';
+    await writeFile(join(directory, name), files.get(name)!);
+    browser = await launchBrowser(executable);
+    const page = await browser.newPage();
+    try {
+      await page.setViewport(390, 844);
+      await page.navigate(pathToFileURL(join(directory, name)).href);
+      expect(await page.evaluate('document.scripts.length')).toBe(0);
+      expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+      await page.evaluate('document.querySelector(\'a[href="#page-discovery"]\').focus()');
+      await page.press('Enter');
+      await expect.poll(() => page.evaluate('location.hash')).toBe('#page-discovery');
+      const displayed = () => page.evaluate<string>('document.querySelector("#page-discovery").innerText');
+      expect(await displayed()).toContain('Record details (11)');
+      expect(await displayed()).not.toContain('file-11.txt');
+      expect(await displayed()).not.toContain(digest);
+      await page.press('Tab');
+      expect(await page.evaluate('document.activeElement.textContent')).toBe('Record details (11)');
+      await page.press('Enter');
+      await expect.poll(displayed).toContain('file-11.txt');
+      await page.press('Tab');
+      expect(await page.evaluate('document.activeElement.textContent')).toBe('Record identifiers (1)');
+      await page.press('Enter');
+      await expect.poll(displayed).toContain(digest);
+      expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+    } finally { await page.close(); }
+  } finally {
+    await browser?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 30_000);
+
 it.skipIf(executable === undefined)('follows a ranged source citation and highlights only its line span with scripts removed', async () => {
   if (!executable) throw Error('Browser required');
   const directory = await mkdtemp(join(tmpdir(), 'line-citations-'));

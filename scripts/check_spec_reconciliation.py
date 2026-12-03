@@ -4502,6 +4502,20 @@ ASK_ID = POLARIS_ID + "050"
 ASK_SUBJECTS = {ASK_SPEC: "ba911ec35deffb1cf979c7dc0944b8d547af12f80b6a409fb9ed2c046153e565"}
 
 
+REPORT_CHANGE = "dossier-review-reports"
+REPORT_HOME = f"{CHANGES}/{REPORT_CHANGE}"
+REPORT_SPEC = f"{REPORT_HOME}/proposed/polaris-generation/spec.md"
+REPORT_UNION = f"{REPORT_HOME}/GOVERNING-DEPENDENCIES.json"
+REPORT_TAG = "polaris-dossier-review-reports-v2.97"
+REPORT_VERSION = "2.97"
+REPORT_STATUS_PREFIX = f"[Dossier review report amendment {REPORT_VERSION}]({REPORT_HOME})"
+REPORT_INDEX_PREFIX = f"| [`{REPORT_CHANGE}`]("
+REPORT_COUNT_SCOPE = "With the dossier review report version"
+REPORT_COUNT_PREFIX = f"{REPORT_COUNT_SCOPE} effective, Polaris has "
+REPORT_REPLACES = (POLARIS_ID + "034", POLARIS_ID + "035")
+REPORT_SUBJECTS = {REPORT_SPEC: "59de260a28876de11abb700ea53935985f178e1d91424e238e3834f7f7a7bf43"}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -6797,6 +6811,64 @@ def ask_binding(root):
     )
 
 
+def is_report_row(line):
+    return _is_reviewed_version_row(line, REPORT_TAG, REPORT_SUBJECTS)
+
+
+def report_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_report_row(line)]
+
+
+def report_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), REPORT_TAG,
+                                    REPORT_SUBJECTS, plain_revert=True)
+    return None
+
+
+def report_binding(root):
+    """Select the reviewed presentation after the checked ask requirement."""
+    return _reviewed_version_binding(
+        root, report_rows(root), report_disposition,
+        version_tag=REPORT_TAG, subjects_map=REPORT_SUBJECTS, spec=REPORT_SPEC,
+        predecessor=ask_binding, predecessor_label="v2.96 checked dossier ask",
+        version=f"v{REPORT_VERSION}", label="dossier review reports",
+    )
+
+
+def report_delta(root, findings):
+    """Count new scenarios against the two exact Lean dossier members."""
+    baseline = read_text(root, LEAN_DOSSIER_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in REPORT_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in REPORT_REPLACES}
+    if set(current) != set(REPORT_REPLACES) or current != separate:
+        findings.append("POLARIS dossier review reports: exact predecessor members are unavailable")
+        return 0
+    successor = read_text(root, REPORT_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, REPORT_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, REPORT_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier review reports: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier review reports: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -8167,6 +8239,14 @@ def check_outcomes(root, report):
         subjects_seen += len(ASK_SUBJECTS)
     r1 += ask_records
     r2 += ask_subjects
+    report_spec, report_records, report_subjects = report_binding(root)
+    if report_disposition(root, report_rows(root)):
+        records += 2
+    elif report_spec is not None or report_records or report_subjects:
+        records += 1
+        subjects_seen += len(REPORT_SUBJECTS)
+    r1 += report_records
+    r2 += report_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -10198,6 +10278,13 @@ def census(root):
             if member is not None:
                 a = compose_ask(a, member, pa)
                 b = compose_ask(b, member, pb)
+        report_spec, report_records, report_subjects = report_binding(root)
+        findings += report_records + report_subjects
+        if report_spec is not None:
+            a, extra_a = compose_figure_by_id(a, report_spec, REPORT_REPLACES)
+            b, extra_b = compose_figure_by_name(b, report_spec, REPORT_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -10676,6 +10763,13 @@ def vbase_screening_projects(root, pop, findings):
         if member is None:
             return pop, None
         selected_population = compose_ask(selected_population, member, findings)
+    report_spec, _records, _subjects = report_binding(root)
+    if report_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, report_spec, REPORT_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, report_spec, REPORT_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier review reports: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -11191,6 +11285,8 @@ def polaris_expected(root, findings):
             ids.add(ASK_ID)
             n_req += 1
             n_scen += len(member["scenarios"])
+    if report_binding(root)[0] is not None:
+        n_scen += report_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -11602,6 +11698,9 @@ def check_generated(root, pop, report):
     ask, _records, _subjects = ask_binding(root)
     if ask is not None:
         files += tracked(root, ASK_HOME)
+    report_spec, _records, _subjects = report_binding(root)
+    if report_spec is not None:
+        files += tracked(root, REPORT_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -11722,7 +11821,7 @@ def check_generated(root, pop, report):
                         (lean_dossier, LEAN_DOSSIER_UNION),
                         (tech_critique, TECH_CRITIQUE_UNION),
                         (cost_ledger, COST_LEDGER_UNION),
-                        (ask, ASK_UNION)):
+                        (ask, ASK_UNION), (report_spec, REPORT_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -13242,6 +13341,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in ask_status_fields) or any(
                 "Agent adoption" in line for line in ask_index_rows):
             findings.append("Checked dossier ask is described as adopted while it is not in force")
+    report_spec, _records, _subjects = report_binding(root)
+    report_fields = scoped_route_lines(status, (REPORT_STATUS_PREFIX,))
+    report_index_rows = rows.get(REPORT_CHANGE, [])
+    if report_spec is not None:
+        examined += 2
+        identity = report_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{REPORT_TAG}`. |"
+        if len(report_index_rows) != 1 or adoption_cell not in report_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route dossier review reports to their adoption and tag")
+        if AGENT_ADOPTIONS not in status or report_fields != [
+                f"{REPORT_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route dossier review reports to {identity}")
+    elif REPORT_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in report_fields) or any(
+                "Agent adoption" in line for line in report_index_rows):
+            findings.append("Dossier review reports are described as adopted while they are not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -13437,6 +13554,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if report_spec is not None:
+            if scoped_route_lines(status, (REPORT_COUNT_SCOPE,)) != [
+                    f"{REPORT_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier review reports census")
+            want = (want[0], str(int(want[1]) - report_delta(root, findings)))
+        elif scoped_route_lines(status, (REPORT_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier review reports census while it is not in force")
         if ask is not None:
             if scoped_route_lines(status, (ASK_COUNT_SCOPE,)) != [
                     f"{ASK_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -14308,6 +14432,9 @@ def check_row_pins(root, report):
         if ASK_SPEC in subjects:
             if failure := ask_tag_pin_failure(root, oid):
                 findings.append(failure)
+        if REPORT_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, REPORT_TAG, "dossier review reports"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -14474,7 +14601,8 @@ def inputs(root):
               TEST_NAME_LAYOUTS_UNION, *TEST_NAME_LAYOUTS_SUBJECTS, CHARTS_UNION, *CHARTS_SUBJECTS,
               LEAN_DOSSIER_UNION, *LEAN_DOSSIER_SUBJECTS,
               TECH_CRITIQUE_UNION, *TECH_CRITIQUE_SUBJECTS,
-              COST_LEDGER_UNION, *COST_LEDGER_SUBJECTS, ASK_UNION, *ASK_SUBJECTS}
+              COST_LEDGER_UNION, *COST_LEDGER_SUBJECTS, ASK_UNION, *ASK_SUBJECTS,
+              REPORT_UNION, *REPORT_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -22779,6 +22907,17 @@ def ask_cases(tmp, witnesses, failures):
     )
 
 
+def report_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-review-reports", member=REPORT_SPEC,
+        tag=REPORT_TAG, is_row=is_report_row, binding=report_binding,
+        count_delta=report_delta, disposition=report_disposition,
+        prior_version="v2.96", is_prior_row=is_ask_row, prior_binding=ask_binding,
+        added=6, old="Syzygy SHALL write that member once",
+        new="Syzygy may write that member once", member_count=2,
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -24215,7 +24354,8 @@ def project_source_example_history(root):
                               and not is_lean_dossier_row(line.rstrip("\n"))
                               and not is_tech_critique_row(line.rstrip("\n"))
                               and not is_cost_ledger_row(line.rstrip("\n"))
-                              and not is_ask_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_ask_row(line.rstrip("\n"))
+                              and not is_report_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -24238,7 +24378,8 @@ def project_source_example_history(root):
                 CHARTS_STATUS_PREFIX, CHARTS_COUNT_SCOPE,
                 LEAN_DOSSIER_STATUS_PREFIX, LEAN_DOSSIER_COUNT_SCOPE,
                 TECH_CRITIQUE_STATUS_PREFIX, TECH_CRITIQUE_COUNT_SCOPE,
-                COST_LEDGER_STATUS_PREFIX, COST_LEDGER_COUNT_SCOPE, ASK_STATUS_PREFIX, ASK_COUNT_SCOPE)
+                COST_LEDGER_STATUS_PREFIX, COST_LEDGER_COUNT_SCOPE, ASK_STATUS_PREFIX, ASK_COUNT_SCOPE,
+                REPORT_STATUS_PREFIX, REPORT_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -24250,7 +24391,7 @@ def project_source_example_history(root):
                                                        ARCHITECTURE_MAP_INDEX_PREFIX, SYSTEM_MAP_INVENTORY_INDEX_PREFIX,
                                                        TEST_NAME_LAYOUTS_INDEX_PREFIX, CHARTS_INDEX_PREFIX,
                                                        LEAN_DOSSIER_INDEX_PREFIX, TECH_CRITIQUE_INDEX_PREFIX,
-                                                       COST_LEDGER_INDEX_PREFIX, ASK_INDEX_PREFIX)) else line
+                                                       COST_LEDGER_INDEX_PREFIX, ASK_INDEX_PREFIX, REPORT_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -24919,6 +25060,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: tech_critique_cases(tmp, w, f),
         lambda w, f: cost_ledger_cases(tmp, w, f),
         lambda w, f: ask_cases(tmp, w, f),
+        lambda w, f: report_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

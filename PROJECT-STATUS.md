@@ -705,6 +705,11 @@ Runtime and independent acceptance remain open in `syzygy-5dhm.72`.
 See the [review disposition](docs/reviews/syzygy-5dhm-72/DISPOSITION.md).
 With checked dossier ask effective, Polaris has 41 requirements and 925 scenarios.
 
+[Dossier review report amendment 2.97](openspec/changes/dossier-review-reports) is agent-adopted in A-392.
+Expanded local briefs issued under this version select a combined report. An earlier saved run
+keeps its report layout. See the [review disposition](docs/reviews/syzygy-ea4w-6/DISPOSITION.md).
+With the dossier review report version effective, Polaris has 41 requirements and 931 scenarios.
+
 
 **Implementation is in progress.**
 
