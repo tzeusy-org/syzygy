@@ -7,6 +7,7 @@ import { FIXTURE_SCREEN, LATER, REAL_ROOT, fixtureSources, fullFixtureRun, makeC
 import type { DossierRenderer } from './render.js';
 import { closeRun, encodeExecutionRecord, type CloseDeps } from './close.js';
 import { closedUsage } from './status.js';
+import { writeLaunchedMarker } from './launched.js';
 import { tempDir } from '@syzygy/test-kit';
 
 // REQ-polaris-generation-033 version 2.31 (syzygy-5dhm.25) through the ordinary close path: synthetic step logs with literal instants
@@ -16,6 +17,12 @@ type Doc = Record<string, any>; // eslint-disable-line @typescript-eslint/no-exp
 const readJson = (file: string): Doc => JSON.parse(fs.readFileSync(file, 'utf8'));
 const CEILING = 16_777_216;
 const DECLARED = '48213 tokens, as the operator declared at close; not observed by Syzygy and not a provider receipt';
+const NO_PEOPLE_MEASUREMENT = { label: 'Unknown', why: 'no-people-measurement-in-record' };
+const MEASUREMENTS_UNAVAILABLE = { label: 'Unknown', why: 'step-measures-unavailable' };
+const UNKNOWN_MEASURES = {
+  elapsedMs: MEASUREMENTS_UNAVAILABLE,
+  pairedReviewRounds: { fidelity: MEASUREMENTS_UNAVAILABLE, design: MEASUREMENTS_UNAVAILABLE },
+};
 const HEAD = {
   format: 'polaris-dossier-step-measures/1',
   basis: 'derived by Syzygy at close from the same bounded step-log read as the steps view; the operator agent can write that log, so the projection is Inferred, and a measure the log cannot support is Unknown, never zero',
@@ -95,6 +102,18 @@ describe('close step measures (REQ-polaris-generation-033 v2.31)', () => {
     expect(doc.agentUsage).toMatchObject({ state: 'declared', tokens: 48213, turns: null, declaredBy: 'operator', label: 'Inferred' });
     expect(doc.declaredProvider).toMatchObject({ label: 'Inferred', actualTransmission: 'Unknown' });
     expect(doc.closedAt).toBe('2026-10-07T12:01:00.000Z');
+    expect(doc.costLedger).toEqual({
+      runId: path.basename(run),
+      closedAt: '2026-10-07T12:01:00.000Z',
+      label: 'Inferred',
+      elapsedMs: { label: 'Inferred', value: 3_660_000 },
+      tokens: { label: 'Unknown', why: 'operator-started' },
+      money: { label: 'Unknown', why: 'no-price-receipt' },
+      pairedReviewRounds: { fidelity: { label: 'Inferred', value: 1 }, design: { label: 'Inferred', value: 0 } },
+      operatorActions: NO_PEOPLE_MEASUREMENT,
+      operatorMinutes: NO_PEOPLE_MEASUREMENT,
+      panelMinutes: NO_PEOPLE_MEASUREMENT,
+    });
     expect(closedUsage(record())).toBe(DECLARED);
     // The close step is appended after the read, so it is in neither projection.
     expect(fs.readFileSync(steps(), 'utf8').trim().split('\n').at(-1)).toContain('"step":"close"');
@@ -147,9 +166,26 @@ describe('close step measures (REQ-polaris-generation-033 v2.31)', () => {
     // the formatted record with the small capacity member would fit, so only the candidate order picks the compact full form.
     let nested: unknown = new Array<number>(800_000).fill(0);
     for (let depth = 0; depth < 8; depth++) nested = [nested];
-    const record = { format: 'polaris-dossier-execution-record/2', stepMeasures: { ...HEAD, label: 'Inferred', padding: nested } };
-    expect(Buffer.byteLength(`${JSON.stringify(record, null, 2)}\n`)).toBeGreaterThan(CEILING);
-    expect(encodeExecutionRecord(record)).toBe(`${JSON.stringify(record)}\n`);
+    const runId = 'run-0123456789abcdef0123456789abcdef';
+    const closedAt = '2026-10-07T12:01:00.000Z';
+    const record = { runId, closedAt, format: 'polaris-dossier-execution-record/2', stepMeasures: { ...HEAD, label: 'Inferred', rows: { retained: 1, rejected: 0, omitted: 0 }, padding: nested } };
+    const costLedger = {
+      runId,
+      closedAt,
+      label: 'Inferred',
+      elapsedMs: { label: 'Unknown', why: 'elapsed-time-unavailable' },
+      tokens: { label: 'Unknown', why: 'session-usage-not-recorded' },
+      money: { label: 'Unknown', why: 'no-price-receipt' },
+      pairedReviewRounds: {
+        fidelity: { label: 'Unknown', why: 'review-rounds-unavailable' },
+        design: { label: 'Unknown', why: 'review-rounds-unavailable' },
+      },
+      operatorActions: NO_PEOPLE_MEASUREMENT,
+      operatorMinutes: NO_PEOPLE_MEASUREMENT,
+      panelMinutes: NO_PEOPLE_MEASUREMENT,
+    };
+    expect(Buffer.byteLength(`${JSON.stringify({ ...record, costLedger }, null, 2)}\n`)).toBeGreaterThan(CEILING);
+    expect(encodeExecutionRecord(record)).toBe(`${JSON.stringify({ ...record, costLedger })}\n`);
   });
 
   it('reads an earlier record that carries no step measures', () => {
@@ -159,6 +195,31 @@ describe('close step measures (REQ-polaris-generation-033 v2.31)', () => {
   });
 
   it('fills the inclusive UTF-8 byte ceiling with the full measures, then with the capacity Unknown, and refuses one byte past it', async () => {
+    const runId = path.basename(run);
+    writeLaunchedMarker(run, runId, LATER);
+    for (const role of ['author', 'inventory', 'fidelity', 'design']) {
+      const dir = path.join(`${run}.agents`, role, '.claude', 'projects');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'synthetic.jsonl'), `${JSON.stringify({
+        type: 'assistant',
+        message: {
+          id: 'synthetic-response',
+          usage: { input_tokens: 10, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+        },
+      })}\n`);
+    }
+    const tokens = { label: 'Inferred', value: 40 };
+    const capacityLedger = {
+      runId,
+      closedAt: '2026-10-07T12:01:00.000Z',
+      label: 'Inferred',
+      ...UNKNOWN_MEASURES,
+      tokens,
+      money: { label: 'Unknown', why: 'no-price-receipt' },
+      operatorActions: NO_PEOPLE_MEASUREMENT,
+      operatorMinutes: NO_PEOPLE_MEASUREMENT,
+      panelMinutes: NO_PEOPLE_MEASUREMENT,
+    };
     // One valid row whose outcome pads the steps view; two-byte characters make the byte count differ from the character count.
     const padded = (bytes: number): string => {
       const pairs = Math.floor(bytes / 2);
@@ -170,22 +231,27 @@ describe('close step measures (REQ-polaris-generation-033 v2.31)', () => {
     const probeText = fs.readFileSync(record(), 'utf8');
     const compact = (text: string): number => Buffer.byteLength(`${JSON.stringify(JSON.parse(text))}\n`);
     const full = compact(probeText);
-    const capacityMember = JSON.stringify({ ...HEAD, label: 'Unknown', why: 'record-capacity' });
-    const capacity = full - Buffer.byteLength(JSON.stringify(JSON.parse(probeText).stepMeasures)) + Buffer.byteLength(capacityMember);
+    const probeRecord = JSON.parse(probeText);
+    const stepMeasures = { ...HEAD, label: 'Unknown', why: 'record-capacity' };
+    const capacity = compact(JSON.stringify({ ...probeRecord, stepMeasures, costLedger: capacityLedger }));
 
     const atFull = await closeOver(padded(BASE + CEILING - full));
     expect(atFull.ok).toBe(true);
     const fullText = fs.readFileSync(record());
     expect(fullText.byteLength).toBe(CEILING);
     expect(fullText.subarray(0, 2).toString()).toBe('{"');
-    expect(readJson(record()).stepMeasures).toMatchObject({ label: 'Inferred', reviewRounds: MEASURES.reviewRounds });
+    const fullRecord = readJson(record());
+    expect(fullRecord.stepMeasures).toMatchObject({ label: 'Inferred', reviewRounds: MEASURES.reviewRounds });
+    expect(fullRecord.costLedger.tokens).toEqual(tokens);
     expect(closedUsage(record())).toBe(DECLARED);
 
     const atCapacity = await closeOver(padded(BASE + CEILING - capacity));
     expect(atCapacity.ok).toBe(true);
     expect(fs.readFileSync(record()).byteLength).toBe(CEILING);
     const capped = readJson(record());
-    expect(capped.stepMeasures).toEqual({ ...HEAD, label: 'Unknown', why: 'record-capacity' });
+    expect(capped.stepMeasures).toEqual(stepMeasures);
+    expect(capped.sessionUsage.total.tokens.total).toEqual({ state: 'counted', value: 40 });
+    expect(capped.costLedger).toEqual(capacityLedger);
     expect(capped.agentUsage).toMatchObject({ state: 'declared', tokens: 48213 });
     expect(capped.steps.entries).toHaveLength(13);
     expect(closedUsage(record())).toBe(DECLARED);

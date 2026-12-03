@@ -5,28 +5,22 @@
 // The script reads no other run files and writes only to stdout and stderr.
 import { closeSync, constants, openSync } from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { decodeUtf8, isRecord } from '@syzygy/support';
 import { readBoundedFile } from '../packages/polaris-dossier/dist/check-record-read.js';
 import {
   CLOSE_RECORD_JSON_LIMITS, EXECUTION_RECORD_FORMAT,
 } from '../packages/polaris-dossier/dist/close.js';
-import { isSessionUsage, NO_PRICE_RECEIPT } from '../packages/polaris-dossier/dist/session-usage.js';
+import { projectCostLedgerRow } from '../packages/polaris-dossier/dist/cost-ledger.js';
 import { RUN_ID, RUN_LAYOUT } from '../packages/polaris-dossier/dist/state-directory.js';
-import {
-  REVIEW_KINDS, STEP_MEASURES_FORMAT, utcInstantMs,
-} from '../packages/polaris-dossier/dist/step-measures.js';
+import { utcInstantMs } from '../packages/polaris-dossier/dist/step-measures.js';
 
 const USAGE = 'usage: node scripts/dossier_cost_ledger.mjs <run-dir>/record.json [...]';
 const CLOSE_FORMATS = new Set(['polaris-dossier-execution-record/1', EXECUTION_RECORD_FORMAT]);
 const PRIVATE_DIRECTORY = /^run-.*\.(agents|sessions)$/u;
 const DIRECTORY_FLAGS = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 const BASIS = 'Numeric projection of the supplied closed Execution Records. Stored values are Inferred.';
-const TOKEN_COMPONENTS = ['input', 'output', 'cacheCreation', 'cacheRead'];
-const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
-const known = (value) => ({ label: 'Inferred', value });
-const unknown = (why) => ({ label: 'Unknown', why });
-const PEOPLE_MEASUREMENT = unknown('no-people-measurement-in-record');
 
 function readRecordBytes(directory) {
   const root = path.parse(directory).root;
@@ -75,65 +69,17 @@ function readExecutionRecord(input, position) {
   return record;
 }
 
-function countMatchesSum(total, counts) {
-  return total.state === 'counted' && counts.every((count) => count.state === 'counted')
-    && counts.reduce((sum, count) => sum + count.value, 0) === total.value;
-}
-
-function tokensOf(record) {
-  if (!Object.hasOwn(record, 'sessionUsage')) return unknown('session-usage-not-recorded');
-  const usage = record.sessionUsage;
-  if (!isSessionUsage(usage)) return unknown('session-usage-unreadable');
-  if (usage.label === 'Unknown') return unknown(usage.why);
-  if (usage.sessions.some((session) => session.label === 'Unknown')) return unknown('session-unknown');
-
-  const run = usage.total.tokens;
-  if (run.total.state === 'unknown') return unknown(run.total.why);
-  const roles = usage.sessions.map((session) => session.tokens);
-  const componentsAgree = TOKEN_COMPONENTS.every((field) => countMatchesSum(run[field], roles.map((tokens) => tokens[field])));
-  const totalsAgree = [run, ...roles].every((tokens) => countMatchesSum(tokens.total, TOKEN_COMPONENTS.map((field) => tokens[field])));
-  return componentsAgree && totalsAgree ? known(run.total.value) : unknown('session-usage-unreadable');
-}
-
-function pairedRounds(value) {
-  if (isRecord(value) && value.state === 'counted' && isCount(value.opened)
-      && isCount(value.paired) && isCount(value.unfinished) && value.opened - value.paired === value.unfinished) {
-    return known(value.paired);
-  }
-  return unknown('review-rounds-unavailable');
-}
-
-function project(record) {
-  const measures = record.stepMeasures;
-  const measured = isRecord(measures) && measures.format === STEP_MEASURES_FORMAT && measures.label === 'Inferred';
-  const unavailable = unknown(Object.hasOwn(record, 'stepMeasures') ? 'step-measures-unavailable' : 'step-measures-not-recorded');
-  let elapsedMs = unavailable;
-  if (measured) {
-    const elapsed = measures.elapsedMs?.toClose;
-    elapsedMs = isRecord(elapsed) && elapsed.state === 'measured' && isCount(elapsed.ms)
-      ? known(elapsed.ms) : unknown('elapsed-time-unavailable');
-  }
-  const pairedReviewRounds = Object.fromEntries(REVIEW_KINDS.map((kind) => [
-    kind, measured ? pairedRounds(measures.reviewRounds?.[kind]) : unavailable,
-  ]));
-  return {
-    runId: record.runId,
-    closedAt: record.closedAt,
-    label: 'Inferred',
-    elapsedMs,
-    tokens: tokensOf(record),
-    money: NO_PRICE_RECEIPT,
-    pairedReviewRounds,
-    operatorActions: PEOPLE_MEASUREMENT,
-    operatorMinutes: PEOPLE_MEASUREMENT,
-    panelMinutes: PEOPLE_MEASUREMENT,
-  };
-}
-
 function buildLedger(inputs) {
   const rows = new Map();
   for (const [index, filename] of inputs.entries()) {
-    const row = project(readExecutionRecord(filename, index + 1));
+    const position = index + 1;
+    const record = readExecutionRecord(filename, position);
+    const row = projectCostLedgerRow(record);
+    // The bounded parser creates null-prototype objects. Compare in that same representation.
+    if (Object.hasOwn(record, 'costLedger')
+        && !isDeepStrictEqual(record.costLedger, parseBoundedJson(JSON.stringify(row), CLOSE_RECORD_JSON_LIMITS))) {
+      throw new Error(`record ${position}: stored cost ledger row disagrees with the Execution Record`);
+    }
     const earlier = rows.get(row.runId);
     if (earlier !== undefined && JSON.stringify(earlier) !== JSON.stringify(row)) {
       throw new Error(`conflicting projections for ${row.runId}`);

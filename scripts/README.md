@@ -25,6 +25,10 @@ record causes the command to exit without a report. The command reads the
 named records with the close-record bounds and refuses symlinks and paths
 into session directories. Supply paths without `..` components.
 
+An ordinary close stores the ledger row in `record.json`. The command
+recomputes that row from the record and refuses a mismatch. Earlier records
+without a stored row are projected from their available measurements.
+
 Each row carries the stored elapsed time through close, total session tokens
 and paired review rounds by kind. These values are Inferred because the
 records are within agents’ write reach. Missing measurements, money and

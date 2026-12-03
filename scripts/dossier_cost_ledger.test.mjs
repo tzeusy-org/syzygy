@@ -66,6 +66,7 @@ test('projects a stable ordered row per run from current and historical close re
     sessionUsage: measuredUsage(1),
     stepMeasures: {
       format: STEP_MEASURES_FORMAT, label: 'Inferred',
+      rows: { retained: 8, rejected: 0, omitted: 0 },
       elapsedMs: { toClose: { state: 'measured', ms: 6500 } },
       reviewRounds: {
         fidelity: { state: 'counted', opened: 3, paired: 2, unfinished: 1 },
@@ -114,6 +115,104 @@ test('projects a stable ordered row per run from current and historical close re
       panelMinutes: { label: 'Unknown', why: 'no-people-measurement-in-record' },
     },
   ]);
+});
+
+test('deduplicates earlier and stored rows against an independent numeric oracle', (t) => {
+  const root = directory(t);
+  const id = runId('a');
+  const historical = record(id, {
+    sessionUsage: measuredUsage(1),
+    stepMeasures: {
+      format: STEP_MEASURES_FORMAT, label: 'Inferred', rows: { retained: 3, rejected: 0, omitted: 0 },
+      elapsedMs: { toClose: { state: 'measured', ms: 0 } },
+      reviewRounds: {
+        fidelity: { state: 'counted', opened: 0, paired: 0, unfinished: 0 },
+        design: { state: 'counted', opened: 1, paired: 1, unfinished: 0 },
+      },
+    },
+  });
+  const row = {
+    runId: id, closedAt, label: 'Inferred',
+    elapsedMs: { label: 'Inferred', value: 0 },
+    tokens: { label: 'Inferred', value: 24 },
+    money: { label: 'Unknown', why: 'no-price-receipt' },
+    pairedReviewRounds: {
+      fidelity: { label: 'Inferred', value: 0 },
+      design: { label: 'Inferred', value: 1 },
+    },
+    operatorActions: { label: 'Unknown', why: 'no-people-measurement-in-record' },
+    operatorMinutes: { label: 'Unknown', why: 'no-people-measurement-in-record' },
+    panelMinutes: { label: 'Unknown', why: 'no-people-measurement-in-record' },
+  };
+  const reorderedRow = {
+    ...Object.fromEntries(Object.entries(row).reverse()),
+    tokens: { value: 24, label: 'Inferred' },
+    pairedReviewRounds: { design: { value: 1, label: 'Inferred' }, fidelity: { value: 0, label: 'Inferred' } },
+  };
+  const earlier = writeRecord(path.join(root, 'earlier'), id, historical);
+  const stored = writeRecord(path.join(root, 'stored'), id, { ...historical, costLedger: reorderedRow });
+  const mixed = ledger(earlier, stored);
+  const reversed = ledger(stored, earlier);
+  assert.equal(mixed.status, 0, mixed.stderr);
+  assert.equal(reversed.status, 0, reversed.stderr);
+  assert.equal(reversed.stdout, mixed.stdout);
+  assert.deepEqual(JSON.parse(mixed.stdout).runs, [row]);
+
+  const tampered = writeRecord(root, id, { ...historical, costLedger: { ...row, tokens: { label: 'Unknown', why: canary } } });
+  const signedZero = writeRecord(path.join(root, 'signed-zero'), id, { ...historical, costLedger: row });
+  const text = readFileSync(signedZero, 'utf8');
+  const mutated = text.replace('"elapsedMs":{"label":"Inferred","value":0}', '"elapsedMs":{"label":"Inferred","value":-0}');
+  assert.notEqual(mutated, text);
+  writeFileSync(signedZero, mutated);
+  for (const file of [tampered, signedZero]) {
+    const refused = ledger(earlier, file);
+    assert.equal(refused.status, 1);
+    assert.equal(refused.stdout, '');
+    assert.match(refused.stderr, /record 2: stored cost ledger row disagrees/u);
+    assert.equal(refused.stderr.includes(canary), false);
+  }
+});
+
+test('keeps contradictory step-measure bases separate from independently admitted quantities', (t) => {
+  const root = directory(t);
+  const id = runId('a');
+  const measures = {
+    format: STEP_MEASURES_FORMAT, label: 'Inferred',
+    elapsedMs: { toClose: { state: 'measured', ms: 0 } },
+    reviewRounds: {
+      fidelity: { state: 'counted', opened: 0, paired: 0, unfinished: 0 },
+      design: { state: 'counted', opened: 0, paired: 0, unfinished: 0 },
+    },
+  };
+  const stepUnknown = { label: 'Unknown', why: 'step-measures-unavailable' };
+  for (const rows of [
+    { retained: 1, rejected: 1, omitted: 1 },
+    { retained: 0, rejected: 0, omitted: 0 },
+    { retained: 10_001, rejected: 0, omitted: 0 },
+    undefined,
+  ]) {
+    const result = ledger(writeRecord(root, id, record(id, { stepMeasures: { ...measures, rows }, sessionUsage: measuredUsage(1) })));
+    assert.equal(result.status, 0, result.stderr);
+    const [row] = JSON.parse(result.stdout).runs;
+    assert.deepEqual(row.elapsedMs, stepUnknown);
+    assert.deepEqual(row.pairedReviewRounds, { fidelity: stepUnknown, design: stepUnknown });
+    assert.deepEqual(row.tokens, { label: 'Inferred', value: 24 });
+  }
+  const result = ledger(writeRecord(root, id, record(id, {
+    stepMeasures: {
+      ...measures,
+      rows: { retained: 1, rejected: 0, omitted: 0 },
+      elapsedMs: { toClose: { state: 'measured', ms: -1 } },
+      reviewRounds: { ...measures.reviewRounds, fidelity: { state: 'counted', opened: 1, paired: 1, unfinished: 0 } },
+    },
+  })));
+  assert.equal(result.status, 0, result.stderr);
+  const [row] = JSON.parse(result.stdout).runs;
+  assert.deepEqual(row.elapsedMs, { label: 'Unknown', why: 'elapsed-time-unavailable' });
+  assert.deepEqual(row.pairedReviewRounds, {
+    fidelity: { label: 'Unknown', why: 'review-rounds-unavailable' },
+    design: { label: 'Inferred', value: 0 },
+  });
 });
 
 test('requires counted token totals to agree with session rows and keeps measured zero', (t) => {
