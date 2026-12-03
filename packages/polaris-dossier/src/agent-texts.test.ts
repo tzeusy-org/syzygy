@@ -18,6 +18,18 @@ import { DOSSIER_USAGE } from './cli.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const TEXTS = ['.claude/skills/polaris-dossier/SKILL.md', '.codex/skills/polaris-dossier/SKILL.md'];
+const PAGE_GUIDES = ['deep-dive', 'map', 'mechanism', 'overview', 'usage'];
+
+function installedGuide(file: string): string {
+  const router = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  const links = [...router.matchAll(/\]\(([^()\s]+\.md)\)/gu)].map((match) => match[1]!);
+  const references = links.filter((link) => /(?:^|\/)references\/(?:legacy-start|legacy-authoring|session-roles|lean-authoring)\.md$/u.test(link));
+  const guides = links.filter((link) => /(?:^|\/)subskills\/polaris-[a-z-]+\/SKILL\.md$/u.test(link));
+  expect(references.map((link) => path.basename(link)).sort()).toEqual(['lean-authoring.md', 'legacy-authoring.md', 'legacy-start.md', 'session-roles.md']);
+  expect(guides.map((link) => path.basename(path.dirname(link)).replace(/^polaris-/u, '')).sort()).toEqual(PAGE_GUIDES);
+  const contents = [...references, ...guides].map((link) => fs.readFileSync(path.resolve(ROOT, path.dirname(file), link), 'utf8'));
+  return [router, ...contents].join('\n\n');
+}
 
 interface Synopsis { readonly positional: readonly string[]; readonly required: ReadonlySet<string>; readonly options: ReadonlyMap<string, readonly string[] | null> }
 
@@ -281,15 +293,32 @@ describe('agent texts (S11)', () => {
   });
 
   for (const file of TEXTS) {
-    it(`${file} passes the lint`, () => {
-      const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    it(`${file} routes to the complete installed skill and passes the lint`, () => {
+      const text = installedGuide(file);
       expect(codeSpans(text).filter((span) => span.startsWith('syzygy dossier ')).length).toBeGreaterThan(10);
       expect(lint(text)).toEqual([]);
+    });
+
+    it(`${file} confines new-run commands to ordinary startup`, () => {
+      const router = fs.readFileSync(path.join(ROOT, file), 'utf8');
+      const earlier = /- For an existing earlier local run,[\s\S]*?\]\(([^)]+)\)/u.exec(router);
+      const ordinary = /- For an ordinary new local dossier,[\s\S]*?\]\(([^)]+)\)/u.exec(router);
+      expect(earlier?.[1]).toBe('references/legacy-authoring.md');
+      expect(ordinary?.[1]).toBe('references/legacy-start.md');
+      const directory = path.join(ROOT, path.dirname(file));
+      const continuation = fs.readFileSync(path.join(directory, earlier![1]!), 'utf8');
+      const startup = fs.readFileSync(path.join(directory, ordinary![1]!), 'utf8');
+      const startupCommands = (text: string): string[] => codeSpans(text)
+        .flatMap((span) => /^syzygy dossier (preflight|init|brief) /u.exec(span)?.[1] ?? []);
+      expect(codeSpans(continuation).find((span) => span.startsWith('syzygy dossier '))).toBe('syzygy dossier status <run>');
+      expect(continuation).toContain('already-issued `brief.md` and `draft.schema.json`');
+      expect(startupCommands(continuation)).toEqual([]);
+      expect(startupCommands(startup)).toEqual(['preflight', 'init', 'brief']);
     });
   }
 
   it('each predicate fires on a mutated copy of the skill', () => {
-    const text = fs.readFileSync(path.join(ROOT, TEXTS[0]!), 'utf8');
+    const text = installedGuide(TEXTS[0]!);
     const swap = (from: string, to: string): string => { expect(text.includes(from)).toBe(true); return text.replace(from, to); };
     expect(grantingSentences(`${text}\nYou may build and run the project to confirm a claim.\n`)).toEqual(['You may build and run the project to confirm a claim.']);
     expect(commandFaults(swap('`syzygy dossier check <run>`', '`syzygy dossier validate <run>`'))).toEqual(['syzygy dossier validate <run>: no such command']);
