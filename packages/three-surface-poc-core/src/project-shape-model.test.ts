@@ -196,13 +196,14 @@ interface Fixture {
   readonly failLsTree?: boolean;
   readonly dropFromTree?: readonly string[];
   readonly failFirstBlobFor?: string;
+  readonly modes?: Readonly<Record<string, string>>;
 }
 
 function fixture(input: Fixture) {
   const bytes = new Map(Object.entries(input.texts).map(([path, text]) => [path, encoder.encode(text)]));
   const entries: GitTreeEntry[] = [...bytes.entries()]
     .filter(([path]) => !(input.dropFromTree ?? []).includes(path))
-    .map(([path, body]) => ({ mode: '100644', type: 'blob', objectId: sha1Blob(body), sizeBytes: body.byteLength, path }));
+    .map(([path, body]) => ({ mode: input.modes?.[path] ?? '100644', type: 'blob', objectId: sha1Blob(body), sizeBytes: body.byteLength, path }));
   const byOid = new Map(entries.map((entry) => [entry.objectId, bytes.get(entry.path) as Uint8Array]));
   let firstFailure = entries.find((entry) => entry.path === input.failFirstBlobFor)?.objectId;
   const listing = entries.map((e) => `${e.mode} ${e.type} ${e.objectId} ${String(e.sizeBytes).padStart(7)}\t${e.path}\x00`).join('');
@@ -544,7 +545,9 @@ describe('the selected Phase-B root dependency', () => {
     expect(shape.rootIndexRead).toBe(true);
     expect(shape.limitBreaches).toEqual([]);
     expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
-    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['baseline-spec', 'alpha'], ['roster-identity', 'atlas']]);
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([
+      ['baseline-spec', 'alpha'], ['roster-identity', 'delta'], ['roster-identity', 'atlas'],
+    ]);
     expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
       [texts[root], texts[independent], texts[dependent]].map((text) => sha1Blob(encoder.encode(text))),
     );
@@ -571,8 +574,11 @@ describe('the selected Phase-B root dependency', () => {
     expect(shape.rootIndexRead).toBe(true);
     expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
     expect(shape.sources.find((source) => source.path === dependent)).toMatchObject({
-      record: { outcome: 'excluded', exclusion: { exclusionReason: 'parse-failure' } },
-      itemDenominator: { grammarFailure: { reason: 'unsupported-source' } },
+      record: { outcome: 'classified', basis: 'body' },
+      itemDenominator: { kind: 'known', value: 1 },
+    });
+    expect(shape.items.find((item) => item.key === 'delta')).toMatchObject({
+      class: 'roster-identity', state: 'modeled', anchors: [{ path: dependent, line: 2 }],
     });
     expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
       [texts[root], texts[independent], texts[root], texts[dependent]].map((text) => sha1Blob(encoder.encode(text))),
@@ -1474,4 +1480,198 @@ describe('a very long fence or list does not abort the observation', () => {
     expect(shape.items.filter((item) => item.class === 'success-criterion' && item.anchors.some((anchor) => anchor.path === VISION_PATH))).toHaveLength(130_000);
     expect(vision(shape)?.record.outcome).toBe('classified');
   }, 30_000);
+});
+
+describe('selected reader follow-on compatibility', () => {
+  const baselinePath = 'facts/contracts/key-from-tree/contract.md';
+  const rosterPath = 'members/atlas-member/profile.toml';
+  const companionPath = 'members/atlas-member/details.md';
+  const profile: ProjectShapeProfile = {
+    ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+    treePopulations: [
+      { rule: 'baseline-spec-tree', pathPattern: 'facts/contracts/<key>/contract.md', rootIndexRequired: false },
+      { rule: 'roster-tree', pathPattern: 'members/<key>/profile.toml', companion: 'details.md', rootIndexRequired: false },
+    ],
+    grammarRows: BUILT_IN_PROJECT_SHAPE_PROFILE.grammarRows.map((row) =>
+      row.class === 'roster-identity'
+        ? { ...row, container: { kind: 'toml-table-field', table: 'profile', field: 'title' } }
+        : row,
+    ),
+    rootSummary: {
+      heading: { text: 'Declared staffing counts', level: 3 },
+      statedCountFacts: ['catalog-count:Staffers', 'catalog-count:Butlers'],
+    },
+  };
+  const texts: Readonly<Record<string, string>> = {
+    ...ROOT_GRAMMAR_TEXTS,
+    'about/README.md': `${ROOT_LINKS}\n${ROOT_TABLE}\n${ROOT_SUMMARY.replace('## Key Architectural Facts', '### Declared staffing counts')}`,
+    [baselinePath]: '# Selected Contract',
+    [rosterPath]: '[profile]\ntitle = "Atlas chosen"\n',
+    [companionPath]: '# Details',
+  };
+
+  it('uses the admitted path-only primary key and does not read the source body', () => {
+    const { shape, calls, entries } = build({ texts, profile });
+    expect(shape.kind).toBe('observed');
+    if (shape.kind !== 'observed') throw new Error('expected observed project shape');
+    expect(shape.sources).toContainEqual(expect.objectContaining({
+      path: baselinePath,
+      rule: 'baseline-spec-tree',
+    }));
+    expect(calls).not.toContainEqual(['cat-file', 'blob', entries.find(({ path }) => path === baselinePath)!.objectId]);
+    expect(shape.items.filter((item) => item.class === 'baseline-spec')).toEqual([
+      expect.objectContaining({ key: 'key-from-tree', state: 'modeled', anchors: [expect.objectContaining({ path: baselinePath, line: 1 })] }),
+    ]);
+  });
+
+  it.each([
+    {
+      filename: '.env',
+      mode: '100644',
+      record: { outcome: 'excluded', exclusion: { exclusionReason: 'denied-path' } },
+    },
+    {
+      filename: 'contract.md',
+      mode: '120000',
+      record: { outcome: 'unavailable', reason: 'not-a-regular-blob' },
+    },
+  ])('withholds a path-only primary for $filename at mode $mode before any blob command', ({ filename, mode, record }) => {
+    const path = `facts/contracts/key-from-tree/${filename}`;
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      treePopulations: profile.treePopulations.map(row => row.rule === 'baseline-spec-tree'
+        ? { ...row, pathPattern: `facts/contracts/<key>/${filename}` }
+        : row),
+    };
+    const { shape, calls, entries } = build({ profile: selected, texts: { ...texts, [path]: '# Refused' }, modes: { [path]: mode } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.sources.find(source => source.path === path)).toMatchObject({
+      record,
+      itemDenominator: { kind: 'unknown' },
+    });
+    expect(shape.items.filter(item => item.class === 'baseline-spec')).toEqual([]);
+    expect(shape.classes['baseline-spec'].denominator.kind).toBe('unknown');
+    expect(calls).not.toContainEqual(['cat-file', 'blob', entries.find(entry => entry.path === path)!.objectId]);
+  });
+
+  it('reads the declared roster table and field and does not assign the companion an item', () => {
+    const { shape, calls, entries } = build({ texts, profile });
+    expect(shape.kind).toBe('observed');
+    if (shape.kind !== 'observed') throw new Error('expected observed project shape');
+    expect(calls).toContainEqual(['cat-file', 'blob', entries.find(({ path }) => path === rosterPath)!.objectId]);
+    expect(shape.sources).toContainEqual(expect.objectContaining({ path: companionPath, rule: 'roster-tree' }));
+    expect(shape.items.filter((item) => item.class === 'roster-identity')).toEqual([
+      expect.objectContaining({ key: 'atlas-member', state: 'modeled', anchors: [expect.objectContaining({ path: rosterPath, line: 2 })] }),
+    ]);
+  });
+
+  it('keeps the primary inventory and makes the unregistered class denominator Unknown', () => {
+    const withoutRosterRow = { ...profile, grammarRows: profile.grammarRows.filter((row) => row.class !== 'roster-identity') };
+    const shape = observed({ texts, profile: withoutRosterRow });
+    expect(shape.sources).toContainEqual(expect.objectContaining({ path: rosterPath, rule: 'roster-tree' }));
+    expect(shape.classes['roster-identity'].denominator).toMatchObject({ kind: 'unknown' });
+    expect(shape.items.filter((item) => item.class === 'roster-identity')).toEqual([]);
+  });
+
+  it('uses the selected nested path and exact heading without reading a matching basename as grammar', () => {
+    const nested = 'about/heart-and-soul/structure/first.md';
+    const decoy = 'about/heart-and-soul/elsewhere/first.md';
+    const index = 'about/heart-and-soul/README.md';
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      grammarRows: profile.grammarRows.map(row => row.class !== 'principle' ? row : {
+        ...row,
+        source: { rule: 'pillar-named-file', pillar: 'heart-and-soul', relativePath: 'structure/first.md' },
+        container: { kind: 'top-level-decimal-list', headings: [{ text: 'Binding choices', level: 3 }] },
+      }),
+    };
+    const shape = observed({ profile: selected, texts: {
+      ...texts,
+      [index]: `${texts[index]}- [Selected](structure/first.md)\n- [Decoy](elsewhere/first.md)\n`,
+      [nested]: '# Norms\n## Binding choices\n1. **Wrong level**\n### Binding choices\n1. **Closed corpus**\n',
+      [decoy]: '### Binding choices\n1. **Wrong path**\n',
+    } });
+    expect(shape.sources.find(source => source.path === decoy)).toMatchObject({ extractionClasses: [] });
+    expect(shape.classes.principle).toMatchObject({ declared: 1, denominator: { kind: 'known', value: 1 } });
+    expect(shape.items.filter(item => item.class === 'principle')).toEqual([
+      expect.objectContaining({ key: 'Closed corpus', anchors: [expect.objectContaining({ path: nested, line: 5 })] }),
+    ]);
+    expect(shape.classes['project-account-section'].denominator).toEqual({ kind: 'known', value: 6 });
+  });
+
+  it('fails only the class assigned an invalid key form in a readable multi-class source', () => {
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      grammarRows: profile.grammarRows.map(row => row.class === 'principle'
+        ? { ...row, itemKey: { kind: 'tree-key' } }
+        : row),
+    };
+    const shape = observed({ texts, profile: selected });
+    const visionPath = 'about/heart-and-soul/vision.md';
+    expect(shape.sources.find(source => source.path === visionPath)).toMatchObject({
+      record: { outcome: 'classified', basis: 'body' },
+      itemDenominator: { kind: 'unknown' },
+      classOutcomes: [
+        { class: 'project-account-section', denominator: { kind: 'known', value: 3 } },
+        { class: 'principle', denominator: { kind: 'unknown', reason: 'unsupported-source' } },
+        { class: 'success-criterion', denominator: { kind: 'known', value: 2 } },
+      ],
+    });
+    expect(shape.items.filter(item => item.class === 'principle')).toEqual([]);
+    expect(shape.classes.principle).toMatchObject({ declared: 0, sourcesWithUnknownDenominator: 1, denominator: { kind: 'unknown' } });
+    expect(shape.classes['baseline-spec'].denominator).toEqual({ kind: 'known', value: 1 });
+  });
+
+  it('keeps a missing operative class Unknown even when that profile admits no candidate source', () => {
+    const selected = {
+      ...profile,
+      treePopulations: profile.treePopulations.filter(row => row.rule !== 'roster-tree'),
+      grammarRows: profile.grammarRows.filter(row => row.class !== 'roster-identity'),
+    };
+    const shape = observed({ texts, profile: selected });
+    expect(shape.sources.filter(source => source.rule === 'roster-tree')).toEqual([]);
+    expect(shape.classes['roster-identity']).toMatchObject({
+      declared: 0,
+      sourcesWithUnknownDenominator: 0,
+      denominator: { kind: 'unknown', reasons: ['mapping-coverage-absent'] },
+      claim: { epistemic: { label: 'Unknown', reasons: { primary: 'mapping-coverage-absent' } } },
+    });
+  });
+
+  it('refuses a summary with a foreign fact while the independently admitted precedence stays available', () => {
+    const selected = {
+      ...profile,
+      rootSummary: { ...profile.rootSummary, statedCountFacts: ['catalog-count:Staffers', 'catalog-count:Modules'] },
+    };
+    const shape = observed({ texts, profile: selected });
+    expect(shape.rootSummary).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'invalid profile summary' });
+    expect(shape.precedence).toMatchObject({ kind: 'admitted' });
+    expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+
+  it('reads the selected summary heading and retains one combined parse pass', () => {
+    const shape = observed({ texts, profile });
+    expect(shape.rootSummary).toMatchObject({
+      kind: 'emitted',
+      declarations: [{ fact: 'catalog-count:Staffers', value: '1' }, { fact: 'catalog-count:Butlers', value: '3' }],
+    });
+    expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+});
+
+// Computed on protected 50b375c3, over exact fixture output and Git calls.
+it('emits the full built-in synthetic model and object-read fingerprint', () => {
+  const fixtures = [ROOT_GRAMMAR_TEXTS, { ...ROOT_GRAMMAR_TEXTS, 'about/craft-and-care/README.md': CRAFT_SECRET }];
+  const fingerprints = [
+    'sha256:abd66a3c90311b379bd1a65bd9826e08192144405aa995f20d658da5de261533',
+    'sha256:fb9247e2d397d8fd218231e01d5b41f644c628c36fff91c091ffbe626601bf25',
+  ];
+  for (const [index, texts] of fixtures.entries()) {
+    const { shape, calls } = build({ texts });
+    const explicit = build({ texts, profile: BUILT_IN_PROJECT_SHAPE_PROFILE });
+    expect(shape.kind).toBe('observed');
+    expect(explicit.shape).toEqual(shape);
+    expect(explicit.calls).toEqual(calls);
+    expect(sha256(JSON.stringify({ shape, calls }))).toBe(fingerprints[index]);
+  }
 });
