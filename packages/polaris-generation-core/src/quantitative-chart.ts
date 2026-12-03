@@ -105,13 +105,13 @@ export interface QuantitativeChart {
   readonly segments: readonly { readonly id: string; readonly series: string; readonly from: string; readonly to: string }[];
   readonly stacks: readonly QuantitativeStack[];
 }
-export interface QuantitativeCharts {
+export const QUANTITATIVE_PRESENTATION = {
+  provenance: 'chart-curated', role: 'presentation-artifact', citation: 'non-citable', surfaceState: 'editorial-draft',
+} as const;
+
+export interface QuantitativeCharts extends Readonly<typeof QUANTITATIVE_PRESENTATION> {
   readonly format: 'polaris-dossier-quantitative-charts/1';
   readonly evaluation: QuantitativeEvaluation;
-  readonly provenance: 'chart-curated';
-  readonly role: 'presentation-artifact';
-  readonly citation: 'non-citable';
-  readonly surfaceState: 'editorial-draft';
   readonly figures: readonly QuantitativeChart[];
 }
 

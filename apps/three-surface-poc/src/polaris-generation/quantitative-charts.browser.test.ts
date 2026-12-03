@@ -5,8 +5,10 @@ import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
 import { sha256 } from '@syzygy/support';
 import { gitBlobObjectId } from '@syzygy/polaris-generation-core';
-import { generationSourcesForBody, type QuantitativeChart, type QuantitativeCharts, type QuantitativeEndpoint, type QuantitativeMark } from '@syzygy/polaris-generation-core/live';
-import { findBrowserExecutable, launchBrowser } from '../cdp-browser.js';
+import { generationSourcesForBody, type QuantitativeAnchor, type QuantitativeChart, type QuantitativeCharts, type QuantitativeEndpoint, type QuantitativeMark } from '@syzygy/polaris-generation-core/live';
+import { findBrowserExecutable, launchBrowser, type BrowserPage } from '../cdp-browser.js';
+import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
+import { DRAFT_PREVIEW_CSP_META } from './draft-preview.js';
 import { readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 import { LOCAL_MACHINE_VIEW } from './dossier-render-local.js';
@@ -17,6 +19,7 @@ const LONG_AMOUNT = '999999999999.000000000000000001';
 const BODY = 'request:\n  timeoutMs: ' + LONG_AMOUNT + '\n';
 const pin = 'c'.repeat(40);
 const home = { kind: 'section', target: 'one' } as const;
+const PRESENTATION = { chartProvenance: 'chart-curated', documentRole: 'presentation-artifact', citationState: 'non-citable', surfaceState: 'editorial-draft' };
 
 function chartSite(matrix = false) {
   const { sources, local } = readingInput();
@@ -122,12 +125,14 @@ const FOOTPRINT = `(() => {
   const drawings = [...svg.querySelectorAll('[data-chart-slot]')];
   const label = svg.getAttribute('aria-labelledby'), descriptions = svg.getAttribute('aria-describedby').split(' ');
   const metadata = node => Object.entries(node.dataset).filter(([key]) => key !== 'chartTiny');
+  const presentation = node => Object.fromEntries(['chartProvenance','documentRole','citationState','surfaceState'].map(key => [key, node.dataset[key]]));
   return { column: column.clientWidth, selected: getComputedStyle(svg).display !== 'none',
     overflow: column.scrollWidth > column.clientWidth, viewportOverflow: document.documentElement.scrollWidth > innerWidth,
     wrap: path.getClientRects().length, exact: text[0].textContent, zero: text[1].textContent, unknown: text[2].textContent,
     graphicStates: drawings.map(el => el.dataset.epistemic),
     markParity: drawings.every((mark, i) => JSON.stringify(metadata(mark)) === JSON.stringify(metadata(text[i])) &&
       document.getElementById(mark.getAttribute('aria-describedby')) === text[i]),
+    unitPresentation: [...drawings, ...text].map(presentation),
     font: getComputedStyle(text[0]).fontSize, paths: figure.querySelectorAll('a[href]').length,
     labelCount: document.querySelectorAll('#' + label).length,
     descriptionCounts: descriptions.map(description => document.querySelectorAll('#' + description).length),
@@ -176,6 +181,7 @@ it.skipIf(executable === undefined)('fits exact quantitative marks or wrapping t
             zero: expect.stringContaining('0 ms · Inferred'), unknown: expect.stringContaining('Resolve the open challenge'),
             graphicStates: ['observed', 'inferred', 'unknown'], font: '13px', paths: 2, labelCount: 1, descriptionCounts: [1, 1],
             markParity: true, spokenEvidence: expect.stringContaining('Unknown slots by primary reason: challenge-suspended 1.'),
+            unitPresentation: Array.from({ length: 6 }, () => PRESENTATION),
             nonCitable: 'non-citable', scripts: 0,
           });
           const exportProjection = await page.evaluate(`(() => {
@@ -276,9 +282,11 @@ it.skipIf(executable === undefined)('directly measures all three chart kinds at 
             const text = document.getElementById(end.getAttribute('aria-describedby'));
             return { end: end.dataset.chartAmount, members: end.dataset.chartMemberCount, composition: JSON.parse(decodeURIComponent(end.dataset.chartComposition)),
               linked: text.dataset.chartEndpoint === end.dataset.chartEndpoint, gap: gap.dataset.unknownReason,
-              first: gap.dataset.chartFirstUnavailable, slots: gap.dataset.chartExpectedSlots };
+              first: gap.dataset.chartFirstUnavailable, slots: gap.dataset.chartExpectedSlots,
+              unitPresentation: [end, text, gap, document.getElementById(gap.getAttribute('aria-describedby'))].map(node =>
+                Object.fromEntries(['chartProvenance','documentRole','citationState','surfaceState'].map(key => [key, node.dataset[key]]))) };
           })()`)).toMatchObject({ end: '-12', members: '1', composition: { labels: { inferred: 1 } }, linked: true,
-            gap: 'challenge-suspended', first: 'chart-4-sample-2-series-1', slots: '2' });
+            gap: 'challenge-suspended', first: 'chart-4-sample-2-series-1', slots: '2', unitPresentation: [PRESENTATION, PRESENTATION, PRESENTATION, PRESENTATION] });
           expect(await page.evaluate(`(() => {
             const mark = document.querySelector('[data-chart="chart-1"] svg [data-chart-tiny]');
             return { amount: mark.dataset.chartAmount, inkWidth: mark.getBBox().width, stroke: parseFloat(getComputedStyle(mark).strokeWidth) };
@@ -292,6 +300,93 @@ it.skipIf(executable === undefined)('directly measures all three chart kinds at 
       await browser.close();
     }
   } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 120_000);
+
+function scaledCountBar(id: string, values: readonly string[], signed: boolean): QuantitativeChart {
+  const samples = values.map((_, i) => ({ id: 'sample-' + (i + 1), label: 'Sample ' + (i + 1), position: { state: 'categorical' as const } }));
+  const marks = samples.map((sample, i): QuantitativeMark => {
+    const fact: Extract<QuantitativeAnchor, { kind: 'derived-tree-fact' }> = { kind: 'derived-tree-fact', scope: i === 0 ? { kind: 'root' } : { kind: 'directory', path: 'asset-' + i },
+      fact: i === 0 ? '_tree-root' : '_tree-unit-' + i, rule: 'top-level-unit', ruleVersion: 1, recordSha256: 'e'.repeat(64),
+      policy: { policyId: 'fixture-currency', policyVersion: '1', sha256: 'f'.repeat(64) }, targetState: pin, currencyBound: 'pinned-revision' };
+    return { id: id + '-' + sample.id + '-series-1', sample: sample.id, series: 'series-1', state: 'available', amount: values[i]!,
+      freshness: signed ? 'as-of-evaluation' : 'current-pinned-evaluation', reason: null, tier: null, sibling: null, challengePending: false,
+      basis: signed ? 'authored' : 'computed', label: signed ? 'inferred' : 'observed',
+      anchor: signed ? { kind: 'estimate-claim', claim: 'change', partition: fact } : fact };
+  });
+  return { id, kind: 'bar', home, selection: { figure: id, home },
+    title: signed ? 'Estimated change in eligible Git blob count' : 'Eligible Git blob count',
+    question: signed ? 'How might eligible Git blob counts change?' : 'How many eligible Git blob entries are in each scope?',
+    measure: signed ? 'estimated-file-count-change' : 'eligible-tree-blob-count', unit: 'files', axis: { kind: 'categorical' },
+    population: 'Counts eligible Git blob entries from pinned paths and modes. Body admission is evaluated separately.', samples,
+    series: [{ id: 'series-1', label: 'Series 1' }], marks, unknownReasons: {}, segments: [], stacks: [] };
+}
+
+async function changedRasterRows(page: BrowserPage, shown: Uint8Array, hidden: Uint8Array): Promise<{ rows: number[]; pixels: number }> {
+  const [before, after] = [shown, hidden].map((png) => JSON.stringify(Buffer.from(png).toString('base64')));
+  return page.evaluate(`(async () => {
+    const image = async (base64) => createImageBitmap(new Blob([Uint8Array.from(atob(base64), byte => byte.charCodeAt(0))], { type: 'image/png' }));
+    const a = await image(${before}), b = await image(${after});
+    if (a.width !== b.width || a.height !== b.height) throw Error('Raster dimensions changed');
+    const canvas = document.createElement('canvas');
+    canvas.width = a.width; canvas.height = a.height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const rgba = (image) => { ctx.drawImage(image, 0, 0); return ctx.getImageData(0, 0, a.width, a.height).data; };
+    const first = rgba(a), second = rgba(b), rows = new Set();
+    let pixels = 0;
+    for (let i = 0; i < first.length; i += 4) {
+      if (first[i] === second[i] && first[i + 1] === second[i + 1] && first[i + 2] === second[i + 2]) continue;
+      pixels++; rows.add(Math.floor(i / 4 / a.width));
+    }
+    return { rows: [...rows], pixels };
+  })()`);
+}
+
+it.skipIf(executable === undefined)('paints tiny positive and negative values on their own side of zero in both themes', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'polaris-quantitative-pixels-'));
+  const figures = [scaledCountBar('chart-1', ['30000', '1'], false), scaledCountBar('chart-2', ['60000', '1', '0', '-1', '-60000'], true)];
+  const { quantitativeCharts: view } = chartSite();
+  const body = figures.map((chart) => quantitativeChartMarkup(chart, { ...view, figures }, (anchor) =>
+    anchor.kind === 'estimate-claim' ? '#basis' : '#count')).join('');
+  const css = ':root{--ink:#151515;--d-surface-2:#f4f4f4} @media(prefers-color-scheme:dark){:root{--ink:#eee;--d-surface-2:#151515}}' + QUANTITATIVE_CHART_CSS;
+  const html = '<!doctype html><html><head><meta charset="utf-8">' + DRAFT_PREVIEW_CSP_META + '<style>' + css + '</style></head><body>'
+    + '<main>' + body + '<p id="count">Pinned count</p><p id="basis">Estimate basis</p></main></body></html>';
+  const file = join(directory, 'index.html');
+  let browser: Awaited<ReturnType<typeof launchBrowser>> | undefined;
+  try {
+    await writeFile(file, html);
+    browser = await launchBrowser(executable!);
+    const page = await browser.newPage();
+    await page.setViewport(1440, 844);
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia('', theme);
+      await page.navigate(pathToFileURL(file).href);
+      for (const [chartId, amount, side] of [['chart-1', '1', 'above'], ['chart-2', '1', 'above'], ['chart-2', '-1', 'below'], ['chart-2', '0', 'zero']] as const) {
+        const figure = `document.querySelector('[data-chart="${chartId}"]')`;
+        const slot = `${figure}.querySelector('svg [data-chart-amount="${amount}"]')`;
+        const { clip, baseline, row, label } = await page.evaluate<{ clip: { x: number; y: number; width: number; height: number }; baseline: number; row: string; label: string }>(`(() => {
+          const mark = ${slot}, svg = mark.ownerSVGElement, box = svg.getBoundingClientRect();
+          if (getComputedStyle(svg).display === 'none') throw Error('Chart is not drawn');
+          const top = box.top + scrollY, y = Math.floor(top);
+          return { clip: { x: Math.floor(box.left + scrollX), y, width: Math.ceil(box.width), height: Math.ceil(box.height) },
+            baseline: svg.querySelector('.chart-axis').getBBox().y + top - y,
+            row: document.getElementById(mark.getAttribute('aria-describedby')).textContent, label: mark.textContent };
+        })()`);
+        expect(row).toContain(amount + ' files · ' + (chartId === 'chart-1' ? 'Observed' : 'Inferred'));
+        const shown = await page.screenshot(clip);
+        await page.evaluate(`${slot}.style.visibility = 'hidden'`);
+        const hidden = await page.screenshot(clip);
+        await page.evaluate(`${slot}.style.removeProperty('visibility')`);
+        const { rows, pixels } = await changedRasterRows(page, shown, hidden);
+        expect(pixels, theme + ' ' + chartId + ' ' + amount).toBeGreaterThan(20);
+        if (side === 'above') expect(rows.some((y) => y < baseline - 2)).toBe(true);
+        if (side === 'below') expect(rows.some((y) => y > baseline + 2)).toBe(true);
+        if (side === 'zero') expect(label).toBe('0');
+      }
+    }
+  } finally {
+    await browser?.close();
     await rm(directory, { recursive: true, force: true });
   }
 }, 120_000);

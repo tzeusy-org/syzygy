@@ -1,5 +1,5 @@
 import {
-  quantitativeFigureWidth, type QuantitativeAnchor, type QuantitativeChart, type QuantitativeCharts,
+  QUANTITATIVE_PRESENTATION, quantitativeFigureWidth, type QuantitativeAnchor, type QuantitativeChart, type QuantitativeCharts,
   type QuantitativeEndpoint, type QuantitativeMark, type QuantitativeReason, type QuantitativeStack,
 } from '@syzygy/polaris-generation-core/live';
 import { anchorAttributes } from './dossier-render-local.js';
@@ -14,6 +14,7 @@ const PLOT_HEIGHT = 164;
 const LEFT = 38;
 const TOP = 18;
 const BOTTOM = 137;
+const TINY_CAP_OFFSET = 4;
 const SERIES_ENCODING = ['circle and solid line', 'square and long dashes', 'diamond and short dashes', 'triangle and alternating dashes'] as const;
 const REASON_ACTIONS = {
   'missing-evidence': 'Capture evidence for this scope.',
@@ -34,9 +35,12 @@ const evidenceData = (value: QuantitativeAnchor | QuantitativeEndpoint['composit
   encodeURIComponent(JSON.stringify(value)).replace(/[!'()*~]/gu, (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase());
 const detailId = (id: string): string => 'chart-disclosure-' + id;
 const descriptionOf = (id: string): string => ' aria-describedby="' + escape(detailId(id)) + '"';
+const { provenance, role, citation, surfaceState } = QUANTITATIVE_PRESENTATION;
+const PRESENTATION = ' data-chart-provenance="' + provenance + '" data-document-role="' + role
+  + '" data-citation-state="' + citation + '" data-surface-state="' + surfaceState + '"';
 
 function markAttributes(mark: QuantitativeMark): string {
-  return ' data-chart-slot="' + escape(mark.id) + '" data-epistemic="' + mark.label + '" data-chart-freshness="' + mark.freshness
+  return PRESENTATION + ' data-chart-slot="' + escape(mark.id) + '" data-epistemic="' + mark.label + '" data-chart-freshness="' + mark.freshness
     + '" data-challenge-pending="' + mark.challengePending + '"'
     + (mark.tier === null ? '' : ' data-evidence-tier="' + mark.tier + '"')
     + (mark.sibling === null ? '' : ' data-evidence-sibling="' + mark.sibling + '"')
@@ -45,13 +49,13 @@ function markAttributes(mark: QuantitativeMark): string {
 }
 
 function endpointAttributes(end: QuantitativeEndpoint): string {
-  return ' data-chart-endpoint="' + escape(end.id) + '" data-epistemic="' + end.label + '" data-chart-amount="' + end.amount
+  return PRESENTATION + ' data-chart-endpoint="' + escape(end.id) + '" data-epistemic="' + end.label + '" data-chart-amount="' + end.amount
     + '" data-chart-members="' + end.members.map(({ mark }) => escape(mark)).join(' ') + '" data-chart-member-count="' + end.memberCount
     + '" data-chart-composition="' + evidenceData(end.composition) + '"';
 }
 
 function stackAttributes(chart: QuantitativeChart, stack: QuantitativeStack): string {
-  const attr = ' data-chart-stack="' + escape(chart.id + '-' + stack.sample) + '" data-chart-expected-slots="' + stack.expectedSlots + '"';
+  const attr = PRESENTATION + ' data-chart-stack="' + escape(chart.id + '-' + stack.sample) + '" data-chart-expected-slots="' + stack.expectedSlots + '"';
   if (stack.state === 'available') return attr;
   const { cause } = stack;
   const why = cause.kind === 'bounds' ? '' : ' data-epistemic="unknown" data-unknown-reason="' + cause.reason + '"';
@@ -60,8 +64,8 @@ function stackAttributes(chart: QuantitativeChart, stack: QuantitativeStack): st
 }
 
 function segmentAttributes(segment: QuantitativeChart['segments'][number]): string {
-  return ' data-chart-segment="' + escape(segment.id) + '" data-chart-from="' + escape(segment.from) + '" data-chart-to="'
-    + escape(segment.to) + '" data-document-role="presentation-artifact"';
+  return PRESENTATION + ' data-chart-segment="' + escape(segment.id) + '" data-chart-from="' + escape(segment.from) + '" data-chart-to="'
+    + escape(segment.to) + '"';
 }
 
 /** Geometry starts with the exact canonical strings of the safe projection. Subtract while exact before mapping to pixels. */
@@ -79,6 +83,13 @@ function linear(values: readonly bigint[], first: number, last: number): (value:
   return (value) => first + (last - first) * Number(value - min) / Number(max - min);
 }
 
+/** A small signed cap starts at the scaled value and remains legible when it would coincide with the baseline. */
+function tinyCap(fromX: number, width: number, y: number, amount: string): string {
+  const offset = amount.startsWith('-') ? TINY_CAP_OFFSET : -TINY_CAP_OFFSET;
+  return ' data-chart-tiny="true" d="M ' + number(fromX + width / 2) + ' ' + number(y) + ' v ' + offset
+    + ' M ' + number(fromX) + ' ' + number(y + offset) + ' h ' + width + '"';
+}
+
 function markPath(mark: AvailableMark, x: number, y: number, zero: number, bar: boolean, series = 0, zeroOffset = 0): string {
   const attributes = markAttributes(mark) + descriptionOf(mark.id);
   const className = 'chart-mark chart-mark-' + mark.label;
@@ -94,9 +105,7 @@ function markPath(mark: AvailableMark, x: number, y: number, zero: number, bar: 
   }
   if (mark.amount === '0') return '<g' + attributes + '><path class="' + className + '" d="M ' + number(x + zeroOffset - 12) + ' ' + number(zero)
     + ' h 24"></path><text class="chart-label" text-anchor="middle" x="' + number(x + zeroOffset) + '" y="' + number(zero - 5) + '">0</text></g>';
-  // A subpixel interval receives a cap at the value's position so rounding does not erase a nonzero member.
-  if (Math.abs(y - zero) < 1) return '<path class="' + className + '"' + attributes + ' data-chart-tiny="true" d="M '
-    + number(x - 12) + ' ' + number(y) + ' h 24"></path>';
+  if (Math.abs(y - zero) < 1) return '<path class="' + className + '"' + attributes + tinyCap(x - 12, 24, y, mark.amount) + '></path>';
   return '<rect class="' + className + '"' + attributes + ' x="' + number(x - 12) + '" y="' + number(Math.min(y, zero))
     + '" width="24" height="' + number(Math.abs(y - zero)) + '"></rect>';
 }
@@ -165,8 +174,10 @@ function plot(chart: QuantitativeChart, width: number, title: string, descriptio
           if (mark?.state !== 'available') continue;
           svg.push(markPath(mark, at, y(interval.end), y(interval.start), true));
         }
-        svg.push('<path class="chart-mark chart-mark-' + side.label + '"' + endpointAttributes(side) + descriptionOf(side.id)
-          + ' d="M ' + number(at + 13) + ' ' + number(y(side.amount)) + ' h 9"></path>');
+        const finalY = y(side.amount);
+        const ink = Math.abs(finalY - zero) < 1 ? tinyCap(at + 13, 9, finalY, side.amount)
+          : ' d="M ' + number(at + 13) + ' ' + number(finalY) + ' h 9"';
+        svg.push('<path class="chart-mark chart-mark-' + side.label + '"' + endpointAttributes(side) + descriptionOf(side.id) + ink + '></path>');
       }
       const zeroMarks = chart.marks.filter((mark): mark is AvailableMark => mark.sample === stack.sample && mark.state === 'available' && mark.amount === '0');
       for (const [i, mark] of zeroMarks.entries()) svg.push(markPath(mark, at, zero, zero, true, 0, (i - (zeroMarks.length - 1) / 2) * 18));
@@ -213,7 +224,7 @@ function endpoint(chart: QuantitativeChart, end: QuantitativeEndpoint | null, na
     + escape(end.amount) + ' ' + chart.unit + ' · ' + label(end.label) + ' · ' + end.memberCount + ' contributor(s)</p>';
   const rows = end.members.map((member) => {
     const series = chart.marks.find((mark) => mark.id === member.mark)?.series;
-    return '<li data-chart-member="' + escape(member.mark) + '">' + escape(seriesOf(chart).get(series!)!.label + ' · ' + member.start + ' to ' + member.end + ' ' + chart.unit) + '</li>';
+    return '<li' + PRESENTATION + ' data-chart-member="' + escape(member.mark) + '">' + escape(seriesOf(chart).get(series!)!.label + ' · ' + member.start + ' to ' + member.end + ' ' + chart.unit) + '</li>';
   });
   const attributes = '<dl class="chart-composition">' + [...Object.entries(end.composition)].map(([name, counts]) =>
     '<dt>' + escape(label(name)) + '</dt><dd>' + escape(typeof counts === 'number' ? String(counts)
@@ -269,11 +280,11 @@ export function quantitativeChartMarkup(chart: QuantitativeChart, view: Quantita
     : 'Samples follow their declared order.';
   const legend = 'Drawing key. Filled marks are Observed. Open dashed marks are Inferred. A question mark indicates Unknown. '
     + (chart.axis.kind === 'categorical' ? 'S1, S2 and following labels identify samples in order. ' : '') + basis
+    + (chart.kind === 'line' ? '' : ' Short caps show nonzero values below drawing resolution. Positive caps extend upwards and negative caps downwards.')
     + (chart.kind === 'line' ? ' A line links consecutive available marks for one series. A gap has no estimate or measurement. '
       + chart.series.map((series, index) => series.label + ': ' + SERIES_ENCODING[index]).join(' · ') + '.' : '');
   return '<figure id="figure-' + chart.id + '" class="quantitative-chart" data-chart="' + chart.id + '" data-chart-kind="' + chart.kind
-    + '" data-chart-width="' + width + '" data-chart-provenance="' + view.provenance + '" data-document-role="' + view.role + '" data-citation-state="' + view.citation
-    + '" data-surface-state="' + view.surfaceState + '" data-chart-run="' + escape(evaluation.run) + '" data-chart-repository="' + escape(evaluation.repositoryId) + '" data-chart-pin="' + escape(evaluation.pin)
+    + '" data-chart-width="' + width + '"' + PRESENTATION + ' data-chart-run="' + escape(evaluation.run) + '" data-chart-repository="' + escape(evaluation.repositoryId) + '" data-chart-pin="' + escape(evaluation.pin)
     + '" data-chart-draft="' + escape(evaluation.draftSha256) + '" data-chart-as-of="' + escape(evaluation.asOf)
     + '" data-chart-selection="' + escape(chart.selection.figure) + '" data-chart-home="' + chart.home.kind
     + (chart.home.kind === 'overview' ? '' : '" data-chart-home-target="' + escape(chart.home.target))

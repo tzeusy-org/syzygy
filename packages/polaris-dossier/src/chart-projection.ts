@@ -1,4 +1,5 @@
 import {
+  QUANTITATIVE_PRESENTATION,
   type QuantitativeChart, type QuantitativeCharts, type QuantitativeComposition,
   type QuantitativeEndpoint, type QuantitativeEvaluation, type QuantitativeMark, type QuantitativeStack,
 } from '@syzygy/polaris-generation-core/live';
@@ -115,6 +116,5 @@ function projectChart({ chart, values }: ResolvedChart): QuantitativeChart {
 }
 
 export function projectQuantitativeCharts(evaluation: QuantitativeEvaluation, charts: readonly ResolvedChart[]): QuantitativeCharts {
-  return { format: 'polaris-dossier-quantitative-charts/1', evaluation, provenance: 'chart-curated',
-    role: 'presentation-artifact', citation: 'non-citable', surfaceState: 'editorial-draft', figures: charts.map(projectChart) };
+  return { format: 'polaris-dossier-quantitative-charts/1', evaluation, ...QUANTITATIVE_PRESENTATION, figures: charts.map(projectChart) };
 }

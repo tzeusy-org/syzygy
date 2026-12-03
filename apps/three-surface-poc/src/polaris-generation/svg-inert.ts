@@ -41,6 +41,7 @@ const ATTRIBUTES = new Set([
   'data-chart-basis', 'data-chart-amount', 'data-chart-anchor', 'data-chart-tiny', 'data-chart-endpoint',
   'data-chart-members', 'data-chart-member-count', 'data-chart-composition', 'data-chart-stack',
   'data-chart-expected-slots', 'data-chart-aggregate-unavailable', 'data-chart-first-unavailable',
+  'data-chart-provenance', 'data-citation-state', 'data-surface-state',
 ]);
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 /** Attribute values the renderer emits: numbers, path commands, ids, class names. */
@@ -73,6 +74,9 @@ const WITNESS_VALUES: Readonly<Record<string, RegExp>> = {
   'data-evidence-tier': /^(?:gate-backed|report-fact|reduced-fidelity|asserted-by-worker|declared-only|suspended)$/u,
   'data-evidence-sibling': /^(?:dismissed-by-decision|unadopted-draft|editorial-draft)$/u,
   'data-document-role': /^presentation-artifact$/u,
+  'data-chart-provenance': /^chart-curated$/u,
+  'data-citation-state': /^non-citable$/u,
+  'data-surface-state': /^editorial-draft$/u,
   'data-chart-basis': /^(?:computed|authored)$/u,
   'data-chart-amount': /^(?:0|-?(?:(?:[1-9][0-9]{0,11})(?:\.[0-9]{0,17}[1-9])?|0\.[0-9]{0,17}[1-9]))$/u,
   'data-chart-tiny': /^true$/u,
