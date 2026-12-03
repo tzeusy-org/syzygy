@@ -1,6 +1,6 @@
 # Syzygy Topology — Lay and Land (candidate bundle, draft)
 
-> **Reviewed draft — grounded in candidate foundational contracts (currency note, not an ordering precondition: this bundle's own gate is §2 act 3 of the acceptance record and does not wait on the RFC act).** Reviewed fresh-context (reviews 5–7, dispositions recorded); updated at the rev7 rework for the corrected contracts (D1 historical scope, five governance categories, walkthrough three-way split, captured external confirmation, `Base` scenario context). Becomes canonical only by its **own owner act** — `ACCEPT TOPOLOGY: <bundle-manifest-digest>`, binding the exact digest of every file in the bundle — never implicitly on the RFC gate (RFC3-16: this stamp is a self-declaration; effective status lives in the owner-act record).
+> **Candidate topology — grounded in candidate foundational contracts.** Reviewed fresh-context (reviews 5–7, dispositions recorded); updated at the rev7 rework for the corrected contracts (D1 historical scope, five governance categories, walkthrough three-way split, captured external confirmation, `Base` scenario context). **Currency note, 2026-12-03.** The earlier act-3 offering is historical. Member introductions that refer to it record that earlier workflow. VIS-4 governs current topology decisions. The full bundle remains a candidate.
 
 > Restyled 2026-09-28 for readability (no change of meaning); reviews 5–7 reviewed the prior bytes, and this restyle's review is recorded in [the topology restyle packet](../../governance/decisions/TOPOLOGY-TREE-RESTYLE.md).
 
@@ -52,10 +52,10 @@ behavior is **[target]**; draft-RFC citations bind nothing until their acts.
   source), **[Inferred]**, or **[target]**.
 - **[target]** marks target-state elements: things these diagrams commit to
   as intended shape but which do not exist.
-  - No application code, process, or database technology exists or is
-    selected (pre-implementation bootstrap).
-  - Since Syzygy is unimplemented, effectively **all runtime behavior in
-    every diagram is [target]**.
+  - The diagram baseline describes pre-implementation targets. The
+    dossier path notes in [view 03](03-kernel-and-surfaces.md#polaris-dossier-placement)
+    name observed source paths. See [PROJECT-STATUS](../../../PROJECT-STATUS.md)
+    for current implementation evidence.
   - Each file's closing section says precisely what is target versus already
     true: adopted doctrine, recorded decisions, the existing
     `.syzygy/governance/` plane, and the existing substrate tools.
