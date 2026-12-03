@@ -14,8 +14,8 @@ import type { CheckFinding } from './check-model.js';
  * example's list of handles (version 2.66): every other `steps` list holds objects, so it screens a string directly in such a list alone. A test derives the set from the
  * published schema document and its earlier forms and fails when it names a member this list does not, so a member a later schema adds
  * is screened here too. */
-export const IDENTITY_MEMBERS: ReadonlySet<string> = new Set(['assetIds', 'block', 'blockId', 'covered', 'element', 'elements', 'entryId', 'executionIds', 'figure',
-  'from', 'id', 'lane', 'parent', 'quotations', 'relationships', 'repeatsDiagram', 'scope', 'sectionId', 'sections', 'sessionId', 'steps', 'target', 'to', 'whySection']);
+export const IDENTITY_MEMBERS: ReadonlySet<string> = new Set(['assetIds', 'block', 'blockId', 'claim', 'covered', 'element', 'elements', 'entryId', 'executionIds', 'figure',
+  'from', 'id', 'lane', 'parent', 'quotations', 'relationships', 'repeatsDiagram', 'scope', 'sectionId', 'sections', 'selector', 'sessionId', 'steps', 'target', 'to', 'whySection']);
 
 /** The detail of the finding: fixed words, never the value. */
 export const IDENTITY_WITHHELD_DETAIL = 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another';

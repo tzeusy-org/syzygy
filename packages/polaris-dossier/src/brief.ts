@@ -13,7 +13,7 @@ import { launchedMarkerState } from './launched.js';
 import type { Outcome } from './outcome.js';
 import { reverifyPinnedRevision, type ReverifyOptions, type ReverifyRefusal, type ReverifyResult } from './reverify.js';
 import { CURRENT_DEFAULT_POLE_LIMIT, poleLimitOf, type RunConfig } from './run-config.js';
-import { ARCHITECTURE_BRIEF_VERSION, HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
+import { QUANTITATIVE_BRIEF_VERSION, HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
 import { sourceBindingSha256, type RunSubject } from './run-record.js';
 import { READER_STANDARDS_VERSION, composeReaderStandards, readerStandardsSection, V1_SELECTION, type ComposedStandards } from './reader-standards.js';
 import { CLI_ENTRY, LIBRARY_ENTRY, SERVER_ENTRY } from './derive-rules.js';
@@ -86,7 +86,7 @@ import { issuedBriefStatement } from './launch-statements.js';
  * v35 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): brief v34 issuing draft schema v27, its version line, draft-schema line
  * and one paragraph (`INTRODUCED_IN_PARAGRAPH`) immediately after the terminology paragraph, and nothing else. */
 const HISTORICAL_BRIEF_VERSION = 'polaris-dossier-brief-v35';
-export const BRIEF_VERSION = ARCHITECTURE_BRIEF_VERSION;
+export const BRIEF_VERSION = QUANTITATIVE_BRIEF_VERSION;
 /** The paragraph brief v35 places immediately after the terminology paragraph (version 2.78), the requirement's text verbatim. */
 export const INTRODUCED_IN_PARAGRAPH = 'Set `introducedIn` on each terminology item to the `id` of the block whose text first explains the term to a reader: the '
   + 'introduction, a subsection\'s answer, or a block of a section\'s, subsection\'s or deep dive\'s `paragraphs`. Introduce a term before the argument '
@@ -128,6 +128,17 @@ export const STATE_PARAGRAPH = 'Draw the states something can be in, and the tra
 export const PAGE_VIEW_PARAGRAPH = 'Give every diagram a `question`: the one question it answers, as a reader would ask it, in at most 300 code points. Syzygy prints it in the figure\'s caption, under its title; it may repeat the `figurePlan` question for the figure\'s place, which is never published. Give every section and deep dive a `pageType`, the type of page it is, from page-view table `polaris-dossier-page-views-v1`: `building-blocks`, the parts something is made of, owes a `containment`, `boundary` or `dependency` figure; `runtime`, what happens when it runs, a `flow`, `sequence`, `swimlane` or `state`; `deployment`, where it runs, a `placement`; `workflow`, one workflow, a `sequence` or `swimlane`; `alternatives`, named alternatives compared, a `matrix`; and `narrative`, any other page, none. The view a page owes is a produced diagram homed on that page. Where a page cannot draw it, say why in `viewOmitted`, in at most 300 code points. Check refuses a page that owes a view and has neither, and a `viewOmitted` on a page that draws its view or owes none. `pageType` and `viewOmitted` are never published; the overview has no page type and leads with its hero.';
 /** Brief v34's page-view paragraph (version 2.77): brief v32's, naming page-view table v2 in place of v1. */
 export const PAGE_VIEW_PARAGRAPH_V34 = PAGE_VIEW_PARAGRAPH.replace('polaris-dossier-page-views-v1', 'polaris-dossier-page-views-v2');
+export const QUANTITATIVE_PAGE_VIEW_PARAGRAPH = PAGE_VIEW_PARAGRAPH_V34
+  .replace('polaris-dossier-page-views-v2', 'polaris-dossier-page-views-v3')
+  .replace('and `narrative`', '`performance-and-cost`, declared limits and count comparisons, a `bar`, `stacked-bar` or `line` homed on this exact reading target; and `narrative`');
+
+const QUANTITATIVE_AUTHORING = [
+  'A quantitative diagram uses its one-based diagram ordinal as `chart-<n>`, one to twelve ordered `sample-<n>` identities and one to four ordered `series-<n>` identities, with one value for every pair in sample order then series order. A bar has one series and a categorical axis. A stacked bar has at least two series, a categorical axis and one of the two file-count measures. A line has at least two samples. Its categorical axis follows the sample order. Its numeric axis uses strictly increasing canonical reference coordinates in `ordinal-index`, `ms`, `bytes` or `files`; these positions are authored Inferred context.',
+  'Use the schema’s fixed measure title, question and unit. Give the figure’s `relationship` the same literal question and use the existing reading home and figure-plan rules. Values, samples and series carry only the closed fields in the schema. Quantities are JSON strings of exact base-ten decimals, with up to twelve integer and eighteen fractional digits, no leading or fractional tail zeros, and zero spelled `0`. Retries, bytes and counts are integral; only estimated file-count change admits negative amounts.',
+  'An observed configuration witness requires an ordinary one-line citation selector and the separate typed YAML scope (path, line, expected ordered keys, full blob object and exact line SHA-256). Use an already admitted whole configuration body with the supported `request.timeoutMs`, `request.maxRetries` or `storage.maxBytes` declaration. A count witness uses the existing scoped `top-level-unit` fact selector and a separate root or listed first-directory scope. Each stack member requires an independently eligible scope. Selectors add no body reads.',
+  'An estimate names one ordinary Inferred same-home claim with the exact statement `Estimate: <quantity> <unit>.` followed by its basis. A file-count estimate also names its typed scope. An explicit unavailable slot uses the `unknown` arm with `missing-evidence`. If a page has no qualifying chart, give its existing finite `viewOmitted` reason. The drawing and wrapping reading form share verified amounts and reasons, and the figure stays presentational.',
+].join('\n\n');
+
 /** Brief v34's one paragraph (version 2.77), immediately after its page-view paragraph. */
 export const DEPLOYMENT_VIEW_PARAGRAPH = 'Where the repository declares its deployment in Compose files, Kubernetes manifests or Terraform configurations, Syzygy '
   + 'draws a deployment view from those declarations on the infrastructure map, and on each page whose `pageType` is '
@@ -332,10 +343,11 @@ export function renderBrief(input: BriefInput): string {
     '',
     STATE_PARAGRAPH,
     '',
-    PAGE_VIEW_PARAGRAPH_V34,
+    historical ? PAGE_VIEW_PARAGRAPH_V34 : QUANTITATIVE_PAGE_VIEW_PARAGRAPH,
     '',
     DEPLOYMENT_VIEW_PARAGRAPH,
     '',
+    ...(historical ? [] : [QUANTITATIVE_AUTHORING, '']),
     '## Poles',
     '',
     `Divide the sections into Poles in \`poles\`: at most ${input.effectivePoleLimit ?? poleLimitOf(declared, historical ? undefined : CURRENT_DEFAULT_POLE_LIMIT)}, this run's Pole limit, each a short label (under the rules for an element's short label) and the sections it holds, every section in exactly one. Choose the Poles from what the repository holds, each holding a substantial share of its documentation; never fill a fixed template, such as a server and a client, where the repository says little about one of them. Name in \`whySection\` the section that answers why the project exists. Syzygy renders a landing page holding the title, that section and a map of the Poles, then one page per Pole; the why section's own Pole links back to the landing page rather than repeating it, and a Pole holding only that section has no page of its own. A Pole is a page boundary and carries no claim. A draft with no \`poles\` keeps its sections on one page.`,

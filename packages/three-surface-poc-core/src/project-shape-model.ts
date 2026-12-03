@@ -46,6 +46,7 @@ import {
 import { createExactObjectReader } from './git-object-reader.js';
 import {
   buildProjectShapeCoverage,
+  rootIndexBodyRead,
   type ClassCoverage,
   type DeclarationAnchor,
   type ItemCoverage,
@@ -56,7 +57,13 @@ import {
   type SurfacedUnenumeratedHeading,
 } from './project-shape-coverage.js';
 import { PROJECT_ACCOUNT_KEYS, extractBaselineSpec, extractSource, type ProjectAccountKey, type SourceExtraction } from './project-shape-extraction.js';
-import type { ExtractionClass, ManifestSource, PillarDiscovery, PillarKey, SourceRule } from './project-shape-manifest.js';
+import {
+  type ExtractionClass,
+  type ManifestSource,
+  type PillarDiscovery,
+  type PillarKey,
+  type SourceRule,
+} from './project-shape-manifest.js';
 import {
   PWB_FAILURE_STATES,
   PWB_RESOURCE_LIMITS,
@@ -68,6 +75,7 @@ import {
   type PWB_OBSERVER_IDENTITY,
 } from './project-shape-observation.js';
 import { observeProjectShape, type AdmissionFailureReason } from './project-shape-observer.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
 import type { GitRunner, PwbResourceLimits, ResourceLimitBreach } from './pwb-types.js';
 import { createResourceLedger, type ResourceLedgerSummary } from './resource-ledger.js';
 import { createTransientBodies } from './transient-bodies.js';
@@ -247,6 +255,7 @@ export interface ProjectShapeSource extends SourceCoverage {
   readonly identity: string;
   readonly stamp: EmissionStamp;
   readonly rule: SourceRule;
+  readonly treePopulation?: NonNullable<ManifestSource['treePopulation']>;
   readonly pillar?: PillarKey;
   readonly declaredBy?: string;
   readonly anchor: ManifestSource['anchor'];
@@ -373,6 +382,7 @@ interface ProjectShapeBuildInput {
   readonly runGit: GitRunner;
   readonly repositoryId?: string;
   readonly policy?: SecretClassificationPolicy;
+  readonly profile?: ProjectShapeProfile;
   // The registry envelope by default; tests narrow it to reach a breach.
   readonly resourceLimits?: PwbResourceLimits;
   // Precedence rules and stated summary counts come only from the admitted
@@ -526,6 +536,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       // phase B share the byte counter, the parse-pass counters and the
       // breach list; nothing resets between phases.
       const ledger = createResourceLedger(input.resourceLimits ?? PWB_RESOURCE_LIMITS);
+      const profile = input.profile ?? BUILT_IN_PROJECT_SHAPE_PROFILE;
       // The validated phase-A seed bodies phase B reuses instead of reading.
       const bodies = createTransientBodies();
       // Phase A: revision, tree, source population, seeds (P2.1/P2.2).
@@ -535,6 +546,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         capturedAt: input.capturedAt,
         runGit: input.runGit,
         authority,
+        profile,
         classifyPhaseA: (text, charge) => classifyPhaseASeed(phaseADetectors, text, charge),
         ledger,
         bodies,
@@ -559,13 +571,19 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       // every read; it is listed once per evaluation (syzygy-bpyt.6.5).
       if (tree === undefined) throw new Error('an observed phase A always carries the tree it listed');
       const reader = createExactObjectReader({ runGit: input.runGit, tree, ledger, bodies });
+      const qualifyRoot = observation.manifest.sources.some((source) => source.treePopulation?.rootIndexRequired === true)
+        ? rootIndexBodyRead
+        : undefined;
       // Policy before admission (P2.4), literal grammar (P2.5) on the transient body.
       const population = classifyManifestSources<SourceExtraction>(
         observation.manifest,
         reader,
-        (source, text) => extractSource(source, text, ledger.chargeFor(source.path)),
+        (source, text) => extractSource(source, text, ledger.chargeFor(source.path), profile),
         policy,
-        (source) => {
+        (source, rootQualified) => {
+          if (source.treePopulation?.rootIndexRequired === true && rootQualified !== true) {
+            return { kind: 'root-index-not-read' };
+          }
           if (source.rule !== 'baseline-spec-tree') return { kind: 'body' };
           const extracted = extractBaselineSpec(source.path);
           const value: SourceExtraction = extracted.kind === 'items'
@@ -574,6 +592,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
           return { kind: 'derived', value };
         },
         ledger,
+        qualifyRoot,
       );
       // Phase B has read: the phase-A bodies the ledger held are dropped.
       bodies.release();
@@ -615,6 +634,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
           identity: origin.identity,
           stamp: origin.stamp,
           rule: origin.rule,
+          ...(origin.treePopulation === undefined ? {} : { treePopulation: origin.treePopulation }),
           ...(origin.pillar === undefined ? {} : { pillar: origin.pillar }),
           ...(origin.declaredBy === undefined ? {} : { declaredBy: origin.declaredBy }),
           anchor: origin.anchor,

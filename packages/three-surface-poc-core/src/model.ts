@@ -22,6 +22,7 @@ import { PRODUCER_UNKNOWN_REASONS, unknown, type PocEpistemic, type PocUnknown }
 import { deepFreeze } from '@syzygy/support';
 
 import type { ProjectShape } from './project-shape-model.js';
+import type { ProjectShapeProfile } from './project-shape-profile.js';
 import type { ProposedWork } from './proposed-work.js';
 import {
   walkthroughAcceptance,
@@ -242,6 +243,8 @@ export interface ProjectShapeModelInput {
   readonly authority: BodyReadAuthorityEvaluation;
   readonly runGit?: GitRunner;
   readonly repositoryId?: string;
+  /** A selected in-process profile, validated after body-read admission. */
+  readonly profile?: ProjectShapeProfile;
   /** The PWB-REQ-006 envelope; absent → the registry's `PWB_RESOURCE_LIMITS`. */
   readonly resourceLimits?: PwbResourceLimits;
 }

@@ -658,6 +658,29 @@ input population. Implementation and product verification are tracked by
 
 With the system map candidate inventory version effective, Polaris has 39 requirements and 857 scenarios.
 
+[Test-name layouts amendment 2.91](openspec/changes/dossier-test-name-layouts) is agent-adopted in A-385.
+The operator-agent dossier finds conventional JavaScript and TypeScript
+test layouts and leads with the names per unit. Its keyboard appendix
+holds primary Unknown reasons, including counts beyond the displayed
+file list. [Review disposition](docs/reviews/syzygy-jcgd-2/R-JCGD-2-SPEC-1-DISPOSITION.md)
+
+With the test-name layouts version effective, Polaris has 39 requirements and 862 scenarios.
+
+[Quantitative figures amendment 2.92](openspec/changes/dossier-quantitative-figures) is agent-adopted in A-386.
+The complete requirement specifies evidence-bound bar, stacked bar and line figures
+for the operator-agent dossier. It defines the existing source evidence paths,
+scoped Unknown and the matching responsive text and machine views.
+[Review disposition](docs/reviews/syzygy-ea4w-5/R-EA4W-5-CHARTS-DISPOSITION.md)
+Chart implementation and product verification are tracked by `syzygy-ea4w.5`.
+
+With the quantitative figures version effective, Polaris has 39 requirements and 879 scenarios.
+
+[Lean dossier amendment 2.93](openspec/changes/polaris-lean-dossier-successor) is agent-adopted in A-387.
+The separately selected operator-agent form follows declared reading questions and links screened evidence from those routes. Its design and fidelity verdicts bind distinct subjects. Existing run forms keep their recorded artifacts. [Review disposition](docs/reviews/syzygy-jcgd-7/R-JCGD-7-LEAN-DISPOSITION.md)
+Lean implementation and reader verification are tracked by `syzygy-jcgd.8` and `syzygy-jcgd.9`.
+
+With the Lean dossier form version effective, Polaris has 39 requirements and 888 scenarios.
+
 
 **Implementation is in progress.**
 

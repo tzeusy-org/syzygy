@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { draftSchemaDocument } from './draft-schema.js';
+import { draftSchemaDocument, LOCAL_DRAFT_SCHEMA_VERSION_V29 } from './draft-schema.js';
 import { figureFit } from './figure-fit.js';
 import { figureAdvice } from './figure-plan.js';
 import { fidelityCriteria, fidelityCriteriaOf } from './review-packet.js';
@@ -394,7 +394,7 @@ describe('state figure: plan, fit and advice (version 2.67)', () => {
 
 describe('state figure: the schema document (version 2.67)', () => {
   it('offers the state kind with its two members', () => {
-    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }, LOCAL_DRAFT_SCHEMA_VERSION_V29) as Doc;
     expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v29');
     const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
     const state = arms.filter((arm) => JSON.stringify(arm['properties']['kind']['enum']) === '["state"]');
@@ -465,6 +465,9 @@ describe('state figure: the old names stay graph kinds (version 2.67)', () => {
 // docs/evidence/syzygy-3efd-48/atlas-pages-pin-moves-2026-11-30.json. The 2.66 code is the 2.73 head at 8619bba54 with the 2.66
 // landing merge, 53914010a, reverted (`git revert --no-commit -m 1`; this file, its sibling tests and the tier list kept), captured
 // twice (05:07:47Z and 05:07:50Z), the same bytes both times.
+// Recaptured for syzygy-jcgd.2 with current test-name presentation and rule version, twice with matching bytes. Each map
+// retains 29 paths. The only changes are the machine rule version, test-name page and size report. See the compared commits
+// and file digests in docs/evidence/syzygy-jcgd-2/test-names-composed-pin-moves.json.
 const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'appendix.html': 'aecdbef443e06a9d8669b5ff1dfcc8a6f3ddc225c70007d052ee7b6dba29c5fe',
   'clarifications.html': '243887d72d5a1cd281e6a02711e6bb14bd9f56eb20c882aab4afce336a7326a9',
@@ -476,7 +479,7 @@ const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'find-by-task.html': '991c6a590a95b5ee9200c17d89f23947eb4802df807e75e603e1cb9da2ffb9f7',
   'glossary.html': '43302114acb3af938549a6bdc220ecfd525ed7763450342f6411f67f2812f6d8',
   'index.html': 'f71cbf18df405cf1caf74d93dbc5166895b62c70a4934940f4eba2dff032c608',
-  'machine.json': '71b2f090dd3e0c02e7e13e4101b6cd60c70eef27d41f9eb583d0754759534a22',
+  'machine.json': '68f25af4e2b3354795233879f3c75d075318ef43e766d93ed1203e2a5c1913e3',
   'maps/ci.html': 'e4771ec49cd5c9bb4d0a94d42ce19588a21e2d181c75ba06bfe677fd9e113664',
   'maps/directories.html': '5febd047abdbd4b04f48da8b9212112beae6148f41684cc60197c6b850528309',
   'maps/infrastructure.html': '7aaf8fa95669535827b32b30d76469e931f63c7c0050d5472372bfa4fde752fa',
@@ -487,11 +490,11 @@ const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'reference/docs-and-code.html': '4d10a690366a3190e8612541ff45d86e43d236a191742473f451ba6db06b1789',
   'reference/rough-edges.html': '242dfe9d125af23c07075e534e7db1751c710f14a671e6b00df81cc883750681',
   'reference/salience.html': '4d1e0ab14b7972efd049f105295bbfd3522b0425a49961ec0f920ed7cd28a928',
-  'reference/test-names.html': 'e12f874669f04f511abf291a3d902e06e0c834ab5e03dba61c28ed5feab679fb',
+  'reference/test-names.html': 'b8d8499979797b6097cb056b33c8c684d20327bf0b6a3bd1a24c8739e1926522',
   'reference/timeline.html': '5769e214610c7c57b9a7cdf78d66e6a69df79231708b1e654b1c5bbccb7f1c0c',
   'review.html': '1a16b046289dc16b2e60640351bafaf99840cf7ff77f81a65559d659c0bfa437',
-  'size-report.html': 'a32c792c0650e216da80a77969364e1657ad295fa25deb8f2c82d2f3974c3b53',
-  'size-report.json': '89912b4a8b8e3e70e73df65bac360abd0e43e5ed7924c1a7d520191d318ec82e',
+  'size-report.html': 'bb4402f6bcd6a5ee39b6b4c0a8ddd9976fd7dd348f771c7437e639847cac39bc',
+  'size-report.json': '5a4b6b714128714c0a705b6a239f60c16ee112b34a7534dd6aa68dfa82774fb6',
   'sources/5fca1f3b8db960c97170434f.html': 'd61e56f310d53d2c1501eaa418c58920ea8a9cefc862ca55e3abfbb8751c9889',
   'sources/index.html': 'cc236d6a80b35b0dcc3ed9fc65279d2d90d609d74ac532ebf4d69cf54953f039',
   'understanding.html': 'e96a4159b04c35854f8457bd38650a6b82a6092984874a4ff9ef1dda2b221931',
@@ -507,7 +510,7 @@ const V266_SEQUENCE: Readonly<Record<string, string>> = {
   'find-by-task.html': '991c6a590a95b5ee9200c17d89f23947eb4802df807e75e603e1cb9da2ffb9f7',
   'glossary.html': '43302114acb3af938549a6bdc220ecfd525ed7763450342f6411f67f2812f6d8',
   'index.html': 'fb016fc1337ece6fc7a7055fea65e71c1466b97d16e9000d29df5397623deee8',
-  'machine.json': 'a8fedfaf5ad31770fd4e2140d032299c918ee2a68432f826c3ac281c001ed010',
+  'machine.json': '0adeb4ceec6e6ca602fdd33eae24825315608ae81654d8640bcc2ff970e25bcd',
   'maps/ci.html': 'e4771ec49cd5c9bb4d0a94d42ce19588a21e2d181c75ba06bfe677fd9e113664',
   'maps/directories.html': '5febd047abdbd4b04f48da8b9212112beae6148f41684cc60197c6b850528309',
   'maps/infrastructure.html': '7aaf8fa95669535827b32b30d76469e931f63c7c0050d5472372bfa4fde752fa',
@@ -518,11 +521,11 @@ const V266_SEQUENCE: Readonly<Record<string, string>> = {
   'reference/docs-and-code.html': '4d10a690366a3190e8612541ff45d86e43d236a191742473f451ba6db06b1789',
   'reference/rough-edges.html': '242dfe9d125af23c07075e534e7db1751c710f14a671e6b00df81cc883750681',
   'reference/salience.html': '4d1e0ab14b7972efd049f105295bbfd3522b0425a49961ec0f920ed7cd28a928',
-  'reference/test-names.html': 'e12f874669f04f511abf291a3d902e06e0c834ab5e03dba61c28ed5feab679fb',
+  'reference/test-names.html': 'b8d8499979797b6097cb056b33c8c684d20327bf0b6a3bd1a24c8739e1926522',
   'reference/timeline.html': '5769e214610c7c57b9a7cdf78d66e6a69df79231708b1e654b1c5bbccb7f1c0c',
   'review.html': '1a16b046289dc16b2e60640351bafaf99840cf7ff77f81a65559d659c0bfa437',
-  'size-report.html': '02c7b916fa56acd8bc6cc7717dd6897958f946900aa57597cbc9f00a21819e6e',
-  'size-report.json': 'aabbe4693880df10a60c9cb3836f7b73c1d23b926fb221efdbff97d6b571273a',
+  'size-report.html': 'ac41f6a8c878d03c58f3d03e72752d424fa879ee9d02e1f97ad2b4f1259ee022',
+  'size-report.json': '64e128c9c57bf09cb513e27558e7bbd7258f07fc8753a89c70932d3dd9df08b1',
   'sources/5fca1f3b8db960c97170434f.html': 'd61e56f310d53d2c1501eaa418c58920ea8a9cefc862ca55e3abfbb8751c9889',
   'sources/index.html': '28fcf50970a227a9658ae70250fe1c0f88c5532bf135d021013004c37f55f724',
   'understanding.html': 'e96a4159b04c35854f8457bd38650a6b82a6092984874a4ff9ef1dda2b221931',
@@ -541,8 +544,8 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_OLD_NAMES,
       'index.html': '7f985ac43f4763ed26f16ff5d77a03721ea1cd67cd072a2c01faa24d595d465c',
-      'size-report.html': 'f216c22293d9319839a7b2605d14747f8589993fabdc0b7c131d5affc2386d3b',
-      'size-report.json': '1425d2e585c0543c0b35181844d150cc4d52e378ac9d6d8632a3aa658bac4de0',
+      'size-report.html': '2a8ba1aa484b8bccaf6155fb50a90b3f99b8ae62f0dc1653d5993d1dfd0d9e94',
+      'size-report.json': '396b1abb0e3235bcbe4a07a8b13dbeef893255a918a43ae5a2860bd516548948',
     });
   });
 
@@ -554,8 +557,8 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_SEQUENCE,
       'index.html': '839e6764f04e16ccf1635ab442b96041c0423dd844102b9c977b94ef9c24878b',
-      'size-report.html': '06c606f241241b2a3fb765a0ed3bb68809d7c6a0f692f22c2908513ba113c783',
-      'size-report.json': '82bb5e6b2a3aa0aef703a01caa6b8e71a5e4b3c35790a4bb4d8f0364015cfaff',
+      'size-report.html': '3d59c9be550cb45615043ab2e4928a9d1769fe9b37c0e906fc7b83e743ec10d6',
+      'size-report.json': 'e1a2c4746a522b5f3b9862ff65e972ce617d063dca7aff44f71ee9c7a4df4ab5',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');

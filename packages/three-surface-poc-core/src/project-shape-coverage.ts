@@ -31,7 +31,7 @@ import {
   parseFailureExclusion,
   resourceLimitExclusion,
 } from './content-classification.js';
-import { EXTRACTION_CLASSES, SOURCE_RULE_NEEDS_ROOT_INDEX, type ExtractionClass, type ManifestSource } from './project-shape-manifest.js';
+import { EXTRACTION_CLASSES, sourceNeedsRootIndex, type ExtractionClass, type ManifestSource } from './project-shape-manifest.js';
 import {
   CATALOG_HEADINGS,
   type ExtractedItem,
@@ -364,7 +364,9 @@ function considerRule(
   if (homes.length === 0) return { outcome: 'home-inert' };
   const applied = homes.filter((home) => [...population].some((path) => underHome(path, home)));
   if (applied.length === 0) return { outcome: 'home-not-applied' };
-  const under = declarations.filter((d) => d.anchors.length > 0 && d.anchors.every((a) => applied.some((home) => underHome(a.path, home))));
+  // Root-summary counts are stated declarations without owning-layer authority.
+  const under = declarations.filter((d) => d.basis !== 'stated-summary' && d.anchors.length > 0
+    && d.anchors.every((a) => applied.some((home) => underHome(a.path, home))));
   if (under.length === 0) return { outcome: 'no-declaration-under-home' };
   if (under.length > 1) return { outcome: 'more-than-one-declaration-under-home' };
   return { outcome: 'applied', winner: under[0] as Declaration };
@@ -570,6 +572,12 @@ function rootDisclosures(
   return { precedence, rootSummary };
 }
 
+// A root whose grammar fails was still read if its body was admitted and
+// classification and extraction stayed within limits.
+export function rootIndexBodyRead(entry: CoverageSourceInput | undefined): boolean {
+  return entry !== undefined && entry.record.outcome === 'classified' && entry.record.basis === 'body' && entry.value?.kind !== 'over-limit';
+}
+
 export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCoverage {
   const policy = input.policy ?? PWB_SECRET_POLICY;
   const sources = input.sources.map((entry) => sourceCoverage(entry, policy));
@@ -587,12 +595,9 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
     population.add(entry.source.path);
     for (const item of entry.value.items) admitted.push({ item, anchor: anchorOf(item, entry.record.contentDigest) });
   }
-  // The root index is read when its body is: admitted and within limits. A
-  // root whose grammar fails is still read.
-  const rootEntry = input.sources.find((entry) => entry.source.rule === 'root-index');
-  const rootIndexRead = rootEntry !== undefined && rootEntry.record.outcome === 'classified' && rootEntry.record.basis === 'body' && rootEntry.value?.kind !== 'over-limit';
-  const independentOfRoot = (path: string): boolean => input.sources.some((entry) => entry.source.path === path && !SOURCE_RULE_NEEDS_ROOT_INDEX[entry.source.rule]);
-  const populationWithoutReadRootIndex = !rootIndexRead && input.sources.some((entry) => !SOURCE_RULE_NEEDS_ROOT_INDEX[entry.source.rule]);
+  const rootIndexRead = rootIndexBodyRead(input.sources.find((entry) => entry.source.rule === 'root-index'));
+  const independentPaths = new Set(input.sources.filter(({ source }) => !sourceNeedsRootIndex(source)).map(({ source }) => source.path));
+  const populationWithoutReadRootIndex = !rootIndexRead && independentPaths.size > 0;
   const rosterKeys = new Set(admitted.filter((a) => a.item.class === 'roster-identity').map((a) => a.item.key));
   const reconcile: ReconcileInput = { rules, population, rosterKeys };
 
@@ -655,7 +660,7 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
       unknown: count('unknown'),
       contradicted: count('contradicted'),
       sourcesWithUnknownDenominator: unknownSources.length,
-      withoutReadRootIndex: !rootIndexRead && sources.some((s) => s.extractionClasses.includes(cls) && independentOfRoot(s.path)),
+      withoutReadRootIndex: !rootIndexRead && sources.some((s) => s.extractionClasses.includes(cls) && independentPaths.has(s.path)),
       discoveryUnknown: discoveryUnknowns.length,
       denominator: reasons.length === 0 ? { kind: 'known', value: declared } : { kind: 'unknown', reasons, ...(unenumeratedCount === 0 ? {} : { unenumerated: { reason: 'unenumerated-heading' as const, headings: unenumeratedCount } }) },
     };

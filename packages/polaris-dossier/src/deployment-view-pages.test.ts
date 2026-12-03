@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { issueBrief } from './brief.js';
-import { draftSchemaDocument } from './draft-schema.js';
+import { draftSchemaDocument, LOCAL_DRAFT_SCHEMA_VERSION_V29 } from './draft-schema.js';
 import { checkDraft, type CheckDeps, type CheckResult } from './check.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { renderRun, type DossierRenderer, type RenderDeps } from './render.js';
@@ -266,7 +266,7 @@ describe('deployment view: check (version 2.77, table v2)', () => {
   });
 
   it('names page-view table v2 in the published schema\'s pageType description', () => {
-    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }, LOCAL_DRAFT_SCHEMA_VERSION_V29) as Doc;
     for (const member of ['sections', 'deepDives']) {
       const description: string = document['properties'][member]['items']['properties']['pageType']['description'];
       expect(description).toContain('from page-view table polaris-dossier-page-views-v2:');

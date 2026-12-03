@@ -620,8 +620,8 @@ describe('schema v17: zoom links (version 2.50)', () => {
 // schema is a handle or a list of handles: the issued schema's own set is pinned below, so a member a later schema adds fails this test
 // until it is walked here too.
 describe('secret-shaped identities never pass check or reach an output (syzygy-3efd.95)', () => {
-  const ID_KEYS = ['assetIds', 'blockId', 'covered', 'element', 'elements', 'entryId', 'executionIds', 'figure', 'from', 'id', 'lane', 'parent', 'relationships',
-    'repeatsDiagram', 'scope', 'sectionId', 'target', 'to', 'block', 'whySection', 'quotations', 'sections', 'sessionId', 'steps'];
+  const ID_KEYS = ['assetIds', 'blockId', 'claim', 'covered', 'element', 'elements', 'entryId', 'executionIds', 'figure', 'from', 'id', 'lane', 'parent', 'relationships',
+    'repeatsDiagram', 'scope', 'sectionId', 'target', 'to', 'block', 'whySection', 'quotations', 'sections', 'selector', 'sessionId', 'steps'];
   const WITHHELD_ID = 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another';
   const TOKEN_PREFIX = ['gh', 'p_'].join('');
   const tokenOf = (k: number): string => `${TOKEN_PREFIX}${String(k).padStart(4, '0')}${'k'.repeat(32)}`;
@@ -716,6 +716,24 @@ describe('secret-shaped identities never pass check or reach an output (syzygy-3
     expect([...found].sort()).toEqual([...ID_KEYS].filter((key) => key !== 'scope').sort());
     // The module screens exactly the members this test walks.
     expect([...IDENTITY_MEMBERS].sort()).toEqual([...ID_KEYS].sort());
+  });
+
+  it('withholds chart claim and selector names from the report even when the enclosing shape is invalid', async () => {
+    const doc = draftOf([]);
+    doc.schemaVersion = 'polaris-dossier-local-draft-v30';
+    const estimate = tokenOf(91), witness = tokenOf(92);
+    doc.diagrams = [{ kind: 'bar', values: [{ estimate: { claim: estimate } }, { witness: { selector: witness } }] }];
+    const { run, result } = await checked(A, doc);
+    if (!result.ok) throw Error(result.refusal.reason);
+    expect(result.report.findings.filter((finding) => finding.detail === WITHHELD_ID).map((finding) => finding.at)).toEqual([
+      '$.diagrams[0].values[0].estimate.claim', '$.diagrams[0].values[1].witness.selector',
+    ]);
+    const report = JSON.stringify(result.report);
+    const submitted = fs.readFileSync(path.join(run, 'drafts', 'next.json'), 'utf8');
+    for (const identity of [estimate, witness]) {
+      expect(report.includes(identity)).toBe(false);
+      for (const [file, contents] of written(run, submitted)) expect(contents.includes(identity), file).toBe(false);
+    }
   });
 
   const CASES = DRAFTS.flatMap(([name, make]) => FORMS.map(([formName, form]) => [`${name}, each identity ${formName}`, make, form] as const));

@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { isRecord } from '@syzygy/support';
+import { isRecord, sha256 } from '@syzygy/support';
 import { BoundedJsonError, parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import type { GateSources } from './gate-sources.js';
@@ -9,10 +9,14 @@ import { buildDossierScreen } from './screen.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { governedSubject, type GovernedDecision } from './governed.js';
 import { readQuestionFileBinding, readRunRecord, sourceBindingSha256, type RecordedRunConfig } from './run-record.js';
-import { ARCHITECTURE_BRIEF_VERSION, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, sameQuestionFile } from './pillars.js';
+import { ARCHITECTURE_BRIEF_VERSION, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, QUANTITATIVE_BRIEF_VERSION, sameQuestionFile } from './pillars.js';
 import { poleLimitOf } from './run-config.js';
 import type { QuestionFileBinding } from '@syzygy/polaris-generation-core/live';
 import { RUN_LAYOUT } from './state-directory.js';
+import {
+  LOCAL_DRAFT_SCHEMA_VERSION_V27, LOCAL_DRAFT_SCHEMA_VERSION_V28, LOCAL_DRAFT_SCHEMA_VERSION_V29,
+  LOCAL_DRAFT_SCHEMA_VERSION_V30, draftSchemaDocument,
+} from './draft-schema.js';
 import { RUN_TREE_BOUNDS, readBoundedText, readCause } from './run-tree-read.js';
 
 /** Recheck declarations, the committed policy and pinned objects. Stored subject
@@ -37,6 +41,7 @@ export type ReverifyResult =
     readonly governed: GovernedDecision;
     /** Recognized body classes eligible for artifacts; the screen must still classify each path and screen every body. */
     readonly contentClasses: readonly string[] | null;
+    readonly quantitativeBrief?: true;
     readonly disclosures: readonly string[];
   }
   | {
@@ -58,10 +63,34 @@ const DISCLOSURES = [
   'A provider or tool differing from the bound brief refuses; coordinated edits to both writable records are not detected.',
 ];
 
+const HISTORICAL_BRIEF_VERSION = 'polaris-dossier-brief-v35';
+const BOUND_DRAFT_SCHEMAS = new Map([
+  [HISTORICAL_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V27],
+  [PILLAR_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V28],
+  [ARCHITECTURE_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V29],
+  [QUANTITATIVE_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V30],
+] as const);
+
+function matchesBriefSchema(run: string, fields: Record<string, unknown>, pin: string, maxQuestions: number): boolean {
+  const version = fields['briefVersion'] as Parameters<typeof BOUND_DRAFT_SCHEMAS.get>[0];
+  const schema = BOUND_DRAFT_SCHEMAS.get(version);
+  if (schema === undefined) return true;
+  const files = fields['files'];
+  const recorded = isRecord(files) ? files['draftSchema'] : undefined;
+  if (fields['schemaVersion'] !== schema || !isRecord(recorded) || recorded['name'] !== RUN_LAYOUT.draftSchema) return false;
+  const expected = Buffer.from(JSON.stringify(draftSchemaDocument({ pinnedRevision: pin, maxQuestions }, schema), null, 2) + '\n');
+  if (recorded['sha256'] !== sha256(expected)) return false;
+  try {
+    return expected.equals(readBoundedFile(path.join(run, RUN_LAYOUT.draftSchema), expected.byteLength));
+  } catch {
+    return false;
+  }
+}
+
 const BRIEF_RECORD_LIMITS = Object.freeze({ maxBytes: 262_144, maxNodes: 4096, maxDepth: 8 });
 
 /** The agent tool and provider the brief record states, once the run is briefed (R-POLARIS-DOSSIER-S3-GATES-2 finding 6). */
-function briefDeclaredAgent(run: string): { readonly state: 'unbriefed' } | { readonly state: 'ok'; readonly tool: string; readonly provider: string; readonly commit: string; readonly sourceBinding: string; readonly pillarBinding?: { readonly questionFile: QuestionFileBinding; readonly poleLimit: number } } | { readonly state: 'invalid'; readonly why: string } {
+function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state: 'unbriefed' } | { readonly state: 'ok'; readonly tool: string; readonly provider: string; readonly commit: string; readonly sourceBinding: string; readonly quantitativeBrief?: true; readonly pillarBinding?: { readonly questionFile: QuestionFileBinding; readonly poleLimit: number } } | { readonly state: 'invalid'; readonly why: string } {
   let text: string;
   try {
     // The reader rule under 262,144 bytes (syzygy-3efd.76).
@@ -83,7 +112,11 @@ function briefDeclaredAgent(run: string): { readonly state: 'unbriefed' } | { re
   const sourceBinding = (record as Record<string, unknown>)['sourceBindingSha256'];
   if (typeof sourceBinding !== 'string' || !/^[0-9a-f]{64}$/u.test(sourceBinding)) return { state: 'invalid', why: 'it states no declared-source binding' };
   const fields = record as Record<string, unknown>;
-  if (fields['briefVersion'] !== PILLAR_BRIEF_VERSION && fields['briefVersion'] !== ARCHITECTURE_BRIEF_VERSION) {
+  if (!matchesBriefSchema(run, fields, commit, maxQuestions)) {
+    return { state: 'invalid', why: 'its bound draft schema version, digest or file differs' };
+  }
+  const version = fields['briefVersion'];
+  if (version !== PILLAR_BRIEF_VERSION && version !== ARCHITECTURE_BRIEF_VERSION && version !== QUANTITATIVE_BRIEF_VERSION) {
     if (Object.hasOwn(fields, 'questionFile') || Object.hasOwn(fields, 'effectivePoleLimit')) {
       return { state: 'invalid', why: 'a legacy brief carries a current question-file or Pole-limit binding' };
     }
@@ -94,7 +127,8 @@ function briefDeclaredAgent(run: string): { readonly state: 'unbriefed' } | { re
   if (typeof questionFile === 'string' || !sameQuestionFile(questionFile, PILLAR_QUESTION_BINDING) || typeof poleLimit !== 'number' || !Number.isSafeInteger(poleLimit) || poleLimit < 1) {
     return { state: 'invalid', why: 'it cannot establish the recorded question file and effective Pole limit' };
   }
-  return { state: 'ok', tool, provider, commit, sourceBinding, pillarBinding: { questionFile, poleLimit } };
+  return { state: 'ok', tool, provider, commit, sourceBinding, pillarBinding: { questionFile, poleLimit },
+    ...(version === QUANTITATIVE_BRIEF_VERSION ? { quantitativeBrief: true as const } : {}) };
 }
 
 export async function reverifyPinnedRevision(runDir: string, sources: GateSources, now: number, options: ReverifyOptions = {}): Promise<ReverifyResult> {
@@ -137,7 +171,7 @@ export async function reverifyPinnedRevision(runDir: string, sources: GateSource
     refusals.push({ code: 'policy', reason: screened.ok ? 'the policy bytes do not match the committed binding' : screened.why });
     return refuse();
   }
-  const briefed = briefDeclaredAgent(path.resolve(runDir));
+  const briefed = briefDeclaredAgent(path.resolve(runDir), declared.maxQuestions);
   if (briefed.state === 'invalid') {
     refusals.push({ code: 'declared-changed', reason: `the brief record exists but ${briefed.why}; the declared provider binding cannot be checked` });
   } else if (briefed.state === 'ok' && briefed.commit !== commit) {
@@ -175,6 +209,7 @@ export async function reverifyPinnedRevision(runDir: string, sources: GateSource
     // Eligibility still requires the screen to classify each path. This list
     // grants nothing to an undefined class and is not a provider statement.
     contentClasses: subject.contentClasses,
+    ...(briefed.state === 'ok' && briefed.quantitativeBrief ? { quantitativeBrief: true as const } : {}),
     disclosures: DISCLOSURES,
   };
 }

@@ -1,3 +1,4 @@
+import type { QuantitativeCharts } from './quantitative-chart.js';
 import type { DossierDraft, DraftParagraph, EpistemicMarking } from './draft-model.js';
 
 /**
@@ -281,6 +282,39 @@ export interface LocalDeploymentView {
   readonly arrows: readonly { readonly id: string; readonly from: string; readonly to: string }[];
 }
 
+const TEST_NAMES_PRIMARY_REASONS = {
+  'path-not-citable': 'mapping-coverage-absent',
+  'symbolic-link': 'mapping-coverage-absent',
+  'denied-path': 'excluded-content',
+  'unknown-extraction-class': 'excluded-content',
+  'class-not-consented': 'unconsented-source-or-provider',
+  'over-read-limit': 'mapping-coverage-absent',
+  'object-read-refused': 'source-uncaptured-or-unreachable',
+  'not-utf8-text': 'excluded-content',
+  'too-large': 'mapping-coverage-absent',
+  'secret-detector-match': 'excluded-content',
+  'active-content': 'excluded-content',
+  'redacted-body': 'excluded-content',
+  unparsed: 'mapping-coverage-absent',
+} as const;
+
+export type TestNamesUnknownReason = keyof typeof TEST_NAMES_PRIMARY_REASONS;
+export type TestNamesPrimaryReason = typeof TEST_NAMES_PRIMARY_REASONS[TestNamesUnknownReason];
+
+/** Resolve a file's local disposition to its primary RFC2-24 reason. */
+export function testNamesPrimaryReason(reason: string | null): TestNamesPrimaryReason {
+  if (reason === null || !Object.hasOwn(TEST_NAMES_PRIMARY_REASONS, reason)) {
+    throw new Error('test names: a file reason this version does not name');
+  }
+  return TEST_NAMES_PRIMARY_REASONS[reason as TestNamesUnknownReason];
+}
+
+export interface LocalTestNamesUnknownCount {
+  readonly reason: TestNamesPrimaryReason;
+  readonly files: number;
+  readonly filesNotListed: number;
+}
+
 /** The declared test names this render derived itself (REQ-polaris-generation-034 version 2.42): four lexical recognizers' names in the
  * admitted test files of the pinned tree, each Inferred, mapped to its unit by rule `top-level-unit`. */
 export interface LocalTestNamesFile {
@@ -304,6 +338,7 @@ export interface LocalTestNamesRecognizer {
   readonly names: number;
   readonly files: readonly LocalTestNamesFile[];
   readonly filesNotListed: number;
+  readonly unknownByReason?: readonly LocalTestNamesUnknownCount[];
 }
 export interface LocalTestName {
   readonly id: string;
@@ -740,6 +775,7 @@ export interface LocalRenderInput {
   readonly withheldTitle: string;
   readonly draftLayer: LocalDraftLayer;
   readonly pillars?: LocalPillars;
+  readonly quantitativeCharts?: QuantitativeCharts;
   /** Every claim block of the draft (introduction, section and deep-dive paragraphs and children), by id. */
   readonly blocks: ReadonlyMap<string, LocalBlock>;
   /** The glossary: the understanding record's terminology. */

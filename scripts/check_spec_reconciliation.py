@@ -4391,6 +4391,73 @@ SYSTEM_MAP_INVENTORY_SUBJECTS = {
 }
 
 
+TEST_NAME_LAYOUTS_CHANGE = "dossier-test-name-layouts"
+TEST_NAME_LAYOUTS_HOME = f"{CHANGES}/{TEST_NAME_LAYOUTS_CHANGE}"
+TEST_NAME_LAYOUTS_SPEC = f"{TEST_NAME_LAYOUTS_HOME}/proposed/polaris-generation/spec.md"
+TEST_NAME_LAYOUTS_UNION = f"{TEST_NAME_LAYOUTS_HOME}/GOVERNING-DEPENDENCIES.json"
+TEST_NAME_LAYOUTS_TAG = "polaris-dossier-test-name-layouts-v2.91"
+TEST_NAME_LAYOUTS_STATUS_PREFIX = f"[Test-name layouts amendment 2.91]({TEST_NAME_LAYOUTS_HOME})"
+TEST_NAME_LAYOUTS_INDEX_PREFIX = f"| [`{TEST_NAME_LAYOUTS_CHANGE}`]("
+TEST_NAME_LAYOUTS_COUNT_SCOPE = "With the test-name layouts"
+TEST_NAME_LAYOUTS_COUNT_PREFIX = f"{TEST_NAME_LAYOUTS_COUNT_SCOPE} version effective, Polaris has "
+TEST_NAME_LAYOUTS_REPLACES = (POLARIS_ID + "034",)
+TEST_NAME_LAYOUTS_SUBJECTS = {
+    TEST_NAME_LAYOUTS_SPEC: "13d593dffec042929878301a53094d86429f9648e9203f40bfac563bb3d9fded",
+}
+
+
+CHARTS_CHANGE = "dossier-quantitative-figures"
+CHARTS_HOME = f"{CHANGES}/{CHARTS_CHANGE}"
+CHARTS_SPEC = f"{CHARTS_HOME}/proposed/polaris-generation/spec.md"
+CHARTS_UNION = f"{CHARTS_HOME}/GOVERNING-DEPENDENCIES.json"
+CHARTS_TAG = "polaris-dossier-quantitative-figures-v2.92"
+CHARTS_STATUS_PREFIX = f"[Quantitative figures amendment 2.92]({CHARTS_HOME})"
+CHARTS_INDEX_PREFIX = f"| [`{CHARTS_CHANGE}`]("
+CHARTS_COUNT_SCOPE = "With the quantitative figures"
+CHARTS_COUNT_PREFIX = f"{CHARTS_COUNT_SCOPE} version effective, Polaris has "
+CHARTS_REPLACES = (POLARIS_ID + "034",)
+CHARTS_SUBJECTS = {
+    CHARTS_SPEC: "56b3d20860a9674f70b0e634067a9d12626fa095eb6f9cac7634a3a7fb96bfa4",
+}
+
+
+
+LEAN_DOSSIER_CHANGE = "polaris-lean-dossier-successor"
+LEAN_DOSSIER_HOME = f"{CHANGES}/{LEAN_DOSSIER_CHANGE}"
+LEAN_DOSSIER_SPEC = f"{LEAN_DOSSIER_HOME}/proposed/polaris-generation/spec.md"
+LEAN_DOSSIER_UNION = f"{LEAN_DOSSIER_HOME}/GOVERNING-DEPENDENCIES.json"
+LEAN_DOSSIER_VERSION = '2.93'
+LEAN_DOSSIER_TAG = 'polaris-dossier-lean-form-v2.93'
+LEAN_DOSSIER_STATUS_PREFIX = f"[Lean dossier amendment {LEAN_DOSSIER_VERSION}]({LEAN_DOSSIER_HOME})"
+LEAN_DOSSIER_INDEX_PREFIX = f"| [`{LEAN_DOSSIER_CHANGE}`]("
+LEAN_DOSSIER_COUNT_SCOPE = "With the Lean dossier form"
+LEAN_DOSSIER_COUNT_PREFIX = f"{LEAN_DOSSIER_COUNT_SCOPE} version effective, Polaris has "
+LEAN_DOSSIER_REPLACES = tuple(POLARIS_ID + ordinal for ordinal in ("003", "004", "006", "019", "034", "035", "036"))
+LEAN_DOSSIER_SUBJECTS = {
+    LEAN_DOSSIER_SPEC: "5e941dd40282e81ac467b4552a6cab8b32ab2e0cc6df593c6d893e35b63eaa12",
+}
+LEAN_DOSSIER_PREDECESSORS = (
+    ('openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md',
+     'a8199646c3b7953e8c4101d70d0307813dd1b3927d0b403f76c22d280dd6a89b',
+     ('REQ-polaris-generation-003',)),
+    ('openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md',
+     '6841e63cda0ccdb81966a6fabbdfaf3721910df8ea04959711eb59843859ba58',
+     ('REQ-polaris-generation-004', 'REQ-polaris-generation-019',)),
+    ('openspec/changes/polaris-edit-repair-deletion-accounting/proposed/polaris-generation/spec.md',
+     '1f0ba725aea6c0660e2da7ffbe653fd0921452d0a1c4a11dcc8792aae5e9fa74',
+     ('REQ-polaris-generation-006',)),
+    ('openspec/changes/dossier-quantitative-figures/proposed/polaris-generation/spec.md',
+     '56b3d20860a9674f70b0e634067a9d12626fa095eb6f9cac7634a3a7fb96bfa4',
+     ('REQ-polaris-generation-034',)),
+    ('openspec/changes/dossier-url-supervisor-alignment/proposed/polaris-generation/spec.md',
+     'a0202209d46672d1b99ef91fff223d9c9a7f190b0392e700c5b587ff94d100d1',
+     ('REQ-polaris-generation-035',)),
+    ('openspec/changes/dossier-raw-read-disclosure/proposed/polaris-generation/spec.md',
+     'a53432d787d857185b76193aa614c47d42eca39b3f9c22857935b61127ff5517',
+     ('REQ-polaris-generation-036',)),
+)
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -6208,6 +6275,64 @@ def system_map_inventory_delta(root, findings):
     return added
 
 
+def test_name_layouts_delta(root, findings):
+    """Count the scenarios added by the complete REQ-034 successor."""
+    added = p5_advice_member_delta(read_text(root, SYSTEM_MAP_INVENTORY_SPEC) or "",
+                                   read_text(root, TEST_NAME_LAYOUTS_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS test-name layouts: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def charts_delta(root, findings):
+    """Count the scenarios added by the complete REQ-034 successor."""
+    added = p5_advice_member_delta(read_text(root, TEST_NAME_LAYOUTS_SPEC) or "",
+                                   read_text(root, CHARTS_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS quantitative figures: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
+def lean_dossier_predecessors(root, findings):
+    """Read the seven replacement seats from exact predecessor bytes."""
+    prior = {}
+    for path, digest, expected in LEAN_DOSSIER_PREDECESSORS:
+        body = read_bytes(root, path)
+        if body is None or sha(body) != digest:
+            findings.append(f"POLARIS Lean dossier: exact predecessor unavailable at `{path}`")
+            return None
+        source = body.decode("utf-8")
+        members = [(row["section"], row["ids"], row["name"], row["scenarios"])
+                   for row in _polaris_blocks_manual(source)]
+        independent = _polaris_blocks_regex(source)
+        identities = {(ident,) for ident in expected}
+        selected = [(ids[0], {"name": name, "scenarios": scenarios})
+                    for section, ids, name, scenarios in members
+                    if section in {"ADDED", "MODIFIED"} and tuple(ids) in identities]
+        if members != independent or len(selected) != len(expected) or dict(selected).keys() != set(expected):
+            findings.append(f"POLARIS Lean dossier: predecessor members disagree at `{path}`")
+            return None
+        prior.update(selected)
+    return prior
+
+
+def lean_dossier_delta(root, findings):
+    """Derive the change from all seven exact predecessor and successor members."""
+    prior = lean_dossier_predecessors(root, findings)
+    if prior is None:
+        return 0
+    proposal = read_text(root, LEAN_DOSSIER_SPEC) or ""
+    by_id, issues_a = compose_figure_by_id(prior, proposal, LEAN_DOSSIER_REPLACES)
+    by_name, issues_b = compose_figure_by_name(prior, proposal, LEAN_DOSSIER_REPLACES)
+    if issues_a or issues_b or by_id != by_name:
+        findings.append("POLARIS Lean dossier: replacement methods disagree")
+        return 0
+    return sum(len(by_id[ident]["scenarios"]) - len(prior[ident]["scenarios"])
+               for ident in LEAN_DOSSIER_REPLACES)
+
+
 def is_tord_row(line):
     return _is_reviewed_version_row(line, TORD_TAG, TORD_SUBJECTS)
 
@@ -6460,6 +6585,89 @@ def system_map_inventory_binding(root):
         spec=SYSTEM_MAP_INVENTORY_SPEC, predecessor=architecture_map_binding,
         predecessor_label="v2.89 overview architecture",
         version="v2.90", label="system map candidate inventory",
+    )
+
+
+def is_test_name_layouts_row(line):
+    return _is_reviewed_version_row(line, TEST_NAME_LAYOUTS_TAG, TEST_NAME_LAYOUTS_SUBJECTS)
+
+
+def test_name_layouts_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_test_name_layouts_row(line)]
+
+
+def test_name_layouts_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), TEST_NAME_LAYOUTS_TAG,
+                                    TEST_NAME_LAYOUTS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def test_name_layouts_binding(root):
+    """Verify the test-name layouts over the effective v2.90 system map candidate inventory."""
+    return _reviewed_version_binding(
+        root, test_name_layouts_rows(root), test_name_layouts_disposition,
+        version_tag=TEST_NAME_LAYOUTS_TAG, subjects_map=TEST_NAME_LAYOUTS_SUBJECTS,
+        spec=TEST_NAME_LAYOUTS_SPEC, predecessor=system_map_inventory_binding,
+        predecessor_label="v2.90 system map candidate inventory",
+        version="v2.91", label="test-name layouts",
+    )
+
+
+def is_charts_row(line):
+    return _is_reviewed_version_row(line, CHARTS_TAG, CHARTS_SUBJECTS)
+
+
+def charts_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_charts_row(line)]
+
+
+def charts_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CHARTS_TAG,
+                                    CHARTS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def charts_binding(root):
+    """Verify the quantitative figures over the effective v2.91 test-name layouts."""
+    return _reviewed_version_binding(
+        root, charts_rows(root), charts_disposition,
+        version_tag=CHARTS_TAG, subjects_map=CHARTS_SUBJECTS,
+        spec=CHARTS_SPEC, predecessor=test_name_layouts_binding,
+        predecessor_label="v2.91 test-name layouts",
+        version="v2.92", label="quantitative figures",
+    )
+
+
+def is_lean_dossier_row(line):
+    return _is_reviewed_version_row(line, LEAN_DOSSIER_TAG, LEAN_DOSSIER_SUBJECTS)
+
+
+def lean_dossier_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_lean_dossier_row(line)]
+
+
+def lean_dossier_disposition(root, rows):
+    if LEAN_DOSSIER_TAG is not None and len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), LEAN_DOSSIER_TAG,
+                                    LEAN_DOSSIER_SUBJECTS, plain_revert=True)
+    return None
+
+
+def lean_dossier_binding(root):
+    """Apply the reviewed Lean form over the effective quantitative figures."""
+    return _reviewed_version_binding(
+        root, lean_dossier_rows(root), lean_dossier_disposition,
+        version_tag=LEAN_DOSSIER_TAG, subjects_map=LEAN_DOSSIER_SUBJECTS, spec=LEAN_DOSSIER_SPEC,
+        predecessor=charts_binding, predecessor_label="v2.92 quantitative figures",
+        version=f"v{LEAN_DOSSIER_VERSION}", label="Lean dossier",
     )
 
 
@@ -7759,6 +7967,30 @@ def check_outcomes(root, report):
         subjects_seen += len(SYSTEM_MAP_INVENTORY_SUBJECTS)
     r1 += inventory_records
     r2 += inventory_subjects
+    test_name_layouts, test_name_records, test_name_subjects = test_name_layouts_binding(root)
+    if test_name_layouts_disposition(root, test_name_layouts_rows(root)):
+        records += 2
+    elif test_name_layouts is not None or test_name_records or test_name_subjects:
+        records += 1
+        subjects_seen += len(TEST_NAME_LAYOUTS_SUBJECTS)
+    r1 += test_name_records
+    r2 += test_name_subjects
+    charts, chart_records, chart_subjects = charts_binding(root)
+    if charts_disposition(root, charts_rows(root)):
+        records += 2
+    elif charts is not None or chart_records or chart_subjects:
+        records += 1
+        subjects_seen += len(CHARTS_SUBJECTS)
+    r1 += chart_records
+    r2 += chart_subjects
+    lean_dossier, lean_records, lean_subjects = lean_dossier_binding(root)
+    if lean_dossier_disposition(root, lean_dossier_rows(root)):
+        records += 2
+    elif lean_dossier is not None or lean_records or lean_subjects:
+        records += 1
+        subjects_seen += len(LEAN_DOSSIER_SUBJECTS)
+    r1 += lean_records
+    r2 += lean_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -9700,6 +9932,27 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, system_map_inventory, SYSTEM_MAP_INVENTORY_REPLACES)
             pa += extra_a
             pb += extra_b
+        test_name_layouts, test_name_records, test_name_subjects = test_name_layouts_binding(root)
+        findings += test_name_records + test_name_subjects
+        if test_name_layouts is not None:
+            a, extra_a = compose_figure_by_id(a, test_name_layouts, TEST_NAME_LAYOUTS_REPLACES)
+            b, extra_b = compose_figure_by_name(b, test_name_layouts, TEST_NAME_LAYOUTS_REPLACES)
+            pa += extra_a
+            pb += extra_b
+        charts, chart_records, chart_subjects = charts_binding(root)
+        findings += chart_records + chart_subjects
+        if charts is not None:
+            a, extra_a = compose_figure_by_id(a, charts, CHARTS_REPLACES)
+            b, extra_b = compose_figure_by_name(b, charts, CHARTS_REPLACES)
+            pa += extra_a
+            pb += extra_b
+        lean_dossier, lean_records, lean_subjects = lean_dossier_binding(root)
+        findings += lean_records + lean_subjects
+        if lean_dossier is not None:
+            a, extra_a = compose_figure_by_id(a, lean_dossier, LEAN_DOSSIER_REPLACES)
+            b, extra_b = compose_figure_by_name(b, lean_dossier, LEAN_DOSSIER_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -9768,7 +10021,16 @@ def vbase_screening_projects(root, pop, findings):
     # The screening transition states the census of its own time: REQ-025 and REQ-047 as v2.1
     # wrote them. The v2.46 URL lean run is applied after the projection, like every later version.
     leanrun_amendment, _records, _subjects = leanrun_binding(root)
+    lean_dossier, _records, _subjects = lean_dossier_binding(root)
     projected_from = current
+    if lean_dossier is not None:
+        prior = lean_dossier_predecessors(root, findings)
+        if prior is None:
+            return pop, None
+        if not prior.keys() <= current.keys():
+            findings.append("POLARIS Lean dossier: an effective replacement seat is missing")
+            return pop, None
+        projected_from = {**current, **prior}
     urlalign_amendment, _records, _subjects = urlalign_binding(root)
     if urlalign_amendment is not None:
         projected_from = urlalign_population(root, projected_from, findings)
@@ -10119,6 +10381,26 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, system_map_inventory, SYSTEM_MAP_INVENTORY_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS system map candidate inventory: selected census projections disagree")
+        selected_population = by_id
+    test_name_layouts, _records, _subjects = test_name_layouts_binding(root)
+    if test_name_layouts is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, test_name_layouts, TEST_NAME_LAYOUTS_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, test_name_layouts, TEST_NAME_LAYOUTS_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS test-name layouts: selected census projections disagree")
+        selected_population = by_id
+    charts, _records, _subjects = charts_binding(root)
+    if charts is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, charts, CHARTS_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, charts, CHARTS_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS quantitative figures: selected census projections disagree")
+        selected_population = by_id
+    if lean_dossier is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, lean_dossier, LEAN_DOSSIER_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, lean_dossier, LEAN_DOSSIER_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS Lean dossier: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -10613,6 +10895,12 @@ def polaris_expected(root, findings):
         n_scen += architecture_map_delta(root, findings)
     if system_map_inventory_binding(root)[0] is not None:
         n_scen += system_map_inventory_delta(root, findings)
+    if test_name_layouts_binding(root)[0] is not None:
+        n_scen += test_name_layouts_delta(root, findings)
+    if charts_binding(root)[0] is not None:
+        n_scen += charts_delta(root, findings)
+    if lean_dossier_binding(root)[0] is not None:
+        n_scen += lean_dossier_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -11006,6 +11294,15 @@ def check_generated(root, pop, report):
     system_map_inventory, _records, _subjects = system_map_inventory_binding(root)
     if system_map_inventory is not None:
         files += tracked(root, SYSTEM_MAP_INVENTORY_HOME)
+    test_name_layouts, _records, _subjects = test_name_layouts_binding(root)
+    if test_name_layouts is not None:
+        files += tracked(root, TEST_NAME_LAYOUTS_HOME)
+    charts, _records, _subjects = charts_binding(root)
+    if charts is not None:
+        files += tracked(root, CHARTS_HOME)
+    lean_dossier, _records, _subjects = lean_dossier_binding(root)
+    if lean_dossier is not None:
+        files += tracked(root, LEAN_DOSSIER_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -11121,7 +11418,9 @@ def check_generated(root, pop, report):
                         (urlalign_amendment, URLALIGN_UNION), (attended_view, ATTENDED_VIEW_UNION),
                         (pillar_accounting, PILLAR_ACCOUNTING_UNION),
                         (architecture_map, ARCHITECTURE_MAP_UNION),
-                        (system_map_inventory, SYSTEM_MAP_INVENTORY_UNION)):
+                        (system_map_inventory, SYSTEM_MAP_INVENTORY_UNION),
+                        (test_name_layouts, TEST_NAME_LAYOUTS_UNION), (charts, CHARTS_UNION),
+                        (lean_dossier, LEAN_DOSSIER_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -12543,6 +12842,50 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in inventory_fields) or any(
                 "Agent adoption" in line for line in inventory_rows):
             findings.append("The system map candidate inventory is described as adopted while it is not in force")
+    test_name_layouts, _records, _subjects = test_name_layouts_binding(root)
+    test_name_fields = scoped_route_lines(status, (TEST_NAME_LAYOUTS_STATUS_PREFIX,))
+    test_name_rows = rows.get(TEST_NAME_LAYOUTS_CHANGE, [])
+    if test_name_layouts is not None:
+        examined += 2
+        identity = test_name_layouts_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and TEST_NAME_LAYOUTS_TAG in line for line in test_name_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the test-name layouts to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or test_name_fields != [f"{TEST_NAME_LAYOUTS_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the test-name layouts to {identity}")
+    elif TEST_NAME_LAYOUTS_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in test_name_fields) or any(
+                "Agent adoption" in line for line in test_name_rows):
+            findings.append("The test-name layout amendment is described as adopted while it is not in force")
+    charts, _records, _subjects = charts_binding(root)
+    chart_fields = scoped_route_lines(status, (CHARTS_STATUS_PREFIX,))
+    chart_rows = rows.get(CHARTS_CHANGE, [])
+    if charts is not None:
+        examined += 2
+        identity = charts_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and CHARTS_TAG in line for line in chart_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the quantitative figures to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or chart_fields != [f"{CHARTS_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the quantitative figures to {identity}")
+    elif CHARTS_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in chart_fields) or any(
+                "Agent adoption" in line for line in chart_rows):
+            findings.append("The quantitative figures amendment is described as adopted while it is not in force")
+    lean_dossier, _records, _subjects = lean_dossier_binding(root)
+    lean_fields = scoped_route_lines(status, (LEAN_DOSSIER_STATUS_PREFIX,))
+    lean_rows = rows.get(LEAN_DOSSIER_CHANGE, [])
+    if lean_dossier is not None:
+        examined += 2
+        identity = lean_dossier_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and LEAN_DOSSIER_TAG in line for line in lean_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the Lean dossier to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or lean_fields != [f"{LEAN_DOSSIER_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the Lean dossier to {identity}")
+    elif LEAN_DOSSIER_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in lean_fields) or any("Agent adoption" in line for line in lean_rows):
+            findings.append("The Lean dossier is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -12738,6 +13081,27 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if lean_dossier_binding(root)[0] is not None:
+            if scoped_route_lines(status, (LEAN_DOSSIER_COUNT_SCOPE,)) != [
+                    f"{LEAN_DOSSIER_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact Lean dossier census")
+            want = (want[0], str(int(want[1]) - lean_dossier_delta(root, findings)))
+        elif scoped_route_lines(status, (LEAN_DOSSIER_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a Lean dossier census while it is not in force")
+        if charts_binding(root)[0] is not None:
+            if scoped_route_lines(status, (CHARTS_COUNT_SCOPE,)) != [
+                    f"{CHARTS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact quantitative figures census")
+            want = (want[0], str(int(want[1]) - charts_delta(root, findings)))
+        elif scoped_route_lines(status, (CHARTS_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a quantitative figures census while it is not in force")
+        if test_name_layouts_binding(root)[0] is not None:
+            if scoped_route_lines(status, (TEST_NAME_LAYOUTS_COUNT_SCOPE,)) != [
+                    f"{TEST_NAME_LAYOUTS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact test-name layouts census")
+            want = (want[0], str(int(want[1]) - test_name_layouts_delta(root, findings)))
+        elif scoped_route_lines(status, (TEST_NAME_LAYOUTS_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a test-name layouts census while it is not in force")
         if system_map_inventory_binding(root)[0] is not None:
             if scoped_route_lines(status, (SYSTEM_MAP_INVENTORY_COUNT_SCOPE,)) != [
                     f"{SYSTEM_MAP_INVENTORY_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -13680,7 +14044,10 @@ def inputs(root):
     paths |= {URLALIGN_UNION, *URLALIGN_SUBJECTS, ATTENDED_VIEW_UNION, *ATTENDED_VIEW_SUBJECTS,
               PILLAR_ACCOUNTING_UNION, *PILLAR_ACCOUNTING_SUBJECTS,
               ARCHITECTURE_MAP_UNION, *ARCHITECTURE_MAP_SUBJECTS,
-              SYSTEM_MAP_INVENTORY_UNION, *SYSTEM_MAP_INVENTORY_SUBJECTS}
+              SYSTEM_MAP_INVENTORY_UNION, *SYSTEM_MAP_INVENTORY_SUBJECTS,
+              TEST_NAME_LAYOUTS_UNION, *TEST_NAME_LAYOUTS_SUBJECTS, CHARTS_UNION, *CHARTS_SUBJECTS,
+              LEAN_DOSSIER_UNION, *LEAN_DOSSIER_SUBJECTS}
+    paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
 
@@ -21784,7 +22151,8 @@ def attended_view_cases(tmp, witnesses, failures):
 
 
 def complete_member_cases(tmp, witnesses, failures, *, name, member, tag, is_row, binding, count_delta,
-                          disposition, prior_version, is_prior_row, prior_binding, added, old, new):
+                          disposition, prior_version, is_prior_row, prior_binding, added, old, new,
+                          member_count=1):
     """Exercise exact predecessor, reviewed-member and rollback checks."""
     global _VBASE_SELFTEST_GIT_ROOT
     original = read_text(ROOT, member)
@@ -21806,13 +22174,13 @@ def complete_member_cases(tmp, witnesses, failures, *, name, member, tag, is_row
         _complete_member_controls(tree, witnesses, failures, name=name, member=member, tag=tag,
                                   is_row=is_row, binding=binding, count_delta=count_delta, disposition=disposition,
                                   prior_version=prior_version, is_prior_row=is_prior_row, prior_binding=prior_binding,
-                                  added=added, old=old, new=new, original=original)
+                                  added=added, old=old, new=new, original=original, member_count=member_count)
     finally:
         _VBASE_SELFTEST_GIT_ROOT = saved_git_root
 
 
 def _complete_member_controls(tree, witnesses, failures, *, name, member, tag, is_row, binding, count_delta,
-                              disposition, prior_version, is_prior_row, prior_binding, added, old, new, original):
+                              disposition, prior_version, is_prior_row, prior_binding, added, old, new, original, member_count):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_row(line))
@@ -21836,7 +22204,9 @@ def _complete_member_controls(tree, witnesses, failures, *, name, member, tag, i
     subject, r1, r2 = binding(tree)
     findings = []
     delta = count_delta(tree, findings)
-    record("effective", AGENT_ADOPTIONS, "<no row>", row, f"one exact MODIFIED requirement and delta +{added}",
+    expected = ("one exact MODIFIED requirement" if member_count == 1
+                else f"{member_count} exact MODIFIED requirements")
+    record("effective", AGENT_ADOPTIONS, "<no row>", row, f"{expected} and delta +{added}",
            r1 + r2 + findings,
            subject == original and not r1 and not r2 and not findings and delta == added, baseline=True)
 
@@ -21905,6 +22275,39 @@ def system_map_inventory_cases(tmp, witnesses, failures):
         prior_version="v2.89", is_prior_row=is_architecture_map_row, prior_binding=architecture_map_binding,
         added=9, old="No omitted row gives an extra advisory.",
         new="An omitted row gives an extra advisory.",
+    )
+
+
+def test_name_layouts_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="test-name-layouts", member=TEST_NAME_LAYOUTS_SPEC,
+        tag=TEST_NAME_LAYOUTS_TAG, is_row=is_test_name_layouts_row, binding=test_name_layouts_binding,
+        count_delta=test_name_layouts_delta, disposition=test_name_layouts_disposition,
+        prior_version="v2.90", is_prior_row=is_system_map_inventory_row, prior_binding=system_map_inventory_binding,
+        added=5, old="stem is exactly `test` or `tests`",
+        new="stem begins with `test`",
+    )
+
+
+def charts_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="quantitative-figures", member=CHARTS_SPEC,
+        tag=CHARTS_TAG, is_row=is_charts_row, binding=charts_binding,
+        count_delta=charts_delta, disposition=charts_disposition,
+        prior_version="v2.91", is_prior_row=is_test_name_layouts_row, prior_binding=test_name_layouts_binding,
+        added=17, old="Admit 12 integer digits",
+        new="Admit 13 integer digits",
+    )
+
+
+def lean_dossier_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="lean-dossier", member=LEAN_DOSSIER_SPEC,
+        tag=LEAN_DOSSIER_TAG, is_row=is_lean_dossier_row, binding=lean_dossier_binding,
+        count_delta=lean_dossier_delta, disposition=lean_dossier_disposition,
+        prior_version="v2.92", is_prior_row=is_charts_row, prior_binding=charts_binding,
+        added=9, old="A lean quote instead carries the pinned commit",
+        new="A lean quote instead carries the current branch", member_count=len(LEAN_DOSSIER_REPLACES),
     )
 
 
@@ -23338,7 +23741,10 @@ def project_source_example_history(root):
                               and not is_attended_view_row(line.rstrip("\n"))
                               and not is_pillar_accounting_row(line.rstrip("\n"))
                               and not is_architecture_map_row(line.rstrip("\n"))
-                              and not is_system_map_inventory_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_system_map_inventory_row(line.rstrip("\n"))
+                              and not is_test_name_layouts_row(line.rstrip("\n"))
+                              and not is_charts_row(line.rstrip("\n"))
+                              and not is_lean_dossier_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -23356,7 +23762,10 @@ def project_source_example_history(root):
                 ATTENDED_VIEW_STATUS_PREFIX, ATTENDED_VIEW_COUNT_SCOPE,
                 PILLAR_ACCOUNTING_STATUS_PREFIX, PILLAR_ACCOUNTING_COUNT_SCOPE,
                 ARCHITECTURE_MAP_STATUS_PREFIX, ARCHITECTURE_MAP_COUNT_SCOPE,
-                SYSTEM_MAP_INVENTORY_STATUS_PREFIX, SYSTEM_MAP_INVENTORY_COUNT_SCOPE)
+                SYSTEM_MAP_INVENTORY_STATUS_PREFIX, SYSTEM_MAP_INVENTORY_COUNT_SCOPE,
+                TEST_NAME_LAYOUTS_STATUS_PREFIX, TEST_NAME_LAYOUTS_COUNT_SCOPE,
+                CHARTS_STATUS_PREFIX, CHARTS_COUNT_SCOPE,
+                LEAN_DOSSIER_STATUS_PREFIX, LEAN_DOSSIER_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -23365,7 +23774,9 @@ def project_source_example_history(root):
         P5_ADVICE_CANDIDATE_INDEX + "\n" if line.strip().startswith(P5_ADVICE_INDEX_PREFIX)
         else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, FIGURE_A11Y_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX,
                                                        ATTENDED_VIEW_INDEX_PREFIX, PILLAR_ACCOUNTING_INDEX_PREFIX,
-                                                       ARCHITECTURE_MAP_INDEX_PREFIX, SYSTEM_MAP_INVENTORY_INDEX_PREFIX)) else line
+                                                       ARCHITECTURE_MAP_INDEX_PREFIX, SYSTEM_MAP_INVENTORY_INDEX_PREFIX,
+                                                       TEST_NAME_LAYOUTS_INDEX_PREFIX, CHARTS_INDEX_PREFIX,
+                                                       LEAN_DOSSIER_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -23812,17 +24223,41 @@ def source_example_git_cases(tmp, witnesses, failures):
         _VBASE_SELFTEST_GIT_ROOT = saved
 
 
+SELFTEST_HISTORY_SHARDS = ("source-history", "screening-history")
+SELFTEST_POOL_SHARDS = 8
+
+
+def _selftest_shard(raw):
+    if raw is None:
+        return None
+    if raw in SELFTEST_HISTORY_SHARDS:
+        return raw
+    if raw in {str(index) for index in range(1, SELFTEST_POOL_SHARDS + 1)}:
+        return int(raw)
+    raise ValueError(f"invalid RECONCILIATION_SELFTEST_SHARD: {raw!r}")
+
+
+def _pool_slice(items, shard):
+    if shard is None:
+        return items
+    return items[shard - 1::SELFTEST_POOL_SHARDS]
+
+
 # The case workers fork after the parent warms this invocation's cache.
 @_reverse_cache_scope()
-def selftest(witness_path=None):
+def selftest(witness_path=None, shard=None):
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
                             capture_output=True, text=True).stdout.strip()
     witnesses, failures = [], []
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp) / "base"
         scratch(ROOT, base)
-        if p5_advice_claims(adoption_table_rows(base)):
+        source_history = p5_advice_claims(adoption_table_rows(base))
+        if source_history and shard in (None, "source-history"):
             source_example_git_cases(tmp, witnesses, failures)
+        if shard == "source-history":
+            return _selftest_result(commit, witnesses, failures, witness_path, shard)
+        if source_history:
             project_source_example_history(base)
         _propose_candidate(base)
         clean = run(base)
@@ -23831,14 +24266,17 @@ def selftest(witness_path=None):
             print("SELFTEST FAIL: the unmutated scratch copy does not pass")
             return 1
         if vbase_screening_binding(base)[0] == "staged":
-            vbase_screening_document_cases(base, witnesses, failures)
-            vbase_screening_git_cases(tmp, witnesses, failures)
+            if shard in (None, "screening-history"):
+                vbase_screening_document_cases(base, witnesses, failures)
+                vbase_screening_git_cases(tmp, witnesses, failures)
             project_vbase_screening_history(base)
             clean = run(base)
             if clean.failed:
                 print("\n".join(clean.lines))
                 print("SELFTEST FAIL: the historical derived-base projection does not pass")
                 return 1
+        if shard == "screening-history":
+            return _selftest_result(commit, witnesses, failures, witness_path, shard)
         # The signed-addition hook: a synthetic addition, signed and
         # regenerated, must pass, and each of its mutants must fail.
         added = Path(tmp) / "with-signed-addition"
@@ -23876,14 +24314,14 @@ def selftest(witness_path=None):
                 return 1
             return _selftest_cases(tmp, commit, witnesses, failures, witness_path,
                                    base, clean, added, with_addition, adopted,
-                                   with_adopted)
+                                   with_adopted, shard)
         finally:
             del ADOPTED_ADDITIONS[ADOPTED]
             globals()["adopted_binding"] = binding_of
 
 
 def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
-                    added, with_addition, adopted, with_adopted):
+                    added, with_addition, adopted, with_adopted, shard=None):
     cases = ([(base, clean, m) for m in mutants(ROOT)]
              + [(base, clean, m) for m in cap1_overlay_mutants()]
              + [(base, clean, m) for m in cap1_root_mutants()]
@@ -23891,6 +24329,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
              + [(added, with_addition, m)
                 for m in addition_mutants()]
              + [(adopted, with_adopted, m) for m in adopted_mutants()])
+    cases = _pool_slice(cases, shard)
     # Each case copies its own tree, so the cases are independent: they run
     # in forked workers (which inherit the selftest's patched globals and the
     # unpicklable mutation closures) and report in case order, so the
@@ -24000,9 +24439,16 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: pillar_accounting_cases(tmp, w, f),
         lambda w, f: architecture_map_cases(tmp, w, f),
         lambda w, f: system_map_inventory_cases(tmp, w, f),
+        lambda w, f: test_name_layouts_cases(tmp, w, f),
+        lambda w, f: charts_cases(tmp, w, f),
+        lambda w, f: lean_dossier_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
-    _run_families(families, witnesses, failures)
+    _run_families(_pool_slice(families, shard), witnesses, failures)
+    return _selftest_result(commit, witnesses, failures, witness_path, shard)
+
+
+def _selftest_result(commit, witnesses, failures, witness_path, shard):
     doc = {"commit": commit, "script": "scripts/check_spec_reconciliation.py",
            "mutants": witnesses}
     if witness_path:
@@ -24015,6 +24461,9 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
     if failures:
         print("\n".join(f"SELFTEST FAIL: {f}" for f in failures))
         return 1
+    if shard is not None:
+        print(f"Reconciliation selftest shard {shard} ran {len(witnesses)} witnesses")
+        return 0
     held = sum(w["outcome"] == "held" for w in witnesses)
     print(f"SELFTEST PASS: clean scratch copy and its signed- and "
           f"adopted-addition variants pass; {len(witnesses) - held} of "
@@ -24843,7 +25292,11 @@ def main(argv):
             # entry's own read error, so it never collects.
             _CAP1_SELFTEST_GIT_ROOT = ROOT
             _VBASE_SELFTEST_GIT_ROOT = ROOT
-            return selftest(args.witnesses)
+            try:
+                shard = _selftest_shard(os.environ.get("RECONCILIATION_SELFTEST_SHARD"))
+            except ValueError as exc:
+                parser.error(str(exc))
+            return selftest(args.witnesses, shard)
         _COLLECT_REFUSALS = True
         return _main(args)
     except SignoffEntriesRefused as exc:

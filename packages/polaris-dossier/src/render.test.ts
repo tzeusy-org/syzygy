@@ -1,9 +1,10 @@
 import { declaredSubjectFixture, policyFixture, predecessorPolicyBytes } from './full-run.testkit.js';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { evaluateDossier, excludedSourceId, parseDossierManifest, scanDossierPage } from '@syzygy/polaris-generation-core';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core/live';
@@ -22,7 +23,7 @@ import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate
 import { checkInventory, openRun } from './inventory.js';
 import { DOSSIER_POLICY_PATH } from './policy-snapshot.js';
 import { NO_RENDERER, redactedExtent, redactionDetails, renderRun, type DossierRenderer, type DossierRendererInput, type RenderDeps } from './render.js';
-import { buildStoredDesignPacket, designReviewOfRecord, reviewCheck, reviewPacket } from './review.js';
+import { buildStoredDesignPacket, designReviewOfRecord, reviewCheck, reviewLaunchRecordName, reviewPacket } from './review.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 import { buildDossierScreen } from './screen.js';
@@ -36,6 +37,7 @@ import { GIT_ENV, tempDir } from '@syzygy/test-kit';
 
 const REAL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const RENDERER_MODULE = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts')).href;
+const execFileAsync = promisify(execFile);
 const NOW = Date.UTC(2026, 9, 7, 12, 0, 0);
 const LATER = NOW + 60_000;
 const RUN_ID = `run-${'f'.repeat(32)}`;
@@ -1011,13 +1013,89 @@ describe('render', () => {
     expect(await renderRun(run, renderDeps())).toMatchObject({ ok: false, refusal: { stage: 'draft' } });
   });
 
-  it('writes each render into a new numbered site directory and never over an earlier one', async () => {
+  it('writes a new numbered site and preserves the earlier test-name page and machine rule version byte for byte', async () => {
     const run = await prepared(draft(), false);
-    const first = await renderRun(run, renderDeps());
+    const earlierRenderer: DossierRenderer = input => {
+      const member = input.local.testNames;
+      if (member?.state !== 'derived') throw new Error('expected an available test-names member');
+      const recognizers = member.recognizers.map(rule => rule.rule === 'js-test-call' ? { ...rule, ruleVersion: 1 } : rule);
+      return renderLocalDossier({ ...input, local: { ...input.local, testNames: { ...member, recognizers } } });
+    };
+    const first = await renderRun(run, renderDeps({ renderer: earlierRenderer }));
+    if (!first.ok) throw new Error(first.refusal.reason);
+    const previous = readSite(first.report.site);
+    expect(previous.get('reference/test-names.html')).toContain('js-test-call version 1');
+    expect(JSON.parse(previous.get('machine.json')!).testNames.recognizers).toContainEqual(expect.objectContaining({ rule: 'js-test-call', ruleVersion: 1 }));
     const second = await renderRun(run, renderDeps());
-    if (!first.ok || !second.ok) throw new Error('render refused');
+    if (!second.ok) throw new Error(second.refusal.reason);
     expect([first.report.site, second.report.site]).toEqual([path.join(run, 'site', '0'), path.join(run, 'site', '1')]);
     expect(fs.readdirSync(path.join(run, 'site')).sort()).toEqual(['0', '1']);
+    expect(readSite(first.report.site)).toEqual(previous);
+    const current = readSite(second.report.site);
+    expect(current.get('reference/test-names.html')).toContain('js-test-call version 2');
+    expect(JSON.parse(current.get('machine.json')!).testNames.recognizers).toContainEqual(expect.objectContaining({ rule: 'js-test-call', ruleVersion: 2 }));
+  });
+
+  it('reports the reason for a screened-out test candidate beyond the file list without asking for any candidate body', async () => {
+    const saved = { origin, commit };
+    const links = Array.from({ length: 250 }, (_, i) => `tests/link-${String(i).padStart(3, '0')}.ts`);
+    const omitted = 'tests/zz/.aws/withheld.ts';
+    const withheldName = 'unread capped declaration';
+    try {
+      origin = path.join(tempDir('dossier-render-capped-test-names-'), 'repository');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+      fs.mkdirSync(path.dirname(path.join(origin, omitted)), { recursive: true });
+      for (const link of links) fs.symlinkSync('../src/kestrel.c', path.join(origin, link));
+      fs.writeFileSync(path.join(origin, omitted), `test('${withheldName}');\n`);
+      git('add', 'tests');
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'capped test names fixture');
+      commit = git('rev-parse', 'HEAD');
+
+      fixturePolicy = new Uint8Array(execFileSync('git', ['-C', REAL_ROOT, 'show', `HEAD:${DOSSIER_POLICY_PATH}`], { env: GIT_ENV }));
+      const screen = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+      if (!screen.ok) throw new Error(screen.why);
+      expect(screen.screen.screenPath(omitted)).toBe('denied-path');
+      const run = await prepared(draft(), false);
+      expect(JSON.parse(fs.readFileSync(path.join(run, 'run.json'), 'utf8')).subject.contentClasses)
+        .toEqual(['code-content', 'project-documentation', 'governance-text']);
+
+      const asked: string[] = [];
+      const result = await renderRun(run, renderDeps({ openReader: options => {
+        const reader = openPinnedObjectReader(options);
+        return {
+          ...reader,
+          readBlobs: async files => {
+            for (const file of files) asked.push(file);
+            return reader.readBlobs(files);
+          },
+          openBlobSession: () => {
+            const session = reader.openBlobSession!();
+            return { ...session, readBlob: async file => { asked.push(file); return session.readBlob(file); } };
+          },
+        };
+      } }));
+      if (!result.ok) throw new Error(result.refusal.reason);
+      expect(asked).toContain('src/kestrel.c');
+      expect(asked.filter(file => file.startsWith('tests/'))).toEqual([]);
+      const site = readSite(result.report.site);
+      const member = JSON.parse(site.get('machine.json')!).testNames;
+      const js = member.recognizers.find((r: { rule: string }) => r.rule === 'js-test-call');
+      expect(js).toMatchObject({ candidates: 251, inferred: 0, unknown: 251, names: 0, filesNotListed: 1, unknownByReason: [
+        { reason: 'excluded-content', files: 1, filesNotListed: 1 },
+        { reason: 'mapping-coverage-absent', files: 250, filesNotListed: 0 },
+      ] });
+      expect(js.files.map((file: { path: string; unknownReason: string }) => [file.path, file.unknownReason]))
+        .toEqual(links.map(link => [link, 'symbolic-link']));
+      expect(JSON.stringify(member)).not.toContain(omitted);
+      const page = site.get('reference/test-names.html')!;
+      expect(page).toContain('<code>excluded-content</code> — 1 file, 1 not listed. Accept the exclusion or use other admitted, screened evidence.');
+      expect(page).toContain('<code>mapping-coverage-absent</code> — 250 files. Resolve the file or coverage limit before checking test names again.');
+      expect(page).not.toContain(omitted);
+      expect(page).not.toContain(withheldName);
+    } finally {
+      ({ origin, commit } = saved);
+    }
   });
 
   it('labels selection history Inferred and the current pin and policy check Observed', async () => {
@@ -3351,11 +3429,11 @@ describe('the operator pillar map (v28)', () => {
     for (const row of doc.pillars) if (row.covered !== undefined || row.notApplicable !== undefined) delete row.unknown;
     return doc;
   };
-  const renderedPillars = async (run: string) => {
-    const result = await renderRun(run, renderDeps());
+  const renderedPillars = async (run: string, overrides: Partial<RenderDeps> = {}) => {
+    const result = await renderRun(run, renderDeps(overrides));
     if (!result.ok) throw new Error(`render refused at ${result.refusal.stage}: ${result.refusal.reason}`);
     const files = readSite(result.report.site);
-    return { files, overview: files.get('index.html')!, machine: JSON.parse(files.get('machine.json')!) as Doc };
+    return { site: result.report.site, report: result.report, files, overview: files.get('index.html')!, machine: JSON.parse(files.get('machine.json')!) as Doc };
   };
   const extra = (reasonVerdict = 'supported') => [
     { blockId: 'hero-fixture', verdict: 'supported', spanIds: [], reason: 'The label fits.', quotations: [] },
@@ -3370,6 +3448,223 @@ describe('the operator pillar map (v28)', () => {
     doc.systemMapDeclarations = [];
     return doc;
   };
+
+  it('checks and renders v30 against the ordinary count, reprojects packet and pages if that proof goes stale', async () => {
+    const doc = draftWithOmittedArchitecture();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v30';
+    doc.sections[0].pageType = 'performance-and-cost';
+    const home = { kind: 'section', target: 'core-ideas' };
+    const question = 'How many eligible Git blob entries are in each scope?';
+    doc.diagrams = [{
+      id: 'chart-1', kind: 'bar', title: 'Eligible Git blob count', home, relationship: question, question,
+      axis: { kind: 'categorical' }, measure: 'eligible-tree-blob-count', samples: [{ id: 'sample-1' }, { id: 'sample-2' }],
+      series: [{ id: 'series-1' }], disposition: { kind: 'produced', assetIds: ['chart-1'] },
+      values: [
+        { sample: 'sample-1', series: 'series-1', witness: { quantity: '2', scope: { kind: 'root' }, selector: '_tree-root' } },
+        { sample: 'sample-2', series: 'series-1', unknown: { reason: 'missing-evidence' } },
+      ],
+    }];
+    doc.figurePlan[1] = { home, question, kind: 'bar', figure: 'chart-1' };
+    const run = await prepared(doc, false);
+    const { packet, review } = await handedPacket(run);
+    const firstPacket = JSON.parse(fs.readFileSync(path.join(review.report.directory, 'packet.json'), 'utf8')) as Doc;
+    const chart = await renderedPillars(run);
+    const projection = chart.machine.quantitativeCharts;
+    expect(chart.overview).toContain('id="figure-chart-1"');
+    expect(chart.overview).toContain('2 files · Observed');
+    expect(chart.overview).toContain('href="derived-structure.json"');
+    expect(projection.figures[0].marks[0]).toMatchObject({ label: 'observed', amount: '2', anchor: { fact: '_tree-root', targetState: commit } });
+    expect(projection.figures[0].marks[1]).toMatchObject({ label: 'unknown', reason: 'missing-evidence' });
+    expect(firstPacket.draft.document.diagrams[0].values[0]).toEqual({ sample: 'sample-1', series: 'series-1', state: 'observed', challengePending: false, sibling: null, tier: null });
+    const exportedChart = async (site: string, reader: boolean): Promise<{ text: string; record: unknown }> => {
+      const destination = tempDir('dossier-chart-text-');
+      await execFileAsync('python3', [path.join(REAL_ROOT, 'scripts/dossier_site_to_text.py'), site, destination, ...(reader ? ['--reader'] : [])]);
+      const text = fs.readFileSync(path.join(destination, 'index.md'), 'utf8');
+      const blocks = text.split('Quantitative figure evidence\n\n```json\n');
+      expect(blocks).toHaveLength(2);
+      return { text, record: JSON.parse(blocks[1]!.split('\n```', 1)[0]!) };
+    };
+    for (const reader of [false, true]) {
+      const exported = await exportedChart(chart.site, reader);
+      expect(exported.text).toContain('2 files · Observed');
+      expect(exported.record).toEqual({ quantitativeCharts: projection, evidenceRoutes: { 'chart-1-sample-1-series-1': 'derived-structure.json' } });
+    }
+
+    const keptPath = derivedRecordFile(run, 0);
+    const editedRecord = JSON.parse(fs.readFileSync(keptPath, 'utf8')) as Doc;
+    editedRecord.facts[0].rootFiles = 3;
+    fs.writeFileSync(keptPath, JSON.stringify(editedRecord, null, 2) + '\n');
+    const rebuilt = await reviewPacket(run, { kind: 'fidelity' }, renderDeps());
+    if (!rebuilt.ok) throw Error(rebuilt.refusal.reason);
+    expect(rebuilt.report.packetSha256).not.toBe(packet.report.packetSha256);
+    const rebuiltPacket = JSON.parse(fs.readFileSync(path.join(rebuilt.report.directory, 'packet.json'), 'utf8')) as Doc;
+    const refuted = await renderedPillars(run);
+    const mark = refuted.machine.quantitativeCharts.figures[0].marks[0];
+    expect(mark).toMatchObject({ label: 'unknown', reason: 'stale-beyond-currency-bound' });
+    expect(mark).not.toHaveProperty('amount');
+    expect(mark).not.toHaveProperty('anchor');
+    expect(rebuiltPacket.draft.document.diagrams[0].values[0]).toEqual({ sample: 'sample-1', series: 'series-1', state: 'unknown', challengePending: false, sibling: null, tier: null, reason: 'stale-beyond-currency-bound' });
+    expect(refuted.overview).toContain('id="figure-chart-1"');
+    expect(refuted.overview).not.toContain('2 files · Observed');
+    for (const reader of [false, true]) {
+      const exported = await exportedChart(refuted.site, reader);
+      expect(exported.text).toContain('Unknown — stale-beyond-currency-bound');
+      expect(exported.text).not.toContain('2 files · Observed');
+      expect(exported.record).toEqual({ quantitativeCharts: refuted.machine.quantitativeCharts, evidenceRoutes: {} });
+    }
+  });
+
+  it('retains an independently admissible v30 estimate after isolated count proof loss and whole-verdict retirement', async () => {
+    const doc = draftWithOmittedArchitecture();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v30';
+    const countHome = { kind: 'section', target: 'core-ideas' };
+    const estimateHome = { kind: 'section', target: 'held-section' };
+    const countQuestion = 'How many eligible Git blob entries are in each scope?';
+    const estimateQuestion = 'What timeout is declared?';
+    const evidenceId = 'independent-estimate';
+    doc.sections[0].pageType = 'performance-and-cost';
+    doc.sections[1].pageType = 'performance-and-cost';
+    doc.sections[1].paragraphs.push({ id: evidenceId, label: 'inferred', basis: 'source', judgement: true,
+      text: 'Estimate: 42.25 ms. Allow for recovery under the proposed request budget.', citations: [], quotations: [], children: [] });
+    const countChart = { id: 'chart-1', kind: 'bar', title: 'Eligible Git blob count', home: countHome, relationship: countQuestion, question: countQuestion,
+      axis: { kind: 'categorical' }, measure: 'eligible-tree-blob-count', samples: [{ id: 'sample-1' }],
+      series: [{ id: 'series-1' }], disposition: { kind: 'produced', assetIds: ['chart-1'] },
+      values: [{ sample: 'sample-1', series: 'series-1', witness: { quantity: '2', scope: { kind: 'root' }, selector: '_tree-root' } }] };
+    const estimateChart = { ...countChart, id: 'chart-2', title: 'Declared timeout', home: estimateHome,
+      relationship: estimateQuestion, question: estimateQuestion, measure: 'declared-timeout', disposition: { kind: 'produced', assetIds: ['chart-2'] },
+      values: [{ sample: 'sample-1', series: 'series-1', estimate: { quantity: '42.25', claim: evidenceId } }] };
+    doc.diagrams = [countChart, estimateChart];
+    doc.figurePlan[1] = { home: countHome, question: countQuestion, kind: 'bar', figure: 'chart-1' };
+    doc.figurePlan[2] = { home: estimateHome, question: estimateQuestion, kind: 'bar', figure: 'chart-2' };
+    const run = await prepared(doc, true, [...extra(), { blockId: evidenceId, verdict: 'advisory', spanIds: [], reason: 'The judgement is advisory.', quotations: [] }], {
+      verdict: (v, spans) => { v.blockSupport.find((row: Doc) => row.blockId === CLAIM).spanIds = spans.filter((span) => span.path === 'docs/notes.txt' && span.startLine === 1).slice(0, 1).map((span) => span.id); },
+    });
+    const before = await renderedPillars(run);
+    expect(before.report.fidelityReview).toMatchObject({ counts: true });
+    const beforeMarks = before.machine.quantitativeCharts.figures.map((f: Doc) => f.marks[0]);
+    expect(beforeMarks).toMatchObject([{ label: 'observed', amount: '2' }, { label: 'inferred', amount: '42.25' }]);
+    fs.unlinkSync(derivedRecordFile(run, 0));
+    const rebuilt = await reviewPacket(run, { kind: 'fidelity' }, renderDeps());
+    if (!rebuilt.ok) throw new Error(rebuilt.refusal.reason);
+    const packet = JSON.parse(fs.readFileSync(path.join(rebuilt.report.directory, 'packet.json'), 'utf8')) as Doc;
+    const packetSlots = packet.draft.document.diagrams.map((f: Doc) => f.values[0]);
+    const current = await renderedPillars(run);
+    expect(current.report.fidelityReview).toMatchObject({ counts: false, why: expect.stringContaining('stale-packet') });
+    expect(rebuilt.report.packetSha256).not.toBe(before.report.fidelityReview.counts && before.report.fidelityReview.packetSha256);
+    expect(packetSlots).toMatchObject([{ state: 'unknown', reason: 'missing-evidence' }, { state: 'inferred', claim: evidenceId }]);
+    const currentMarks = current.machine.quantitativeCharts.figures.map((f: Doc) => f.marks[0]);
+    expect(currentMarks).toMatchObject([{ label: 'unknown', reason: 'missing-evidence' }, { label: 'inferred', amount: '42.25' }]);
+    expect(currentMarks[0]).not.toHaveProperty('amount');
+    expect(currentMarks[0]).not.toHaveProperty('anchor');
+    const estimateLink = /<a href="([^"]+)" data-chart-claim="independent-estimate"/u;
+    const page = [...current.files].find(([, html]) => estimateLink.test(html));
+    if (page === undefined) throw Error('Independent estimate has no ordinary claim link');
+    const [href, fragment] = estimateLink.exec(page[1])![1]!.split('#');
+    const target = href === '' ? page[0] : path.posix.normalize(path.posix.join(path.posix.dirname(page[0]), href!));
+    expect(current.files.get(target)).toContain('id="' + fragment + '"');
+
+    fs.unlinkSync(path.join(run, 'reviews', reviewLaunchRecordName('fidelity', 1)));
+    const withoutLaunch = await renderedPillars(run);
+    expect(withoutLaunch.report.fidelityReview).toMatchObject({ counts: false, why: expect.stringContaining('no launch form') });
+    expect(withoutLaunch.machine.quantitativeCharts.figures[1].marks[0]).toMatchObject({ state: 'unavailable', reason: 'missing-evidence' });
+  });
+
+  it('uses only current ordinary routes for v30 literal charts without changing the body-read population', async () => {
+    const saved = { origin, commit };
+    try {
+      origin = path.join(tempDir('dossier-chart-origin-'), 'repository');
+      await execFileAsync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      const git = async (...args: string[]) => (await execFileAsync('git', ['-C', origin, ...args], { env: GIT_ENV })).stdout.trim();
+      const sourcePath = 'private-purpose/values.yaml';
+      const line = '  timeoutMs: 123.456';
+      fs.mkdirSync(path.join(origin, 'private-purpose'));
+      fs.writeFileSync(path.join(origin, sourcePath), 'request:\n' + line + '\n');
+      await git('add', sourcePath);
+      await git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'literal chart fixture');
+      commit = await git('rev-parse', 'HEAD');
+      fixturePolicy = policy(['.c', '.txt', '.yaml']);
+      const chartSubject = () => {
+        const doc = draftWithOmittedArchitecture();
+        doc.schemaVersion = 'polaris-dossier-local-draft-v30';
+        doc.sections[0].pageType = 'performance-and-cost';
+        const home = { kind: 'section', target: 'core-ideas' };
+        const question = 'What timeout is declared?';
+        doc.diagrams = [{ id: 'chart-1', kind: 'bar', title: 'Declared timeout', home, relationship: question, question,
+          axis: { kind: 'categorical' }, measure: 'declared-timeout', samples: [{ id: 'sample-1' }],
+          series: [{ id: 'series-1' }], disposition: { kind: 'produced', assetIds: ['chart-1'] }, values: [] }];
+        doc.figurePlan[1] = { home, question, kind: 'bar', figure: 'chart-1' };
+        return doc;
+      };
+      const held = chartSubject();
+      const scope = { kind: 'yaml', path: sourcePath, line: 2, segments: ['request', 'timeoutMs'], objectId: await git('rev-parse', commit + ':' + sourcePath),
+        lineSha256: createHash('sha256').update(line).digest('hex') };
+      const value = (selector: string) => ({ sample: 'sample-1', series: 'series-1', witness: { quantity: '123.456', scope, selector } });
+      held.pillars.find((row: Doc) => row.id === 'history-and-decisions').notApplicable.citations = [cite('c-pillar-reason', sourcePath, 2, 2)];
+      held.diagrams[0].values = [value('c-pillar-reason')];
+      const withheld = await renderedPillars(await prepared(held, false));
+      expect(withheld.machine.quantitativeCharts.figures[0].marks[0]).toMatchObject({ state: 'unavailable', reason: 'reference-unresolvable' });
+      expect(withheld.machine.quantitativeCharts.figures[0].marks[0]).not.toHaveProperty('anchor');
+      expect(withheld.overview).not.toContain('123.456 ms');
+      expect(withheld.overview).not.toContain(sourcePath);
+
+      const positive = chartSubject();
+      positive.introduction.citations.push(cite('c-config-line', sourcePath, 2, 2));
+      positive.diagrams[0].values = [value('c-config-line')];
+      const ordinary = structuredClone(positive);
+      ordinary.diagrams = [];
+      ordinary.sections[0].pageType = 'narrative';
+      ordinary.figurePlan[1] = { home: positive.diagrams[0].home, omitted: 'The normal reading text is sufficient.' };
+      const measured = async (doc: Doc) => {
+        const checkRequests: string[][] = [], renderRequests: string[][] = [];
+        const record = (requests: string[][]) => (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+          const reader = openPinnedObjectReader(options);
+          return {
+            ...reader,
+            readBlobs: async (files) => { requests.push([...files]); return reader.readBlobs(files); },
+            openBlobSession: () => {
+              const session = reader.openBlobSession!();
+              return { ...session, readBlob: async (file) => { requests.push([file]); return session.readBlob(file); } };
+            },
+          };
+        };
+        const { run, checked } = await started(doc, undefined, { openReader: record(checkRequests) });
+        if (!checked.ok) throw Error(checked.refusal.reason);
+        expect(checked.report.outcome).toBe('passed');
+        const render = await renderedPillars(run, { openReader: record(renderRequests) });
+        return { checkRequests, renderRequests, render };
+      };
+      const control = await measured(ordinary);
+      const admitted = await measured(positive);
+      expect(admitted.checkRequests).toEqual(control.checkRequests);
+      expect(admitted.renderRequests).toEqual(control.renderRequests);
+      expect(admitted.checkRequests.flat()).toContain(sourcePath);
+      const mark = admitted.render.machine.quantitativeCharts.figures[0].marks[0];
+      expect(mark).toMatchObject({ amount: '123.456', label: 'observed', anchor: { ...scope, evidence: { targetState: commit } } });
+      const link = /<a href="([^"]+)"[^>]*data-chart-line-digest="/u.exec(admitted.render.overview)?.[1];
+      if (link === undefined) throw Error('Literal mark has no ordinary evidence route');
+      const [file, fragment] = link.split('#');
+      expect(admitted.render.files.get(file!)).toContain('id="' + fragment + '"');
+    } finally {
+      ({ origin, commit } = saved);
+    }
+  });
+
+  it('orders v30 chart findings after an ordinary figure-plan finding', async () => {
+    const doc = draftWithOmittedArchitecture();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v30';
+    const home = { kind: 'section', target: 'core-ideas' };
+    const question = 'What timeout is declared?';
+    doc.diagrams = [{ id: 'chart-1', kind: 'bar', title: 'Unexpected title', home, relationship: question, question,
+      axis: { kind: 'categorical' }, measure: 'declared-timeout', samples: [{ id: 'sample-1' }],
+      series: [{ id: 'series-1' }], disposition: { kind: 'produced', assetIds: ['chart-1'] },
+      values: [{ sample: 'sample-1', series: 'series-1', unknown: { reason: 'missing-evidence' } }] }];
+    doc.figurePlan[1] = { home, question, kind: 'bar', figure: 'chart-1' };
+    doc.figurePlan.pop();
+    const { checked } = await started(doc);
+    if (!checked.ok) throw Error(checked.refusal.reason);
+    const relevant = checked.report.findings.filter((f: Doc) => f.kind==='chart-structure'||f.kind==='figure-plan').map((f: Doc) => [f.kind,f.at]);
+    expect(relevant.map(([kind])=>kind)).toEqual(['figure-plan', 'chart-structure']);
+  });
 
   const architectureDraft = (): Doc => {
     const doc = draftWithOmittedArchitecture();

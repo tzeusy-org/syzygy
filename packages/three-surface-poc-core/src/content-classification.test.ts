@@ -588,7 +588,7 @@ describe('PWB-REQ-003 — the policy is the input', () => {
   it('vocabularies are closed and hand-typed', () => {
     expect([...REDACTION_CLASSES]).toEqual(['excluded-artifact', 'redacted-span', 'unclassifiable-excluded']);
     expect([...EXCLUSION_REASONS]).toEqual(['denied-path', 'resource-limit', 'contains-nul', 'not-utf-8', 'active-content', 'unknown-extraction-class', 'parse-failure']);
-    expect([...UNAVAILABLE_REASONS]).toEqual(['not-in-manifest', 'missing-at-revision', 'not-a-regular-blob', 'not-in-tree', 'path-escapes-repository', 'path-not-normalized', 'object-id-mismatch', 'git-read-failed']);
+    expect([...UNAVAILABLE_REASONS]).toEqual(['not-in-manifest', 'missing-at-revision', 'not-a-regular-blob', 'not-in-tree', 'path-escapes-repository', 'path-not-normalized', 'object-id-mismatch', 'git-read-failed', 'root-index-not-read']);
     const { result } = population();
     expect(JSON.stringify(result)).not.toContain('redacted-span');
   });

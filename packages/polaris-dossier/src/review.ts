@@ -259,7 +259,7 @@ export type ReviewOfRecord =
     readonly providerStatement: SessionStatementOfRecord | null;
     readonly observed: ReviewObserved; readonly inferred: ReviewInferred; readonly label: 'Inferred';
   }
-  | { readonly counts: false; readonly why: string };
+  | { readonly counts: false; readonly why: string; readonly retainedChartClaims?: ReadonlySet<string> };
 
 type CheckedVerdict =
   | {
@@ -320,13 +320,28 @@ export async function reviewOfRecord(opened: Extract<OpenedRun, { ok: true }>, d
   const { run } = opened;
   if (nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), 'fidelity') === 0) return { counts: false, why: 'no fidelity verdict has been checked' };
   const built = await buildFidelityPacket(opened, deps);
+  let retiredForCounts: string | undefined;
   const checked = await latestCheckedVerdict(run, 'fidelity', (verdict, number) => {
     if (!built.ok) return `the packet cannot be rebuilt now: ${built.reason}`;
     const problems = validateVerdict(verdict, built, authoringSessionIds(run).ids);
-    return problems.length === 0 ? undefined : `fidelity verdict ${number} no longer validates against the packet rebuilt now (${problems.map((problem) => problem.kind).join(', ')}); a revision of the draft or the inventory retires it`;
+    if (problems.length === 0) return undefined;
+    const why = `fidelity verdict ${number} no longer validates against the packet rebuilt now (${problems.map((problem) => problem.kind).join(', ')}); a revision of the draft or the inventory retires it`;
+    // The alternative digest must reproduce the old review subject exactly. Continue checking the same
+    // launch and statement gates, then retain only independent claim standing with the whole verdict retired.
+    if (problems.length === 1 && problems[0]!.kind === 'stale-packet'
+      && built.beforeCountLossSha256 !== undefined && built.beforeCountLossSha256 === verdict['packetSha256']) {
+      retiredForCounts = why;
+      return undefined;
+    }
+    return why;
   }, deps);
   if (!checked.ok || !built.ok) return { counts: false, why: checked.ok ? 'the packet cannot be rebuilt now' : checked.why };
   const { number, session, verdict, form, providerStatement } = checked;
+  if (retiredForCounts !== undefined) {
+    const retainedChartClaims = new Set(list(verdict['blockSupport']).filter(isRecord).flatMap((row) =>
+      typeof row['blockId'] === 'string' && (row['verdict'] === 'supported' || row['verdict'] === 'advisory') ? [row['blockId']] : []));
+    return { counts: false, why: retiredForCounts, retainedChartClaims };
+  }
   return {
     counts: true, kind: 'fidelity', number, session, packetSha256: built.sha256,
     verdict: {

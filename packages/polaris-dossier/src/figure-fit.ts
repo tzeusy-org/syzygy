@@ -1,5 +1,7 @@
+import { quantitativeFigureWidth } from '@syzygy/polaris-generation-core/live';
+import { chartDrafts, isChartKind } from './chart-draft.js';
 import { isRecord } from '@syzygy/support';
-import { CONTAINMENT_BOUNDS, CONTAINMENT_KIND, FIGURE_BOUNDS, HTML_FIGURE_BOUNDS, STATE_KIND, figureMembersOf, hasArchitectureMapForm, hasContainmentForm, heroOf, hasFigureKindForm, hasHtmlFigureForm, hasStateForm, isHtmlFigureKind, membersOfKind } from './draft-schema.js';
+import { CONTAINMENT_BOUNDS, CONTAINMENT_KIND, FIGURE_BOUNDS, HTML_FIGURE_BOUNDS, STATE_KIND, figureMembersOf, hasArchitectureMapForm, hasChartForm, hasContainmentForm, heroOf, hasFigureKindForm, hasHtmlFigureForm, hasStateForm, isHtmlFigureKind, membersOfKind } from './draft-schema.js';
 
 /**
  * Figure fit (REQ-polaris-generation-034, dossier figure homes and fit 2.2; syzygy-3efd.20): whether each produced figure of a draft
@@ -47,6 +49,8 @@ export interface FigureFit {
   readonly viewports: readonly { readonly viewportPx: number; readonly columnPx: number }[];
   readonly examined: number;
   readonly entries: readonly FigureFitEntry[];
+  readonly quantitative?: readonly { readonly diagram: string; readonly viewportPx: number; readonly columnPx: number;
+    readonly nominalPx: number; readonly selected: 'drawing' | 'wrapping-text'; readonly textPx: number }[];
 }
 
 export const NO_LAYOUT = 'no figure layout was supplied to this check, so its width is not known';
@@ -127,15 +131,26 @@ export function drawnWidth(laidOut: number, column: number): number {
  * wherever the same layout is supplied (the `syzygy` CLI supplies it to every check; without it every produced figure is Unknown). */
 export function figureFit(doc: unknown, layout: FigureLayout | undefined): FigureFit {
   const entries: FigureFitEntry[] = [];
+  const quantitative: NonNullable<FigureFit['quantitative']>[number][] = [];
   let examined = 0;
   // Only a v7 or later draft has the figure kinds; in any other draft every diagram is laid out as a graph, as version 2.4 lays it out.
   const version = isRecord(doc) ? doc['schemaVersion'] : undefined;
   const v7 = hasFigureKindForm(version);
   const hero = hasArchitectureMapForm(version) && isRecord(doc) ? heroOf(doc) : undefined;
-  for (const diagram of list(isRecord(doc) ? doc['diagrams'] : undefined)) {
+  const quantitativeFigures = isRecord(doc) && hasChartForm(version) ? new Map(chartDrafts(doc).map(({ index, chart }) => [index, chart])) : new Map();
+  for (const [index, diagram] of list(isRecord(doc) ? doc['diagrams'] : undefined).entries()) {
     if (!isRecord(diagram) || !isRecord(diagram['disposition']) || diagram['disposition']['kind'] !== 'produced') continue;
     examined += 1;
     const id = str(diagram['id']);
+    if (hasChartForm(version) && isChartKind(diagram['kind'])) {
+      const chart = quantitativeFigures.get(index);
+      if (chart === undefined) { entries.push({ diagram: id, unknown: LAYOUT_FAILED }); continue; }
+      const nominalPx = quantitativeFigureWidth(chart.samples.length);
+      for (const { viewportPx, columnPx } of FIGURE_VIEWPORTS) quantitative.push({
+        diagram: id, viewportPx, columnPx, nominalPx, selected: nominalPx <= columnPx ? 'drawing' : 'wrapping-text', textPx: FIGURE_TEXT_PX,
+      });
+      continue;
+    }
     if (layout === undefined) { entries.push({ diagram: id, unknown: NO_LAYOUT }); continue; }
     // A v20 record, stack, timeline or matrix (version 2.64) shows its HTML form, which fills its box (D = C) and wraps, its text the 13 px the
     // stylesheet sets: it fits at every viewport and has no entry, unless its form cannot be computed.
@@ -174,5 +189,5 @@ export function figureFit(doc: unknown, layout: FigureLayout | undefined): Figur
       if (failed.length > 0) entries.push({ diagram: id, viewportPx, laidOutPx: kinded ? drawnPx : laidOut, drawnPx, columnPx, textPx: twoPlaces(text), minTextPx: FIGURE_MIN_TEXT_PX, failed });
     }
   }
-  return { textPx: FIGURE_TEXT_PX, minTextPx: FIGURE_MIN_TEXT_PX, viewports: FIGURE_VIEWPORTS, examined, entries };
+  return { textPx: FIGURE_TEXT_PX, minTextPx: FIGURE_MIN_TEXT_PX, viewports: FIGURE_VIEWPORTS, examined, entries, ...(quantitative.length === 0 ? {} : { quantitative }) };
 }
