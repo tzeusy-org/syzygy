@@ -1599,6 +1599,64 @@ describe('selected reader follow-on compatibility', () => {
     expect(shape.classes['project-account-section'].denominator).toEqual({ kind: 'known', value: 6 });
   });
 
+  it('accounts for each class independently when a retained pillar index cannot reveal its child', () => {
+    const root = 'about/README.md';
+    const index = 'about/heart-and-soul/README.md';
+    const child = 'about/heart-and-soul/criteria/targets.md';
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      grammarRows: profile.grammarRows.map(row => {
+        if (row.class === 'principle') {
+          return { ...row, source: { rule: 'pillar-index', pillar: 'heart-and-soul' } };
+        }
+        if (row.class !== 'success-criterion') return row;
+        if (row.source.rule !== 'pillar-named-file' || row.source.relativePath !== 'vision.md') return row;
+        return {
+          ...row,
+          source: { ...row.source, relativePath: 'criteria/targets.md' },
+          container: { kind: 'top-level-list', headings: [{ text: 'Delivery outcomes', level: 2 }] },
+          itemKey: { kind: 'prefixed-ordinal', prefix: 'delivery' },
+        };
+      }),
+    };
+    const corpus = {
+      [root]: '[Heart and Soul](heart-and-soul/)\n',
+      [index]: '# Index\n\n[Targets](criteria/targets.md)\n\n## Non-Negotiable Rules\n1. **Explicit evidence**\n',
+      [child]: '# Criteria\n\n## Delivery outcomes\n- Retain the source\n- Count the child\n',
+    };
+    const readable = build({ profile: selected, texts: corpus });
+    const denied = build({ profile: selected, texts: corpus, modes: { [index]: '120000' } });
+    if (readable.shape.kind !== 'observed' || denied.shape.kind !== 'observed') throw new Error('expected observed fixtures');
+
+    expect(readable.calls.filter(([command]) => command === 'cat-file')).toEqual(
+      [corpus[root], corpus[index], corpus[child]].map(text => ['cat-file', 'blob', sha1Blob(encoder.encode(text))]),
+    );
+    expect(readable.shape.classes.principle.denominator).toEqual({ kind: 'known', value: 1 });
+    expect(readable.shape.classes['success-criterion'].denominator).toEqual({ kind: 'known', value: 2 });
+    expect(readable.shape.items.filter(item => item.class === 'success-criterion').map(item => item.key)).toEqual(['delivery:1', 'delivery:2']);
+
+    expect(denied.calls.filter(([command]) => command === 'cat-file')).toEqual([
+      ['cat-file', 'blob', sha1Blob(encoder.encode(corpus[root]))],
+    ]);
+    expect(denied.shape.sources.find(source => source.path === index)).toMatchObject({
+      record: { outcome: 'unavailable', reason: 'not-a-regular-blob' },
+      extractionClasses: ['principle'],
+      itemDenominator: { kind: 'unknown' },
+    });
+    expect(denied.shape.sources.find(source => source.path === child)).toBeUndefined();
+    expect(denied.shape.classes.principle).toMatchObject({
+      discoveryUnknown: 0,
+      sourcesWithUnknownDenominator: 1,
+      denominator: { kind: 'unknown', reasons: ['source-uncaptured-or-unreachable'] },
+    });
+    expect(denied.shape.classes['success-criterion']).toMatchObject({
+      discoveryUnknown: 1,
+      sourcesWithUnknownDenominator: 0,
+      denominator: { kind: 'unknown', reasons: ['source-uncaptured-or-unreachable'] },
+    });
+    expect(denied.shape.classes['baseline-spec'].denominator).toEqual({ kind: 'known', value: 0 });
+  });
+
   it('fails only the class assigned an invalid key form in a readable multi-class source', () => {
     const selected: ProjectShapeProfile = {
       ...profile,

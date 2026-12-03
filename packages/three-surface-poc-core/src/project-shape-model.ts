@@ -609,9 +609,12 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         if (pillar.state !== 'unknown') return [];
         const classes = profile.extractionClasses.filter(cls => profile.grammarRows.some(row =>
           row.class === cls && isRecord(row.source) && 'pillar' in row.source && row.source.pillar === pillar.key));
-        const recorded = observation.manifest.sources.some(source =>
-          source.pillar === pillar.key && source.extractionClasses.some(cls => classes.includes(cls)));
-        return recorded ? [] : [{ classes, unknown: discoveryUnknown }];
+        const recorded = new Set(observation.manifest.sources
+          .filter(source => source.pillar === pillar.key)
+          .flatMap(source => source.extractionClasses));
+        const unrecorded = classes.filter(cls => !recorded.has(cls));
+        // A classless pillar still contributes uncertainty to the project as a whole.
+        return classes.length > 0 && unrecorded.length === 0 ? [] : [{ classes: unrecorded, unknown: discoveryUnknown }];
       });
       // Coverage and precedence (P2.6).
       const coverage = buildProjectShapeCoverage({
