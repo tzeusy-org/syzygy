@@ -4,8 +4,8 @@
 by side in forked workers, and every `run()` opens one per-run scope of memos
 (syzygy-7rkx). Neither shows in the selftest's own witness record: a family
 pool that drops a failure, or a `run()` that stops memoizing, still prints
-PASS. These tests pin both, in seconds, over synthetic families and a stubbed
-P115 answer; they read no repository tree.
+PASS. These tests pin both over synthetic families and a stubbed P115 answer.
+They also bind the hosted shard matrix to the same partition as the runner.
 
 Run from the repository root:
 
@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import time
@@ -232,6 +234,29 @@ class ForkMapTest(unittest.TestCase):
     def test_results_come_back_in_order(self):
         with _environment(2, 60):
             self.assertEqual(checker._fork_map(abs, 5), [0, 1, 2, 3, 4])
+
+
+class HostedShardsTest(unittest.TestCase):
+    def test_workflow_schedules_each_supported_shard_once(self):
+        workflow = (checker.ROOT / ".github/workflows/governance-docs.yml").read_text()
+        matches = re.findall(r"(?m)^        shard: (\[.*\])$", workflow)
+        self.assertEqual(len(matches), 1)
+        machine_shards = [checker._selftest_shard(raw) for raw in json.loads(matches[0])]
+        self.assertCountEqual(machine_shards, [*checker.SELFTEST_HISTORY_SHARDS,
+                                             *range(1, checker.SELFTEST_POOL_SHARDS + 1)])
+
+    def test_pool_shards_partition_uneven_populations_without_reordering(self):
+        items = list(range(2 * checker.SELFTEST_POOL_SHARDS + 3))
+        shards = [checker._pool_slice(items, shard)
+                  for shard in range(1, checker.SELFTEST_POOL_SHARDS + 1)]
+        self.assertCountEqual([item for shard in shards for item in shard], items)
+        self.assertEqual(shards, [sorted(shard) for shard in shards])
+        self.assertEqual(checker._pool_slice(items, None), items)
+
+    def test_malformed_shards_fail_instead_of_counting_as_an_empty_pass(self):
+        for raw in ("", "0", "01", "-1", str(checker.SELFTEST_POOL_SHARDS + 1), "unknown"):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                checker._selftest_shard(raw)
 
 
 if __name__ == "__main__":
