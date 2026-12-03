@@ -676,8 +676,16 @@ Chart implementation and product verification are tracked by `syzygy-ea4w.5`.
 With the quantitative figures version effective, Polaris has 39 requirements and 879 scenarios.
 
 [Lean dossier amendment 2.93](openspec/changes/polaris-lean-dossier-successor) is agent-adopted in A-387.
-The separately selected operator-agent form follows declared reading questions and links screened evidence from those routes. Its design and fidelity verdicts bind distinct subjects. Existing run forms keep their recorded artifacts. [Review disposition](docs/reviews/syzygy-jcgd-7/R-JCGD-7-LEAN-DISPOSITION.md)
-Lean implementation and reader verification are tracked by `syzygy-jcgd.8` and `syzygy-jcgd.9`.
+[Observed] A-387 specifies a separately selected local operator-agent form.
+It follows declared reading questions, links screened evidence and binds design
+and fidelity verdicts to distinct subjects. Archived and in-flight runs retain
+their versioned artifacts and renderer. See the
+[review disposition](docs/reviews/syzygy-jcgd-7/R-JCGD-7-LEAN-DISPOSITION.md)
+and [page scope](openspec/README.md#lean-local-dossier-scope).
+
+Lean activation is pending. The [dossier core and skill placement](.syzygy/map/topology-candidates/03-kernel-and-surfaces.md#polaris-dossier-placement)
+follows A-384. The installed skill handoff, core implementation and real reader
+verification are tracked by `syzygy-jcgd.6`, `syzygy-jcgd.8` and `syzygy-jcgd.9`.
 
 With the Lean dossier form version effective, Polaris has 39 requirements and 888 scenarios.
 

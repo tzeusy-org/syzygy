@@ -1,6 +1,6 @@
 # 03 — One Kernel, Three Surfaces
 
-> **Reviewed draft — grounded in proposed foundational contracts (currency note, not an ordering precondition: this bundle's own gate is §2 act 3 of the acceptance record and does not wait on the RFC act).** Reviewed fresh-context (reviews 5–7, dispositions recorded); updated at the rev7 rework for the corrected contracts (D1 historical scope, five governance categories, walkthrough three-way split, captured external confirmation, `Base` scenario context). Becomes canonical only by its **own owner act** — `ACCEPT TOPOLOGY: <bundle-manifest-digest>`, binding the exact digest of every file in the bundle — never implicitly on the RFC gate (RFC3-16: this stamp is a self-declaration; effective status lives in the owner-act record).
+> **Candidate topology — grounded in proposed foundational contracts.** Reviewed fresh-context (reviews 5–7, dispositions recorded); updated at the rev7 rework for the corrected contracts (D1 historical scope, five governance categories, walkthrough three-way split, captured external confirmation, `Base` scenario context). **Currency note, 2026-12-03.** The earlier act-3 offering is historical. VIS-4 governs current topology decisions. The full bundle remains a candidate.
 >
 > Rendering: Mermaid is the durable, renderable fallback chosen for this phase; an Excalidraw + SVG upgrade is a tracked follow-up.
 
@@ -62,6 +62,27 @@ the same facts for the same selection at one evaluation.
   - They agree on entities, edges, labels, tiers, reasons, freshness, and
     counts.
   - Disagreement is release-blocking under the trust floor.
+
+## Polaris dossier placement
+
+[Observed] The [Syzygy CLI dispatcher](../../../apps/syzygy/src/main.ts)
+routes `syzygy dossier` and `syzygy polaris` to
+the dossier command family in [`packages/polaris-dossier`](../../../packages/polaris-dossier).
+The operator-agent skill has checked-in entries in the
+[Claude Code catalog](../../../.claude/skills/polaris-dossier/SKILL.md)
+and the [Codex catalog](../../../.codex/skills/polaris-dossier/SKILL.md).
+These placements are for the dossier workflow associated with the intent and
+comprehension surface.
+
+[Observed] [A-384's direction](../../../openspec/changes/polaris-lean-rescope)
+places pinning, source admission and screening, quote checking, fidelity
+receipts and close in the dossier core. It places reading questions, page
+choice and page authoring in the skill. An independent reviewer supplies the
+rendered design verdict. [A-387's Lean local form](../../../openspec/changes/polaris-lean-dossier-successor)
+specifies this boundary for an explicitly selected run. Existing forms retain
+their recorded renderers, artifacts and review identities. See
+[Polaris implementation status](../../../PROJECT-STATUS.md#generalized-polaris-generation)
+for implementation and reader verification.
 
 ## [target] vs already true
 
