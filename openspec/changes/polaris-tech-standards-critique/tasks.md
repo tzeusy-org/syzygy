@@ -1,0 +1,9 @@
+# Verify the evidence-bound critique
+
+- [x] Independently review the frozen specification and its security, archive and fidelity dependencies. Preserve the findings and their dispositions in the adoption evidence.
+- [ ] Bind the adopted requirement to its version tag and the effective scenario census. Verify the predecessor and reversibility against a clean protected checkout.
+- [ ] Use a synthetic pinned tree with every planning kind, withheld planning material and implementation. Census all admitted identities and planning-role actions before issue. Test an indirect implementation read, readable working directory and previously exposed context separately. Confirm packet construction does not execute observed code. Compare both briefs with frozen criteria and apply the same incorrect bytes to both.
+- [ ] Exercise conflicting form, pin, policy and sketch digests on resume. Interrupt the durable sketch write and inspect comparison issue at the interruption. Race two distinct sketches and check every issued or reissued comparison against the first durable subject.
+- [ ] Exercise every assertion and row type with a fixture-defined support map. Check missing, path-only and irrelevant citations. Check distinct labeled rows and independent support findings. Rebuild the current fidelity subject, substitute each digest and a matching-digest wrong role or packet, then test stale-only and both stale/current delivery orders.
+- [ ] Follow the engineering-quality route to the checked rows and their evidence. Inspect reader and machine parity for comparison refusal, missing fidelity, broken references, resolving drift and withheld references. Check the historical run's issued brief, route, renderer and receipts against their saved bytes.
+- [ ] Run the protected repository check battery on the exact deliverable. Report the subject and results before closing syzygy-ea4w.4.

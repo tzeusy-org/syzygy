@@ -4436,6 +4436,21 @@ LEAN_DOSSIER_REPLACES = tuple(POLARIS_ID + ordinal for ordinal in ("003", "004",
 LEAN_DOSSIER_SUBJECTS = {
     LEAN_DOSSIER_SPEC: "5e941dd40282e81ac467b4552a6cab8b32ab2e0cc6df593c6d893e35b63eaa12",
 }
+
+TECH_CRITIQUE_CHANGE = "polaris-tech-standards-critique"
+TECH_CRITIQUE_HOME = f"{CHANGES}/{TECH_CRITIQUE_CHANGE}"
+TECH_CRITIQUE_SPEC = f"{TECH_CRITIQUE_HOME}/proposed/polaris-generation/spec.md"
+TECH_CRITIQUE_UNION = f"{TECH_CRITIQUE_HOME}/GOVERNING-DEPENDENCIES.json"
+TECH_CRITIQUE_TAG = "polaris-dossier-tech-standards-critique-v2.94"
+TECH_CRITIQUE_STATUS_PREFIX = f"[Tech Standards Critique amendment 2.94]({TECH_CRITIQUE_HOME})"
+TECH_CRITIQUE_INDEX_PREFIX = f"| [`{TECH_CRITIQUE_CHANGE}`]("
+TECH_CRITIQUE_COUNT_SCOPE = "With the Tech Standards Critique"
+TECH_CRITIQUE_COUNT_PREFIX = f"{TECH_CRITIQUE_COUNT_SCOPE} version effective, Polaris has "
+TECH_CRITIQUE_ID = POLARIS_ID + "049"
+TECH_CRITIQUE_SUBJECTS = {
+    TECH_CRITIQUE_SPEC: "01b59b46f68d5388183b6c857810ea1cf571e4ce436ec8a8bfea0c4616aedce8",
+}
+
 LEAN_DOSSIER_PREDECESSORS = (
     ('openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md',
      'a8199646c3b7953e8c4101d70d0307813dd1b3927d0b403f76c22d280dd6a89b',
@@ -6671,6 +6686,33 @@ def lean_dossier_binding(root):
     )
 
 
+def is_tech_critique_row(line):
+    return _is_reviewed_version_row(line, TECH_CRITIQUE_TAG, TECH_CRITIQUE_SUBJECTS)
+
+
+def tech_critique_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_tech_critique_row(line)]
+
+
+def tech_critique_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), TECH_CRITIQUE_TAG,
+                                    TECH_CRITIQUE_SUBJECTS, plain_revert=True)
+    return None
+
+
+def tech_critique_binding(root):
+    """Apply the reviewed critique only over the effective Lean form."""
+    return _reviewed_version_binding(
+        root, tech_critique_rows(root), tech_critique_disposition,
+        version_tag=TECH_CRITIQUE_TAG, subjects_map=TECH_CRITIQUE_SUBJECTS, spec=TECH_CRITIQUE_SPEC,
+        predecessor=lean_dossier_binding, predecessor_label="v2.93 Lean dossier",
+        version="v2.94", label="Tech Standards Critique",
+    )
+
+
 def attended_view_delta(root, findings):
     """Count the replacement against the exact v2.85 member with both parsers."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -7991,6 +8033,14 @@ def check_outcomes(root, report):
         subjects_seen += len(LEAN_DOSSIER_SUBJECTS)
     r1 += lean_records
     r2 += lean_subjects
+    tech_critique, critique_records, critique_subjects = tech_critique_binding(root)
+    if tech_critique_disposition(root, tech_critique_rows(root)):
+        records += 2
+    elif tech_critique is not None or critique_records or critique_subjects:
+        records += 1
+        subjects_seen += len(TECH_CRITIQUE_SUBJECTS)
+    r1 += critique_records
+    r2 += critique_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -8575,6 +8625,32 @@ def compose_url_source_by_name(current, text):
 
 
 FIGURE_REPLACES = (POLARIS_ID + "034",)
+
+
+def tech_critique_member(text, findings):
+    """Read one added requirement and its scenarios by both block parsers."""
+    by_id = _polaris_blocks_regex(text)
+    by_name = [(b["section"], b["ids"], b["name"], b["scenarios"])
+               for b in _polaris_blocks_manual(text)]
+    if (by_id != by_name or len(by_id) != 1
+            or by_id[0][:2] != ("ADDED", [TECH_CRITIQUE_ID])):
+        findings.append(f"Tech Standards Critique: expected exactly one ADDED {TECH_CRITIQUE_ID}")
+        return None
+    _section, _ids, name, scenarios = by_id[0]
+    if not scenarios or len(scenarios) != len(set(scenarios)):
+        findings.append("Tech Standards Critique: scenario titles are empty or repeated")
+        return None
+    return {"name": name, "scenarios": scenarios}
+
+
+def compose_tech_critique(current, member, findings):
+    """Add the selected member while preserving the predecessor population."""
+    name = " ".join(member["name"].split()).casefold()
+    names = {" ".join(row["name"].split()).casefold() for row in current.values()}
+    if TECH_CRITIQUE_ID in current or name in names:
+        findings.append("Tech Standards Critique: addition collides with a predecessor identity")
+        return current
+    return {**current, TECH_CRITIQUE_ID: member}
 
 
 def compose_figure_by_id(current, text, replaces=FIGURE_REPLACES):
@@ -9953,6 +10029,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, lean_dossier, LEAN_DOSSIER_REPLACES)
             pa += extra_a
             pb += extra_b
+        tech_critique, critique_records, critique_subjects = tech_critique_binding(root)
+        findings += critique_records + critique_subjects
+        if tech_critique is not None:
+            member = tech_critique_member(tech_critique, findings)
+            if member is not None:
+                a = compose_tech_critique(a, member, pa)
+                b = compose_tech_critique(b, member, pb)
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -10031,6 +10114,12 @@ def vbase_screening_projects(root, pop, findings):
             findings.append("POLARIS Lean dossier: an effective replacement seat is missing")
             return pop, None
         projected_from = {**current, **prior}
+    tech_critique, _records, _subjects = tech_critique_binding(root)
+    if tech_critique is not None:
+        if TECH_CRITIQUE_ID not in projected_from:
+            findings.append("POLARIS: the adopted Tech Standards Critique requirement is missing")
+            return pop, None
+        projected_from = {ident: row for ident, row in projected_from.items() if ident != TECH_CRITIQUE_ID}
     urlalign_amendment, _records, _subjects = urlalign_binding(root)
     if urlalign_amendment is not None:
         projected_from = urlalign_population(root, projected_from, findings)
@@ -10402,6 +10491,11 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS Lean dossier: selected census projections disagree")
         selected_population = by_id
+    if tech_critique is not None:
+        member = tech_critique_member(tech_critique, findings)
+        if member is None:
+            return pop, None
+        selected_population = compose_tech_critique(selected_population, member, findings)
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -10901,6 +10995,13 @@ def polaris_expected(root, findings):
         n_scen += charts_delta(root, findings)
     if lean_dossier_binding(root)[0] is not None:
         n_scen += lean_dossier_delta(root, findings)
+    tech_critique, _records, _subjects = tech_critique_binding(root)
+    if tech_critique is not None:
+        member = tech_critique_member(tech_critique, findings)
+        if member is not None:
+            ids.add(TECH_CRITIQUE_ID)
+            n_req += 1
+            n_scen += len(member["scenarios"])
     return n_req, n_scen, ids
 
 
@@ -11303,6 +11404,9 @@ def check_generated(root, pop, report):
     lean_dossier, _records, _subjects = lean_dossier_binding(root)
     if lean_dossier is not None:
         files += tracked(root, LEAN_DOSSIER_HOME)
+    tech_critique, _records, _subjects = tech_critique_binding(root)
+    if tech_critique is not None:
+        files += tracked(root, TECH_CRITIQUE_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -11420,7 +11524,8 @@ def check_generated(root, pop, report):
                         (architecture_map, ARCHITECTURE_MAP_UNION),
                         (system_map_inventory, SYSTEM_MAP_INVENTORY_UNION),
                         (test_name_layouts, TEST_NAME_LAYOUTS_UNION), (charts, CHARTS_UNION),
-                        (lean_dossier, LEAN_DOSSIER_UNION)):
+                        (lean_dossier, LEAN_DOSSIER_UNION),
+                        (tech_critique, TECH_CRITIQUE_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -12886,6 +12991,24 @@ def check_routes(root, pop, report):
         examined += 2
         if any("is agent-adopted" in line for line in lean_fields) or any("Agent adoption" in line for line in lean_rows):
             findings.append("The Lean dossier is described as adopted while it is not in force")
+    tech_critique, _records, _subjects = tech_critique_binding(root)
+    critique_fields = scoped_route_lines(status, (TECH_CRITIQUE_STATUS_PREFIX,))
+    critique_rows = rows.get(TECH_CRITIQUE_CHANGE, [])
+    if tech_critique is not None:
+        examined += 2
+        identity = tech_critique_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{TECH_CRITIQUE_TAG}`. |"
+        if len(critique_rows) != 1 or adoption_cell not in critique_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the Tech Standards Critique to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or critique_fields != [
+                f"{TECH_CRITIQUE_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the Tech Standards Critique to {identity}")
+    elif TECH_CRITIQUE_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in critique_fields) or any(
+                "Agent adoption" in line for line in critique_rows):
+            findings.append("The Tech Standards Critique is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -13081,6 +13204,15 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if tech_critique is not None:
+            member = tech_critique_member(tech_critique, findings)
+            if scoped_route_lines(status, (TECH_CRITIQUE_COUNT_SCOPE,)) != [
+                    f"{TECH_CRITIQUE_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact Tech Standards Critique census")
+            if member is not None:
+                want = (str(int(want[0]) - 1), str(int(want[1]) - len(member["scenarios"])))
+        elif scoped_route_lines(status, (TECH_CRITIQUE_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a Tech Standards Critique census while it is not in force")
         if lean_dossier_binding(root)[0] is not None:
             if scoped_route_lines(status, (LEAN_DOSSIER_COUNT_SCOPE,)) != [
                     f"{LEAN_DOSSIER_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -13843,6 +13975,31 @@ def _pin_git_root(root):
     return str(Path(root) if (Path(root) / ".git").exists() else _CHECKER_CLONE)
 
 
+def read_reviewed_subject_pin(root, commit, path):
+    """Read one local pin for a consumer that does not run the R8 census."""
+    git_root = _pin_git_root(root)
+    _read_pins(git_root, [(commit, path)])
+    return _PIN_READS[(git_root, commit, path)]
+
+
+def tech_critique_tag_pin_failure(root, commit):
+    """A staged addition has no tag yet. A present tag must name its exact pin."""
+    git_root = _pin_git_root(root)
+    ref = f"refs/tags/{TECH_CRITIQUE_TAG}"
+    try:
+        present = subprocess.run(["git", "-C", git_root, "show-ref", "--verify", "--quiet", ref],
+                                 env=_git_env(), capture_output=True)
+        if present.returncode == 1:
+            return None
+        target = subprocess.run(["git", "-C", git_root, "rev-parse", "--verify", f"{ref}^{{commit}}"],
+                                env=_git_env(), capture_output=True, check=True)
+        if target.stdout.decode("ascii").strip() == commit:
+            return None
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return f"Tech Standards Critique: tag `{TECH_CRITIQUE_TAG}` does not resolve to pinned `{commit}`"
+
+
 def check_row_pins(root, report):
     findings = []
     population, sites, strays = _reviewed_bindings()
@@ -13882,6 +14039,9 @@ def check_row_pins(root, report):
             elif got != digest:
                 findings.append(f"{label}: {identity} pins `{oid}`, whose `{rel}` is sha256 "
                                 f"{got}, not the reviewed subject {digest}")
+        if TECH_CRITIQUE_SPEC in subjects:
+            if failure := tech_critique_tag_pin_failure(root, oid):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -14046,7 +14206,8 @@ def inputs(root):
               ARCHITECTURE_MAP_UNION, *ARCHITECTURE_MAP_SUBJECTS,
               SYSTEM_MAP_INVENTORY_UNION, *SYSTEM_MAP_INVENTORY_SUBJECTS,
               TEST_NAME_LAYOUTS_UNION, *TEST_NAME_LAYOUTS_SUBJECTS, CHARTS_UNION, *CHARTS_SUBJECTS,
-              LEAN_DOSSIER_UNION, *LEAN_DOSSIER_SUBJECTS}
+              LEAN_DOSSIER_UNION, *LEAN_DOSSIER_SUBJECTS,
+              TECH_CRITIQUE_UNION, *TECH_CRITIQUE_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -22152,7 +22313,7 @@ def attended_view_cases(tmp, witnesses, failures):
 
 def complete_member_cases(tmp, witnesses, failures, *, name, member, tag, is_row, binding, count_delta,
                           disposition, prior_version, is_prior_row, prior_binding, added, old, new,
-                          member_count=1):
+                          member_count=1, operation="MODIFIED"):
     """Exercise exact predecessor, reviewed-member and rollback checks."""
     global _VBASE_SELFTEST_GIT_ROOT
     original = read_text(ROOT, member)
@@ -22174,13 +22335,15 @@ def complete_member_cases(tmp, witnesses, failures, *, name, member, tag, is_row
         _complete_member_controls(tree, witnesses, failures, name=name, member=member, tag=tag,
                                   is_row=is_row, binding=binding, count_delta=count_delta, disposition=disposition,
                                   prior_version=prior_version, is_prior_row=is_prior_row, prior_binding=prior_binding,
-                                  added=added, old=old, new=new, original=original, member_count=member_count)
+                                  added=added, old=old, new=new, original=original, member_count=member_count,
+                                  operation=operation)
     finally:
         _VBASE_SELFTEST_GIT_ROOT = saved_git_root
 
 
 def _complete_member_controls(tree, witnesses, failures, *, name, member, tag, is_row, binding, count_delta,
-                              disposition, prior_version, is_prior_row, prior_binding, added, old, new, original, member_count):
+                              disposition, prior_version, is_prior_row, prior_binding, added, old, new,
+                              original, member_count, operation):
     ledger = tree / AGENT_ADOPTIONS
     pending = "".join(line for line in ledger.read_text().splitlines(keepends=True)
                       if not is_row(line))
@@ -22204,8 +22367,8 @@ def _complete_member_controls(tree, witnesses, failures, *, name, member, tag, i
     subject, r1, r2 = binding(tree)
     findings = []
     delta = count_delta(tree, findings)
-    expected = ("one exact MODIFIED requirement" if member_count == 1
-                else f"{member_count} exact MODIFIED requirements")
+    expected = (f"one exact {operation} requirement" if member_count == 1
+                else f"{member_count} exact {operation} requirements")
     record("effective", AGENT_ADOPTIONS, "<no row>", row, f"{expected} and delta +{added}",
            r1 + r2 + findings,
            subject == original and not r1 and not r2 and not findings and delta == added, baseline=True)
@@ -22308,6 +22471,21 @@ def lean_dossier_cases(tmp, witnesses, failures):
         prior_version="v2.92", is_prior_row=is_charts_row, prior_binding=charts_binding,
         added=9, old="A lean quote instead carries the pinned commit",
         new="A lean quote instead carries the current branch", member_count=len(LEAN_DOSSIER_REPLACES),
+    )
+
+
+def tech_critique_cases(tmp, witnesses, failures):
+    def count_delta(root, findings):
+        member = tech_critique_member(read_text(root, TECH_CRITIQUE_SPEC) or "", findings)
+        return len(member["scenarios"]) if member is not None else 0
+
+    complete_member_cases(
+        tmp, witnesses, failures, name="tech-standards-critique", member=TECH_CRITIQUE_SPEC,
+        tag=TECH_CRITIQUE_TAG, is_row=is_tech_critique_row, binding=tech_critique_binding,
+        count_delta=count_delta, disposition=tech_critique_disposition,
+        prior_version="v2.93", is_prior_row=is_lean_dossier_row, prior_binding=lean_dossier_binding,
+        added=15, old="binds that first durable sketch digest",
+        new="binds the most recently submitted sketch digest", operation="ADDED",
     )
 
 
@@ -23744,7 +23922,8 @@ def project_source_example_history(root):
                               and not is_system_map_inventory_row(line.rstrip("\n"))
                               and not is_test_name_layouts_row(line.rstrip("\n"))
                               and not is_charts_row(line.rstrip("\n"))
-                              and not is_lean_dossier_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_lean_dossier_row(line.rstrip("\n"))
+                              and not is_tech_critique_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -23765,7 +23944,8 @@ def project_source_example_history(root):
                 SYSTEM_MAP_INVENTORY_STATUS_PREFIX, SYSTEM_MAP_INVENTORY_COUNT_SCOPE,
                 TEST_NAME_LAYOUTS_STATUS_PREFIX, TEST_NAME_LAYOUTS_COUNT_SCOPE,
                 CHARTS_STATUS_PREFIX, CHARTS_COUNT_SCOPE,
-                LEAN_DOSSIER_STATUS_PREFIX, LEAN_DOSSIER_COUNT_SCOPE)
+                LEAN_DOSSIER_STATUS_PREFIX, LEAN_DOSSIER_COUNT_SCOPE,
+                TECH_CRITIQUE_STATUS_PREFIX, TECH_CRITIQUE_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -23776,7 +23956,7 @@ def project_source_example_history(root):
                                                        ATTENDED_VIEW_INDEX_PREFIX, PILLAR_ACCOUNTING_INDEX_PREFIX,
                                                        ARCHITECTURE_MAP_INDEX_PREFIX, SYSTEM_MAP_INVENTORY_INDEX_PREFIX,
                                                        TEST_NAME_LAYOUTS_INDEX_PREFIX, CHARTS_INDEX_PREFIX,
-                                                       LEAN_DOSSIER_INDEX_PREFIX)) else line
+                                                       LEAN_DOSSIER_INDEX_PREFIX, TECH_CRITIQUE_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -24442,6 +24622,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: test_name_layouts_cases(tmp, w, f),
         lambda w, f: charts_cases(tmp, w, f),
         lambda w, f: lean_dossier_cases(tmp, w, f),
+        lambda w, f: tech_critique_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)
