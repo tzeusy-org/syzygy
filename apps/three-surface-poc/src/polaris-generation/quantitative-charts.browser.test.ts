@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
 import { sha256 } from '@syzygy/support';
 import { gitBlobObjectId } from '@syzygy/polaris-generation-core';
-import { generationSourcesForBody, type QuantitativeChart, type QuantitativeCharts, type QuantitativeMark } from '@syzygy/polaris-generation-core/live';
+import { generationSourcesForBody, type QuantitativeChart, type QuantitativeCharts, type QuantitativeEndpoint, type QuantitativeMark } from '@syzygy/polaris-generation-core/live';
 import { findBrowserExecutable, launchBrowser } from '../cdp-browser.js';
 import { readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
@@ -18,7 +18,7 @@ const BODY = 'request:\n  timeoutMs: ' + LONG_AMOUNT + '\n';
 const pin = 'c'.repeat(40);
 const home = { kind: 'section', target: 'one' } as const;
 
-function chartSite() {
+function chartSite(matrix = false) {
   const { sources, local } = readingInput();
   const source = generationSourcesForBody({
     path: LONG_PATH, repositoryId: 'synthetic:reading', revision: pin, evaluationId: 'synthetic-evaluation:reading', body: BODY,
@@ -51,18 +51,65 @@ function chartSite() {
     samples: chartRows.map(({ sample }, i) => ({ id: sample, label: 'Sample ' + (i + 1), position: { state: 'categorical' } })),
     series: [{ id: 'series-1', label: 'Series 1' }], marks: chartRows, segments: [], stacks: [],
   };
+  const figures = matrix
+    ? (['bar', 'stacked-bar', 'line'] as const).flatMap((kind, i) => [2, 5, 12].map((count, j) => resizedChart(chart, kind, count, i * 3 + j + 1)))
+    : [chart];
   const quantitativeCharts: QuantitativeCharts = {
     format: 'polaris-dossier-quantitative-charts/1', evaluation: { run: 'run-test', repositoryId: 'synthetic:reading', pin, draftSha256: 'd'.repeat(64), asOf: '2026-12-03T15:00:00.000Z' },
-    provenance: 'chart-curated', role: 'presentation-artifact', citation: 'non-citable', figures: [chart],
+    provenance: 'chart-curated', role: 'presentation-artifact', citation: 'non-citable', figures,
   };
-  const draft = { ...local.draft, diagrams: [{
+  const draft = { ...local.draft, diagrams: figures.map((chart) => ({
     id: chart.id, sectionId: 'one', kind: chart.kind, title: chart.title, relationship: chart.question,
     disposition: { kind: 'produced', assetIds: [] }, nodes: [], edges: [],
-  }] } as unknown as typeof local.draft;
+  })) } as unknown as typeof local.draft;
   const witness = chartRows[0]!;
   if (witness.state !== 'available' || witness.anchor.kind !== 'yaml') throw Error('Missing fixture witness');
   const sourceAnchors = new Map([...local.sourceAnchors, [source.sourceId, witness.anchor.evidence]]);
   return { quantitativeCharts, ...renderLocalDossier({ sources: [...sources, source], local: { ...local, draft, sourceAnchors, quantitativeCharts } }) };
+}
+
+function resizedChart(chart: QuantitativeChart, kind: QuantitativeChart['kind'], count: number, ordinal: number): QuantitativeChart {
+  const id = 'chart-' + ordinal;
+  const series = kind === 'bar' ? chart.series : [...chart.series, { id: 'series-2', label: 'Series 2' }];
+  const samples = Array.from({ length: count }, (_, i) => ({
+    id: 'sample-' + (i + 1), label: 'Sample ' + (i + 1), position: kind === 'line'
+      ? { state: 'inferred' as const, coordinate: String(i * i) } : { state: 'categorical' as const },
+  }));
+  const scope = { kind: 'directory', path: 'settings'.repeat(56) } as const;
+  const anchor = chart.marks[0] as Extract<QuantitativeMark, { state: 'available' }>;
+  const marks = samples.flatMap((sample, i) => series.map((series, j): QuantitativeMark => {
+    const mark = id + '-' + sample.id + '-' + series.id;
+    if (kind === 'stacked-bar') return { ...anchor, id: mark, sample: sample.id, series: series.id, amount: j === 0 ? '-12' : '15',
+      label: 'inferred', freshness: 'as-of-evaluation', basis: 'authored', anchor: { kind: 'estimate-claim', claim: 'forms', partition: {
+        kind: 'derived-tree-fact', scope: j === 0 ? { kind: 'root' } : scope, fact: j === 0 ? '_tree-root' : '_tree-unit-1',
+        rule: 'top-level-unit', ruleVersion: 1, recordSha256: '9'.repeat(64), targetState: pin, currencyBound: 'pinned-revision',
+        policy: { policyId: 'fixture-currency', policyVersion: '1', sha256: '8'.repeat(64) },
+      } },
+    };
+    return { ...anchor, id: mark, sample: sample.id, series: series.id, amount: i === 0 && j === 0 ? LONG_AMOUNT : String(i * 3 + j) };
+  }));
+  const endpoint = (mark: QuantitativeMark, sign: 'positive' | 'negative', end: string): QuantitativeEndpoint => ({
+    id: mark.id + '-' + sign, amount: end, label: 'inferred', memberCount: 1, members: [{ mark: mark.id, start: '0', end }],
+    composition: {
+      labels: { observed: 0, inferred: 1, unknown: 0 },
+      tiers: { 'gate-backed': 0, 'report-fact': 0, 'reduced-fidelity': 0, 'asserted-by-worker': 0, 'declared-only': 0, suspended: 0, untiered: 1 },
+      reasons: {}, freshness: { 'current-pinned-evaluation': 0, 'as-of-evaluation': 1, stale: 0, unknown: 0 },
+      siblings: { 'dismissed-by-decision': 0, 'unadopted-draft': 0, 'editorial-draft': 0 }, challengePending: 0,
+    },
+  });
+  return {
+    ...chart, id, kind, selection: { figure: id, home }, series, samples, marks,
+    ...(kind === 'stacked-bar' ? { title: 'Estimated change in eligible Git blob count', question: 'How might eligible Git blob counts change?',
+      unit: 'files', measure: 'estimated-file-count-change', population: 'Counts eligible Git blob entries from pinned paths and modes. Body admission is evaluated separately.' } : {}),
+    axis: kind === 'line' ? { kind: 'numeric', basis: 'authored-reference', unit: 'ordinal-index' } : { kind: 'categorical' },
+    segments: kind === 'line' ? samples.slice(1).flatMap((_, i) => series.map((series, j) => ({
+      id: id + '-segment-' + (i + 1) + '-' + (j + 1), series: series.id, from: marks[i * 2 + j]!.id, to: marks[(i + 1) * 2 + j]!.id,
+    }))) : [],
+    stacks: kind === 'stacked-bar' ? samples.map(({ id: sample }, i) => ({
+      sample, expectedSlots: 2, state: 'available', negative: endpoint(marks[i * 2]!, 'negative', '-12'),
+      positive: endpoint(marks[i * 2 + 1]!, 'positive', '15'),
+    })) : [],
+  };
 }
 
 const FOOTPRINT = `(() => {
@@ -143,6 +190,58 @@ it.skipIf(executable === undefined)('fits exact quantitative marks or wrapping t
           await page.press('Enter');
           expect(await page.evaluate('location.href')).toBe(target);
           expect(await page.evaluate("document.getElementById(location.hash.slice(1)) !== null")).toBe(true);
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 120_000);
+
+it.skipIf(executable === undefined)('directly measures all three chart kinds at the compact, intermediate and oversized extents', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'polaris-quantitative-matrix-'));
+  try {
+    const { files, quantitativeCharts } = chartSite(true);
+    expect(JSON.parse(files.get(LOCAL_MACHINE_VIEW)!).quantitativeCharts).toEqual(quantitativeCharts);
+    for (const [file, content] of files) {
+      await mkdir(dirname(join(directory, file)), { recursive: true });
+      await writeFile(join(directory, file), content);
+    }
+    const browser = await launchBrowser(executable!);
+    try {
+      const page = await browser.newPage();
+      const url = pathToFileURL(join(directory, 'index.html')).href;
+      for (const theme of ['light', 'dark'] as const) {
+        for (const [viewport, column] of [[1440, 966], [390, 261]] as const) {
+          await page.setViewport(viewport, 844);
+          await page.emulateMedia('', theme);
+          await page.navigate(url);
+          const volumes = await page.evaluate(`[...document.querySelectorAll('figure[data-chart]')].map(figure => {
+            const svg = figure.querySelector('svg'), parent = svg.parentElement;
+            const selected = getComputedStyle(svg).display !== 'none';
+            const ink = [...svg.querySelectorAll('text,path,circle,rect')].map(element => element.getBBox());
+            const text = [...figure.querySelectorAll('.chart-values li[data-chart-slot]')];
+            return { kind: figure.dataset.chartKind, selected, column: parent.clientWidth, width: svg.width.baseVal.value,
+              overflow: parent.scrollWidth > parent.clientWidth, clipped: selected && ink.some(b =>
+                b.x < 0 || b.y < 0 || b.x + b.width > svg.width.baseVal.value || b.y + b.height > svg.height.baseVal.value),
+              textSize: Number.parseFloat(getComputedStyle(text[0]).fontSize),
+              rows: text.length, graphicCount: ink.length, scroll: document.documentElement.scrollWidth > innerWidth };
+          })`);
+          expect(volumes, theme + ' ' + viewport).toEqual(quantitativeCharts.figures.map(({ kind, marks, samples }) => {
+            const width = 76 + 80 * samples.length;
+            return { kind, selected: width <= column, column, width, overflow: false, clipped: false,
+              textSize: 13, rows: marks.length, graphicCount: expect.any(Number), scroll: false };
+          }));
+          const legend = await page.evaluate("document.querySelector('figure[data-chart-kind=line] .chart-key').textContent");
+          expect(legend).toContain('Series 1: circle and solid line · Series 2: square and long dashes');
+          const endpoints = "document.querySelector('figure[data-chart-kind=stacked-bar] .chart-values')";
+          expect(await page.evaluate(endpoints + ".querySelectorAll('details').length")).toBe(4);
+          expect(await page.evaluate(endpoints + ".querySelector('[data-chart-endpoint]').textContent")).toContain('15 files · Inferred · 1 contributor(s)');
+          await page.evaluate(endpoints + ".querySelector('summary').focus()");
+          await page.press('Enter');
+          expect(await page.evaluate(endpoints + ".querySelector('details').open")).toBe(true);
         }
       }
     } finally {

@@ -104,5 +104,7 @@ export interface QuantitativeCharts {
   readonly figures: readonly QuantitativeChart[];
 }
 
+export const QUANTITATIVE_MAX_SAMPLES = 12;
+
 /** The nominal drawing at 13 CSS pixels. A narrower column uses the wrapping text geometry. */
 export const quantitativeFigureWidth = (samples: number): number => 76 + 80 * samples;

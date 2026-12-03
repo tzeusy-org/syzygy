@@ -47,6 +47,6 @@ export { classDecision, codeContentExempt, deniedDirectory, documentationExempt,
 export { bodyLines, compileEveryOffsetMatcher, MAX_MATCHES, readConfigurationDetectors, readScopeDetectors, readSecretRedaction, redactBody, redactionFor, redactionMarker, retainedWithMarkers, spanTouchesWithheld, type DetectorMatch, type EveryOffsetMatcher, type RedactionDetector, type RedactionOutcome, type ScopeDetectorsRead, type SecretRedaction, type SecretRedactionRead, type WholeExclusionCause } from './secret-redaction.js';
 export { pairVisibility, PUBLIC_BY_FORM_ACTS, readSourceVisibility, type SourceVisibility, type SourceVisibilityRead, type VisibilityCarrier } from './source-visibility.js';
 
-export { quantitativeFigureWidth, QUANTITATIVE_SIBLINGS, QUANTITATIVE_TIERS, type QuantitativeChart, type QuantitativeCharts, type QuantitativeEvaluation,
+export { QUANTITATIVE_MAX_SAMPLES, quantitativeFigureWidth, QUANTITATIVE_SIBLINGS, QUANTITATIVE_TIERS, type QuantitativeChart, type QuantitativeCharts, type QuantitativeEvaluation,
   type QuantitativeReason, type QuantitativeSibling, type QuantitativePosition, type QuantitativeComposition, type QuantitativeEndpoint,
   type QuantitativeStack, type QuantitativeMark, type QuantitativeAnchor } from './quantitative-chart.js';

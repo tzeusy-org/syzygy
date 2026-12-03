@@ -5,6 +5,7 @@ import {
 import { anchorAttributes } from './dossier-render-local.js';
 import { escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
+import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 type AvailableMark = Extract<QuantitativeMark, { state: 'available' }>;
 type EvidenceRoute = (anchor: QuantitativeAnchor) => string | undefined;
@@ -90,7 +91,7 @@ function plot(chart: QuantitativeChart, width: number, title: string, descriptio
     '<text class="chart-label" x="4" y="' + number(Math.max(14, zero + 4)) + '">0</text>',
   ];
   if (chart.axis.kind === 'numeric') {
-    svg.push('<text class="chart-label" x="' + LEFT + '" y="157">Authored reference positions</text>');
+    svg.push('<text class="chart-label" x="' + LEFT + '" y="157">Reference positions</text>');
   } else {
     for (const [i, sample] of chart.samples.entries()) {
       svg.push('<text class="chart-label" text-anchor="middle" x="' + number(x(sample.id)!) + '" y="157">S' + (i + 1) + '</text>');
@@ -235,16 +236,13 @@ export function quantitativeChartMarkup(chart: QuantitativeChart, view: Quantita
     + chartText(chart, route) + '</div></figure>';
 }
 
-export const QUANTITATIVE_CHART_CSS = '.quantitative-chart,.chart-forms{min-inline-size:0;overflow-wrap:anywhere}.chart-forms{container-type:inline-size}'
-  + '.quantitative-chart svg.chart-drawing{display:none;max-width:none;min-width:0;background:var(--d-surface-2);border-radius:.35rem}'
-  + '.chart-drawing .chart-axis,.chart-drawing .chart-segment,.chart-drawing .chart-mark{stroke:var(--ink);stroke-width:2}'
+export const QUANTITATIVE_CHART_CSS = `.quantitative-chart,.chart-forms{min-inline-size:${tokens.length.none};overflow-wrap:anywhere}.chart-forms{container-type:inline-size}`
+  + `.quantitative-chart svg.chart-drawing{display:none;max-width:none;min-width:${tokens.length.none};background:var(--d-surface-2);border-radius:${tokens.radius.chartPanel}}`
+  + `.chart-drawing .chart-axis,.chart-drawing .chart-segment,.chart-drawing .chart-mark{stroke:var(--ink);stroke-width:${tokens.line.chartStroke}}`
   + '.chart-drawing .chart-axis,.chart-drawing .chart-segment{fill:none}'
-  + '.chart-drawing .chart-mark-observed{fill:var(--ink)}.chart-drawing .chart-mark-inferred{fill:var(--d-surface-2);stroke-dasharray:3 2}'
-  + '.chart-drawing .chart-series-2{stroke-dasharray:7 3}.chart-drawing .chart-series-3{stroke-dasharray:3 3}.chart-drawing .chart-series-4{stroke-dasharray:8 3 2 3}'
-  + '.chart-drawing .chart-label{font-size:13px;fill:var(--ink);stroke:none}.chart-values,.chart-values ul,.chart-values ol{padding-inline-start:1.25rem}'
-  + '.chart-values,.chart-key,.chart-population{font-size:13px}.chart-values li[data-chart-slot]{display:list-item;padding:.18rem 0 .18rem .3rem;margin:.25rem 0}'
-  + '.chart-values a,.chart-values summary{overflow-wrap:anywhere}.chart-values summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}'
-  + Array.from({ length: 12 }, (_, i) => {
-    const width = quantitativeFigureWidth(i + 1);
-    return '@container (width >= ' + width + 'px){.quantitative-chart[data-chart-width="' + width + '"] svg.chart-drawing{display:block}}';
-  }).join('');
+  + `.chart-drawing .chart-mark-observed{fill:var(--ink)}.chart-drawing .chart-mark-inferred{fill:var(--d-surface-2);stroke-dasharray:${tokens.dash.chartInferred}}`
+  + `.chart-drawing .chart-series-2{stroke-dasharray:${tokens.dash.chartSeriesTwo}}.chart-drawing .chart-series-3{stroke-dasharray:${tokens.dash.chartSeriesThree}}.chart-drawing .chart-series-4{stroke-dasharray:${tokens.dash.chartSeriesFour}}`
+  + `.chart-drawing .chart-label{font-size:${tokens.type.chartLabel};fill:var(--ink);stroke:none}.chart-values,.chart-values ul,.chart-values ol{padding-inline-start:${tokens.spacing.chartListIndent}}`
+  + `.chart-values,.chart-key,.chart-population{font-size:${tokens.type.chartLabel}}.chart-values li[data-chart-slot]{display:list-item;padding:${tokens.spacing.chartRowPad} ${tokens.spacing.none} ${tokens.spacing.chartRowPad} ${tokens.spacing.markInset};margin:${tokens.spacing.tight} ${tokens.spacing.none}}`
+  + `.chart-values a,.chart-values summary{overflow-wrap:anywhere}.chart-values summary:focus-visible{outline:${tokens.line.focus} solid var(--focus);outline-offset:${tokens.line.focus}}`
+  + tokens.quantitativeFormWidths.map(width => `@container (width >= ${width}px){.quantitative-chart[data-chart-width="${width}"] svg.chart-drawing{display:block}}`).join('');

@@ -156,6 +156,35 @@ describe('count evidence and quantitative projection', () => {
     expect(repeated.stacks[0]).toEqual({ sample: 'sample-1', expectedSlots: 2, state: 'unavailable', cause: { kind: 'overlap', reason: 'mapping-coverage-absent' } });
   });
 
+  it('keeps signed disjoint estimate sides exact and withholds both endpoints on either overflow', () => {
+    const project = (amounts: readonly string[]) => {
+      const scopes = [{ kind: 'root' }, { kind: 'directory', path: 'alpha' }, { kind: 'directory', path: 'beta' }];
+      const diagram = {
+        ...figure([], 'stacked-bar'), measure: 'estimated-file-count-change', title: 'Estimated change in eligible Git blob count',
+        question: 'How might eligible Git blob counts change?', relationship: 'How might eligible Git blob counts change?',
+        series: amounts.map((_, i) => ({ id: 'series-' + (i + 1) })),
+        values: amounts.map((quantity, i) => ({
+          sample: 'sample-1', series: 'series-' + (i + 1), estimate: { quantity, scope: scopes[i], claim: 'claim-' + (i + 1) },
+        })),
+      };
+      const source = { ...doc(diagram), sections: [{ id: 'performance', paragraphs: amounts.map((amount, i) => ({
+        ...claim, id: 'claim-' + (i + 1), text: 'Estimate: ' + amount + ' files. Based on the declared migration.',
+      })) }] };
+      return projectQuantitativeCharts(binding, evaluateChartEvidence(source, normalInputs())).figures[0]!;
+    };
+    const complete = project(['3', '-2', '0']);
+    expect(complete.stacks[0]).toMatchObject({
+      state: 'available', positive: { amount: '3', label: 'inferred', memberCount: 1, members: [{ mark: 'chart-1-sample-1-series-1', start: '0', end: '3' }] },
+      negative: { amount: '-2', label: 'inferred', memberCount: 1, members: [{ mark: 'chart-1-sample-1-series-2', start: '0', end: '-2' }] },
+    });
+    expect(complete.marks[2]).toMatchObject({ amount: '0', state: 'available' });
+    for (const amounts of [['700000000000', '600000000000', '-1'], ['-700000000000', '-600000000000', '1']]) {
+      const overflowed = project(amounts);
+      expect(overflowed.stacks[0]).toEqual({ sample: 'sample-1', expectedSlots: 3, state: 'unavailable', cause: { kind: 'bounds' } });
+      expect(overflowed.marks.map((mark) => mark.state === 'available' ? mark.amount : mark.reason)).toEqual(amounts);
+    }
+  });
+
   it('gives one failing component precedence and retires only the count-proved slots with missing or stale records', () => {
     const missing: LocalDerivedStructure = { state: 'missing', revision: PIN, unknownReason: 'missing-evidence' };
     const source = populationFigure([count('0', '_tree-root', { kind: 'root' }), count('2', '_tree-unit-1', { kind: 'directory', path: 'alpha' }, 2)], true);

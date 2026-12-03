@@ -1,3 +1,4 @@
+import { QUANTITATIVE_MAX_SAMPLES } from '@syzygy/polaris-generation-core/live';
 import { checkShape, choice, handle, list, object, one, refs, text, type Schema } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
 import { CHART_QUANTITY_MAX_LENGTH, CHART_QUANTITY_PATTERN, chartCoefficient, type ChartQuantity } from './chart-quantity.js';
@@ -61,7 +62,7 @@ export interface ChartDraft {
 export const isChartKind = (kind: unknown): kind is ChartKind => CHART_KINDS.some((known) => known === kind);
 export const isFileCountMeasure = (measure: ChartMeasure): boolean => CHART_MEASURES[measure].unit === 'files';
 
-const maxSamples = 12, maxSeries = 4;
+const maxSamples = QUANTITATIVE_MAX_SAMPLES, maxSeries = 4;
 const quantity: Schema = { type: 'string', minLength: 1, maxLength: CHART_QUANTITY_MAX_LENGTH, pattern: CHART_QUANTITY_PATTERN };
 const localOrdinal = (prefix: string): Schema => ({ type: 'string', minLength: prefix.length + 2, maxLength: prefix.length + 4,
   pattern: '^' + prefix + '-[1-9][0-9]{0,2}(?![\\s\\S])' });
