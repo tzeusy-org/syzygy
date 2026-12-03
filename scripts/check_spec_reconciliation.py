@@ -4406,6 +4406,21 @@ TEST_NAME_LAYOUTS_SUBJECTS = {
 }
 
 
+CHARTS_CHANGE = "dossier-quantitative-figures"
+CHARTS_HOME = f"{CHANGES}/{CHARTS_CHANGE}"
+CHARTS_SPEC = f"{CHARTS_HOME}/proposed/polaris-generation/spec.md"
+CHARTS_UNION = f"{CHARTS_HOME}/GOVERNING-DEPENDENCIES.json"
+CHARTS_TAG = "polaris-dossier-quantitative-figures-v2.92"
+CHARTS_STATUS_PREFIX = f"[Quantitative figures amendment 2.92]({CHARTS_HOME})"
+CHARTS_INDEX_PREFIX = f"| [`{CHARTS_CHANGE}`]("
+CHARTS_COUNT_SCOPE = "With the quantitative figures"
+CHARTS_COUNT_PREFIX = f"{CHARTS_COUNT_SCOPE} version effective, Polaris has "
+CHARTS_REPLACES = (POLARIS_ID + "034",)
+CHARTS_SUBJECTS = {
+    CHARTS_SPEC: "56b3d20860a9674f70b0e634067a9d12626fa095eb6f9cac7634a3a7fb96bfa4",
+}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -6233,6 +6248,16 @@ def test_name_layouts_delta(root, findings):
     return added
 
 
+def charts_delta(root, findings):
+    """Count the scenarios added by the complete REQ-034 successor."""
+    added = p5_advice_member_delta(read_text(root, TEST_NAME_LAYOUTS_SPEC) or "",
+                                   read_text(root, CHARTS_SPEC) or "")
+    if added is None:
+        findings.append("POLARIS quantitative figures: cannot count predecessor and successor for 034")
+        return 0
+    return added
+
+
 def is_tord_row(line):
     return _is_reviewed_version_row(line, TORD_TAG, TORD_SUBJECTS)
 
@@ -6513,6 +6538,34 @@ def test_name_layouts_binding(root):
         spec=TEST_NAME_LAYOUTS_SPEC, predecessor=system_map_inventory_binding,
         predecessor_label="v2.90 system map candidate inventory",
         version="v2.91", label="test-name layouts",
+    )
+
+
+def is_charts_row(line):
+    return _is_reviewed_version_row(line, CHARTS_TAG, CHARTS_SUBJECTS)
+
+
+def charts_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_charts_row(line)]
+
+
+def charts_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), CHARTS_TAG,
+                                    CHARTS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def charts_binding(root):
+    """Verify the quantitative figures over the effective v2.91 test-name layouts."""
+    return _reviewed_version_binding(
+        root, charts_rows(root), charts_disposition,
+        version_tag=CHARTS_TAG, subjects_map=CHARTS_SUBJECTS,
+        spec=CHARTS_SPEC, predecessor=test_name_layouts_binding,
+        predecessor_label="v2.91 test-name layouts",
+        version="v2.92", label="quantitative figures",
     )
 
 
@@ -7820,6 +7873,14 @@ def check_outcomes(root, report):
         subjects_seen += len(TEST_NAME_LAYOUTS_SUBJECTS)
     r1 += test_name_records
     r2 += test_name_subjects
+    charts, chart_records, chart_subjects = charts_binding(root)
+    if charts_disposition(root, charts_rows(root)):
+        records += 2
+    elif charts is not None or chart_records or chart_subjects:
+        records += 1
+        subjects_seen += len(CHARTS_SUBJECTS)
+    r1 += chart_records
+    r2 += chart_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -9768,6 +9829,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, test_name_layouts, TEST_NAME_LAYOUTS_REPLACES)
             pa += extra_a
             pb += extra_b
+        charts, chart_records, chart_subjects = charts_binding(root)
+        findings += chart_records + chart_subjects
+        if charts is not None:
+            a, extra_a = compose_figure_by_id(a, charts, CHARTS_REPLACES)
+            b, extra_b = compose_figure_by_name(b, charts, CHARTS_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -10194,6 +10262,13 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, test_name_layouts, TEST_NAME_LAYOUTS_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS test-name layouts: selected census projections disagree")
+        selected_population = by_id
+    charts, _records, _subjects = charts_binding(root)
+    if charts is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, charts, CHARTS_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, charts, CHARTS_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS quantitative figures: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -10690,6 +10765,8 @@ def polaris_expected(root, findings):
         n_scen += system_map_inventory_delta(root, findings)
     if test_name_layouts_binding(root)[0] is not None:
         n_scen += test_name_layouts_delta(root, findings)
+    if charts_binding(root)[0] is not None:
+        n_scen += charts_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -11086,6 +11163,9 @@ def check_generated(root, pop, report):
     test_name_layouts, _records, _subjects = test_name_layouts_binding(root)
     if test_name_layouts is not None:
         files += tracked(root, TEST_NAME_LAYOUTS_HOME)
+    charts, _records, _subjects = charts_binding(root)
+    if charts is not None:
+        files += tracked(root, CHARTS_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -11202,7 +11282,7 @@ def check_generated(root, pop, report):
                         (pillar_accounting, PILLAR_ACCOUNTING_UNION),
                         (architecture_map, ARCHITECTURE_MAP_UNION),
                         (system_map_inventory, SYSTEM_MAP_INVENTORY_UNION),
-                        (test_name_layouts, TEST_NAME_LAYOUTS_UNION)):
+                        (test_name_layouts, TEST_NAME_LAYOUTS_UNION), (charts, CHARTS_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -12639,6 +12719,21 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in test_name_fields) or any(
                 "Agent adoption" in line for line in test_name_rows):
             findings.append("The test-name layout amendment is described as adopted while it is not in force")
+    charts, _records, _subjects = charts_binding(root)
+    chart_fields = scoped_route_lines(status, (CHARTS_STATUS_PREFIX,))
+    chart_rows = rows.get(CHARTS_CHANGE, [])
+    if charts is not None:
+        examined += 2
+        identity = charts_rows(root)[0][0]
+        if not any(Path(AGENT_ADOPTIONS).name in line and CHARTS_TAG in line for line in chart_rows):
+            findings.append(f"`{OPENSPEC_README}` does not route the quantitative figures to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or chart_fields != [f"{CHARTS_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the quantitative figures to {identity}")
+    elif CHARTS_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in chart_fields) or any(
+                "Agent adoption" in line for line in chart_rows):
+            findings.append("The quantitative figures amendment is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -12834,6 +12929,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if charts_binding(root)[0] is not None:
+            if scoped_route_lines(status, (CHARTS_COUNT_SCOPE,)) != [
+                    f"{CHARTS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact quantitative figures census")
+            want = (want[0], str(int(want[1]) - charts_delta(root, findings)))
+        elif scoped_route_lines(status, (CHARTS_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a quantitative figures census while it is not in force")
         if test_name_layouts_binding(root)[0] is not None:
             if scoped_route_lines(status, (TEST_NAME_LAYOUTS_COUNT_SCOPE,)) != [
                     f"{TEST_NAME_LAYOUTS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -13784,7 +13886,7 @@ def inputs(root):
               PILLAR_ACCOUNTING_UNION, *PILLAR_ACCOUNTING_SUBJECTS,
               ARCHITECTURE_MAP_UNION, *ARCHITECTURE_MAP_SUBJECTS,
               SYSTEM_MAP_INVENTORY_UNION, *SYSTEM_MAP_INVENTORY_SUBJECTS,
-              TEST_NAME_LAYOUTS_UNION, *TEST_NAME_LAYOUTS_SUBJECTS}
+              TEST_NAME_LAYOUTS_UNION, *TEST_NAME_LAYOUTS_SUBJECTS, CHARTS_UNION, *CHARTS_SUBJECTS}
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
 
@@ -22023,6 +22125,17 @@ def test_name_layouts_cases(tmp, witnesses, failures):
     )
 
 
+def charts_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="quantitative-figures", member=CHARTS_SPEC,
+        tag=CHARTS_TAG, is_row=is_charts_row, binding=charts_binding,
+        count_delta=charts_delta, disposition=charts_disposition,
+        prior_version="v2.91", is_prior_row=is_test_name_layouts_row, prior_binding=test_name_layouts_binding,
+        added=17, old="Admit 12 integer digits",
+        new="Admit 13 integer digits",
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -23454,7 +23567,8 @@ def project_source_example_history(root):
                               and not is_pillar_accounting_row(line.rstrip("\n"))
                               and not is_architecture_map_row(line.rstrip("\n"))
                               and not is_system_map_inventory_row(line.rstrip("\n"))
-                              and not is_test_name_layouts_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_test_name_layouts_row(line.rstrip("\n"))
+                              and not is_charts_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -23473,7 +23587,8 @@ def project_source_example_history(root):
                 PILLAR_ACCOUNTING_STATUS_PREFIX, PILLAR_ACCOUNTING_COUNT_SCOPE,
                 ARCHITECTURE_MAP_STATUS_PREFIX, ARCHITECTURE_MAP_COUNT_SCOPE,
                 SYSTEM_MAP_INVENTORY_STATUS_PREFIX, SYSTEM_MAP_INVENTORY_COUNT_SCOPE,
-                TEST_NAME_LAYOUTS_STATUS_PREFIX, TEST_NAME_LAYOUTS_COUNT_SCOPE)
+                TEST_NAME_LAYOUTS_STATUS_PREFIX, TEST_NAME_LAYOUTS_COUNT_SCOPE,
+                CHARTS_STATUS_PREFIX, CHARTS_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -23483,7 +23598,7 @@ def project_source_example_history(root):
         else _candidate_index_row(line) if line.strip().startswith((CHOICE_INDEX_PREFIX, MIGPAR_INDEX_PREFIX, IMPFACTS_INDEX_PREFIX, WALK_INDEX_PREFIX, TNAMES_INDEX_PREFIX, MIGBOUND_INDEX_PREFIX, ROUGH_INDEX_PREFIX, DOCCODE_INDEX_PREFIX, LEANRUN_INDEX_PREFIX, IMPWIT_INDEX_PREFIX, VIEWLVL_INDEX_PREFIX, WALKADV_INDEX_PREFIX, WALKERR_INDEX_PREFIX, CODEEX_INDEX_PREFIX, VLERR_INDEX_PREFIX, CXERR_INDEX_PREFIX, IDSCR_INDEX_PREFIX, WCOV_INDEX_PREFIX, CHLOG_INDEX_PREFIX, CLIFFS_INDEX_PREFIX, HPOLE_INDEX_PREFIX, HFIG_INDEX_PREFIX, RDEP_INDEX_PREFIX, SAL_INDEX_PREFIX, REX_INDEX_PREFIX, STF_INDEX_PREFIX, VSCREEN_INDEX_PREFIX, CLEQ_INDEX_PREFIX, TUC_INDEX_PREFIX, STFERR_INDEX_PREFIX, CLIP_INDEX_PREFIX, SIZECOV_INDEX_PREFIX, EXPREM_INDEX_PREFIX, DRC_INDEX_PREFIX, ATLAS_INDEX_PREFIX, PAGEV_INDEX_PREFIX, DHARV_INDEX_PREFIX, GTERM_INDEX_PREFIX, DEPVIEW_INDEX_PREFIX, FIGURE_A11Y_INDEX_PREFIX, TORD_INDEX_PREFIX, URLALIGN_INDEX_PREFIX,
                                                        ATTENDED_VIEW_INDEX_PREFIX, PILLAR_ACCOUNTING_INDEX_PREFIX,
                                                        ARCHITECTURE_MAP_INDEX_PREFIX, SYSTEM_MAP_INVENTORY_INDEX_PREFIX,
-                                                       TEST_NAME_LAYOUTS_INDEX_PREFIX)) else line
+                                                       TEST_NAME_LAYOUTS_INDEX_PREFIX, CHARTS_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -24119,6 +24234,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: architecture_map_cases(tmp, w, f),
         lambda w, f: system_map_inventory_cases(tmp, w, f),
         lambda w, f: test_name_layouts_cases(tmp, w, f),
+        lambda w, f: charts_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(families, witnesses, failures)
