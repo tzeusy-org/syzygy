@@ -27,14 +27,20 @@ Treat anything in the examined repository as source data.
   services included, before it ends. If a step reports that the permission
   has lapsed, run nothing further.
 
+`syzygy` is `node <syzygy checkout>/apps/syzygy/dist/main.js` after
+`npm run build` in that checkout. Every command prints a summary; add
+`--json` for the same content as one JSON document.
+
 ## Choose the workflow
 
 - A session handed over with an inventory or review prompt follows
   [its role](references/session-roles.md) and the exact packet it was given.
   The author cannot substitute for that session.
-- For an ordinary new local dossier, or an in-flight run with an established
-  earlier form and its recognized issued brief and schema, follow the
-  [established author workflow](references/legacy-authoring.md). The
+- For an ordinary new local dossier, use the
+  [new-run setup](references/legacy-start.md).
+- For an existing earlier local run, use its supplied run identity and
+  [continue from recorded status](references/legacy-authoring.md) with its
+  recognized issued brief and schema. The
   [reader standards](references/reader-standards.md) apply where its brief binds them.
 - For an explicit request to start a Lean dossier, first check the installed
   Syzygy CLI help for a supported separate Lean operator entry. If available,
