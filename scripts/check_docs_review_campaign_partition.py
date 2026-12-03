@@ -420,6 +420,11 @@ def render_table(data: dict[str, object]) -> str:
 
 
 def validate_verdict_citation(verdict: str, display: str, root: Path) -> None:
+    joined = "\n".join(logical_markdown_lines(verdict))
+    exceptions = re.findall(r"`EXCEPTIONS`(?:\s+\(`([^`\n]+\.md):(\d+)`\))?", joined)
+    if any(not path for path, _ in exceptions):
+        raise PartitionError(f"campaign lacks exact EXCEPTIONS verdict citation: {display}")
+    exact_citations = {(path, int(line)) for path, line in exceptions}
     citations = path_line_citations(verdict)
     if not citations:
         raise PartitionError(f"campaign lacks exact verdict citation: {display}")
@@ -439,9 +444,20 @@ def validate_verdict_citation(verdict: str, display: str, root: Path) -> None:
             raise PartitionError(
                 f"verdict citation line out of range: {display}: {raw_path}:{line_number}"
             )
-        if re.search(
+        line = lines[line_number - 1]
+        if (raw_path, line_number) in exact_citations:
+            if not re.fullmatch(
+                r"EXCEPTIONS|\*\*EXCEPTIONS\*\*|`EXCEPTIONS`",
+                line.strip(),
+            ):
+                raise PartitionError(
+                    f"campaign citation does not resolve to a verdict line: "
+                    f"{display}: {raw_path}:{line_number} must contain standalone EXCEPTIONS"
+                )
+            resolved = True
+        elif re.search(
             r"CONFIRM|PASS|READY|REVISE|CHANGES REQUESTED|FAIL",
-            lines[line_number - 1],
+            line,
             re.IGNORECASE,
         ):
             resolved = True
@@ -696,14 +712,42 @@ def selftest() -> None:
         fixture_campaigns = load_campaigns(fixture_root / CAMPAIGN_DIR)
         check_campaigns(fixture_readme, fixture_campaigns, fixture_root)
 
-        fixtures += 1
-        fixture_review.write_text("no verdict word\n", encoding="utf-8")
-        try:
-            check_campaigns(fixture_readme, fixture_campaigns, fixture_root)
-        except PartitionError as error:
-            assert "does not resolve to a verdict line" in str(error)
-        else:
-            raise AssertionError("verdict-citation mutant survived")
+        exceptions_campaign = parse_campaign_fragment(
+            "example", good_fragment.replace("`CONFIRM`", "`EXCEPTIONS`")
+        )
+        for verdict in ("EXCEPTIONS", "**EXCEPTIONS**", "`EXCEPTIONS`"):
+            fixtures += 1
+            fixture_review.write_text(verdict + "\n", encoding="utf-8")
+            check_campaigns(fixture_readme, [exceptions_campaign], fixture_root)
+
+        for non_verdict in (
+            "Discussion of EXCEPTIONS only",
+            "> **EXCEPTIONS**",
+            "Unclassified\n**EXCEPTIONS**",
+            "Failure analysis mentions EXCEPTIONS and PASS",
+            "> **EXCEPTIONS** CONFIRMED",
+            "**REVISE**",
+        ):
+            fixtures += 1
+            fixture_review.write_text(non_verdict + "\n", encoding="utf-8")
+            try:
+                check_campaigns(fixture_readme, [exceptions_campaign], fixture_root)
+            except PartitionError as error:
+                assert "does not resolve to a verdict line" in str(error)
+            else:
+                raise AssertionError("verdict-citation mutant survived")
+        fixture_review.write_text("Failure analysis\n**REVISE**\n", encoding="utf-8")
+        for declaration in (
+            "`EXCEPTIONS` (`R-EXAMPLE-RAW.md:1`); earlier `REVISE` (`R-EXAMPLE-RAW.md:2`)",
+            "`EXCEPTIONS`; earlier `REVISE` (`R-EXAMPLE-RAW.md:2`)",
+        ):
+            fixtures += 1
+            try:
+                validate_verdict_citation(declaration, "Example campaign", fixture_root)
+            except PartitionError as error:
+                assert "verdict line" in str(error) or "verdict citation" in str(error)
+            else:
+                raise AssertionError("legacy citation rescued an invalid EXCEPTIONS citation")
         fixture_review.write_text("CONFIRM\n", encoding="utf-8")
 
         fixtures += 1
