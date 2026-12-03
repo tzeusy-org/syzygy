@@ -31,7 +31,7 @@ import { baseViewsAt, edgeRelationsAt, expandFigureModel, type RecordImportFacts
 import type { ImportFactsInput } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, hasArchitectureMapForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, hasArchitectureMapForm, hasChartForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -47,6 +47,9 @@ import { deriveDocsAndCode, docsAndCodeUnknown, type DocsAndCode } from './doc-r
 import { deriveLimits, limitsUnknown, type LimitsAndDefaults } from './limits.js';
 import { errno, latestInventorySession, logStep, openRun, promptRecordName, readRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput } from './design-review.js';
+import { evaluateChartEvidence } from './chart-evidence.js';
+import { projectQuantitativeCharts } from './chart-projection.js';
+import { deriveTreeFacts } from './derive.js';
 import { derivedStructureAt, readCurrencyPolicy, secretPathOf } from './derived-record.js';
 import type { Outcome } from './outcome.js';
 import { designReviewOfRecord, latestPassedDraft, reviewOfRecord, type DesignReviewOfRecord, type ReviewDeps, type ReviewOfRecord } from './review.js';
@@ -330,7 +333,22 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
-  const built = { ...input, local: { ...input.local, pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const quantitativeCharts = hasChartForm(doc['schemaVersion']) && input.local.draftLayer.state === 'editorial-draft' ? (() => {
+    const binding = { run: opened.runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(now).toISOString() };
+    const evidence = evaluateChartEvidence(doc, {
+      binding, screen, classes: opened.contentClasses, algorithm: reader.algorithm, admitted: derived.admitted,
+      excluded: new Set(derived.citedBlobs.flatMap((blob) => blob.path !== null && blob.outcome !== 'admitted' ? [blob.path] : [])),
+      counts: { stage: 'rebuild', fresh: deriveTreeFacts(derived.listedTree, secretPathOf(screen)), kept: derivedStructure },
+      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
+      estimateStanding: (claim) => {
+        const block = input.local.blocks.get(claim);
+        if (block?.marking === 'inferred') return 'inferred';
+        return block?.unknownReason === 'excluded-content' ? 'excluded-content' : 'missing-evidence';
+      },
+    });
+    return projectQuantitativeCharts(binding, evidence);
+  })() : undefined;
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {

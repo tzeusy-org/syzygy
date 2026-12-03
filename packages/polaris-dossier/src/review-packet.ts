@@ -15,8 +15,11 @@ import { withoutLevels } from './view-level.js';
 import { withoutCodeMarks } from './code-marks.js';
 import { withoutHeroRegions } from './hero-regions.js';
 import { withoutWalks } from './walk.js';
-import { DEFICIENT_SUBJECTS, EXAMPLE_FIELD, GROUPS_FIELD, hasExampleForm, hasPillarForm, hasArchitectureMapForm, UNIT_FIELD, VERDICT_QUOTATION_FORM, hasHeroForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity, membersOfKind, verdictSchemaDocument } from './draft-schema.js';
+import { DEFICIENT_SUBJECTS, EXAMPLE_FIELD, GROUPS_FIELD, hasExampleForm, hasChartForm, hasPillarForm, hasArchitectureMapForm, UNIT_FIELD, VERDICT_QUOTATION_FORM, hasHeroForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity, membersOfKind, verdictSchemaDocument } from './draft-schema.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
+import { deriveTreeFacts } from './derive.js';
+import { evaluateChartEvidence, type ChartBlob } from './chart-evidence.js';
+import { screenedChartPacket } from './chart-packet.js';
 import { BLOB_MODES, GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry } from './git-object-reader.js';
 import { INVENTORY_INFERRED, errno, inventoryOfRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput, readLatestSite, type DesignPacketBuild } from './design-review.js';
@@ -272,26 +275,43 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   const model = modelForm ? modelIndex(draftView) : undefined;
   const names = [...(model?.elements.map(({ element }) => element) ?? []),
     ...(model?.relationships.map(({ relationship }) => relationship) ?? [])];
-  if (modelClaims.some((claim) => claim['relation'] === 'contains')) {
+  const hasContains = modelClaims.some((claim) => claim['relation'] === 'contains');
+  const quantitative = hasChartForm(draftView['schemaVersion']);
+  const listTree = async (): Promise<readonly TreeEntry[]> => listed;
+  const derivedStructure = hasContains || quantitative ? await derivedStructureAt({
+    run, revision: draftRev.revision, pinned, repositoryId: subject.repository.repositoryId, reader: { listTree },
+    isSecretPath, policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
+  }) : undefined;
+  if (hasContains && derivedStructure?.state === 'derived') {
     // The eligible witness comes from directory metadata. Reuse the pinned listing and the
     // render's currency check so a stale witness returns the author's claim to review.
-    const listTree = async (): Promise<readonly TreeEntry[]> => listed;
-    const derivedStructure = await derivedStructureAt({
-      run, revision: draftRev.revision, pinned, repositoryId: subject.repository.repositoryId, reader: { listTree },
-      isSecretPath, policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
-    });
-    if (derivedStructure.state === 'derived') {
-      const bases = baseViewsAt(draftView, derivedStructure, undefined, screen, { directories: true, units: false });
-      const expanded = expandFigureModel(withArchitectureOverflow(draftView), bases);
-      const standing = standingBySubject(spans).draft;
-      const withheld = new Set(names.filter((claim) => isWithheldItem(claim, standing)).map((claim) => text(claim['id']) ?? ''));
-      const relations = await edgeRelationsAt({ doc: expanded, derivedStructure, screen, withheld, listTree });
-      modelClaims = modelClaims.filter((claim) => relations.get(text(claim['id']) ?? '')?.witness.state !== 'witnessed');
-    }
+    const bases = baseViewsAt(draftView, derivedStructure, undefined, screen, { directories: true, units: false });
+    const expanded = expandFigureModel(withArchitectureOverflow(draftView), bases);
+    const standing = standingBySubject(spans).draft;
+    const withheld = new Set(names.filter((claim) => isWithheldItem(claim, standing)).map((claim) => text(claim['id']) ?? ''));
+    const relations = await edgeRelationsAt({ doc: expanded, derivedStructure, screen, withheld, listTree });
+    modelClaims = modelClaims.filter((claim) => relations.get(text(claim['id']) ?? '')?.witness.state !== 'witnessed');
   }
   const heldLabels = new Set<object>(names.filter(claim => typeof claim['label'] === 'string' && screen.screenBody(claim['label']) !== undefined));
   const withheldModelLabels = new Set(modelClaims.flatMap(claim => heldLabels.has(claim) && typeof claim['id'] === 'string' ? [claim['id']] : []));
-  const packetDraft = admittedPillarDraft(screened.doc, spans, screened.withheld);
+  let packetDraft = admittedPillarDraft(screened.doc, spans, screened.withheld);
+  if (quantitative && derivedStructure !== undefined) {
+    const binding = { run: runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(deps.now()).toISOString() };
+    const admitted = new Map<string, ChartBlob>();
+    for (const [file, raw] of blobs) {
+      const entry = tree.get(file);
+      if (entry === undefined) continue;
+      const withheld = withheldOf.get(file);
+      admitted.set(file, { raw, objectId: entry.id, mode: entry.mode, ...(withheld === undefined ? {} : { withheld }) });
+    }
+    const charts = evaluateChartEvidence(draftView, {
+      binding, screen, classes: opened.contentClasses, algorithm: reader.algorithm, admitted,
+      excluded: new Set([...outcomes].flatMap(([file, outcome]) => outcome === 'absent' ? [] : [file])),
+      counts: { stage: 'rebuild', fresh: deriveTreeFacts(listed, isSecretPath), kept: derivedStructure },
+      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
+    });
+    packetDraft = screenedChartPacket(packetDraft, charts);
+  }
   const packet = {
     format: FIDELITY_PACKET_FORMAT,
     kind: 'fidelity',

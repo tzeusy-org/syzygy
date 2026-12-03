@@ -84,9 +84,10 @@ export interface Derived {
   readonly quotations: VerifiedQuotation[];
   readonly excludedContent: ExcludedQuotation[];
   readonly citedBlobs: CitedBlob[];
+  readonly listedTree: readonly TreeEntry[];
   /** Each admitted blob's text: the whole body, or for a body retained as `redacted-span` the retained text (every withheld line emptied,
    * its terminator kept) with the withheld line numbers. */
-  readonly admitted: ReadonlyMap<string, { readonly objectId: string; readonly raw: string; readonly withheld?: readonly number[]; readonly detectorIds?: readonly string[];
+  readonly admitted: ReadonlyMap<string, { readonly objectId: string; readonly raw: string; readonly mode?: string; readonly withheld?: readonly number[]; readonly detectorIds?: readonly string[];
     readonly retainedLines?: readonly string[]; readonly lineByteOffsets?: readonly number[]; readonly originalBytes?: number; readonly contentSha256?: string; readonly projection?: VerifiedRedactedBody;
     /** For a redacted body only: whether its complete body, scanned for active content as before, holds any (`DossierScreen.activeContentAsBefore`).
      * The complete body is not kept, so a page sink that cannot meet the renderCondition reads this instead of rescanning. */
@@ -288,7 +289,8 @@ export async function deriveFindings(given: unknown, inputs: DeriveInputs, rules
 
   // Paths and ranges at the pinned revision; the screen; the reads.
   const tree = new Map<string, TreeEntry>();
-  for (const entry of await inputs.reader.listTree()) if (BLOB_MODES.has(entry.mode)) tree.set(entry.path, entry);
+  const listedTree = await inputs.reader.listTree();
+  for (const entry of listedTree) if (BLOB_MODES.has(entry.mode)) tree.set(entry.path, entry);
   const citations = collectCitations(doc);
   const isSecretPath = secretPathOf(inputs.screen);
   const blobs = new Map<string, BlobState>();
@@ -399,10 +401,10 @@ export async function deriveFindings(given: unknown, inputs: DeriveInputs, rules
   }
 
   const admitted = new Map([...blobs].flatMap(([cited, state]) => (state.state === 'admitted'
-    ? [[cited, { objectId: state.entry.id, raw: state.raw, ...(state.withheld === undefined ? {} : { withheld: state.withheld, detectorIds: state.detectorIds!,
+    ? [[cited, { objectId: state.entry.id, raw: state.raw, mode: state.entry.mode, ...(state.withheld === undefined ? {} : { withheld: state.withheld, detectorIds: state.detectorIds!,
       retainedLines: state.retainedLines!, lineByteOffsets: state.lineByteOffsets!, originalBytes: state.originalBytes!, contentSha256: state.contentSha256!, projection: state.projection!,
       activeContentAsBefore: state.activeContentAsBefore! }) }] as const] : [])));
-  return { shapeValid: shapeErrors.length === 0, findings, quotations, excludedContent, citedBlobs, admitted };
+  return { shapeValid: shapeErrors.length === 0, findings, quotations, excludedContent, citedBlobs, admitted, listedTree };
 }
 
 /** The thesis basis (REQ-polaris-generation-034 version 2.4, syzygy-3efd.56). A v6 draft's `thesisBasis` must fit its introduction:

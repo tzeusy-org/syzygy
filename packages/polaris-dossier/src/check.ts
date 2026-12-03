@@ -28,7 +28,7 @@ import { questionKindAdvice, type QuestionKindAdvice } from './question-kinds.js
 import { deriveSalience, salienceUnknown, type Salience, type SalienceImports } from './salience.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { topUnitAdvice, type TopUnitAdvice } from './top-unit-coverage.js';
-import { derivedRecordFile, encodeDerivedRecord, secretPathOf } from './derived-record.js';
+import { derivedRecordFile, encodeDerivedRecord, readCurrencyPolicy, secretPathOf } from './derived-record.js';
 import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsDigest, importFactsUnknown, type ImportFacts } from './import-facts.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
@@ -40,7 +40,7 @@ import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, c
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
 import { BASE_BASIS, type BaseContext, type ResolvedBase, admitOf, baseNestingFindings, checkBaseMaps, readBases } from './derived-base.js';
 import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFindings, modelUndecided, undecidedViews } from './system-model.js';
-import { hasArchitectureMapForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
+import { hasArchitectureMapForm, hasChartForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
 import { pageViewFindings, withoutPageScaffolding } from './page-views.js';
@@ -56,6 +56,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
+import { chartProofFindings, evaluateChartEvidence } from './chart-evidence.js';
 import { glossaryAdvice, glossaryTermFindings } from './glossary-terms.js';
 import { termOrderAdvice } from './term-order.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
@@ -470,6 +471,17 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings, deploymentView(manifestFacts).state));
   // Version 2.76: after them, a v25, v26 or v27 draft's `glossary-term` findings, before the identity screen's, which stay last.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...glossaryTermFindings(walked));
+  if (plan.command === 'check' && shapeValid && isRecord(walked) && hasChartForm(walked['schemaVersion'])) {
+    const binding = { run: runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(bytes), asOf: isoOf(started) };
+    const evaluated = evaluateChartEvidence(walked, {
+      binding, screen, classes: checked.contentClasses, algorithm: reader.algorithm, admitted,
+      excluded: new Set(citedBlobs.flatMap((blob) => blob.path !== null && blob.outcome !== 'admitted' ? [blob.path] : [])),
+      counts: { stage: 'check', fresh: treeFacts, digest: derivedRecord === undefined ? undefined : sha256(derivedRecord),
+        policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))() },
+      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
+    });
+    findings.push(...chartProofFindings(evaluated));
+  }
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.

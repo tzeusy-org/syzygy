@@ -1,3 +1,4 @@
+import type { ChartBinding, ChartEvaluationState } from './chart-evidence.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { sha256 } from '@syzygy/support';
@@ -86,6 +87,8 @@ export interface ReviewDeps {
   readonly openReader?: (options: PinnedObjectReaderOptions) => PinnedObjectReader;
   /** By default, the derived-fact currency policy committed at the records root's HEAD. */
   readonly currencyPolicy?: () => CurrencyPolicy | null;
+  /** Only evaluation state already admitted for this bound subject. It is never supplied by a packet or run files. */
+  readonly chartEvaluation?: (binding: ChartBinding) => readonly ChartEvaluationState[];
 }
 
 export type ReviewProblemKind =

@@ -1,3 +1,5 @@
+import type { ChartBinding, ChartEvaluationState } from './chart-evidence.js';
+import type { CurrencyPolicy } from './derived-record.js';
 import * as path from 'node:path';
 import type { ShapePack } from './shape-packs.js';
 import { sha256 } from '@syzygy/support';
@@ -323,6 +325,10 @@ export interface CheckDeps {
   /** The screen; by default the policy the act chain puts in force, from the records root. */
   readonly loadScreen?: ScreenLoader;
   readonly openReader?: (options: PinnedObjectReaderOptions) => PinnedObjectReader;
+  /** By default, use the currency policy committed at the records root's HEAD. */
+  readonly currencyPolicy?: () => CurrencyPolicy | null;
+  /** Only evaluation state already admitted for this bound subject. It is never supplied by the draft or run files. */
+  readonly chartEvaluation?: (binding: ChartBinding) => readonly ChartEvaluationState[];
   /** The renderer's figure layout, which figure fit measures (syzygy-3efd.20); without it each produced figure's fit is Unknown. */
   readonly layoutFigure?: FigureLayout;
   /** How a check record's encoded text is measured against the read bound (version 2.10); `measureCheckRecord` by default. Injected only
