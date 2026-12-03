@@ -6,6 +6,31 @@ a clean checkout without installing Python packages. PyYAML is used only by
 test fixtures. Shared mechanisms live in `syzygy_gov/`; commands keep their
 existing paths under `scripts/`.
 
+## Dossier cost ledger
+
+Supply the closed Execution Records to compare. The offline command requires
+Linux with procfs descriptor access.
+
+```sh
+node scripts/clean_build.mjs packages/polaris-dossier
+node scripts/dossier_cost_ledger.mjs \
+  /path/to/run-0123456789abcdef0123456789abcdef/record.json \
+  /path/to/run-fedcba9876543210fedcba9876543210/record.json > cost-ledger.json
+node --test scripts/dossier_cost_ledger.test.mjs
+```
+
+The report gives one row per supplied run ID in ID order. Repeated inputs
+with the same projected row collapse. A conflicting row or an unreadable
+record causes the command to exit without a report. The command reads the
+named records with the close-record bounds and refuses symlinks and paths
+into session directories.
+
+Each row carries the stored elapsed time through close, total session tokens
+and paired review rounds by kind. These values are Inferred because the
+records are within agents’ write reach. Missing measurements, money and
+operator or panel effort are marked Unknown. Use the same explicit record
+population when regenerating a comparison.
+
 ## Dossier cited-source reach
 
 After the owner-started successor run has rendered and closed, build the local
