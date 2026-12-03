@@ -1,0 +1,74 @@
+{
+  "before_commit": "545e70ffda02460b26fe8cf54749f809c0602472",
+  "after_commit": "3f4519b63f62345e908ef55cb0b3ecd96efad551",
+  "scope": "Same synthetic path and input structure, independently checked through derivation, salience and the computed top-unit consumers.",
+  "before": {
+    "asked": [],
+    "recognized": [],
+    "salience": [
+      {
+        "unit": "src",
+        "rank": 1,
+        "score": 2
+      },
+      {
+        "unit": "tests",
+        "rank": 2,
+        "score": 1
+      }
+    ],
+    "advice": [
+      {
+        "unit": "src",
+        "rank": 1
+      },
+      {
+        "unit": "tests",
+        "rank": 2
+      }
+    ],
+    "review": [
+      "1. src: cited nowhere in the reading content",
+      "2. tests: cited nowhere in the reading content",
+      "A term of the ranking is partial or Unknown here, so a unit may rank lower than its full measure would put it"
+    ]
+  },
+  "after": {
+    "asked": [
+      "tests/example.ts"
+    ],
+    "recognized": [
+      {
+        "name": "literal synthetic example",
+        "ruleVersion": 2
+      }
+    ],
+    "salience": [
+      {
+        "unit": "tests",
+        "rank": 1,
+        "score": 3
+      },
+      {
+        "unit": "src",
+        "rank": 2,
+        "score": 2
+      }
+    ],
+    "advice": [
+      {
+        "unit": "tests",
+        "rank": 1
+      },
+      {
+        "unit": "src",
+        "rank": 2
+      }
+    ],
+    "review": [
+      "1. tests: cited nowhere in the reading content",
+      "2. src: cited nowhere in the reading content",
+      "A term of the ranking is partial or Unknown here, so a unit may rank lower than its full measure would put it"
+    ]
+  }
+}

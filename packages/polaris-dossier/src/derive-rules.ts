@@ -38,10 +38,13 @@ export const LANGUAGE_BY_EXTENSION = {
 /** A top-level directory whose name marks a documentation tree. */
 export const DOCS_TREE = { id: 'docs-tree', version: 1, topLevel: ['docs', 'doc', 'documentation'] } as const;
 
+const TEST_DIRECTORIES = ['test', 'tests'] as const;
+const JS_TEST_DIRECTORY = '__tests__';
+
 /** A test path: a directory segment, a basename prefix or a basename suffix. */
 export const TESTS_PATH = {
   id: 'tests-path', version: 1,
-  segments: ['test', 'tests', '__tests__', 'spec', 'specs', 'testdata', 'testing'],
+  segments: [...TEST_DIRECTORIES, JS_TEST_DIRECTORY, 'spec', 'specs', 'testdata', 'testing'],
   prefixes: ['test_'],
   suffixes: ['_test.go', '_test.py', '_test.rs', '_spec.rb', '.test.ts', '.test.tsx', '.test.js', '.test.mjs', '.spec.ts', '.spec.js', 'Test.java', 'Tests.cs'],
 } as const;
@@ -151,7 +154,7 @@ export const TERRAFORM_CONFIGURATION = { id: 'terraform-configuration', version:
 export const MAKEFILE = { id: 'makefile', version: 1 } as const;
 export const CMAKE_LISTS = { id: 'cmake-lists', version: 1 } as const;
 
-/** The test-name recognizers (REQ-polaris-generation-034 version 2.42, syzygy-5dhm.45), each version 1: the names one admitted test file
+/** The test-name recognizers (REQ-polaris-generation-034, syzygy-5dhm.45): the names one admitted test file
  * declares, read lexically by `test-names-*.ts` with its comments and string interiors blanked first, so a name inside a comment or a
  * string is never one. They read bodies, so they are outside `DERIVE_RULES`, as the manifest recognizers are. A change to a path rule or to
  * what a recognizer matches is a new version. */
@@ -161,9 +164,10 @@ export const PYTEST_TEST_NAME = {
   prefixes: ['test_'], suffixes: ['_test.py'], extension: '.py',
 } as const;
 export const JS_TEST_CALL = {
-  id: 'js-test-call', version: 1,
-  /** A candidate: a basename whose stem before its extension ends `.test` or `.spec`, or any file of these extensions under `__tests__`. */
-  extensions: ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'], stemSuffixes: ['.test', '.spec'], segments: ['__tests__'],
+  id: 'js-test-call', version: 2,
+  /** This reader uses the shared test directory names only at the top level, with `__tests__` at any depth. */
+  extensions: ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'], stemSuffixes: ['.test', '.spec'],
+  stems: TEST_DIRECTORIES, topLevelDirectories: TEST_DIRECTORIES, directory: JS_TEST_DIRECTORY,
   /** The calls read: a suite and a test, each optionally followed by one of the listed modifiers. */
   suites: ['describe', 'fdescribe', 'xdescribe', 'context', 'suite'], tests: ['it', 'test', 'fit', 'xit', 'specify'],
   modifiers: ['only', 'skip', 'todo', 'concurrent', 'fails', 'sequential'],
