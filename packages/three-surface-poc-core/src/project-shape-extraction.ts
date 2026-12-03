@@ -907,6 +907,7 @@ function isPrecedenceHome(ordinal: LayerOrdinal, home: string): boolean {
 
 function extractPrecedenceTable(doc: Doc, grammar: unknown): PrecedenceExtraction {
   if (!isRecord(grammar) || !isRecord(grammar.heading) || typeof grammar.heading.text !== 'string'
+      || grammar.heading.text.trim() === ''
       || !Array.isArray(grammar.columns) || !Array.isArray(grammar.rows)) {
     return absentPrecedence('malformed-row', undefined, 'invalid profile precedence');
   }
@@ -926,7 +927,7 @@ function extractPrecedenceTable(doc: Doc, grammar: unknown): PrecedenceExtractio
   if (table.malformedRowLine !== undefined) return absentPrecedence('malformed-row', table.malformedRowLine, 'column count');
   const header = table.header.map(semanticCellText);
   if (header.length !== PRECEDENCE_COLUMNS.length || columns.length !== header.length
-      || header.some((cell, i) => cell !== columns[i])) {
+      || header.some((cell, i) => cell.trim() === '' || cell !== columns[i])) {
     return absentPrecedence('malformed-row', table.line, 'columns');
   }
   if (table.rows.length !== LAYER_ROWS.length || rows.length !== table.rows.length) {
@@ -948,8 +949,8 @@ function extractPrecedenceTable(doc: Doc, grammar: unknown): PrecedenceExtractio
     const layer = semanticCellText(bold[1] as string);
     const owns = semanticCellText(ownsCell);
     const home = semanticCellText(homeCell);
-    if (layer !== literal.layer) return absentPrecedence('malformed-row', row.line, 'Layer');
-    if (owns !== literal.owns) return absentPrecedence('malformed-row', row.line, 'Owns');
+    if (layer.trim() === '' || layer !== literal.layer) return absentPrecedence('malformed-row', row.line, 'Layer');
+    if (owns.trim() === '' || owns !== literal.owns) return absentPrecedence('malformed-row', row.line, 'Owns');
     if (home !== literal.home || !isPrecedenceHome(ordinal, home)) return absentPrecedence('malformed-row', row.line, 'Home');
     if (seenLayers.has(layer)) return absentPrecedence('duplicate-key', row.line, 'layer');
     if (seenHomes.has(home)) return absentPrecedence('duplicate-key', row.line, 'home');

@@ -1021,7 +1021,7 @@ describe('precedence from the selected project-shape profile', () => {
     .replace('**Heart and Soul**', '**Project intent**')
     .replace('Principles, scope boundaries, the 7 non-negotiable rules', 'Published project decisions');
   const textsWithTable = (table: string) => ({ ...BASE_TEXTS, 'about/README.md': `${ROOT_LINKS}\n${table}\n${ROOT_SUMMARY}` });
-  const withRow = (ordinal: number, change: { readonly layer?: string; readonly home?: string }): ProjectShapeProfile => ({
+  const withRow = (ordinal: number, change: { readonly layer?: string; readonly owns?: string; readonly home?: string }): ProjectShapeProfile => ({
     ...profile,
     precedence: {
       ...profile.precedence,
@@ -1117,6 +1117,25 @@ describe('precedence from the selected project-shape profile', () => {
   });
 
   it.each([
+    ['layer', '**Project intent**', '** **', 'Layer'],
+    ['owns', 'Published project decisions', '', 'Owns'],
+  ] as const)('refuses a blank %s shared by the selected vocabulary and root table', (field, original, blank, detail) => {
+    const shape = observed({
+      texts: textsWithTable(alternateTable.replace(original, blank)),
+      profile: withRow(1, { [field]: '' }),
+    });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('refuses a blank column shared by the selected vocabulary and root table', () => {
+    const selected = { ...profile, precedence: { ...profile.precedence, columns: ['Rank', '', 'Scope', 'Directory'] } };
+    const shape = observed({ texts: textsWithTable(alternateTable.replace('| Authority |', '|  |')), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'columns' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
     [1, 'about/heart-and-soul/', 'about/heart'],
     [1, 'about/heart-and-soul/', 'about//heart-and-soul/'],
     [1, 'about/heart-and-soul/', 'about/heart-and-soul/./'],
@@ -1169,6 +1188,7 @@ describe('precedence from the selected project-shape profile', () => {
 
   it.each([
     ['heading', null],
+    ['heading', { text: '' }],
     ['heading', { text: 'Resolving disagreements', level: '2' }],
     ['columns', undefined],
     ['rows', undefined],
