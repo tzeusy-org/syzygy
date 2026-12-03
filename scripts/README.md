@@ -23,13 +23,14 @@ The report gives one row per supplied run ID in ID order. Repeated inputs
 with the same projected row collapse. A conflicting row or an unreadable
 record causes the command to exit without a report. The command reads the
 named records with the close-record bounds and refuses symlinks and paths
-into session directories.
+into session directories. Supply paths without `..` components.
 
 Each row carries the stored elapsed time through close, total session tokens
 and paired review rounds by kind. These values are Inferred because the
 records are within agents’ write reach. Missing measurements, money and
-operator or panel effort are marked Unknown. Use the same explicit record
-population when regenerating a comparison.
+operator or panel effort are marked Unknown. Token totals that disagree with
+their session rows are also Unknown. Use the same explicit record population
+when regenerating a comparison.
 
 ## Dossier cited-source reach
 

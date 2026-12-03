@@ -22,6 +22,7 @@ const CLOSE_FORMATS = new Set(['polaris-dossier-execution-record/1', EXECUTION_R
 const PRIVATE_DIRECTORY = /^run-.*\.(agents|sessions)$/u;
 const DIRECTORY_FLAGS = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 const BASIS = 'Numeric projection of the supplied closed Execution Records. Stored values are Inferred.';
+const TOKEN_COMPONENTS = ['input', 'output', 'cacheCreation', 'cacheRead'];
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
 const known = (value) => ({ label: 'Inferred', value });
 const unknown = (why) => ({ label: 'Unknown', why });
@@ -47,12 +48,14 @@ function readRecordBytes(directory) {
 }
 
 function readExecutionRecord(input, position) {
+  const pathRefusal = `record ${position}: expected a run directory's record.json`;
+  if (input.split(path.sep).includes('..')) throw new Error(pathRefusal);
   const filename = path.resolve(input);
   const directory = path.dirname(filename);
   const runId = path.basename(directory);
   if (directory.split(path.sep).some((name) => PRIVATE_DIRECTORY.test(name))
       || runId.length !== 36 || !RUN_ID.test(runId) || path.basename(filename) !== RUN_LAYOUT.record) {
-    throw new Error(`record ${position}: expected a run directory's record.json`);
+    throw new Error(pathRefusal);
   }
 
   let record;
@@ -72,13 +75,24 @@ function readExecutionRecord(input, position) {
   return record;
 }
 
+function countMatchesSum(total, counts) {
+  return total.state === 'counted' && counts.every((count) => count.state === 'counted')
+    && counts.reduce((sum, count) => sum + count.value, 0) === total.value;
+}
+
 function tokensOf(record) {
   if (!Object.hasOwn(record, 'sessionUsage')) return unknown('session-usage-not-recorded');
   const usage = record.sessionUsage;
   if (!isSessionUsage(usage)) return unknown('session-usage-unreadable');
   if (usage.label === 'Unknown') return unknown(usage.why);
-  const total = usage.total.tokens.total;
-  return total.state === 'counted' ? known(total.value) : unknown(total.why);
+  if (usage.sessions.some((session) => session.label === 'Unknown')) return unknown('session-unknown');
+
+  const run = usage.total.tokens;
+  if (run.total.state === 'unknown') return unknown(run.total.why);
+  const roles = usage.sessions.map((session) => session.tokens);
+  const componentsAgree = TOKEN_COMPONENTS.every((field) => countMatchesSum(run[field], roles.map((tokens) => tokens[field])));
+  const totalsAgree = [run, ...roles].every((tokens) => countMatchesSum(tokens.total, TOKEN_COMPONENTS.map((field) => tokens[field])));
+  return componentsAgree && totalsAgree ? known(run.total.value) : unknown('session-usage-unreadable');
 }
 
 function pairedRounds(value) {
