@@ -1004,6 +1004,235 @@ describe('contradictions are disclosed, resolved only by a root-declared layer r
   });
 });
 
+describe('precedence from the selected project-shape profile', () => {
+  const profile: ProjectShapeProfile = {
+    ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+    precedence: {
+      heading: { text: 'Resolving disagreements', level: 2 },
+      columns: ['Rank', 'Authority', 'Scope', 'Directory'],
+      rows: BUILT_IN_PROJECT_SHAPE_PROFILE.precedence.rows.map((row) =>
+        row.ordinal === 1 ? { ...row, layer: 'Project intent', owns: 'Published project decisions' } : row,
+      ),
+    },
+  };
+  const alternateTable = ROOT_TABLE
+    .replace('### Precedence Order When Layers Disagree', '## Resolving disagreements')
+    .replace('| # | Layer | Owns | Home |', '| Rank | Authority | Scope | Directory |')
+    .replace('**Heart and Soul**', '**Project intent**')
+    .replace('Principles, scope boundaries, the 7 non-negotiable rules', 'Published project decisions');
+  const textsWithTable = (table: string) => ({ ...BASE_TEXTS, 'about/README.md': `${ROOT_LINKS}\n${table}\n${ROOT_SUMMARY}` });
+  const withRow = (ordinal: number, change: { readonly layer?: string; readonly owns?: string; readonly home?: string }): ProjectShapeProfile => ({
+    ...profile,
+    precedence: {
+      ...profile.precedence,
+      rows: profile.precedence.rows.map((row) => row.ordinal === ordinal ? { ...row, ...change } : row),
+    },
+  });
+
+  it('uses the declared vocabulary and decides a disagreement from the screened root row', () => {
+    const shape = observed({ texts: textsWithTable(alternateTable), profile });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1, contradictedFacts: 0 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'modeled',
+      value: '2',
+      disagreement: {
+        precedence: {
+          ruleId: 'layer:1',
+          layer: 'Project intent',
+          statement: '| 1 | Project intent | Published project decisions | about/heart-and-soul/ |',
+          anchor: { path: 'about/README.md', line: 10 },
+        },
+      },
+    });
+    expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+
+  it('keeps a disagreement when the selected home contains no admitted declaration', () => {
+    const home = 'about/heart-and-soul/archive/';
+    const relocated: ProjectShapeProfile = {
+      ...profile,
+      precedence: {
+        ...profile.precedence,
+        rows: profile.precedence.rows.map((row) => row.ordinal === 1 ? { ...row, home } : row),
+      },
+    };
+    const texts = textsWithTable(alternateTable.replace('about/heart-and-soul/', home));
+    const shape = observed({ texts, profile: relocated });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 0, contradictedFacts: 2 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'contradicted',
+      rulesConsidered: [{ outcome: 'home-not-applied' }, ...Array.from({ length: 6 }, () => ({ outcome: 'fact-out-of-scope' }))],
+    });
+  });
+
+  it.each([
+    ['## Resolving disagreements', '### Resolving disagreements', 'missing-heading', 'Resolving disagreements'],
+    ['| Rank | Authority | Scope | Directory |', '| # | Layer | Owns | Home |', 'malformed-row', 'columns'],
+    ['**Project intent**', '**Heart and Soul**', 'malformed-row', 'Layer'],
+    ['Published project decisions', 'Nominated project decisions', 'malformed-row', 'Owns'],
+    ['about/heart-and-soul/', 'about/heart-and-soul/archive/', 'malformed-row', 'Home'],
+  ])('refuses a root table that replaces %s with %s', (original, replacement, reason, detail) => {
+    const shape = observed({ texts: textsWithTable(alternateTable.replace(original, replacement)), profile });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason, detail });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('does not fall back to the built-in table when the selected heading is missing', () => {
+    const shape = observed({ texts: ROOT_GRAMMAR_TEXTS, profile });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'missing-heading', detail: 'Resolving disagreements' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('refuses an incomplete selected row set even when the root holds a full table', () => {
+    const incomplete: ProjectShapeProfile = {
+      ...profile,
+      precedence: { ...profile.precedence, rows: profile.precedence.rows.slice(0, 6) },
+    };
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: incomplete });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'row count' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('refuses a selected row set that repeats an ordinal and omits another', () => {
+    const duplicated: ProjectShapeProfile = {
+      ...profile,
+      precedence: {
+        ...profile.precedence,
+        rows: profile.precedence.rows.map((row) => row.ordinal === 7 ? { ...row, ordinal: 6 } : row),
+      },
+    };
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: duplicated });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: '#', line: 16 });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
+    ['layer', 'Legends and Lore', 'Project intent'],
+    ['home', 'about/legends-and-lore/rfcs/', 'about/heart-and-soul/'],
+  ] as const)('refuses a repeated %s shared by the selected vocabulary and root table', (field, original, duplicate) => {
+    const selected = withRow(2, { [field]: duplicate });
+    const shape = observed({ texts: textsWithTable(alternateTable.replace(original, duplicate)), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'duplicate-key', detail: field, line: 11 });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
+    ['layer', '**Project intent**', '** **', 'Layer'],
+    ['owns', 'Published project decisions', '', 'Owns'],
+  ] as const)('refuses a blank %s shared by the selected vocabulary and root table', (field, original, blank, detail) => {
+    const shape = observed({
+      texts: textsWithTable(alternateTable.replace(original, blank)),
+      profile: withRow(1, { [field]: '' }),
+    });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('refuses a blank column shared by the selected vocabulary and root table', () => {
+    const selected = { ...profile, precedence: { ...profile.precedence, columns: ['Rank', '', 'Scope', 'Directory'] } };
+    const shape = observed({ texts: textsWithTable(alternateTable.replace('| Authority |', '|  |')), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'columns' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
+    [1, 'about/heart-and-soul/', 'about/heart'],
+    [1, 'about/heart-and-soul/', 'about//heart-and-soul/'],
+    [1, 'about/heart-and-soul/', 'about/heart-and-soul/./'],
+    [1, 'about/heart-and-soul/', '/about/heart-and-soul/'],
+    [1, 'about/heart-and-soul/', 'about/heart-and-soul/../heart-and-soul/'],
+    [6, 'roster/{butler}/', 'roster/'],
+    [7, '`src/`, `alembic/`, `tests/`', 'about/other/'],
+  ] as const)('refuses an invalid home on row %s when both sources use %s → %s', (ordinal, original, home) => {
+    const selected = withRow(ordinal, { home });
+    const shape = observed({ texts: textsWithTable(alternateTable.replace(original, home)), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'Home' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('keeps the root summary non-owning even when it sits under the selected home', () => {
+    const rootIndex = 'about/project-meta/README.md';
+    const home = 'about/project-meta/';
+    const selected = { ...withRow(1, { home }), rootIndex };
+    const texts = {
+      ...BASE_TEXTS,
+      [rootIndex]: `${ROOT_LINKS.replaceAll('](', '](../')}\n${alternateTable.replace('about/heart-and-soul/', home)}\n${ROOT_SUMMARY}`,
+    };
+    const shape = observed({ texts, profile: selected });
+    expect(shape.rootSummary).toMatchObject({ kind: 'emitted' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 0, contradictedFacts: 2 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'contradicted',
+      declarations: [
+        { value: '2', basis: 'derived-count', anchors: [{ path: 'about/heart-and-soul/v1.md' }] },
+        { value: '3', basis: 'stated-summary', anchors: [{ path: rootIndex }] },
+      ],
+      rulesConsidered: [{ outcome: 'no-declaration-under-home' }, ...Array.from({ length: 6 }, () => ({ outcome: 'fact-out-of-scope' }))],
+    });
+  });
+
+  it('selects the derived count when the selected home contains it and the root summary', () => {
+    const home = 'about/';
+    const texts = textsWithTable(alternateTable.replace('about/heart-and-soul/', home));
+    const shape = observed({ texts, profile: withRow(1, { home }) });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1, contradictedFacts: 0 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'modeled',
+      value: '2',
+      disagreement: {
+        effective: { basis: 'derived-count' },
+        superseded: [{ value: '3', basis: 'stated-summary' }],
+      },
+    });
+  });
+
+  it.each([
+    ['heading', null],
+    ['heading', { text: '' }],
+    ['heading', { text: 'Resolving disagreements', level: '2' }],
+    ['columns', undefined],
+    ['rows', undefined],
+  ])('retains the root summary when the selected profile malforms precedence %s', (field, value) => {
+    const selected = { ...profile, precedence: { ...profile.precedence, [field as string]: value } } as ProjectShapeProfile;
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'invalid profile precedence' });
+    expect(shape.rootSummary).toMatchObject({ kind: 'emitted' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('retains the root summary when the selected profile omits precedence', () => {
+    const incomplete = { ...profile, precedence: undefined } as unknown as ProjectShapeProfile;
+    const shape = observed({ texts: ROOT_GRAMMAR_TEXTS, profile: incomplete });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'missing profile precedence' });
+    expect(shape.rootSummary).toMatchObject({ kind: 'emitted' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('emits only declared cell values when a selected row has extra properties', () => {
+    const extended: ProjectShapeProfile = {
+      ...profile,
+      precedence: {
+        ...profile.precedence,
+        rows: profile.precedence.rows.map((row) => ({ ...row, internal: 'EXTRA-PROFILE-ROW-FIXTURE' })),
+      },
+    };
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: extended });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1 });
+    expect(JSON.stringify(shape.precedence)).not.toContain('EXTRA-PROFILE-ROW-FIXTURE');
+  });
+
+  it('matches the selected text at another heading level when the profile leaves the level open', () => {
+    const anyLevel: ProjectShapeProfile = {
+      ...profile,
+      precedence: { ...profile.precedence, heading: { text: 'Resolving disagreements' } },
+    };
+    const texts = textsWithTable(alternateTable.replace('## Resolving disagreements', '#### Resolving disagreements'));
+    const shape = observed({ texts, profile: anyLevel });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1, contradictedFacts: 0 });
+    expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+});
+
 describe('claim helpers at the seam the coverage types define', () => {
   const identities = new Map([['a.md', 'repository:x@1:a.md#0']]);
   const anchors = [{ path: 'a.md', line: 4 }];

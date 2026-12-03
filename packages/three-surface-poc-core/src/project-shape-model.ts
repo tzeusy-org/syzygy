@@ -578,7 +578,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       const population = classifyManifestSources<SourceExtraction>(
         observation.manifest,
         reader,
-        (source, text) => extractSource(source, text, ledger.chargeFor(source.path)),
+        (source, text) => extractSource(source, text, ledger.chargeFor(source.path), profile),
         policy,
         (source, rootQualified) => {
           if (source.treePopulation?.rootIndexRequired === true && rootQualified !== true) {
