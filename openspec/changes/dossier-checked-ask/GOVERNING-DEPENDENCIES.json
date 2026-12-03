@@ -1,0 +1,11 @@
+{
+  "generated": "Union of proposed/polaris-generation/spec.md per-requirement warrants; no second normative declaration",
+  "warrants": {
+    "doctrine": ["SEC-2", "SEC-3", "SEC-5", "VIS-1", "VIS-2", "VIS-3", "VIS-4"],
+    "contracts": [],
+    "policies": ["CC-SPEC-10", "CC-SPEC-2", "CC-SPEC-3", "CC-SPEC-4"],
+    "decisions": ["GOVERNANCE-SIMPLIFICATION-D10"],
+    "topology": [],
+    "parent_requirements": ["REQ-polaris-generation-033", "REQ-polaris-generation-034", "REQ-polaris-generation-048"]
+  }
+}

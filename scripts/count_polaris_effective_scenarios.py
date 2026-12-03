@@ -1334,6 +1334,26 @@ def cost_ledger_amendment(root: Path) -> str | None:
     return text
 
 
+def ask_amendment(root: Path) -> str | None:
+    """Read the verified ordinary-close ledger version or surface its binding failure."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.ask_binding(root)
+    if records or subjects:
+        raise ScenarioCountError("checked dossier ask adoption findings:\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.ask_rows(root)[0]
+        path = adoption.ASK_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.ASK_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"checked dossier ask adoption findings:\n{identity} pins {pin} ({problem})")
+        if failure := adoption.ask_tag_pin_failure(root, commit):
+            raise ScenarioCountError(f"checked dossier ask adoption findings:\n{failure}")
+    return text
+
+
 def screening_inputs() -> tuple[str, ...]:
     """Inputs a hypothetical source patch may not change while reusing Git proof."""
     import check_spec_reconciliation as adoption
@@ -1463,7 +1483,8 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.CHARTS_SPEC, charts_amendment(root)),
                         (adoption.LEAN_DOSSIER_SPEC, lean_dossier_amendment(root)),
                         (adoption.TECH_CRITIQUE_SPEC, tech_critique_amendment(root)),
-                        (adoption.COST_LEDGER_SPEC, cost_ledger_amendment(root))):
+                        (adoption.COST_LEDGER_SPEC, cost_ledger_amendment(root)),
+                        (adoption.ASK_SPEC, ask_amendment(root))):
         if text is not None:
             sources.append((label, text))
 
@@ -1586,6 +1607,7 @@ def composition_inputs(root: Path) -> list[Path]:
     lean_dossier_amendment(root)
     tech_critique_amendment(root)
     cost_ledger_amendment(root)
+    ask_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -1600,6 +1622,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.ARCHITECTURE_MAP_SUBJECTS, *adoption.SYSTEM_MAP_INVENTORY_SUBJECTS, *adoption.TEST_NAME_LAYOUTS_SUBJECTS, *adoption.CHARTS_SUBJECTS,
         *adoption.LEAN_DOSSIER_SUBJECTS, *adoption.TECH_CRITIQUE_SUBJECTS,
         *adoption.COST_LEDGER_SUBJECTS,
+        *adoption.ASK_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
     files = discover_composition_files(root)
@@ -1612,6 +1635,30 @@ CHOICE_COUNT = re.compile(r"(\d+) requirements and (\d+) scenarios\.")
 
 def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_cost_ledger_status(root, screening_state=screening_state,
+                                      source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.ASK_COUNT_SCOPE,))
+    if ask_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a checked dossier ask count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.ASK_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.ask_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete checked dossier ask count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0] + 1, before[1] + delta):
+        raise ScenarioCountError(f"{path} checked dossier ask count differs from its source member")
+    return figure
+
+
+def _read_cost_ledger_status(root: Path, *, screening_state: str,
+                              source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
     before = _read_tech_critique_status(root, screening_state=screening_state,
@@ -3005,6 +3052,7 @@ AMENDMENT_LABELS = (
     ("lean_dossier", "lean_dossier", "Lean dossier"),
     ("tech_critique", "tech_critique", "Tech Standards Critique"),
     ("cost_ledger", "cost_ledger", "ordinary-close cost ledger"),
+    ("ask", "ask", "checked dossier ask"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )

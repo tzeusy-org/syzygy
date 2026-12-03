@@ -699,6 +699,12 @@ and stop-and-ask remain open in `syzygy-5dhm.27`.
 
 With the ordinary-close cost ledger version effective, Polaris has 40 requirements and 906 scenarios.
 
+[Checked dossier ask amendment 2.96](openspec/changes/dossier-checked-ask) is agent-adopted in A-391.
+The requirement specifies a checked local answer and preserves the ordinary dossier workflows.
+Runtime and independent acceptance remain open in `syzygy-5dhm.72`.
+See the [review disposition](docs/reviews/syzygy-5dhm-72/DISPOSITION.md).
+With checked dossier ask effective, Polaris has 41 requirements and 925 scenarios.
+
 
 **Implementation is in progress.**
 
