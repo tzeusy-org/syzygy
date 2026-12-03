@@ -38,6 +38,7 @@ import {
   STATED_COUNT_FACTS,
 } from './project-shape-profile-vocabulary.js';
 import type { ExtractionClass, ManifestSource, SourceRule } from './project-shape-manifest.js';
+import type { ProjectShapeProfile } from './project-shape-profile.js';
 import type { ResourceLimitBreach } from './pwb-types.js';
 import type { ParsePassCharge, ParsePassIdentity } from './resource-ledger.js';
 
@@ -246,8 +247,8 @@ function sectionOf(doc: Doc, heading: Heading): Range {
   return { start: heading.index + 1, end: next === undefined ? doc.lines.length : next.index };
 }
 
-function headingsOf(doc: Doc, level: number, text: string): readonly Heading[] {
-  return doc.headings.filter((h) => h.level === level && h.text === nfc(text));
+function headingsOf(doc: Doc, level: number | undefined, text: string): readonly Heading[] {
+  return doc.headings.filter((h) => (level === undefined || h.level === level) && h.text === nfc(text));
 }
 
 function bodyText(doc: Doc, range: Range): string {
@@ -739,6 +740,7 @@ export function extractSource(
   source: Pick<ManifestSource, 'path' | 'extractionClasses'> & Partial<Pick<ManifestSource, 'rule'>>,
   text: string,
   charge?: ParsePassCharge,
+  profile?: Pick<ProjectShapeProfile, 'precedence'>,
 ): SourceExtraction {
   const { path } = source;
   const classes = source.extractionClasses;
@@ -773,7 +775,7 @@ export function extractSource(
   // precedence table together, charged under the registry identity.
   const breach = charge?.(ROOT_INDEX_PASS);
   if (breach !== undefined) return { kind: 'over-limit', path, classes, pass: ROOT_INDEX_PASS, breach };
-  return { ...extracted, rootIndex: extractRootIndex(text) };
+  return { ...extracted, rootIndex: extractRootIndex(text, profile) };
 }
 
 // ---------------------------------------------------------------------
@@ -808,6 +810,11 @@ export const LAYER_ROWS: readonly LayerRow[] = [
   { ordinal: 6, layer: 'Roster config', owns: 'Live butler identity: butler.toml, MANIFESTO.md, CLAUDE.md, skills, API routes', home: 'roster/{butler}/' },
   { ordinal: 7, layer: 'Code', owns: 'Runtime behaviour \u2014 executed source, migrations, tests', home: 'src/, alembic/, tests/' },
 ];
+const BUILT_IN_PRECEDENCE: ProjectShapeProfile['precedence'] = {
+  heading: { text: PRECEDENCE_HEADING, level: 3 },
+  columns: PRECEDENCE_COLUMNS,
+  rows: LAYER_ROWS,
+};
 export const ROSTER_HOME_TEMPLATE = 'roster/{butler}/';
 export const INERT_HOME = 'src/, alembic/, tests/';
 
@@ -889,20 +896,23 @@ function absentPrecedence(reason: ExtractionFailure, line?: number, detail?: str
   return { kind: 'absent', reason, ...(line === undefined ? {} : { line }), ...(detail === undefined ? {} : { detail }) };
 }
 
-function extractPrecedenceTable(doc: Doc): PrecedenceExtraction {
-  const found = headingsOf(doc, 3, PRECEDENCE_HEADING);
-  if (found.length === 0) return absentPrecedence('missing-heading', undefined, PRECEDENCE_HEADING);
-  if (found.length > 1) return absentPrecedence('duplicate-key', (found[1] as Heading).index + 1, PRECEDENCE_HEADING);
+function extractPrecedenceTable(doc: Doc, grammar: ProjectShapeProfile['precedence']): PrecedenceExtraction {
+  const found = headingsOf(doc, grammar.heading.level, grammar.heading.text);
+  if (found.length === 0) return absentPrecedence('missing-heading', undefined, grammar.heading.text);
+  if (found.length > 1) return absentPrecedence('duplicate-key', (found[1] as Heading).index + 1, grammar.heading.text);
   const heading = found[0] as Heading;
   const tables = tablesOf(doc, sectionOf(doc, heading));
   if (tables.length !== 1) return absentPrecedence('malformed-row', heading.index + 1, tables.length === 0 ? 'no table' : 'more than one table');
   const table = tables[0] as Table;
   if (table.malformedRowLine !== undefined) return absentPrecedence('malformed-row', table.malformedRowLine, 'column count');
   const header = table.header.map(semanticCellText);
-  if (header.length !== PRECEDENCE_COLUMNS.length || header.some((cell, i) => cell !== PRECEDENCE_COLUMNS[i])) {
+  if (header.length !== PRECEDENCE_COLUMNS.length || grammar.columns.length !== header.length
+      || header.some((cell, i) => cell !== grammar.columns[i])) {
     return absentPrecedence('malformed-row', table.line, 'columns');
   }
-  if (table.rows.length !== LAYER_ROWS.length) return absentPrecedence('malformed-row', table.line, 'row count');
+  if (table.rows.length !== LAYER_ROWS.length || grammar.rows.length !== table.rows.length) {
+    return absentPrecedence('malformed-row', table.line, 'row count');
+  }
   const rules: AdmittedLayerRule[] = [];
   const seen = new Set<number>();
   for (const row of table.rows) {
@@ -913,17 +923,25 @@ function extractPrecedenceTable(doc: Doc): PrecedenceExtraction {
     seen.add(ordinal);
     const bold = ONE_BOLD_SPAN.exec(layerCell.replace(/^[ \t]+|[ \t]+$/g, ''));
     if (bold === null) return absentPrecedence('malformed-row', row.line, 'Layer');
-    const literal = LAYER_ROWS[ordinal - 1] as LayerRow;
-    if (semanticCellText(bold[1] as string) !== literal.layer) return absentPrecedence('malformed-row', row.line, 'Layer');
-    if (semanticCellText(ownsCell) !== literal.owns) return absentPrecedence('malformed-row', row.line, 'Owns');
-    if (semanticCellText(homeCell) !== literal.home) return absentPrecedence('malformed-row', row.line, 'Home');
-    rules.push({ ...literal, line: row.line });
+    const literal = grammar.rows.find((candidate) => candidate.ordinal === ordinal);
+    if (literal === undefined) return absentPrecedence('malformed-row', row.line, '#');
+    const layer = semanticCellText(bold[1] as string);
+    const owns = semanticCellText(ownsCell);
+    const home = semanticCellText(homeCell);
+    if (layer !== literal.layer) return absentPrecedence('malformed-row', row.line, 'Layer');
+    if (owns !== literal.owns) return absentPrecedence('malformed-row', row.line, 'Owns');
+    if (home !== literal.home) return absentPrecedence('malformed-row', row.line, 'Home');
+    rules.push({ ordinal, layer, owns, home, line: row.line });
   }
   rules.sort((a, b) => a.ordinal - b.ordinal);
   return { kind: 'admitted', line: table.line, rules };
 }
 
-export function extractRootIndex(text: string): RootIndexExtraction {
+export function extractRootIndex(text: string, profile?: Pick<ProjectShapeProfile, 'precedence'>): RootIndexExtraction {
   const doc = parseDoc(text);
-  return { summary: extractRootSummary(doc), precedence: extractPrecedenceTable(doc) };
+  const grammar = profile === undefined ? BUILT_IN_PRECEDENCE : profile.precedence;
+  const precedence = grammar === undefined
+    ? absentPrecedence('malformed-row', undefined, 'missing profile precedence')
+    : extractPrecedenceTable(doc, grammar);
+  return { summary: extractRootSummary(doc), precedence };
 }
