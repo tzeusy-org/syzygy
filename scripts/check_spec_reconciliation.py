@@ -4473,6 +4473,21 @@ LEAN_DOSSIER_PREDECESSORS = (
 )
 
 
+COST_LEDGER_CHANGE = "dossier-close-cost-ledger"
+COST_LEDGER_HOME = f"{CHANGES}/{COST_LEDGER_CHANGE}"
+COST_LEDGER_SPEC = f"{COST_LEDGER_HOME}/proposed/polaris-generation/spec.md"
+COST_LEDGER_UNION = f"{COST_LEDGER_HOME}/GOVERNING-DEPENDENCIES.json"
+COST_LEDGER_TAG = "polaris-dossier-ordinary-close-cost-ledger-v2.95"
+COST_LEDGER_STATUS_PREFIX = f"[Ordinary-close cost ledger amendment 2.95]({COST_LEDGER_HOME})"
+COST_LEDGER_INDEX_PREFIX = f"| [`{COST_LEDGER_CHANGE}`]("
+COST_LEDGER_COUNT_SCOPE = "With the ordinary-close cost ledger"
+COST_LEDGER_COUNT_PREFIX = f"{COST_LEDGER_COUNT_SCOPE} version effective, Polaris has "
+COST_LEDGER_REPLACES = (POLARIS_ID + "033",)
+COST_LEDGER_SUBJECTS = {
+    COST_LEDGER_SPEC: "dcad71ce9e2081faa97581cf3de3ac7c7bdb1050f52536230062b96a6df471c7",
+}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -6713,6 +6728,59 @@ def tech_critique_binding(root):
     )
 
 
+def is_cost_ledger_row(line):
+    return _is_reviewed_version_row(line, COST_LEDGER_TAG, COST_LEDGER_SUBJECTS)
+
+
+def cost_ledger_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_cost_ledger_row(line)]
+
+
+def cost_ledger_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), COST_LEDGER_TAG,
+                                    COST_LEDGER_SUBJECTS, plain_revert=True)
+    return None
+
+
+def cost_ledger_binding(root):
+    """Select the ordinary-close ledger after effective v2.94 and its retained 033 member."""
+    return _reviewed_version_binding(
+        root, cost_ledger_rows(root), cost_ledger_disposition,
+        version_tag=COST_LEDGER_TAG, subjects_map=COST_LEDGER_SUBJECTS, spec=COST_LEDGER_SPEC,
+        predecessor=tech_critique_binding, predecessor_label="v2.94 Tech Standards Critique",
+        version="v2.95", label="ordinary-close cost ledger",
+    )
+
+
+def cost_ledger_delta(root, findings):
+    """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
+    baseline = read_text(root, URLALIGN_SPEC) or ""
+    members = [(row["name"], row["scenarios"]) for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and tuple(row["ids"]) == COST_LEDGER_REPLACES]
+    separate = [(name, scenarios) for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and tuple(ids) == COST_LEDGER_REPLACES]
+    if len(members) != 1 or members != separate:
+        findings.append("POLARIS ordinary-close cost ledger: exact predecessor 033 is unavailable")
+        return 0
+    name, scenarios = members[0]
+    ident, = COST_LEDGER_REPLACES
+    current = {ident: {"name": name, "scenarios": scenarios}}
+    successor = read_text(root, COST_LEDGER_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, COST_LEDGER_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, COST_LEDGER_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS ordinary-close cost ledger: replacement methods disagree")
+        return 0
+    replacement = by_id[ident]["scenarios"]
+    if replacement[:len(scenarios)] != scenarios:
+        findings.append("POLARIS ordinary-close cost ledger: inherited scenarios changed or reordered")
+        return 0
+    return len(replacement) - len(scenarios)
+
+
 def attended_view_delta(root, findings):
     """Count the replacement against the exact v2.85 member with both parsers."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -8041,6 +8109,14 @@ def check_outcomes(root, report):
         subjects_seen += len(TECH_CRITIQUE_SUBJECTS)
     r1 += critique_records
     r2 += critique_subjects
+    cost_ledger, ledger_records, ledger_subjects = cost_ledger_binding(root)
+    if cost_ledger_disposition(root, cost_ledger_rows(root)):
+        records += 2
+    elif cost_ledger is not None or ledger_records or ledger_subjects:
+        records += 1
+        subjects_seen += len(COST_LEDGER_SUBJECTS)
+    r1 += ledger_records
+    r2 += ledger_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -10036,6 +10112,13 @@ def census(root):
             if member is not None:
                 a = compose_tech_critique(a, member, pa)
                 b = compose_tech_critique(b, member, pb)
+        cost_ledger, ledger_records, ledger_subjects = cost_ledger_binding(root)
+        findings += ledger_records + ledger_subjects
+        if cost_ledger is not None:
+            a, extra_a = compose_figure_by_id(a, cost_ledger, COST_LEDGER_REPLACES)
+            b, extra_b = compose_figure_by_name(b, cost_ledger, COST_LEDGER_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -10496,6 +10579,13 @@ def vbase_screening_projects(root, pop, findings):
         if member is None:
             return pop, None
         selected_population = compose_tech_critique(selected_population, member, findings)
+    cost_ledger, _records, _subjects = cost_ledger_binding(root)
+    if cost_ledger is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, cost_ledger, COST_LEDGER_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, cost_ledger, COST_LEDGER_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS ordinary-close cost ledger: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -11002,6 +11092,8 @@ def polaris_expected(root, findings):
             ids.add(TECH_CRITIQUE_ID)
             n_req += 1
             n_scen += len(member["scenarios"])
+    if cost_ledger_binding(root)[0] is not None:
+        n_scen += cost_ledger_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -11407,6 +11499,9 @@ def check_generated(root, pop, report):
     tech_critique, _records, _subjects = tech_critique_binding(root)
     if tech_critique is not None:
         files += tracked(root, TECH_CRITIQUE_HOME)
+    cost_ledger, _records, _subjects = cost_ledger_binding(root)
+    if cost_ledger is not None:
+        files += tracked(root, COST_LEDGER_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -11525,7 +11620,8 @@ def check_generated(root, pop, report):
                         (system_map_inventory, SYSTEM_MAP_INVENTORY_UNION),
                         (test_name_layouts, TEST_NAME_LAYOUTS_UNION), (charts, CHARTS_UNION),
                         (lean_dossier, LEAN_DOSSIER_UNION),
-                        (tech_critique, TECH_CRITIQUE_UNION)):
+                        (tech_critique, TECH_CRITIQUE_UNION),
+                        (cost_ledger, COST_LEDGER_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -13009,6 +13105,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in critique_fields) or any(
                 "Agent adoption" in line for line in critique_rows):
             findings.append("The Tech Standards Critique is described as adopted while it is not in force")
+    cost_ledger, _records, _subjects = cost_ledger_binding(root)
+    cost_status_fields = scoped_route_lines(status, (COST_LEDGER_STATUS_PREFIX,))
+    cost_index_rows = rows.get(COST_LEDGER_CHANGE, [])
+    if cost_ledger is not None:
+        examined += 2
+        identity = cost_ledger_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{COST_LEDGER_TAG}`. |"
+        if len(cost_index_rows) != 1 or adoption_cell not in cost_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the ordinary-close cost ledger to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or cost_status_fields != [
+                f"{COST_LEDGER_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the ordinary-close cost ledger to {identity}")
+    elif COST_LEDGER_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in cost_status_fields) or any(
+                "Agent adoption" in line for line in cost_index_rows):
+            findings.append("The ordinary-close cost ledger is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -13204,6 +13318,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if cost_ledger is not None:
+            if scoped_route_lines(status, (COST_LEDGER_COUNT_SCOPE,)) != [
+                    f"{COST_LEDGER_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact ordinary-close cost ledger census")
+            want = (want[0], str(int(want[1]) - cost_ledger_delta(root, findings)))
+        elif scoped_route_lines(status, (COST_LEDGER_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares an ordinary-close cost ledger census while it is not in force")
         if tech_critique is not None:
             member = tech_critique_member(tech_critique, findings)
             if scoped_route_lines(status, (TECH_CRITIQUE_COUNT_SCOPE,)) != [
@@ -13982,10 +14103,10 @@ def read_reviewed_subject_pin(root, commit, path):
     return _PIN_READS[(git_root, commit, path)]
 
 
-def tech_critique_tag_pin_failure(root, commit):
-    """A staged addition has no tag yet. A present tag must name its exact pin."""
+def reviewed_tag_pin_failure(root, commit, tag, label):
+    """A staged version has no tag yet. A present tag must name its exact pin."""
     git_root = _pin_git_root(root)
-    ref = f"refs/tags/{TECH_CRITIQUE_TAG}"
+    ref = f"refs/tags/{tag}"
     try:
         present = subprocess.run(["git", "-C", git_root, "show-ref", "--verify", "--quiet", ref],
                                  env=_git_env(), capture_output=True)
@@ -13997,7 +14118,15 @@ def tech_critique_tag_pin_failure(root, commit):
             return None
     except (OSError, subprocess.CalledProcessError):
         pass
-    return f"Tech Standards Critique: tag `{TECH_CRITIQUE_TAG}` does not resolve to pinned `{commit}`"
+    return f"{label}: tag `{tag}` does not resolve to pinned `{commit}`"
+
+
+def tech_critique_tag_pin_failure(root, commit):
+    return reviewed_tag_pin_failure(root, commit, TECH_CRITIQUE_TAG, "Tech Standards Critique")
+
+
+def cost_ledger_tag_pin_failure(root, commit):
+    return reviewed_tag_pin_failure(root, commit, COST_LEDGER_TAG, "ordinary-close cost ledger")
 
 
 def check_row_pins(root, report):
@@ -14041,6 +14170,9 @@ def check_row_pins(root, report):
                                 f"{got}, not the reviewed subject {digest}")
         if TECH_CRITIQUE_SPEC in subjects:
             if failure := tech_critique_tag_pin_failure(root, oid):
+                findings.append(failure)
+        if COST_LEDGER_SPEC in subjects:
+            if failure := cost_ledger_tag_pin_failure(root, oid):
                 findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
@@ -14207,7 +14339,8 @@ def inputs(root):
               SYSTEM_MAP_INVENTORY_UNION, *SYSTEM_MAP_INVENTORY_SUBJECTS,
               TEST_NAME_LAYOUTS_UNION, *TEST_NAME_LAYOUTS_SUBJECTS, CHARTS_UNION, *CHARTS_SUBJECTS,
               LEAN_DOSSIER_UNION, *LEAN_DOSSIER_SUBJECTS,
-              TECH_CRITIQUE_UNION, *TECH_CRITIQUE_SUBJECTS}
+              TECH_CRITIQUE_UNION, *TECH_CRITIQUE_SUBJECTS,
+              COST_LEDGER_UNION, *COST_LEDGER_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -22489,6 +22622,17 @@ def tech_critique_cases(tmp, witnesses, failures):
     )
 
 
+def cost_ledger_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="ordinary-close-cost-ledger", member=COST_LEDGER_SPEC,
+        tag=COST_LEDGER_TAG, is_row=is_cost_ledger_row, binding=cost_ledger_binding,
+        count_delta=cost_ledger_delta, disposition=cost_ledger_disposition,
+        prior_version="v2.94", is_prior_row=is_tech_critique_row, prior_binding=tech_critique_binding,
+        added=3, old="There SHALL be no separate ledger write",
+        new="Close SHALL perform a separate ledger write",
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -23923,7 +24067,8 @@ def project_source_example_history(root):
                               and not is_test_name_layouts_row(line.rstrip("\n"))
                               and not is_charts_row(line.rstrip("\n"))
                               and not is_lean_dossier_row(line.rstrip("\n"))
-                              and not is_tech_critique_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_tech_critique_row(line.rstrip("\n"))
+                              and not is_cost_ledger_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -23945,7 +24090,8 @@ def project_source_example_history(root):
                 TEST_NAME_LAYOUTS_STATUS_PREFIX, TEST_NAME_LAYOUTS_COUNT_SCOPE,
                 CHARTS_STATUS_PREFIX, CHARTS_COUNT_SCOPE,
                 LEAN_DOSSIER_STATUS_PREFIX, LEAN_DOSSIER_COUNT_SCOPE,
-                TECH_CRITIQUE_STATUS_PREFIX, TECH_CRITIQUE_COUNT_SCOPE)
+                TECH_CRITIQUE_STATUS_PREFIX, TECH_CRITIQUE_COUNT_SCOPE,
+                COST_LEDGER_STATUS_PREFIX, COST_LEDGER_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -23956,7 +24102,8 @@ def project_source_example_history(root):
                                                        ATTENDED_VIEW_INDEX_PREFIX, PILLAR_ACCOUNTING_INDEX_PREFIX,
                                                        ARCHITECTURE_MAP_INDEX_PREFIX, SYSTEM_MAP_INVENTORY_INDEX_PREFIX,
                                                        TEST_NAME_LAYOUTS_INDEX_PREFIX, CHARTS_INDEX_PREFIX,
-                                                       LEAN_DOSSIER_INDEX_PREFIX, TECH_CRITIQUE_INDEX_PREFIX)) else line
+                                                       LEAN_DOSSIER_INDEX_PREFIX, TECH_CRITIQUE_INDEX_PREFIX,
+                                                       COST_LEDGER_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -24623,6 +24770,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: charts_cases(tmp, w, f),
         lambda w, f: lean_dossier_cases(tmp, w, f),
         lambda w, f: tech_critique_cases(tmp, w, f),
+        lambda w, f: cost_ledger_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

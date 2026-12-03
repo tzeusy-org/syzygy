@@ -692,6 +692,13 @@ With the Lean dossier form version effective, Polaris has 39 requirements and 88
 [Tech Standards Critique amendment 2.94](openspec/changes/polaris-tech-standards-critique) is agent-adopted in A-389.
 With the Tech Standards Critique version effective, Polaris has 40 requirements and 903 scenarios.
 
+[Ordinary-close cost ledger amendment 2.95](openspec/changes/dossier-close-cost-ledger) is agent-adopted in A-390.
+Ordinary close stores the bounded cost row in the Execution Record. The offline ledger
+verifies that row and accepts earlier records. Stage budgets, attributed live spend,
+and stop-and-ask remain open in `syzygy-5dhm.27`.
+
+With the ordinary-close cost ledger version effective, Polaris has 40 requirements and 906 scenarios.
+
 
 **Implementation is in progress.**
 
