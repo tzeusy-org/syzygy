@@ -57,7 +57,7 @@ import {
   type SourceCoverage,
   type SurfacedUnenumeratedHeading,
 } from './project-shape-coverage.js';
-import { PROJECT_ACCOUNT_KEYS, extractSource, unreadableProfileClasses, type ProjectAccountKey, type SourceExtraction } from './project-shape-extraction.js';
+import { extractSource, unreadableProfileClasses, type SourceExtraction } from './project-shape-extraction.js';
 import {
   type ExtractionClass,
   type ManifestSource,
@@ -77,6 +77,7 @@ import {
 } from './project-shape-observation.js';
 import { observeProjectShape, type AdmissionFailureReason } from './project-shape-observer.js';
 import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
+import { normalizeGrammarLiteral } from './project-shape-profile-vocabulary.js';
 import type { GitRunner, PwbResourceLimits, ResourceLimitBreach } from './pwb-types.js';
 import { createResourceLedger, type ResourceLedgerSummary } from './resource-ledger.js';
 import { createTransientBodies } from './transient-bodies.js';
@@ -283,7 +284,7 @@ export interface ProjectShapeClassAggregate extends ClassCoverage {
 }
 
 export interface ProjectAccountStatement {
-  readonly key: ProjectAccountKey;
+  readonly key: string;
   readonly statement?: string;
   readonly context?: string;
   readonly anchors: readonly DeclarationAnchor[];
@@ -482,9 +483,9 @@ function classAggregate(coverage: ClassCoverage, members: readonly ProjectShapeI
   return { ...coverage, claim: aggregate, reasonCounts: countReasons([...members.map((entry) => entry.claim), ...sourceClaims, ...discoveryClaims]) };
 }
 
-function projectAccountOf(items: readonly ProjectShapeItem[], sources: readonly ProjectShapeSource[], classes: Readonly<Record<ExtractionClass, ProjectShapeClassAggregate>>, evaluationId: string): readonly ProjectAccountStatement[] {
+function projectAccountOf(keys: readonly string[], items: readonly ProjectShapeItem[], sources: readonly ProjectShapeSource[], classes: Readonly<Record<ExtractionClass, ProjectShapeClassAggregate>>, evaluationId: string): readonly ProjectAccountStatement[] {
   const accountSources = sources.filter((source) => source.extractionClasses.includes('project-account-section'));
-  return PROJECT_ACCOUNT_KEYS.map((key) => {
+  return keys.map((key) => {
     const item = items.find((candidate) => candidate.class === 'project-account-section' && candidate.key === key);
     if (item !== undefined) {
       return {
@@ -616,12 +617,18 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         // A classless pillar still contributes uncertainty to the project as a whole.
         return classes.length > 0 && unrecorded.length === 0 ? [] : [{ classes: unrecorded, unknown: discoveryUnknown }];
       });
-      // Coverage and precedence (P2.6).
+      // Coverage and precedence (P2.6). Extraction already uses NFC for
+      // item keys and catalog headings. Preserve the profile used for hashing.
+      const projectionKeys = {
+        catalogKeys: profile.catalogKeys.map(normalizeGrammarLiteral),
+        projectAccountKeys: profile.projectAccountKeys.map(normalizeGrammarLiteral),
+      };
       const coverage = buildProjectShapeCoverage({
         sources: population.results,
         policy,
         unreadableClasses,
         discoveryUncertainties,
+        projectionKeys,
       });
 
       const evaluationId = authority.evaluationId;
@@ -662,7 +669,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       });
       const facts: ProjectShapeFact[] = coverage.facts.map((fact) => ({ fact, claim: factClaim(fact, identities, evaluationId) }));
       const contradictions = facts.filter((entry) => entry.fact.state === 'contradicted');
-      const projectAccount = projectAccountOf(items, sources, classes, evaluationId);
+      const projectAccount = projectAccountOf(projectionKeys.projectAccountKeys, items, sources, classes, evaluationId);
       const finalRecords = coverage.sources.map((source) => source.record);
       const finalExclusions = finalRecords.flatMap((record) => record.outcome === 'excluded' ? [record.exclusion] : []);
       const finalClassification = classificationCounts(finalRecords);

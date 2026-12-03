@@ -622,7 +622,19 @@ describe('the selected Phase-B root dependency', () => {
       ...BUILT_IN_PROJECT_SHAPE_PROFILE,
       sourceRules: { ...BUILT_IN_PROJECT_SHAPE_PROFILE.sourceRules, 'roster-tree': true, 'baseline-spec-tree': true },
     };
-    expect(build({ ...input, profile: withBroadRootGate })).toEqual(build(input));
+    const first = build(input);
+    const second = build({ ...input, profile: withBroadRootGate });
+    if (first.shape.kind !== 'observed' || second.shape.kind !== 'observed') throw new Error('expected observed fixtures');
+    const { identity: firstIdentity, ...firstShape } = first.shape;
+    const { identity: secondIdentity, ...secondShape } = second.shape;
+    const { observationDigest: firstDigest, deterministicInputs: { profileDigest: firstProfile, ...firstInputs }, ...firstOtherIdentity } = firstIdentity;
+    const { observationDigest: secondDigest, deterministicInputs: { profileDigest: secondProfile, ...secondInputs }, ...secondOtherIdentity } = secondIdentity;
+    expect(secondShape).toEqual(firstShape);
+    expect(second.calls).toEqual(first.calls);
+    expect(secondOtherIdentity).toEqual(firstOtherIdentity);
+    expect(secondInputs).toEqual(firstInputs);
+    expect(secondDigest).not.toBe(firstDigest);
+    expect(secondProfile).not.toBe(firstProfile);
   });
 
   it('preserves built-in bytes across explicit and omitted profile selection', () => {
@@ -1051,6 +1063,45 @@ describe('precedence from the selected project-shape profile', () => {
       },
     });
     expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+
+  it('applies the owning layer to a selected catalog key with two independent declarations', () => {
+    const main = 'about/heart-and-soul/v1.md';
+    const other = 'about/lay-and-land/field-stations.md';
+    const catalogKey = 'Cafe\u0301s';
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      catalogKeys: [catalogKey],
+      grammarRows: [
+        ...profile.grammarRows.map(row => row.class === 'catalog-entry' && row.container.kind === 'top-level-bulleted-list'
+          ? { ...row, container: { ...row.container, headings: [{ level: 3 as const, text: catalogKey }] as const } }
+          : row),
+        {
+          class: 'catalog-entry',
+          source: { rule: 'pillar-named-file', pillar: 'lay-and-land', relativePath: 'field-stations.md' },
+          container: { kind: 'top-level-bulleted-list', headings: [{ level: 3, text: catalogKey }] },
+          itemKey: { kind: 'leading-bold-or-code' },
+        },
+      ],
+    };
+    const texts = {
+      ...textsWithTable(alternateTable),
+      [main]: V1.replace('### Butlers', '### Caf\u00e9s'),
+      'about/lay-and-land/README.md': `${BASE_TEXTS['about/lay-and-land/README.md']}\n[Stations](field-stations.md)\n`,
+      [other]: '### Caf\u00e9s\n\n- **Cedar** - watches\n',
+    };
+    const shape = observed({ texts, profile: selected });
+    const catalogFacts = shape.facts.filter(({ fact }) => fact.fact.startsWith('catalog-count:'));
+    expect(catalogFacts.map(({ fact }) => fact.fact)).toEqual(['catalog-count:Caf\u00e9s']);
+    expect(catalogFacts[0]?.fact).toMatchObject({
+      state: 'modeled',
+      value: '2',
+      declarations: [
+        { basis: 'derived-count', value: '2', anchors: [{ path: main }] },
+        { basis: 'derived-count', value: '1', anchors: [{ path: other }] },
+      ],
+      disagreement: { effective: { value: '2' }, precedence: { ruleId: 'layer:1' } },
+    });
   });
 
   it('keeps a disagreement when the selected home contains no admitted declaration', () => {
@@ -1724,12 +1775,23 @@ it('emits the full built-in synthetic model and object-read fingerprint', () => 
     'sha256:abd66a3c90311b379bd1a65bd9826e08192144405aa995f20d658da5de261533',
     'sha256:fb9247e2d397d8fd218231e01d5b41f644c628c36fff91c091ffbe626601bf25',
   ];
+  // Recorded against exact protected 0151395a before binding the profile.
+  const priorObservationDigests = [
+    'sha256:f1ff1884e7c76cba8965fc4b9fd56a2ad737d98e548e6ea348ef7dbdaf140557',
+    'sha256:2c05bf74ad12b8d371ff71adadfccae9e83b7017957d403d621baa9228b46ee1',
+  ];
   for (const [index, texts] of fixtures.entries()) {
     const { shape, calls } = build({ texts });
     const explicit = build({ texts, profile: BUILT_IN_PROJECT_SHAPE_PROFILE });
     expect(shape.kind).toBe('observed');
     expect(explicit.shape).toEqual(shape);
     expect(explicit.calls).toEqual(calls);
-    expect(sha256(JSON.stringify({ shape, calls }))).toBe(fingerprints[index]);
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    const { profileDigest: _profileDigest, ...priorInputs } = shape.identity.deterministicInputs;
+    const priorShape = {
+      ...shape,
+      identity: { ...shape.identity, observationDigest: priorObservationDigests[index], deterministicInputs: priorInputs },
+    };
+    expect(sha256(JSON.stringify({ shape: priorShape, calls }))).toBe(fingerprints[index]);
   }
 });
