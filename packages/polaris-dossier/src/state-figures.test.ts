@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { draftSchemaDocument } from './draft-schema.js';
+import { draftSchemaDocument, LOCAL_DRAFT_SCHEMA_VERSION_V29 } from './draft-schema.js';
 import { figureFit } from './figure-fit.js';
 import { figureAdvice } from './figure-plan.js';
 import { fidelityCriteria, fidelityCriteriaOf } from './review-packet.js';
@@ -394,7 +394,7 @@ describe('state figure: plan, fit and advice (version 2.67)', () => {
 
 describe('state figure: the schema document (version 2.67)', () => {
   it('offers the state kind with its two members', () => {
-    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }, LOCAL_DRAFT_SCHEMA_VERSION_V29) as Doc;
     expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v29');
     const arms = document['properties']['diagrams']['items']['oneOf'] as Doc[];
     const state = arms.filter((arm) => JSON.stringify(arm['properties']['kind']['enum']) === '["state"]');
