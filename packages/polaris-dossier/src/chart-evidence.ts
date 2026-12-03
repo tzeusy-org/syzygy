@@ -3,6 +3,7 @@ import { isRecord } from '@syzygy/support';
 import { collectBlocks, collectCitations, type Citation, type SubjectBlock } from './check-derive.js';
 import { CHART_MEASURES, chartDrafts, type ChartCountScope, type ChartDraft, type ChartHome, type ChartLiteralScope, type ChartValue } from './chart-draft.js';
 import { declaredChartLimits, sameChartSetting } from './chart-literal.js';
+import type { QuantitativeLiteralAnchor } from '@syzygy/polaris-generation-core/live';
 import { chartQuantity, type ChartQuantity } from './chart-quantity.js';
 import { type CheckFinding, list } from './check-model.js';
 import { unconsentedClass } from './class-gate.js';
@@ -59,6 +60,7 @@ export interface ChartEvidenceInputs extends ChartBodies {
   readonly counts: ChartCountData;
   readonly binding: ChartBinding;
   readonly evaluations?: readonly ChartEvaluationState[];
+  readonly literalReachable?: (anchor: QuantitativeLiteralAnchor) => boolean;
   /** Rendering carries the ordinary claim only while its current counted support stands. */
   readonly estimateStanding?: (claim: string) => 'inferred' | 'excluded-content' | 'missing-evidence';
 }
@@ -84,7 +86,7 @@ interface EstimateChartAnchor {
 type EvidenceState =
   | { readonly label: 'observed'; readonly amount: ChartQuantity; readonly anchor: SourceChartAnchor | CountChartAnchor }
   | { readonly label: 'inferred'; readonly amount: ChartQuantity; readonly anchor: EstimateChartAnchor }
-  | { readonly label: 'unknown'; readonly reason: ChartUnknownReason; readonly refused: boolean };
+  | { readonly label: 'unknown'; readonly reason: ChartUnknownReason; readonly refused: boolean; readonly lostCountRecord?: true };
 export type ResolvedChartValue = EvidenceState & Pick<ChartConclusion, 'sample' | 'series'> & {
   readonly tier: 'suspended' | null;
   readonly challengePending: boolean;
@@ -142,15 +144,18 @@ function literalEvidence(chart: ChartDraft, request: { readonly selector: string
   if (!sameChartSetting(actual, scope, chart.measure)) return unavailable('missing-evidence');
   const start = Buffer.byteLength(lines.slice(0, line - 1).join(''), 'utf8');
   const end = start + Buffer.byteLength(lineWithTerminator.replace(/(?:\r\n|\r|\n)$/u, ''), 'utf8');
-  return { label: 'observed', amount: row.value, anchor: { ...actual, evidence: {
+  const anchor: QuantitativeLiteralAnchor = { ...actual, evidence: {
     targetClass: 'evidence-artifact-identifier-with-integrity-digest', identifier: body.objectId, algorithm: inputs.algorithm,
     fragment: { start, end }, targetState: inputs.binding.pin, pathLabel: path,
-  } } };
+  } };
+  return inputs.literalReachable?.(anchor) === false ? unavailable('reference-unresolvable') : { label: 'observed', amount: row.value, anchor };
 }
 
 interface Partition { readonly amount: ChartQuantity; readonly anchor: CountChartAnchor }
 const partitionPath = (scope: ChartCountScope): string => scope.kind === 'root' ? '.' : scope.path;
-type PartitionResult = { readonly ok: true; readonly partition: Partition } | { readonly ok: false; readonly reason: ChartUnknownReason };
+type PartitionResult = { readonly ok: true; readonly partition: Partition } | { readonly ok: false; readonly reason: ChartUnknownReason; readonly lostCountRecord?: true };
+const partitionUnavailable = ({ reason, lostCountRecord }: Extract<PartitionResult, { ok: false }>): EvidenceState =>
+  ({ ...unavailable(reason), ...(lostCountRecord === undefined ? {} : { lostCountRecord }) });
 function partitionAt(scope: ChartCountScope, selector: string | undefined, inputs: ChartEvidenceInputs): PartitionResult {
   const refuse = (reason: ChartUnknownReason): PartitionResult => ({ ok: false, reason });
   const { counts, screen } = inputs;
@@ -171,12 +176,12 @@ function partitionAt(scope: ChartCountScope, selector: string | undefined, input
     if (counts.policy?.bounds.get(TOP_LEVEL_UNIT.id + '@' + TOP_LEVEL_UNIT.version) !== 'pinned-revision') return refuse('no-currency-bound-declared');
   } else {
     const { kept } = counts;
-    if (kept.state !== 'derived') return refuse(kept.unknownReason);
+    if (kept.state !== 'derived') return { ok: false, reason: kept.unknownReason, lostCountRecord: true };
     const fact = kept.facts.find((item) => item.id === selected.id && item.fact === selected.fact);
     if (fact === undefined) {
-      return refuse(kept.currencyPolicy === null ? 'no-currency-bound-declared' : 'stale-beyond-currency-bound');
+      return { ok: false, reason: kept.currencyPolicy === null ? 'no-currency-bound-declared' : 'stale-beyond-currency-bound', lostCountRecord: true };
     }
-    if (fact.unknownReason !== null) return refuse(fact.unknownReason);
+    if (fact.unknownReason !== null) return { ok: false, reason: fact.unknownReason, lostCountRecord: true };
     digest = kept.sha256;
     policy = kept.currencyPolicy;
   }
@@ -230,7 +235,7 @@ function estimateEvidence(chart: ChartDraft, request: Extract<ChartValue, { esti
   const standingNow = inputs.estimateStanding?.(request.claim);
   if (standingNow !== undefined && standingNow !== 'inferred') return unavailable(standingNow);
   const partition = request.scope === undefined ? undefined : partitionAt(request.scope, undefined, inputs);
-  if (partition?.ok === false) return unavailable(partition.reason);
+  if (partition?.ok === false) return partitionUnavailable(partition);
   return { label: 'inferred', amount: request.quantity, anchor: { kind: 'estimate-claim', claim: request.claim,
     ...(partition === undefined ? {} : { partition: partition.partition.anchor }) } };
 }
@@ -248,7 +253,7 @@ export function evaluateChartEvidence(doc: Readonly<Record<string, unknown>>, in
         const { witness } = entry;
         if (witness.scope.kind === 'yaml') return literalEvidence(chart, { ...witness, scope: witness.scope }, inputs, citations);
         const count = partitionAt(witness.scope, witness.selector, inputs);
-        if (!count.ok) return unavailable(count.reason);
+        if (!count.ok) return partitionUnavailable(count);
         return count.partition.amount === witness.quantity ? { label: 'observed', ...count.partition } : unavailable('missing-evidence');
       };
       const { run, repositoryId, pin, draftSha256 } = inputs.binding;

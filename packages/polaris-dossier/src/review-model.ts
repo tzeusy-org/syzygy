@@ -72,6 +72,8 @@ export type PacketBuild =
      * `redacted-span`, its retained text, every withheld line emptied. */
     readonly blobs: ReadonlyMap<string, string>;
     readonly withheldPillarBlocks?: ReadonlySet<string>;
+    /** Internal comparison only. This digest represents the packet with the proved count states at check. */
+    readonly beforeCountLossSha256?: string;
     readonly modelClaims?: readonly Readonly<Record<string, unknown>>[];
     readonly withheldModelLabels?: ReadonlySet<string>;
     /** Why the packet may not be issued yet: inventory entries with no outcome in the draft (`coverage-hold.ts`, version 2.28). Absent

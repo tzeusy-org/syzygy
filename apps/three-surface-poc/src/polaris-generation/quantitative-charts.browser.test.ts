@@ -42,14 +42,14 @@ function chartSite(matrix = false) {
     },
     {
       id: 'chart-1-sample-3-series-1', sample: 'sample-3', series: 'series-1',
-      label: 'unknown', tier: null, reason: 'challenge-suspended', freshness: 'unknown', sibling: null, challengePending: true, state: 'unavailable',
+      label: 'unknown', tier: 'suspended', reason: 'challenge-suspended', freshness: 'unknown', sibling: 'editorial-draft', challengePending: true, state: 'unavailable',
     },
   ];
   const chart: QuantitativeChart = {
     id: 'chart-1', kind: 'bar', home, selection: { figure: 'chart-1', home }, title: 'Declared timeout', question: 'What timeout is declared?',
     measure: 'declared-timeout', unit: 'ms', axis: { kind: 'categorical' }, population: null,
     samples: chartRows.map(({ sample }, i) => ({ id: sample, label: 'Sample ' + (i + 1), position: { state: 'categorical' } })),
-    series: [{ id: 'series-1', label: 'Series 1' }], marks: chartRows, segments: [], stacks: [],
+    series: [{ id: 'series-1', label: 'Series 1' }], marks: chartRows, unknownReasons: { 'challenge-suspended': 1 }, segments: [], stacks: [],
   };
   const figures = matrix
     ? (['bar', 'stacked-bar', 'line'] as const).flatMap((kind, i) => [2, 5, 12].map((count, j) => resizedChart(chart, kind, count, i * 3 + j + 1)))
@@ -79,6 +79,7 @@ function resizedChart(chart: QuantitativeChart, kind: QuantitativeChart['kind'],
   const anchor = chart.marks[0] as Extract<QuantitativeMark, { state: 'available' }>;
   const marks = samples.flatMap((sample, i) => series.map((series, j): QuantitativeMark => {
     const mark = id + '-' + sample.id + '-' + series.id;
+    if (kind === 'stacked-bar' && count === 2 && i === 1 && j === 0) return { ...chart.marks[2]!, id: mark, sample: sample.id, series: series.id };
     if (kind === 'stacked-bar') return { ...anchor, id: mark, sample: sample.id, series: series.id, amount: j === 0 ? '-12' : '15',
       label: 'inferred', freshness: 'as-of-evaluation', basis: 'authored', anchor: { kind: 'estimate-claim', claim: 'forms', partition: {
         kind: 'derived-tree-fact', scope: j === 0 ? { kind: 'root' } : scope, fact: j === 0 ? '_tree-root' : '_tree-unit-1',
@@ -89,7 +90,7 @@ function resizedChart(chart: QuantitativeChart, kind: QuantitativeChart['kind'],
     return { ...anchor, id: mark, sample: sample.id, series: series.id, amount: i === 0 && j === 0 ? LONG_AMOUNT : String(i * 3 + j) };
   }));
   const endpoint = (mark: QuantitativeMark, sign: 'positive' | 'negative', end: string): QuantitativeEndpoint => ({
-    id: mark.id + '-' + sign, amount: end, label: 'inferred', memberCount: 1, members: [{ mark: mark.id, start: '0', end }],
+    id: id + '-' + mark.sample + '-' + sign, amount: end, label: 'inferred', memberCount: 1, members: [{ mark: mark.id, start: '0', end }],
     composition: {
       labels: { observed: 0, inferred: 1, unknown: 0 },
       tiers: { 'gate-backed': 0, 'report-fact': 0, 'reduced-fidelity': 0, 'asserted-by-worker': 0, 'declared-only': 0, suspended: 0, untiered: 1 },
@@ -99,13 +100,15 @@ function resizedChart(chart: QuantitativeChart, kind: QuantitativeChart['kind'],
   });
   return {
     ...chart, id, kind, selection: { figure: id, home }, series, samples, marks,
+    unknownReasons: kind === 'stacked-bar' && count === 2 ? { 'challenge-suspended': 1 } : {},
     ...(kind === 'stacked-bar' ? { title: 'Estimated change in eligible Git blob count', question: 'How might eligible Git blob counts change?',
       unit: 'files', measure: 'estimated-file-count-change', population: 'Counts eligible Git blob entries from pinned paths and modes. Body admission is evaluated separately.' } : {}),
     axis: kind === 'line' ? { kind: 'numeric', basis: 'authored-reference', unit: 'ordinal-index' } : { kind: 'categorical' },
     segments: kind === 'line' ? samples.slice(1).flatMap((_, i) => series.map((series, j) => ({
       id: id + '-segment-' + (i + 1) + '-' + (j + 1), series: series.id, from: marks[i * 2 + j]!.id, to: marks[(i + 1) * 2 + j]!.id,
     }))) : [],
-    stacks: kind === 'stacked-bar' ? samples.map(({ id: sample }, i) => ({
+    stacks: kind === 'stacked-bar' ? samples.map(({ id: sample }, i) => marks[i * 2]!.state === 'unavailable'
+      ? { sample, expectedSlots: 2, state: 'unavailable', cause: { kind: 'member', mark: marks[i * 2]!.id, reason: 'challenge-suspended' } } : ({
       sample, expectedSlots: 2, state: 'available', negative: endpoint(marks[i * 2]!, 'negative', '-12'),
       positive: endpoint(marks[i * 2 + 1]!, 'positive', '15'),
     })) : [],
@@ -117,14 +120,18 @@ const FOOTPRINT = `(() => {
   const column = svg.parentElement, path = figure.querySelector('a[data-chart-line-digest]');
   const text = [...figure.querySelectorAll('.chart-values li[data-chart-slot]')];
   const drawings = [...svg.querySelectorAll('[data-chart-slot]')];
-  const label = svg.getAttribute('aria-labelledby'), description = svg.getAttribute('aria-describedby');
+  const label = svg.getAttribute('aria-labelledby'), descriptions = svg.getAttribute('aria-describedby').split(' ');
+  const metadata = node => Object.entries(node.dataset).filter(([key]) => key !== 'chartTiny');
   return { column: column.clientWidth, selected: getComputedStyle(svg).display !== 'none',
     overflow: column.scrollWidth > column.clientWidth, viewportOverflow: document.documentElement.scrollWidth > innerWidth,
     wrap: path.getClientRects().length, exact: text[0].textContent, zero: text[1].textContent, unknown: text[2].textContent,
     graphicStates: drawings.map(el => el.dataset.epistemic),
+    markParity: drawings.every((mark, i) => JSON.stringify(metadata(mark)) === JSON.stringify(metadata(text[i])) &&
+      document.getElementById(mark.getAttribute('aria-describedby')) === text[i]),
     font: getComputedStyle(text[0]).fontSize, paths: figure.querySelectorAll('a[href]').length,
     labelCount: document.querySelectorAll('#' + label).length,
-    descriptionCount: document.querySelectorAll('#' + description).length,
+    descriptionCounts: descriptions.map(description => document.querySelectorAll('#' + description).length),
+    spokenEvidence: descriptions.map(description => document.getElementById(description).textContent).join(' '),
     nonCitable: figure.dataset.citationState, scripts: document.scripts.length };
 })()`;
 
@@ -167,7 +174,8 @@ it.skipIf(executable === undefined)('fits exact quantitative marks or wrapping t
           expect(footprint, theme + ' ' + width).toMatchObject({
             column, selected, overflow: false, viewportOverflow: false, exact: expect.stringContaining(LONG_AMOUNT + ' ms · Observed'),
             zero: expect.stringContaining('0 ms · Inferred'), unknown: expect.stringContaining('Resolve the open challenge'),
-            graphicStates: ['observed', 'inferred', 'unknown'], font: '13px', paths: 2, labelCount: 1, descriptionCount: 1,
+            graphicStates: ['observed', 'inferred', 'unknown'], font: '13px', paths: 2, labelCount: 1, descriptionCounts: [1, 1],
+            markParity: true, spokenEvidence: expect.stringContaining('Unknown slots by primary reason: challenge-suspended 1.'),
             nonCitable: 'non-citable', scripts: 0,
           });
           const exportProjection = await page.evaluate(`(() => {
@@ -182,6 +190,16 @@ it.skipIf(executable === undefined)('fits exact quantitative marks or wrapping t
           if (width === 390) expect((footprint as { wrap: number }).wrap).toBeGreaterThan(4);
           if (width === 1440) {
             expect(await page.accessibleNames("document.querySelectorAll('figure[data-chart] svg')")).toEqual(['Declared timeout What timeout is declared?']);
+            const marks = await page.evaluate(`[...document.querySelectorAll('svg [data-chart-slot]')].map(mark => ({
+              amount: mark.dataset.chartAmount ?? null, anchor: mark.dataset.chartAnchor === undefined ? null : JSON.parse(decodeURIComponent(mark.dataset.chartAnchor)),
+              freshness: mark.dataset.chartFreshness, reason: mark.dataset.unknownReason ?? null, basis: mark.dataset.chartBasis ?? null,
+              tier: mark.dataset.evidenceTier ?? null, sibling: mark.dataset.evidenceSibling ?? null, pending: mark.dataset.challengePending
+            }))`);
+            expect(marks).toEqual(quantitativeCharts.figures[0]!.marks.map(mark => ({
+              amount: mark.state === 'available' ? mark.amount : null, anchor: mark.state === 'available' ? mark.anchor : null,
+              freshness: mark.freshness, reason: mark.reason, basis: mark.state === 'available' ? mark.basis : null,
+              tier: mark.tier, sibling: mark.sibling, pending: String(mark.challengePending),
+            })));
             const { label, mark, text } = await page.evaluate<{ label: number; mark: number; text: number }>(CONTRAST);
             expect(label).toBeGreaterThanOrEqual(4.5);
             expect(mark).toBeGreaterThanOrEqual(3);
@@ -249,8 +267,22 @@ it.skipIf(executable === undefined)('directly measures all three chart kinds at 
           const legend = await page.evaluate("document.querySelector('figure[data-chart-kind=line] .chart-key').textContent");
           expect(legend).toContain('Series 1: circle and solid line · Series 2: square and long dashes');
           const endpoints = "document.querySelector('figure[data-chart-kind=stacked-bar] .chart-values')";
-          expect(await page.evaluate(endpoints + ".querySelectorAll('details').length")).toBe(4);
+          expect(await page.evaluate(endpoints + ".querySelectorAll('details').length")).toBe(2);
           expect(await page.evaluate(endpoints + ".querySelector('[data-chart-endpoint]').textContent")).toContain('15 files · Inferred · 1 contributor(s)');
+          const compactStack = "document.querySelector('figure[data-chart-kind=stacked-bar]')";
+          expect(await page.evaluate(compactStack + ".querySelector('[data-chart-aggregate-unavailable]:not(svg *)').textContent")).toContain('Submitted series slots: 2.');
+          expect(await page.evaluate(`(() => {
+            const figure = ${compactStack}, end = figure.querySelector('svg [data-chart-endpoint]'), gap = figure.querySelector('svg [data-chart-aggregate-unavailable]');
+            const text = document.getElementById(end.getAttribute('aria-describedby'));
+            return { end: end.dataset.chartAmount, members: end.dataset.chartMemberCount, composition: JSON.parse(decodeURIComponent(end.dataset.chartComposition)),
+              linked: text.dataset.chartEndpoint === end.dataset.chartEndpoint, gap: gap.dataset.unknownReason,
+              first: gap.dataset.chartFirstUnavailable, slots: gap.dataset.chartExpectedSlots };
+          })()`)).toMatchObject({ end: '-12', members: '1', composition: { labels: { inferred: 1 } }, linked: true,
+            gap: 'challenge-suspended', first: 'chart-4-sample-2-series-1', slots: '2' });
+          expect(await page.evaluate(`(() => {
+            const mark = document.querySelector('[data-chart="chart-1"] svg [data-chart-tiny]');
+            return { amount: mark.dataset.chartAmount, inkWidth: mark.getBBox().width, stroke: parseFloat(getComputedStyle(mark).strokeWidth) };
+          })()`)).toEqual({ amount: '3', inkWidth: 24, stroke: 2 });
           await page.evaluate(endpoints + ".querySelector('summary').focus()");
           await page.press('Enter');
           expect(await page.evaluate(endpoints + ".querySelector('details').open")).toBe(true);

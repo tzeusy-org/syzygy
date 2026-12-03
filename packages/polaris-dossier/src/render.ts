@@ -48,6 +48,7 @@ import { deriveLimits, limitsUnknown, type LimitsAndDefaults } from './limits.js
 import { errno, latestInventorySession, logStep, openRun, promptRecordName, readRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput } from './design-review.js';
 import { evaluateChartEvidence } from './chart-evidence.js';
+import { quantitativeLiteralSource } from '@syzygy/polaris-generation-core/live';
 import { projectQuantitativeCharts } from './chart-projection.js';
 import { deriveTreeFacts } from './derive.js';
 import { derivedStructureAt, readCurrencyPolicy, secretPathOf } from './derived-record.js';
@@ -340,10 +341,12 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
       excluded: new Set(derived.citedBlobs.flatMap((blob) => blob.path !== null && blob.outcome !== 'admitted' ? [blob.path] : [])),
       counts: { stage: 'rebuild', fresh: deriveTreeFacts(derived.listedTree, secretPathOf(screen)), kept: derivedStructure },
       ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
+      literalReachable: (anchor) => quantitativeLiteralSource(input.sources, anchor) !== undefined,
       estimateStanding: (claim) => {
         const block = input.local.blocks.get(claim);
-        if (block?.marking === 'inferred') return 'inferred';
-        return block?.unknownReason === 'excluded-content' ? 'excluded-content' : 'missing-evidence';
+        if (block?.unknownReason === 'excluded-content') return 'excluded-content';
+        if (block?.marking === 'inferred' || block?.unknownReason === 'missing-evidence' && !review.counts && review.retainedChartClaims?.has(claim)) return 'inferred';
+        return 'missing-evidence';
       },
     });
     return projectQuantitativeCharts(binding, evidence);

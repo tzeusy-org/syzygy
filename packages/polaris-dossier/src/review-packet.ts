@@ -295,6 +295,7 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
   const heldLabels = new Set<object>(names.filter(claim => typeof claim['label'] === 'string' && screen.screenBody(claim['label']) !== undefined));
   const withheldModelLabels = new Set(modelClaims.flatMap(claim => heldLabels.has(claim) && typeof claim['id'] === 'string' ? [claim['id']] : []));
   let packetDraft = admittedPillarDraft(screened.doc, spans, screened.withheld);
+  let beforeCountLoss: Readonly<Record<string, unknown>> | undefined;
   if (quantitative && derivedStructure !== undefined) {
     const binding = { run: runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(deps.now()).toISOString() };
     const admitted = new Map<string, ChartBlob>();
@@ -310,6 +311,9 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
       counts: { stage: 'rebuild', fresh: deriveTreeFacts(listed, isSecretPath), kept: derivedStructure },
       ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
     });
+    if (charts.some(({ values }) => values.some((value) => value.label === 'unknown' && value.lostCountRecord === true))) {
+      beforeCountLoss = screenedChartPacket(packetDraft, charts, true);
+    }
     packetDraft = screenedChartPacket(packetDraft, charts);
   }
   const packet = {
@@ -334,18 +338,21 @@ export async function buildFidelityPacket(opened: Extract<OpenedRun, { ok: true 
     verdictSchema: verdictSchemaDocument({ pinnedRevision: pinned }),
   };
   // Keep the frozen subjects of the verdict. Withholding applies to the serialized review copy.
-  const bytes = `${JSON.stringify(packet, function (this: object, key, value: unknown) {
+  const encode = (value: typeof packet): string => `${JSON.stringify(value, function (this: object, key, value: unknown) {
     if (key === UNIT_FIELD && withheldUnits.has(this)) return undefined;
     if (key === 'label' && heldLabels.has(this)) return 'Withheld item';
     if (key === 'reason' && withheldReasons.has(this)) return WITHHELD_REASON;
     return key === 'path' && withheldCitations.has(this) ? null : value;
   }, 2)}\n`;
+  const bytes = encode(packet);
+  const formerBytes = beforeCountLoss === undefined ? bytes : encode({ ...packet, draft: { ...packet.draft, document: beforeCountLoss } });
   const hold = fidelityCoverageHold({ run, draftRevision: draftRev.revision, draft: draftDoc, inventoryRevision: counted.revision, inventory: inventoryDoc }, spans, isSecretPath);
   return {
     ok: true, bytes, sha256: sha256(bytes), spans,
     draft: { revision: draftRev.revision, sha256: sha256(draftRev.bytes), doc: draftDoc, sessionId: declaredSessionId(draftDoc) },
     inventory: { revision: counted.revision, sha256: counted.sha256, doc: inventoryDoc, sessionId: counted.sessionId.value, session: counted.session },
     blobs,
+    ...(formerBytes === bytes ? {} : { beforeCountLossSha256: sha256(formerBytes) }),
     ...(screened.withheld.size === 0 ? {} : { withheldPillarBlocks: screened.withheld }),
     ...(modelForm ? { modelClaims, withheldModelLabels } : {}),
     ...(hold === undefined ? {} : { coverageHold: hold }),

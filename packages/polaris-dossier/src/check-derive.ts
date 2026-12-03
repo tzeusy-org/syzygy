@@ -1025,7 +1025,7 @@ function chartLocalIdentity(doc: Readonly<Record<string, unknown>>, at: string):
 }
 
 const chartPathIndex = (at: string): number => Number(/^\$\.diagrams\[(\d+)\](?:$|\.)/u.exec(at)?.[1]);
-function isChartPath(doc: Readonly<Record<string, unknown>>, at: string): boolean {
+export function isChartPath(doc: Readonly<Record<string, unknown>>, at: string): boolean {
   const diagram = list(doc['diagrams'])[chartPathIndex(at)];
   return isRecord(diagram) && isChartKind(diagram['kind']);
 }

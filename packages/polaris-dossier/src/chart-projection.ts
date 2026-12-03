@@ -84,6 +84,8 @@ function projectChart({ chart, values }: ResolvedChart): QuantitativeChart {
   const numeric = chart.axis.kind === 'numeric';
   const suppressed = numeric ? unavailableChartPositions(values) : new Map();
   const marks = values.map((value) => projectMark(chart.id, value));
+  const unknownReasons: Partial<Record<NonNullable<QuantitativeMark['reason']>, number>> = {};
+  for (const mark of marks) if (mark.reason !== null) unknownReasons[mark.reason] = (unknownReasons[mark.reason] ?? 0) + 1;
   const samples = chart.samples.map(({ id, coordinate }, i): QuantitativeChart['samples'][number] => {
     const reason = suppressed.get(id);
     const position = reason !== undefined ? { state: 'unavailable' as const, reason }
@@ -108,7 +110,7 @@ function projectChart({ chart, values }: ResolvedChart): QuantitativeChart {
     id: chart.id, kind: chart.kind, home: chart.home, selection: { figure: chart.id, home: chart.home }, title: measure.title, question: measure.question,
     measure: chart.measure, unit: measure.unit, population: measure.unit === 'files' ? FILE_COUNT_POPULATION : null,
     axis: chart.axis.kind === 'numeric' ? { ...chart.axis, basis: 'authored-reference' } : chart.axis,
-    samples, series, marks, segments, stacks,
+    samples, series, marks, unknownReasons, segments, stacks,
   };
 }
 

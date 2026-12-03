@@ -1,4 +1,5 @@
 import type { EvidenceAnchor } from './local-render.js';
+import type { GenerationSource } from './generation-source.js';
 
 export type QuantitativeReason = 'excluded-content' | 'challenge-suspended' | 'contradicted-pending-adjudication'
   | 'source-uncaptured-or-unreachable' | 'mapping-coverage-absent' | 'reference-unresolvable'
@@ -35,6 +36,14 @@ export interface QuantitativeFactAnchor {
 }
 export type QuantitativeAnchor = QuantitativeLiteralAnchor | QuantitativeFactAnchor
   | { readonly kind: 'estimate-claim'; readonly claim: string; readonly partition?: QuantitativeFactAnchor };
+
+/** The ordinary source piece that can furnish the exact immutable link for this literal. */
+export function quantitativeLiteralSource(sources: readonly GenerationSource[], anchor: QuantitativeLiteralAnchor): GenerationSource | undefined {
+  const fragment = anchor.evidence.fragment;
+  return sources.find((source) => !source.exclusion.excluded && source.classificationBasis === 'body' && source.spans.length > 0
+    && source.path === anchor.path && source.objectId === anchor.objectId && source.revision === anchor.evidence.targetState
+    && (source.segment === undefined || fragment !== null && source.segment.start <= fragment.start && source.segment.end >= fragment.end));
+}
 
 export const QUANTITATIVE_TIERS = ['gate-backed', 'report-fact', 'reduced-fidelity', 'asserted-by-worker', 'declared-only', 'suspended'] as const;
 export type QuantitativeTier = typeof QUANTITATIVE_TIERS[number];
@@ -92,6 +101,7 @@ export interface QuantitativeChart {
   readonly samples: readonly { readonly id: string; readonly label: string; readonly position: QuantitativePosition }[];
   readonly series: readonly { readonly id: string; readonly label: string }[];
   readonly marks: readonly QuantitativeMark[];
+  readonly unknownReasons: Readonly<Partial<Record<QuantitativeReason, number>>>;
   readonly segments: readonly { readonly id: string; readonly series: string; readonly from: string; readonly to: string }[];
   readonly stacks: readonly QuantitativeStack[];
 }

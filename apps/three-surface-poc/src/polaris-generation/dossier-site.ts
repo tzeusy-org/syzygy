@@ -3,7 +3,7 @@ import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 import {
   CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
-  generationSourceIdentity, generationSpanRange, validateGenerationSources,
+  generationSourceIdentity, generationSpanRange, quantitativeLiteralSource, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
   COMPUTED_MAP_MAX_BOXES, type LocalArchitectureMap, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
@@ -1053,9 +1053,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
           return target === undefined ? href(from, from, 'block-' + anchor.claim) : href(from, target.page, target.fragment);
         }
         if (anchor.kind === 'derived-tree-fact') return href(from, DERIVED_SITE_FILE);
-        const source = quotable.find((source) => source.path === anchor.path && source.objectId === anchor.objectId && source.revision === anchor.evidence.targetState
-          && (source.segment === undefined || anchor.evidence.fragment !== null && source.segment.start <= anchor.evidence.fragment.start
-            && source.segment.end >= anchor.evidence.fragment.end));
+        const source = quantitativeLiteralSource(quotable, anchor);
         const target = source === undefined ? undefined : sourcePaths.get(source.sourceId);
         if (source === undefined || target === undefined) return undefined;
         noteCitation(from, source.sourceId);

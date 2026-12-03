@@ -29,6 +29,40 @@ const REASON_ACTIONS = {
 const samplesOf = (chart: QuantitativeChart) => new Map(chart.samples.map((sample) => [sample.id, sample]));
 const seriesOf = (chart: QuantitativeChart) => new Map(chart.series.map((series) => [series.id, series]));
 const number = (value: number): string => value.toFixed(2);
+// Encode the same typed payload on both native forms without introducing a URL or SVG punctuation.
+const evidenceData = (value: QuantitativeAnchor | QuantitativeEndpoint['composition']): string =>
+  encodeURIComponent(JSON.stringify(value)).replace(/[!'()*~]/gu, (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase());
+const detailId = (id: string): string => 'chart-disclosure-' + id;
+const descriptionOf = (id: string): string => ' aria-describedby="' + escape(detailId(id)) + '"';
+
+function markAttributes(mark: QuantitativeMark): string {
+  return ' data-chart-slot="' + escape(mark.id) + '" data-epistemic="' + mark.label + '" data-chart-freshness="' + mark.freshness
+    + '" data-challenge-pending="' + mark.challengePending + '"'
+    + (mark.tier === null ? '' : ' data-evidence-tier="' + mark.tier + '"')
+    + (mark.sibling === null ? '' : ' data-evidence-sibling="' + mark.sibling + '"')
+    + (mark.state === 'unavailable' ? ' data-unknown-reason="' + mark.reason + '"'
+      : ' data-chart-basis="' + mark.basis + '" data-chart-amount="' + mark.amount + '" data-chart-anchor="' + evidenceData(mark.anchor) + '"');
+}
+
+function endpointAttributes(end: QuantitativeEndpoint): string {
+  return ' data-chart-endpoint="' + escape(end.id) + '" data-epistemic="' + end.label + '" data-chart-amount="' + end.amount
+    + '" data-chart-members="' + end.members.map(({ mark }) => escape(mark)).join(' ') + '" data-chart-member-count="' + end.memberCount
+    + '" data-chart-composition="' + evidenceData(end.composition) + '"';
+}
+
+function stackAttributes(chart: QuantitativeChart, stack: QuantitativeStack): string {
+  const attr = ' data-chart-stack="' + escape(chart.id + '-' + stack.sample) + '" data-chart-expected-slots="' + stack.expectedSlots + '"';
+  if (stack.state === 'available') return attr;
+  const { cause } = stack;
+  const why = cause.kind === 'bounds' ? '' : ' data-epistemic="unknown" data-unknown-reason="' + cause.reason + '"';
+  const first = cause.kind === 'member' ? ' data-chart-first-unavailable="' + escape(cause.mark) + '"' : '';
+  return attr + ' data-chart-aggregate-unavailable="' + cause.kind + '"' + why + first;
+}
+
+function segmentAttributes(segment: QuantitativeChart['segments'][number]): string {
+  return ' data-chart-segment="' + escape(segment.id) + '" data-chart-from="' + escape(segment.from) + '" data-chart-to="'
+    + escape(segment.to) + '" data-document-role="presentation-artifact"';
+}
 
 /** Geometry starts with the exact canonical strings of the safe projection. Subtract while exact before mapping to pixels. */
 function scaleCoefficient(value: string): bigint {
@@ -45,8 +79,8 @@ function linear(values: readonly bigint[], first: number, last: number): (value:
   return (value) => first + (last - first) * Number(value - min) / Number(max - min);
 }
 
-function markPath(mark: AvailableMark, x: number, y: number, zero: number, bar: boolean, series = 0): string {
-  const attributes = ' data-chart-slot="' + escape(mark.id) + '" data-epistemic="' + mark.label + '"';
+function markPath(mark: AvailableMark, x: number, y: number, zero: number, bar: boolean, series = 0, zeroOffset = 0): string {
+  const attributes = markAttributes(mark) + descriptionOf(mark.id);
   const className = 'chart-mark chart-mark-' + mark.label;
   if (!bar && series === 0) return '<circle class="' + className + '"' + attributes + ' cx="' + number(x) + '" cy="' + number(y) + '" r="5"></circle>';
   if (!bar) {
@@ -58,13 +92,16 @@ function markPath(mark: AvailableMark, x: number, y: number, zero: number, bar: 
     ];
     return '<path class="' + className + '"' + attributes + ' d="' + shapes[series - 1] + '"></path>';
   }
-  if (mark.amount === '0') return '<g' + attributes + '><path class="' + className + '" d="M ' + number(x - 12) + ' ' + number(zero)
-    + ' h 24"></path><text class="chart-label" text-anchor="middle" x="' + number(x) + '" y="' + number(zero - 5) + '">0</text></g>';
+  if (mark.amount === '0') return '<g' + attributes + '><path class="' + className + '" d="M ' + number(x + zeroOffset - 12) + ' ' + number(zero)
+    + ' h 24"></path><text class="chart-label" text-anchor="middle" x="' + number(x + zeroOffset) + '" y="' + number(zero - 5) + '">0</text></g>';
+  // A subpixel interval receives a cap at the value's position so rounding does not erase a nonzero member.
+  if (Math.abs(y - zero) < 1) return '<path class="' + className + '"' + attributes + ' data-chart-tiny="true" d="M '
+    + number(x - 12) + ' ' + number(y) + ' h 24"></path>';
   return '<rect class="' + className + '"' + attributes + ' x="' + number(x - 12) + '" y="' + number(Math.min(y, zero))
     + '" width="24" height="' + number(Math.abs(y - zero)) + '"></rect>';
 }
 
-function plot(chart: QuantitativeChart, width: number, title: string, description: string): string {
+function plot(chart: QuantitativeChart, width: number, title: string, description: string, details: string): string {
   const samples = samplesOf(chart);
   const sampleIndices = new Map(chart.samples.map((sample, i) => [sample.id, i]));
   const seriesIndices = new Map(chart.series.map((series, i) => [series.id, i]));
@@ -86,7 +123,7 @@ function plot(chart: QuantitativeChart, width: number, title: string, descriptio
   const zero = y('0');
   const svg: string[] = [
     '<svg class="chart-drawing" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="' + escape(title)
-      + '" aria-describedby="' + escape(description) + '" viewBox="0 0 ' + width + ' ' + PLOT_HEIGHT + '" width="' + width + '" height="' + PLOT_HEIGHT + '">',
+      + '" aria-describedby="' + escape(description + ' ' + details) + '" viewBox="0 0 ' + width + ' ' + PLOT_HEIGHT + '" width="' + width + '" height="' + PLOT_HEIGHT + '">',
     '<path class="chart-axis" d="M ' + LEFT + ' ' + number(zero) + ' H ' + (width - LEFT) + '"></path>',
     '<text class="chart-label" x="4" y="' + number(Math.max(14, zero + 4)) + '">0</text>',
   ];
@@ -101,33 +138,39 @@ function plot(chart: QuantitativeChart, width: number, title: string, descriptio
     const from = markMap.get(segment.from), to = markMap.get(segment.to);
     if (from?.state !== 'available' || to?.state !== 'available') continue;
     svg.push('<path class="chart-segment chart-series-' + (seriesIndices.get(segment.series)! + 1)
-      + '" data-chart-segment="' + escape(segment.id) + '" d="M ' + number(x(from.sample)!) + ' ' + number(y(from.amount))
+      + '"' + segmentAttributes(segment) + descriptionOf(segment.id) + ' d="M ' + number(x(from.sample)!) + ' ' + number(y(from.amount))
       + ' L ' + number(x(to.sample)!) + ' ' + number(y(to.amount)) + '"></path>');
   }
   if (chart.kind !== 'stacked-bar') {
     for (const mark of chart.marks) {
       const at = x(mark.sample);
       if (mark.state === 'available' && at !== undefined) svg.push(markPath(mark, at, y(mark.amount), zero, chart.kind === 'bar', seriesIndices.get(mark.series)!));
-      if (mark.state === 'unavailable' && at !== undefined) svg.push('<text class="chart-label chart-gap" data-chart-slot="' + escape(mark.id)
-        + '" data-epistemic="unknown" data-unknown-reason="' + mark.reason + '" text-anchor="middle" x="' + number(at + seriesIndices.get(mark.series)! * 10)
+      if (mark.state === 'unavailable' && at !== undefined) svg.push('<text class="chart-label chart-gap"' + markAttributes(mark) + descriptionOf(mark.id)
+        + ' text-anchor="middle" x="' + number(at + seriesIndices.get(mark.series)! * 10)
         + '" y="' + number(Math.min(PLOT_HEIGHT - 20, zero + 13)) + '">?</text>');
     }
   } else {
     for (const stack of chart.stacks) {
       const at = x(stack.sample)!;
+      const stackId = chart.id + '-' + stack.sample;
       if (stack.state === 'unavailable') {
-        svg.push('<text class="chart-label" text-anchor="middle" x="' + number(at) + '" y="' + number(Math.max(TOP, zero - 5)) + '">?</text>');
+        svg.push('<text class="chart-label"' + stackAttributes(chart, stack) + descriptionOf(stackId)
+          + ' text-anchor="middle" x="' + number(at) + '" y="' + number(Math.max(TOP, zero - 5)) + '">?</text>');
         continue;
       }
+      svg.push('<g' + stackAttributes(chart, stack) + descriptionOf(stackId) + '>');
       for (const side of [stack.negative, stack.positive]) if (side !== null) {
         for (const interval of side.members) {
           const mark = markMap.get(interval.mark);
           if (mark?.state !== 'available') continue;
           svg.push(markPath(mark, at, y(interval.end), y(interval.start), true));
         }
+        svg.push('<path class="chart-mark chart-mark-' + side.label + '"' + endpointAttributes(side) + descriptionOf(side.id)
+          + ' d="M ' + number(at + 13) + ' ' + number(y(side.amount)) + ' h 9"></path>');
       }
-      const zeroMark = chart.marks.find((mark): mark is AvailableMark => mark.sample === stack.sample && mark.state === 'available' && mark.amount === '0');
-      if (zeroMark !== undefined) svg.push(markPath(zeroMark, at, zero, zero, true));
+      const zeroMarks = chart.marks.filter((mark): mark is AvailableMark => mark.sample === stack.sample && mark.state === 'available' && mark.amount === '0');
+      for (const [i, mark] of zeroMarks.entries()) svg.push(markPath(mark, at, zero, zero, true, 0, (i - (zeroMarks.length - 1) / 2) * 18));
+      svg.push('</g>');
     }
   }
   const drawing = svg.join('') + '</svg>';
@@ -149,12 +192,8 @@ function markText(chart: QuantitativeChart, mark: QuantitativeMark, evidenceRout
   const series = escape(seriesOf(chart).get(mark.series)!.label);
   const context = (mark.sibling === null ? '' : ' · ' + mark.sibling) + (mark.challengePending ? ' · challenge pending' : '')
     + (mark.tier === null ? '' : ' · ' + mark.tier);
-  const attrs = ' data-chart-slot="' + escape(mark.id) + '" data-epistemic="' + mark.label + '" data-chart-freshness="' + mark.freshness
-    + '" data-challenge-pending="' + mark.challengePending + '"'
-    + (mark.tier === null ? '' : ' data-evidence-tier="' + mark.tier + '"')
-    + (mark.sibling === null ? '' : ' data-evidence-sibling="' + mark.sibling + '"');
-  const prefix = '<li' + attrs;
-  if (mark.state === 'unavailable') return prefix + ' data-unknown-reason="' + mark.reason + '"><b>' + series + '</b> · Unknown — ' + mark.reason + escape(context) + ' · ' + REASON_ACTIONS[mark.reason!] + '</li>';
+  const prefix = '<li id="' + detailId(mark.id) + '"' + markAttributes(mark) + '>';
+  if (mark.state === 'unavailable') return prefix + '<b>' + series + '</b> · Unknown — ' + mark.reason + escape(context) + ' · ' + REASON_ACTIONS[mark.reason!] + '</li>';
   const target = evidenceRoutes.get(mark.id);
   const where = escape(anchorWords(mark.anchor));
   const anchor = mark.anchor.kind === 'yaml'
@@ -164,13 +203,13 @@ function markText(chart: QuantitativeChart, mark: QuantitativeMark, evidenceRout
         + ' data-chart-target-state="' + escape(mark.anchor.targetState) + '"'
       : ' data-chart-claim="' + escape(mark.anchor.claim) + '"';
   const proof = target === undefined ? where : '<a href="' + escape(target) + '"' + anchor + '>' + where + '</a>';
-  return prefix + ' data-chart-basis="' + mark.basis + '"><b>' + series + '</b> · ' + escape(mark.amount) + ' ' + chart.unit
+  return prefix + '<b>' + series + '</b> · ' + escape(mark.amount) + ' ' + chart.unit
     + ' · ' + label(mark.label) + escape(context) + ' · ' + proof + '</li>';
 }
 
 function endpoint(chart: QuantitativeChart, end: QuantitativeEndpoint | null, name: 'positive' | 'negative'): string {
   if (end === null) return '<p>No ' + name + ' contributors.</p>';
-  const value = '<p data-chart-endpoint="' + escape(end.id) + '" data-epistemic="' + end.label + '"><b>' + label(name) + ' total</b> · '
+  const value = '<p id="' + detailId(end.id) + '"' + endpointAttributes(end) + '><b>' + label(name) + ' total</b> · '
     + escape(end.amount) + ' ' + chart.unit + ' · ' + label(end.label) + ' · ' + end.memberCount + ' contributor(s)</p>';
   const rows = end.members.map((member) => {
     const series = chart.marks.find((mark) => mark.id === member.mark)?.series;
@@ -183,7 +222,9 @@ function endpoint(chart: QuantitativeChart, end: QuantitativeEndpoint | null, na
 }
 
 function stackText(chart: QuantitativeChart, stack: QuantitativeStack): string {
-  if (stack.state === 'available') return endpoint(chart, stack.positive, 'positive') + endpoint(chart, stack.negative, 'negative');
+  const prefix = '<div id="' + detailId(chart.id + '-' + stack.sample) + '"' + stackAttributes(chart, stack)
+    + '><p>Submitted series slots: ' + stack.expectedSlots + '.</p>';
+  if (stack.state === 'available') return prefix + endpoint(chart, stack.positive, 'positive') + endpoint(chart, stack.negative, 'negative') + '</div>';
   const { cause } = stack;
   let explanation: string;
   if (cause.kind === 'bounds') explanation = 'Sum exceeds the chart&#39;s quantity bound.';
@@ -192,7 +233,7 @@ function stackText(chart: QuantitativeChart, stack: QuantitativeStack): string {
     const series = chart.marks.find((mark) => mark.id === cause.mark)!.series;
     explanation = 'Totals unavailable (' + cause.reason + '). First unavailable component: ' + escape(seriesOf(chart).get(series)!.label) + '.';
   }
-  return '<p data-chart-aggregate-unavailable="' + cause.kind + '">' + explanation + '</p>';
+  return prefix + '<p>' + explanation + '</p></div>';
 }
 
 function chartText(chart: QuantitativeChart, evidenceRoutes: ReadonlyMap<string, string>): string {
@@ -207,7 +248,7 @@ function chartText(chart: QuantitativeChart, evidenceRoutes: ReadonlyMap<string,
   });
   const marks = new Map(chart.marks.map((mark) => [mark.id, mark]));
   const samples = samplesOf(chart), series = seriesOf(chart);
-  const segments = chart.segments.map((segment) => '<li data-chart-segment="' + escape(segment.id) + '">'
+  const segments = chart.segments.map((segment) => '<li id="' + detailId(segment.id) + '"' + segmentAttributes(segment) + '>'
     + escape(series.get(segment.series)!.label + ' · ' + samples.get(marks.get(segment.from)!.sample)!.label
       + ' to ' + samples.get(marks.get(segment.to)!.sample)!.label) + '</li>');
   return '<ol class="chart-values">' + rows.join('') + '</ol>'
@@ -215,7 +256,7 @@ function chartText(chart: QuantitativeChart, evidenceRoutes: ReadonlyMap<string,
 }
 
 export function quantitativeChartMarkup(chart: QuantitativeChart, view: QuantitativeCharts, route: EvidenceRoute): string {
-  const caption = 'chart-caption-' + chart.id, description = 'chart-description-' + chart.id;
+  const caption = 'chart-caption-' + chart.id, description = 'chart-description-' + chart.id, details = 'chart-details-' + chart.id;
   const width = quantitativeFigureWidth(chart.samples.length), { evaluation } = view;
   const evidenceRoutes = new Map<string, string>();
   for (const mark of chart.marks) {
@@ -238,9 +279,12 @@ export function quantitativeChartMarkup(chart: QuantitativeChart, view: Quantita
     + (chart.home.kind === 'overview' ? '' : '" data-chart-home-target="' + escape(chart.home.target))
     + '" data-chart-measure="' + escape(chart.measure) + '" data-chart-axis="' + chart.axis.kind + '" data-chart-unit="' + chart.unit + '">'
     + '<figcaption id="' + caption + '">' + escape(chart.title) + '<span class="figure-question">' + escape(chart.question) + '</span></figcaption>'
-    + '<div class="chart-forms">' + plot(chart, width, caption, description) + '<p id="' + description + '" class="chart-key">' + escape(legend) + '</p>'
+    + '<div class="chart-forms">' + plot(chart, width, caption, description, details) + '<p id="' + description + '" class="chart-key">' + escape(legend) + '</p>'
+    + '<div id="' + details + '">'
     + (chart.population === null ? '' : '<p class="chart-population">' + escape(chart.population) + '</p>')
-    + chartText(chart, evidenceRoutes) + '</div><div hidden data-chart-export="' + escape(JSON.stringify(textExport)) + '"></div></figure>';
+    + (Object.keys(chart.unknownReasons).length === 0 ? '' : '<p class="chart-population">Unknown slots by primary reason: '
+      + Object.entries(chart.unknownReasons).map(([reason, count]) => reason + ' ' + count).join(' · ') + '.</p>')
+    + chartText(chart, evidenceRoutes) + '</div></div><div hidden data-chart-export="' + escape(JSON.stringify(textExport)) + '"></div></figure>';
 }
 
 export const QUANTITATIVE_CHART_CSS = `.quantitative-chart,.chart-forms{min-inline-size:${tokens.length.none};overflow-wrap:anywhere}.chart-forms{container-type:inline-size}`

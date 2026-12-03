@@ -36,7 +36,7 @@ import { declaresRecognizer, deriveReferenceTablesCounted, referenceTablesUnknow
 import { declaresHarvester, deriveHarvests, harvestsUnknown, type Harvests } from './harvests.js';
 import { SHIPPED_PACKS, injectedPacksRefusal, selectShapePacks } from './shape-packs.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
-import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
+import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, isChartPath, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
 import { BASE_BASIS, type BaseContext, type ResolvedBase, admitOf, baseNestingFindings, checkBaseMaps, readBases } from './derived-base.js';
 import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFindings, modelUndecided, undecidedViews } from './system-model.js';
@@ -268,6 +268,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
 
   const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned });
   const findings: CheckFinding[] = [];
+  const chartStructure: CheckFinding[] = [];
   let quotations: VerifiedQuotation[] = [], excludedContent: ExcludedQuotation[] = [], citedBlobs: CitedBlob[] = [];
   let admitted: Derived['admitted'] = new Map();
   let shapeValid = false;
@@ -282,7 +283,11 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       if (cause instanceof GitObjectReadRefusal) return refuse('object-read', `an object at the pinned revision could not be read: ${cause.message}`, { objectRead: cause.toJSON() });
       throw cause;
     }
-    findings.push(...derived.findings);
+    for (const finding of derived.findings) {
+      if (isRecord(doc) && hasChartForm(doc['schemaVersion'])
+        && (finding.kind === 'chart-structure' || finding.kind === 'schema' && isChartPath(doc, finding.at))) chartStructure.push(finding);
+      findings.push(finding);
+    }
     ({ quotations, excludedContent, citedBlobs, admitted, shapeValid } = derived);
   }
   // The author's path-only census of what the review will not see (syzygy-mea.3, lead ruling): every blob of the pinned tree, through the
@@ -473,6 +478,14 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings, deploymentView(manifestFacts).state));
   // Version 2.76: after them, a v25, v26 or v27 draft's `glossary-term` findings, before the identity screen's, which stay last.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...glossaryTermFindings(walked));
+  // Page-view and figure checks above still see chart schema faults about their own inputs.
+  if (chartStructure.length > 0) {
+    const deferred = new Set(chartStructure);
+    const ordinary = findings.filter((finding) => !deferred.has(finding));
+    findings.length = 0;
+    for (const finding of ordinary) findings.push(finding);
+    for (const finding of chartStructure) findings.push(finding);
+  }
   if (plan.command === 'check' && shapeValid && isRecord(walked) && hasChartForm(walked['schemaVersion'])) {
     const binding = { run: runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(bytes), asOf: isoOf(started) };
     const evaluated = evaluateChartEvidence(walked, {
