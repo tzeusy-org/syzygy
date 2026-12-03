@@ -1021,6 +1021,13 @@ describe('precedence from the selected project-shape profile', () => {
     .replace('**Heart and Soul**', '**Project intent**')
     .replace('Principles, scope boundaries, the 7 non-negotiable rules', 'Published project decisions');
   const textsWithTable = (table: string) => ({ ...BASE_TEXTS, 'about/README.md': `${ROOT_LINKS}\n${table}\n${ROOT_SUMMARY}` });
+  const withRow = (ordinal: number, change: { readonly layer?: string; readonly home?: string }): ProjectShapeProfile => ({
+    ...profile,
+    precedence: {
+      ...profile.precedence,
+      rows: profile.precedence.rows.map((row) => row.ordinal === ordinal ? { ...row, ...change } : row),
+    },
+  });
 
   it('uses the declared vocabulary and decides a disagreement from the screened root row', () => {
     const shape = observed({ texts: textsWithTable(alternateTable), profile });
@@ -1096,6 +1103,80 @@ describe('precedence from the selected project-shape profile', () => {
     };
     const shape = observed({ texts: textsWithTable(alternateTable), profile: duplicated });
     expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: '#', line: 16 });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
+    ['layer', 'Legends and Lore', 'Project intent'],
+    ['home', 'about/legends-and-lore/rfcs/', 'about/heart-and-soul/'],
+  ] as const)('refuses a repeated %s shared by the selected vocabulary and root table', (field, original, duplicate) => {
+    const selected = withRow(2, { [field]: duplicate });
+    const shape = observed({ texts: textsWithTable(alternateTable.replace(original, duplicate)), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'duplicate-key', detail: field, line: 11 });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
+    [1, 'about/heart-and-soul/', 'about/heart'],
+    [1, 'about/heart-and-soul/', 'about//heart-and-soul/'],
+    [1, 'about/heart-and-soul/', 'about/heart-and-soul/./'],
+    [1, 'about/heart-and-soul/', '/about/heart-and-soul/'],
+    [1, 'about/heart-and-soul/', 'about/heart-and-soul/../heart-and-soul/'],
+    [6, 'roster/{butler}/', 'roster/'],
+    [7, '`src/`, `alembic/`, `tests/`', 'about/other/'],
+  ] as const)('refuses an invalid home on row %s when both sources use %s → %s', (ordinal, original, home) => {
+    const selected = withRow(ordinal, { home });
+    const shape = observed({ texts: textsWithTable(alternateTable.replace(original, home)), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'Home' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('keeps the root summary non-owning even when it sits under the selected home', () => {
+    const rootIndex = 'about/project-meta/README.md';
+    const home = 'about/project-meta/';
+    const selected = { ...withRow(1, { home }), rootIndex };
+    const texts = {
+      ...BASE_TEXTS,
+      [rootIndex]: `${ROOT_LINKS.replaceAll('](', '](../')}\n${alternateTable.replace('about/heart-and-soul/', home)}\n${ROOT_SUMMARY}`,
+    };
+    const shape = observed({ texts, profile: selected });
+    expect(shape.rootSummary).toMatchObject({ kind: 'emitted' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 0, contradictedFacts: 2 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'contradicted',
+      declarations: [
+        { value: '2', basis: 'derived-count', anchors: [{ path: 'about/heart-and-soul/v1.md' }] },
+        { value: '3', basis: 'stated-summary', anchors: [{ path: rootIndex }] },
+      ],
+      rulesConsidered: [{ outcome: 'no-declaration-under-home' }, ...Array.from({ length: 6 }, () => ({ outcome: 'fact-out-of-scope' }))],
+    });
+  });
+
+  it('selects the derived count when the selected home contains it and the root summary', () => {
+    const home = 'about/';
+    const texts = textsWithTable(alternateTable.replace('about/heart-and-soul/', home));
+    const shape = observed({ texts, profile: withRow(1, { home }) });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1, contradictedFacts: 0 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'modeled',
+      value: '2',
+      disagreement: {
+        effective: { basis: 'derived-count' },
+        superseded: [{ value: '3', basis: 'stated-summary' }],
+      },
+    });
+  });
+
+  it.each([
+    ['heading', null],
+    ['heading', { text: 'Resolving disagreements', level: '2' }],
+    ['columns', undefined],
+    ['rows', undefined],
+  ])('retains the root summary when the selected profile malforms precedence %s', (field, value) => {
+    const selected = { ...profile, precedence: { ...profile.precedence, [field as string]: value } } as ProjectShapeProfile;
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'invalid profile precedence' });
+    expect(shape.rootSummary).toMatchObject({ kind: 'emitted' });
     expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
   });
 

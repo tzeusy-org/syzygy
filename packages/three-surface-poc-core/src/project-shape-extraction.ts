@@ -28,7 +28,9 @@
 // the end of this file, emits exactly two stated count declarations and the
 // seven-row layer precedence table, or nothing.
 
-import { posixBasename } from './git-tree.js';
+import { isRecord } from '@syzygy/support';
+
+import { normalizeRepositoryPath, posixBasename } from './git-tree.js';
 import { isFencedAt, recognizeCodeContexts } from './markdown-code-context.js';
 import {
   EXTRACTION_CLASSES,
@@ -896,41 +898,64 @@ function absentPrecedence(reason: ExtractionFailure, line?: number, detail?: str
   return { kind: 'absent', reason, ...(line === undefined ? {} : { line }), ...(detail === undefined ? {} : { detail }) };
 }
 
-function extractPrecedenceTable(doc: Doc, grammar: ProjectShapeProfile['precedence']): PrecedenceExtraction {
-  const found = headingsOf(doc, grammar.heading.level, grammar.heading.text);
-  if (found.length === 0) return absentPrecedence('missing-heading', undefined, grammar.heading.text);
-  if (found.length > 1) return absentPrecedence('duplicate-key', (found[1] as Heading).index + 1, grammar.heading.text);
+function isPrecedenceHome(ordinal: LayerOrdinal, home: string): boolean {
+  if (ordinal === 6) return home === ROSTER_HOME_TEMPLATE;
+  if (ordinal === 7) return home === INERT_HOME;
+  const path = home.slice(0, -1);
+  return home.endsWith('/') && normalizeRepositoryPath(path) === path;
+}
+
+function extractPrecedenceTable(doc: Doc, grammar: unknown): PrecedenceExtraction {
+  if (!isRecord(grammar) || !isRecord(grammar.heading) || typeof grammar.heading.text !== 'string'
+      || !Array.isArray(grammar.columns) || !Array.isArray(grammar.rows)) {
+    return absentPrecedence('malformed-row', undefined, 'invalid profile precedence');
+  }
+  const { level, text } = grammar.heading;
+  if (level !== undefined && (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > 6)) {
+    return absentPrecedence('malformed-row', undefined, 'invalid profile precedence');
+  }
+  const columns: readonly unknown[] = grammar.columns;
+  const rows: readonly unknown[] = grammar.rows;
+  const found = headingsOf(doc, level, text);
+  if (found.length === 0) return absentPrecedence('missing-heading', undefined, text);
+  if (found.length > 1) return absentPrecedence('duplicate-key', (found[1] as Heading).index + 1, text);
   const heading = found[0] as Heading;
   const tables = tablesOf(doc, sectionOf(doc, heading));
   if (tables.length !== 1) return absentPrecedence('malformed-row', heading.index + 1, tables.length === 0 ? 'no table' : 'more than one table');
   const table = tables[0] as Table;
   if (table.malformedRowLine !== undefined) return absentPrecedence('malformed-row', table.malformedRowLine, 'column count');
   const header = table.header.map(semanticCellText);
-  if (header.length !== PRECEDENCE_COLUMNS.length || grammar.columns.length !== header.length
-      || header.some((cell, i) => cell !== grammar.columns[i])) {
+  if (header.length !== PRECEDENCE_COLUMNS.length || columns.length !== header.length
+      || header.some((cell, i) => cell !== columns[i])) {
     return absentPrecedence('malformed-row', table.line, 'columns');
   }
-  if (table.rows.length !== LAYER_ROWS.length || grammar.rows.length !== table.rows.length) {
+  if (table.rows.length !== LAYER_ROWS.length || rows.length !== table.rows.length) {
     return absentPrecedence('malformed-row', table.line, 'row count');
   }
   const rules: AdmittedLayerRule[] = [];
-  const seen = new Set<number>();
+  const seenOrdinals = new Set<number>();
+  const seenLayers = new Set<string>();
+  const seenHomes = new Set<string>();
   for (const row of table.rows) {
     const [ordinalCell, layerCell, ownsCell, homeCell] = row.cells as [string, string, string, string];
     if (!/^[1-7]$/.test(semanticCellText(ordinalCell))) return absentPrecedence('malformed-row', row.line, '#');
     const ordinal = Number(semanticCellText(ordinalCell)) as LayerOrdinal;
-    if (seen.has(ordinal)) return absentPrecedence('duplicate-key', row.line, String(ordinal));
-    seen.add(ordinal);
+    if (seenOrdinals.has(ordinal)) return absentPrecedence('duplicate-key', row.line, String(ordinal));
     const bold = ONE_BOLD_SPAN.exec(layerCell.replace(/^[ \t]+|[ \t]+$/g, ''));
     if (bold === null) return absentPrecedence('malformed-row', row.line, 'Layer');
-    const literal = grammar.rows.find((candidate) => candidate.ordinal === ordinal);
-    if (literal === undefined) return absentPrecedence('malformed-row', row.line, '#');
+    const literal = rows.find((candidate) => isRecord(candidate) && candidate.ordinal === ordinal);
+    if (!isRecord(literal)) return absentPrecedence('malformed-row', row.line, '#');
     const layer = semanticCellText(bold[1] as string);
     const owns = semanticCellText(ownsCell);
     const home = semanticCellText(homeCell);
     if (layer !== literal.layer) return absentPrecedence('malformed-row', row.line, 'Layer');
     if (owns !== literal.owns) return absentPrecedence('malformed-row', row.line, 'Owns');
-    if (home !== literal.home) return absentPrecedence('malformed-row', row.line, 'Home');
+    if (home !== literal.home || !isPrecedenceHome(ordinal, home)) return absentPrecedence('malformed-row', row.line, 'Home');
+    if (seenLayers.has(layer)) return absentPrecedence('duplicate-key', row.line, 'layer');
+    if (seenHomes.has(home)) return absentPrecedence('duplicate-key', row.line, 'home');
+    seenOrdinals.add(ordinal);
+    seenLayers.add(layer);
+    seenHomes.add(home);
     rules.push({ ordinal, layer, owns, home, line: row.line });
   }
   rules.sort((a, b) => a.ordinal - b.ordinal);

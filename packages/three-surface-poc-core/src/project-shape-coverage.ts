@@ -364,7 +364,9 @@ function considerRule(
   if (homes.length === 0) return { outcome: 'home-inert' };
   const applied = homes.filter((home) => [...population].some((path) => underHome(path, home)));
   if (applied.length === 0) return { outcome: 'home-not-applied' };
-  const under = declarations.filter((d) => d.anchors.length > 0 && d.anchors.every((a) => applied.some((home) => underHome(a.path, home))));
+  // Root-summary counts are stated declarations without owning-layer authority.
+  const under = declarations.filter((d) => d.basis !== 'stated-summary' && d.anchors.length > 0
+    && d.anchors.every((a) => applied.some((home) => underHome(a.path, home))));
   if (under.length === 0) return { outcome: 'no-declaration-under-home' };
   if (under.length > 1) return { outcome: 'more-than-one-declaration-under-home' };
   return { outcome: 'applied', winner: under[0] as Declaration };
