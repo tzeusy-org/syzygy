@@ -83,6 +83,7 @@ export type CheckFindingKind =
   | 'code-highlight' | 'code-note'
   // Version 2.74 (schema v24): a diagram's question, and a page's type and the view it owes.
   | 'figure-question' | 'page-view'
+  | 'chart-structure' | 'chart-value-witness'
   // Version 2.76 (schema v25): a terminology entry that declares a second term, or a term or alias another entry already holds.
   | 'glossary-term'
   | 'pillar-id' | 'pillar-duplicate' | 'pillar-missing' | 'pillar-disposition'
