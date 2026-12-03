@@ -689,6 +689,9 @@ verification are tracked by `syzygy-jcgd.6`, `syzygy-jcgd.8` and `syzygy-jcgd.9`
 
 With the Lean dossier form version effective, Polaris has 39 requirements and 888 scenarios.
 
+[Tech Standards Critique amendment 2.94](openspec/changes/polaris-tech-standards-critique) is agent-adopted in A-389.
+With the Tech Standards Critique version effective, Polaris has 40 requirements and 903 scenarios.
+
 
 **Implementation is in progress.**
 

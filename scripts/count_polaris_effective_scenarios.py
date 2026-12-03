@@ -1292,6 +1292,28 @@ def lean_dossier_amendment(root: Path) -> str | None:
     return text
 
 
+def tech_critique_amendment(root: Path) -> str | None:
+    """Read the verified critique addition or surface its binding failure."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.tech_critique_binding(root)
+    if records or subjects:
+        raise ScenarioCountError("Tech Standards Critique adoption findings:\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.tech_critique_rows(root)[0]
+        path = adoption.TECH_CRITIQUE_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.TECH_CRITIQUE_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(
+                f"Tech Standards Critique adoption findings:\n{identity} pins {pin} ({problem})"
+            )
+        if failure := adoption.tech_critique_tag_pin_failure(root, commit):
+            raise ScenarioCountError(f"Tech Standards Critique adoption findings:\n{failure}")
+    return text
+
+
 def screening_inputs() -> tuple[str, ...]:
     """Inputs a hypothetical source patch may not change while reusing Git proof."""
     import check_spec_reconciliation as adoption
@@ -1419,7 +1441,8 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.SYSTEM_MAP_INVENTORY_SPEC, system_map_inventory_amendment(root)),
                         (adoption.TEST_NAME_LAYOUTS_SPEC, test_name_layouts_amendment(root)),
                         (adoption.CHARTS_SPEC, charts_amendment(root)),
-                        (adoption.LEAN_DOSSIER_SPEC, lean_dossier_amendment(root))):
+                        (adoption.LEAN_DOSSIER_SPEC, lean_dossier_amendment(root)),
+                        (adoption.TECH_CRITIQUE_SPEC, tech_critique_amendment(root))):
         if text is not None:
             sources.append((label, text))
 
@@ -1540,6 +1563,7 @@ def composition_inputs(root: Path) -> list[Path]:
     test_name_layouts_amendment(root)
     charts_amendment(root)
     lean_dossier_amendment(root)
+    tech_critique_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
         adoption.URL_SOURCE_REPLACEMENTS, *adoption.URL_SOURCE_SUBJECTS,
@@ -1552,7 +1576,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.TERM_BRIEF_SUBJECTS, *adoption.QKIND_SUBJECTS, *adoption.FIGPLAN_SUBJECTS, *screening_inputs(), *adoption.CHOICE_SUBJECTS, *adoption.MIGPAR_SUBJECTS, *adoption.IMPFACTS_SUBJECTS, *adoption.WALK_SUBJECTS, *adoption.TNAMES_SUBJECTS, *adoption.MIGBOUND_SUBJECTS, *adoption.ROUGH_SUBJECTS, *adoption.DOCCODE_SUBJECTS, *adoption.IMPWIT_SUBJECTS, *adoption.VIEWLVL_SUBJECTS, *adoption.WALKADV_SUBJECTS, *adoption.WALKERR_SUBJECTS, *adoption.CODEEX_SUBJECTS, *adoption.VLERR_SUBJECTS, *adoption.CXERR_SUBJECTS, *adoption.IDSCR_SUBJECTS, *adoption.CHLOG_SUBJECTS, *adoption.CLIFFS_SUBJECTS, *adoption.SAL_SUBJECTS, *adoption.REX_SUBJECTS, *adoption.STF_SUBJECTS, *adoption.VSCREEN_SUBJECTS, *adoption.CLEQ_SUBJECTS, *adoption.TUC_SUBJECTS, *adoption.STFERR_SUBJECTS, *adoption.CLIP_SUBJECTS, *adoption.SIZECOV_SUBJECTS, *adoption.EXPREM_SUBJECTS, *adoption.DRC_SUBJECTS, *adoption.ATLAS_SUBJECTS, *adoption.PAGEV_SUBJECTS, *adoption.DHARV_SUBJECTS, *adoption.GTERM_SUBJECTS, *adoption.DEPVIEW_SUBJECTS, *adoption.TORD_SUBJECTS, *adoption.LEANRUN_SUBJECTS, *adoption.URLALIGN_SUBJECTS,
         *adoption.ATTENDED_VIEW_SUBJECTS, *adoption.PILLAR_ACCOUNTING_SUBJECTS,
         *adoption.ARCHITECTURE_MAP_SUBJECTS, *adoption.SYSTEM_MAP_INVENTORY_SUBJECTS, *adoption.TEST_NAME_LAYOUTS_SUBJECTS, *adoption.CHARTS_SUBJECTS,
-        *adoption.LEAN_DOSSIER_SUBJECTS,
+        *adoption.LEAN_DOSSIER_SUBJECTS, *adoption.TECH_CRITIQUE_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
     files = discover_composition_files(root)
@@ -1565,6 +1589,32 @@ CHOICE_COUNT = re.compile(r"(\d+) requirements and (\d+) scenarios\.")
 
 def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_lean_dossier_status(root, screening_state=screening_state,
+                                      source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"),
+                                       (adoption.TECH_CRITIQUE_COUNT_SCOPE,))
+    text = tech_critique_amendment(root)
+    if text is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a Tech Standards Critique count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.TECH_CRITIQUE_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    member = adoption.tech_critique_member(text, findings)
+    if match is None or member is None:
+        raise ScenarioCountError(f"{path} needs one complete Tech Standards Critique count")
+    figure = int(match[1]), int(match[2])
+    if figure != (before[0] + 1, before[1] + len(member["scenarios"])):
+        raise ScenarioCountError(f"{path} Tech Standards Critique count differs from its source member")
+    return figure
+
+
+def _read_lean_dossier_status(root: Path, *, screening_state: str,
+                             source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
     before = _read_charts_status(root, screening_state=screening_state,
@@ -2725,6 +2775,60 @@ def _url_source_selftest(base: Path) -> None:
                  lambda: build_composition(projected))
 
 
+def _tech_critique_pin_selftest(base: Path) -> None:
+    import check_spec_reconciliation as adoption
+
+    text = tech_critique_amendment(ROOT)
+    if text is None:
+        return
+    fixture = base / "tech-critique-pin"
+    subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", str(ROOT), str(fixture)],
+                   capture_output=True, check=True)
+    protected = subprocess.check_output(
+        ["git", "-C", str(ROOT), "rev-parse", "refs/remotes/origin/main"], text=True
+    ).strip()
+    subprocess.run(["git", "-C", str(fixture), "update-ref", "refs/remotes/origin/main", protected],
+                   capture_output=True, check=True)
+    subprocess.run(["git", "-C", str(fixture), "checkout", "--quiet", "--detach", "HEAD"],
+                   capture_output=True, check=True)
+    if tech_critique_amendment(fixture) != text:
+        raise ScenarioCountError("projected Tech Standards Critique lost its reviewed pin")
+
+    ledger = fixture / adoption.AGENT_ADOPTIONS
+    original = ledger.read_text(encoding="utf-8")
+    row = next(line for line in original.splitlines() if adoption.is_tech_critique_row(line))
+    oid = adoption.tech_critique_rows(fixture)[0][2].strip("`")
+    predecessor = adoption.lean_dossier_rows(fixture)[0][2].strip("`")
+    if row.count(oid) != 3 or predecessor == oid:
+        raise ScenarioCountError("Tech Standards Critique selftest needs distinct reviewed pins")
+    for substitute, reason in ((predecessor, "absent path"), ("0" * 40, "absent commit")):
+        ledger.write_text(original.replace(row, row.replace(oid, substitute), 1), encoding="utf-8")
+        try:
+            tech_critique_amendment(fixture)
+        except ScenarioCountError as error:
+            if str(error).endswith(f"`{substitute}` ({reason})"):
+                print(f"  [ok] Tech Standards Critique pin: check refuses {reason}")
+                continue
+            raise
+        raise ScenarioCountError(f"Tech Standards Critique counted a pin with {reason}")
+
+    ledger.write_text(original, encoding="utf-8")
+    tag = adoption.TECH_CRITIQUE_TAG
+    command = ["git", "-C", str(fixture), "tag", "--force", tag]
+    subprocess.run([*command, oid], capture_output=True, check=True)
+    if tech_critique_amendment(fixture) != text:
+        raise ScenarioCountError("Tech Standards Critique rejected its exact tag")
+    subprocess.run([*command, predecessor], capture_output=True, check=True)
+    try:
+        tech_critique_amendment(fixture)
+    except ScenarioCountError as error:
+        if str(error).endswith(f"tag `{tag}` does not resolve to pinned `{oid}`"):
+            print("  [ok] Tech Standards Critique pin: check refuses a tag targeting the predecessor")
+            return
+        raise
+    raise ScenarioCountError("Tech Standards Critique counted a tag targeting the predecessor")
+
+
 def _screening_status_selftest(base: Path) -> None:
     import check_spec_reconciliation as adoption
 
@@ -2852,6 +2956,7 @@ AMENDMENT_LABELS = (
     ("test_name_layouts", "test_name_layouts", "test-name layouts"),
     ("charts", "charts", "quantitative figures"),
     ("lean_dossier", "lean_dossier", "Lean dossier"),
+    ("tech_critique", "tech_critique", "Tech Standards Critique"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
 )
@@ -2896,6 +3001,7 @@ def selftest() -> None:
         base = Path(tmp)
         _declared_source_selftest(base)
         _url_source_selftest(base)
+        _tech_critique_pin_selftest(base)
         _screening_status_selftest(base)
         _amendment_label_selftest()
 
