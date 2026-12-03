@@ -272,7 +272,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   let admitted: Derived['admitted'] = new Map();
   let shapeValid = false;
   if (parseFault !== null) findings.push({ kind: 'not-json', at: '$', detail: parseFault });
-  else {
+  else if (plan.command === 'check' && isRecord(doc) && hasChartForm(doc['schemaVersion']) && checked.quantitativeBrief !== true) {
+    findings.push({ kind: 'field-version', at: '$.schemaVersion', detail: 'v30 requires the issued quantitative brief and its exact schema binding' });
+  } else {
     let derived: Derived;
     try {
       derived = await deriveFindings(doc, { pinned, screen, reader }, plan.rules(pinned, declared, poleLimitOf(declared, checked.record.defaultPoleLimit)));

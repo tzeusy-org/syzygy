@@ -212,7 +212,8 @@ function citationStanding(citation: Citation['value'] | undefined, inputs: Chart
 
 function estimateEvidence(chart: ChartDraft, request: Extract<ChartValue, { estimate: unknown }>['estimate'], doc: Readonly<Record<string, unknown>>,
   inputs: ChartEvidenceInputs, blocks: readonly SubjectBlock[], citations: ReturnType<typeof citationsOf>): EvidenceState {
-  if (inputs.screen.screenBody(request.claim) !== undefined) return unavailable('excluded-content');
+  if (inputs.screen.screenBody(request.claim) !== undefined
+    || (request.scope?.kind === 'directory' && locatorBlocked(request.scope.path, inputs.screen))) return unavailable('excluded-content');
   const candidates = blocks.filter(({ at, value, textKey }) => textKey === 'text' && value['id'] === request.claim && claimInHome(at, doc, chart.home));
   if (candidates.length !== 1) return unavailable('reference-unresolvable');
   const value = candidates[0]!.value, text = value['text'];

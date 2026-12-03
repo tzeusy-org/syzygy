@@ -1,0 +1,154 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { expect, it } from 'vitest';
+import { sha256 } from '@syzygy/support';
+import { gitBlobObjectId } from '@syzygy/polaris-generation-core';
+import { generationSourcesForBody, type QuantitativeChart, type QuantitativeCharts, type QuantitativeMark } from '@syzygy/polaris-generation-core/live';
+import { findBrowserExecutable, launchBrowser } from '../cdp-browser.js';
+import { readingInput } from './dossier-reading.testkit.js';
+import { renderLocalDossier } from './dossier-site.js';
+import { LOCAL_MACHINE_VIEW } from './dossier-render-local.js';
+
+const executable = findBrowserExecutable();
+const LONG_PATH = 'config/' + 'settings'.repeat(56) + '.yaml';
+const LONG_AMOUNT = '999999999999.000000000000000001';
+const BODY = 'request:\n  timeoutMs: ' + LONG_AMOUNT + '\n';
+const pin = 'c'.repeat(40);
+const home = { kind: 'section', target: 'one' } as const;
+
+function chartSite() {
+  const { sources, local } = readingInput();
+  const source = generationSourcesForBody({
+    path: LONG_PATH, repositoryId: 'synthetic:reading', revision: pin, evaluationId: 'synthetic-evaluation:reading', body: BODY,
+    sourceId: 'src-abcdef0123456789abcdef01', objectId: gitBlobObjectId(BODY),
+  })[0]!;
+  const chartRows: QuantitativeMark[] = [
+    {
+      id: 'chart-1-sample-1-series-1', sample: 'sample-1', series: 'series-1',
+      label: 'observed', tier: null, reason: null, freshness: 'current-pinned-evaluation', sibling: null, challengePending: false,
+      state: 'available', amount: LONG_AMOUNT, basis: 'computed',
+      anchor: {
+        kind: 'yaml', path: source.path, objectId: source.objectId!, line: 2, segments: ['request', 'timeoutMs'], lineSha256: sha256(BODY.split('\n')[1]!),
+        evidence: { targetClass: 'evidence-artifact-identifier-with-integrity-digest', identifier: source.objectId!, algorithm: 'sha1',
+          fragment: { start: 9, end: Buffer.byteLength(BODY) - 1 }, targetState: pin, pathLabel: source.path },
+      },
+    },
+    {
+      id: 'chart-1-sample-2-series-1', sample: 'sample-2', series: 'series-1',
+      label: 'inferred', tier: null, reason: null, freshness: 'as-of-evaluation', sibling: null, challengePending: false,
+      state: 'available', amount: '0', basis: 'authored', anchor: { kind: 'estimate-claim', claim: 'forms' },
+    },
+    {
+      id: 'chart-1-sample-3-series-1', sample: 'sample-3', series: 'series-1',
+      label: 'unknown', tier: null, reason: 'challenge-suspended', freshness: 'unknown', sibling: null, challengePending: true, state: 'unavailable',
+    },
+  ];
+  const chart: QuantitativeChart = {
+    id: 'chart-1', kind: 'bar', home, selection: { figure: 'chart-1', home }, title: 'Declared timeout', question: 'What timeout is declared?',
+    measure: 'declared-timeout', unit: 'ms', axis: { kind: 'categorical' }, population: null,
+    samples: chartRows.map(({ sample }, i) => ({ id: sample, label: 'Sample ' + (i + 1), position: { state: 'categorical' } })),
+    series: [{ id: 'series-1', label: 'Series 1' }], marks: chartRows, segments: [], stacks: [],
+  };
+  const quantitativeCharts: QuantitativeCharts = {
+    format: 'polaris-dossier-quantitative-charts/1', evaluation: { run: 'run-test', repositoryId: 'synthetic:reading', pin, draftSha256: 'd'.repeat(64), asOf: '2026-12-03T15:00:00.000Z' },
+    provenance: 'chart-curated', role: 'presentation-artifact', citation: 'non-citable', figures: [chart],
+  };
+  const draft = { ...local.draft, diagrams: [{
+    id: chart.id, sectionId: 'one', kind: chart.kind, title: chart.title, relationship: chart.question,
+    disposition: { kind: 'produced', assetIds: [] }, nodes: [], edges: [],
+  }] } as unknown as typeof local.draft;
+  const witness = chartRows[0]!;
+  if (witness.state !== 'available' || witness.anchor.kind !== 'yaml') throw Error('Missing fixture witness');
+  const sourceAnchors = new Map([...local.sourceAnchors, [source.sourceId, witness.anchor.evidence]]);
+  return { quantitativeCharts, ...renderLocalDossier({ sources: [...sources, source], local: { ...local, draft, sourceAnchors, quantitativeCharts } }) };
+}
+
+const FOOTPRINT = `(() => {
+  const figure = document.querySelector('figure[data-chart]'), svg = figure.querySelector('svg');
+  const column = svg.parentElement, path = figure.querySelector('a[data-chart-line-digest]');
+  const text = [...figure.querySelectorAll('.chart-values li[data-chart-slot]')];
+  const drawings = [...svg.querySelectorAll('[data-chart-slot]')];
+  const label = svg.getAttribute('aria-labelledby'), description = svg.getAttribute('aria-describedby');
+  return { column: column.clientWidth, selected: getComputedStyle(svg).display !== 'none',
+    overflow: column.scrollWidth > column.clientWidth, viewportOverflow: document.documentElement.scrollWidth > innerWidth,
+    wrap: path.getClientRects().length, exact: text[0].textContent, zero: text[1].textContent, unknown: text[2].textContent,
+    graphicStates: drawings.map(el => el.dataset.epistemic),
+    font: getComputedStyle(text[0]).fontSize, paths: figure.querySelectorAll('a[href]').length,
+    labelCount: document.querySelectorAll('#' + label).length,
+    descriptionCount: document.querySelectorAll('#' + description).length,
+    nonCitable: figure.dataset.citationState, scripts: document.scripts.length };
+})()`;
+
+const CONTRAST = `(() => {
+  const figure = document.querySelector('figure[data-chart]'), svg = figure.querySelector('svg');
+  const luminance = rgb => rgb.match(/\\d+/g).slice(0,3).map(Number).map(channel => {
+    const f = channel / 255; return f <= 0.04045 ? f/12.92 : ((f+0.055)/1.055)**2.4;
+  }).reduce((sum, channel, i) => sum + [0.2126, 0.7152, 0.0722][i]*channel, 0);
+  const ratio = (a,b) => (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
+  const plotBackground = luminance(getComputedStyle(svg).backgroundColor);
+  const main = document.querySelector('main'), mainStyle = getComputedStyle(main);
+  const pageBackground = luminance(mainStyle.getPropertyValue('--bg').trim().startsWith('#')
+    ? (() => { const sample = document.createElement('span'); sample.style.color = 'var(--bg)'; main.append(sample);
+      const value = getComputedStyle(sample).color; sample.remove(); return value; })()
+    : getComputedStyle(document.body).backgroundColor);
+  return { label: ratio(luminance(getComputedStyle(svg.querySelector('text')).fill), plotBackground),
+    mark: ratio(luminance(getComputedStyle(svg.querySelector('.chart-mark-observed')).stroke), plotBackground),
+    text: ratio(luminance(getComputedStyle(figure.querySelector('.chart-values li')).color), pageBackground) };
+})()`;
+
+it.skipIf(executable === undefined)('fits exact quantitative marks or wrapping text at the actual column threshold in either theme', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'polaris-quantitative-browser-'));
+  try {
+    const { files, quantitativeCharts } = chartSite();
+    expect(JSON.parse(files.get(LOCAL_MACHINE_VIEW)!).quantitativeCharts).toEqual(quantitativeCharts);
+    for (const [file, content] of files) {
+      await mkdir(dirname(join(directory, file)), { recursive: true });
+      await writeFile(join(directory, file), content);
+    }
+    const browser = await launchBrowser(executable!);
+    try {
+      const page = await browser.newPage();
+      const url = pathToFileURL(join(directory, 'index.html')).href;
+      for (const theme of ['light', 'dark'] as const) {
+        for (const [width, column, selected] of [[1440, 966, true], [445, 316, true], [444, 315, false], [390, 261, false]] as const) {
+          await page.setViewport(width, 844);
+          await page.emulateMedia('', theme);
+          await page.navigate(url);
+          const footprint = await page.evaluate(FOOTPRINT);
+          expect(footprint, theme + ' ' + width).toMatchObject({
+            column, selected, overflow: false, viewportOverflow: false, exact: expect.stringContaining(LONG_AMOUNT + ' ms · Observed'),
+            zero: expect.stringContaining('0 ms · Inferred'), unknown: expect.stringContaining('Resolve the open challenge'),
+            graphicStates: ['observed', 'inferred', 'unknown'], font: '13px', paths: 2, labelCount: 1, descriptionCount: 1,
+            nonCitable: 'non-citable', scripts: 0,
+          });
+          if (width === 390) expect((footprint as { wrap: number }).wrap).toBeGreaterThan(4);
+          if (width === 1440) {
+            expect(await page.accessibleNames("document.querySelectorAll('figure[data-chart] svg')")).toEqual(['Declared timeout What timeout is declared?']);
+            const { label, mark, text } = await page.evaluate<{ label: number; mark: number; text: number }>(CONTRAST);
+            expect(label).toBeGreaterThanOrEqual(4.5);
+            expect(mark).toBeGreaterThanOrEqual(3);
+            expect(text).toBeGreaterThanOrEqual(4.5);
+          }
+          const observed = "document.querySelector('[data-chart-line-digest]')";
+          await page.evaluate(observed + '.focus()');
+          expect(await page.evaluate('document.activeElement === ' + observed)).toBe(true);
+          await page.press('Tab');
+          expect(await page.evaluate('document.activeElement.dataset.chartClaim')).toBe('forms');
+          await page.press('Tab');
+          expect(await page.evaluate("document.activeElement.closest('figure[data-chart]') === null")).toBe(true);
+          await page.evaluate(observed + '.focus()');
+          const target = await page.evaluate<string>(observed + '.href');
+          await page.press('Enter');
+          expect(await page.evaluate('location.href')).toBe(target);
+          expect(await page.evaluate("document.getElementById(location.hash.slice(1)) !== null")).toBe(true);
+        }
+      }
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 120_000);

@@ -35,6 +35,8 @@ const ATTRIBUTES = new Set([
   // A v15 view's base element and its display-name line (version 2.35): the provenance word (`computed` or `curated`), and the name's
   // claim identity `<diagram>:name:<k>`, built from an identity the value pattern below checks again, never a draft's free text.
   'data-visual-provenance', 'data-name',
+  // Quantitative figures carry only the ordinal identities of safe projected marks and segments.
+  'data-chart-slot', 'data-chart-segment',
 ]);
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 /** Attribute values the renderer emits: numbers, path commands, ids, class names. */
@@ -54,6 +56,8 @@ const WITNESS_VALUES: Readonly<Record<string, RegExp>> = {
   'data-witness-rule': /^[a-z]+(?:-[a-z]+)*$/u,
   'data-witness-rule-version': /^[1-9][0-9]*$/u,
   'data-witness-state': /^corroborated$/u,
+  'data-chart-slot': /^chart-[1-9][0-9]*-sample-[1-9][0-9]*-series-[1-9][0-9]*$/u,
+  'data-chart-segment': /^chart-[1-9][0-9]*-segment-[1-9][0-9]*-[1-9][0-9]*$/u,
 };
 
 function unsafe(): never {

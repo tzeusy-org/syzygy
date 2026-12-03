@@ -3447,6 +3447,52 @@ describe('the operator pillar map (v28)', () => {
     return doc;
   };
 
+  it('checks and renders v30 against the ordinary count, reprojects packet and pages if that proof goes stale', async () => {
+    const doc = draftWithOmittedArchitecture();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v30';
+    doc.sections[0].pageType = 'performance-and-cost';
+    const home = { kind: 'section', target: 'core-ideas' };
+    const question = 'How many eligible Git blob entries are in each scope?';
+    doc.diagrams = [{
+      id: 'chart-1', kind: 'bar', title: 'Eligible Git blob count', home, relationship: question, question,
+      axis: { kind: 'categorical' }, measure: 'eligible-tree-blob-count', samples: [{ id: 'sample-1' }, { id: 'sample-2' }],
+      series: [{ id: 'series-1' }], disposition: { kind: 'produced', assetIds: ['chart-1'] },
+      values: [
+        { sample: 'sample-1', series: 'series-1', witness: { quantity: '2', scope: { kind: 'root' }, selector: '_tree-root' } },
+        { sample: 'sample-2', series: 'series-1', unknown: { reason: 'missing-evidence' } },
+      ],
+    }];
+    doc.figurePlan[1] = { home, question, kind: 'bar', figure: 'chart-1' };
+    const run = await prepared(doc, false);
+    const { packet, review } = await handedPacket(run);
+    const firstPacket = JSON.parse(fs.readFileSync(path.join(review.report.directory, 'packet.json'), 'utf8')) as Doc;
+    const chart = await renderedPillars(run);
+    const projection = chart.machine.quantitativeCharts;
+    expect(chart.overview).toContain('id="figure-chart-1"');
+    expect(chart.overview).toContain('2 files · Observed');
+    expect(chart.overview).toContain('href="derived-structure.json"');
+    expect(projection.figures[0].marks[0]).toMatchObject({ label: 'observed', amount: '2', anchor: { fact: '_tree-root', targetState: commit } });
+    expect(projection.figures[0].marks[1]).toMatchObject({ label: 'unknown', reason: 'missing-evidence' });
+    expect(firstPacket.draft.document.diagrams[0].values[0]).toEqual({ sample: 'sample-1', series: 'series-1', state: 'observed', challengePending: false, sibling: null, tier: null });
+
+    const keptPath = derivedRecordFile(run, 0);
+    const editedRecord = JSON.parse(fs.readFileSync(keptPath, 'utf8')) as Doc;
+    editedRecord.facts[0].rootFiles = 3;
+    fs.writeFileSync(keptPath, JSON.stringify(editedRecord, null, 2) + '\n');
+    const rebuilt = await reviewPacket(run, { kind: 'fidelity' }, renderDeps());
+    if (!rebuilt.ok) throw Error(rebuilt.refusal.reason);
+    expect(rebuilt.report.packetSha256).not.toBe(packet.report.packetSha256);
+    const rebuiltPacket = JSON.parse(fs.readFileSync(path.join(rebuilt.report.directory, 'packet.json'), 'utf8')) as Doc;
+    const refuted = await renderedPillars(run);
+    const mark = refuted.machine.quantitativeCharts.figures[0].marks[0];
+    expect(mark).toMatchObject({ label: 'unknown', reason: 'stale-beyond-currency-bound' });
+    expect(mark).not.toHaveProperty('amount');
+    expect(mark).not.toHaveProperty('anchor');
+    expect(rebuiltPacket.draft.document.diagrams[0].values[0]).toEqual({ sample: 'sample-1', series: 'series-1', state: 'unknown', challengePending: false, sibling: null, tier: null, reason: 'stale-beyond-currency-bound' });
+    expect(refuted.overview).toContain('id="figure-chart-1"');
+    expect(refuted.overview).not.toContain('2 files · Observed');
+  });
+
   const architectureDraft = (): Doc => {
     const doc = draftWithOmittedArchitecture();
     doc.hero = { figure: 'system-hero' };
