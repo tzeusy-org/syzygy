@@ -101,6 +101,7 @@ export interface QuantitativeCharts {
   readonly provenance: 'chart-curated';
   readonly role: 'presentation-artifact';
   readonly citation: 'non-citable';
+  readonly surfaceState: 'editorial-draft';
   readonly figures: readonly QuantitativeChart[];
 }
 

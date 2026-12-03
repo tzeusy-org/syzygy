@@ -3431,7 +3431,7 @@ describe('the operator pillar map (v28)', () => {
     const result = await renderRun(run, renderDeps());
     if (!result.ok) throw new Error(`render refused at ${result.refusal.stage}: ${result.refusal.reason}`);
     const files = readSite(result.report.site);
-    return { files, overview: files.get('index.html')!, machine: JSON.parse(files.get('machine.json')!) as Doc };
+    return { site: result.report.site, files, overview: files.get('index.html')!, machine: JSON.parse(files.get('machine.json')!) as Doc };
   };
   const extra = (reasonVerdict = 'supported') => [
     { blockId: 'hero-fixture', verdict: 'supported', spanIds: [], reason: 'The label fits.', quotations: [] },
@@ -3474,6 +3474,19 @@ describe('the operator pillar map (v28)', () => {
     expect(projection.figures[0].marks[0]).toMatchObject({ label: 'observed', amount: '2', anchor: { fact: '_tree-root', targetState: commit } });
     expect(projection.figures[0].marks[1]).toMatchObject({ label: 'unknown', reason: 'missing-evidence' });
     expect(firstPacket.draft.document.diagrams[0].values[0]).toEqual({ sample: 'sample-1', series: 'series-1', state: 'observed', challengePending: false, sibling: null, tier: null });
+    const exportedChart = (site: string, reader: boolean): { text: string; record: unknown } => {
+      const destination = tempDir('dossier-chart-text-');
+      execFileSync('python3', [path.join(REAL_ROOT, 'scripts/dossier_site_to_text.py'), site, destination, ...(reader ? ['--reader'] : [])]);
+      const text = fs.readFileSync(path.join(destination, 'index.md'), 'utf8');
+      const blocks = text.split('Quantitative figure evidence\n\n```json\n');
+      expect(blocks).toHaveLength(2);
+      return { text, record: JSON.parse(blocks[1]!.split('\n```', 1)[0]!) };
+    };
+    for (const reader of [false, true]) {
+      const exported = exportedChart(chart.site, reader);
+      expect(exported.text).toContain('2 files · Observed');
+      expect(exported.record).toEqual({ quantitativeCharts: projection, evidenceRoutes: { 'chart-1-sample-1-series-1': 'derived-structure.json' } });
+    }
 
     const keptPath = derivedRecordFile(run, 0);
     const editedRecord = JSON.parse(fs.readFileSync(keptPath, 'utf8')) as Doc;
@@ -3491,6 +3504,12 @@ describe('the operator pillar map (v28)', () => {
     expect(rebuiltPacket.draft.document.diagrams[0].values[0]).toEqual({ sample: 'sample-1', series: 'series-1', state: 'unknown', challengePending: false, sibling: null, tier: null, reason: 'stale-beyond-currency-bound' });
     expect(refuted.overview).toContain('id="figure-chart-1"');
     expect(refuted.overview).not.toContain('2 files · Observed');
+    for (const reader of [false, true]) {
+      const exported = exportedChart(refuted.site, reader);
+      expect(exported.text).toContain('Unknown — stale-beyond-currency-bound');
+      expect(exported.text).not.toContain('2 files · Observed');
+      expect(exported.record).toEqual({ quantitativeCharts: refuted.machine.quantitativeCharts, evidenceRoutes: {} });
+    }
   });
 
   const architectureDraft = (): Doc => {

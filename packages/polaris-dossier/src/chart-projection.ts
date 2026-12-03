@@ -114,5 +114,5 @@ function projectChart({ chart, values }: ResolvedChart): QuantitativeChart {
 
 export function projectQuantitativeCharts(evaluation: QuantitativeEvaluation, charts: readonly ResolvedChart[]): QuantitativeCharts {
   return { format: 'polaris-dossier-quantitative-charts/1', evaluation, provenance: 'chart-curated',
-    role: 'presentation-artifact', citation: 'non-citable', figures: charts.map(projectChart) };
+    role: 'presentation-artifact', citation: 'non-citable', surfaceState: 'editorial-draft', figures: charts.map(projectChart) };
 }

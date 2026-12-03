@@ -145,7 +145,7 @@ function anchorWords(anchor: QuantitativeAnchor): string {
 
 const label = (name: string): string => name[0]!.toUpperCase() + name.slice(1);
 
-function markText(chart: QuantitativeChart, mark: QuantitativeMark, route: EvidenceRoute): string {
+function markText(chart: QuantitativeChart, mark: QuantitativeMark, evidenceRoutes: ReadonlyMap<string, string>): string {
   const series = escape(seriesOf(chart).get(mark.series)!.label);
   const context = (mark.sibling === null ? '' : ' · ' + mark.sibling) + (mark.challengePending ? ' · challenge pending' : '')
     + (mark.tier === null ? '' : ' · ' + mark.tier);
@@ -155,7 +155,7 @@ function markText(chart: QuantitativeChart, mark: QuantitativeMark, route: Evide
     + (mark.sibling === null ? '' : ' data-evidence-sibling="' + mark.sibling + '"');
   const prefix = '<li' + attrs;
   if (mark.state === 'unavailable') return prefix + ' data-unknown-reason="' + mark.reason + '"><b>' + series + '</b> · Unknown — ' + mark.reason + escape(context) + ' · ' + REASON_ACTIONS[mark.reason!] + '</li>';
-  const target = route(mark.anchor);
+  const target = evidenceRoutes.get(mark.id);
   const where = escape(anchorWords(mark.anchor));
   const anchor = mark.anchor.kind === 'yaml'
     ? anchorAttributes(mark.anchor.evidence, escape) + ' data-chart-line-digest="' + escape(mark.anchor.lineSha256) + '"'
@@ -195,12 +195,12 @@ function stackText(chart: QuantitativeChart, stack: QuantitativeStack): string {
   return '<p data-chart-aggregate-unavailable="' + cause.kind + '">' + explanation + '</p>';
 }
 
-function chartText(chart: QuantitativeChart, route: EvidenceRoute): string {
+function chartText(chart: QuantitativeChart, evidenceRoutes: ReadonlyMap<string, string>): string {
   const rows = chart.samples.map((sample) => {
     const position = sample.position.state === 'inferred' && chart.axis.kind === 'numeric'
       ? ' · authored ' + escape(sample.position.coordinate + ' ' + chart.axis.unit) + ' · Inferred'
       : sample.position.state === 'unavailable' ? ' · position Unknown — ' + sample.position.reason : '';
-    const values = chart.marks.filter((mark) => mark.sample === sample.id).map((mark) => markText(chart, mark, route));
+    const values = chart.marks.filter((mark) => mark.sample === sample.id).map((mark) => markText(chart, mark, evidenceRoutes));
     const stack = chart.stacks.find((stack) => stack.sample === sample.id);
     return '<li><b>' + escape(sample.label) + '</b>' + position + '<ul>' + values.join('') + '</ul>'
       + (stack === undefined ? '' : stackText(chart, stack)) + '</li>';
@@ -217,6 +217,13 @@ function chartText(chart: QuantitativeChart, route: EvidenceRoute): string {
 export function quantitativeChartMarkup(chart: QuantitativeChart, view: QuantitativeCharts, route: EvidenceRoute): string {
   const caption = 'chart-caption-' + chart.id, description = 'chart-description-' + chart.id;
   const width = quantitativeFigureWidth(chart.samples.length), { evaluation } = view;
+  const evidenceRoutes = new Map<string, string>();
+  for (const mark of chart.marks) {
+    if (mark.state !== 'available') continue;
+    const target = route(mark.anchor);
+    if (target !== undefined) evidenceRoutes.set(mark.id, target);
+  }
+  const textExport = { quantitativeCharts: { ...view, figures: [chart] }, evidenceRoutes: Object.fromEntries(evidenceRoutes) };
   const basis = chart.axis.kind === 'numeric' ? 'The horizontal axis uses authored Inferred reference positions in ' + chart.axis.unit + '.'
     : 'Samples follow their declared order.';
   const legend = 'Drawing key. Filled marks are Observed. Open dashed marks are Inferred. A question mark indicates Unknown. '
@@ -225,7 +232,7 @@ export function quantitativeChartMarkup(chart: QuantitativeChart, view: Quantita
       + chart.series.map((series, index) => series.label + ': ' + SERIES_ENCODING[index]).join(' · ') + '.' : '');
   return '<figure id="figure-' + chart.id + '" class="quantitative-chart" data-chart="' + chart.id + '" data-chart-kind="' + chart.kind
     + '" data-chart-width="' + width + '" data-chart-provenance="' + view.provenance + '" data-document-role="' + view.role + '" data-citation-state="' + view.citation
-    + '" data-surface-state="editorial-draft" data-chart-run="' + escape(evaluation.run) + '" data-chart-repository="' + escape(evaluation.repositoryId) + '" data-chart-pin="' + escape(evaluation.pin)
+    + '" data-surface-state="' + view.surfaceState + '" data-chart-run="' + escape(evaluation.run) + '" data-chart-repository="' + escape(evaluation.repositoryId) + '" data-chart-pin="' + escape(evaluation.pin)
     + '" data-chart-draft="' + escape(evaluation.draftSha256) + '" data-chart-as-of="' + escape(evaluation.asOf)
     + '" data-chart-selection="' + escape(chart.selection.figure) + '" data-chart-home="' + chart.home.kind
     + (chart.home.kind === 'overview' ? '' : '" data-chart-home-target="' + escape(chart.home.target))
@@ -233,7 +240,7 @@ export function quantitativeChartMarkup(chart: QuantitativeChart, view: Quantita
     + '<figcaption id="' + caption + '">' + escape(chart.title) + '<span class="figure-question">' + escape(chart.question) + '</span></figcaption>'
     + '<div class="chart-forms">' + plot(chart, width, caption, description) + '<p id="' + description + '" class="chart-key">' + escape(legend) + '</p>'
     + (chart.population === null ? '' : '<p class="chart-population">' + escape(chart.population) + '</p>')
-    + chartText(chart, route) + '</div></figure>';
+    + chartText(chart, evidenceRoutes) + '</div><div hidden data-chart-export="' + escape(JSON.stringify(textExport)) + '"></div></figure>';
 }
 
 export const QUANTITATIVE_CHART_CSS = `.quantitative-chart,.chart-forms{min-inline-size:${tokens.length.none};overflow-wrap:anywhere}.chart-forms{container-type:inline-size}`

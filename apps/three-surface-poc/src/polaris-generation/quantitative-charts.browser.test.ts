@@ -56,7 +56,7 @@ function chartSite(matrix = false) {
     : [chart];
   const quantitativeCharts: QuantitativeCharts = {
     format: 'polaris-dossier-quantitative-charts/1', evaluation: { run: 'run-test', repositoryId: 'synthetic:reading', pin, draftSha256: 'd'.repeat(64), asOf: '2026-12-03T15:00:00.000Z' },
-    provenance: 'chart-curated', role: 'presentation-artifact', citation: 'non-citable', figures,
+    provenance: 'chart-curated', role: 'presentation-artifact', citation: 'non-citable', surfaceState: 'editorial-draft', figures,
   };
   const draft = { ...local.draft, diagrams: figures.map((chart) => ({
     id: chart.id, sectionId: 'one', kind: chart.kind, title: chart.title, relationship: chart.question,
@@ -170,6 +170,15 @@ it.skipIf(executable === undefined)('fits exact quantitative marks or wrapping t
             graphicStates: ['observed', 'inferred', 'unknown'], font: '13px', paths: 2, labelCount: 1, descriptionCount: 1,
             nonCitable: 'non-citable', scripts: 0,
           });
+          const exportProjection = await page.evaluate(`(() => {
+            const figure = document.querySelector('figure[data-chart]');
+            const carrier = figure.querySelector('[data-chart-export]');
+            const links = [...figure.querySelectorAll('.chart-values li[data-chart-slot] a[href]')];
+            return { hidden: carrier.hidden, recorded: JSON.parse(carrier.dataset.chartExport),
+              links: Object.fromEntries(links.map(link => [link.closest('li').dataset.chartSlot, link.getAttribute('href')])) };
+          })()`) as { hidden: boolean; recorded: unknown; links: Record<string, string> };
+          expect(Object.keys(exportProjection.links)).toEqual(['chart-1-sample-1-series-1', 'chart-1-sample-2-series-1']);
+          expect(exportProjection).toEqual({ hidden: true, recorded: { quantitativeCharts, evidenceRoutes: exportProjection.links }, links: exportProjection.links });
           if (width === 390) expect((footprint as { wrap: number }).wrap).toBeGreaterThan(4);
           if (width === 1440) {
             expect(await page.accessibleNames("document.querySelectorAll('figure[data-chart] svg')")).toEqual(['Declared timeout What timeout is declared?']);
@@ -234,6 +243,9 @@ it.skipIf(executable === undefined)('directly measures all three chart kinds at 
             return { kind, selected: width <= column, column, width, overflow: false, clipped: false,
               textSize: 13, rows: marks.length, graphicCount: expect.any(Number), scroll: false };
           }));
+          expect(await page.evaluate(`[...document.querySelectorAll('[data-chart-export]')].map(carrier =>
+            JSON.parse(carrier.dataset.chartExport).quantitativeCharts)`)).toEqual(quantitativeCharts.figures.map(figure =>
+            ({ ...quantitativeCharts, figures: [figure] })));
           const legend = await page.evaluate("document.querySelector('figure[data-chart-kind=line] .chart-key').textContent");
           expect(legend).toContain('Series 1: circle and solid line · Series 2: square and long dashes');
           const endpoints = "document.querySelector('figure[data-chart-kind=stacked-bar] .chart-values')";
