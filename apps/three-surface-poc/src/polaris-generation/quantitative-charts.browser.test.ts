@@ -221,8 +221,10 @@ it.skipIf(executable === undefined)('fits exact quantitative marks or wrapping t
           await page.evaluate(observed + '.focus()');
           const target = await page.evaluate<string>(observed + '.href');
           await page.press('Enter');
-          expect(await page.evaluate('location.href')).toBe(target);
-          expect(await page.evaluate("document.getElementById(location.hash.slice(1)) !== null")).toBe(true);
+          // The key event can finish before the evidence document and its anchor arrive.
+          await expect.poll(() => page.evaluate(`({
+            href: location.href, anchor: document.getElementById(location.hash.slice(1)) !== null,
+          })`)).toEqual({ href: target, anchor: true });
         }
       }
     } finally {
