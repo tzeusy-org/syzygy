@@ -146,7 +146,7 @@ describe('check, render and close disclose the flags beside each command and ref
       ['x-scope', 'outside-scope', ['stated-outside-scope']],
     ]);
 
-    const page = fs.readFileSync(path.join(site, 'executions.html'), 'utf8');
+    const page = fs.readFileSync(path.join(site, 'how-this-dossier-was-made.html'), 'utf8');
     for (const command of ['make', 'make test', 'ls -la', 'uname -a', 'curl https://example.invalid/']) expect(page).toContain(command);
     const items = page.split('execution/').slice(1);
     const itemFor = (id: string): string => items.find((item) => item.startsWith(id))!;
@@ -159,6 +159,11 @@ describe('check, render and close disclose the flags beside each command and ref
 
     const machine = fs.readFileSync(path.join(site, 'machine.json'), 'utf8');
     expect(machine).toContain('Flagged reported commands: 3 of 5');
+    const appendix = fs.readFileSync(path.join(site, 'appendix.html'), 'utf8');
+    for (const artifact of [appendix, machine]) {
+      expect(artifact).toContain('in the Executions section of How this dossier was made');
+      expect(artifact).not.toContain('on the Executions page');
+    }
     const scopeOwn = 'Whether a command falls within the scope of the owner\'s execution choice is the agent\'s own statement, labelled Inferred; Syzygy does not judge it.';
     expect(machine).toContain(scopeOwn);
     expect(checked.executionFlags.basis).toContain(scopeOwn);
@@ -179,7 +184,7 @@ describe('check, render and close disclose the flags beside each command and ref
     const { run: runDir, site } = await run(false);
     const checked = readJson(path.join(runDir, 'checks', 'rev-0.json'));
     expect(checked.executionFlags.applies).toBe(false);
-    const page = fs.readFileSync(path.join(site, 'executions.html'), 'utf8');
+    const page = fs.readFileSync(path.join(site, 'how-this-dossier-was-made.html'), 'utf8');
     for (const command of ['make', 'make test', 'ls -la', 'uname -a', 'curl https://example.invalid/']) expect(page).toContain(command);
     expect(page).not.toContain('Flagged');
     expect(page).not.toContain('Scope, as the agent states it');

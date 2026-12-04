@@ -624,6 +624,10 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     // stored for the same draft with `e1` citing src/note.ts, which no finding before version 2.71 refused.
     const { run, result } = await checked(P, premiseDraft(['README.md']));
     if (!result.ok || result.report.outcome !== 'passed') throw new Error('fixture draft did not pass');
+    const retainedBrief = path.join(run, 'brief.json');
+    const briefRecord = JSON.parse(fs.readFileSync(retainedBrief, 'utf8')) as Record<string, unknown>;
+    delete briefRecord['reviewReportLayout'];
+    fs.writeFileSync(retainedBrief, JSON.stringify(briefRecord));
     const frozen = path.join(run, 'drafts', 'rev-0.json'), record = path.join(run, 'checks', 'rev-0.json');
     const before = fs.readFileSync(frozen, 'utf8');
     expect(before.split('"path": "README.md"').length - 1).toBeGreaterThan(0);

@@ -22,7 +22,7 @@ import { secretPathOf } from './derived-record.js';
 import { GitObjectReadRefusal, openPinnedObjectReader } from './git-object-reader.js';
 import { placementSubjectOf, screenLoaderOf, type ScreenLoader } from './screen.js';
 import { selectShapePacks, shapePackSha256, type ShapePack } from './shape-packs.js';
-import { RUN_ID, RUN_LAYOUT } from './state-directory.js';
+import { COMBINED_REVIEW_REPORT_LAYOUT, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { briefCopyLines, type BriefCopy } from './launch-disclosure.js';
 import { issuedBriefStatement } from './launch-statements.js';
 
@@ -583,6 +583,7 @@ export async function issueBrief(runDir: string, deps: BriefDeps): Promise<Brief
   const record = {
     format: BRIEF_RECORD_FORMAT,
     briefVersion,
+    reviewReportLayout: COMBINED_REVIEW_REPORT_LAYOUT,
     role: 'authoring',
     runId,
     pinnedRevision: subject.pinnedRevision.commit,

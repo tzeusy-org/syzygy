@@ -9,7 +9,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { evaluateDossier, excludedSourceId, parseDossierManifest, scanDossierPage } from '@syzygy/polaris-generation-core';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core/live';
 import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_GUIDANCE_VERSION, READABILITY_GUIDANCE_VERSION_V5 } from './brief.js';
-import { checkDraft, type CheckDeps } from './check.js';
+import { checkDraft, deriveFindings, draftRules, type CheckDeps } from './check.js';
 import { runDossierCli } from './cli.js';
 import { createCredentialProbe } from './credential-probe.js';
 import { derivedRecordFile } from './derived-record.js';
@@ -22,7 +22,7 @@ import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, 
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { checkInventory, openRun } from './inventory.js';
 import { DOSSIER_POLICY_PATH } from './policy-snapshot.js';
-import { NO_RENDERER, redactedExtent, redactionDetails, renderRun, type DossierRenderer, type DossierRendererInput, type RenderDeps } from './render.js';
+import { buildLocalInput, NO_RENDERER, redactedExtent, redactionDetails, renderRun, type DossierRenderer, type DossierRendererInput, type RenderDeps } from './render.js';
 import { buildStoredDesignPacket, designReviewOfRecord, reviewCheck, reviewLaunchRecordName, reviewPacket } from './review.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
@@ -198,14 +198,14 @@ const verdict = (packetSha256: string): Doc => ({
 
 /** A briefed run with a passed draft revision; with `reviewed`, an inventory of record and a counted fidelity review. */
 /** A briefed run with `doc` as its draft, checked once; the check may have failed. */
-async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial<CheckDeps> = {}):
+async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial<CheckDeps> = {}, model = 'claude-opus-5-5'):
     Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
   const clone = path.join(tempDir('dossier-render-clone-'), 'kestrel');
   execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
   const run = path.join(tempDir('dossier-render-state-'), RUN_ID);
   fs.mkdirSync(run);
   const parsed = parseRunConfig(JSON.stringify({
-    operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+    operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model,
     deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
@@ -216,8 +216,8 @@ async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial
   fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
   return { run, checked: await checkDraft(run, {}, { ...checkDeps(), layoutFigure, ...overrides }) };
 }
-async function prepared(doc: Doc = draft(), reviewed = true, extraSupport: readonly Doc[] = [], edit: { readonly inventory?: (inv: Doc) => void; readonly verdict?: (v: Doc, spans: readonly { id: string; path: string; startLine: number }[]) => void } = {}): Promise<string> {
-  const { run, checked } = await started(doc);
+async function prepared(doc: Doc = draft(), reviewed = true, extraSupport: readonly Doc[] = [], edit: { readonly inventory?: (inv: Doc) => void; readonly verdict?: (v: Doc, spans: readonly { id: string; path: string; startLine: number }[]) => void; readonly model?: string } = {}): Promise<string> {
+  const { run, checked } = await started(doc, undefined, {}, edit.model);
   if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`fixture draft: ${JSON.stringify(checked.ok ? checked.report.findings : checked.refusal)}`);
   if (!reviewed) return run;
   const { packet, review } = await handedPacket(run, edit.inventory);
@@ -413,7 +413,7 @@ describe('render', () => {
     if (!result.ok) throw new Error(result.refusal.reason);
     const files = readSite(result.report.site);
     // The sentinels the withheld-draft test looks for do render when the draft layer is in force.
-    expect(files.get('understanding.html')).toContain(UNDERSTANDING_ONLY);
+    expect(files.get('how-this-dossier-was-made.html')).toContain(UNDERSTANDING_ONLY);
     expect([...files.values()].join('\n')).toContain(AGENT_ONLY);
     const tuples = html(files).flatMap(([file, page]) => scanDossierPage(page).claims.map((claim) => `${file} ${claim.id} ${claim.epistemic}`)).sort();
     const machine = JSON.parse(files.get('machine.json')!);
@@ -700,7 +700,7 @@ describe('render', () => {
     expect(list).toContain(`(2 times).</span>${why('Notes &lt;b&gt;bold&lt;/b&gt; &amp; more. [withheld: a secret detector matches this text]')}`);
     expect(list).not.toContain('abcdefghijk');
     // The discovery page still lists it, under the secret placeholder; the sources list, which names paths, does not.
-    expect(files.get('discovery.html')).toContain('zq-why-secret.');
+    expect(files.get('how-this-dossier-was-made.html')).toContain('zq-why-secret.');
     expect(files.get('sources/index.html')).not.toContain('zq-why-secret');
     expect(list.split('class="selected-why"').length - 1).toBe(2);
   });
@@ -717,7 +717,7 @@ describe('render', () => {
     // Booleans, so a failure prints no page.
     expect([...files].filter(([, page]) => page.includes('y'.repeat(24))).map(([file]) => file)).toEqual([]);
     expect(files.get('index.html')).toContain('Withheld from this dossier: it rests on 2 source file(s) that screening withholds (.env; 1 not named, because a secret detector matches the path), so its text is not shown.');
-    const discovery = files.get('discovery.html')!;
+    const discovery = files.get('how-this-dossier-was-made.html')!;
     expect(discovery.includes('zq-why-both.')).toBe(true);
     expect(discovery.split('a path a secret detector matches (not shown)').length - 1).toBe(2);
   });
@@ -745,8 +745,8 @@ describe('render', () => {
     const result = await renderRun(run, renderDeps());
     if (!result.ok) throw new Error(result.refusal.reason);
     const files = readSite(result.report.site);
-    const report = ['understanding.html', 'discovery.html', 'clarifications.html', 'executions.html', 'review.html', 'size-report.html', 'appendix.html'].filter(path => files.has(path));
-    for (const path of ['understanding.html', 'discovery.html', 'size-report.html', 'appendix.html']) expect(report, path).toContain(path);
+    const report = ['how-this-dossier-was-made.html', 'review.html', 'size-report.html', 'appendix.html'];
+    for (const path of report) expect(files.has(path), path).toBe(true);
     for (const [file, page] of html(files)) {
       const navs = [...page.matchAll(/<nav aria-label="Dossier(?: \(mobile\))?">([\s\S]*?)<\/nav>/gu)].map(match => match[1]!);
       expect(navs, file).toHaveLength(2);
@@ -789,7 +789,7 @@ describe('render', () => {
     if (!result.ok) throw new Error(result.refusal.reason);
     const files = readSite(result.report.site);
     const runPages = runRow[0]!.paths.filter(page => files.has(page));
-    expect(runPages.length).toBeGreaterThan(3);
+    expect(runPages).toEqual(['how-this-dossier-was-made.html', 'review.html', 'size-report.html', 'appendix.html']);
     for (const [file, page] of html(files)) {
       const up = file.includes('/') ? '../' : '';
       for (const nav of [...page.matchAll(/<nav aria-label="Dossier(?: \(mobile\))?">([\s\S]*?)<\/nav>/gu)].map(match => match[1]!)) {
@@ -803,10 +803,115 @@ describe('render', () => {
     expect([...after.matchAll(/href="([^"#]*)/gu)].map(match => match[1]!)).toEqual(runPages);
   });
 
+  it('opens each run report and account part with the fixture’s actual population counts', async () => {
+    const doc = draft();
+    doc.discovery.selected = [{ path: 'src/kestrel.c', reason: 'Reports the server loop.' }];
+    const model = 'cafe'.repeat(16);
+    const result = await renderRun(await prepared(doc, true, [], { model }), renderDeps());
+    if (!result.ok) throw new Error(result.refusal.reason);
+    const files = readSite(result.report.site);
+    const accountPath = 'how-this-dossier-was-made.html';
+    const account = files.get(accountPath)!;
+    const pairs = (page: string): string[][] => [...page.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/gu)].map(([, label, value]) => [label!, value!]);
+    const parts = ['understanding', 'discovery', 'clarifications', 'executions'];
+    expect([...account.matchAll(/<a href="#page-([a-z]+)"/gu)].map(([, name]) => name)).toEqual(parts);
+    for (const part of parts) {
+      expect(files.has(`${part}.html`)).toBe(false);
+      expect(account).toMatch(new RegExp(`<section id="page-${part}"[^>]*><h2>[^<]+</h2><div class="report-lead"><p>`, 'u'));
+    }
+    expect(pairs(account)).toEqual([
+      ['Accounts available', '4'], ['Open questions in the argument', '0'],
+      ['Recorded entries', '11'], ['Unknown entries', '0'],
+      ['Inspected (self-reported)', '2'], ['Selected (self-reported)', '1'], ['Object records at this render (Observed)', '2'],
+      ['Recorded questions', '0'], ['Left Unknown', '0'], ['Deferred', '0'],
+      ['Reported commands', '0'], ['Flag assessment', 'Not applicable'],
+    ]);
+    expect(pairs(files.get('review.html')!)).toEqual([['Fidelity verdict', 'Not ready (Inferred)'], ['Recorded findings', '0']]);
+    expect(pairs(files.get('appendix.html')!)).toEqual([['Open questions', '0'], ['Unknown claims', '2']]);
+    const size = JSON.parse(files.get('size-report.json')!);
+    expect(pairs(files.get('size-report.html')!)).toEqual([
+      ['Bytes through the first reading level', String(size.firstReadingLevel.bytesThroughFirstLevel)],
+      ['Words through the first reading level', String(size.firstReadingLevel.words)],
+      ['Entry page bytes', String(size.firstReadingLevel.entryPageBytes)], ['Measured pages', String(size.pages.length)],
+    ]);
+    expect(files.get('size-report.html')).toMatch(/<tr><th scope="row">0<\/th><td>\d+<\/td>/u);
+    expect(files.get('size-report.html')).toContain('<th scope="row"><a href="index.html"');
+    const review = files.get('review.html')!;
+    expect(review.match(/<details class="report-records">[\s\S]*?<\/details>/gu)?.join('')).toContain('Review session identifier reviewer-1');
+    const machine = JSON.parse(files.get('machine.json')!);
+    const discovery = machine.localPages.find((page: { path: string }) => page.path === 'discovery.html');
+    expect(discovery).toMatchObject({ groups: expect.arrayContaining([expect.objectContaining({
+      items: expect.arrayContaining([expect.objectContaining({ details: expect.arrayContaining([`object sha1:${objectIds['src/kestrel.c']}`]) })]),
+    })]) });
+    expect(JSON.stringify(discovery)).not.toMatch(/"(report|identifiers|columns)":/u);
+    for (const path of [accountPath, 'review.html', 'size-report.html', 'appendix.html']) {
+      const page = files.get(path)!;
+      expect(page).not.toMatch(/<script\b/iu);
+      expect(page.replace(/<details class="report-records">[\s\S]*?<\/details>/gu, '').replace(/<[^>]*>/gu, '')).not.toMatch(/\b[0-9a-f]{64}\b/iu);
+      expect(page.match(/<details class="report-records">[\s\S]*?<\/details>/gu)?.join(''), path).toContain(`<code>${model}</code>`);
+    }
+  });
+
+  it('keeps a render’s observed Discovery records while unavailable draft counts and rows stay Unknown', async () => {
+    const doc = draft();
+    doc.discovery.selected = [{ path: 'src/kestrel.c', reason: 'Fixture-only selection reason.' }];
+    doc.executions = [{ id: 'local-probe', command: 'fixture-only-command', purpose: 'Fixture only.' }];
+    const run = await prepared(doc, false);
+    const opened = await openRun(run, sources(), LATER, 'test');
+    const screened = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+    if (!opened.ok || !screened.ok) throw new Error('fixture: run or screen unavailable');
+    const reader = openPinnedObjectReader({ gitDir: path.join(opened.subject.clone.path, '.git'), revision: commit });
+    const derived = await deriveFindings(doc, { pinned: commit, screen: screened.screen, reader }, draftRules(commit, opened.declared.maxQuestions, opened.poleLimit));
+    const briefPath = path.join(run, 'brief.json');
+    const brief = JSON.parse(fs.readFileSync(briefPath, 'utf8')) as Doc;
+    fs.writeFileSync(briefPath, JSON.stringify({ ...brief, executionRule: { ...brief.executionRule, arm: 'permitting' } }));
+    // The run parser normally rejects a missing provider before the renderer. Exercise the projection branch directly.
+    const built = buildLocalInput({ opened: { ...opened, declared: { ...opened.declared, agentProvider: '' } }, doc, derived,
+      review: { counts: false, why: 'fixture review unavailable' }, screen: screened.screen,
+      credential: { required: true, passed: true, checked: 0, source: 'fixture' }, algorithm: reader.algorithm });
+    if (!built.ok) throw new Error(built.reason);
+    const files = renderLocalDossier({ local: built.local, sources: built.sources }).files;
+    const report = files.get('how-this-dossier-was-made.html')!;
+    expect([...report.matchAll(/<a href="#page-([a-z]+)"/gu)].map(([, name]) => name)).toEqual(['discovery', 'executions']);
+    expect([...report.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/gu)].map(([, name, value]) => [name, value])).toEqual([
+      ['Accounts available', '2'], ['Open questions in the argument', 'Unknown'],
+      ['Inspected (self-reported)', 'Unknown'], ['Selected (self-reported)', 'Unknown'], ['Object records at this render (Observed)', '2'],
+      ['Reported commands', 'Unknown'], ['Flagged commands', 'Unknown'],
+    ]);
+    expect(report).toContain('admitted by screening');
+    expect(report).not.toContain('reports running no command');
+    for (const artifact of [report, files.get('appendix.html')!, files.get('machine.json')!]) {
+      expect(artifact).not.toMatch(/Fixture-only selection reason|fixture-only-command/u);
+    }
+    expect(files.get('appendix.html')).toContain('Code excerpts withheld: Unknown.');
+    expect(JSON.parse(files.get('machine.json')!).counts).toMatchObject({ uncitedJudgements: null, withheldItems: null, withheldExcerpts: null });
+    const review = files.get('review.html')!;
+    expect(review).toContain('fixture review unavailable');
+    expect(review).toContain('<dt>Recorded findings</dt><dd>Unknown</dd>');
+  });
+
+  it.each([undefined, 'unrecognized-layout'])('reopens an expanded run with report layout %s through its retained account pages', async (layout) => {
+    const run = await prepared();
+    const brief = path.join(run, 'brief.json');
+    const retained = JSON.stringify({ ...JSON.parse(fs.readFileSync(brief, 'utf8')), reviewReportLayout: layout });
+    fs.writeFileSync(brief, retained);
+    const result = await renderRun(run, renderDeps());
+    if (!result.ok) throw new Error(result.refusal.reason);
+    const files = readSite(result.report.site);
+    expect(fs.readFileSync(brief, 'utf8')).toBe(retained);
+    expect(files.has('how-this-dossier-was-made.html')).toBe(false);
+    expect([...files.keys()].filter(page => /^(understanding|discovery|clarifications|executions)\.html$/u.test(page)))
+      .toEqual(['clarifications.html', 'discovery.html', 'executions.html', 'understanding.html']);
+    expect(files.get('discovery.html')).toContain(`<li>object sha1:${objectIds['src/kestrel.c']}</li>`);
+    expect(files.get('review.html')).toMatch(/its digest is [0-9a-f]{64}, and the counted verdict names that digest/u);
+  });
+
   it('renders an attributed editorial draft without an RFC7-20 reading act', async () => {
     const run = await prepared(); const result = await renderRun(run, renderDeps({ sources: sources(RULING_ABSENT) })); if (!result.ok) throw new Error(result.refusal.reason);
     expect(result.report.draftLayer).toEqual({ state: 'editorial-draft' });
-    const files = readSite(result.report.site); expect(files.has('understanding.html')).toBe(true); expect(files.has('discovery.html')).toBe(true);
+    const files = readSite(result.report.site); const account = files.get('how-this-dossier-was-made.html');
+    expect(account).toContain('id="page-understanding"');
+    expect(account).toContain('id="page-discovery"');
     expect(JSON.parse(files.get('machine.json')!).draftLayer).toMatchObject({ state: 'editorial-draft', inferenceProvenance: { provider: 'anthropic' } });
   });
 
@@ -1300,7 +1405,7 @@ const expectedDesignPacket = (run: string, site: string): string => `${JSON.stri
   },
   files: [...outside(readSite(site))].map(([file, content]) => ({ path: file, sha256: sha(content), content })),
   // The fixture tree holds no server entry, so the brief carried the standards composed from the default pack alone (version 2.4).
-  criteria: designCriteria(run, 'an operator', composeReaderStandards([DEFAULT_PACK])),
+  criteria: designCriteria(run, 'an operator', composeReaderStandards([DEFAULT_PACK]), true),
   verdictSchema: designVerdictSchemaDocument({ pinnedRevision: commit }),
 }, null, 2)}\n`;
 const htmlPages = (site: string): string[] => [...outside(readSite(site)).keys()].filter((file) => file.endsWith('.html'));
@@ -1462,7 +1567,7 @@ describe('render: withheld items and judgements (dossier spec v1.5)', () => {
     expect(marked(index, 'n1')).toEqual({ epistemic: 'unknown', reason: 'excluded-content' });
     expect(marked(index, 'x1')).toEqual({ epistemic: 'unknown', reason: 'excluded-content' });
     expect(index).toContain('(withheld from this dossier: it rests on 1 source file(s) that screening withholds: .env)');
-    const understanding = files.get('understanding.html')!;
+    const understanding = files.get('how-this-dossier-was-made.html')!;
     expect(marked(understanding, 'understanding/withheld-1')).toEqual({ epistemic: 'unknown', reason: 'excluded-content' });
     expect(understanding).toContain('<strong>Withheld item</strong>');
     const machine = JSON.parse(files.get('machine.json')!);
@@ -1574,6 +1679,8 @@ describe('rendered-design review (S9b)', () => {
     // The packet judges against the standards the brief carried: the default pack's dimensions, never the server ones (version 2.4).
     const criteria = (JSON.parse(expected).criteria as string[]).join('\n');
     expect(criteria).toContain('(polaris-reader-standards-v1, technology dimensions from shape packs default@1, sha256 ');
+    expect(criteria).toContain('each part begin with their answer and population counts');
+    expect(criteria).toContain('record identifiers stay reachable behind disclosure');
     expect(criteria).toContain('  - Architecture: how the product is divided into parts (modules,\n    packages, commands or processes), and which part holds what.');
     for (const absent of ['Networking:', 'State and persistence:', 'Concurrency:', 'deployed and divided']) expect(criteria).not.toContain(absent);
   });
@@ -1609,9 +1716,11 @@ describe('rendered-design review (S9b)', () => {
     expect(region).toContain('Rendered-design review: one counts, bound to the packet shown on the review page, which Syzygy built at this render from these pages outside this region; its verdict, ready, is the review session&#39;s.');
     expect(region).toContain('data-label="Inferred"');
     const reviewRegion = regionOf(after.get('review.html')!);
-    const shownDigests = [...reviewRegion.matchAll(/(?:[0-9a-f]{8} ){7}[0-9a-f]{8}/g)].map(([hex]) => hex.replaceAll(' ', ''));
+    const identifiers = /<details class="report-records">[\s\S]*?<\/details>/u.exec(reviewRegion)?.[0];
+    const shownDigests = [...(identifiers ?? '').matchAll(/<code>([0-9a-f]{64})<\/code>/gu)].map(([, hex]) => hex);
     expect(shownDigests).toEqual([fidelityDigest, digest]);
-    expect(after.get('review.html')!).toContain(`its digest is ${fidelityDigest}, and the counted verdict names that digest.`);
+    expect(after.get('review.html')!).toContain('its digest is [record identifier], and the counted verdict names that digest');
+    expect(after.get('review.html')!).toContain(`<code>${fidelityDigest}</code>`);
     const [fidelityStatus, designStatus] = JSON.parse(after.get('machine.json')!).reviewStatus;
     expect(fidelityStatus).toMatchObject({ id: 'review-status/fidelity', label: 'Inferred' });
     expect(fidelityStatus.text).toContain(`bound to packet ${fidelityDigest}`);
@@ -1757,9 +1866,8 @@ describe('rendered-design review (S9b)', () => {
       findings: v.findings.map((row: Doc) => ({ ...row, page: tokenFor(row.page) })),
     };
     const sites = ['$.packetSha256', '$.sessionId', ...v.pageReview.map((_row: Doc, i: number) => `$.pageReview[${i}].page`), '$.findings[0].page'];
-    // The denominator: every name the fixture design verdict carries (27 since main added reference/timeline.html and reference/cliffs.html;
-    // 28 with reference/salience.html, version 2.80; 29 with reference/coverage.html, version 2.70).
-    expect(sites).toHaveLength(29);
+    // The verdict names 23 rendered pages, its packet, its session and the page named by its finding.
+    expect(sites).toHaveLength(26);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
     if (!checked.ok) throw new Error(checked.refusal.reason);
@@ -1862,7 +1970,12 @@ describe('rendered-design review (S9b)', () => {
     if (!result.ok) throw new Error(result.refusal.reason);
     const excluded = inputs[0]!.sources.filter((source) => source.exclusion.excluded);
     expect(excluded.map((source) => [source.path, source.objectId])).toEqual([['docs/deploy.md', shown ? objectIds['docs/deploy.md'] : null]]);
-    const discovery = readSite(result.report.site).get('discovery.html')!;
+    const discovery = readSite(result.report.site).get('how-this-dossier-was-made.html')!;
+    expect(discovery).toContain('<h3>Object records at this render</h3>');
+    expect(discovery).toContain('Only the identifiers of objects actually read were recomputed from their bytes.');
+    expect(discovery).toMatch(/<th scope="row">docs\/deploy\.md<\/th><td>named by the pinned tree and not read;/u);
+    expect(discovery).toMatch(/<th scope="row">src\/kestrel\.c<\/th><td>read at this render, re-hashed, and admitted by screening/u);
+    expect(discovery).toContain('<dt>Object records at this render (Observed)</dt><dd>2</dd>');
     expect(discovery.includes(objectIds['docs/deploy.md']!)).toBe(shown);
     expect(discovery.includes(objectIds['src/kestrel.c']!)).toBe(true);
   });

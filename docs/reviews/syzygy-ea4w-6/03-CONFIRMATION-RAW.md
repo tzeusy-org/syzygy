@@ -1,0 +1,11 @@
+PASS
+
+Subject: `openspec/changes/dossier-review-reports/proposed/polaris-generation/spec.md` at `b4b0f4b5931ebf666b5d86ea2ba180175dfdb2e1`, tree `65d57fb84129f3fc78b183b5e0a8b610476593ce`, SHA-256 `59de260a28876de11abb700ea53935985f178e1d91424e238e3834f7f7a7bf43`. Protected comparison: `0151395afcaea1ad4fbace998eb44fbc565875d9`, with the effective predecessor blocks from A-387.
+
+[Observed] The only changes from R2 are the four new REQ-034 scenario triggers and the corresponding generated diff. The triggers at lines 1868, 1875, 1882 and 1889 now explicitly require the selected combined projection. A saved run without the exact layout member therefore exercises only the applicable historical layout and the preservation witness. The R2 raw review cited the first trigger two lines too late; the exact R2 trigger was at line 1868.
+
+[Observed] Against the protected predecessor, the two scenario counts remain 582 to 587 and 37 to 38. An independent heading census agrees with the scenario parser. The titles and bodies of inherited scenarios are unchanged and in the same order. A fresh unified diff of the complete requirement blocks exactly reproduces the pinned REQUIREMENTS.diff. OpenSpec 1.9.0 strict validation passed using the exact pinned bytes staged under the CLI's required `specs/` path.
+
+[Observed] The version predicate and artifact-specific differences remain explicit. The reports retain the original epistemic scopes, identifiers, disclosures and source links, and the reporter's admitted inputs and review results govern the prescribed headline counts. The two requirements state independent witnesses for the combined and previous layouts, Unknown and inapplicable cases, keyboard access, unchanged provider and archived bytes, and the exact design-review status update boundary. REQ-036 remains in REQ-034's warrant declaration and the generated union. [Inferred] This resolves the three original findings and the narrower R2 scenario-scope correction, within VIS-4's agent-adoption class and the existing VIS-1, VIS-2 and SEC-5 boundaries.
+
+[Observed] This was a normative review. It verified the specification bytes, wording delta and strict syntax. Renderer output and provider byte parity were outside this review.

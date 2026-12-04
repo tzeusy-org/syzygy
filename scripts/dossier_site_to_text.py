@@ -281,7 +281,8 @@ def selftest():
             failures.append(f'{relative}: source page read as {not want}')
     classes = (('index.html', 'reader'), ('glossary.html', 'reader'), ('find-by-task.html', 'reader'), ('poles/1.html', 'reader'),
                ('deep-dives/aof.html', 'reader'), ('maps/ci.html', 'reader'), ('contents.html', 'navigation'),
-               ('sources/index.html', 'navigation'), ('name-index.html', 'navigation'), ('understanding.html', 'run'),
+               ('sources/index.html', 'navigation'), ('name-index.html', 'navigation'), ('how-this-dossier-was-made.html', 'run'),
+               ('understanding.html', 'run'),
                ('discovery.html', 'run'), ('clarifications.html', 'run'), ('executions.html', 'run'), ('review.html', 'run'),
                ('size-report.html', 'run'), ('appendix.html', 'run'), ('poles.html', 'other'), ('maps.html', 'other'),
                ('extra/review.html', 'other'), ('machine.html', 'other'))

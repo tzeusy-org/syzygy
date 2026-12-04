@@ -63,7 +63,7 @@ import { placementSubjectOf, screenLoaderOf, type DossierScreen, type ScreenExcl
 import { deriveSizeMap, sizedPaths, type SizeEntry, type SizeMap } from './size-coverage.js';
 import { deriveAtlas, type Atlas, type AtlasImports } from './atlas.js';
 import { readBriefRecord } from './run-dir.js';
-import { RUN_LAYOUT } from './state-directory.js';
+import { COMBINED_REVIEW_REPORT_LAYOUT, RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
 import { citationReach } from './review-reach.js';
 import { packetSpanStanding } from './review-verdict.js';
@@ -1182,6 +1182,17 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     unresolved: list(doc['unresolved']).filter(isRecord).map((item) => ({ question: title(item['question']), reason: title(item['reason']), references: citedSources(item) })),
   };
 
+  // The report layout travels with the issued brief record. Reopening an earlier run keeps its page routes.
+  const brief = readBriefRecord(run);
+  const combinedReport = brief?.['reviewReportLayout'] === COMBINED_REVIEW_REPORT_LAYOUT;
+  // RFC7-20 makes the draft unavailable when its tool or provider is undeclared.
+  const why: string[] = [];
+  if (declared.agentTool.trim() === '' || declared.agentProvider.trim() === '') why.push('the agent tool or provider is not declared and recorded');
+  const draftLayer: LocalDraftLayer = why.length === 0
+    ? { state: 'editorial-draft', inferenceProvenance: { provider: declared.agentProvider, modelIdentity: declared.model, modelVersion: declared.modelVersion, declaredBy: 'operator', label: 'Inferred' } }
+    : { state: 'unknown', reason: 'missing-declaration', why };
+  const editorial = draftLayer.state === 'editorial-draft';
+  const showAgentAccounts = editorial || !combinedReport;
   // The run's own pages.
   const understanding = isRecord(doc['understanding']) ? doc['understanding'] : {};
   const understandingItem = (prefix: string, value: unknown): LocalPageItem => {
@@ -1221,12 +1232,17 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     if (key !== 'terminology' || !termed || !isRecord(value) || typeof value[TERM_FIELD] !== 'string' || withheldNote(value) !== undefined) return entry;
     return { ...entry, title: termHeld(value) ? WITHHELD_TEXT : value[TERM_FIELD] };
   };
+  const understandingGroups = UNDERSTANDING_ITEMS.map((key) => ({ id: `understanding-${key}`, heading: UNDERSTANDING_HEADINGS[key], note: 'Self-reported by the agent; Inferred or Unknown.', empty: 'No entry.', items: list(understanding[key]).map((value) => titledByTerm(key, value, understandingItem('understanding', value))) }));
   const understandingPage: LocalPage = {
     path: 'understanding.html', title: 'Understanding',
     intro: 'The agent\'s understanding record, which it reports forming before it drafted the argument (that order is its own report). Every item is its self-reported understanding: Inferred where it cites the files it rests on, Unknown with its reason where it could not be established.',
-    groups: UNDERSTANDING_ITEMS.map((key) => ({ id: `understanding-${key}`, heading: UNDERSTANDING_HEADINGS[key], note: 'Self-reported by the agent; Inferred or Unknown.', empty: 'No entry.', items: list(understanding[key]).map((value) => titledByTerm(key, value, understandingItem('understanding', value))) })),
+    groups: understandingGroups,
+    report: { answer: 'The agent records its understanding of the project’s purpose, design and limits.', counts: [
+      { label: 'Recorded entries', value: understandingGroups.reduce((n, group) => n + group.items.length, 0) },
+      { label: 'Unknown entries', value: understandingGroups.reduce((n, group) => n + group.items.filter(item => item.marking === 'unknown').length, 0) },
+    ] },
   };
-  const discovery = isRecord(doc['discovery']) ? doc['discovery'] : {};
+  const discovery = showAgentAccounts && isRecord(doc['discovery']) ? doc['discovery'] : {};
   const reported = (part: string): LocalPageItem[] => list(discovery[part]).filter(isRecord).map((entry, i) => ({
     id: `discovery/${part}/${i + 1}`, marking: 'inferred', unknownReason: null, title: shownPath(text(entry['path']) ?? ''), text: clean(text(entry['reason']) ?? ''), details: [], sourceIds: [],
   }));
@@ -1240,59 +1256,90 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   }
   const selectionReasons: ReadonlyMap<string, string> = new Map([...reasonsByPath].map(([path, reasons]) => [path, [...reasons].join(' ')]));
   const inspected = list(discovery['inspected']).filter((entry): entry is string => typeof entry === 'string');
-  const observedReads: LocalPageItem[] = publicBlobs.map((cited, i) => ({
-    id: `discovery/read/${i + 1}`, marking: 'observed', unknownReason: null,
-    title: cited.path === null ? SECRET_PATH : cited.path,
-    text: cited.outcome !== 'admitted' ? `${cited.read ? 'read at this render and re-hashed' : 'named by the pinned tree and not read'}; excluded by screening (${cited.outcome})`
-      : cited.path !== null && withheldClass.has(cited.path) ? `read at this render, re-hashed, and admitted by screening as ${withheldClass.get(cited.path)!}; ${unconsentedText(withheldClass.get(cited.path)!, consented)} (${CLASS_NOT_CONSENTED})`
-        : cited.path !== null && redacted.has(cited.path) ? `read at this render, re-hashed, and ${redactedExtent(redacted.get(cited.path)!)}; each withheld run is marked on its source page; surviving spans retain their original coordinates`
-        : 'read at this render, re-hashed, and admitted by screening',
-    details: [`object ${cited.objectId === null || (screen.visibility === 'private' && (cited.outcome !== 'admitted' || (cited.path !== null && withheldClass.has(cited.path)))) ? '(not shown)' : `${algorithm}:${cited.objectId}`}`, `revision ${pinned}`, ...redactionDetails(cited.redaction)],
-    sourceIds: cited.outcome === 'admitted' && cited.path !== null ? (pieces.get(cited.path) ?? []).slice(0, 1).map((source) => source.sourceId) : [],
-  }));
+  const selected = reported('selected');
+  const objectRecords: LocalPageItem[] = publicBlobs.map((cited, i) => {
+    const identifiers = [`object ${cited.objectId === null || (screen.visibility === 'private' && (cited.outcome !== 'admitted' || (cited.path !== null && withheldClass.has(cited.path)))) ? '(not shown)' : `${algorithm}:${cited.objectId}`}`, `revision ${pinned}`];
+    const redaction = redactionDetails(cited.redaction);
+    return {
+      id: `discovery/read/${i + 1}`, marking: 'observed', unknownReason: null,
+      title: cited.path === null ? SECRET_PATH : cited.path,
+      text: cited.outcome !== 'admitted' ? `${cited.read ? 'read at this render and re-hashed' : 'named by the pinned tree and not read'}; excluded by screening (${cited.outcome})`
+        : cited.path !== null && withheldClass.has(cited.path) ? `read at this render, re-hashed, and admitted by screening as ${withheldClass.get(cited.path)!}; ${unconsentedText(withheldClass.get(cited.path)!, consented)} (${CLASS_NOT_CONSENTED})`
+          : cited.path !== null && redacted.has(cited.path) ? `read at this render, re-hashed, and ${redactedExtent(redacted.get(cited.path)!)}; each withheld run is marked on its source page; surviving spans retain their original coordinates`
+            : 'read at this render, re-hashed, and admitted by screening',
+      details: [...identifiers, ...redaction],
+      ...(combinedReport ? { identifiers } : {}),
+      sourceIds: cited.outcome === 'admitted' && cited.path !== null ? (pieces.get(cited.path) ?? []).slice(0, 1).map((source) => source.sourceId) : [],
+    };
+  });
   const discoveryPage: LocalPage = {
     path: 'discovery.html', title: 'Discovery',
-    intro: 'Two populations, kept apart. The first is the agent\'s own account of what it read, selected and set aside: self-reported, Inferred, never complete or verified, and no Observed coverage or not-read figure is drawn from it. The second is the set of objects this render itself read at the pinned revision, each re-hashed: Observed. Which objects earlier steps read is not shown.',
+    intro: combinedReport
+      ? 'The agent’s account of inspection, selection and exclusions is self-reported and Inferred. The Observed records cover what this render can disclose at the pinned revision. Each row gives the read and screening outcome. Earlier reads remain unobserved.'
+      : 'Two populations, kept apart. The first is the agent\'s own account of what it read, selected and set aside: self-reported, Inferred, never complete or verified, and no Observed coverage or not-read figure is drawn from it. The second is the set of objects this render itself read at the pinned revision, each re-hashed: Observed. Which objects earlier steps read is not shown.',
+    report: { answer: showAgentAccounts ? 'What the agent reports selecting and what Syzygy checked at this render are separate accounts.'
+      : 'The agent’s Discovery account is Unknown because the draft is unavailable. The object records come from this render.', counts: [
+      { label: 'Inspected (self-reported)', value: showAgentAccounts ? inspected.length : 'Unknown' },
+      { label: 'Selected (self-reported)', value: showAgentAccounts ? selected.length : 'Unknown' },
+      { label: 'Object records at this render (Observed)', value: objectRecords.length },
+    ] },
     groups: [
-      { id: 'discovery-inspected', heading: 'Inspected, as the agent reports', note: 'Self-reported; Inferred.', empty: 'The agent reports no inspected path.', items: inspected.length === 0 ? [] : [{ id: 'discovery/inspected', marking: 'inferred', unknownReason: null, title: null, text: `The agent reports inspecting ${inspected.length} path(s).`, details: inspected.map(shownPath), sourceIds: [] }] },
-      { id: 'discovery-selected', heading: 'Selected, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', items: reported('selected') },
-      { id: 'discovery-excluded', heading: 'Excluded, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', items: reported('excluded') },
-      { id: 'discovery-unresolved', heading: 'Could not resolve, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', items: reported('unresolved') },
-      { id: 'discovery-deferred', heading: 'Deferred, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', items: reported('deferred') },
-      { id: 'discovery-stopping', heading: 'Stopping reason, as the agent reports', note: 'Self-reported; Inferred.', empty: 'None reported.', items: [{ id: 'discovery/stopping-reason', marking: 'inferred', unknownReason: null, title: null, text: clean(text(discovery['stoppingReason']) ?? ''), details: [], sourceIds: [] }] },
-      { id: 'discovery-read', heading: 'Read by this render', note: curPillars
+      ...(showAgentAccounts ? [
+        { id: 'discovery-inspected', heading: 'Inspected, as the agent reports', note: 'Self-reported; Inferred.', empty: 'The agent reports no inspected path.', items: inspected.length === 0 ? [] : [{ id: 'discovery/inspected', marking: 'inferred', unknownReason: null, title: null, text: `The agent reports inspecting ${inspected.length} path(s).`, details: inspected.map(shownPath), sourceIds: [] }] },
+        { id: 'discovery-selected', heading: 'Selected, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', columns: ['Path', 'Reason'], items: selected },
+        { id: 'discovery-excluded', heading: 'Excluded, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', columns: ['Path', 'Reason'], items: reported('excluded') },
+        { id: 'discovery-unresolved', heading: 'Could not resolve, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', columns: ['Path', 'Reason'], items: reported('unresolved') },
+        { id: 'discovery-deferred', heading: 'Deferred, as the agent reports', note: 'Self-reported, with the agent\'s reasons; Inferred.', empty: 'None reported.', columns: ['Path', 'Reason'], items: reported('deferred') },
+        { id: 'discovery-stopping', heading: 'Stopping reason, as the agent reports', note: 'Self-reported; Inferred.', empty: 'None reported.', items: [{ id: 'discovery/stopping-reason', marking: 'inferred', unknownReason: null, title: null, text: clean(text(discovery['stoppingReason']) ?? ''), details: [], sourceIds: [] }] },
+      ] satisfies LocalPage['groups'] : []),
+      { id: 'discovery-read', heading: combinedReport ? 'Object records at this render' : 'Read by this render', note: combinedReport
+        ? `Object records this render can disclose at revision ${pinned}. Only the identifiers of objects actually read were recomputed from their bytes. Observed at this render.` : curPillars
         ? `Cited objects this render can disclose at revision ${pinned}, with their screening outcome. The identifiers of read objects were recomputed from the bytes. Observed at this render.`
-        : `Every cited object this render read by identifier at revision ${pinned}, its identifier recomputed from the bytes, with its screening outcome; Observed at this render.`, empty: 'This render read no object.', items: observedReads },
+        : `Every cited object this render read by identifier at revision ${pinned}, its identifier recomputed from the bytes, with its screening outcome; Observed at this render.`,
+        empty: combinedReport ? 'No object record can be shown for this render.' : 'This render read no object.', columns: ['Path', 'Screening outcome'], items: objectRecords },
     ],
   };
+  const clarificationRecords = list(doc['clarifications']).filter(isRecord);
   const clarificationsPage: LocalPage = {
     path: 'clarifications.html', title: 'Clarifications',
     intro: 'The questions the agent asked and the answers it records, each attributed to the operator. That the operator gave the answer is the agent\'s record: Inferred.',
-    groups: [{ id: 'clarifications-asked', heading: 'Questions and answers', note: 'As the draft records them; Inferred.', empty: 'The agent recorded no question.', items: list(doc['clarifications']).filter(isRecord).map((entry) => ({
+    report: { answer: clarificationRecords.length === 0 ? 'The agent records no clarification.' : 'These are the answers the agent attributes to the operator.', counts: [
+      { label: 'Recorded questions', value: clarificationRecords.length },
+      { label: 'Left Unknown', value: clarificationRecords.filter(row => row['answerKind'] === 'leave-unknown').length },
+      { label: 'Deferred', value: clarificationRecords.filter(row => row['answerKind'] === 'defer').length },
+    ] },
+    groups: [{ id: 'clarifications-asked', heading: 'Questions and answers', note: 'As the draft records them; Inferred.', empty: 'The agent recorded no question.', columns: ['Question', 'Recorded answer'], items: clarificationRecords.map((entry) => ({
       id: `clarification/${text(entry['id'])!}`, marking: 'inferred' as const, unknownReason: null, title: clean(text(entry['question']) ?? ''), text: clean(text(entry['answer']) ?? ''),
       details: [`Answer kind: ${text(entry['answerKind']) ?? ''}`, `Consequence: ${clean(text(entry['consequence']) ?? '')}`, ...list(entry['options']).flatMap((option) => (typeof option === 'string' ? [`Option: ${clean(option)}`] : [])), 'Answered by the operator, as the agent records it'],
       sourceIds: citedSources({ citations: entry['evidence'] }),
     })) }],
   };
-  const executionList = list(doc['executions']).filter(isRecord);
+  const executionList = showAgentAccounts ? list(doc['executions']).filter(isRecord) : [];
   const flags = executionFlags(executionList, subject.clone.path, storedBriefArm(run));
   const executionsPage: LocalPage = {
     path: 'executions.html', title: 'Executions',
     intro: 'Every command the agent reports having run. Syzygy cannot observe what the agent ran and ran nothing itself: the list is the agent\'s own report, Inferred, and not complete or Observed.',
-    groups: [{ id: 'executions-reported', heading: 'Reported commands', note: 'Self-reported; Inferred.', empty: 'The agent reports running no command.', items: executionList.map((entry, index) => ({
+    report: { answer: !showAgentAccounts ? 'The agent’s Executions account is Unknown because the draft is unavailable.'
+      : executionList.length === 0 ? 'The agent reports running no command.' : 'The commands below are the agent’s account of what it ran.', counts: [
+      { label: 'Reported commands', value: showAgentAccounts ? executionList.length : 'Unknown' },
+      flags.applies ? { label: 'Flagged commands', value: showAgentAccounts ? flags.flagged : 'Unknown' } : { label: 'Flag assessment', value: 'Not applicable' },
+    ] },
+    groups: showAgentAccounts ? [{ id: 'executions-reported', heading: 'Reported commands', note: 'Self-reported; Inferred.', empty: 'The agent reports running no command.', columns: ['Command', 'Reported purpose and scope'], items: executionList.map((entry, index) => ({
       id: `execution/${text(entry['id'])!}`, marking: 'inferred' as const, unknownReason: null, title: clean(text(entry['command']) ?? ''), text: clean(text(entry['purpose']) ?? ''),
       details: [
         `Working directory: ${text(entry['workingDirectory']) === undefined ? 'not reported' : clean(text(entry['workingDirectory'])!)}`,
         ...(flags.applies ? [`Scope, as the agent states it: ${flags.commands[index]!.scope === 'not-stated' ? 'not stated' : flags.commands[index]!.scope}`] : []),
         ...(flags.applies ? flags.commands[index]!.flags.map((flag) => `Flagged (Inferred, self-reported): ${flag.detail}`) : []),
       ], sourceIds: [],
-    })) }],
+    })) }] : [],
   };
   const fidelityContinuation = review.counts ? continuationOf(run, 'fidelity', review.session, review.number, review.packetSha256, review.sessionId.value) : null;
   const reviewItems: LocalPageItem[] = review.counts ? [
-    { id: 'review/fidelity/binding', marking: 'observed', unknownReason: null, title: 'Fidelity review binding', text: `Syzygy rebuilt the fidelity packet from the frozen draft and inventory at this render; its digest is ${review.packetSha256}, and the counted verdict names that digest.`, details: [], sourceIds: [] },
+    { id: 'review/fidelity/binding', marking: 'observed', unknownReason: null, title: 'Fidelity review binding',
+      text: `Syzygy rebuilt the fidelity packet from the frozen draft and inventory at this render; its digest is ${review.packetSha256}, and the counted verdict names that digest.`, details: [], sourceIds: [] },
     { id: 'review/fidelity/verdict', marking: 'inferred', unknownReason: null, title: 'Fidelity verdict', text: `The review session declares the draft ${review.verdict.readiness}${review.verdict.blocking ? ', beside a blocking finding' : ''}.`,
-      details: [`Review session identifier ${review.sessionId.value}, as that session declares it`, `Launch form ${review.launchForm.value}, as the operator declares it`, ...review.inferred.basis], sourceIds: [] },
+      details: [`Review session identifier ${review.sessionId.value}, as that session declares it`, `Launch form ${review.launchForm.value}, as the operator declares it`, ...review.inferred.basis],
+      ...(combinedReport ? { identifiers: [`Review session identifier ${review.sessionId.value}, as that session declares it`] } : {}), sourceIds: [] },
     // A reviewer that continued across revisions is disclosed (owner direction POLARIS-DOSSIER-WAITING-SESSIONS-2026-10-08).
     // The item renders for every counted verdict, whether or not v1.2 is signed in (review-408 round 4, finding 4): it adds a disclosure, never a
     // permission, and a reviewer that continued is disclosed under v1.1 too. Only the wait-mode steps wait on the sign-off.
@@ -1302,6 +1349,10 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   const reviewPage: LocalPage = {
     path: 'review.html', title: 'Review',
     intro: 'The fidelity review of record. Only the packet Syzygy rebuilt, its digest and that the verdict names it are Observed; everything the verdict says is the review session\'s, Inferred. That the session read the packet unaltered, or had nothing else, is not observable.',
+    report: { answer: review.counts ? 'The counted fidelity reviewer gives the verdict and records any findings.' : `Fidelity remains Unknown because no verdict counts at this render (${review.why}).`, counts: [
+      { label: 'Fidelity verdict', value: review.counts ? (review.verdict.readiness === 'ready' ? 'Ready (Inferred)' : 'Not ready (Inferred)') : 'Unknown' },
+      { label: 'Recorded findings', value: review.counts ? review.verdict.findingCount : 'Unknown' },
+    ] },
     groups: [
       { id: 'review-fidelity', heading: 'Fidelity review', note: 'Rebuilt and bound at this render.', empty: 'None.', items: reviewItems },
       // This page is part of what the design review reviews, so it never states that review's status: only the region does.
@@ -1309,16 +1360,8 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     ],
   };
 
-  // RFC7-20 as the owner's reading applies it. The disclosure condition is checked on the rendered output (renderRun); the tool and
-  // provider are declared in the run record, which refuses any run without them; every quotation is located at this render.
-  const why: string[] = [];
-  if (declared.agentTool.trim() === '' || declared.agentProvider.trim() === '') why.push('the agent tool or provider is not declared and recorded');
-  const draftLayer: LocalDraftLayer = why.length === 0
-    ? { state: 'editorial-draft', inferenceProvenance: { provider: declared.agentProvider, modelIdentity: declared.model, modelVersion: declared.modelVersion, declaredBy: 'operator', label: 'Inferred' } }
-    : { state: 'unknown', reason: 'missing-declaration', why };
-
-  const quotationCount = [...blocks.values()].reduce((n, block) => n + block.segments.filter((part) => part.kind === 'quotation').length, 0);
-  const disclosure = disclosureItems({ opened, draftLayer, executionList, flags, quotationCount, credential, clean, run });
+  const quotationCount = showAgentAccounts ? [...blocks.values()].reduce((n, block) => n + block.segments.filter((part) => part.kind === 'quotation').length, 0) : 0;
+  const disclosure = disclosureItems({ opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts });
   const reviewStatus: LocalDisclosureItem[] = [
     review.counts
       ? { id: 'review-status/fidelity', text: `Fidelity review: one counts, bound to packet ${review.packetSha256} rebuilt at this render; its verdict, ${review.verdict.readiness}, is the review session's.${fidelityContinuation!.continuing ? ' Its reviewer continued across revisions (see the review page).' : ''}`, label: 'Inferred' }
@@ -1340,7 +1383,6 @@ export function buildLocalInput(inputs: BuildInputs): Built {
         epistemic: gone === undefined && record['epistemic'] === 'inferred' ? 'inferred' as const : 'unknown' as const };
     }),
   }]));
-  const editorial = draftLayer.state === 'editorial-draft';
   let pillars: LocalRenderInput['pillars'];
   if (editorial && (!credential.required || credential.passed)) {
     if (!curPillars) pillars = { kind: 'legacy' };
@@ -1384,7 +1426,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     local: {
       draft, withheldTitle: `Dossier of ${subject.repository.url} at ${pinned.slice(0, 12)}`, draftLayer, blocks, glossary, disclosure,
       ...(pillars === undefined ? {} : { pillars }),
-      sourceAnchors, pages, reviewStatus, withheldElements, citationLines,
+      sourceAnchors, pages: combinedReport ? pages : pages.map(({ report: _, ...page }) => page), reviewStatus, withheldElements, citationLines,
       authoring: { tool: declared.agentTool, model: declared.model },
       ...(localBases === undefined ? {} : { bases: localBases }),
       selectionReasons,
@@ -1499,11 +1541,12 @@ const UNDERSTANDING_HEADINGS:Readonly<Record<(typeof UNDERSTANDING_ITEMS)[number
 /** The run disclosure REQ-polaris-generation-036 requires on every page and in the machine view. */
 function disclosureItems(inputs: {
   readonly opened: Extract<OpenedRun, { ok: true }>; readonly draftLayer: LocalDraftLayer; readonly executionList: readonly Readonly<Record<string, unknown>>[];
-  readonly flags: ExecutionFlags; readonly quotationCount: number; readonly credential: CredentialStepResult; readonly clean: (value: string) => string; readonly run: string;
+  readonly flags: ExecutionFlags; readonly quotationCount: number; readonly credential: CredentialStepResult; readonly clean: (value: string) => string;
+  readonly brief: Readonly<Record<string, unknown>> | undefined;
+  readonly combinedReport: boolean; readonly showAgentAccounts: boolean;
 }): LocalDisclosureItem[] {
-  const { opened, draftLayer, executionList, flags, quotationCount, credential, clean, run } = inputs;
+  const { opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts } = inputs;
   const { subject, declared } = opened;
-  const brief = readBriefRecord(run);
   const rule = isRecord(brief) && isRecord(brief['executionRule']) ? brief['executionRule'] : {};
   const commands = executionList.map((entry) => clean(text(entry['command']) ?? ''));
   const items: LocalDisclosureItem[] = [
@@ -1511,12 +1554,16 @@ function disclosureItems(inputs: {
     { id: 'agent', text: `Agent tool ${declared.agentTool} ${declared.agentToolVersion}, provider ${declared.agentProvider}, model ${declared.model}${declared.modelVersion === null ? ' (version not shown by the agent tool)' : ` ${declared.modelVersion}`}, as the operator declared them; no provider-reported model version exists in this mode.`, label: 'Inferred' },
     { id: 'declared-content-classes', text: `Eligible content classes: ${subject.contentClasses.join(', ')}; declarations, not an account of what the agent transmitted.`, label: 'Inferred' },
     { id: 'source-screening-boundary', text: 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.', label: null },
-    { id: 'read-account', text: 'The agent\'s account of what it read is its own report (Discovery): self-reported, never complete or verified.', label: 'Inferred' },
+    showAgentAccounts ? { id: 'read-account', text: 'The agent\'s account of what it read is its own report (Discovery): self-reported, never complete or verified.', label: 'Inferred' }
+      : { id: 'read-account', text: 'The agent’s Discovery account is unavailable with the draft.', label: 'Unknown' },
     rule['arm'] === 'permitting'
       ? { id: 'execution-rule', text: `The brief permitted building and running the observed project from the authoring session, under the owner's execution choice it names (who entered the choice is the operator's declaration). What that costs, as D9 states: ${isRecord(rule['cost']) ? text(rule['cost']['text']) ?? '' : ''}`, label: 'Inferred' }
       : { id: 'execution-rule', text: 'The brief carried SEC-3\'s rule: no building or running of the observed project outside an explicit, opt-in execution profile, and it granted none.', label: 'Inferred' },
-    { id: 'reported-commands', text: commands.length === 0 ? 'The agent reports building or running nothing.' : `The agent reports running ${commands.length} command(s), whether or not a claim rests on them: ${commands.join('; ')}. This is its own report, not complete and not observed.`, label: 'Inferred' },
-    ...(flags.applies ? [{ id: 'execution-flags', text: `Flagged reported commands: ${flags.flagged} of ${flags.commands.length}, each flag shown beside its command on the Executions page: a command without a reported working directory, with one outside the clone, or that the agent states falls outside the owner's execution choice. ${EXECUTION_FLAGS_BASIS}`, label: 'Inferred' as const }] : []),
+    showAgentAccounts ? { id: 'reported-commands', text: commands.length === 0 ? 'The agent reports building or running nothing.' : `The agent reports running ${commands.length} command(s), whether or not a claim rests on them: ${commands.join('; ')}. This is its own report, not complete and not observed.`, label: 'Inferred' }
+      : { id: 'reported-commands', text: 'The agent’s reported commands are unavailable with the draft.', label: 'Unknown' },
+    ...(flags.applies ? [showAgentAccounts
+      ? { id: 'execution-flags', text: `Flagged reported commands: ${flags.flagged} of ${flags.commands.length}, each flag shown beside its command ${combinedReport ? 'in the Executions section of How this dossier was made' : 'on the Executions page'}: a command without a reported working directory, with one outside the clone, or that the agent states falls outside the owner's execution choice. ${EXECUTION_FLAGS_BASIS}`, label: 'Inferred' as const }
+      : { id: 'execution-flags', text: 'Flagged reported commands are unavailable with the draft.', label: 'Unknown' as const }] : []),
     { id: 'no-provider-call', text: 'Syzygy made no provider call and transmitted no project content.', label: null },
     { id: 'pinned-revision', text: `Pinned revision ${subject.pinnedRevision.commit} of ${subject.repository.url}; declared Repository role ${subject.repository.role}; governance-root material keeps the same repository identity. Selection history comes from the writable run record.`, label: 'Inferred' },
     { id: 'pinned-revision-verified', text: 'At this render Syzygy rehashed the pinned commit, trees and used blobs, and checked the committed screening policy against this run binding. No consent, registry act or provider statement was verified.', label: 'Observed' },
