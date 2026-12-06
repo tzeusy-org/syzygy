@@ -1,7 +1,7 @@
 {
   "subject": "blob sessions for every single-blob member of a render and a check (syzygy-5dhm.141)",
   "rule": "AGENTS.md verification rule 6",
-  "commit": "46bb2dfdeb25019561f4d61f36453759c5dcf8ca",
+  "commit": "3eea610663733a707bf18f680002ec7f65bd9f8d",
   "files": [
     "packages/polaris-dossier/src/body-reads.ts",
     "packages/polaris-dossier/src/render.ts",
@@ -9,23 +9,24 @@
     "packages/polaris-dossier/src/doc-references.ts"
   ],
   "tests": [
-    "packages/polaris-dossier/src/body-reads.test.ts"
+    "packages/polaris-dossier/src/body-reads.test.ts",
+    "packages/polaris-dossier/src/check.test.ts"
   ],
-  "command": "npx vitest run --project integration --project unit packages/polaris-dossier/src/body-reads.test.ts",
+  "command": "npx vitest run --project integration --project unit packages/polaris-dossier/src/body-reads.test.ts packages/polaris-dossier/src/check.test.ts",
   "baseline": {
     "exit": 0,
     "failed": 0,
-    "passed": 11,
+    "passed": 344,
     "fileFailures": 0
   },
   "restored": {
     "exit": 0,
     "failed": 0,
-    "passed": 11,
+    "passed": 344,
     "fileFailures": 0
   },
-  "mutants": 12,
-  "killed": 12,
+  "mutants": 15,
+  "killed": 15,
   "survived": [],
   "notApplied": [],
   "byLayer": {
@@ -38,8 +39,8 @@
       "killed": 4
     },
     "check": {
-      "mutants": 4,
-      "killed": 4
+      "mutants": 7,
+      "killed": 7
     },
     "screen": {
       "mutants": 1,
@@ -55,9 +56,9 @@
       "new": "const session = undefined as ReturnType<NonNullable<typeof reader.openBlobSession>> | undefined;",
       "outcome": "killed",
       "exit": 1,
-      "failed": 5,
-      "passed": 6,
-      "fileFailures": 1
+      "failed": 6,
+      "passed": 338,
+      "fileFailures": 2
     },
     {
       "id": "M2-own-reads-never-closed",
@@ -67,9 +68,9 @@
       "new": "  return body(own.read);",
       "outcome": "killed",
       "exit": 1,
-      "failed": 1,
-      "passed": 10,
-      "fileFailures": 1
+      "failed": 3,
+      "passed": 341,
+      "fileFailures": 2
     },
     {
       "id": "M3-shared-read-ignored",
@@ -79,9 +80,9 @@
       "new": "",
       "outcome": "killed",
       "exit": 1,
-      "failed": 2,
-      "passed": 9,
-      "fileFailures": 1
+      "failed": 3,
+      "passed": 341,
+      "fileFailures": 2
     },
     {
       "id": "M4-test-names-own-reads",
@@ -92,7 +93,7 @@
       "outcome": "killed",
       "exit": 1,
       "failed": 1,
-      "passed": 10,
+      "passed": 343,
       "fileFailures": 1
     },
     {
@@ -104,7 +105,7 @@
       "outcome": "killed",
       "exit": 1,
       "failed": 1,
-      "passed": 10,
+      "passed": 343,
       "fileFailures": 1
     },
     {
@@ -116,7 +117,7 @@
       "outcome": "killed",
       "exit": 1,
       "failed": 1,
-      "passed": 10,
+      "passed": 343,
       "fileFailures": 1
     },
     {
@@ -128,55 +129,91 @@
       "outcome": "killed",
       "exit": 1,
       "failed": 1,
-      "passed": 10,
+      "passed": 343,
       "fileFailures": 1
     },
     {
       "id": "M8-imports-at-1MiB",
       "layer": "check",
       "file": "packages/polaris-dossier/src/check.ts",
-      "old": "importFacts = await deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports.read });",
-      "new": "importFacts = await deriveImportFacts({ entries, screen, consented, manifestFacts, read: bodies.read });",
+      "old": "(imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports })",
+      "new": "(imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read })",
       "outcome": "killed",
       "exit": 1,
       "failed": 1,
-      "passed": 10,
+      "passed": 343,
       "fileFailures": 1
     },
     {
       "id": "M9-tests-at-256KiB",
       "layer": "check",
       "file": "packages/polaris-dossier/src/check.ts",
-      "old": "const testNames = await deriveTestNames({ entries, screen, consented, read: bodies.read });",
-      "new": "const testNames = await deriveTestNames({ entries, screen, consented, read: imports.read });",
+      "old": "    const testNames = await deriveTestNames({ entries, screen, consented, read });\n    return { manifestFacts, importFacts, testNames };",
+      "new": "    const testNames = await withBodyReads(undefined, () => openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT), (t) => deriveTestNames({ entries, screen, consented, read: t }));\n    return { manifestFacts, importFacts, testNames };",
       "outcome": "killed",
       "exit": 1,
-      "failed": 1,
-      "passed": 10,
-      "fileFailures": 1
+      "failed": 2,
+      "passed": 342,
+      "fileFailures": 2
     },
     {
-      "id": "M10-import-session-not-closed",
+      "id": "M10-import-session-shared-not-own",
       "layer": "check",
       "file": "packages/polaris-dossier/src/check.ts",
-      "old": "    } finally {\n      await imports.close();\n    }",
-      "new": "    } finally {\n      void imports;\n    }",
+      "old": "const importFacts = await withBodyReads(undefined, () =>",
+      "new": "const importFacts = await withBodyReads(read, () =>",
       "outcome": "killed",
       "exit": 1,
-      "failed": 1,
-      "passed": 10,
-      "fileFailures": 1
+      "failed": 2,
+      "passed": 342,
+      "fileFailures": 2
     },
     {
       "id": "M11-import-bound-1MiB",
       "layer": "check",
       "file": "packages/polaris-dossier/src/check.ts",
-      "old": "const imports = openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT);",
-      "new": "const imports = openBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT);",
+      "old": "openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT),",
+      "new": "openBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT),",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 2,
+      "passed": 342,
+      "fileFailures": 2
+    },
+    {
+      "id": "M13-pack-reads-per-call",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "const packInputs = { entries, screen, consented: checked.contentClasses, read: bodies.read };",
+      "new": "const packReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });\n          const packInputs = { entries, screen, consented: checked.contentClasses, read: async (filePath: string) => (await packReader.readBlobs([filePath]))[0]! };",
       "outcome": "killed",
       "exit": 1,
       "failed": 1,
-      "passed": 10,
+      "passed": 343,
+      "fileFailures": 1
+    },
+    {
+      "id": "M14-check-session-not-shared",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "consented: checked.contentClasses, read: bodies.read,\n",
+      "new": "consented: checked.contentClasses,\n",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 343,
+      "fileFailures": 1
+    },
+    {
+      "id": "M15-check-session-not-closed",
+      "layer": "check",
+      "file": "packages/polaris-dossier/src/check.ts",
+      "old": "      } finally {\n        await bodies.close();\n      }",
+      "new": "      } finally {\n        void bodies;\n      }",
+      "outcome": "killed",
+      "exit": 1,
+      "failed": 1,
+      "passed": 343,
       "fileFailures": 1
     },
     {
@@ -188,7 +225,7 @@
       "outcome": "killed",
       "exit": 1,
       "failed": 1,
-      "passed": 10,
+      "passed": 343,
       "fileFailures": 1
     }
   ]
