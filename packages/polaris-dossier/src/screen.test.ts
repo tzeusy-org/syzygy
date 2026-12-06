@@ -68,7 +68,7 @@ describe('the screen', () => {
     expect(screen?.screenPath(repositoryPath)).toBe(outcome);
   });
 
-  it('withholds, under the real screen, a subsystem directory named like a denied file though it holds admitted files (version 2.99)', () => {
+  it('withholds, under the real screen, a subsystem directory named like a denied file though it holds admitted files (version 2.100)', () => {
     if (screen === null) throw new Error('the fixture screen did not load');
     const tree = ['keys/server.pem/a.c', 'config/.env/b.c', 'src/main.c'].map((p) => ({ path: p, mode: '100644' }));
     const admitted = admittedDirectories(tree, { isSecretPath: secretPathOf(screen), screenPath: screen.screenPath });

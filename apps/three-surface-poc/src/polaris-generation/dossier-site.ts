@@ -317,8 +317,6 @@ export const DOSSIER_THEME_CSS = `:root{--void:${tokens.dark.canvas};--panel:${t
   + `border-radius:${tokens.radius.panel};padding:${tokens.spacing.cardInset} ${tokens.spacing.standard}}.pole-map>ol>li>a{font-weight:${tokens.type.strongWeight};`
   + `font-size:${tokens.type.poleHeading}}.pole-map>ol>li>ul{margin:${tokens.spacing.compact} ${tokens.spacing.none} ${tokens.spacing.none};padding-left:${tokens.spacing.listInset};`
   + `font-size:${tokens.type.poleMap}}`
-  + `.contents li[data-hue]>a::before{content:"";display:inline-block;width:${tokens.length.poleMarker};height:${tokens.length.poleMarker};border-radius:${tokens.radius.circle};`
-  + `background:var(--accent);margin-right:${tokens.spacing.markerGap};vertical-align:${tokens.type.middleMarkerAlign}}`
   + '.pole-map,.about-this-run>summary{font-family:var(--font-serif)}.legend-line{border-top-color:var(--muted)}'
   + `li.card{background:var(--accent-tint);border-top:${tokens.line.emphasis} solid var(--accent)}th{background:color-mix(in srgb,var(--accent) ${tokens.mix.tableHeading},var(--panel))}`
   + `ol.steps>li::before{border-color:var(--accent);background:var(--accent-tint)}.eyebrow{color:var(--accent)}`
@@ -1465,22 +1463,21 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // Version 2.73: the atlas member, on every render holding the size and coverage page, and its pages, after that page, where it is derived.
   const atlas = sizeCoverage !== undefined && local?.atlas !== undefined ? local.atlas : undefined;
   const atlasPages = atlas?.state === 'derived' ? atlas : undefined;
-  // Version 2.99: a v31 draft's subsystems page, immediately after the atlas index where the atlas pages are published, else after the size
+  // Version 2.100: a v31 draft's subsystems page, immediately after the atlas index where the atlas pages are published, else after the size
   // and coverage page, for every v31 render: in its Unknown form where check's partition could not be read back, so no card is dropped.
   const subsystemPartition = sizeCoverage !== undefined && local?.subsystemCards !== undefined ? local.subsystemPartition : undefined;
   const subsystemPages = subsystemPartition !== undefined ? { partition: subsystemPartition, cards: local!.subsystemCards! } : undefined;
   const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE]), ...(subsystemPages === undefined ? [] : [SUBSYSTEMS_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [
-    ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [], hue: null })),
+    ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [] })),
     ...poles.map(pole => ({
       title: pole.label,
       link: pole.path === null ? null : { path: pole.path, title: pole.label },
       dives: diveLinks.filter(dive => pole.sections.includes(dive.sectionId)),
-      hue: pole.hue,
     })),
-    ...[contentsLink, ...standaloneDives, glossaryLink, sourceIndexLink, ...(maps === undefined ? [] : COMPUTED_MAPS), ...referenceLinks]
-      .map(link => ({ title: link.title, link, dives: [], hue: null })),
+    ...[...(local === undefined ? [contentsLink] : []), ...standaloneDives, glossaryLink, sourceIndexLink, ...(maps === undefined ? [] : COMPUTED_MAPS), ...referenceLinks]
+      .map(link => ({ title: link.title, link, dives: [] })),
   ];
   // How the dossier was made stays apart from its subject. The appendix is the last page of the reading order.
   const reportLinks = [...(hasAccountReport ? [ACCOUNT_REPORT] : []), ...standaloneLocalPages, { path: 'size-report.html', title: 'Size report' }, ...(local === undefined ? [] : [{ path: APPENDIX, title: 'Appendix' }])];
@@ -1495,7 +1492,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     if (group.link === null && group.dives.length === 0) return '';
     const label = group.link === null ? escape(group.title) : navigationLink(from, group.link);
     const dives = group.dives.length === 0 ? '' : `<ol class="pole-dive-links">${navigationItems(from, group.dives)}</ol>`;
-    return `<li${poleHueAttr(group.hue)}>${label}${dives}</li>`;
+    return `<li>${label}${dives}</li>`;
   }).join('');
   const nav = (from: string): string => `<span class="eyebrow">${escape(title)}</span><ol>${sidebarItems(from)}${reviewReport(from)}`;
   const readingOrder = [...readingGroups.flatMap(group => [...(group.link === null ? [] : [group.link]), ...group.dives]), ...reportLinks];
@@ -1742,6 +1739,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const disclosure = reason === null ? '' : `<p>${mapReason(reason)}</p>`;
     return `<section aria-labelledby="system-map" data-system-map-state="${state}"><h2 id="system-map">System map</h2>${disclosure}</section>`;
   };
+  const overviewComputedMaps = maps === undefined ? ''
+    : `<nav class="overview-computed-maps" aria-label="Computed maps"><h2>Computed maps</h2><ol>${COMPUTED_MAPS.map(m => `<li><a href="${m.path}">${m.title}</a></li>`).join('')}</ol></nav>`;
   // Claim ids are unique across the dossier, so each page's banner carries its own.
   const bannerFor = (claimId: string): string => stop === null ? '' : claim('aside', claimId, 'unknown',
     `<strong>Incomplete dossier.</strong> The run stopped (${escape(stop.shown)}) ${stop.lastStage === null ? 'before any stage completed' : `after the ${escape(stop.lastStage)} stage`}${view.drafted && view.review === null ? '; no fidelity review covers this draft, so every generated sentence is Unknown' : ''}. ${marking('unknown')}`,
@@ -1752,7 +1751,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const policy = claim('aside', 'draft-layer/policy-state', 'unknown',
       `<strong>The draft layer is Unknown (unconsented-source-or-provider).</strong> No part of the agent's draft is shown: under the owner's reading of RFC7-20 an operator-computed draft renders only while every condition holds, and ${why.length === 1 ? 'one does' : `${why.length} do`} not. ${marking('unknown')}<ul class="item-details">${why.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul> The source pages Syzygy read and screened, and how this run was made, remain readable.`,
       ' class="policy-state" data-unknown-reason="unconsented-source-or-provider"', 'unconsented-source-or-provider');
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${systemMapNotice()}${derivedRegion}`);
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${systemMapNotice()}${overviewComputedMaps}${derivedRegion}`);
   } else {
     termsShown.clear();
     place = 'Overview';
@@ -1779,7 +1778,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const architectureCss = systemMap === undefined ? '' : ARCHITECTURE_CSS + [...architectureWidths].map(architectureWidthQuery).join('');
     const overviewFigures = overviewDrawn === '' ? '' : `<section id="overview-figures" data-reading-level="1" data-topics="">${overviewDrawn}</section>`;
     const legacyPillars = local?.pillars?.kind === 'legacy' ? '<p>Pillars not accounted</p>' : '';
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`, architectureCss);
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${overviewComputedMaps}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`, architectureCss);
   }
 
   // --- find by task (the index-and-task-routes change): the draft's task routes, right after the overview in the reading order. A step is a claim block and
@@ -1856,10 +1855,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     add(path, 1, dive.title, `<section id="deep-dive-${escape(dive.id)}" data-reading-level="2"${topicAttr(dive.id)}${sectionHue(dive.sectionId)}><span class="eyebrow">Deep dive · <a href="${escape(sectionHref(path, parent.id))}">${escape(parent.title)}</a></span><h1>${escape(dive.title)}</h1>${bannerFor(`run-stopped/dive/${dive.id}`)}${diveFigures}${dive.paragraphs.map(b => block(path, b)).join('')}</section>`);
   }
 
-  // --- contents
-  const contents = `<ol>${local === undefined ? '' : `<li><a href="${FIND_BY_TASK_PAGE}">Find by task</a></li><li><a href="${NAME_INDEX_PAGE}">Index</a></li>`}${(withheld ? [] : draft.sections).map(section => `<li><a href="${escape(sectionHref('contents.html', section.id))}">${escape(section.title)}</a>${draft.deepDives.some(dive => dive.sectionId === section.id && deepPaths.has(dive.id))
-    ? `<ol>${draft.deepDives.filter(dive => dive.sectionId === section.id && deepPaths.has(dive.id)).map(dive => `<li><a href="${escape(href('contents.html', deepPaths.get(dive.id)!))}">${escape(dive.title)}</a></li>`).join('')}</ol>` : ''}</li>`).join('')}<li><a href="glossary.html">Glossary</a></li><li><a href="sources/index.html">Sources</a></li>${maps === undefined ? '' : COMPUTED_MAPS.map(m => `<li><a href="${m.path}">${m.title}</a></li>`).join('')}${referenceLinks.map(link => `<li><a href="${link.path}">${link.title}</a></li>`).join('')}${local === undefined ? `${reportItems('contents.html')}</ol>` : `</ol><h2 id="about-this-run">${ABOUT_THIS_RUN}</h2><p>How this dossier was made, apart from what it says about the project.</p><ol>${reportItems('contents.html')}</ol>`}`;
-  add('contents.html', 1, 'Contents', `<section id="contents"><h1>Contents</h1>${contents}</section>`);
+  // --- contents (provider mode only; in operator-agent mode the persistent navigation provides the contents)
+  if (local === undefined) {
+    const contents = `<ol>${draft.sections.map(section => `<li><a href="${escape(sectionHref('contents.html', section.id))}">${escape(section.title)}</a>${draft.deepDives.some(dive => dive.sectionId === section.id && deepPaths.has(dive.id))
+      ? `<ol>${draft.deepDives.filter(dive => dive.sectionId === section.id && deepPaths.has(dive.id)).map(dive => `<li><a href="${escape(href('contents.html', deepPaths.get(dive.id)!))}">${escape(dive.title)}</a></li>`).join('')}</ol>` : ''}</li>`).join('')}<li><a href="glossary.html">Glossary</a></li><li><a href="sources/index.html">Sources</a></li>${reportItems('contents.html')}</ol>`;
+    add('contents.html', 1, 'Contents', `<section id="contents"><h1>Contents</h1>${contents}</section>`);
+  }
 
   // --- glossary: inventory terms, each an Inferred claim; for an operator-agent run, the understanding record's terminology
   const entries = local !== undefined ? [] : (view.inventory as { entries?: unknown } | null)?.entries;
@@ -2004,7 +2005,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     add(ATLAS_PAGE.path, 1, ATLAS_PAGE.title, atlasIndexPage(atlasPages, sizeCoverage.derived.revision));
     for (const page of atlasDomainPages(atlasPages)) add(page.path, 1, page.title, page.main);
   }
-  // --- the subsystems page (version 2.99), after the atlas pages, each card's blocks rendered as a section paragraph's.
+  // --- the subsystems page (version 2.100), after the atlas pages, each card's blocks rendered as a section paragraph's.
   if (subsystemPages !== undefined && sizeCoverage !== undefined) {
     add(SUBSYSTEMS_PAGE.path, 1, SUBSYSTEMS_PAGE.title, subsystemsPage(subsystemPages.partition, subsystemPages.cards, sizeCoverage.derived.revision,
       (p, tag) => localParagraph(SUBSYSTEMS_PAGE.path, p, tag)));

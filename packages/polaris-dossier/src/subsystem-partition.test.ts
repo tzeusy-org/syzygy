@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { admittedDirectories, deriveSubsystemPartition, subsystemOf, subsystemsInRankOrder, type DerivedSubsystemPartition, type PartitionScreen, type SubsystemImports } from './subsystem-partition.js';
 
-// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.99): rules subsystem-partition and subsystem-centrality version
+// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.100): rules subsystem-partition and subsystem-centrality version
 // 1. Every expected basis, identity, path, rule, leftOut, centrality and rank is a literal from the specification's scenarios and case
 // bullet, or worked by hand before the code ran.
 

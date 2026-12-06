@@ -318,7 +318,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // the rendered revision's stored import edges; it reads no blob.
   const atlas: Atlas = deriveAtlas({ sizeMap, structure: derivedStructure, entries: sized.entries, screen: sized.screen, inspected: sized.inspected,
     manifest: manifestFacts, imports: importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))) });
-  // Version 2.99 (syzygy-fnry.10, review R-SUBSYS-SPEC-1 note 5): a v31 draft's subsystem partition, check's, read back from the rendered
+  // Version 2.100 (syzygy-fnry.10, review R-SUBSYS-SPEC-1 note 5): a v31 draft's subsystem partition, check's, read back from the rendered
   // revision's check record under its closed form and re-screened against the listing the size map read; the render derives none.
   const subsystemPartition = hasSubsystemForm(doc['schemaVersion'])
     ? subsystemPartitionOfRecord(subsystemMemberOfRecord(run, draftRev.revision), sized.entries, sized.screen, doc['subsystems']) : undefined;
@@ -475,7 +475,7 @@ export function importEdgesOfRecord(run: string, revision: number, tree: Readonl
   return { state: 'derived', edges, scanned };
 }
 
-/** The `subsystemPartition` member of the rendered revision's check record (version 2.99), as read under the record read bound;
+/** The `subsystemPartition` member of the rendered revision's check record (version 2.100), as read under the record read bound;
  * undefined where the record cannot be read or holds none. Its form is checked by `subsystemPartitionOfRecord`. */
 function subsystemMemberOfRecord(run: string, revision: number): unknown {
   let record: unknown;
@@ -1150,7 +1150,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     if (home['kind'] === 'overview') return { sectionId: '', home: { kind: 'overview' } };
     return { sectionId: text(home['target'])! };
   };
-  // Version 2.99: a v31 draft's subsystem cards, each block a section paragraph's form, and its deferrals, by subsystem identity. The first
+  // Version 2.100: a v31 draft's subsystem cards, each block a section paragraph's form, and its deferrals, by subsystem identity. The first
   // entry naming a subsystem stands; check refuses a draft naming one twice.
   const subsystemCards = hasSubsystemForm(doc['schemaVersion']) && isRecord(doc['subsystems']) ? (() => {
     const member = doc['subsystems'] as Readonly<Record<string, unknown>>;
@@ -1579,7 +1579,7 @@ const UNDERSTANDING_HEADINGS:Readonly<Record<(typeof UNDERSTANDING_ITEMS)[number
 };
 
 /** The run disclosure REQ-polaris-generation-036 requires on every page and in the machine view. */
-/** Version 2.99's run disclosure for a v31 render, verbatim from the specification. */
+/** Version 2.100's run disclosure for a v31 render, verbatim from the specification. */
 export const SCOUT_DISCLOSURE = 'The authoring session may have used subagents as scouts; Syzygy did not observe them, and their model and tool are Inferred from the brief\'s instruction alone.';
 
 function disclosureItems(inputs: {
@@ -1587,7 +1587,7 @@ function disclosureItems(inputs: {
   readonly flags: ExecutionFlags; readonly quotationCount: number; readonly credential: CredentialStepResult; readonly clean: (value: string) => string;
   readonly brief: Readonly<Record<string, unknown>> | undefined;
   readonly combinedReport: boolean; readonly showAgentAccounts: boolean;
-  /** A v31 draft (version 2.99): its brief let the authoring session start scouts. */
+  /** A v31 draft (version 2.100): its brief let the authoring session start scouts. */
   readonly scouts: boolean;
 }): LocalDisclosureItem[] {
   const { opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts, scouts } = inputs;

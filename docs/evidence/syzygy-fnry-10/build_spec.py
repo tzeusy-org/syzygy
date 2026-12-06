@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the version 2.99 REQ-polaris-generation-034 member (syzygy-fnry.10, syzygy-3efd.49) from its predecessor's bytes.
+"""Build the version 2.100 REQ-polaris-generation-034 member (syzygy-fnry.10, syzygy-3efd.49) from its predecessor's bytes.
 
-The predecessor is the MODIFIED REQ-polaris-generation-034 of the dossier review reports amendment, version 2.97. The script copies
+The predecessor is the MODIFIED REQ-polaris-generation-034 of the dossier page chrome amendment, version 2.99 (A-413). The script copies
 that block byte for byte and inserts three pieces at anchors it asserts occur exactly once: the body paragraphs before the block's
 first scenario, the case bullet after the block's falsifier bullet, and the scenarios at the block's end. `--check` compares the
 result with the committed spec and changes nothing.
@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
-PREDECESSOR = ROOT / "openspec/changes/dossier-review-reports/proposed/polaris-generation/spec.md"
+PREDECESSOR = ROOT / "openspec/changes/dossier-page-chrome/proposed/polaris-generation/spec.md"
 OUT = ROOT / "openspec/changes/dossier-subsystem-exploration/proposed/polaris-generation/spec.md"
 DIFF = ROOT / "openspec/changes/dossier-subsystem-exploration/REQUIREMENTS.diff"
 HEAD = "# Operator-agent dossier subsystem exploration\n\nCandidate amendment. Adoption and its version tag identify the effective version.\n\n## MODIFIED Requirements\n\n"
@@ -22,7 +22,7 @@ END = "### Requirement: Fresh-context review in the operator-agent mode\n"
 FIRST_SCENARIO = "#### Scenario: Brief carries topics, rules and schema\n"
 FALSIFIER = "- **Falsifier:** An altered, elided, joined or out-of-range quotation passes;"
 CASE = (
-    "- **Case, oracle and falsifier (subsystem exploration, version 2.99):** Controlled pinned trees: a workspace monorepo with a root "
+    "- **Case, oracle and falsifier (subsystem exploration, version 2.100):** Controlled pinned trees: a workspace monorepo with a root "
     "manifest, three package directories and one nested package; a flat repository; trees of 1, 2, 500 and 501 outer unit directories; "
     "trees of 2000 and 2001 blobs with 1, 2, 500 and 501 top-level directories and no unit directory; a unit directory and a top-level "
     "directory a secret detector matches as a path, one it matches as text, one under a denied path, one named like a denied file, one "
@@ -63,8 +63,8 @@ def requirements_diff(text: str) -> str:
 
 def build() -> str:
     block = predecessor_block()
-    body = (HERE / "body-v2.99.txt").read_text(encoding="utf-8")
-    scenarios = (HERE / "scenarios-v2.99.txt").read_text(encoding="utf-8")
+    body = (HERE / "body-v2.100.txt").read_text(encoding="utf-8")
+    scenarios = (HERE / "scenarios-v2.100.txt").read_text(encoding="utf-8")
     at = once(block, FIRST_SCENARIO)
     block = block[:at] + body + "\n" + block[at:]
     at = once(block, FALSIFIER)

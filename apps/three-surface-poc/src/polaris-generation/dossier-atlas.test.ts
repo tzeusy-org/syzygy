@@ -108,8 +108,8 @@ describe('the atlas pages (version 2.73)', () => {
     expect(files.get('atlas/1-7.html')).toContain('<p class="atlas-pager"><a href="index.html">Atlas</a> · <a href="1-6.html">Previous page</a></p>');
   });
 
-  it('links the index after the size and coverage page on contents.html, and states the atlas on that page', () => {
-    expect(files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/index.html">Atlas</a></li>');
+  it('links the index after the size and coverage page in the persistent navigation, and states the atlas on that page', () => {
+    expect(files.get('index.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/index.html">Atlas</a></li>');
     expect(files.get('reference/coverage.html')).toContain('<p class="atlas-state">Atlas: published, by the manifest condition of rule atlas-trigger version 1.</p>');
     const derivedPage = site(MEMBER, DERIVED_SIZE_MAP).get('reference/coverage.html')!;
     expect(derivedPage).toContain('The tier chooses nothing but whether atlas pages are published: no session, scout or brief depends on it.');
@@ -152,7 +152,7 @@ describe('the atlas when it is not published', () => {
     const files = site(member);
     expect(files.get('reference/coverage.html')).toContain('<p class="atlas-state">Atlas: not published, since every condition of rule atlas-trigger version 1 is false.</p>');
     expect([...files.keys()].some((p) => p.startsWith('atlas/'))).toBe(false);
-    expect(files.get('contents.html')).not.toContain('atlas/');
+    expect(files.get('index.html')).not.toContain('atlas/');
     expect(JSON.parse(files.get('machine.json')!)['atlas']).toEqual(member);
   });
 

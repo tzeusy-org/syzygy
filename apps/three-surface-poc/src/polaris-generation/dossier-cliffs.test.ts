@@ -75,9 +75,9 @@ describe('the cliffs reference page (version 2.62)', () => {
     expect(page).not.toContain('href="setup.py');
   });
 
-  it('links the page from the contents page and names the member in the machine view', () => {
+  it('links the page from the persistent navigation and names the member in the machine view', () => {
     const files = site(MEMBER);
-    expect(files.get('contents.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Cliffs</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Cliffs</a></li>`);
     const machine = JSON.parse(files.get('machine.json')!) as { limitsAndDefaults: { page: string; state: string; rows: unknown[] } };
     expect([machine.limitsAndDefaults.page, machine.limitsAndDefaults.state, machine.limitsAndDefaults.rows.length]).toEqual([PAGE, 'derived', 3]);
   });
@@ -86,7 +86,7 @@ describe('the cliffs reference page (version 2.62)', () => {
     const input = readingInput();
     const docsAndCode = { format: 'polaris-dossier-docs-and-code/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' } as const;
     const files = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived, docsAndCode, limitsAndDefaults: MEMBER } }).files;
-    expect(files.get('contents.html')).toContain('<li><a href="reference/docs-and-code.html">Docs and code</a></li><li><a href="reference/cliffs.html">Cliffs</a></li>');
+    expect(files.get('index.html')).toContain('<li><a href="reference/docs-and-code.html">Docs and code</a></li><li><a href="reference/cliffs.html">Cliffs</a></li>');
   });
 
   it('says counts are never a total when files are left out for a secret path and none is Unknown', () => {

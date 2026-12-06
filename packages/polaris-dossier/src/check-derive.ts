@@ -894,7 +894,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
   const pillars = pillarDraftSchema(parameters);
   const architecture = architectureDraftSchema(parameters);
   const charts = chartDraftSchema(parameters);
-  // v31 is v30's schema with the required `subsystems` member (version 2.99).
+  // v31 is v30's schema with the required `subsystems` member (version 2.100).
   const subsystems = subsystemDraftSchema(parameters);
   const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
@@ -1013,7 +1013,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       // Version 2.54: a v3 to v17 draft's code excerpts' `highlights` and `notes`, `field-version`.
       for (const finding of codeMarkFieldVersionFindings(doc)) add(finding);
       for (const finding of chartFieldVersionFindings(doc)) add(finding);
-      // Version 2.99: a draft before v31 holding `subsystems`, `field-version`.
+      // Version 2.100: a draft before v31 holding `subsystems`, `field-version`.
       if (!hasSubsystemForm(doc['schemaVersion']) && LOCAL_DRAFT_SCHEMA_VERSIONS.some((known) => known === doc['schemaVersion']) && Object.hasOwn(doc, 'subsystems')) {
         add({ kind: 'field-version', at: '$.subsystems', detail: 'the subsystems member needs draft schema ' + LOCAL_DRAFT_SCHEMA_VERSION_V31 });
       }
@@ -1280,7 +1280,7 @@ export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
   }
   // A route step is a claim block and only ever Inferred: an unknown or non-normative step would send a reader nowhere.
   routeSteps(doc, (step, at) => out.push({ ...claim(at, step), allowed: ['inferred'] }));
-  // A v31 card's summary and responsibilities are claim blocks of a section paragraph's form (version 2.99), so every claim rule reads them
+  // A v31 card's summary and responsibilities are claim blocks of a section paragraph's form (version 2.100), so every claim rule reads them
   // and the fidelity packet counts them.
   if (hasSubsystemForm(doc['schemaVersion']) && isRecord(doc['subsystems'])) {
     list(doc['subsystems']['cards']).forEach((card, i) => {
@@ -1308,7 +1308,7 @@ export function collectCitations(doc: Readonly<Record<string, unknown>>): Citati
     const { [PILLARS_FIELD]: _oldField, ...prior } = body;
     body = prior;
   }
-  // A draft before v31 has no subsystem cards: a `subsystems` member there is field-version and adds no read (version 2.99).
+  // A draft before v31 has no subsystem cards: a `subsystems` member there is field-version and adds no read (version 2.100).
   if (!hasSubsystemForm(doc['schemaVersion']) && Object.hasOwn(body, 'subsystems')) {
     const { subsystems: _early, ...prior } = body;
     body = prior;

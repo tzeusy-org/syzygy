@@ -92,7 +92,7 @@ export type CheckFindingKind =
   | 'glossary-term'
   | 'pillar-id' | 'pillar-duplicate' | 'pillar-missing' | 'pillar-disposition'
   | 'pillar-section-duplicate' | 'pillar-section' | 'pillar-section-route'
-  // Version 2.99 (schema v31): the subsystem coverage rule.
+  // Version 2.100 (schema v31): the subsystem coverage rule.
   | 'subsystem-unknown' | 'subsystem-duplicate' | 'subsystem-uncovered' | 'subsystem-card-scope' | 'subsystem-deferral-order'
   // Version 2.10: the check record would be past the read bound, so its bounded form is written.
   | 'check-record-bound';
@@ -275,7 +275,7 @@ export interface CheckReportMembers {
    * admits and the same check's manifest facts, never from the draft; every statement Inferred or Unknown. */
   readonly importFacts?: ImportFacts;
   readonly manifestFacts?: ManifestFacts;
-  /** A v31 draft's subsystem partition and ranking (`subsystem-partition.ts`, version 2.99), from the tree this check listed and its import
+  /** A v31 draft's subsystem partition and ranking (`subsystem-partition.ts`, version 2.100), from the tree this check listed and its import
    * facts, never from the draft, and its coverage receipt (`subsystem-coverage.ts`), null where the partition is Unknown. Carried once, as
    * part of the check record; never in the brief. */
   readonly subsystemPartition?: SubsystemPartition;

@@ -3,7 +3,7 @@ import type { LocalAtlas, LocalBlock, LocalDerivedStructure, LocalSalience, Loca
 import { READING_SOURCE, readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
-// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.99): the subsystems page, its link order and the machine member.
+// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.100): the subsystems page, its link order and the machine member.
 // Inputs are built here; every expected string is a literal written from the requirement's words and its scenario "The subsystems page
 // lists every subsystem with its card or deferral" before the renderer ran.
 
@@ -54,7 +54,7 @@ const site = (partition: LocalSubsystemPartition | undefined, options: { atlas?:
 };
 const main = (html: string): string => html.slice(html.indexOf('<section id="subsystems"'), html.indexOf('</section>', html.indexOf('<section id="subsystems"')) + 10);
 
-describe('the subsystems page (version 2.99)', () => {
+describe('the subsystems page (version 2.100)', () => {
   const files = site(RANKED);
   const page = files.get('atlas/subsystems.html')!;
 
@@ -91,11 +91,12 @@ describe('the subsystems page (version 2.99)', () => {
     expect(unranked.match(/<span class="subsystem-centrality" data-provenance="derived" data-epistemic="unknown" data-unknown-reason="missing-evidence">Dependents: Unknown.<\/span>/gu)).toHaveLength(4);
   });
 
-  it('links the page immediately after the size and coverage page on contents.html where no atlas is published', () => {
-    expect(files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
+  it('links the page immediately after the size and coverage page in the persistent navigation where no atlas is published', () => {
+    expect(files.has('contents.html')).toBe(false);
+    expect(files.get('index.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
   });
 
-  it('links the page immediately after the atlas index where the atlas pages are published', () => {
+  it('links the page immediately after the atlas index in the persistent navigation where the atlas pages are published', () => {
     const atlas: LocalAtlas = {
       format: 'polaris-dossier-atlas/1', state: 'derived', rules: [{ rule: 'atlas-trigger', ruleVersion: 1 }, { rule: 'atlas-cards', ruleVersion: 1 }], label: 'inferred',
       trigger: { words: 'atlas: the size tier is atlas or at least atlas; or more than 300 top-level units; or more than 300 manifest units', conditions: { tier: 'false', units: 'false', manifest: 'holds' } },
@@ -104,8 +105,8 @@ describe('the subsystems page (version 2.99)', () => {
       cards: [{ id: '_atlas-1', domain: 'libs/', page: 'atlas/1-1.html', path: 'libs/a/package.json', rule: 'npm-package-manifest', name: 'a', nameState: 'declared', dependents: null }],
       cardsNotListed: 0, readInDepth: [], readInDepthNotListed: 0, pages: ['atlas/index.html', 'atlas/1-1.html'],
     };
-    const contents = site(RANKED, { atlas }).get('contents.html')!;
-    expect(contents).toContain('<li><a href="atlas/index.html">Atlas</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
+    const nav = site(RANKED, { atlas }).get('index.html')!;
+    expect(nav).toContain('<li><a href="atlas/index.html">Atlas</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
   });
 
   it('carries the partition exactly in machine.json and the page in its pages list', () => {
@@ -127,7 +128,7 @@ describe('the subsystems page (version 2.99)', () => {
     expect([...section.matchAll(/<li class="subsystem" id="([^"]+)">/gu)].map((m) => m[1])).toEqual(['subsystem-3', 'subsystem-2', 'subsystem-1', 'subsystem-4']);
     expect(section).toContain('<li class="subsystem" id="subsystem-1"><span class="subsystem-path" data-epistemic="unknown" data-unknown-reason="missing-evidence">Path: Unknown.</span><p class="subsystem-deferred">Deferred by budget: no reading in this run covered this subsystem.</p></li>');
     for (const text of Object.values(CARD_TEXT)) expect(section).toContain(text);
-    expect(held.get('contents.html')).toContain('<li><a href="atlas/subsystems.html">Subsystems</a></li>');
+    expect(held.get('index.html')).toContain('<li><a href="atlas/subsystems.html">Subsystems</a></li>');
     expect(JSON.parse(held.get('machine.json')!)['subsystemPartition']).toEqual(unknown);
   });
 

@@ -1,9 +1,10 @@
-# Design — subsystem exploration (version 2.99)
+# Design — subsystem exploration (version 2.100)
 
 ## D1. Version and predecessor
 
-- [Observed] The predecessor is REQ-polaris-generation-034 as the dossier review reports amendment 2.97 states it (`openspec/changes/dossier-review-reports/proposed/polaris-generation/spec.md`, tag `polaris-dossier-review-reports-v2.97`), the newest effective REQ-034 on main when this change was drafted. Version 2.98 amended REQ-035 alone.
-- [Observed] The newest version tag on main was `polaris-dossier-newcomer-depth-v2.98`, so this change takes 2.99. The adoption row records the version actually taken.
+- [Observed] The predecessor is REQ-polaris-generation-034 as the dossier page chrome amendment 2.99 states it (`openspec/changes/dossier-page-chrome/proposed/polaris-generation/spec.md`, A-413, tag `polaris-dossier-page-chrome-v2.99`), the newest effective REQ-034 on main.
+- [Observed] This change was drafted and reviewed as 2.99 over the dossier review reports REQ-034 (2.97), reviewed bytes sha256 `a28903d5…3faf` at `29ac5870a`. Page chrome took 2.99 first, so the change is rebuilt as 2.100 over page chrome's REQ-034. `docs/evidence/syzygy-fnry-10/rebuild_proof.py` proves the rebuild changes nothing else: the predecessor block is page chrome's byte for byte, and the inserted runs equal the reviewed ones but for four listed substitutions (the version in two places and the two navigation clauses). Its `--selftest` holds five negative controls.
+- [Observed] Every reader of these versions treats them as labels or as integer pairs, so 2.100 is safe: the sweep is recorded with its denominator in the lane report and the rebuild review.
 - [Observed] The lean rescope keeps this work. The A-384 backlog dispositions for syzygy-fnry.10 and syzygy-3efd.49 are `"disposition": "keep"` (`docs/evidence/syzygy-jcgd-10/dispositions-2026-12-03.json`, the rows with those ids), fnry.10's reason being "Preserve the bounded archetype inference, admitted subsystem exploration and coverage receipt on the originating issue. A skill may use supported results when selecting authored pages."
 - [Observed] The owner gate syzygy-fj2q is closed, so syzygy-fnry.10 is runnable.
 
@@ -77,7 +78,7 @@ The render reads the partition from the rendered revision's check record and der
 
 - [Observed] The lean rescope retires automatic map and atlas routes for the lean form, and keeps the retained forms' automatic routes ("The predecessor's automatic default production ... applies to the retained forms"). This version changes only the retained quantitative-figures form, through brief v39 and schema v31. The lean form's issued schema carries no `subsystems` member and its render publishes no subsystems page. A later lean version may admit the cards as evidence for authored pages, as the keep disposition allows.
 - [Inferred] Tension, recorded for the adoption row (review note 11): the change adds a new automatic page route, the subsystems page, to the retained quantitative-figures form, the form the A-384 direction is moving away from, and not to the lean form. The choice is deliberate: the default non-lean run is still the quantitative-figures form, so that is where a large-tree run needs the coverage receipt now, and lean admission of the cards waits for a later lean version, as the keep disposition foresees. The adoption row states this choice.
-- [Inferred] One page, `atlas/subsystems.html`, sits after the atlas index where the atlas is published and after the size and coverage page otherwise. The derived atlas cards remain the population view; the subsystems page is the read view, in rank order, with each card or its deferral.
+- [Inferred] One page, `atlas/subsystems.html`, sits in the persistent navigation after the atlas index where the atlas is published and after the size and coverage page otherwise. Page chrome 2.99 removed `contents.html` from operator-agent renders, so the navigation, not a contents page, carries the link. The derived atlas cards remain the population view; the subsystems page is the read view, in rank order, with each card or its deferral.
 
 ## D8. Bytes
 
