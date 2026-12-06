@@ -339,7 +339,9 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
   });
 
   it.each([LOCAL_REPOSITORY, GITHUB_REPOSITORY])('A walk moves only its figure\'s page on %s and keeps its evidence accounting', async (locator) => {
-    const plain = walkDraft(WRITE(), WRITE_RELS(), [writeView()]);
+    const relationships = WRITE_RELS();
+    relationships[0] = { ...relationships[0], citations: [cite('c-r1', 2, 2)] };
+    const plain = walkDraft(WRITE(), relationships, [writeView()]);
     const doc = walking(plain, { figure: 'f', steps: STEPS() });
     const [withWalk, without] = [await rendered(A, doc, {}, {}, locator), await rendered(A, plain, {}, {}, locator)];
     expect([...withWalk.files.keys()].sort()).toEqual([...without.files.keys()].sort());
@@ -351,11 +353,28 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
     const styleEnd = '.figure-walk>li:nth-child(12){outline:3px dashed var(--ink);outline-offset:2px}';
     const style = page.slice(page.indexOf('.walk-figure{'), page.indexOf(styleEnd) + styleEnd.length);
     expect(page.replace(STRUCTURE, '').replace(layer + '</div>', '').replace(list, '').replace(style, '')).toBe(without.files.get('index.html'));
-    if (locator === GITHUB_REPOSITORY) {
-      const target = `https://${GITHUB_REPOSITORY}/blob/${A.commit}/README.md#L1`;
-      expect(layer).toContain(`<a class="walk-source" href="${target}" rel="external noreferrer">`);
-      expect(figureOf(page, 'f')).toContain(`<a class="cite" href="${target}" rel="external noreferrer"`);
+    const fig = figureOf(page, 'f');
+    const [sourcePath, firstLine] = citeHref(fig, 'client').split('#');
+    expect(sourcePath).toMatch(/^sources\/[0-9a-f]{24}\.html$/u);
+    expect(firstLine).toBe('L1');
+    const claims = [['client', 1], ['server', 1], ['log', 1], ['replica', 1], ['r1', 2], ['r2', 1], ['r3', 1]] as const;
+    expect([...layer.matchAll(/<a class="walk-source" href="([^"]*)">/gu)].map((link) => link[1]))
+      .toEqual(claims.map(([, line]) => `${sourcePath}#L${line}`));
+    for (const [claim, line] of claims) {
+      expect(citeHref(fig, claim), claim).toBe(`${sourcePath}#L${line}`);
+      const itemStart = fig.indexOf(`data-claim-id="${claim}"`);
+      const item = fig.slice(itemStart, fig.indexOf('</li>', itemStart));
+      const hostLinks = [...item.matchAll(/<a class="cite" href="(https:[^"]*)" rel="external noreferrer"[^>]*>GitHub<\/a>/gu)];
+      expect(hostLinks.map((link) => link[1]), claim).toEqual(locator === GITHUB_REPOSITORY
+        ? [`https://${GITHUB_REPOSITORY}/blob/${A.commit}/README.md#L${line}`]
+        : []);
     }
+    const sourcePage = withWalk.files.get(sourcePath!);
+    expect(sourcePage).toContain('<section id="exact-text" data-reading-level="3"><h1 class="source-path">README.md</h1>');
+    const exactText = /<blockquote class="exact-source"[^>]*>(.*?)<\/blockquote>/su.exec(sourcePage!)?.[1] ?? '';
+    const originalLines = [...exactText.matchAll(/<span class="source-line cited-span" id="L(\d+)" data-line="\1">([^<]*)<\/span>/gu)];
+    expect(originalLines.map((line) => Number(line[1]))).toEqual([1, 2]);
+    expect(originalLines.map((line) => line[2]).join('')).toBe(TREE_A['README.md']);
     const [record, plainRecord] = [await checkRecordOf(A, doc), await checkRecordOf(A, plain)];
     for (const member of ['outcome', 'findings', 'readingLedger', 'figureFit', 'manifestFacts']) expect(record[member], member).toEqual(plainRecord[member]);
   });
