@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { evaluateDossier, excludedSourceId, parseDossierManifest, scanDossierPage } from '@syzygy/polaris-generation-core';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core/live';
-import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_GUIDANCE_VERSION, READABILITY_GUIDANCE_VERSION_V5 } from './brief.js';
+import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_GUIDANCE_V6, READABILITY_GUIDANCE_VERSION, READABILITY_GUIDANCE_VERSION_V5, READABILITY_GUIDANCE_VERSION_V6 } from './brief.js';
 import { checkDraft, deriveFindings, draftRules, measureCheckRecord, type CheckDeps } from './check.js';
 import { renderHuman, runDossierCli } from './cli.js';
 import { createCredentialProbe } from './credential-probe.js';
@@ -2094,27 +2094,37 @@ describe('readability guidance and diagram-led sections (syzygy-mea.10.4)', () =
   });
 
   it('puts the readability rules in the brief, after the profile guidance, and the newcomer test in the design criteria', () => {
-    expect(READABILITY_GUIDANCE_VERSION).toBe('polaris-dossier-readability-v6');
+    expect(READABILITY_GUIDANCE_VERSION).toBe('polaris-dossier-readability-v7');
+    expect(READABILITY_GUIDANCE_VERSION_V6).toBe('polaris-dossier-readability-v6');
     // v6 (version 2.67) is v5 changed only in the words of rule 2 naming the figure of states; v5 is kept as version 2.66 printed it.
     expect(READABILITY_GUIDANCE_VERSION_V5).toBe('polaris-dossier-readability-v5');
     expect(READABILITY_GUIDANCE_V5.split('a `lifecycle` or `state-machine` for states').length).toBe(2);
-    expect(READABILITY_GUIDANCE).toBe(READABILITY_GUIDANCE_V5.replace('a `lifecycle` or `state-machine` for states', 'a `state` figure for states and the transitions between them'));
-    expect(READABILITY_GUIDANCE).not.toContain('`lifecycle`');
-    expect(READABILITY_GUIDANCE).toContain('Write for a software engineer new to this project and its domain, such as a recent graduate. Before any project term, say in everyday words what the project does and why it exists, as its sources state. Define each term at its first use.');
+    expect(READABILITY_GUIDANCE_V6).toBe(READABILITY_GUIDANCE_V5.replace('a `lifecycle` or `state-machine` for states', 'a `state` figure for states and the transitions between them'));
+    expect(READABILITY_GUIDANCE_V6).not.toContain('`lifecycle`');
+    expect(READABILITY_GUIDANCE_V6).toContain('Write for a software engineer new to this project and its domain, such as a recent graduate. Before any project term, say in everyday words what the project does and why it exists, as its sources state. Define each term at its first use.');
     // Owner review of the Redis run, 2026-11-08 (syzygy-pdja.11, syzygy-pdja.12): draw first, few words, few and broad pages.
-    expect(READABILITY_GUIDANCE).toContain('2. Diagrams lead, prose follows. Draw before you write: every end-to-end workflow, every mechanism and every set of components that talk to each other gets a diagram whose `home` is its section (`{"kind": "section", "target": …}`), and Syzygy draws it at the top of the section. A figure that orients the whole dossier may have the overview as its home (`{"kind": "overview"}`)');
-    expect(READABILITY_GUIDANCE).toContain('The section\'s blocks then explain what the diagram cannot show (why a step exists, what it costs), never retell it edge by edge.');
-    expect(READABILITY_GUIDANCE).toContain('6. Few words. Keep a section\'s own prose short: about 300 words of blocks at most, outside its diagrams and elements. A paragraph that lists three or more things, compares options or walks through steps becomes a table, cards, steps or a diagram');
-    expect(READABILITY_GUIDANCE).toContain('7. Few, broad pages. A deep dive is a page of its own, so write one only for a mechanism a reader of the stated audience needs and the section cannot hold: at most three in a dossier.');
-    expect(READABILITY_GUIDANCE).toContain('never by a function, type or file name (Inside handleRequest); the identifiers belong in the text, in backticks. Two deep dives that serve the same reader question are one.');
-    expect(READABILITY_GUIDANCE.split('\n').map(line => line.slice(0, 3))).toEqual(['1. ', '2. ', '3. ', '4. ', '5. ', '6. ', '7. ']);
-    expect(READABILITY_GUIDANCE).toContain('a `flow` for an end-to-end workflow or a user\'s path through the project, a `boundary` or `dependency` diagram for the architecture and how components talk to each other');
-    expect(READABILITY_GUIDANCE).toContain('An enumeration of three or more items is never a run-on sentence: write a short lead block and give each item its own child block, which renders as a bulleted list. A block holds at most twelve children, so group a longer enumeration under several lead blocks.');
-    expect(READABILITY_GUIDANCE).toContain('Put commands, identifiers, file names and configuration keys in backticks outside quotations; they render as inline code.');
-    expect(READABILITY_GUIDANCE).toContain('and `code` to show 1 to 60 lines of a file: give only its `citation` (and, if you like, a `language`), never the lines, which Syzygy renders from its own read.');
-    expect(READABILITY_GUIDANCE).toContain('An empty table cell renders "no entry" and states nothing: write a negative or an absence as a claim.');
-    expect(READABILITY_GUIDANCE).toContain('5. Elements. A section or deep dive entry may be a plain block or, in draft schema `polaris-dossier-local-draft-v3`, one of seven presentation elements.');
-    expect(READABILITY_GUIDANCE).toContain('Captions, column names, titles, terms, labels, summaries and languages are short plain labels of at most 120 characters, never claims or quotations, with no quotation mark and no markup (no angle bracket, ampersand, backtick, Markdown link, or * or _ at a word edge); quote only in a claim, where Syzygy verifies it; every cell, item, definition and body is a claim and follows every rule above.');
+    expect(READABILITY_GUIDANCE_V6).toContain('2. Diagrams lead, prose follows. Draw before you write: every end-to-end workflow, every mechanism and every set of components that talk to each other gets a diagram whose `home` is its section (`{"kind": "section", "target": …}`), and Syzygy draws it at the top of the section. A figure that orients the whole dossier may have the overview as its home (`{"kind": "overview"}`)');
+    expect(READABILITY_GUIDANCE_V6).toContain('The section\'s blocks then explain what the diagram cannot show (why a step exists, what it costs), never retell it edge by edge.');
+    expect(READABILITY_GUIDANCE_V6).toContain('6. Few words. Keep a section\'s own prose short: about 300 words of blocks at most, outside its diagrams and elements. A paragraph that lists three or more things, compares options or walks through steps becomes a table, cards, steps or a diagram');
+    expect(READABILITY_GUIDANCE_V6).toContain('7. Few, broad pages. A deep dive is a page of its own, so write one only for a mechanism a reader of the stated audience needs and the section cannot hold: at most three in a dossier.');
+    expect(READABILITY_GUIDANCE_V6).toContain('never by a function, type or file name (Inside handleRequest); the identifiers belong in the text, in backticks. Two deep dives that serve the same reader question are one.');
+    expect(READABILITY_GUIDANCE_V6.split('\n').map(line => line.slice(0, 3))).toEqual(['1. ', '2. ', '3. ', '4. ', '5. ', '6. ', '7. ']);
+    expect(READABILITY_GUIDANCE_V6).toContain('a `flow` for an end-to-end workflow or a user\'s path through the project, a `boundary` or `dependency` diagram for the architecture and how components talk to each other');
+    expect(READABILITY_GUIDANCE_V6).toContain('An enumeration of three or more items is never a run-on sentence: write a short lead block and give each item its own child block, which renders as a bulleted list. A block holds at most twelve children, so group a longer enumeration under several lead blocks.');
+    expect(READABILITY_GUIDANCE_V6).toContain('Put commands, identifiers, file names and configuration keys in backticks outside quotations; they render as inline code.');
+    expect(READABILITY_GUIDANCE_V6).toContain('and `code` to show 1 to 60 lines of a file: give only its `citation` (and, if you like, a `language`), never the lines, which Syzygy renders from its own read.');
+    expect(READABILITY_GUIDANCE_V6).toContain('An empty table cell renders "no entry" and states nothing: write a negative or an absence as a claim.');
+    expect(READABILITY_GUIDANCE_V6).toContain('5. Elements. A section or deep dive entry may be a plain block or, in draft schema `polaris-dossier-local-draft-v3`, one of seven presentation elements.');
+    expect(READABILITY_GUIDANCE_V6).toContain('Captions, column names, titles, terms, labels, summaries and languages are short plain labels of at most 120 characters, never claims or quotations, with no quotation mark and no markup (no angle bracket, ampersand, backtick, Markdown link, or * or _ at a word edge); quote only in a claim, where Syzygy verifies it; every cell, item, definition and body is a claim and follows every rule above.');
+    // v7 (version 2.102, brief v39): drops rules 1, 3, 4 and the titling sentence of rule 7 (taught by house style), folds the list remedy into rule 6, and renumbers 1 to 4.
+    expect(READABILITY_GUIDANCE.split('\n').map(line => line.slice(0, 3))).toEqual(['1. ', '2. ', '3. ', '4. ']);
+    expect(READABILITY_GUIDANCE).toContain('1. Diagrams lead, prose follows.');
+    expect(READABILITY_GUIDANCE).toContain('2. Elements.');
+    expect(READABILITY_GUIDANCE).toContain('3. Few words.');
+    expect(READABILITY_GUIDANCE).toContain('steps, a diagram or a short lead block with one child block per item (at most twelve; group more under several lead blocks)');
+    expect(READABILITY_GUIDANCE).toContain('4. Few, broad pages.');
+    // v7 (version 2.104, brief v40) removes the titling sentence from rule 7.
+    expect(READABILITY_GUIDANCE).not.toContain('Inside handleRequest');
     expect(designCriteria('/run', 'Operators and integrators deploying Redis').join('\n')).toContain('Judge too whether a software engineer new to the project could follow each page on one reading: a section that describes components, steps or hand-offs with no diagram, an enumeration of three or more items written as one sentence, a paragraph that would read better as a diagram, table, cards or steps, a section whose prose runs well past what a reader takes in at once, a deep dive or section titled by a function, type or file name rather than by what it explains, or a passage that needs prior knowledge of the project or its domain is a finding against that page (advisory, or blocking where the page cannot be followed). An advisory finding alone does not make a page deficient.');
     // Dossier spec v1.5, "Rendered-design packet carries its questions": the six questions, and the evidence view among the rendered pages.
     const criteria = designCriteria('/run', 'Operators and integrators deploying Redis').join('\n');
@@ -3644,7 +3654,7 @@ describe('the operator pillar map (v28)', () => {
     expect(record.subsystemPartition).toEqual(WHOLE);
     expect(record.subsystemCoverage).toEqual({ subsystems: 1, carded: 0, deferred: 1, uncovered: 0 });
     expect((checked.report as Doc).subsystemPartition).toEqual(WHOLE);
-    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v39');
+    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v40');
     expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).not.toContain('subsystem-1');
 
     const rendered = await renderedPillars(await prepared(v31(DEFERRED), false));
@@ -4718,5 +4728,13 @@ describe('the operator pillar map (v28)', () => {
     } finally {
       ({ origin, commit, fixturePolicy } = saved);
     }
+  });
+
+  it('refuses to render a run carrying a figure-ablation marker and writes no new site (R1 S7)', async () => {
+    const run = await prepared();
+    fs.writeFileSync(path.join(run, 'figure-ablation-variant.json'), '{"format":"polaris-dossier-figure-ablation-variant/1"}\n');
+    const refused = await renderRun(run, renderDeps());
+    expect(refused).toMatchObject({ ok: false, refusal: { command: 'render', outcome: 'refused', stage: 'ablation-variant' } });
+    expect(fs.existsSync(path.join(run, 'site'))).toBe(false);
   });
 });
