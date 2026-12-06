@@ -25,7 +25,7 @@ contract binds nothing.
 
 **Date:** 2026-07-30 (amended through 2026-08-02; compacted and split into a
 package at rev10). **Rationale, amendment history, alternatives, and answered
-§8 questions:** `../../history/RFC-0002-history.md` (non-normative).
+§8 questions:** `.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` (non-normative).
 
 **Serves:** architecture.md ("Snapshots and the loop", "Typed authority",
 Aligned/Converged/Genome-complete, broadened contradiction);
@@ -197,7 +197,7 @@ held here.*
   - durable identity minting and continuity for claims, gaps, and
     capabilities (SDR-2);
   - the relation vocabulary realizing Aligned as a claim predicate;
-  - the plan-item and materialization-record representations the
+  - the plan-item and commission-record representations the
     reconciliation chain joins through (SDR-7);
   - Contradiction minting and the `adjudicates` Decision (RFC1-5,
     RFC1-18(b), RFC1-25).
@@ -276,7 +276,7 @@ never a place where an obligation of this package will later be discharged.
 
 ## 6. Alternatives considered
 
-Five rejected alternatives are recorded in `../../history/RFC-0002-history.md`
+Five rejected alternatives are recorded in `.syzygy/governance/contracts/candidates/history/RFC-0002-history.md`
 §6. Two stay load-bearing for reading a live clause:
 
 - a **fourth epistemic label** for worker assertions was rejected because the
@@ -317,7 +317,7 @@ Five rejected alternatives are recorded in `../../history/RFC-0002-history.md`
 
 Numbering is **RFC-level and immutable**: a question keeps its number wherever
 its clause lives. Each question's stub sits in the module owning its clause;
-full text and reasoning are in `../../history/RFC-0002-history.md` §8. All five
+full text and reasoning are in `.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` §8. All five
 are answered — no open question remains in this package.
 
 | # | Subject | State | Lives in |

@@ -85,7 +85,7 @@ Commands:
                       model default to the run's declared values; every session
                       records the run's declared provider. No provider statement
                       is required. review --kind
-                      fidelity|design builds that review's packet and copies it,
+                      fidelity|design|newcomer builds that review's packet and copies it,
                       with its digest, into the review session's directory there;
                       when a session of the kind is waiting (started by all), it delivers the
                       packet to that session as its next round instead, unless
@@ -107,7 +107,7 @@ Commands:
                       Syzygy first writes that file (inventory.json, or
                       round-N/verdict.json for a delivered round) from standard
                       input, so the session needs no write permission
-  launch-form <run> inventory|review terminal|bang [--kind fidelity|design]
+  launch-form <run> inventory|review terminal|bang [--kind fidelity|design|newcomer]
                       record, once, how the operator declares the latest inventory
                       or review session (of the kind, fidelity by default) was
                       started; any other form is refused. An inventory or verdict
@@ -120,7 +120,7 @@ Commands:
                       default) as check checks a draft, refuse one declared under the
                       authoring session's identifier, freeze it as inventory/rev-N.json
                       and write inventory/checks/rev-N.json; exit 1 on any finding
-  review-packet <run> --kind fidelity|design
+  review-packet <run> --kind fidelity|design|newcomer
                       build the fidelity packet from the latest passed draft revision
                       and the inventory of record (the draft without its discovery
                       account, the frozen inventory, every cited span as Syzygy reads
@@ -128,7 +128,7 @@ Commands:
                       packet from the latest site/<n>/ (every page without its
                       review-status region), write it under reviews/ with its digest
                       and print the digest
-  review-check <run> [--kind fidelity|design] [--verdict <file>]
+  review-check <run> [--kind fidelity|design|newcomer] [--verdict <file>]
                       rebuild the packet and validate the verdict (the latest
                       session's verdict.json of the kind, fidelity by default):
                       schema, packet digest, pinned revision, session identifiers,
@@ -373,7 +373,7 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   'launch-form': {
-    synopsis: 'launch-form <run> inventory|review terminal|bang [--kind fidelity|design]',
+    synopsis: 'launch-form <run> inventory|review terminal|bang [--kind fidelity|design|newcomer]',
     args: { kind: 'options', options: ['--kind'] },
     run: async ({ positional, values }, ctx) => {
       const [run, role, form, ...extra] = positional;
@@ -407,17 +407,17 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   'review-packet': {
-    synopsis: 'review-packet <run> --kind fidelity|design',
+    synopsis: 'review-packet <run> --kind fidelity|design|newcomer',
     args: { kind: 'options', options: ['--kind'], noun: RUN },
     run: async ({ positional: [run], values }, ctx) => {
       const kind = values.get('--kind');
-      if (kind === undefined) return ctx.usageError('review-packet requires --kind fidelity|design');
+      if (kind === undefined) return ctx.usageError('review-packet requires --kind fidelity|design|newcomer');
       const result = await reviewPacket(run!, { kind }, ctx.deps('openReader', 'loadScreen'));
       return result.ok ? ctx.report(result.report, EXIT.clean) : ctx.refused(result.refusal);
     },
   },
   'review-check': {
-    synopsis: 'review-check <run> [--kind fidelity|design] [--verdict <file>]',
+    synopsis: 'review-check <run> [--kind fidelity|design|newcomer] [--verdict <file>]',
     args: { kind: 'options', options: ['--verdict', '--kind'], noun: RUN },
     run: async ({ positional: [run], values }, ctx) => {
       const verdictFile = values.get('--verdict');

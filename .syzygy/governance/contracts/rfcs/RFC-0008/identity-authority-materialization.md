@@ -1,16 +1,16 @@
 ---
 id: RFC-0008
-title: Trajectory (Work Surface) — identity, pre-materialization authority, and materialization
+title: Trajectory (Work Surface) — identity, pre-commission authority, and commission
 status_source: owner-act-record
 module: identity-authority-materialization
 clauses: RFC8-1..RFC8-11 (no gaps, no retirements, no merges)
-governs: [work, trajectory-surface, plane-discipline, work-ontology, pre-materialization-authority, materialization-records, orphaned-work, exclusivity]
+governs: [work, trajectory-surface, plane-discipline, work-ontology, pre-commission-authority, commission-records, orphaned-work, exclusivity]
 applies_to: [trajectory]
 depends_on: [RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0006, RFC-0007]
 tags: [anti-thesis, rebuildable-projection, one-way-door, orphaned-work-contradiction, candidate-futures, sdr-7, sdr-18]
 ---
 
-# RFC 0008 — Trajectory (Work Surface): identity, authority, materialization
+# RFC 0008 — Trajectory (Work Surface): identity, authority, commission
 
 **Status:** Proposed foundational contract (self-declaration at authoring
 time). Effective status is established solely by an owner-act record binding
@@ -22,11 +22,11 @@ nothing.
 **Package:** module 1 of 3 of the RFC 0008 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
 amendment history, rejected alternatives, and answered §8 questions:
-`../../history/RFC-0008-history.md`.
+`.syzygy/governance/contracts/candidates/history/RFC-0008-history.md`.
 
 **Serves:** vision.md Thesis (three states; work is never proof), VIS-1, VIS-2,
 VIS-6; architecture.md (typed authority; `work/`). Implements **owner rulings**
-SDR-7, SDR-8, SDR-18, and the pre-materialization portion of the SDR §2
+SDR-7, SDR-8, SDR-18, and the pre-commission portion of the SDR §2
 Trajectory charter.
 
 ---
@@ -39,7 +39,7 @@ This module decides what work exists, under whose authority, and which store
 is allowed to say so. Two rules carry most of the weight: **Trajectory never
 holds a second editable store of a scheduler-owned field** (RFC8-2(a),
 RFC8-7, RFC8-11), and **a Syzygy-created scheduler work item with no
-materialization record is a Contradiction, not a badge** (RFC8-8, RFC8-10).
+commission record is a Contradiction, not a badge** (RFC8-8, RFC8-10).
 
 - **What it owns:** what Trajectory is, what it may never become, what it is
   made of, and who is authoritative at each stage of a work item's life.
@@ -51,22 +51,22 @@ materialization record is a Contradiction, not a badge** (RFC8-8, RFC8-10).
   - The approved-Proposal lifecycle and the "What remains?" enumeration with
     its orphaned-work Contradiction and exclusivity rules (RFC8-7/8-8).
   - The SDR-18 ownership boundary against Polaris (RFC8-9).
-  - Materialization as a one-way door, with divergence rendered but never
+  - Commission as a one-way door, with divergence rendered but never
     adjudicated (RFC8-10/8-11).
 - **The question it answers:** *what work exists, under whose authority, and
   which store is allowed to say so?*
 - **The two weight-bearing rules, in more detail:**
-  - **No second editable store.** Post-materialization lifecycle state is
+  - **No second editable store.** Post-commission lifecycle state is
     read at the answering evaluation and re-derived, never merged; capturing
     that a transition *occurred* is a different, permitted act.
   - **Orphaned work is a Contradiction.** Syzygy-created work that no
-    materialization record matches is routed to adjudication as its only
+    commission record matches is routed to adjudication as its only
     lawful exit, never filtered, never absorbed as ordinary work; unrecorded
     work created by any other writer is Unknown-provenance (RFC8-23).
 - **Neighbours in the package:**
   - The normalized work-state vocabulary this module's enumerations feed is
     defined in module 2 (RFC8-12/8-13).
-  - The change-accounting chain that runs through RFC8-10's materialization
+  - The change-accounting chain that runs through RFC8-10's commission
     join is in module 3 (RFC8-21).
 
 ---
@@ -110,7 +110,7 @@ projection of RFC1-5, with these bindings:
 |---|---|
 | Candidate work / drafted plan | Proposal, kind *execution intent*, state drafted/under review (RFC1-27/31) |
 | Approved plan / plan item | Approved execution-intent Proposal; decomposition via child Proposals (RFC1-30) |
-| Materialization record | Materialization record (RFC1-29) |
+| Commission record | Commission record (RFC1-29) |
 | Work item (substrate alias "bead"), incl. epics | Work item, scheduler-issued, mirrored never minted (RFC1-5; RFC4-15) |
 | Execution run / attempt | Execution run + its Execution Record (Evidence artifact, SDR-8; RFC4-18/19) |
 | Review | Work item (review lane) + hosting PR facts as Evidence (RFC4-11) |
@@ -137,32 +137,32 @@ discarded, and what remains externally queryable. It is a fact about
 retention, never a status claim, and may never alter one
 (`accounting-reconciliation-and-release.md` §3.13).
 
-### 3.3 Pre-materialization authority and "What remains?"
+### 3.3 Pre-commission authority and "What remains?"
 
 **RFC8-7.** Trajectory renders the approved-Proposal lifecycle **drafted →
-under review → approved → queued-for-materialization → materialized** over the
+under review → approved → queued-for-commission → commissioned** over the
 RFC1-28 entity, in RFC1-31's state names, **with
-`queued-for-materialization` added as a work-plane fact rather than a kernel
-state** — RFC1-31 does not carry that name, and this package reports the
-omission rather than diverging from it silently (§5, §8 q2).
+`queued-for-commission` added as a work-plane fact rather than a kernel
+state** — RFC1-31 does not carry that name, and agent adoption A-394 settles
+that the stage is a work-plane fact, not a kernel state (§5, §8 q2).
 
-- `queued-for-materialization` is a **recorded queue act in
+- `queued-for-commission` is a **recorded queue act in
   `.syzygy/work/**` on an approved Proposal** — not a new kernel lifecycle
   state and **never named "scheduled"** (scheduling is
   typed-authority-routed to the work scheduler) [Observed: architecture.md,
   typed authority].
-- The lifecycle terminates at `materialized` (RFC1-29).
+- The lifecycle terminates at `commissioned` (RFC1-29).
 
-**Post-materialization withdrawal and supersession are scheduler lifecycle
+**Post-commission withdrawal and supersession are scheduler lifecycle
 state, and Syzygy never holds a mutable record of it.**
 
 - They are **read from the scheduler at the answering evaluation** (RFC4-15),
-  **rendered against the materialization record's join** (RFC8-10/8-11),
+  **rendered against the commission record's join** (RFC8-10/8-11),
   stamped with that evaluation, and discarded and re-derived at the next —
   never merged (RFC4-5, inward limb).
 - **No annotation, field, log, or appended entry recording
-  post-materialization scheduler state may be written onto the
-  materialization record, and no `.syzygy/work/**` transition may record
+  post-commission scheduler state may be written onto the
+  commission record, and no `.syzygy/work/**` transition may record
   it** — the record is immutable (RFC1-29), a durable copy of a
   scheduler-owned mutable field is RFC8-2(a)'s second editable store, and
   RFC8-11 forbids later correction, so such an annotation could never be
@@ -176,7 +176,7 @@ immutable, evaluation-stamped observation record or Execution Record noting
 the transition as historical fact is captured evidence, not a mutable
 projection (RFC4-5, inward limb, draws exactly this line): never rewritten,
 never presented as the item's current lifecycle state, never joined into or
-appended onto the materialization record, and not a `.syzygy/work/**`
+appended onto the commission record, and not a `.syzygy/work/**`
 **transition** — the prohibition is on Syzygy recording a lifecycle transition
 *of its own*, not on the namespace, which houses Execution Records (RFC3-19).
 What is forbidden is the second editable store of *current* scheduler state,
@@ -186,23 +186,23 @@ nothing here licenses that loss. [Inferred]
 
 *Diagram (non-normative; the clauses govern):* the approved-Proposal
 lifecycle RFC8-7 renders, with the one stage that is a work-plane fact rather
-than a kernel state, and the handover to the scheduler at `materialized`.
+than a kernel state, and the handover to the scheduler at `commissioned`.
 
 ```mermaid
 stateDiagram-v2
   direction LR
   state "under review" as under_review
-  state "queued-for-materialization" as queued_for_materialization
+  state "queued-for-commission" as queued_for_commission
   drafted --> under_review
   under_review --> approved
-  approved --> queued_for_materialization: recorded queue act in .syzygy/work/**
-  queued_for_materialization --> materialized: materialization record (RFC1-29)
-  materialized --> [*]: lifecycle terminates here
-  note right of queued_for_materialization
+  approved --> queued_for_commission: recorded queue act in .syzygy/work/**
+  queued_for_commission --> commissioned: commission record (RFC1-29)
+  commissioned --> [*]: lifecycle terminates here
+  note right of queued_for_commission
     work-plane fact, not a kernel state;
     never named "scheduled"
   end note
-  note right of materialized
+  note right of commissioned
     afterwards the scheduler is authoritative;
     withdrawal and supersession are read
     from it, never held as a mutable Syzygy record
@@ -214,10 +214,10 @@ stateDiagram-v2
 - (a) approved normative claims (requirements, governance clauses) covered by
   no approved execution-intent Proposal — at V0 this is absence surfacing,
   not gap computation [Observed: v1.md, V0/V1 gap boundary];
-- (b) approved execution intent not yet materialized — from
+- (b) approved execution intent not yet commissioned — from
   `.syzygy/work/**`, queue order visible;
-- (c) open materialized work items — from the scheduler read (RFC4-15) at the
-  answering evaluation, **each checked against the materialization record**
+- (c) open commissioned work items — from the scheduler read (RFC4-15) at the
+  answering evaluation, **each checked against the commission record**
   (RFC8-10).
 
 Drafted (unapproved) proposals render as *unadopted draft* (RFC2-25 sibling
@@ -227,10 +227,10 @@ remaining-work total.
 **Orphaned work is a Contradiction, not a badge.** A **Syzygy-created**
 scheduler work item (its creation attributed, in the scheduler's own history,
 to the identity Syzygy's adapter writes under — RFC4-17) matching **no
-materialization record** is an **orphaned-work Contradiction** (RFC1-29,
+commission record** is an **orphaned-work Contradiction** (RFC1-29,
 "Which unrecorded work is orphaned"): two stores answering one question, no
 pinned intent revision for RFC2-18 to bind to, no warrant traceable through
-`materializes`. An unrecorded item created by any other writer is
+`commissions`. An unrecorded item created by any other writer is
 Unknown-provenance (RFC8-23), never this Contradiction; one whose creator the
 history does not name renders Unknown-provenance with the orphan check
 disclosed as undecided.
@@ -247,10 +247,10 @@ disclosed as undecided.
   - render the affected conclusion Unknown (reason #8
     `contradicted-pending-adjudication`, `suspended` tier);
   - and render the finding itself — **never silently adopted into a record,
-    never silently deleted, never read as evidence that materialization
+    never silently deleted, never read as evidence that commission
     happened**.
 - It is **exempt from filtering** (§8 q4).
-- Re-materialization after a partial failure must **cite and supersede the
+- Re-commission after a partial failure must **cite and supersede the
   orphan finding** in the new record.
 - An orphaned work item is **not** Unknown-provenance and never renders as
   one (RFC8-23).
@@ -278,16 +278,16 @@ scheduler**.
   renders that state read-only** (RFC7-24); Polaris owns the contextual
   intent-authoring and adoption experience.
 - Nothing here qualifies architecture.md's typed-authority row: after
-  materialization the **scheduler** is authoritative for work lifecycle state
+  commission the **scheduler** is authoritative for work lifecycle state
   (RFC8-10; RFC1-29), Trajectory renders it and never stores it (RFC8-2/8-3).
 - An intent-shaped queue item (a spec or governance delta) renders in
   Trajectory's queue and adopts through Polaris; the underlying Proposal and
   its state are one and the same in both surfaces (RFC6-3).
 
-### 3.4 Materialization rendering
+### 3.4 Commission rendering
 
-**RFC8-10.** Materialization renders as a **one-way door** (SDR-7; RFC1-29):
-the immutable materialization record — **proposal identity, work-item identity
+**RFC8-10.** Commission renders as a **one-way door** (SDR-7; RFC1-29):
+the immutable commission record — **proposal identity, work-item identity
 set, and the pinned warranted intent revision** (RFC1-29; RFC1-5), all three
 **required**, none conditional — is the join Trajectory walks in both
 directions.
@@ -295,33 +295,33 @@ directions.
 - The pinned revision is load-bearing: RFC2-18's verdict binds to it,
   RFC8-21's chain runs through it, and RFC8-28's four-way distinction has
   nothing to evaluate `reconciled@E` *against* without it.
-- Trajectory additionally renders the **materializing evaluation** alongside
+- Trajectory additionally renders the **commissioning evaluation** alongside
   the record — a Trajectory-side extension, not a kernel record component
   (§5).
-- After materialization the scheduler is authoritative for lifecycle state;
+- After commission the scheduler is authoritative for lifecycle state;
   `.syzygy/work/**` plan state is never rendered as current for a
-  materialized item.
+  commissioned item.
 - **A missing record is a finding, not a silent skip:** a Syzygy-created
-  scheduler work item no materialization record matches is the orphaned-work
+  scheduler work item no commission record matches is the orphaned-work
   Contradiction, handled per RFC8-8; one created by any other writer is
   Unknown-provenance (RFC8-23). Neither is ever absorbed as ordinary work or
-  treated as evidence that materialization occurred.
-- Until the record exists, materialization has not occurred, whatever the
+  treated as evidence that commission occurred.
+- Until the record exists, commission has not occurred, whatever the
   scheduler holds (RFC1-29).
 
-*Diagram (non-normative; the clauses govern):* the materialization record as
+*Diagram (non-normative; the clauses govern):* the commission record as
 the two-way join between the approved Proposal and the scheduler's work
 items, and the orphaned-work branch when a work item joins to no record.
 
 ```mermaid
 flowchart LR
   P["Approved execution-intent Proposal<br/>(.syzygy/work/**)"]
-  R["Materialization record — immutable<br/>proposal identity · work-item identity set ·<br/>pinned warranted intent revision"]
+  R["Commission record — immutable<br/>proposal identity · work-item identity set ·<br/>pinned warranted intent revision"]
   W["Scheduler work item(s)<br/>scheduler authoritative for lifecycle"]
   P <--> R
   R <--> W
-  X["Syzygy-created scheduler work item,<br/>matching no materialization record"] --> C["Orphaned-work Contradiction<br/>adjudication only (RFC8-8)"]
-  Y["Scheduler work item created by another writer,<br/>matching no materialization record"] --> K["Unknown-provenance<br/>(RFC8-23)"]
+  X["Syzygy-created scheduler work item,<br/>matching no commission record"] --> C["Orphaned-work Contradiction<br/>adjudication only (RFC8-8)"]
+  Y["Scheduler work item created by another writer,<br/>matching no commission record"] --> K["Unknown-provenance<br/>(RFC8-23)"]
 ```
 
 **RFC8-11.** **Divergence renders; Trajectory never adjudicates it.**
@@ -345,14 +345,14 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
 1. *(RFC8-2/3)* A planning board stores an editable copy of scheduler status
    and syncs nightly; drag-to-column writes locally and reconciles later.
 2. *(RFC8-7)* A `.syzygy/work/**` state named `scheduled`; a plan item edited
-   after its materialization record exists; post-materialization supersession
+   after its commission record exists; post-commission supersession
    recorded as a `.syzygy/work/**` transition — **or appended to the
-   materialization record as a `superseded_at` / `withdrawn_by` annotation**,
+   commission record as a `superseded_at` / `withdrawn_by` annotation**,
    which within months is a durable Syzygy-owned log of scheduler lifecycle
    transitions that RFC8-11 then forbids correcting.
 3. *(RFC8-8)* "What remains" counts drafted proposals among approved intent,
    or omits items whose plane could not be determined.
-11. *(RFC8-8/10)* A Syzygy-created work item with no materialization
+11. *(RFC8-8/10)* A Syzygy-created work item with no commission
     record rendered as ordinary open work, or as an Unknown-provenance badge
     filtered off the board with only a count disclosed — no Contradiction
     minted, no adjudication route, the affected conclusion never rendered
@@ -367,8 +367,8 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
   - the closed entity/relation vocabulary RFC8-4 projects (RFC1-5/25) and the
     warrant edge it deliberately does not reify (RFC1-8);
   - the annotation-profile entity behind *milestone* (RFC1-7);
-  - plan-item resolution and one-way materialization including the
-    orphaned-work Contradiction (RFC1-28/29/30) and the pre-materialization
+  - plan-item resolution and one-way commission including the
+    orphaned-work Contradiction (RFC1-28/29/30) and the pre-commission
     lifecycle state names (RFC1-31);
   - exclusivity groups and *N candidate futures* (RFC1-27);
   - plane assignment (RFC1-22/23);
@@ -383,7 +383,7 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
   - the reconciliation verdict that binds to RFC8-10's pinned intent revision
     (RFC2-18).
 - **RFC 0003:** `.syzygy/work/**` schemas for plan items, queue acts,
-  materialization records, Execution Records, and compaction records
+  commission records, Execution Records, and compaction records
   (RFC3-19).
 - **RFC 0004:**
   - the two-limb anti-duplication invariant this module applies in both
@@ -402,19 +402,19 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
   - explicit singular scenario context (RFC6-24).
 - **RFC 0007:** Polaris rendering queue state read-only (RFC7-24).
 
-**Foundation defect reported (not silently diverged from) — outstanding.**
-**RFC1-28/31 omit the queued-for-materialization stage** of the owner-ratified
-pre-materialization lifecycle (SDR-7 context).
+**Foundation defect reported (not silently diverged from) — closed.**
+**RFC1-28/31 omit the queued-for-commission stage** of the owner-ratified
+pre-commission lifecycle (SDR-7 context).
 
 - RFC8-7 realizes it as a recorded work-plane fact on the approved Proposal,
-  minting no kernel state; RFC 0001 should confirm that reading or add the
-  state (§8 q2).
+  minting no kernel state; agent adoption A-394 settles that reading, and
+  RFC 0001 adds no kernel state (§8 q2).
 - Four further defects reported against RFC 0001/0002 are **closed**; the
-  trail is in `../../history/RFC-0008-history.md` §5, and no RFC 0001 or
+  trail is in `.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §5, and no RFC 0001 or
   RFC 0002 change is outstanding on any of them.
 
-**Extension flagged (not a defect).** RFC8-10 renders the **materializing
-evaluation** alongside the materialization record.
+**Extension flagged (not a defect).** RFC8-10 renders the **commissioning
+evaluation** alongside the commission record.
 
 - RFC1-29 and RFC1-5 name three components and do not include it; it is a
   **Trajectory-side rendering extension, not a kernel record component**, and
@@ -424,7 +424,7 @@ evaluation** alongside the materialization record.
 
 - **Provides to RFC 0007:** the SDR-18 boundary (RFC8-9) — drafting queue and
   work lifecycle here, contextual intent authoring and adoption there.
-- **To RFC 0010:** the materialization join, the one-way-door rule, and the
+- **To RFC 0010:** the commission join, the one-way-door rule, and the
   orphaned-work Contradiction a Mission must respect before it may treat work
   as authorized.
 
@@ -432,11 +432,16 @@ evaluation** alongside the materialization record.
 
 ## 7. Deliberately deferred — this module
 
-- Physical schemas for plan items, queue records, materialization records,
-  and compaction records → RFC 0003.
+- The adopted Trajectory OpenSpec specification of record defines the
+  physical schemas for plan items, queue records, commission records and
+  compaction records. They follow the namespace, version stamp, and
+  identity-preserving migration rules in RFC 0003 (RFC3-19, RFC3-22–25).
+  RFC3-24 requires the migration record to name the exact adopted
+  specification version that defines the target schema.
 - Queue and board presentation, filters, and saved views → craft and personal
   presentation state (VIS-6, exception (a)), subject to the non-deferring
-  layout obligation in `README.md` §7.
+  layout obligation in `README.md` §7, except a default selection an answer's
+  machine form must equal (RFC6-13), which the specification states.
 - The confirmation-path enumeration behind RFC1-21 → shared with RFC 0002;
   this RFC renders the outcome, not the mechanism.
 - Cross-project work views → portfolio profile (SDR-29/30).
@@ -448,9 +453,10 @@ evaluation** alongside the materialization record.
 *Package numbering; question numbers never shift. Full package index:
 `README.md` §8.*
 
-2. **Queue realization (RFC8-7; §5 outstanding defect) — OPEN.** Confirm
-   queued-for-materialization as a work-plane fact on the approved Proposal,
-   or direct RFC 0001 to add it as a kernel lifecycle state.
+2. **Queue realization (RFC8-7; §5 defect, closed) — ANSWERED, agent
+   adoption A-394.** Queued-for-commission is a recorded work-plane fact on
+   the approved Proposal; RFC1-28/31 stand, and RFC 0001 adds no kernel
+   lifecycle state.
 
 ---
 

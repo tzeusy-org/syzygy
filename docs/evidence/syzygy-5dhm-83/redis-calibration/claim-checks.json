@@ -1,0 +1,756 @@
+{
+ "X": [
+  {
+   "id": "001",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Section heading."
+  },
+  {
+   "id": "002",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Review-status text about the rendered pages, not about the project."
+  },
+  {
+   "id": "003",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Reader guidance about page markup."
+  },
+  {
+   "id": "004",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "005",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "006",
+   "verdict": "supported",
+   "where": "redis.conf:1495-1516",
+   "note": "redis.conf says Redis 7 and newer use base files, incremental files and a manifest that tracks their order."
+  },
+  {
+   "id": "007",
+   "verdict": "supported",
+   "where": "src/replication.c:646-652, src/replication.c:1209-1283",
+   "note": "replicationFeedSlaves builds the replication stream from client writes, and syncCommand serves both SYNC and PSYNC."
+  },
+  {
+   "id": "008",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "009",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "About the text's own review, not the project."
+  },
+  {
+   "id": "010",
+   "verdict": "supported",
+   "where": "redis.conf:1526-1551",
+   "note": "redis.conf describes fsync() and the appendfsync always/everysec/no modes."
+  },
+  {
+   "id": "011",
+   "verdict": "supported",
+   "where": "redis.conf:581-586",
+   "note": "The replication section describes a replica as an exact copy that receives the master's writes."
+  },
+  {
+   "id": "012",
+   "verdict": "supported",
+   "where": "redis.conf:812-814, src/server.c:1792",
+   "note": "redis.conf says Sentinel promotes a replica when the master stops working correctly, and server.c has a sentinel_mode; sentinel.c itself is missing from the tree."
+  },
+  {
+   "id": "013",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Review-status text."
+  },
+  {
+   "id": "014",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Reader guidance."
+  },
+  {
+   "id": "015",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "016",
+   "verdict": "supported",
+   "where": "README.md:45, README.md:65",
+   "note": "README lists caching with eviction policies and key expiration, and access without querying the primary database."
+  },
+  {
+   "id": "017",
+   "verdict": "supported",
+   "where": "README.md:50, README.md:67",
+   "note": "README names queues on lists, priority queues on sorted sets, streams and pub/sub for interservice communication."
+  },
+  {
+   "id": "018",
+   "verdict": "supported",
+   "where": "README.md:54-62",
+   "note": "README's 'Why choose Redis?' lists performance, flexibility, extensibility, simplicity and ubiquity (plus versatility, which the sentence omits)."
+  },
+  {
+   "id": "019",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "020",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "021",
+   "verdict": "supported",
+   "where": "MANIFESTO:17-21, MANIFESTO:68-70",
+   "note": "The manifesto says memory is fast and gives predictable performance, and that one programmer should be able to understand the code."
+  },
+  {
+   "id": "022",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "023",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "024",
+   "verdict": "supported",
+   "where": "00-RELEASENOTES:65-66",
+   "note": "The 8.10 notes list compact hashes that store field names once for keys sharing a schema, and HIMPORT for bulk insertion."
+  },
+  {
+   "id": "025",
+   "verdict": "supported",
+   "where": "00-RELEASENOTES:72-79",
+   "note": "The 8.10 notes list query-engine, JSONPath and time-series additions."
+  },
+  {
+   "id": "026",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "027",
+   "verdict": "supported",
+   "where": "CONTRIBUTING.md:91-98",
+   "note": "CONTRIBUTING says not to start coding a major feature until there is a discussion and the project leaders acknowledge it, and that use cases matter."
+  },
+  {
+   "id": "028",
+   "verdict": "supported",
+   "where": "SECURITY.md:9-10",
+   "note": "SECURITY.md says security fixes are generally backported to one previous major version when feasible."
+  },
+  {
+   "id": "029",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Heading."
+  },
+  {
+   "id": "030",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Navigation text."
+  },
+  {
+   "id": "031",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Explains the text's own citation notation."
+  },
+  {
+   "id": "032",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Dump of figure labels."
+  },
+  {
+   "id": "033",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Figure node label with citation."
+  },
+  {
+   "id": "034",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Diagram source markup."
+  },
+  {
+   "id": "035",
+   "verdict": "supported",
+   "where": "redis.conf:494-497, redis.conf:1491",
+   "note": "Snapshotting can be disabled with save \"\", and appendonly defaults to no."
+  },
+  {
+   "id": "036",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "037",
+   "verdict": "supported",
+   "where": "src/server.h:875-879",
+   "note": "The object types include string, list, set, sorted set and hash."
+  },
+  {
+   "id": "038",
+   "verdict": "supported",
+   "where": "redis.conf:1474-1475",
+   "note": "redis.conf calls the AOF an alternative persistence mode with much better durability."
+  },
+  {
+   "id": "039",
+   "verdict": "supported",
+   "where": "src/cluster.h:54-60",
+   "note": "There are 16384 hash slots, and a key's slot is the low 14 bits of its CRC16."
+  },
+  {
+   "id": "040",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "041",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Review-status text."
+  },
+  {
+   "id": "042",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Reader guidance."
+  },
+  {
+   "id": "043",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Dump of figure labels."
+  },
+  {
+   "id": "044",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Figure node label with citation."
+  },
+  {
+   "id": "045",
+   "verdict": "supported",
+   "where": "src/server.c:4836-4846",
+   "note": "At its end processCommand calls call() to run a command that passed its checks."
+  },
+  {
+   "id": "046",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Sentence fragment with no subject."
+  },
+  {
+   "id": "047",
+   "verdict": "supported",
+   "where": "README.md:206-215, README.md:295-301",
+   "note": "README gives make, then redis.conf for a release tarball or redis-full.conf in a git checkout, where module config lives."
+  },
+  {
+   "id": "048",
+   "verdict": "supported",
+   "where": "README.md:141-150",
+   "note": "README's redis-cli example shows set foo bar, get foo and incr mycounter."
+  },
+  {
+   "id": "049",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "050",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "051",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "052",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "053",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "054",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "055",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Review-status text."
+  },
+  {
+   "id": "056",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Page markup note."
+  },
+  {
+   "id": "057",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Figure caption."
+  },
+  {
+   "id": "058",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Figure node label with citation."
+  },
+  {
+   "id": "059",
+   "verdict": "supported",
+   "where": "src/server.c:1706-1724",
+   "note": "When a save point is reached, serverCron calls rdbSaveBackground, which forks a child."
+  },
+  {
+   "id": "060",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "061",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "062",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "063",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "064",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "065",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Table cell with label markup."
+  },
+  {
+   "id": "066",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "067",
+   "verdict": "supported",
+   "where": "README.md:308-311",
+   "note": "README lists the platforms (and Solaris as best effort) but gives no reason for choosing them."
+  },
+  {
+   "id": "068",
+   "verdict": "supported",
+   "where": "redis.conf:1469-1472",
+   "note": "The quoted text matches redis.conf word for word."
+  },
+  {
+   "id": "069",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation and label markup."
+  },
+  {
+   "id": "070",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation marker."
+  },
+  {
+   "id": "071",
+   "verdict": "supported",
+   "where": "redis.conf:1388-1416",
+   "note": "Threaded I/O is disabled by default, and when enabled it threads socket writes, reads and protocol parsing."
+  },
+  {
+   "id": "072",
+   "verdict": "supported",
+   "where": "src/cluster.h:54-60, src/cluster.c:1486-1487",
+   "note": "There are 16384 slots, and a key owned by another node gets a MOVED redirection."
+  },
+  {
+   "id": "073",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Evidence-label markup."
+  },
+  {
+   "id": "074",
+   "verdict": "supported",
+   "where": "00-RELEASENOTES:152, redis.conf:886-893, README.md:365-368",
+   "note": "8.10 added replication-stream compression with zstd, built with BUILD_COMPRESSION=yes, and repl-compression works only when io-threads > 1."
+  },
+  {
+   "id": "075",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Review-status text."
+  },
+  {
+   "id": "076",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "About the authoring agent's choice."
+  },
+  {
+   "id": "077",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation index of the text itself."
+  },
+  {
+   "id": "078",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation index of the text itself."
+  },
+  {
+   "id": "079",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation index of the text itself."
+  },
+  {
+   "id": "080",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Citation index of the text itself."
+  }
+ ],
+ "Y": [
+  {
+   "id": "001",
+   "verdict": "supported",
+   "where": "README.md:38, README.md:58",
+   "note": "README calls Redis Open Source a data structure server that keeps data primarily in memory."
+  },
+  {
+   "id": "002",
+   "verdict": "supported",
+   "where": "src/bio.h:17-19, src/iothread.c",
+   "note": "bio has workers for closing files, AOF fsync and lazy free, and iothread.c handles network I/O."
+  },
+  {
+   "id": "003",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Heading."
+  },
+  {
+   "id": "004",
+   "verdict": "supported",
+   "where": "",
+   "note": "A case-insensitive search for Makefile* across the whole tree found nothing."
+  },
+  {
+   "id": "005",
+   "verdict": "supported",
+   "where": "src/",
+   "note": "None of the seven named files exists in the tree (cluster_asm.h is present, but cluster_asm.c is not)."
+  },
+  {
+   "id": "006",
+   "verdict": "supported",
+   "where": "utils/generate-command-code.py:546, src/commands.c:12",
+   "note": "There is no src/commands directory and no commands.def, although the generator globs commands/*.json and commands.c includes commands.def."
+  },
+  {
+   "id": "007",
+   "verdict": "supported",
+   "where": "README.md:292-299, modules/MODULES.md:22",
+   "note": "The README and MODULES.md rely on make and a modules/Makefile that this copy lacks, so the gaps are in the copy, not in Redis (an inference)."
+  },
+  {
+   "id": "008",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Advice to the reader."
+  },
+  {
+   "id": "009",
+   "verdict": "supported",
+   "where": "src/",
+   "note": "src holds 213 files in all, and its .c files total 145,781 lines."
+  },
+  {
+   "id": "010",
+   "verdict": "supported",
+   "where": "modules/vector-sets/hnsw.c, modules/MODULES.md:4",
+   "note": "modules/ holds vector-sets with hnsw.c, and MODULES.md, which documents cloning and building external modules."
+  },
+  {
+   "id": "011",
+   "verdict": "supported",
+   "where": "utils/",
+   "note": "utils has generate-command-code.py, gen-test-certs.sh, reply_schema_linter.js, and the lru and hyperloglog directories."
+  },
+  {
+   "id": "012",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Heading."
+  },
+  {
+   "id": "013",
+   "verdict": "partly",
+   "where": "src/server.c:3101-3102, src/server.c:3201, src/server.c:3216, src/server.c:3249, src/server.c:8352",
+   "note": "initServer creates per-db kvstores and registers serverCron and beforeSleep at the cited lines, but 3249 is where initListeners is defined, and it is called from main (8352), not from initServer."
+  },
+  {
+   "id": "014",
+   "verdict": "supported",
+   "where": "src/server.c:1543-1562",
+   "note": "The serverCron header lists expiry, stats, rehashing, child handling and replication reconnection."
+  },
+  {
+   "id": "015",
+   "verdict": "supported",
+   "where": "src/connection.h:40-42, src/socket.c:383, src/unix.c:35, src/tls.c:1265",
+   "note": "connection.h defines the three types tcp, unix and tls, implemented in socket.c, unix.c and tls.c."
+  },
+  {
+   "id": "016",
+   "verdict": "supported",
+   "where": "src/networking.c:3278, src/networking.c:3690, src/server.h:1285",
+   "note": "The line numbers are correct, and processMultibulkBuffer fills a pendingCommand."
+  },
+  {
+   "id": "017",
+   "verdict": "supported",
+   "where": "src/server.c:4467",
+   "note": "processCommand is at line 4467 and does the checks before dispatch."
+  },
+  {
+   "id": "018",
+   "verdict": "supported",
+   "where": "src/server.c:3814, src/server.c:3961-3971",
+   "note": "call() logs to the slowlog, updates stats and decides AOF and replication propagation."
+  },
+  {
+   "id": "019",
+   "verdict": "supported",
+   "where": "src/server.c:3744-3756, src/server.c:3772, src/server.c:3851",
+   "note": "alsoPropagate and propagatePendingCommands lead to propagateNow, which feeds the AOF and the replicas."
+  },
+  {
+   "id": "020",
+   "verdict": "supported",
+   "where": "utils/generate-command-code.py:546-580, src/commands.c:12",
+   "note": "The script reads commands/*.json and writes the .def file, which commands.c includes."
+  },
+  {
+   "id": "021",
+   "verdict": "partly",
+   "where": "src/iothread.c, src/redismodule.h:1410",
+   "note": "I/O threads do not run commands, but the module API lets other threads run commands while holding the GIL (ThreadSafeContextLock), so 'none of them' overstates."
+  },
+  {
+   "id": "022",
+   "verdict": "supported",
+   "where": "src/server.h:1697",
+   "note": "The aligned IOThread typedef struct starts at line 1697."
+  },
+  {
+   "id": "023",
+   "verdict": "supported",
+   "where": "src/iothread.c:333-349",
+   "note": "The client is assigned to the I/O thread with the fewest clients."
+  },
+  {
+   "id": "024",
+   "verdict": "supported",
+   "where": "src/iothread.c:281-297",
+   "note": "Clients that are close-ASAP, pub/sub, monitor, blocked or tracking must be handled by the main thread."
+  },
+  {
+   "id": "025",
+   "verdict": "supported",
+   "where": "src/server.c:1706-1724",
+   "note": "BGSAVE and AOF rewrite run in child processes."
+  },
+  {
+   "id": "026",
+   "verdict": "supported",
+   "where": "src/iothread.c:281-297",
+   "note": "Consistent with the code's main-thread ownership of clients and data; partly a judgement."
+  },
+  {
+   "id": "027",
+   "verdict": "supported",
+   "where": "src/server.h:1226-1228",
+   "note": "redisDb holds a keys kvstore and an expires kvstore."
+  },
+  {
+   "id": "028",
+   "verdict": "supported",
+   "where": "src/server.c:3094-3102, src/cluster.h:54",
+   "note": "In cluster mode the kvstores are created with CLUSTER_SLOT_MASK_BITS, giving one dict per 16384 slots."
+  },
+  {
+   "id": "029",
+   "verdict": "partly",
+   "where": "src/dict.h:17-22, src/server.c:579-616",
+   "note": "The keyspace dict uses no_value=1, but dict.h says a direct key pointer is stored only when a bucket has one key or at the tail of a chain, not in every slot."
+  },
+  {
+   "id": "030",
+   "verdict": "supported",
+   "where": "src/object.h:24-36",
+   "note": "The key is embedded after the struct, and small string values are embedded after the key."
+  },
+  {
+   "id": "031",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Recommendation."
+  },
+  {
+   "id": "032",
+   "verdict": "supported",
+   "where": "src/object.h:117-120, src/object.h:28-29",
+   "note": "robj and kvobj are both typedefs of struct redisObject, so the compiler does not tell them apart."
+  },
+  {
+   "id": "033",
+   "verdict": "supported",
+   "where": "src/db.c:891",
+   "note": "db.c notes that removing an entry from expires does not decrement the kvobj's refcount, which implies it shares the object."
+  },
+  {
+   "id": "034",
+   "verdict": "supported",
+   "where": "src/keymeta.h:8-28",
+   "note": "keymeta.h describes module-registered metadata classes with copy, rename, unlink, free, RDB/AOF and defrag callbacks."
+  },
+  {
+   "id": "035",
+   "verdict": "supported",
+   "where": "src/server.h:875-899, src/object.h:75-90",
+   "note": "The types and encodings, SLICED_ARRAY, TMPL_LP/TMPL_ARRAY and the ENABLE_GCRA guard all match the table."
+  },
+  {
+   "id": "036",
+   "verdict": "supported",
+   "where": "src/intset.c:351, src/sds.c:1290, src/listpack.c:2163",
+   "note": "These data-structure files have REDIS_TEST self-test blocks."
+  },
+  {
+   "id": "037",
+   "verdict": "supported",
+   "where": "src/intset.c",
+   "note": "intset.c implements an integer set encoding."
+  },
+  {
+   "id": "038",
+   "verdict": "supported",
+   "where": "src/mstr.h:11",
+   "note": "mstr is an immutable string with optional metadata."
+  },
+  {
+   "id": "039",
+   "verdict": "not-a-claim",
+   "where": "",
+   "note": "Heading."
+  },
+  {
+   "id": "040",
+   "verdict": "supported",
+   "where": "src/server.h:4005-4011",
+   "note": "Template-encoded hashes store a tmpl_id plus their values."
+  },
+  {
+   "id": "041",
+   "verdict": "supported",
+   "where": "redis.conf:2235, src/t_hash.c:3368-3369",
+   "note": "hash-min-template-entries defaults to 0, and hashTypeTryConvertToTemplate returns early when min_fields is 0 (the check is on line 3369)."
+  },
+  {
+   "id": "042",
+   "verdict": "supported",
+   "where": "redis.conf:2218-2234",
+   "note": "redis.conf says hashes that use field expiration are never converted."
+  },
+  {
+   "id": "043",
+   "verdict": "supported",
+   "where": "src/sparsearray.h:30-41, src/sparsearray.h:121",
+   "note": "A directory points to slices, and each slice is dense or sparse."
+  },
+  {
+   "id": "044",
+   "verdict": "supported",
+   "where": "src/hotkeys.c:37-40, src/chk.h:3",
+   "note": "hotkeys keeps CPU and network top-K structures built on chk, which is based on Cuckoo Heavy Keeper, and samples commands."
+  },
+  {
+   "id": "045",
+   "verdict": "supported",
+   "where": "redis.conf:886-893, README.md:365-368",
+   "note": "repl-compression uses zstd, and support is built in with BUILD_COMPRESSION=yes."
+  }
+ ]
+}

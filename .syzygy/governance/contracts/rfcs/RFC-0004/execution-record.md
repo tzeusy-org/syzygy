@@ -20,7 +20,7 @@ nothing.
 **Package:** module 3 of 4 of the RFC 0004 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
 amendment history, alternatives, and answered §8 questions:
-`../../history/RFC-0004-history.md`.
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-6; SEC-2, SEC-5; trust-and-evidence.md (the
 evidence definition; durability and integrity-verifiability). Implements
@@ -100,7 +100,7 @@ classes:
 | run identity | R | Toolchain-emitted where it exists; otherwise **adapter-derived** deterministically from durable joins (work item, branch, dispatch-distinguishing facts), labeled `derived` — the two origins are queryably distinct. **Derivation collision must be detected and disclosed:** where the derivation inputs cannot distinguish two dispatches, the affected records render `reduced-fidelity` with cause `indistinguishable-runs` (RFC4-24) and the **run count renders Unknown** — never a silent single record (RFC4-20) |
 | parent run identity | EA | Null at the root; what makes nested spans truthful rather than guessed |
 | work item identity + substrate alias | R | Substrate-neutral identity primary; `bead_id` as alias (RFC4-6). Unattributable runs are admissible only rendered as unattributed execution noise, never dropped [Observed: vision.md anchoring mandate] |
-| warrant reference | EA | The materialization record identity, and through it the pinned intent revision and resolvable spec anchor (SDR-32). Absent or unresolvable → Unknown, never rejection |
+| warrant reference | EA | The commission record identity, and through it the pinned intent revision and resolvable spec anchor (SDR-32). Absent or unresolvable → Unknown, never rejection |
 | run start / end instants | EA | Toolchain-recorded where available; else derivation bounds (first/last commit, report instants) labeled `reduced-fidelity` |
 | runtime + model | EA | Provider-qualified or not at all [Observed]; absent → Unknown |
 | worktree | O | Descriptive, machine-local; never identity-bearing |
@@ -212,7 +212,7 @@ drift) and labeled with its derivation [Observed].
 ## 8. Owner questions
 
 *Package numbering; answered items keep their number and their reasoning is in
-`../../history/RFC-0004-history.md` §8. Full package index: `README.md` §8.*
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md` §8. Full package index: `README.md` §8.*
 
 1. **Adapter-derived run identity (RFC4-19).** **ANSWERED — owner decision
    B11:** derive, and disclose collisions; austerity not taken. The collision

@@ -417,7 +417,22 @@ CAP1_ROOT_SUBJECTS = {
     CAP1_ROOT_SPEC: "185af92ae6eed07aae21f6b285ff980e9fd106d43f0f814bd2a30afe7e4d96bd",
     CAP1_ROOT_COVERAGE: "480abb4ea4796e19ff38ecda02596aeafe13e784c8480e7ea6f83eb2d322fa14",
 }
-CAP1_ROOT_BOUND_PATHS = (*CAP1_ROOT_SUBJECTS, CAP1_ROOT_PROJECTION, *CAP1_ROOT_RFC_FILES)
+CAP1_ROOT_EXACT_PATHS = (*CAP1_ROOT_SUBJECTS, CAP1_ROOT_PROJECTION)
+CAP1_ROOT_BOUND_PATHS = (*CAP1_ROOT_EXACT_PATHS, *CAP1_ROOT_RFC_FILES)
+CAP1_ROOT_RFC_PASSAGES = dict(zip(CAP1_ROOT_RFC_FILES, (
+    (b"\n## 4. Violation cases\n", b"\n## 5. Integration\n",
+     b"\n1. *(RFC1-1/3)* A declaration lists two governance roots and the kernel picks\n"
+     b"   the first. The declaration must yield a Contradiction routed under\n"
+     b"   RFC1-21 and RFC2-24 reason 8, with no root picked. Rendering graph\n"
+     b"   content for a repository with no consent record also violates this rule.\n"),
+    (b"\n**RFC3-4.** ", b"\n**RFC3-5.** ",
+     b"\n- A declaration purporting to designate a *different* repository as root\n"
+     b"  is a contradiction per RFC1-1 \xe2\x80\x94 routed to the owner, never repaired\n"
+     b"  silently.\n"
+     b"- A Project resolving to two roots is a Contradiction per RFC1-1, routed\n"
+     b"  under RFC1-21 and RFC2-24 reason 8. No root is picked and the\n"
+     b"  contradiction is never repaired silently.\n"),
+) * 2))
 CAP1_ROOT_STATUS_RECORD = f"[CAP1 root adjudication {CAP1_ROOT_VERSION}]({CAP1_ROOT_HOME})"
 CAP1_ROOT_INDEX_STAGE = "**Conditional activation.**"
 _CAP1_SELFTEST_GIT_ROOT = None
@@ -4516,19 +4531,18 @@ REPORT_REPLACES = (POLARIS_ID + "034", POLARIS_ID + "035")
 REPORT_SUBJECTS = {REPORT_SPEC: "59de260a28876de11abb700ea53935985f178e1d91424e238e3834f7f7a7bf43"}
 
 
-# The v2.81 shape vocabulary (syzygy-5dhm.57): REQ-polaris-generation-034 alone, over the v2.97 dossier review reports.
-SHPV_CHANGE = "dossier-shape-vocabulary"
-SHPV_HOME = f"{CHANGES}/{SHPV_CHANGE}"
-SHPV_SPEC = f"{SHPV_HOME}/proposed/polaris-generation/spec.md"
-SHPV_UNION = f"{SHPV_HOME}/GOVERNING-DEPENDENCIES.json"
-SHPV_TAG = "polaris-dossier-shape-vocabulary-v2.81"
-SHPV_VERSION = "2.81"
-SHPV_STATUS_PREFIX = f"[Shape vocabulary amendment {SHPV_VERSION}]({SHPV_HOME})"
-SHPV_INDEX_PREFIX = f"| [`{SHPV_CHANGE}`]("
-SHPV_COUNT_SCOPE = "With the shape vocabulary version"
-SHPV_COUNT_PREFIX = f"{SHPV_COUNT_SCOPE} effective, Polaris has "
-SHPV_REPLACES = (POLARIS_ID + "034",)
-SHPV_SUBJECTS = {SHPV_SPEC: "457ec83c7022494e155a92c251935303efa0c2f53390a740e8ca911dec6e6ed8"}
+NEWCOMER_CHANGE = "dossier-newcomer-probe"
+NEWCOMER_HOME = f"{CHANGES}/{NEWCOMER_CHANGE}"
+NEWCOMER_SPEC = f"{NEWCOMER_HOME}/proposed/polaris-generation/spec.md"
+NEWCOMER_UNION = f"{NEWCOMER_HOME}/GOVERNING-DEPENDENCIES.json"
+NEWCOMER_TAG = "polaris-dossier-newcomer-probe-v2.82"
+NEWCOMER_VERSION = "2.82"
+NEWCOMER_STATUS_PREFIX = f"[Dossier newcomer probe amendment {NEWCOMER_VERSION}]({NEWCOMER_HOME})"
+NEWCOMER_INDEX_PREFIX = f"| [`{NEWCOMER_CHANGE}`]("
+NEWCOMER_COUNT_SCOPE = "With the dossier newcomer probe version"
+NEWCOMER_COUNT_PREFIX = f"{NEWCOMER_COUNT_SCOPE} effective, Polaris has "
+NEWCOMER_REPLACES = (POLARIS_ID + "035",)
+NEWCOMER_SUBJECTS = {NEWCOMER_SPEC: "95beea61bb725fbf74c62d602a9794d7b6fc02a7dbb026f701a1be92ad91594c"}
 
 
 def is_vbase_screening_row(row):
@@ -6884,52 +6898,51 @@ def report_delta(root, findings):
     return added
 
 
+def is_newcomer_row(line):
+    return _is_reviewed_version_row(line, NEWCOMER_TAG, NEWCOMER_SUBJECTS)
 
-def is_shpv_row(line):
-    return _is_reviewed_version_row(line, SHPV_TAG, SHPV_SUBJECTS)
 
-
-def shpv_rows(root):
+def newcomer_rows(root):
     return [[cell.strip() for cell in line.split("|")[1:-1]]
-            for line in adoption_table_rows(root) if is_shpv_row(line)]
+            for line in adoption_table_rows(root) if is_newcomer_row(line)]
 
 
-def shpv_disposition(root, rows):
+def newcomer_disposition(root, rows):
     if len(rows) == 1 and len(rows[0]) == 7:
         identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
-        return recorded_disposition(root, identity, commit.strip("`"), SHPV_TAG,
-                                    SHPV_SUBJECTS, plain_revert=True)
+        return recorded_disposition(root, identity, commit.strip("`"), NEWCOMER_TAG,
+                                    NEWCOMER_SUBJECTS, plain_revert=True)
     return None
 
 
-def shpv_binding(root):
-    """Select the reviewed shape vocabulary after the dossier review reports."""
+def newcomer_binding(root):
+    """Select the reviewed newcomer reader probe after the dossier review reports."""
     return _reviewed_version_binding(
-        root, shpv_rows(root), shpv_disposition,
-        version_tag=SHPV_TAG, subjects_map=SHPV_SUBJECTS, spec=SHPV_SPEC,
+        root, newcomer_rows(root), newcomer_disposition,
+        version_tag=NEWCOMER_TAG, subjects_map=NEWCOMER_SUBJECTS, spec=NEWCOMER_SPEC,
         predecessor=report_binding, predecessor_label="v2.97 dossier review reports",
-        version=f"v{SHPV_VERSION}", label="shape vocabulary",
+        version=f"v{NEWCOMER_VERSION}", label="dossier newcomer probe",
     )
 
 
-def shpv_delta(root, findings):
-    """Count new scenarios against the exact v2.97 034 member."""
+def newcomer_delta(root, findings):
+    """Count new scenarios against the exact v2.97 REQ-035 member."""
     baseline = read_text(root, REPORT_SPEC) or ""
     current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
                for row in _polaris_blocks_manual(baseline)
                if row["section"] == "MODIFIED" and len(row["ids"]) == 1
-               and row["ids"][0] in SHPV_REPLACES}
+               and row["ids"][0] in NEWCOMER_REPLACES}
     separate = {ids[0]: {"name": name, "scenarios": scenarios}
                 for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
-                if section == "MODIFIED" and len(ids) == 1 and ids[0] in SHPV_REPLACES}
-    if set(current) != set(SHPV_REPLACES) or current != separate:
-        findings.append("POLARIS shape vocabulary: exact predecessor members are unavailable")
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in NEWCOMER_REPLACES}
+    if set(current) != set(NEWCOMER_REPLACES) or current != separate:
+        findings.append("POLARIS dossier newcomer probe: exact predecessor member is unavailable")
         return 0
-    successor = read_text(root, SHPV_SPEC) or ""
-    by_id, problems_a = compose_figure_by_id(current, successor, SHPV_REPLACES)
-    by_name, problems_b = compose_figure_by_name(current, successor, SHPV_REPLACES)
+    successor = read_text(root, NEWCOMER_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, NEWCOMER_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, NEWCOMER_REPLACES)
     if problems_a or problems_b or by_id != by_name:
-        findings.append("POLARIS shape vocabulary: replacement methods disagree")
+        findings.append("POLARIS dossier newcomer probe: replacement methods disagree")
         return 0
     added = 0
     for ident, predecessor in current.items():
@@ -6937,7 +6950,7 @@ def shpv_delta(root, findings):
         final = by_id[ident]["scenarios"]
         earlier_titles = set(earlier)
         if [title for title in final if title in earlier_titles] != earlier:
-            findings.append(f"POLARIS shape vocabulary: {ident} inherited scenarios changed or reordered")
+            findings.append(f"POLARIS dossier newcomer probe: {ident} inherited scenarios changed or reordered")
             return 0
         added += len(final) - len(earlier)
     return added
@@ -8321,14 +8334,14 @@ def check_outcomes(root, report):
         subjects_seen += len(REPORT_SUBJECTS)
     r1 += report_records
     r2 += report_subjects
-    shpv_spec, shpv_records, shpv_subjects = shpv_binding(root)
-    if shpv_disposition(root, shpv_rows(root)):
+    newcomer_spec, newcomer_records, newcomer_subjects = newcomer_binding(root)
+    if newcomer_disposition(root, newcomer_rows(root)):
         records += 2
-    elif shpv_spec is not None or shpv_records or shpv_subjects:
+    elif newcomer_spec is not None or newcomer_records or newcomer_subjects:
         records += 1
-        subjects_seen += len(SHPV_SUBJECTS)
-    r1 += shpv_records
-    r2 += shpv_subjects
+        subjects_seen += len(NEWCOMER_SUBJECTS)
+    r1 += newcomer_records
+    r2 += newcomer_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -9222,6 +9235,39 @@ def decode_git_adoption_rows(body):
         return []
 
 
+_CAP1_RFC_HEADING = re.compile(
+    rb"^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:=+|-+)[ \t]*$)", re.M,
+)
+_CAP1_RFC_HTML_BLOCK = re.compile(rb"^ {0,3}</?[A-Za-z][A-Za-z0-9:-]*(?:[ \t/>]|$)", re.M)
+
+
+def cap1_root_rfc_passage_matches(path, body):
+    """Require one exact reviewed passage inside its governing Markdown section."""
+    if body is None:
+        return False
+    opening, closing, passage = CAP1_ROOT_RFC_PASSAGES[path]
+    if any(body.count(fragment) != 1 for fragment in (opening, closing, passage)):
+        return False
+    section, end, _ = body.partition(opening)[2].partition(closing)
+    if not end or passage not in b"\n" + section + b"\n":
+        return False
+    try:
+        lines = visible_route_lines(body.decode("utf-8"), keep_fence_breaks=True)
+        visible = ("\n" + "\n".join(lines) + "\n").encode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    if any(visible.count(fragment) != 1 for fragment in (opening, closing, passage)):
+        return False
+    before_passage, _, after_passage = visible.partition(passage)
+    _, start, lead_in = before_passage.partition(opening)
+    if not start or closing not in b"\n" + after_passage:
+        return False
+    # Plain contract prose has no intervening subsection, clause or HTML container.
+    return not (_CAP1_RFC_HEADING.search(lead_in)
+                or RFC_CLAUSE_START.search(lead_in.decode("utf-8"))
+                or _CAP1_RFC_HTML_BLOCK.search(before_passage))
+
+
 def cap1_root_binding(root):
     """Classify the reviewed overlay from its current row and local Git evidence."""
     ledger = adoption_table_rows(root)
@@ -9269,7 +9315,7 @@ def cap1_root_binding(root):
     if [row for row in authored_rows if cap1_root_row_claims_version(row)] != claims:
         return invalid("adoption row is absent from the exact authored commit")
     snapshots = {}
-    for path in CAP1_ROOT_BOUND_PATHS:
+    for path in CAP1_ROOT_EXACT_PATHS:
         current = read_bytes(root, path)
         entry = cap1_root_tree_entry(root, source, path)
         snapshot = cap1_root_git(root, "show", f"{source}:{path}")
@@ -9278,6 +9324,19 @@ def cap1_root_binding(root):
         if entry is None or cap1_root_tree_entry(root, authored, path) != entry:
             return invalid(f"`{path}` differs at the exact authored commit")
         snapshots[path] = entry
+    for path, digest in CAP1_ROOT_RFC_DIGESTS.items():
+        snapshot = cap1_root_git(root, "show", f"{source}:{path}")
+        if (cap1_root_tree_entry(root, source, path) is None
+                or snapshot is None or sha(snapshot) != digest
+                or not cap1_root_rfc_passage_matches(path, snapshot)):
+            return invalid(f"`{path}` differs from the original reviewed RFC collateral")
+        if ((root / path).is_symlink()
+                or not cap1_root_rfc_passage_matches(path, read_bytes(root, path))):
+            return invalid(f"`{path}` lacks the reviewed RFC passage in the worktree")
+        if (cap1_root_tree_entry(root, authored, path) is None
+                or not cap1_root_rfc_passage_matches(
+                    path, cap1_root_git(root, "show", f"{authored}:{path}"))):
+            return invalid(f"`{path}` lacks the reviewed RFC passage at the exact authored commit")
     annotation = f"refs/tags/{CAP1_ROOT_VERSION_NAME}"
     refs = cap1_root_git(
         root, "for-each-ref", "--format=%(refname) %(objecttype) %(tag) %(*objecttype) %(*objectname)",
@@ -9324,6 +9383,11 @@ def cap1_root_binding(root):
     for path, entry in snapshots.items():
         if cap1_root_tree_entry(root, protected, path) != entry:
             return invalid(f"`{path}` differs on protected main from the exact source snapshot")
+    for path in CAP1_ROOT_RFC_FILES:
+        if (cap1_root_tree_entry(root, protected, path) is None
+                or not cap1_root_rfc_passage_matches(
+                    path, cap1_root_git(root, "show", f"{protected}:{path}"))):
+            return invalid(f"`{path}` lacks the reviewed RFC passage on protected main")
     return "effective", []
 
 
@@ -9377,9 +9441,9 @@ def cap1_root_projection(root):
     for path, expected in CAP1_ROOT_PREDECESSORS.items():
         if sha(inputs[path]) != expected:
             raise ValueError(f"`{path}` differs from the signed predecessor")
-    for path, expected in CAP1_ROOT_RFC_DIGESTS.items():
-        if sha(inputs[path]) != expected:
-            raise ValueError(f"`{path}` differs from the reviewed RFC collateral")
+    for path in CAP1_ROOT_RFC_FILES:
+        if not cap1_root_rfc_passage_matches(path, inputs[path]):
+            raise ValueError(f"`{path}` lacks the reviewed RFC passage")
     for path, expected in CAP1_ROOT_SUBJECTS.items():
         body = inputs[path]
         if path == CAP1_ROOT_SPEC:
@@ -9460,8 +9524,12 @@ def cap1_root_projection(root):
         "scenario_count": sum(len(req["scenarios"]) for req in a.values()),
         "predecessor_sha256": sha(historical.encode("utf-8")),
         "composed_spec_sha256": sha(successor.encode("utf-8")),
-        "source_files": {path: sha(data) for path, data in inputs.items()
-                         if path != CAP1_ROOT_INDEX},
+        "source_files": {
+            # Keep the projection bound to the adopted version's historical RFC files.
+            **{path: sha(data) for path, data in inputs.items()
+               if path != CAP1_ROOT_INDEX and path not in CAP1_ROOT_RFC_DIGESTS},
+            **CAP1_ROOT_RFC_DIGESTS,
+        },
         "dependencies": next_warrants,
         "coverage": {
             "accepted_clauses": len(clauses),
@@ -10367,11 +10435,11 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, report_spec, REPORT_REPLACES)
             pa += extra_a
             pb += extra_b
-        shpv_spec, shpv_records, shpv_subjects = shpv_binding(root)
-        findings += shpv_records + shpv_subjects
-        if shpv_spec is not None:
-            a, extra_a = compose_figure_by_id(a, shpv_spec, SHPV_REPLACES)
-            b, extra_b = compose_figure_by_name(b, shpv_spec, SHPV_REPLACES)
+        newcomer_spec, newcomer_records, newcomer_subjects = newcomer_binding(root)
+        findings += newcomer_records + newcomer_subjects
+        if newcomer_spec is not None:
+            a, extra_a = compose_figure_by_id(a, newcomer_spec, NEWCOMER_REPLACES)
+            b, extra_b = compose_figure_by_name(b, newcomer_spec, NEWCOMER_REPLACES)
             pa += extra_a
             pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
@@ -10859,12 +10927,12 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier review reports: selected census projections disagree")
         selected_population = by_id
-    shpv_spec, _records, _subjects = shpv_binding(root)
-    if shpv_spec is not None:
-        by_id, errors_a = compose_figure_by_id(selected_population, shpv_spec, SHPV_REPLACES)
-        by_name, errors_b = compose_figure_by_name(selected_population, shpv_spec, SHPV_REPLACES)
+    newcomer_spec, _records, _subjects = newcomer_binding(root)
+    if newcomer_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, newcomer_spec, NEWCOMER_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, newcomer_spec, NEWCOMER_REPLACES)
         if errors_a or errors_b or by_id != by_name:
-            findings.append("POLARIS shape vocabulary: selected census projections disagree")
+            findings.append("POLARIS dossier newcomer probe: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -11383,8 +11451,8 @@ def polaris_expected(root, findings):
             n_scen += len(member["scenarios"])
     if report_binding(root)[0] is not None:
         n_scen += report_delta(root, findings)
-    if shpv_binding(root)[0] is not None:
-        n_scen += shpv_delta(root, findings)
+    if newcomer_binding(root)[0] is not None:
+        n_scen += newcomer_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -11799,9 +11867,9 @@ def check_generated(root, pop, report):
     report_spec, _records, _subjects = report_binding(root)
     if report_spec is not None:
         files += tracked(root, REPORT_HOME)
-    shpv_spec, _records, _subjects = shpv_binding(root)
-    if shpv_spec is not None:
-        files += tracked(root, SHPV_HOME)
+    newcomer_spec, _records, _subjects = newcomer_binding(root)
+    if newcomer_spec is not None:
+        files += tracked(root, NEWCOMER_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -11922,7 +11990,8 @@ def check_generated(root, pop, report):
                         (lean_dossier, LEAN_DOSSIER_UNION),
                         (tech_critique, TECH_CRITIQUE_UNION),
                         (cost_ledger, COST_LEDGER_UNION),
-                        (ask, ASK_UNION), (report_spec, REPORT_UNION), (shpv_spec, SHPV_UNION)):
+                        (ask, ASK_UNION), (report_spec, REPORT_UNION),
+                        (newcomer_spec, NEWCOMER_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -13460,24 +13529,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in report_fields) or any(
                 "Agent adoption" in line for line in report_index_rows):
             findings.append("Dossier review reports are described as adopted while they are not in force")
-    shpv_spec, _records, _subjects = shpv_binding(root)
-    shpv_fields = scoped_route_lines(status, (SHPV_STATUS_PREFIX,))
-    shpv_index_rows = rows.get(SHPV_CHANGE, [])
-    if shpv_spec is not None:
+    newcomer_spec, _records, _subjects = newcomer_binding(root)
+    newcomer_fields = scoped_route_lines(status, (NEWCOMER_STATUS_PREFIX,))
+    newcomer_index_rows = rows.get(NEWCOMER_CHANGE, [])
+    if newcomer_spec is not None:
         examined += 2
-        identity = shpv_rows(root)[0][0]
+        identity = newcomer_rows(root)[0][0]
         ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
-        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{SHPV_TAG}`. |"
-        if len(shpv_index_rows) != 1 or adoption_cell not in shpv_index_rows[0]:
-            findings.append(f"`{OPENSPEC_README}` does not route shape vocabulary v{SHPV_VERSION} to its adoption and tag")
-        if AGENT_ADOPTIONS not in status or shpv_fields != [
-                f"{SHPV_STATUS_PREFIX} is agent-adopted in {identity}."]:
-            findings.append(f"`{STATUS}` does not route shape vocabulary v{SHPV_VERSION} to {identity}")
-    elif SHPV_CHANGE in changes:
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{NEWCOMER_TAG}`. |"
+        if len(newcomer_index_rows) != 1 or adoption_cell not in newcomer_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier newcomer probe to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or newcomer_fields != [
+                f"{NEWCOMER_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier newcomer probe to {identity}")
+    elif NEWCOMER_CHANGE in changes:
         examined += 2
-        if any("is agent-adopted" in line for line in shpv_fields) or any(
-                "Agent adoption" in line for line in shpv_index_rows):
-            findings.append(f"Shape vocabulary v{SHPV_VERSION} is described as adopted while it is not in force")
+        if any("is agent-adopted" in line for line in newcomer_fields) or any(
+                "Agent adoption" in line for line in newcomer_index_rows):
+            findings.append("The dossier newcomer probe is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -13673,13 +13742,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
-        if shpv_spec is not None:
-            if scoped_route_lines(status, (SHPV_COUNT_SCOPE,)) != [
-                    f"{SHPV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
-                findings.append(f"`{STATUS}` does not declare the exact shape vocabulary census")
-            want = (want[0], str(int(want[1]) - shpv_delta(root, findings)))
-        elif scoped_route_lines(status, (SHPV_COUNT_SCOPE,)):
-            findings.append(f"`{STATUS}` declares a shape vocabulary census while it is not in force")
+        if newcomer_spec is not None:
+            if scoped_route_lines(status, (NEWCOMER_COUNT_SCOPE,)) != [
+                    f"{NEWCOMER_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier newcomer probe census")
+            want = (want[0], str(int(want[1]) - newcomer_delta(root, findings)))
+        elif scoped_route_lines(status, (NEWCOMER_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier newcomer probe census while it is not in force")
         if report_spec is not None:
             if scoped_route_lines(status, (REPORT_COUNT_SCOPE,)) != [
                     f"{REPORT_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -14561,8 +14630,8 @@ def check_row_pins(root, report):
         if REPORT_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, REPORT_TAG, "dossier review reports"):
                 findings.append(failure)
-        if SHPV_SPEC in subjects:
-            if failure := reviewed_tag_pin_failure(root, oid, SHPV_TAG, "shape vocabulary"):
+        if NEWCOMER_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, NEWCOMER_TAG, "dossier newcomer probe"):
                 findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
@@ -14731,7 +14800,7 @@ def inputs(root):
               LEAN_DOSSIER_UNION, *LEAN_DOSSIER_SUBJECTS,
               TECH_CRITIQUE_UNION, *TECH_CRITIQUE_SUBJECTS,
               COST_LEDGER_UNION, *COST_LEDGER_SUBJECTS, ASK_UNION, *ASK_SUBJECTS,
-              REPORT_UNION, *REPORT_SUBJECTS, SHPV_UNION, *SHPV_SUBJECTS}
+              REPORT_UNION, *REPORT_SUBJECTS, NEWCOMER_UNION, *NEWCOMER_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -23047,14 +23116,14 @@ def report_cases(tmp, witnesses, failures):
     )
 
 
-def shpv_cases(tmp, witnesses, failures):
+def newcomer_cases(tmp, witnesses, failures):
     complete_member_cases(
-        tmp, witnesses, failures, name="shape-vocabulary", member=SHPV_SPEC,
-        tag=SHPV_TAG, is_row=is_shpv_row, binding=shpv_binding,
-        count_delta=shpv_delta, disposition=shpv_disposition,
+        tmp, witnesses, failures, name="dossier-newcomer-probe", member=NEWCOMER_SPEC,
+        tag=NEWCOMER_TAG, is_row=is_newcomer_row, binding=newcomer_binding,
+        count_delta=newcomer_delta, disposition=newcomer_disposition,
         prior_version="v2.97", is_prior_row=is_report_row, prior_binding=report_binding,
-        added=5, old="the rounded box inside it, 5 px within each edge",
-        new="the rounded box inside it, 6 px within each edge",
+        added=6, old="every grade SHALL be Unknown with the reason `not-graded`",
+        new="every grade may be Unknown with the reason `not-graded`", member_count=1,
     )
 
 
@@ -24048,6 +24117,12 @@ def cap1_root_mutants():
          _replace(" SHALL ", "  SHALL "), "R4:differs from the reviewed candidate"),
         ("cap1-root-candidate-coverage-drift", CAP1_ROOT_COVERAGE,
          lambda text: text + "\n", "R4:differs from the reviewed candidate"),
+        *(
+            (f"cap1-root-rfc-passage-drift-{index}", path,
+             _replace("RFC2-24 reason 8", "RFC2-24 reason 7"),
+             "R4:lacks the reviewed RFC passage")
+            for index, path in enumerate(CAP1_ROOT_RFC_FILES, 1)
+        ),
         ("cap1-root-stale-projection-count", CAP1_ROOT_PROJECTION,
          _replace('"consequences": 87', '"consequences": 88'),
          "R4:stale prospective CAP1 projection"),
@@ -24106,6 +24181,8 @@ def cap1_root_mutants():
 
 def cap1_root_binding_cases(tmp, witnesses, failures):
     """Exercise the binding seam with real Git refs and a minimal fixture."""
+    from unittest.mock import patch
+
     root = Path(tmp) / "cap1-binding"
     root.mkdir()
 
@@ -24133,7 +24210,8 @@ def cap1_root_binding_cases(tmp, witnesses, failures):
         saved = _CAP1_SELFTEST_GIT_ROOT
         try:
             _CAP1_SELFTEST_GIT_ROOT = None
-            state, findings = cap1_root_binding(root)
+            with patch.dict(CAP1_ROOT_RFC_DIGESTS, rfc_digests):
+                state, findings = cap1_root_binding(root)
         finally:
             _CAP1_SELFTEST_GIT_ROOT = saved
         expected_findings = [] if reason is None else [f"CAP1 root adjudication: {reason}"]
@@ -24151,9 +24229,17 @@ def cap1_root_binding_cases(tmp, witnesses, failures):
               f"{ADOPTION_TABLE_DIVIDER}\n")
     write(AGENT_ADOPTIONS, ledger)
     predecessor = commit("Synthetic predecessor")
-    for path in CAP1_ROOT_BOUND_PATHS:
+    for path in CAP1_ROOT_EXACT_PATHS:
         value = CAP1_ROOT_VERSION_MARKER if path == CAP1_ROOT_SPEC else "Synthetic CAP1 subject"
         write(path, value + "\n")
+    rfc_bodies = {
+        path: b"# Fixture\n" + opening + b"Scope.\n" + passage
+              + b"Postcondition.\n" + closing + b"Unbound text.\n"
+        for path, (opening, closing, passage) in CAP1_ROOT_RFC_PASSAGES.items()
+    }
+    rfc_digests = {path: sha(body) for path, body in rfc_bodies.items()}
+    for path, body in rfc_bodies.items():
+        write(path, body.decode("utf-8"))
     source = commit("Synthetic CAP1 source")
     version = "cap1-root-adjudication-v1.0"
     date = "2026-11-27"
@@ -24167,6 +24253,45 @@ def cap1_root_binding_cases(tmp, witnesses, failures):
     check("pretag", AGENT_ADOPTIONS, "", row, "staged")
     git("tag", "-a", version, "-m", "Synthetic CAP1 version", source)
     check("matched-protected", AGENT_ADOPTIONS, row, row, "effective")
+
+    for index, path in enumerate(CAP1_ROOT_RFC_FILES, 1):
+        body = rfc_bodies[path].decode("utf-8")
+        passage = CAP1_ROOT_RFC_PASSAGES[path][2].decode("utf-8")
+        renamed = body.replace("Unbound text.", "Queued for commission.")
+        missing = body.replace(passage, "\n")
+        wrong_scope = missing + passage
+        fenced = body.replace(passage, "\n```text\n" + passage + "```\n")
+        repeated = body + passage
+        under_heading = body.replace(passage, "\n## Another section\n" + passage)
+        under_setext = body.replace(passage, "\nAnother section\n---------------\n" + passage)
+        under_clause = body.replace(passage, "\n**RFC3-4(a). Another clause.**\n" + passage)
+        under_dash_clause = body.replace(
+            passage, "\n**RFC3-4(a) \u2014 Another clause.**\n" + passage)
+        inside_html = body.replace(passage, '\n<div hidden>\n' + passage + '</div>\n')
+        for name, value in (("unrelated-edit", renamed), ("wrong-scope", wrong_scope),
+                            ("fenced", fenced), ("duplicate", repeated),
+                            ("heading", under_heading), ("setext", under_setext),
+                            ("other-clause", under_clause), ("dash-clause", under_dash_clause),
+                            ("html", inside_html)):
+            write(path, value)
+            allowed = name == "unrelated-edit"
+            check(f"rfc-{index}-{name}", path, body, value,
+                  "effective" if allowed else "invalid",
+                  None if allowed else f"`{path}` lacks the reviewed RFC passage in the worktree")
+        write(path, renamed)
+        git("update-ref", protected, commit(f"Amend unrelated RFC text {index}"))
+        check(f"rfc-{index}-authored-protected-edit", path, body, renamed, "effective")
+
+        write(path, wrong_scope)
+        git("update-ref", protected, commit(f"Move the reviewed passage {index}"))
+        write(path, renamed)
+        check(f"rfc-{index}-authored-only-drift", path, renamed, wrong_scope, "invalid",
+              f"`{path}` lacks the reviewed RFC passage at the exact authored commit")
+        git("restore", "--worktree", path)
+        git("checkout", "--quiet", "--detach", tip)
+        check(f"rfc-{index}-protected-only-drift", path, renamed, wrong_scope, "invalid",
+              f"`{path}` lacks the reviewed RFC passage on protected main")
+        git("update-ref", protected, tip)
 
     fenced_row = f"\n```md\n{row}```\n"
     write(AGENT_ADOPTIONS, ledger + fenced_row)
@@ -24496,7 +24621,7 @@ def project_source_example_history(root):
                               and not is_cost_ledger_row(line.rstrip("\n"))
                               and not is_ask_row(line.rstrip("\n"))
                               and not is_report_row(line.rstrip("\n"))
-                              and not is_shpv_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_newcomer_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -24520,7 +24645,7 @@ def project_source_example_history(root):
                 LEAN_DOSSIER_STATUS_PREFIX, LEAN_DOSSIER_COUNT_SCOPE,
                 TECH_CRITIQUE_STATUS_PREFIX, TECH_CRITIQUE_COUNT_SCOPE,
                 COST_LEDGER_STATUS_PREFIX, COST_LEDGER_COUNT_SCOPE, ASK_STATUS_PREFIX, ASK_COUNT_SCOPE,
-                REPORT_STATUS_PREFIX, REPORT_COUNT_SCOPE, SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE)
+                REPORT_STATUS_PREFIX, REPORT_COUNT_SCOPE, NEWCOMER_STATUS_PREFIX, NEWCOMER_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -24532,7 +24657,8 @@ def project_source_example_history(root):
                                                        ARCHITECTURE_MAP_INDEX_PREFIX, SYSTEM_MAP_INVENTORY_INDEX_PREFIX,
                                                        TEST_NAME_LAYOUTS_INDEX_PREFIX, CHARTS_INDEX_PREFIX,
                                                        LEAN_DOSSIER_INDEX_PREFIX, TECH_CRITIQUE_INDEX_PREFIX,
-                                                       COST_LEDGER_INDEX_PREFIX, ASK_INDEX_PREFIX, REPORT_INDEX_PREFIX, SHPV_INDEX_PREFIX)) else line
+                                                       COST_LEDGER_INDEX_PREFIX, ASK_INDEX_PREFIX, REPORT_INDEX_PREFIX,
+                                                       NEWCOMER_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -25202,7 +25328,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: cost_ledger_cases(tmp, w, f),
         lambda w, f: ask_cases(tmp, w, f),
         lambda w, f: report_cases(tmp, w, f),
-        lambda w, f: shpv_cases(tmp, w, f),
+        lambda w, f: newcomer_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

@@ -20,7 +20,7 @@ nothing.
 **Package:** module 2 of 2 of the RFC 0007 contract package. Index, clause map,
 lookup rule, package-level summary, doctrine grounding, integration,
 alternatives and deferrals: `README.md`. Rationale, amendment history,
-alternatives, and answered §8 questions: `../../history/RFC-0007-history.md`.
+alternatives, and answered §8 questions: `.syzygy/governance/contracts/candidates/history/RFC-0007-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-3, VIS-5, VIS-6, VIS-7; SEC-3, SEC-5. Implements
 **owner rulings** SDR-14, SDR-17; honors SDR-27 for non-visual parity and

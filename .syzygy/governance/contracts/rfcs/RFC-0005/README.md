@@ -25,7 +25,7 @@ contract binds nothing.
 
 **Date:** 2026-07-30 (amended through 2026-08-02; compacted and split into a
 package at rev10). **Rationale, amendment history, alternatives, and answered
-questions:** `../../history/RFC-0005-history.md` (non-normative).
+questions:** `.syzygy/governance/contracts/candidates/history/RFC-0005-history.md` (non-normative).
 
 **Serves:** SEC-1…SEC-5; VIS-1, VIS-4 (always-human classes), VIS-5 (adapter
 authorization), VIS-7/trust floor (no secret in any surface); v1.md platform
@@ -225,7 +225,7 @@ never renumbered. Only case 11 spans two modules and is held here.*
   - the Consent record entity (RFC1-3) module 2's class taxonomy specializes;
   - the Decision entity as approval/revocation warrant;
   - Evidence-artifact semantics for audit and execution records (SDR-8);
-  - Proposal/materialization machinery for how approved work reaches
+  - Proposal/commission machinery for how approved work reaches
     execution.
 - **On RFC 0002:**
   - evaluation identity and snapshot inputs (profile, classification and
@@ -274,7 +274,7 @@ never renumbered. Only case 11 spans two modules and is held here.*
 ## 6. Alternatives considered
 
 All eight rejected or declined alternatives are recorded in
-`../../history/RFC-0005-history.md` §6. Three stay load-bearing for reading a
+`.syzygy/governance/contracts/candidates/history/RFC-0005-history.md` §6. Three stay load-bearing for reading a
 live clause:
 
 - **network-perimeter trust** was rejected outright, so tailnet identity is
@@ -307,7 +307,7 @@ live clause:
 Numbering is **RFC-level and immutable**: q1…q6 keep their numbers wherever
 they physically live, so an external "RFC 0005 q1" resolves through this
 table. Each question's full text lives in the module owning its clause;
-answered items' reasoning is in `../../history/RFC-0005-history.md`.
+answered items' reasoning is in `.syzygy/governance/contracts/candidates/history/RFC-0005-history.md`.
 
 | # | Subject | State | Lives in |
 |---|---|---|---|

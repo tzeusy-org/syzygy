@@ -1,0 +1,654 @@
+{
+  "sets": [
+    {
+      "label": "X",
+      "sentences": [
+        {
+          "id": "001",
+          "text": "How a command travels from client to memory and back"
+        },
+        {
+          "id": "002",
+          "text": "Rendered-design review: none counts (design verdict 0 no longer validates against the packet built from these pages (stale-packet); a change to the pages outside the review-status region retires it)."
+        },
+        {
+          "id": "003",
+          "text": "introduces an Unknown block, whose reason follows in words."
+        },
+        {
+          "id": "004",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "005",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "006",
+          "text": "Since Redis 7 the AOF is a set of files: a base snapshot, incremental command files and a manifest that orders them."
+        },
+        {
+          "id": "007",
+          "text": "replicationFeedSlaves turns the master's client writes into the replication stream; a replica connects with SYNC or PSYNCThe command a replica uses to synchronise with its master, resuming partially when it can instead of copying everything again."
+        },
+        {
+          "id": "008",
+          "text": "[[1]†21: redis.conf, lines 872–874; 21 line(s) of this file withheld by screening]"
+        },
+        {
+          "id": "009",
+          "text": "Its reviewer continued across revisions (see the review page)."
+        },
+        {
+          "id": "010",
+          "text": "The system call that makes the operating system write buffered data to disk; appendfsync sets how often the AOF calls it."
+        },
+        {
+          "id": "011",
+          "text": "An instance that keeps an exact copy of a master by receiving its stream of writes."
+        },
+        {
+          "id": "012",
+          "text": "Redis Sentinel, a separate mode that promotes a replica to master when the master stops working correctly."
+        },
+        {
+          "id": "013",
+          "text": "Rendered-design review: none counts (design verdict 0 no longer validates against the packet built from these pages (stale-packet); a change to the pages outside the review-status region retires it)."
+        },
+        {
+          "id": "014",
+          "text": "introduces an Unknown block, whose reason follows in words."
+        },
+        {
+          "id": "015",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "016",
+          "text": "Serve frequently used data without querying the primary database, with eviction policies and key expiration."
+        },
+        {
+          "id": "017",
+          "text": "Job queues on lists, priority queues on sorted sets, pub/sub and streams for communication between services."
+        },
+        {
+          "id": "018",
+          "text": "The maintainers name speed, flexibility, extensibility, simplicity and ubiquity as the reasons to choose Redis."
+        },
+        {
+          "id": "019",
+          "text": "[[1]†2: README.md, line 58; 2 line(s) of this file withheld by screening] [[2]†21: redis.conf, lines 1205–1212; 21 line(s) of this file withheld by screening]"
+        },
+        {
+          "id": "020",
+          "text": "[[1]†2: README.md, line 60; 2 line(s) of this file withheld by screening]"
+        },
+        {
+          "id": "021",
+          "text": "The manifesto adds the founding motives: memory is the primary store because it is fast and makes performance predictable, and the code should stay small enough for one programmer to understand."
+        },
+        {
+          "id": "022",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "023",
+          "text": "[[5]: SECURITY.md, lines 5–7, lines 12–22]"
+        },
+        {
+          "id": "024",
+          "text": "Compact hashes, which store field names once for keys that share a schema, and HIMPORT for bulk insertion."
+        },
+        {
+          "id": "025",
+          "text": "Additions to the query engine, JSONPath and time series."
+        },
+        {
+          "id": "026",
+          "text": "[[6]: CONTRIBUTING.md, lines 1–5, lines 72–112]"
+        },
+        {
+          "id": "027",
+          "text": "Major features start with a discussion and a use case, and coding begins only after the project leaders acknowledge the idea."
+        },
+        {
+          "id": "028",
+          "text": "Security fixes are generally backported to one previous major version, when that is feasible."
+        },
+        {
+          "id": "029",
+          "text": "The ideas Redis is built on"
+        },
+        {
+          "id": "030",
+          "text": "Show the evidence view · Back to the reading view"
+        },
+        {
+          "id": "031",
+          "text": "†N on a citation counts the N lines of that citation's file that screening withheld."
+        },
+        {
+          "id": "032",
+          "text": "[figure text: commands over TCP (inferred); persists dataset (inferred); replication stream (inferred); promotes a replica on failure (inferred); loaded at startup (inferred); Client or redis-cli (inferred); Client or redis-cli; redis-server (inferred); redis-server; RDB and AOF files (inferred); RDB and AOF files; Replica (inferred); Replica; Sentinel (inferred); Sentinel; Module (inferred); Module; commands over TCP; persists dataset; replication stream; promotes a replica on; failure; loaded at startup]"
+        },
+        {
+          "id": "033",
+          "text": "Module [Inferred] [[3]†21: redis.conf, lines 49–54; 21 line(s) of this file withheld by screening]"
+        },
+        {
+          "id": "034",
+          "text": "flowchart LR n0[\"Client or redis-cli\"] n1[\"redis-server\"] n2[\"RDB and AOF files\"] n3[\"Replica\"] n4[\"Sentinel\"] n5[\"Module\"] n0 -.->|\"commands over TCP\"| n1 n1 -.->|\"persists dataset\"| n2 n1 -.->|\"replication stream\"| n3 n4 -.->|\"promotes a replica on failure\"| n1 n5 -.->|\"loaded at startup\"| n1 class n0,n1,n2,n3,n4,n5 inferred classDef inferred stroke-dasharray:6 4 classDef unknown stroke-dasharray:2 4"
+        },
+        {
+          "id": "035",
+          "text": "Writing it to disk, through snapshots or the append only file, is optional and can be switched off."
+        },
+        {
+          "id": "036",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "037",
+          "text": "The kind of value a key holds, for example a string, list, set, hash or sorted set."
+        },
+        {
+          "id": "038",
+          "text": "The append only file, a log of write commands that gives better durability than snapshots."
+        },
+        {
+          "id": "039",
+          "text": "In cluster mode, one of 16384 buckets; a key maps to a slot by the CRC16 of the key."
+        },
+        {
+          "id": "040",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "041",
+          "text": "Rendered-design review: none counts (design verdict 0 no longer validates against the packet built from these pages (stale-packet); a change to the pages outside the review-status region retires it)."
+        },
+        {
+          "id": "042",
+          "text": "introduces an Unknown block, whose reason follows in words."
+        },
+        {
+          "id": "043",
+          "text": "[figure text: new client (inferred); query buffer (inferred); full command (inferred); allowed (inferred); output buffer (inferred); write propagated (inferred); Accept connection (inferred); Accept connection; Read query (inferred); Read query; Parse command (inferred); Parse command; Check command (inferred); Check command; Run command (inferred); Run command; Send reply (inferred); Send reply; Append to AOF (inferred); Append to AOF; Feed replicas (inferred); Feed replicas; new client; query buffer; full command; allowed; output buffer; write propagated]"
+        },
+        {
+          "id": "044",
+          "text": "Send reply [Inferred] [[4]: src/server.c, lines 2103–2104]"
+        },
+        {
+          "id": "045",
+          "text": "Check command → Run command: allowed [Inferred] [[6]: src/server.c, lines 4842–4844]"
+        },
+        {
+          "id": "046",
+          "text": "[Inferred], when it is enabled, and to any replicas."
+        },
+        {
+          "id": "047",
+          "text": "Or build from source with make and run ./src/redis-server redis.conf in a release tarball, or ./src/redis-server redis-full.conf in a git checkout, where the bundled modules' settings live."
+        },
+        {
+          "id": "048",
+          "text": "Send commands: set foo bar stores a string, get foo reads it back and incr mycounter increments a counter."
+        },
+        {
+          "id": "049",
+          "text": "[[2]: src/networking.c, lines 3690–3891] [[3]: src/server.c, lines 4467–4849]"
+        },
+        {
+          "id": "050",
+          "text": "[[5]: src/networking.c, lines 122–133] [[2]: src/networking.c, line 3893, lines 4043–4046]"
+        },
+        {
+          "id": "051",
+          "text": "[[3]: src/server.c, lines 4496–4500, lines 4587–4615, lines 4649–4656, lines 4685–4690]"
+        },
+        {
+          "id": "052",
+          "text": "[[5]: src/networking.c, lines 600–610] [[2]: src/networking.c, lines 2954–2958] [[4]: src/server.c, lines 2103–2104]"
+        },
+        {
+          "id": "053",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "054",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "055",
+          "text": "Fidelity review: one counts, bound to packet e12a7315470bca0b899b141d374410d3b0c29132befb9580cbe8454a42b821d6 rebuilt at this render; its verdict, ready, is the review session's."
+        },
+        {
+          "id": "056",
+          "text": "The mark framing makes no claim."
+        },
+        {
+          "id": "057",
+          "text": "Figure: How writes reach disk and replicas"
+        },
+        {
+          "id": "058",
+          "text": "Forked child [Inferred] [[4]: src/rdb.c, lines 2232–2238]"
+        },
+        {
+          "id": "059",
+          "text": "serverCron → Forked child: save point reached [Inferred] [[3]: src/server.c, lines 1710–1724]"
+        },
+        {
+          "id": "060",
+          "text": "[[7]: MANIFESTO, lines 72–74] [[2]†21: redis.conf, lines 1469–1472, lines 1205–1212; 21 line(s) of this file withheld by screening]"
+        },
+        {
+          "id": "061",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "062",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "063",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "064",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "065",
+          "text": "| Interfaces [Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "066",
+          "text": "[[9]†2: README.md, lines 114–131; 2 line(s) of this file withheld by screening]"
+        },
+        {
+          "id": "067",
+          "text": "No reason is stated for this platform set."
+        },
+        {
+          "id": "068",
+          "text": "[[3]: src/server.c, lines 1710–1724] [[4]: src/rdb.c, lines 2223–2238] | The project states: an issue with the Redis process or # a power outage may result into a few minutes of writes lost (depending on # the configured save points)."
+        },
+        {
+          "id": "069",
+          "text": "[Observed] [[2]†21: redis.conf, bytes 72662–72717; 21 line(s) of this file withheld by screening] [Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "070",
+          "text": "[[2]†21: redis.conf, lines 589–591; 21 line(s) of this file withheld by screening]"
+        },
+        {
+          "id": "071",
+          "text": "| I/O threads move socket reads, parsing and writes off the main thread; disabled by default."
+        },
+        {
+          "id": "072",
+          "text": "| Cluster mode splits keys over 16384 hash slots and redirects clients whose keys live on another node."
+        },
+        {
+          "id": "073",
+          "text": "[Inferred] Evidence: label Inferred; claim-block kind anchored; editorial draft."
+        },
+        {
+          "id": "074",
+          "text": "Since 8.10 the replication stream can be compressed with zstd when built with BUILD_COMPRESSION=yes; the repl-compression setting works only when io-threads is above 1."
+        },
+        {
+          "id": "075",
+          "text": "Rendered-design review: none counts (design verdict 0 no longer validates against the packet built from these pages (stale-packet); a change to the pages outside the review-status region retires it)."
+        },
+        {
+          "id": "076",
+          "text": "Why the agent chose it, as it reports: Maintainers' design principles."
+        },
+        {
+          "id": "077",
+          "text": "redis.conf · redacted-span: 21 withheld line(s) in this file Cited on Overview, Purpose and ideas (13 times), Mechanisms and costs (24 times), How Redis keeps data when a process or machine fails (8 times), Glossary (8 times)."
+        },
+        {
+          "id": "078",
+          "text": "src/aof.c Not cited on the dossier's pages."
+        },
+        {
+          "id": "079",
+          "text": "src/networking.c Cited on Serving a command (8 times)."
+        },
+        {
+          "id": "080",
+          "text": "src/rdb.c Not cited on the dossier's pages."
+        }
+      ]
+    },
+    {
+      "label": "Y",
+      "sentences": [
+        {
+          "id": "001",
+          "text": "This is the source of **Redis Open Source**, the in-memory data structure server."
+        },
+        {
+          "id": "002",
+          "text": "Helper threads handle network I/O, background frees and fsync."
+        },
+        {
+          "id": "003",
+          "text": "Read this first: the tree is incomplete"
+        },
+        {
+          "id": "004",
+          "text": "No build files.** There is no `Makefile` anywhere: not at the root, not in `src/`, not in `modules/` or `deps/`."
+        },
+        {
+          "id": "005",
+          "text": "Missing core sources.** The tree has no `acl.c`, `module.c`, `debug.c`, `sentinel.c`, `cluster_asm.c`, `redis-cli.c` or `redis-benchmark.c`."
+        },
+        {
+          "id": "006",
+          "text": "Neither file is here, and neither is the `src/commands/*.json` set that `utils/generate-command-code.py` builds them from."
+        },
+        {
+          "id": "007",
+          "text": "These gaps belong to this copy, not to Redis."
+        },
+        {
+          "id": "008",
+          "text": "If a function seems to come from nowhere, it is probably defined in one of the missing files."
+        },
+        {
+          "id": "009",
+          "text": "| Path | What it holds | |---|---| | `src/` | The server: about 213 files and roughly 146k lines of `.c`."
+        },
+        {
+          "id": "010",
+          "text": "| | `modules/` | `vector-sets/` (an in-tree module: HNSW index in `hnsw.c`) and `MODULES.md`, which documents how external modules are fetched and built."
+        },
+        {
+          "id": "011",
+          "text": "| | `utils/` | Developer tools: command-table code generation, test certificates, reply-schema linting, LRU and HyperLogLog experiments."
+        },
+        {
+          "id": "012",
+          "text": "How a request flows through the server"
+        },
+        {
+          "id": "013",
+          "text": "That function creates one keyspace per database, registers the `serverCron` timer (`server.c:3201`), installs `beforeSleep` (`server.c:3216`) and opens listeners (`initListeners`, `server.c:3249`)."
+        },
+        {
+          "id": "014",
+          "text": "It handles expiry, resizing, stats, replication timers and child-process reaping."
+        },
+        {
+          "id": "015",
+          "text": "Connections.** `connection.c`/`connection.h` define a connection-type vtable with three types: `tcp` (`socket.c`), `unix` (`unix.c`) and `tls` (`tls.c`)."
+        },
+        {
+          "id": "016",
+          "text": "`processInputBuffer` (`networking.c:3690`) parses RESP with `processMultibulkBuffer` (`networking.c:3278`) into **pending commands** (`pendingCommand`, `server.h:1285` onwards)."
+        },
+        {
+          "id": "017",
+          "text": "Dispatch.** `processCommand` (`server.c:4467`) is the gatekeeper."
+        },
+        {
+          "id": "018",
+          "text": "It also updates slowlog and stats and decides what to propagate."
+        },
+        {
+          "id": "019",
+          "text": "Propagation.** Writes go out through `alsoPropagate` (`server.c:3772`) and `propagatePendingCommands` (`server.c:3851`) into the AOF buffer and the replication backlog."
+        },
+        {
+          "id": "020",
+          "text": "`utils/generate-command-code.py` turns those files into `commands.def`, which `commands.c` includes."
+        },
+        {
+          "id": "021",
+          "text": "\"Single-threaded\" means one thing here: **only the main thread runs commands and touches the dataset.** Other threads exist, but none of them runs a command."
+        },
+        {
+          "id": "022",
+          "text": "I/O threads** (`iothread.c`; `IOThread` struct at `server.h:1697`)."
+        },
+        {
+          "id": "023",
+          "text": "With more threads, each client is assigned to the I/O thread that has the fewest clients."
+        },
+        {
+          "id": "024",
+          "text": "Some clients always stay on the main thread: pub/sub, MONITOR, blocked and tracking clients, and clients about to close (`iothread.c:281` onwards)."
+        },
+        {
+          "id": "025",
+          "text": "Forked children** write RDB snapshots and rewrite the AOF."
+        },
+        {
+          "id": "026",
+          "text": "One rule matters most**: the dataset and almost all server state belong to the main thread."
+        },
+        {
+          "id": "027",
+          "text": "`redisDb`** (`server.h:1226`) holds `keys` and `expires`, both `kvstore`s."
+        },
+        {
+          "id": "028",
+          "text": "In cluster mode there is one dict per hash slot (16384), so slot-level work is cheap."
+        },
+        {
+          "id": "029",
+          "text": "The keyspace dict runs in `no_value` mode, where each slot points straight at the object (`dict.h:17` onwards)."
+        },
+        {
+          "id": "030",
+          "text": "The key's string is embedded right after the struct, and a small string value can be embedded too."
+        },
+        {
+          "id": "031",
+          "text": "The diagram in `object.h:24-65` is worth reading."
+        },
+        {
+          "id": "032",
+          "text": "The compiler will not stop you passing one where the other is expected."
+        },
+        {
+          "id": "033",
+          "text": "It stores pointers to the same kvobjs as `keys`, so it works as an index of which keys have a TTL."
+        },
+        {
+          "id": "034",
+          "text": "Modules can register metadata classes with callbacks for copy, rename, unlink, free, RDB/AOF and defrag."
+        },
+        {
+          "id": "035",
+          "text": "| Type (`server.h:875`) | File | Encodings | |---|---|---| | String | `t_string.c` | `INT`, `EMBSTR`, `RAW` (on `sds.c`) | | List | `t_list.c` | `LISTPACK`, `QUICKLIST` (linked listpacks) | | Set | `t_set.c` | `INTSET`, `LISTPACK`, `HT` | | Sorted set | `t_zset.c` | `LISTPACK`, `SKIPLIST` (skiplist + dict) | | Hash | `t_hash.c` | `LISTPACK`, `LISTPACK_EX` (with field TTLs), `HT`, and new in 8.10: `TMPL_LP`, `TMPL_ARRAY` | | Stream | `t_stream.c` | radix tree (`rax.c`) of listpacks | | Module | (`module.c`, missing) | opaque to the core | | Array | `t_array.c`, `sparsearray.c` | `SLICED_ARRAY` | | GCRA | `gcra.c` | compiled only with `-DENABLE_GCRA` (off by default) |"
+        },
+        {
+          "id": "036",
+          "text": "Most of them have self-tests that run under `#ifdef REDIS_TEST`:"
+        },
+        {
+          "id": "037",
+          "text": "`intset.c` stores small sets of integers."
+        },
+        {
+          "id": "038",
+          "text": "`mstr.c` is an immutable string with attached metadata."
+        },
+        {
+          "id": "039",
+          "text": "Newer subsystems you will not find in older Redis guides"
+        },
+        {
+          "id": "040",
+          "text": "Each key stores only a template id and its values."
+        },
+        {
+          "id": "041",
+          "text": "Automatic conversion is **off by default**: `hash-min-template-entries 0` (`redis.conf:2235`), and `hashTypeTryConvertToTemplate` returns early when the minimum is 0 (`t_hash.c:3368`)."
+        },
+        {
+          "id": "042",
+          "text": "Hashes that use field TTLs are never converted (`redis.conf:2218-2234`)."
+        },
+        {
+          "id": "043",
+          "text": "Storage is a directory of slices, and each slice is sparse or dense."
+        },
+        {
+          "id": "044",
+          "text": "A sampled top-K of keys by CPU or network cost, using the Cuckoo Heavy Keeper algorithm."
+        },
+        {
+          "id": "045",
+          "text": "zstd compression of the replication stream, set with `repl-compression` and turned on at build time with `BUILD_COMPRESSION=yes`."
+        },
+        {
+          "id": "046",
+          "text": "`rio.c` is the I/O abstraction under it, and `redis-check-rdb.c` validates a file."
+        },
+        {
+          "id": "047",
+          "text": "Replication** (`replication.c`, about 5.6k lines) handles PSYNC with a backlog, full sync, diskless sync and the RDB channel."
+        },
+        {
+          "id": "048",
+          "text": "In 8.10.2 the bus has a new safety option, `cluster-bus-port-protected-mode`; see the release notes."
+        },
+        {
+          "id": "049",
+          "text": "`src/redismodule.h` is the public module API."
+        },
+        {
+          "id": "050",
+          "text": "The full Redis build also bundles external modules: Search, JSON, TimeSeries and Bloom."
+        },
+        {
+          "id": "051",
+          "text": "`modules/MODULES.md` documents this flow in detail."
+        },
+        {
+          "id": "052",
+          "text": "Building the modules needs CMake 3.25 to 3.31.6 (CMake 4 is not supported), LLVM 21 and Rust 1.94 (README, \"Install dependencies\")."
+        },
+        {
+          "id": "053",
+          "text": "None of them works in this snapshot."
+        },
+        {
+          "id": "054",
+          "text": "Useful flags: `BUILD_TLS=yes`, `USE_SYSTEMD=yes`, `MALLOC=libc`, `BUILD_COMPRESSION=yes`."
+        },
+        {
+          "id": "055",
+          "text": "Other suites: - `./runtest --tls` runs the suite over TLS; generate certificates first with `utils/gen-test-certs.sh`; - `tests/cluster` and `tests/sentinel` have their own `run.tcl`; - `tests/unit/moduleapi/*.tcl` exercises `tests/modules/*.c`."
+        },
+        {
+          "id": "056",
+          "text": "Comments in `build.sh` and `lib/manifest.sh` say CI builds on Alpine with busybox ash and on Debian with dash, neither of which has bash."
+        },
+        {
+          "id": "057",
+          "text": "Paths marked *(missing)* are absent from this copy, so you will need the full checkout to make that change."
+        },
+        {
+          "id": "058",
+          "text": "It rewrites `commands.def` *(missing)*, which `src/commands.c` includes."
+        },
+        {
+          "id": "059",
+          "text": "Inside the handler:** - look keys up with `lookupKeyRead*`/`lookupKeyWrite*` (`db.c`); - reply with `addReply*` (`networking.c`); - after a write, call `signalModifiedKey`, `notifyKeyspaceEvent` and `server.dirty++`, so that WATCH, client tracking, notifications and propagation all see the change."
+        },
+        {
+          "id": "060",
+          "text": "Add one `create*Config(...)` entry to `static_configs[]` in `src/config.c`."
+        },
+        {
+          "id": "061",
+          "text": "Document it in `redis.conf`, next to related options."
+        },
+        {
+          "id": "062",
+          "text": "`genRedisInfoString` (`server.c:6403`) builds every INFO section."
+        },
+        {
+          "id": "063",
+          "text": "Add a `NOTIFY_*` bit in `src/server.h` (from `server.h:803`)."
+        },
+        {
+          "id": "064",
+          "text": "Every type is handled by a fixed set of places, and the Array type shows all of them:"
+        },
+        {
+          "id": "065",
+          "text": "Save and load are in `rdbSaveObjectType`, `rdbSaveObject` and `rdbLoadObject` (`rdb.c:694`, `:1139`, `:2898`)."
+        },
+        {
+          "id": "066",
+          "text": "If you skip any row of the table, the server will fail when it saves, rewrites the AOF, defragments or copies a key of the new type."
+        },
+        {
+          "id": "067",
+          "text": "Shared helpers are in `tests/support/` (`util.tcl`, `server.tcl`, `cluster_util.tcl`)."
+        },
+        {
+          "id": "068",
+          "text": "Register them in the `redisTests[]` table (`server.c:8015`), which `main()` runs."
+        },
+        {
+          "id": "069",
+          "text": "To bundle a different version of an external module, edit its `ref:` in `modules/modules.yaml` *(missing)* and run `make modules-update <name>`."
+        },
+        {
+          "id": "070",
+          "text": "All YAML parsing goes through `scripts/lib/manifest.sh`."
+        },
+        {
+          "id": "071",
+          "text": "The maintainers state their design reasons directly in a few places."
+        },
+        {
+          "id": "072",
+          "text": "`MANIFESTO` (repository root): the overall philosophy"
+        },
+        {
+          "id": "073",
+          "text": "Disk storage is something the project \"will continue to explore\", but the main goal \"remains the development of an in-memory database\"."
+        },
+        {
+          "id": "074",
+          "text": "Redis \"will avoid intermediate layers in API, so that the complexity is obvious\"."
+        },
+        {
+          "id": "075",
+          "text": "Redis should stay understandable \"enough for a single programmer to have a clear idea of how it works in detail just reading the source code for a couple of weeks\"."
+        },
+        {
+          "id": "076",
+          "text": "\"Threading is not a silver bullet.\" Scale comes from many shared-nothing instances combined by Redis Cluster."
+        },
+        {
+          "id": "077",
+          "text": "The manifesto names I/O as \"the low hanging fruit\" for parallelism, and that is what `iothread.c` does: it threads I/O, not command execution."
+        },
+        {
+          "id": "078",
+          "text": "So the maintainers \"don't want to provide the illusion of something that will work magically when actually it can't\"."
+        },
+        {
+          "id": "079",
+          "text": "Code efficiency and opportunism** (points 4 and 10)."
+        },
+        {
+          "id": "080",
+          "text": "The rule of thumb: \"Solve 95% of the problem with 5% of the code when it is acceptable.\" - **Self-contained external code** (point 5)."
+        }
+      ]
+    }
+  ]
+}

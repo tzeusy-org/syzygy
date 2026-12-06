@@ -79,6 +79,7 @@ describe('status (REQ-polaris-generation-033)', () => {
       executionRecord: 'not written: the run is not closed',
       openFindings: 'not recorded',
       reviewsStillRequired: ['inventory', 'fidelity review', 'rendered-design review'],
+      newcomerProbe: 'Newcomer reader probe: not run (advice only, never a readiness condition; whether these answers count is decided at render, from the pages it renders).',
       unrecognizedEntries: [],
     });
   });

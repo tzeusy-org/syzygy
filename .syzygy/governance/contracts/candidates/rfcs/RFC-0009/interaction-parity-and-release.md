@@ -21,7 +21,7 @@ nothing.
 
 **Package:** module 3 of 3 of the RFC 0009 contract package. Index and lookup
 rule: `README.md`. Rationale, amendment history, alternatives, and answered §8
-questions: `../../history/RFC-0009-history.md`.
+questions: `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md`.
 
 **Serves:** VIS-1, VIS-7 (trust floor); architecture.md (exact 2D/tabular
 equivalents); v1.md (keyboard navigation in V0 scope; comprehension test);
@@ -473,7 +473,7 @@ numbers never shift. **None of this module's questions is open.**
   surviving contract text lives at RFC9-10(c) in `semantic-geography.md`; the
   recorded cost — that no release gate can count actions any more — is why no
   such check appears in RFC9-47's list. See
-  `../../history/RFC-0009-history.md` §8.
+  `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md` §8.
 
 *(One package-level open follow-on — the RFC9-9 legend/edge-channel pass flagged
 by the rev10 RFC-0001 compaction — is owned by `semantic-geography.md` §10.)*

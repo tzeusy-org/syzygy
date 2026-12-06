@@ -282,7 +282,7 @@ describe('agent texts (S11)', () => {
     expect(SYNOPSES.get('init')).toEqual({ positional: ['<clone>'], required: new Set(['--config']), options: new Map([['--url', null], ['--config', null], ['--state-root', null], ['--revision', null], ['--identity', null], ['--upstream', null], ['--visibility', ['public', 'private']]]) });
     expect(SYNOPSES.get('launch-form')!.positional).toEqual(['<run>', 'inventory|review', 'terminal|bang']);
     expect(SYNOPSES.get('allow-execution')!.required).toEqual(new Set(['--revision', '--declare']));
-    expect(SYNOPSES.get('review-check')!.options.get('--kind')).toEqual(['fidelity', 'design']);
+    expect(SYNOPSES.get('review-check')!.options.get('--kind')).toEqual(['fidelity', 'design', 'newcomer']);
   });
 
   it('quotes D9-N5 and the never-run sentence from the v1.6 spec bytes', () => {
@@ -325,7 +325,7 @@ describe('agent texts (S11)', () => {
     expect(commandFaults(swap('`syzygy dossier check <run>`', '`syzygy dossier check <run> --strict x`'))).toEqual(['syzygy dossier check <run> --strict x: check takes no --strict']);
     expect(commandFaults(swap('`syzygy dossier init <clone> --url <url> --config <file> --state-root <dir>`', '`syzygy dossier init <clone> --url <url>`'))).toEqual(['syzygy dossier init <clone> --url <url>: init requires --config']);
     expect(commandFaults(swap('`syzygy dossier session-prompt <run> inventory`', '`syzygy dossier session-prompt <run> authoring`'))).toEqual(['syzygy dossier session-prompt <run> authoring: authoring is not one of inventory|review|all']);
-    expect(commandFaults(swap('--kind fidelity|design --verdict verdict.json', '--kind summary --verdict verdict.json'))).toHaveLength(1);
+    expect(commandFaults(swap('--kind fidelity|design|newcomer --verdict verdict.json', '--kind summary --verdict verdict.json'))).toHaveLength(1);
     expect(allowExecutionFaults(swap('Never\n   run that command yourself', 'Run\n   that command yourself'))).toHaveLength(1);
     expect(descriptionFaults(swap('for any repository, from its URL', 'for any public repository, from its URL'))).toHaveLength(2);
     expect(descriptionFaults(swap('no consent or other record is needed', 'the consents are needed'))).toHaveLength(1);
