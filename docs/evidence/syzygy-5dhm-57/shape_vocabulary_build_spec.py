@@ -2,16 +2,18 @@
 """syzygy-5dhm.57: build REQ-polaris-generation-034 version VERSION (the shape vocabulary) from the effective predecessor's bytes.
 
 Usage: shape_vocabulary_build_spec.py <predecessor spec.md> <predecessor label> <out>
-<predecessor label> is the banner's words for the predecessor, for example 'version 2.61 (the changelog timeline, syzygy-5dhm.47, A-341)'.
-The script replaces the title (line 1) and the banner (the one line starting 'Candidate version '), places two paragraphs immediately
-after the release timeline page paragraph, four scenarios immediately after the last scenario (the end of the file), and appends one
+<predecessor label> is the banner's words for the predecessor, for example 'version 2.97 (the dossier review reports, A-392)'.
+The predecessor file may carry more than one MODIFIED requirement (the v2.97 dossier review reports carries 034 and 035); only
+REQ-polaris-generation-034 ('Agent brief and mechanically checked draft') is kept, cut at the next requirement heading.
+The script replaces the title (line 1) and the banner (line 3), places two paragraphs immediately
+after the release timeline page paragraph, five scenarios immediately after the last scenario of 034, and appends one
 sentence to each of the oracle's Observable, Oracle and Falsifier lines. Every other byte is the predecessor's; removing these additions
 and restoring the title and banner recovers it. Rebuilding as another version is a re-run with VERSION changed.
 """
 import pathlib
 import sys
 
-VERSION = '2.86'
+VERSION = '2.81'
 TAG = f'polaris-dossier-shape-vocabulary-v{VERSION}'
 
 NEW_TITLE = '# Dossier shape vocabulary'
@@ -48,7 +50,9 @@ PARAGRAPHS = [
     'group, and every shape but the rounded box carries `class="shape-<name>"` on its first element, its name in the table; it keeps its '
     'marking\'s line style (solid, dashed or dotted). The one line that claims nothing is the external system\'s frame, a '
     '`<path class="shape-frame">` drawn dash-dot whatever the marking, followed by the rounded box inside it, 5 px within each edge, in the '
-    'marking\'s line style. A base element keeps its double-bordered rounded box (version 2.35). Every box of a figure that draws no model '
+    'marking\'s line style. A base element keeps its double-bordered rounded box (version 2.35), and each box of the overview '
+    'architecture hero of a draft of schema v29 or later keeps its sketch outline and type glyph (version 2.89) and carries no shape '
+    'legend. Every box of a figure that draws no model '
     'element (a sequence, a swimlane, a state figure (version 2.67), the derived-structure figure, a computed map, a figure of a draft '
     'of schema v11 or earlier) and '
     'every provider-mode box is the rounded box, byte for byte as before; an element type outside the table would draw it too. A record, '
@@ -95,13 +99,18 @@ SCENARIOS = '''
 #### Scenario: Figures of no model and the provider mode keep their bytes
 
 - **WHEN** a render draws a sequence, a swimlane, the derived-structure figure or a computed map, or is a provider-mode render
-- **THEN** each box is the rounded box with no class, no shape legend or shape rule is carried, and the provider golden's bytes are unchanged'''
+- **THEN** each box is the rounded box with no class, no shape legend or shape rule is carried, and the provider golden's bytes are unchanged
+
+#### Scenario: The overview architecture hero keeps its sketch outline
+
+- **WHEN** a v29 draft's overview placement hero shows a `worker` and a `store`
+- **THEN** each box is the sketch outline with its type glyph, no box carries a `shape-` class, and the page carries no shape legend'''
 
 OBSERVABLE_ADD = ' For the shape vocabulary, record each figure\'s box outlines and shape legend and each page\'s shape rules.'
 ORACLE_ADD = (' For the shape vocabulary, fix each element type\'s shape, each legend\'s entries and words and each outline\'s bounds as literals '
               'written by hand, outside the shape table, and check every box every emitter draws against the table\'s outline at its bounds.')
 FALSIFIER_ADD = (' For the shape vocabulary: an element type draws two shapes across figure kinds, or a shape the table does not hold; an emitter '
-                 'draws a box outside the table; a legend names a shape its figure does not draw or omits one it draws; a shape leaves its box\'s '
+                 'draws a box outside the table; the overview architecture hero draws a typed shape; a legend names a shape its figure does not draw or omits one it draws; a shape leaves its box\'s '
                  'bounds; the frame takes a marking\'s line style; or a figure of no model, a figure of modules alone, or a provider-mode render '
                  'changes a byte.')
 
@@ -122,13 +131,27 @@ def line_end(text: str, prefix: str, add: str) -> str:
     return '\n'.join(lines)
 
 
+REQ_034 = '### Requirement: Agent brief and mechanically checked draft\n'
+
+
+def only_034(prior: str) -> str:
+    """The predecessor's title, banner, section heading and its one 034 requirement, cut at the next requirement heading."""
+    assert prior.count('\n' + REQ_034) == 1, '034 heading'
+    start = prior.index('\n' + REQ_034) + 1
+    rest = prior.find('\n### Requirement: ', start)
+    head = prior[:start]
+    assert head.count('### Requirement: ') == 0 and head.count('## MODIFIED Requirements\n') == 1, 'one section before 034'
+    if rest == -1:
+        return prior
+    assert prior[rest - 1] == '\n', 'a blank line before the next requirement'
+    return prior[:rest]
+
+
 def build(prior: str, label: str) -> str:
-    lines = prior.split('\n')
-    assert lines[0].startswith('# '), 'predecessor title'
+    lines = only_034(prior).split('\n')
+    assert lines[0].startswith('# ') and lines[1] == '' and lines[3] == '' and lines[4] == '## MODIFIED Requirements', 'predecessor head'
     lines[0] = NEW_TITLE
-    banners = [i for i, line in enumerate(lines) if line.startswith('Candidate version ')]
-    assert len(banners) == 1, 'predecessor banner'
-    lines[banners[0]] = banner(label)
+    lines[2] = banner(label)
     at = [i for i, line in enumerate(lines) if line.startswith(ANCHOR)]
     assert len(at) == 1, 'release timeline page anchor'
     for k, paragraph in enumerate(PARAGRAPHS):

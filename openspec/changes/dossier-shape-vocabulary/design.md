@@ -28,6 +28,10 @@
 
 [Inferred] The shape adds a reading for a sighted reader; the page text does not name an element's type (each node's `<title>` and list item keep their words), and `machine.json`'s `model` member keeps each type. Before this version no page showed the type at all, so nothing a reader could recover is lost; writing the type into the list items and titles would change the text of every figure of every model draft, and is left for a later change (review 1, F3).
 
+## The overview architecture hero keeps its own encoding
+
+[Inferred] The schema v29 overview architecture hero (version 2.89) already draws each box with a sketch outline and writes its operating type beside a glyph, in a vocabulary of its own. Giving those boxes a second, typed shape would encode the type twice, in two vocabularies that do not agree (`worker`, `cache` and `database` are not model element types). The hero keeps its sketch outline and glyph and carries no shape legend; a test pins it (`render.test.ts`).
+
 ## Shapes that hold a group's children
 
 [Observed] A hexagon's sides come in at most 8 px, inside the 12 px at which a containment sets a group's children; at 14 px a tall group's lower children crossed its sides (review 1, F1). A test draws hexagon and cut-corner groups of 1, 2, 4 and 8 children and checks each child at least 2 px clear of its parent's sides.
