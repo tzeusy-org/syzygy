@@ -27,6 +27,8 @@ export const RUN_TREE_BOUNDS = Object.freeze({
   packetDigestLine: 78,
   /** The URL supervisor's own state, `<state root>/<run id>.supervisor.json`. */
   supervisorState: 16_777_216,
+  /** Stored benchmark scorecard record, `<runDir>/benchmark-scorecard.json` (version 2.106). */
+  benchmarkScorecard: 1_048_576,
 });
 
 /** The words for why a bounded read failed, in the place where a reader's words name the failed read's error code: `not a regular file`,

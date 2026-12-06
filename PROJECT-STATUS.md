@@ -779,6 +779,16 @@ repository (or `Unknown` when no earlier run carries them); pre-version-2.105 le
 and provider mode is unchanged.
 With the dossier prose measures version effective, Polaris has 41 requirements and 971 scenarios.
 
+[Dossier benchmark scorecard amendment 2.106](openspec/changes/dossier-benchmark-scorecard) is agent-adopted in A-423.
+At render time, `review.html` carries a `Benchmark scorecard` group (`id="review-benchmark-scorecard"`,
+immediately before `review-design`) reading stored benchmark scorecard records
+(`benchmark-scorecard.json`, `polaris-benchmark-scorecard-record/1`) via bounded regular-file reads,
+keyed per mechanism version and compared run over run against the latest earlier run of the same
+repository in the state root; absent, unreadable, or malformed records render explicitly as `Unknown`
+and never zero (VIS-2), all dynamic strings are HTML-escaped, no `<script>` is added, and provider
+mode is unchanged.
+With the dossier benchmark scorecard version effective, Polaris has 41 requirements and 974 scenarios.
+
 
 **Implementation is in progress.**
 

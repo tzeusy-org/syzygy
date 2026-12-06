@@ -558,10 +558,10 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_OLD_NAMES,
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
-      'machine.json': '25d74e657e18d6367b64119f7b9502818826a54bbf560833d6f2461c02c79367',
-      'review.html': '474d339328b154b5aa6aa99969ffcccc359e55e13a24afacea0c4b14e8a87c82',
-      'size-report.html': 'bdf99256e0bfffa8967f6952868890aa11bfaf82d0bf61d643975bdd045523d0',
-      'size-report.json': 'ba7e0c5a69e5e8fd9728d1430638ae254666700f041c8de4568dd5e1500979b4',
+      'machine.json': '6654fd8403022671036be2e87de8be78b0ba7485c43179bdc4861ed51a6c07ff',
+      'review.html': 'fd832409a71ad2b9faa97911a73ab32a8136d2620e1da102e4189e7e75141f63',
+      'size-report.html': '4f8281c0b8a1a1b9c8764bc6cabee51b377b44bdf692de17af8a1d84a2bcbd71',
+      'size-report.json': 'bb09d25d6e9e3f92d3cad27200f015c24678199cf66d259304a3036e6d6c6792',
     });
   });
 
@@ -573,10 +573,10 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_SEQUENCE,
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
-      'machine.json': '0ac3e0f0bac9dbc3e330a6e8573c802e56a2fafe2db5baf42b1160493fb3a923',
-      'review.html': 'da3d50a273130eb57ada92d1d63b427c70b97516a901cc035618fab32a9f10fa',
-      'size-report.html': '0d6d250970a416e63135d5bf3dcaa7b2dc55af6fc0a436c7d41de35b2032df36',
-      'size-report.json': '944fabc76dd35420d6d519594a024109585af9d6638e30d2af1fa0deb8633ff3',
+      'machine.json': 'e66bb3cfc8fa635d8bba8def15288ee6e1d5ea20ff2055e9b4fd872c66429fa2',
+      'review.html': 'a97cf763a629c1ea08a29c355e1b9f05bafb7b5f028e4a62237685303c56d1d0',
+      'size-report.html': '8059600005bc107b6e718a093cd11d7ea773a22063533eebf4db10a97be72542',
+      'size-report.json': '2e6a18762fefb4a7b949cb70b911b772ac4fb2b9d8b3df904d5074b12fa827dc',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');

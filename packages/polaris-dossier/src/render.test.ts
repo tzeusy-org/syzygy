@@ -4799,3 +4799,84 @@ describe('render: prose measures on review.html and design packet (version 2.105
     expect(pktJson).toContain(`Compared with previous run ${firstId}`);
   });
 });
+
+describe('render: benchmark scorecard on review.html per mechanism version (version 2.106)', () => {
+  it('renders Unknown when absent, literal scorecard and run-over-run delta from two fixture records, and escapes HTML metacharacters with no script', async () => {
+    const stateRoot = tempDir('dossier-scorecard-state-');
+    const makeRun = async (runId: string, checkedAtMs: number): Promise<string> => {
+      const clone = path.join(tempDir('dossier-scorecard-clone-'), 'kestrel');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
+      const run = path.join(stateRoot, runId);
+      fs.mkdirSync(run, { recursive: true });
+      const parsed = parseRunConfig(JSON.stringify({
+        operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+        deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+      }));
+      if (!parsed.ok) throw new Error('fixture configuration refused');
+      fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
+      if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
+      fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
+      fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(draft(), null, 2));
+      const checked = await checkDraft(run, {}, { ...checkDeps(), now: () => checkedAtMs });
+      if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`fixture check failed: ${JSON.stringify(checked)}`);
+      return run;
+    };
+
+    // Run 0: absent benchmark-scorecard.json -> renders Unknown, never zero.
+    const absentId = `run-${'a'.repeat(32)}`;
+    const absentRun = await makeRun(absentId, LATER);
+    const absentRendered = await renderRun(absentRun, renderDeps({ now: () => LATER + 500 }));
+    if (!absentRendered.ok) throw new Error(absentRendered.refusal.reason);
+    const absentReview = readSite(absentRendered.report.site).get('review.html')!;
+    expect(absentReview).toContain('id="review-benchmark-scorecard"');
+    expect(absentReview).toContain('No stored benchmark scorecard record exists for this run; scorecard and run-over-run change are Unknown.');
+    expect(absentReview.toLowerCase()).not.toContain('<script');
+
+    // Run 1: first stored benchmark scorecard record under mech-v1.
+    const firstId = `run-${'b'.repeat(32)}`;
+    const firstRun = await makeRun(firstId, LATER + 10_000);
+    fs.writeFileSync(path.join(firstRun, 'benchmark-scorecard.json'), JSON.stringify({
+      format: 'polaris-benchmark-scorecard-record/1',
+      mechanismVersion: 'mech-v1',
+      recordedAt: '2026-12-06T10:00:00.000Z',
+      protocolVersion: 'polaris-benchmark-protocol/4',
+      protocolSha256: 'e'.repeat(64),
+      opponent: 'full-reach',
+      verdict: 'unresolved',
+      dimensions: { truth: 'pass', 'answer-economy': 'pass', comprehension: 'unresolved', depth: 'unknown', cost: 'pass' },
+      metrics: { comprehensionShare: 0.7, depthShare: null, tasksShare: 0.6, claimErrorRate: 0.05, polarisTokens: 42_000, opponentTokens: 10_000 },
+    }));
+
+    // Run 2: second stored benchmark scorecard record under mech-v2 with HTML metacharacters to prove escaping.
+    const secondId = `run-${'c'.repeat(32)}`;
+    const secondRun = await makeRun(secondId, LATER + 20_000);
+    fs.writeFileSync(path.join(secondRun, 'benchmark-scorecard.json'), JSON.stringify({
+      format: 'polaris-benchmark-scorecard-record/1',
+      mechanismVersion: 'mech-v2<script>alert(1)</script>',
+      recordedAt: '2026-12-06T12:00:00.000Z',
+      protocolVersion: 'polaris-benchmark-protocol/4',
+      protocolSha256: 'e'.repeat(64),
+      opponent: 'full-reach',
+      verdict: 'win',
+      dimensions: { truth: 'pass', 'answer-economy': 'pass', comprehension: 'pass', depth: 'pass', cost: 'pass' },
+      metrics: { comprehensionShare: 0.85, depthShare: 0.8, tasksShare: null, claimErrorRate: 0.025, polarisTokens: 39_000, opponentTokens: 10_000 },
+    }));
+
+    const secondRendered = await renderRun(secondRun, renderDeps({ now: () => LATER + 20_500 }));
+    if (!secondRendered.ok) throw new Error(secondRendered.refusal.reason);
+    const secondReview = readSite(secondRendered.report.site).get('review.html')!;
+    expect(secondReview).toContain('id="review-benchmark-scorecard"');
+    expect(secondReview).toContain('Mechanism version mech-v2&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(secondReview).toContain(`Compared with previous run ${firstId} (mechanism version mech-v1, recorded 2026-12-06T10:00:00.000Z).`);
+    expect(secondReview).toContain('verdict: unresolved -&gt; win');
+    expect(secondReview).toContain('Comprehension share delta: +0.1500');
+    expect(secondReview).toContain('Depth share delta: Unknown');
+    expect(secondReview).toContain('Tasks share delta: Unknown');
+    expect(secondReview).toContain('Claim error rate delta: -0.0250');
+    expect(secondReview).toContain('Polaris tokens delta: -3000');
+    expect(secondReview).toContain('Change from previous run: unresolved -&gt; pass.');
+    expect(secondReview).toContain('Change from previous run: Unknown -&gt; pass.');
+    expect(secondReview.toLowerCase()).not.toContain('<script');
+  });
+});

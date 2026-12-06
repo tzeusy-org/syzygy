@@ -667,10 +667,10 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     expect(digests).toEqual({
       ...STORED_RENDER_DIGESTS,
       'index.html': '3c36e104719f77b49863f55a5f863b4149ca5159bebd975ca98e3a3f780af122',
-      'machine.json': '0442ef108fffa8fcde691c303e75e1075275e91069cf58e9fa3e15839ad44b8c',
-      'review.html': '52f88acebadcfd992a34235bb4f0ef999d08eba1562fca071f722d3d60b9485c',
-      'size-report.html': '3ac0ad51e5f534af54ca3f57ee7375d58ec906be7f6ed54e931b79c23bdce74f',
-      'size-report.json': '315f80ef3b1e66b9ea37504f748e98655ae54b37282a55dfffe8e4ff5947a786',
+      'machine.json': 'a99b8cc1c32e675910c71748de4170e6f9082b9f81345a548c54e16eceeb9b6d',
+      'review.html': '816c67de090db83256587cac6943232243375612d0916751b9790ce1087775b7',
+      'size-report.html': '164b6ff0270b0b669ded2bf6396d169a3e9c6850560213ebc57fe83802e5d111',
+      'size-report.json': 'bf9aeb21142fe481b6bb9f194e4b7a699ec24d200a7fe8669b7ab4fbc167a69a',
     });
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
