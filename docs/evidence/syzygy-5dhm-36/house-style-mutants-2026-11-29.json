@@ -1,8 +1,8 @@
 {
   "bead": "syzygy-5dhm.36",
   "subject": "packages/polaris-dossier/src/house-style.ts",
-  "subjectSha256": "0aca73a85157181ce7d8ec64a5c1b0bf3c8a83cc07e14aaddbec3b7ce18c44c8",
-  "commit": "e67022213ccd0cdf229339e4325bae7dc64a6d7f",
+  "subjectSha256": "867fe5116b81b5abe89355ad7d22853fbf549fdb8709dfc7651f5d656de7dd0c",
+  "commit": "c6ab8b1d91b10103fd0b8459e18158dae0daa3a8",
   "testFile": "packages/polaris-dossier/src/house-style.test.ts",
   "baseline": "passed",
   "mutants": [
@@ -181,7 +181,7 @@
       "mutant": "style-longer",
       "old": "strong: 'How a worker picks a job' }",
       "new": "strong: 'How a worker picks a job from the queue, verifies that no other worker already holds a live lease on that job, updates its deadline before starting work, and records the outcome once the handler returns to the dispatcher loop' }",
-      "test": "is shorter than the rules brief v39 drops",
+      "test": "is shorter than the rules brief v40 drops",
       "reencoded": true,
       "outcome": "killed",
       "tests": "Tests  1 failed | 5 skipped (6)"

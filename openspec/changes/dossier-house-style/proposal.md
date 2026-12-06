@@ -1,6 +1,6 @@
-# Dossier house style — version 2.102
+# Dossier house style — version 2.104
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over computed-count basis 2.101 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over subsystem exploration 2.102 (design D1).
 
 ## Why
 
@@ -10,12 +10,12 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs after the computed-count basis paragraph that 2.101 added:
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs after the subsystem-exploration bytes paragraph that 2.102 added:
 
 - the house style record: its format, version, digest, members, the twelve pairs and what they may not name (design D2, D3);
-- brief v39: issuing schema v30 with the house style in place of the voice section, readability guidance v7, the updated audience sentence, a brief shorter than v38, retained v38 and historical v35 continuity, and no change to any check (D4, D5, D6).
+- brief v40: issuing schema v31 with the house style in place of the voice section, readability guidance v7, the updated audience sentence, a brief shorter than v39, retained v39/v38 and historical v35 continuity, and no change to any check (D4, D5, D6).
 
-Three scenarios are added (D7). REQ-034 goes from 598 to 601 scenarios, and Polaris from 953 to 956.
+Three scenarios are added (D7). REQ-034 goes from 607 to 610 scenarios, and Polaris from 962 to 965.
 
 ## Non-goals
 
