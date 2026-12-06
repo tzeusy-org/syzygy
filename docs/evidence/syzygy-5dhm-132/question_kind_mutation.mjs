@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rule-6 mutation run for syzygy-5dhm.132 part 2 (rule `question-kind-coverage` version 1, REQ-polaris-generation-034 version 2.107).
+// Rule-6 mutation run for syzygy-5dhm.132 part 2 (rule `question-kind-coverage` version 1, REQ-polaris-generation-034 version 2.110).
 // Usage: node docs/evidence/syzygy-5dhm-132/question_kind_mutation.mjs <out.json>
 // Applies each mutant (an exact, unique old -> new fragment) to a clean tree, runs the test files below, records the failed-test count
 // read from vitest's output, and restores the file byte for byte. Refuses to start on a dirty source or test file.
@@ -11,7 +11,7 @@ const RULE = `${SRC}/question-kind-coverage.ts`;
 const CHECK = `${SRC}/check.ts`;
 const RENDER = `${SRC}/render.ts`;
 const TESTS = [`${SRC}/question-kind-coverage.test.ts`, `${SRC}/check.test.ts`, `${SRC}/render.test.ts`];
-const FILTER = ['-t', 'question-kind|2.107|carries the legend and the evidence-view target once per narrative page|page types, as check does'];
+const FILTER = ['-t', 'question-kind|2.110|carries the legend and the evidence-view target once per narrative page|page types, as check does'];
 
 // [id, layer, file, old, new]
 const MUTANTS = [
