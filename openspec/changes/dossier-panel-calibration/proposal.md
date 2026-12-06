@@ -1,4 +1,4 @@
-# Proposal: Human-panel calibration agreement figures, win-rule gate, and panel minutes on `review.html` (version 2.107)
+# Proposal: Human-panel calibration agreement figures, win-rule gate, and panel minutes on `review.html` (version 2.109)
 
 ## Why
 
@@ -9,4 +9,4 @@ Pursuit 2026-11-21b R21 (`syzygy-5dhm.98`, slice 2 `syzygy-5dhm.102`) requires t
 - Freeze `docs/polaris-generation/BENCHMARK-PANEL-CALIBRATION-v1.md` and `packages/polaris-dossier/src/benchmark-panel-calibration.ts` in `docs/evidence/syzygy-5dhm-102/panel-calibration-freeze-v1.json` without modifying any existing frozen manifest.
 - Allow optional `panelCalibration` (`polaris-benchmark-panel-calibration/1`) on stored `benchmark-scorecard.json` records, validated against closed key sets and recomputed via exact `BigInt` rational arithmetic (`minSample = 20`, `agreementBound = 4/5`).
 - Render per-measure calibration items, the fail-closed win-rule gate (`applyCalibrationToVerdict`), and pooled panel minutes (`Unknown` when absent, never zero) inside `review-benchmark-scorecard` on `review.html`.
-- Keep full backward compatibility with pre-version-2.107 scorecards and leave provider mode byte-identical.
+- Keep full backward compatibility with pre-version-2.109 scorecards and leave provider mode byte-identical.
