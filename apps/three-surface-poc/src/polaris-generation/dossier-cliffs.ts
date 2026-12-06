@@ -1,4 +1,5 @@
 import type { LocalLimitRow, LocalLimitsAndDefaults, LocalLimitsFile } from '@syzygy/polaris-generation-core/live';
+import { BASIS_HEAD, basisCell, basisNote, type Basis } from './dossier-basis.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
 /** The cliffs reference page (REQ-polaris-generation-034 version 2.62, syzygy-5dhm.116, pursuit move R23 slice 1): every named limit
@@ -76,11 +77,13 @@ export function cliffsPage(member: LocalLimitsAndDefaults, revision: string): st
   ];
   const coverage = `<p class="map-coverage" data-epistemic="observed">${escape(clauses.join(' '))}</p>`;
 
-  const head = '<tr><th scope="col">Unit</th><th scope="col">Files read</th><th scope="col">Constants</th><th scope="col">Configuration entries</th><th scope="col">Values Unknown</th></tr>';
-  const rows = member.units.map(u => `<tr data-cliffs-unit="${escape(u.unit ?? '.')}" data-epistemic="observed"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td><td>${u.constants}</td><td>${u.entries}</td><td>${u.valuesUnknown}</td></tr>`).join('');
+  // Version 2.101 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
+  const basis: Basis = { id: 'cliffs-units', rules: [{ rule: r.rule, ruleVersion: r.ruleVersion }, member.unitRule], revision, population: 'read' };
+  const head = `<tr><th scope="col">Unit</th><th scope="col">Files read</th><th scope="col">Constants</th><th scope="col">Configuration entries</th><th scope="col">Values Unknown</th>${BASIS_HEAD}</tr>`;
+  const rows = member.units.map(u => `<tr data-cliffs-unit="${escape(u.unit ?? '.')}" data-epistemic="observed"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td><td>${u.constants}</td><td>${u.entries}</td><td>${u.valuesUnknown}</td>${basisCell(basis)}</tr>`).join('');
   const table = member.units.length === 0
     ? '<p>No file was read for limits and defaults, so no unit has a row.</p>'
-    : `<div class="table-scroll"><table class="cliffs-units"><caption>${escape(`Limits and defaults per unit, as counts of what the rule read: ${counted(member.units.length, 'unit', 'units')} with a file read`)}${member.unitsNotListed === 0 ? '' : escape(`; ${counted(member.unitsNotListed, 'more unit', 'more units')} counted and not listed`)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+    : `${basisNote(basis)}<div class="table-scroll"><table class="cliffs-units"><caption>${escape(`Limits and defaults per unit, as counts of what the rule read: ${counted(member.units.length, 'unit', 'units')} with a file read`)}${member.unitsNotListed === 0 ? '' : escape(`; ${counted(member.unitsNotListed, 'more unit', 'more units')} counted and not listed`)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
   // The table counts only files read, so the Unknown files and the files left out for a secret path are named beside it as missing from
   // every row, never as zero.
   const unread = r.unknown + r.secretPathsLeftOut;

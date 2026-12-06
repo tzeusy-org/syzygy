@@ -1,4 +1,5 @@
 import type { LocalSalience, LocalSalienceTermState, LocalSalienceUnit } from '@syzygy/polaris-generation-core/live';
+import { BASIS_HEAD, basisCell, basisNote, type Basis } from './dossier-basis.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
 /** The salience reference page (REQ-polaris-generation-034 version 2.80, syzygy-5dhm.77): every top-level unit of the derived structure
@@ -40,7 +41,7 @@ function cell(value: number | null, state: LocalSalienceTermState, floors: boole
   return floors && state === 'partial' ? `<td data-salience-floor="true">at least ${value}</td>` : `<td>${value}</td>`;
 }
 
-function row(unit: LocalSalienceUnit, member: Extract<LocalSalience, { state: 'derived' }>, revision: string): string {
+function row(unit: LocalSalienceUnit, member: Extract<LocalSalience, { state: 'derived' }>, revision: string, basis: Basis): string {
   const w = member.weights;
   // Only the established terms are summed; each Unknown one is named as adding nothing, never written as a zero.
   const parts = [
@@ -55,7 +56,7 @@ function row(unit: LocalSalienceUnit, member: Extract<LocalSalience, { state: 'd
     + (missing.length === 0 || known.length === 0 ? '' : `; the ${missing.join(' and the ')} ${missing.length === 1 ? 'is' : 'are'} Unknown and add${missing.length === 1 ? 's' : ''} nothing`);
   return `<tr data-salience-unit="${escape(unit.unit)}" data-salience-rank="${unit.rank}" data-epistemic="inferred"><td>${unit.rank}</td>`
     + `<th scope="row">${escape(`${unit.unit}/`)} <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> ${escape(`Evidence: label Inferred; computed by Syzygy by rule ${member.rule.rule} version ${member.rule.ruleVersion} at revision ${revision}: ${sum}.`)}</span></th>`
-    + `<td>${unit.score}</td>${cell(unit.inbound, member.terms.inbound.state, true)}${cell(unit.files, member.terms.files.state, false)}${cell(unit.tests, member.terms.tests.state, true)}</tr>`;
+    + `<td>${unit.score}</td>${cell(unit.inbound, member.terms.inbound.state, true)}${cell(unit.files, member.terms.files.state, false)}${cell(unit.tests, member.terms.tests.state, true)}${basisCell(basis)}</tr>`;
 }
 
 function termNote(state: LocalSalienceTermState, term: (typeof TERMS)[number]): string {
@@ -74,10 +75,12 @@ export function saliencePage(member: LocalSalience, revision: string): string {
     + 'A rank says where this formula puts a unit, never that a unit matters or does not; files at the repository root belong to no unit and have no row. The ranking is Inferred.')}</p>`;
   const formula = `<p class="salience-formula">Formula: <code>${escape(member.formula)}</code>; ${escape(member.tieBreak)}.</p>`;
   const terms = TERMS.map(t => termNote(member.terms[t.key].state, t)).join('');
-  const head = `<tr><th scope="col">Rank</th><th scope="col">Unit</th><th scope="col">Score</th>${TERMS.map(t => `<th scope="col">${escape(t.heading)}</th>`).join('')}</tr>`;
+  // Version 2.101 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
+  const basis: Basis = { id: 'salience', rules: [member.rule, member.unitRule], revision, population: 'salience' };
+  const head = `<tr><th scope="col">Rank</th><th scope="col">Unit</th><th scope="col">Score</th>${TERMS.map(t => `<th scope="col">${escape(t.heading)}</th>`).join('')}${BASIS_HEAD}</tr>`;
   const table = member.units.length === 0
     ? '<p>The derived structure names no top-level unit, so nothing is ranked.</p>'
-    : `<div class="table-scroll"><table class="salience-units"><caption>${escape(`Top-level units by score: ${counted(member.units.length, 'unit', 'units')} ranked`)}${member.unitsNotListed === 0 ? '' : escape(`; ${counted(member.unitsNotListed, 'more unit', 'more units')} the derived structure counts and does not list, and so not ranked`)}</caption><thead>${head}</thead><tbody>${member.units.map(u => row(u, member, revision)).join('')}</tbody></table></div>`;
+    : `${basisNote(basis)}<div class="table-scroll"><table class="salience-units"><caption>${escape(`Top-level units by score: ${counted(member.units.length, 'unit', 'units')} ranked`)}${member.unitsNotListed === 0 ? '' : escape(`; ${counted(member.unitsNotListed, 'more unit', 'more units')} the derived structure counts and does not list, and so not ranked`)}</caption><thead>${head}</thead><tbody>${member.units.map(u => row(u, member, revision, basis)).join('')}</tbody></table></div>`;
   return `${open}${note}${formula}${terms}<h2>Ranking</h2>${table}</section>`;
 }
 
