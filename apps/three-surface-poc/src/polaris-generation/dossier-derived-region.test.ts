@@ -78,6 +78,10 @@ describe('the derived-structure region', () => {
     expect([boxes, arrows, observed, unknown]).toEqual([4, 3, 5, 2]);
     expect(legendOf(html)).toBe('<ul class="diagram-legend" aria-label="Line styles"><li><span class="legend-line observed" aria-hidden="true"></span>Solid: observed</li><li><span class="legend-line unknown" aria-hidden="true"></span>Dotted: unknown (label ends \u201c?\u201d)</li></ul><p class="diagram-tally">4 boxes and 3 arrows, derived by Syzygy: 5 observed, 0 inferred, 2 unknown.</p>');
     expect(html).toContain('data-epistemic="unknown" data-unknown-reason="stale-beyond-currency-bound"');
+    const priorRev = 'a'.repeat(40);
+    const staleRevHtml = renderDerivedRegion({ ...structure(0, [['a', 1]], () => stale), recordRevision: priorRev } as LocalDerivedStructure);
+    expect(staleRevHtml).toContain(`at revision ${priorRev}, over every file the pinned tree lists`);
+    expect(staleRevHtml).toContain('(basis: top-level-unit 1 · aaaaaaa · every file listed)');
   });
 
   it('writes a count of one in the singular', () => {

@@ -47,12 +47,14 @@ describe('the size and coverage reference page (version 2.70)', () => {
     expect(page).toContain('The tier chooses nothing yet');
     expect(page).toContain('<p class="size-tier" data-epistemic="inferred">Tier: whole</p>');
     expect(page).toContain(`<p class="size-bounds">Bounds: <code>${BOUNDS.replaceAll('<', '&lt;')}</code></p>`);
+    expect(page).toContain(`<h2>Coverage</h2><p class="basis-note" id="basis-size-coverage" data-basis-population="first-party">Basis of each count below: computed by Syzygy by rule first-party-bytes version 1, at revision ${REV}, over every first-party file the pinned tree lists, read from its paths and modes, files the run&#39;s screen withholds included; bytes are each blob&#39;s size as the object store&#39;s header records it, and no body is read.</p>`);
     expect(page).toContain('<tr><th scope="col">Band</th><th scope="col">Files</th><th scope="col">Bytes</th><th scope="col">Share</th><th scope="col">Basis</th></tr>');
     expect(page).toContain(`<tr data-size-band="deep-read"><th scope="row">Deep-read</th><td>1</td><td>4000</td><td>39.8%</td>${BAND}</tr>`);
     expect(page).toContain(`<tr data-size-band="derived-only"><th scope="row">Derived-only</th><td>1</td><td>6000</td><td>59.7%</td>${BAND}</tr>`);
     expect(page).toContain(`<tr data-size-band="withheld"><th scope="row">Withheld</th><td>1</td><td>50</td><td>0.5%</td>${BAND}</tr>`);
     expect(page).toContain(`<tr data-size-band="total"><th scope="row">First-party total</th><td>3</td><td>10050</td><td>100.0%</td>${BAND}</tr>`);
     expect(page).toContain('<p class="size-set-apart">Set apart, in no band: 1 vendored, 0 generated, 0 symbolic link(s) and 0 submodule(s).</p>');
+    expect(page).toContain(`<h2>Partition</h2><p class="basis-note" id="basis-size-parts" data-basis-population="first-party-parts">Basis of each count below: computed by Syzygy by rules first-party-bytes version 1, size-partition version 1, at revision ${REV}, over every first-party file the pinned tree lists, read from its paths and modes, files the run&#39;s screen withholds included in the file counts; bytes are each blob&#39;s size as the object store&#39;s header records it, a withheld file&#39;s size left out.</p>`);
     expect(page).toContain('<caption>2 parts listed</caption>');
     expect(page).toContain(`<tr><th scope="row">(root files)</th><td>1</td>${UNKNOWN_CELL}${PART}</tr><tr><th scope="row">src/</th><td>2</td><td>10000</td>${PART}</tr>`);
     expect(page).toContain('Show the evidence view');
