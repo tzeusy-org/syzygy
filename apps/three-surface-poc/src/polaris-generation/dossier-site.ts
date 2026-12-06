@@ -24,6 +24,7 @@ import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_R
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
 import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
 import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
+import { basisMark, basisNote, type Basis } from './dossier-basis.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, sourceLines, type CitationRange, type SourceHighlight } from './dossier-source-lines.js';
@@ -2472,7 +2473,7 @@ export function renderDerivedRegion(derived: LocalDerivedStructure, mapsLine = f
     + `${derived.unitsNotListed === 0 ? '' : `<p class="derived-more">${derived.unitsNotListed === 1 ? '1 more top-level directory is' : `${derived.unitsNotListed} more top-level directories are`} counted and not listed.</p>`}`;
   const legend = figureLegend([...nodes, ...edges].map(element => element.epistemic), nodes.length, edges.length, 'derived by Syzygy');
   return `${head}<figure class="derived-figure" data-visual-provenance="computed" data-derived-record="${record}"><figcaption id="diagram-title-derived">Derived by Syzygy from the pinned tree${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.derived) : ''}</figcaption>`
-    + `${derivedNote(derived)}<div class="diagram-scroll">${svg}</div>${notes}${legend}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived">${derivedEntries(derived)}</ul></details></figure>${end}`;
+    + `${derivedNote(derived)}<div class="diagram-scroll">${svg}</div>${notes}${legend}<details><summary>Read every derived fact</summary>${basisNote(derivedBasis(derived))}<ul class="derived-facts" id="diagram-text-derived">${derivedEntries(derived, derivedBasis(derived))}</ul></details></figure>${end}`;
 }
 
 /** The machine view's `derivedStructure` member: beside and outside `reviewStatus`. */
@@ -2570,8 +2571,12 @@ function derivedUnknownSentence(derived: Extract<LocalDerivedStructure, { state:
 }
 const derivedNote = (derived: Extract<LocalDerivedStructure, { state: 'derived' }>): string =>
   `<p class="derived-note">Derived by Syzygy from the paths and modes of the tree at revision ${escape(derived.recordRevision)}, listed at ${escape(derived.capturedAt)}, by rule top-level-unit version 1. No file body, size or object id was read. Current for that revision only.</p>`;
-/** Each fact's entry, as the region's list and the directory map's list both hold it. */
-function derivedEntries(derived: Extract<LocalDerivedStructure, { state: 'derived' }>): string {
+/** The basis of the derived facts' counts (version 3.00, syzygy-5dhm.146): rule top-level-unit over every file the tree lists. The region
+ * (on the overview alone) and the directory map's page each carry the note once, so both lists hold the same entries. */
+const derivedBasis = (derived: Extract<LocalDerivedStructure, { state: 'derived' }>): Basis =>
+  ({ id: 'derived-facts', rules: [{ rule: 'top-level-unit', ruleVersion: 1 }], revision: derived.recordRevision, population: 'tree' });
+/** Each fact's entry, as the region's list and the directory map's list both hold it, ending with its basis marker. */
+function derivedEntries(derived: Extract<LocalDerivedStructure, { state: 'derived' }>, basis: Basis): string {
   const record = `sha256:${derived.sha256}`;
   const files = (n: number): string => counted(n, 'file', 'files');
   const said = (fact: LocalDerivedFact): string => fact.fact === 'tree-root' ? `Repository root: ${files(fact.count ?? 0)} at the root.`
@@ -2581,7 +2586,7 @@ function derivedEntries(derived: Extract<LocalDerivedStructure, { state: 'derive
     : `Evidence: label Unknown; reason ${fact.unknownReason}; derived by Syzygy by rule ${fact.rule} version ${fact.ruleVersion}; source path ${fact.path}; record ${record}.`;
   return derived.facts.map(fact => `<li data-derived-id="${escape(fact.id)}" data-derived-fact="${fact.fact}" data-epistemic="${fact.epistemic}"${fact.unknownReason === null ? '' : ` data-unknown-reason="${fact.unknownReason}"`}`
     + ` data-derived-rule="${escape(fact.rule)}" data-derived-rule-version="${fact.ruleVersion}" data-derived-path="${escape(fact.path)}" data-derived-record="${record}" data-derived-revision="${escape(derived.recordRevision)}">`
-    + `${escape(said(fact))} <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> ${escape(evidence(fact))}</span></li>`).join('');
+    + `${escape(said(fact))} <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> ${escape(evidence(fact))}</span>${basisMark(basis)}</li>`).join('');
 }
 
 const derivedIdAttributes = (fact: LocalDerivedFact): string => ` data-derived-id="${escape(fact.id)}"${fact.unknownReason === null ? '' : ` data-unknown-reason="${fact.unknownReason}"`}`;
@@ -2619,7 +2624,7 @@ export function directoryMap(derived: LocalDerivedStructure, member: LocalManife
     return mapFigure('directories', `map-directories-${k + 1}`, `Top-level directories ${k * MAP_CHUNK + 1} to ${k * MAP_CHUNK + chunk.length} of ${units.length}, by path`, boxes, arrows, asked ? FIXED_FIGURE_QUESTIONS.directories : undefined);
   });
   return {
-    main: `${mapSection('directories', 'Directory map', `${derivedNote(derived)}${coverage}${figures.map(f => f.html).join('')}<h2>Every derived fact</h2><ul class="derived-facts">${derivedEntries(derived)}</ul>`)}${remainder}`,
+    main: `${mapSection('directories', 'Directory map', `${derivedNote(derived)}${coverage}${figures.map(f => f.html).join('')}<h2>Every derived fact</h2>${basisNote(derivedBasis(derived))}<ul class="derived-facts">${derivedEntries(derived, derivedBasis(derived))}</ul>`)}${remainder}`,
     widths: figures.map(f => f.width), figures: figures.length,
   };
 }
@@ -2635,14 +2640,16 @@ function coverageRemainder(member: LocalManifestFacts, revision: string): string
     return `${open}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> ${escape(`Which files at revision ${revision} no rule read for facts is Unknown at this render: the pinned tree could not be listed.`)}</p></section>`;
   }
   const r = member.remainder;
+  // Version 3.00 (syzygy-5dhm.146): the place counts carry their basis, the recognizers over every file the tree lists.
+  const basis: Basis = { id: 'coverage-remainder', rules: member.recognizers.map(entry => ({ rule: entry.rule, ruleVersion: entry.ruleVersion })), revision, population: 'tree', name: 'manifest and infrastructure rules' };
   const line = `Files in the tree at revision ${revision}: ${r.files}. Candidates of a manifest or infrastructure rule, counted on the unit, CI pipeline and infrastructure maps whether read or not: ${r.candidates}. `
     + `Left out and not named, because a secret detector matches their path: ${r.secretPathsLeftOut}. Candidates of no rule, from which Syzygy took no declared fact, whatever they hold: ${r.notCandidates}. `
     + `The rules are ${ruleList(member.recognizers.map(entry => entry.rule))}, each at version 1.`;
   const items = r.places.map(place => (place.place === null
-    ? `<li data-remainder-place=".">${escape(`Repository root: files ${place.files}; candidates of no rule ${place.notCandidates}.`)}</li>`
-    : `<li data-remainder-place="${escape(place.place)}">${escape(`${place.place}/: files ${place.files}; candidates of no rule ${place.notCandidates}.`)}</li>`)).join('')
-    + (r.placesNotListed === 0 ? '' : `<li>${escape(`More top-level directories, counted and not listed: ${r.placesNotListed}; their files ${r.filesInPlacesNotListed}; candidates of no rule among them ${r.notCandidatesInPlacesNotListed}.`)}</li>`);
-  return `${open}<p class="map-coverage" data-epistemic="inferred">${escape(line)}</p><ul class="map-remainder">${items}</ul></section>`;
+    ? `<li data-remainder-place=".">${escape(`Repository root: files ${place.files}; candidates of no rule ${place.notCandidates}.`)}${basisMark(basis)}</li>`
+    : `<li data-remainder-place="${escape(place.place)}">${escape(`${place.place}/: files ${place.files}; candidates of no rule ${place.notCandidates}.`)}${basisMark(basis)}</li>`)).join('')
+    + (r.placesNotListed === 0 ? '' : `<li>${escape(`More top-level directories, counted and not listed: ${r.placesNotListed}; their files ${r.filesInPlacesNotListed}; candidates of no rule among them ${r.notCandidatesInPlacesNotListed}.`)}${basisMark(basis)}</li>`);
+  return `${open}<p class="map-coverage" data-epistemic="inferred">${escape(line)}</p>${basisNote(basis)}<ul class="map-remainder">${items}</ul></section>`;
 }
 
 /** The four package recognizers the unit map reads, the one the CI pipeline map reads, and the five the infrastructure map reads. */

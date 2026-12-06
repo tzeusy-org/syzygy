@@ -7,6 +7,8 @@ import { renderLocalDossier } from './dossier-site.js';
 // every expected string and count is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
+// Version 3.00 (syzygy-5dhm.146): each row ends with its basis marker, linking to the table's basis note.
+const BASIS = '<td class="row-basis"><a href="#basis-salience">salience-rank 1, top-level-unit 1 · ccccccc · files listed; tests and imports read</a></td>';
 const PAGE = 'reference/salience.html';
 const FORMULA = 'score = 4 × inbound + 1 × bits(files) + 2 × bits(tests), where bits(n) is the number of binary digits of n and bits(0) is 0; a term that is Unknown adds nothing';
 
@@ -42,10 +44,10 @@ describe('the salience reference page (version 2.80)', () => {
     expect(page).toContain('<p class="salience-term" data-salience-term="tests" data-salience-term-state="unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> The test names are Unknown at this render, so no test-name count is established and the term adds nothing to any score.</p>');
     expect(page).not.toContain('data-salience-term="files"');
     expect(page).toContain('<caption>Top-level units by score: 2 units ranked; 3 more units the derived structure counts and does not list, and so not ranked</caption>');
-    expect(page).toContain('<tr><th scope="col">Rank</th><th scope="col">Unit</th><th scope="col">Score</th><th scope="col">Units importing it</th><th scope="col">Files</th><th scope="col">Test names</th></tr>');
+    expect(page).toContain('<tr><th scope="col">Rank</th><th scope="col">Unit</th><th scope="col">Score</th><th scope="col">Units importing it</th><th scope="col">Files</th><th scope="col">Test names</th><th scope="col">Basis</th></tr>');
     expect(page).toContain('<tr data-salience-unit="core" data-salience-rank="1" data-epistemic="inferred"><td>1</td><th scope="row">core/ <span class="derived-mark">Derived by Syzygy</span>'
       + `<span class="visually-hidden ev"> Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision ${REV}: 4 × 2 + 1 × bits(40) = 8 + 6 = 14; the test-name count is Unknown and adds nothing.</span></th>`
-      + '<td>14</td><td data-salience-floor="true">at least 2</td><td>40</td><td data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable">Unknown</td></tr>');
+      + '<td>14</td><td data-salience-floor="true">at least 2</td><td>40</td><td data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable">Unknown</td>' + BASIS + '</tr>');
     expect(page).toContain('<th scope="row">a&lt;b/ ');
     expect(page).not.toContain('a<b');
     expect(page.indexOf('data-salience-rank="1"')).toBeLessThan(page.indexOf('data-salience-rank="2"'));
@@ -64,7 +66,7 @@ describe('the salience reference page (version 2.80)', () => {
     const member: LocalSalience = { ...MEMBER, terms: { inbound: { state: 'complete', importFactsSha256: 'e'.repeat(64) }, files: { state: 'partial' }, tests: { state: 'partial' } },
       units: [{ rank: 1, unit: 'core', score: 12, inbound: 2, files: null, tests: 3 }] };
     const page = site(member).get(PAGE)!;
-    expect(page).toContain('<td>12</td><td>2</td><td data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent">Unknown</td><td data-salience-floor="true">at least 3</td></tr>');
+    expect(page).toContain('<td>12</td><td>2</td><td data-epistemic="unknown" data-unknown-reason="mapping-coverage-absent">Unknown</td><td data-salience-floor="true">at least 3</td>' + BASIS + '</tr>');
     expect(page).toContain('4 × 2 + 2 × bits(3) = 8 + 4 = 12; the file count is Unknown and adds nothing.');
     expect(page).toContain('an import between two packages under one unit counting nowhere');
   });

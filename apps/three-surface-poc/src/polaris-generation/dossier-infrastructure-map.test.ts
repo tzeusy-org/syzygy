@@ -7,6 +7,10 @@ import { renderLocalDossier } from './dossier-site.js';
 // here; every expected string, count and identity is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
+// Version 3.00 (syzygy-5dhm.146): the remainder's basis note, and the marker ending each place.
+const RULES_VERSIONED = 'npm-package-manifest version 1, cargo-manifest version 1, python-project-manifest version 1, go-module-manifest version 1, github-actions-workflow version 1, compose-file version 1, kubernetes-manifest version 1, terraform-configuration version 1, makefile version 1, cmake-lists version 1';
+const NOTE = `<p class="basis-note" id="basis-coverage-remainder" data-basis-population="tree">Basis of each count below: computed by Syzygy by rules ${RULES_VERSIONED}, at revision ${REV}, over every file the pinned tree lists, read from its paths and modes alone; files the run&#39;s screen withholds are counted, so a copy of the tree without them holds fewer, and a path a secret detector matches is counted apart and named nowhere.</p>`;
+const MARK = ' <a class="row-basis" href="#basis-coverage-remainder">(basis: manifest and infrastructure rules · ccccccc · every file listed)</a>';
 const POLICY = { policyId: 'POLARIS-DOSSIER-SCREENING-POLICY', policyVersion: '2.0.0', sha256: 'a'.repeat(64) };
 const RULES = ['npm-package-manifest', 'cargo-manifest', 'python-project-manifest', 'go-module-manifest', 'github-actions-workflow',
   'compose-file', 'kubernetes-manifest', 'terraform-configuration', 'makefile', 'cmake-lists'];
@@ -153,9 +157,9 @@ describe('the coverage remainder on the directory map\'s page (infrastructure re
     const remainder = sectionAt(page, '<section id="coverage-remainder"');
     expect(page.indexOf(remainder)).toBe(page.indexOf(map) + map.length);
     expect(remainder).toBe(`${OPEN}<p class="map-coverage" data-epistemic="inferred">Files in the tree at revision ${REV}: 10. Candidates of a manifest or infrastructure rule, counted on the unit, CI pipeline and infrastructure maps whether read or not: 5. `
-      + `Left out and not named, because a secret detector matches their path: 1. Candidates of no rule, from which Syzygy took no declared fact, whatever they hold: 4. The rules are ${RULE_WORDS}, each at version 1.</p>`
-      + '<ul class="map-remainder"><li data-remainder-place=".">Repository root: files 3; candidates of no rule 1.</li><li data-remainder-place=".github">.github/: files 1; candidates of no rule 0.</li>'
-      + '<li data-remainder-place="infra">infra/: files 2; candidates of no rule 1.</li><li data-remainder-place="src">src/: files 3; candidates of no rule 2.</li></ul></section>');
+      + `Left out and not named, because a secret detector matches their path: 1. Candidates of no rule, from which Syzygy took no declared fact, whatever they hold: 4. The rules are ${RULE_WORDS}, each at version 1.</p>${NOTE}`
+      + `<ul class="map-remainder"><li data-remainder-place=".">Repository root: files 3; candidates of no rule 1.${MARK}</li><li data-remainder-place=".github">.github/: files 1; candidates of no rule 0.${MARK}</li>`
+      + `<li data-remainder-place="infra">infra/: files 2; candidates of no rule 1.${MARK}</li><li data-remainder-place="src">src/: files 3; candidates of no rule 2.${MARK}</li></ul></section>`);
     expect(remainder).not.toContain('<figure');
     expect(remainder).not.toContain('data-epistemic="unknown"');
   });
@@ -168,7 +172,7 @@ describe('the coverage remainder on the directory map\'s page (infrastructure re
     };
     const listed = sectionAt(site(derived(0, []), member([], {}, many)).get('maps/directories.html')!, '<section id="coverage-remainder"');
     expect(listed.match(/<li data-remainder-place=/gu)).toHaveLength(251);
-    expect(listed.endsWith('<li data-remainder-place="d249">d249/: files 1; candidates of no rule 1.</li><li>More top-level directories, counted and not listed: 10; their files 10; candidates of no rule among them 10.</li></ul></section>')).toBe(true);
+    expect(listed.endsWith(`<li data-remainder-place="d249">d249/: files 1; candidates of no rule 1.${MARK}</li><li>More top-level directories, counted and not listed: 10; their files 10; candidates of no rule among them 10.${MARK}</li></ul></section>`)).toBe(true);
     const missing = site({ state: 'missing', revision: REV, unknownReason: 'missing-evidence' }, member([], {}, SCENARIO)).get('maps/directories.html')!;
     expect(sectionAt(missing, '<section id="computed-map"')).toContain('Not established.');
     expect(sectionAt(missing, '<section id="coverage-remainder"')).toBe(sectionAt(site(derived(3, [['.github', 1], ['infra', 2], ['src', 3]]), member([], {}, SCENARIO)).get('maps/directories.html')!, '<section id="coverage-remainder"'));
@@ -178,7 +182,7 @@ describe('the coverage remainder on the directory map\'s page (infrastructure re
     const unknown = site(derived(1, []), { format: 'polaris-dossier-manifest-facts/2', state: 'unknown', why: 'the pinned tree could not be listed (object-missing)' }).get('maps/directories.html')!;
     expect(sectionAt(unknown, '<section id="coverage-remainder"')).toBe(`${OPEN}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> Which files at revision ${REV} no rule read for facts is Unknown at this render: the pinned tree could not be listed.</p></section>`);
     const odd = site(derived(0, []), member([], {}, { ...NO_REMAINDER, places: [{ place: null, files: 0, notCandidates: 0 }, { place: 'a<b&"c', files: 1, notCandidates: 1 }] })).get('maps/directories.html')!;
-    expect(odd).toContain('<li data-remainder-place="a&lt;b&amp;&quot;c">a&lt;b&amp;&quot;c/: files 1; candidates of no rule 1.</li>');
+    expect(odd).toContain(`<li data-remainder-place="a&lt;b&amp;&quot;c">a&lt;b&amp;&quot;c/: files 1; candidates of no rule 1.${MARK}</li>`);
   });
 });
 

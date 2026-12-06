@@ -207,6 +207,14 @@ const afterLegend = (page: string, length: number): string => {
 /** A page with its ribbon and the ribbon's rules taken out. */
 const withoutRibbon = (page: string): string => page.replace(/<nav class="example-ribbon"[^]*?<\/nav>/u, '').replace(/\.example-ribbon\{[^]*?\.example-passes-by\{[^}]*\}/u, '');
 
+/** Version 3.00 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
+ * render whatever the draft's schema; removing exactly those gives back the earlier version's bytes, so nothing else moved. */
+const withoutBasis = (body: string): string => body
+  .replace(/<p class="basis-note" id="basis-[a-z-]+" data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
+  .replaceAll('<th scope="col">Basis</th>', '')
+  .replace(/<td class="row-basis"><a href="#basis-[a-z-]+">[^<]*<\/a><\/td>/gu, '')
+  .replace(/ <a class="row-basis" href="#basis-[a-z-]+">[^<]*<\/a>/gu, '');
+
 describe('the running example: check (version 2.66)', () => {
   it('passes the first scenario\'s draft, and it and the same draft without `example` report the same findings', async () => {
     expect(await findingsOf(A, exampleDraft(SAVING))).toEqual(PASSED);
@@ -648,19 +656,19 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     const walk = (dir: string): void => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
         const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full); else digests[path.relative(out.report.site, full)] = createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+        if (entry.isDirectory()) walk(full); else digests[path.relative(out.report.site, full)] = createHash('sha256').update(entry.name.endsWith('.html') ? withoutBasis(fs.readFileSync(full, 'utf8')) : fs.readFileSync(full)).digest('hex');
       }
     };
     walk(out.report.site);
-    const index = fs.readFileSync(path.join(out.report.site, 'index.html'), 'utf8');
+    const index = withoutBasis(fs.readFileSync(path.join(out.report.site, 'index.html'), 'utf8'));
     const legacyNotice = '<p>Pillars not accounted</p>';
     expect(index.split(legacyNotice)).toHaveLength(2);
     expect(createHash('sha256').update(index.replace(legacyNotice, '')).digest('hex')).toBe(STORED_RENDER_DIGESTS['index.html']);
     expect(digests).toEqual({
       ...STORED_RENDER_DIGESTS,
       'index.html': '62e17b7b8bc410ca064788444848da1669ea698c953e704b0fc74fed4c6d9c28',
-      'size-report.html': '07ae803c5411fa678f94da6d0c346947be43998e4485f77e7ba8af9e4ec44efc',
-      'size-report.json': '85ef8fe6b16ae13e59896b213111681a4cbeac4e2659512802ec7f35f93e2987',
+      'size-report.html': '3340f4eafb3151402fc69b5db5e33e72cc4527063e19d802db32f18a2193fb10',
+      'size-report.json': 'd2f22601810ae2cebd407ee9dde18dfa5d0691fc1524ca769437730d1e1d762a',
     });
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });

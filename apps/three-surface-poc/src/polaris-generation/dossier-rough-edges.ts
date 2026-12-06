@@ -1,4 +1,5 @@
 import type { LocalRoughEdgeMarker, LocalRoughEdges, LocalRoughEdgesFile } from '@syzygy/polaris-generation-core/live';
+import { BASIS_HEAD, basisCell, basisNote, type Basis } from './dossier-basis.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
 /** The rough-edges reference page (REQ-polaris-generation-034 version 2.43, syzygy-5dhm.46): the TODO, FIXME, HACK, deprecation and
@@ -80,11 +81,13 @@ export function roughEdgesPage(member: LocalRoughEdges, revision: string): strin
   ];
   const coverage = `<p class="map-coverage" data-epistemic="observed">${escape(clauses.join(' '))}</p>`;
 
-  const head = `<tr><th scope="col">Unit</th><th scope="col">Files read</th>${MARKER_KINDS.map(k => `<th scope="col">${escape(k.heading)}</th>`).join('')}<th scope="col">All markers</th></tr>`;
-  const rows = member.units.map(u => `<tr data-rough-edges-unit="${escape(u.unit ?? '.')}" data-epistemic="observed"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td>${MARKER_KINDS.map(k => `<td>${u.byKind[k.kind] ?? 0}</td>`).join('')}<td>${u.markers}</td></tr>`).join('');
+  // Version 3.00 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
+  const basis: Basis = { id: 'rough-edges-units', rules: [{ rule: r.rule, ruleVersion: r.ruleVersion }, member.unitRule], revision, population: 'read' };
+  const head = `<tr><th scope="col">Unit</th><th scope="col">Files read</th>${MARKER_KINDS.map(k => `<th scope="col">${escape(k.heading)}</th>`).join('')}<th scope="col">All markers</th>${BASIS_HEAD}</tr>`;
+  const rows = member.units.map(u => `<tr data-rough-edges-unit="${escape(u.unit ?? '.')}" data-epistemic="observed"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td>${MARKER_KINDS.map(k => `<td>${u.byKind[k.kind] ?? 0}</td>`).join('')}<td>${u.markers}</td>${basisCell(basis)}</tr>`).join('');
   const table = member.units.length === 0
     ? '<p>No source file was read for markers, so no unit has a row.</p>'
-    : `<div class="table-scroll"><table class="rough-edges-units"><caption>${escape(`Markers per unit, as counts of what the rule read: ${counted(member.units.length, 'unit', 'units')} with a source file read`)}${member.unitsNotListed === 0 ? '' : escape(`; ${counted(member.unitsNotListed, 'more unit', 'more units')} counted and not listed`)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+    : `${basisNote(basis)}<div class="table-scroll"><table class="rough-edges-units"><caption>${escape(`Markers per unit, as counts of what the rule read: ${counted(member.units.length, 'unit', 'units')} with a source file read`)}${member.unitsNotListed === 0 ? '' : escape(`; ${counted(member.unitsNotListed, 'more unit', 'more units')} counted and not listed`)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
   // The table counts only files read for markers, so the Unknown files, and the files left out for a secret path, are named beside it as
   // missing from every row, never as zero (R-ROUGH-EDGES-1 F10).
   const unread = r.unknown + r.secretPathsLeftOut;
