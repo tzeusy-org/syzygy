@@ -2670,6 +2670,49 @@ describe('check: question-kind advice per major unit (version 2.32)', () => {
   });
 });
 
+// REQ-polaris-generation-034 version 2.102 (syzygy-5dhm.132): the structural question-kind coverage on check's report. Expected values are
+// literals written from the specification. The fixture tree's major units are the whole repository, `src` and `docs`; `p1` cites
+// `src/kestrel.c` and `p2` cites `docs/notes.txt`.
+describe('check: question-kind coverage per major unit (version 2.102)', () => {
+  const checked = async (draft: Draft) => {
+    const run = await briefedRun();
+    writeDraft(run, draft);
+    return { run, result: report(await checkDraft(run, {}, deps())) };
+  };
+
+  it('is Unknown, never six gaps, for a draft before page types, and moves no outcome or record', async () => {
+    const { run, result } = await checked(mutate(() => {}));
+    expect(result.outcome).toBe('passed');
+    expect(result.questionKindCoverageAdvice).toMatchObject({ state: 'unknown',
+      why: 'this draft\'s schema has no page types, so its sections carry no kind to decide what they answer; page types are a member of draft schema polaris-dossier-local-draft-v24 and later' });
+    expect(result.questionKindCoverageAdvice?.note.startsWith('Report only: it sets no outcome and is not stored in the check record.')).toBe(true);
+    for (const file of ['checks/rev-0.json', 'steps.jsonl']) expect(read(run, file)).not.toContain('questionKindCoverage');
+  });
+
+  it('names, per major unit, the kinds no place answers, from the page type and the place\'s own citations', async () => {
+    const typed = (pageType: string) => mutate((d) => {
+      d.schemaVersion = 'polaris-dossier-local-draft-v24';
+      d.sections[0].pageType = pageType;
+      d.sections[0].viewOmitted = 'The text states it.';
+    });
+    const { run, result } = await checked(typed('runtime'));
+    // Report only: the same draft with a page type that answers another kind has other gaps and the same outcome and findings, and no
+    // record names the member.
+    const other = (await checked(typed('building-blocks'))).result;
+    expect(JSON.stringify(other.questionKindCoverageAdvice)).not.toBe(JSON.stringify(result.questionKindCoverageAdvice));
+    expect([result.outcome, result.findings]).toEqual([other.outcome, other.findings]);
+    for (const file of ['checks/rev-0.json', 'steps.jsonl']) expect(read(run, file)).not.toContain('questionKindCoverage');
+    const coverage = result.questionKindCoverageAdvice as { readonly state: string; readonly units: readonly { readonly unit: string; readonly gaps: readonly string[] }[] };
+    expect(coverage.state).toBe('derived');
+    // The introduction (purpose) cites src/kestrel.c; core-ideas, now a runtime page (mechanism), cites src/kestrel.c and docs/notes.txt.
+    expect(coverage.units.map(({ unit, gaps }) => ({ unit, gaps }))).toEqual([
+      { unit: '.', gaps: ['structure', 'rationale', 'change', 'limits'] },
+      { unit: 'src', gaps: ['structure', 'rationale', 'change', 'limits'] },
+      { unit: 'docs', gaps: ['purpose', 'structure', 'rationale', 'change', 'limits'] },
+    ]);
+  });
+});
+
 // REQ-polaris-generation-034 version 2.36. These are ordinary check invocations over the pinned fixture.
 describe('check: source-example advice', () => {
   const v13 = 'polaris-dossier-local-draft-v13';
