@@ -4,10 +4,10 @@
 
 ## D1. The version label, the predecessor and the numbers
 
-- [Observed] Main's newest REQ-034 is computed-count basis 2.101 (row A-415, `dossier-computed-count-basis`, tag `polaris-dossier-computed-count-basis-v2.101`). This version takes 2.102, tag `polaris-dossier-house-style-v2.102`, and adoption row A-416.
+- [Observed] Main's newest REQ-034 is computed-count basis 2.101 (row A-415, `dossier-computed-count-basis`, tag `polaris-dossier-computed-count-basis-v2.101`). This version takes 2.102, tag `polaris-dossier-house-style-v2.102`, and adoption row A-417.
 - [Observed] This version is built over 2.101 by the anchored script `docs/evidence/syzygy-5dhm-36/house_style_build_spec.py`: its two paragraphs come after 2.101's computed-count basis paragraph, and its three scenarios come last.
 - [Observed] Main's newest operator-agent brief is `polaris-dossier-brief-v38` (quantitative figures, issuing schema `polaris-dossier-local-draft-v30`); brief v39 (`polaris-dossier-brief-v39`) changes no schema, so it issues schema v30 too. Historical v1/unmarked runs continue to issue brief v35 and schema v27, and retained brief v38 runs stay valid at reverification.
-- [Observed] REQ-034 goes from 598 to 601 scenarios, and Polaris from 953 to 956, as `scripts/count_polaris_effective_scenarios.py` counts once row A-416 lands.
+- [Observed] REQ-034 goes from 598 to 601 scenarios, and Polaris from 953 to 956, as `scripts/count_polaris_effective_scenarios.py` counts once row A-417 lands.
 
 ## D2. A versioned record, pinned by digest
 
@@ -52,7 +52,7 @@
 
 ## Review
 
-[Observed] One independent fresh-context review (CC-REV-4), `docs/reviews/syzygy-5dhm-36/R-HSTY-SPEC-1-RAW.md`, over `3f2fc94d7` with the initial v2.85 spec at sha256 `f966ea666794779c0ffc3663561003b10952f93f616e726b383f0795d903b00f`, records `CONFIRM WITH EXCEPTIONS` (line 2): one blocking finding and seven notes. Each is dispositioned below. The repaired house-style text, re-composed by the same anchored script over 2.101 with brief v39 wired in `brief.ts`, is the one adoption row A-416 binds; no confirmation round is run (one non-gating review under D10).
+[Observed] One independent fresh-context review (CC-REV-4), `docs/reviews/syzygy-5dhm-36/R-HSTY-SPEC-1-RAW.md`, over `3f2fc94d7` with the initial v2.85 spec at sha256 `f966ea666794779c0ffc3663561003b10952f93f616e726b383f0795d903b00f`, records `CONFIRM WITH EXCEPTIONS` (line 2): one blocking finding and seven notes. Each is dispositioned below. The repaired house-style text, re-composed by the same anchored script over 2.101 with brief v39 wired in `brief.ts`, is the one adoption row A-417 binds; no confirmation round is run (one non-gating review under D10).
 
 1. Blocking, repaired. The lead said "every rule above holds", but the house style sits before the labelling, citation, quotation and readability rules. It now reads "every other rule here holds". The record is re-encoded, and its new digest is in the spec and the test.
 2. Note, repaired. `tasks.md` ticked the adoption row only once it existed.
