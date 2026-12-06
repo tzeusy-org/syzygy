@@ -100,10 +100,16 @@ describe('benchmark protocol version 4 scripts', () => {
     fs.mkdirSync(path.join(fakeRoot, 'docs/evidence/syzygy-5dhm-144'), { recursive: true });
     fs.copyFileSync(path.join(ROOT, freezeRel), path.join(fakeRoot, freezeRel));
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(fakeRoot, 'node_modules'), 'dir');
-    for (const part of freeze.parts) {
-      const dst = path.join(fakeRoot, part.path);
+    // Name the frozen workspace rule inputs so their changes select this integration test.
+    const frozenPaths = new Set([
+      'packages/polaris-dossier/src/benchmark-win-rule-v4.ts',
+      'packages/polaris-dossier/src/benchmark-win-rule.ts',
+      ...freeze.parts.map((part) => part.path),
+    ]);
+    for (const relPath of frozenPaths) {
+      const dst = path.join(fakeRoot, relPath);
       fs.mkdirSync(path.dirname(dst), { recursive: true });
-      fs.copyFileSync(path.join(ROOT, part.path), dst);
+      fs.copyFileSync(path.join(ROOT, relPath), dst);
     }
     const recordPath = path.join(fakeRoot, 'record.json');
     fs.writeFileSync(recordPath, '{}\n');
