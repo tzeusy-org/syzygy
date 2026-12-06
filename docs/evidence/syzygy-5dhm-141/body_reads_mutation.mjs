@@ -11,7 +11,7 @@ const BODIES = `${SRC}/body-reads.ts`;
 const RENDER = `${SRC}/render.ts`;
 const CHECK = `${SRC}/check.ts`;
 const MEMBER = `${SRC}/doc-references.ts`;
-const TESTS = [`${SRC}/body-reads.test.ts`];
+const TESTS = [`${SRC}/body-reads.test.ts`, `${SRC}/check.test.ts`];
 
 // [id, layer, file, old, new]
 const MUTANTS = [
@@ -24,11 +24,14 @@ const MUTANTS = [
   ['M5-changelog-own-reads', 'render', RENDER, 'changelogTimeline: await renderChangelogTimeline(clonePath, pinned, deps, screen, consented, reader, bodies.read),', 'changelogTimeline: await renderChangelogTimeline(clonePath, pinned, deps, screen, consented, reader),'],
   ['M6-shared-session-not-closed', 'render', RENDER, '  } finally {\n    await bodies.close();\n  }\n}', '  } finally {\n    void bodies;\n  }\n}'],
   ['M7-manifest-reads-per-call', 'render', RENDER, '(own) => deriveManifestFacts({ entries, screen, consented, read: own })', '() => { const r = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, \'.git\'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT }); return deriveManifestFacts({ entries, screen, consented, read: async (p) => (await r.readBlobs([p]))[0]! }); }'],
-  // The check: manifests and tests at 1 MiB, imports at 256 KiB.
-  ['M8-imports-at-1MiB', 'check', CHECK, 'importFacts = await deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports.read });', 'importFacts = await deriveImportFacts({ entries, screen, consented, manifestFacts, read: bodies.read });'],
-  ['M9-tests-at-256KiB', 'check', CHECK, 'const testNames = await deriveTestNames({ entries, screen, consented, read: bodies.read });', 'const testNames = await deriveTestNames({ entries, screen, consented, read: imports.read });'],
-  ['M10-import-session-not-closed', 'check', CHECK, '    } finally {\n      await imports.close();\n    }', '    } finally {\n      void imports;\n    }'],
-  ['M11-import-bound-1MiB', 'check', CHECK, 'const imports = openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT);', 'const imports = openBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT);'],
+  // The check: manifests, tests, reference tables and harvests through one 1 MiB session; imports through their own 256 KiB one.
+  ['M8-imports-at-1MiB', 'check', CHECK, '(imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports })', '(imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read })'],
+  ['M9-tests-at-256KiB', 'check', CHECK, "    const testNames = await deriveTestNames({ entries, screen, consented, read });\n    return { manifestFacts, importFacts, testNames };", "    const testNames = await withBodyReads(undefined, () => openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT), (t) => deriveTestNames({ entries, screen, consented, read: t }));\n    return { manifestFacts, importFacts, testNames };"],
+  ['M10-import-session-shared-not-own', 'check', CHECK, 'const importFacts = await withBodyReads(undefined, () =>', 'const importFacts = await withBodyReads(read, () =>'],
+  ['M11-import-bound-1MiB', 'check', CHECK, 'openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT),', 'openBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT),'],
+  ['M13-pack-reads-per-call', 'check', CHECK, 'const packInputs = { entries, screen, consented: checked.contentClasses, read: bodies.read };', "const packReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });\n          const packInputs = { entries, screen, consented: checked.contentClasses, read: async (filePath: string) => (await packReader.readBlobs([filePath]))[0]! };"],
+  ['M14-check-session-not-shared', 'check', CHECK, 'consented: checked.contentClasses, read: bodies.read,\n', 'consented: checked.contentClasses,\n'],
+  ['M15-check-session-not-closed', 'check', CHECK, '      } finally {\n        await bodies.close();\n      }', '      } finally {\n        void bodies;\n      }'],
   // Screening is unchanged and still refuses: the excluded-body arm.
   ['M12-excluded-body-admitted', 'screen', MEMBER, "if (screened.kind === 'excluded')", "if (screened.kind === ('never' as string))"],
 ];
