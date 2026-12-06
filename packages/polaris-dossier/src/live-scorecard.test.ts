@@ -94,8 +94,13 @@ describe('the frozen questions file', () => {
 });
 
 describe('the scorecard over the fixture runs', () => {
-  const result = scoreFiles(QUESTIONS_FILE, ALL_RECORDS, ALL_GRADES);
-  const card = result.ok ? result.scorecard as Record<string, any> : undefined;
+  // Built in beforeAll, never at describe time: a throw there would report zero tests and score a mutant as survived.
+  let result: ReturnType<typeof scoreFiles>;
+  let card: Record<string, any> | undefined;
+  beforeAll(() => {
+    result = scoreFiles(QUESTIONS_FILE, ALL_RECORDS, ALL_GRADES);
+    card = result.ok ? result.scorecard as Record<string, any> : undefined;
+  });
 
   it('scores successor-policy runs at the corpus pin, and lists the others apart with their reasons', () => {
     expect(result.ok).toBe(true);
@@ -238,6 +243,8 @@ describe('the path guard and the read refusals, over a scratch tree', () => {
     expect(refusals(QUESTIONS_FILE, [at('plain', run('a'), 'record.json')], [at('run-y.sessions', 'g.json')])).toEqual(['grade 1: path-through-private-directory']);
     expect(refusals(at('run-x.agents', 'q.json'), [at('plain', run('a'), 'record.json')], [])).toEqual(['questions: path-through-private-directory']);
     expect(readQuestionsFile(at('run-x.agents', 'q.json'))).toEqual({ ok: false, refusals: ['questions: path-through-private-directory'] });
+    // Refused as written, before the directory is resolved: this one does not exist.
+    expect(refusals(QUESTIONS_FILE, [at('run-z.agents', run('a'), 'record.json')], [])).toEqual(['record 1: path-through-private-directory']);
   });
 
   it('refuses a directory link into a private directory by its real path', () => {
