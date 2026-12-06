@@ -234,7 +234,21 @@ describe('session usage (REQ-polaris-generation-033 v2.45 and v2.103)', () => {
       expect([name, read.sessions[2].model]).toEqual([name, { state: 'unknown', why: 'response-without-model' }]);
       expect([name, read.total.model]).toEqual([name, { state: 'unknown', why: 'response-without-model' }]);
     }
-    // Missing model on one line of a multi-line response, or alongside a differing response, still yields response-without-model.
+    // Same-id multi-line response where one line carries a valid model and another line with the same id omits model yields response-without-model.
+    fs.rmSync(`${run}.agents`, { recursive: true, force: true });
+    fs.rmSync(path.join(run, 'launched.json'), { force: true });
+    fs.rmSync(path.join(run, 'run.json'), { force: true });
+    fixture();
+    transcript('fidelity', 'f.jsonl', lines(
+      assistant('msg_F', '2026-11-27T11:30:00.000Z', usage(50, 50, 50, 50)),
+      assistant('msg_F', '2026-11-27T11:30:01.000Z', usage(100, 100, 100, 100), { model: undefined }),
+    ));
+    const sameIdMissing = sessionUsage(run) as Doc;
+    expect(sameIdMissing.sessions[2].responses).toBe(1);
+    expect(sameIdMissing.sessions[2].model).toEqual({ state: 'unknown', why: 'response-without-model' });
+    expect(sameIdMissing.total.model).toEqual({ state: 'unknown', why: 'response-without-model' });
+
+    // Missing model alongside a differing response still yields response-without-model.
     fs.rmSync(`${run}.agents`, { recursive: true, force: true });
     fs.rmSync(path.join(run, 'launched.json'), { force: true });
     fs.rmSync(path.join(run, 'run.json'), { force: true });
@@ -246,6 +260,22 @@ describe('session usage (REQ-polaris-generation-033 v2.45 and v2.103)', () => {
     const mixed = sessionUsage(run) as Doc;
     expect(mixed.sessions[2].model).toEqual({ state: 'unknown', why: 'response-without-model' });
     expect(mixed.total.model).toEqual({ state: 'unknown', why: 'response-without-model' });
+  });
+
+  it('prefers the first unknown role over some-differ in total.model', () => {
+    fixture();
+    // author: some-differ; inventory: no-responses; fidelity: response-without-model; design: all-on-declared-model.
+    transcript('author', 'main/subagents/agent-1.jsonl', lines(assistant('msg_C', '2026-11-27T10:10:00.000Z', usage(7, 20, 300, 0), { model: OTHER_MODEL })));
+    transcript('inventory', 'i.jsonl', lines(user('2026-11-27T10:50:00.000Z')));
+    transcript('fidelity', 'f.jsonl', lines(assistant('msg_F', '2026-11-27T11:30:00.000Z', usage(100, 100, 100, 100), { model: undefined })));
+    const read = sessionUsage(run) as Doc;
+    expect(read.sessions.map((s: Doc) => [s.role, s.model])).toEqual([
+      ['author', { state: 'some-differ' }],
+      ['inventory', { state: 'unknown', why: 'no-responses' }],
+      ['fidelity', { state: 'unknown', why: 'response-without-model' }],
+      ['design', ALL_DECLARED],
+    ]);
+    expect(read.total.model).toEqual({ state: 'unknown', why: 'no-responses' });
   });
 
   it('emits Unknown (no-declared-model or declared-model-unreadable) when run.json is missing, unreadable, invalid, over bound, or special', () => {

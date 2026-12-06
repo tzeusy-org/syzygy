@@ -6,6 +6,7 @@ import { tempDir } from '@syzygy/test-kit';
 import { FIXTURE_SCREEN, LATER, REAL_ROOT, fixtureSources, fullFixtureRun, makeClone } from './full-run.testkit.js';
 import type { DossierRenderer } from './render.js';
 import { closeRun, type CloseDeps } from './close.js';
+import { projectCostLedgerRow } from './cost-ledger.js';
 import { writeLaunchedMarker } from './launched.js';
 import { COST_NOT_IN_RECORD, COST_RECORD_UNREADABLE, runStatus } from './status.js';
 
@@ -140,5 +141,14 @@ describe('close session usage and the cost line (REQ-polaris-generation-033 v2.4
     fs.writeFileSync(record(), JSON.stringify(leakedModel));
     const badModel = runStatus(run, () => LATER);
     expect(badModel.ok && badModel.report.cost).toBe(COST_RECORD_UNREADABLE);
+
+    // Cost ledger projection accepts valid v2.103 and v2.45 records, and yields session-usage-unreadable on malformed or mixed model shapes.
+    const ledgerOf = (entry: Doc) => projectCostLedgerRow({ runId: entry.runId, closedAt: entry.closedAt, sessionUsage: entry.sessionUsage });
+    expect(ledgerOf(doc).tokens).toEqual({ label: 'Inferred', value: 1_110 });
+    expect(ledgerOf(v245).tokens).toEqual({ label: 'Inferred', value: 1_110 });
+    expect(ledgerOf(leakedModel).tokens).toEqual({ label: 'Unknown', why: 'session-usage-unreadable' });
+    const mixedModel = structuredClone(doc);
+    delete mixedModel.sessionUsage.total.model;
+    expect(ledgerOf(mixedModel).tokens).toEqual({ label: 'Unknown', why: 'session-usage-unreadable' });
   });
 });
