@@ -68,8 +68,14 @@ describe('the benchmark win rule', () => {
     expect(verdict.reported.claimsNeededPerArm).toBe(445);
   });
 
+  it('passes truth at equal error rates, none included', () => {
+    expect(verdictOf(edit((record) => { record.claims.polaris = tally(40, 0, 0); record.claims.opponent = tally(40, 0, 0, 3); })).terms.truth)
+      .toEqual({ outcome: 'pass', why: 'claim error rate 0/40 is no higher than 0/40', against: 'full-reach' });
+  });
+
   it('holds a sample under the floor unresolved, and a missing sample unknown', () => {
-    expect(verdictOf(edit((record) => { record.claims.opponent = tally(39, 0, 0); })).terms.truth.outcome).toBe('unresolved');
+    // The opponent errs more, which would pass, but its sample is under the floor.
+    expect(verdictOf(edit((record) => { record.claims.opponent = tally(39, 5, 0); })).terms.truth).toEqual({ outcome: 'unresolved', why: 'a claim sample is under the floor of 40 (polaris 40, opponent 39)', against: 'full-reach' });
     expect(verdictOf(edit((record) => { record.claims.polaris = null; })).terms.truth.outcome).toBe('unknown');
   });
 
