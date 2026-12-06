@@ -5,10 +5,10 @@ meant to cover. It is the `FIRST_SPEC_CANDIDATE` of the launch gate whose
 parameters are in `PARAMETERS.md` beside it. It is a draft for the gate to
 judge, not a specification and not an adoption.
 
-Words: **materialize** is used here only in doctrine's sense, a worker acting
-on scheduled work and producing the change (vision.md, architecture.md).
-Syzygy's own act of writing a record of work it dispatched is called
-**recording the dispatch**.
+**Commission** is the effect on the approved Proposal and scheduler that
+RFC1-29 defines, including the immutable Commission record. **Materialize**
+means a worker acts on scheduled work and produces the change (VIS-5).
+Recording a dispatch preserves evidence of the commission and its warrant.
 
 ## What the specification is
 
@@ -32,24 +32,33 @@ Syzygy's own act of writing a record of work it dispatched is called
   (client-rendered facts are the shared model's facts), 060 (one design
   language and epistemic encoding) and 064 (commit joins by exact
   identifier tokens).
-- **Coverage:** every clause of RFC-0008 maps either to a requirement or
-  scenario in this change, or to a reviewed not-applicable judgment recorded
-  as an adoption row (RFC8-32).
+- **Coverage:** each observable consequence in RFC-0008's coverage scope
+  maps to an adopted requirement or scenario, or to a reviewed and adopted
+  N/A judgment in `decisions/` (RFC8-32, VIS-4).
 
 ## Prerequisites
 
-Each must be settled, by an adoption row or an amended contract, before the
-specification is written. The remediation brief beside this file tracks
-them.
+[Observed] The installed contracts settle the first specification's shape
+prerequisites. The schemas and the starting mapping remain deliverables of
+the specification. Their adoption and implementation are later steps.
 
-1. One owner for the `.syzygy/work/**` record schemas (needed by G2).
-2. The queue for approved intent not yet dispatched (RFC8 §8 q2), or a
-   recorded decision that the first spec has no such queue.
-3. Whether Unknown-provenance work shows by default (RFC8 §8 q4).
-4. One home for the mapping from tracker statuses to Trajectory's status
-   vocabulary.
-5. A distinct contract word for recording a dispatch, so "materialize" keeps
-   doctrine's meaning.
+1. RFC3-24 and RFC-0008 §7 delegate the plan, queue, commission and
+   compaction schemas to the adopted Trajectory specification (A-401).
+   RFC4-18/19 govern the separate durable Execution Record envelope.
+2. Approved intent awaiting commission enters through the recorded queue
+   act (RFC1-28, RFC8-7, A-394).
+3. RFC8-23 pins Unknown-provenance in a fleet-day account. Ordinary boards
+   may filter it with a hidden count (A-395, A-404).
+4. RFC-0008 §7 delegates the starting substrate-status mapping to the
+   specification. RFC8-14 and RFC3-16(a) govern each project's effective
+   mapping policy (A-396, A-402).
+5. RFC1-29 governs commission and VIS-5 governs worker materialization
+   (A-398, A-405).
+
+RFC8-2(c) places the bounded fleet-day account in V0. RFC8-13/16 govern
+normalized liveness and its absences. RFC8-20 governs V0 capture and
+display, and the V1 telemetry boundary. The first specification
+uses these contract choices and identifies their observable scenarios.
 
 ## Goals, in order
 
@@ -62,29 +71,75 @@ earlier one.
   and the route that would settle it (VIS-2), in the human page and the
   machine endpoint alike. At V0 the fifth answer says what verification
   evidence exists and that no verdict is computed. Depends on nothing new.
-- **G2 — Dispatched work carries its intent.** When work is dispatched from
-  an adopted spec delta, the dispatch is recorded under `.syzygy/work/` with
-  the requirement and the specification revision that warranted it, so the
-  "why" of that item is Observed rather than Unknown. Work no record explains
-  renders by the stated rule of prerequisite 3. Depends on prerequisites 1,
-  2, 3 and 5. *Fallback if G2 is rejected:* G1 stands, with every item's
-  intent Unknown, as today.
+  G1 includes a bounded past-window fleet-day account for the selected
+  Butlers tracker and its observed work (RFC8-2(c)). Use the 24 hours
+  ending at the answering evaluation. Name that evaluation, the source
+  revision bounds used and the covered population. Show what changed, at what
+  cost and under whose authority through the retained change and warrant
+  records the adapters can join. Unavailable and partial coverage stays
+  visible with reason and route (RFC8-19/22/24). Every qualifying account
+  view, human or machine, pins its Unknown-provenance work under RFC8-23.
+  Ordinary boards may filter it and disclose the count hidden.
+- **G2 — Dispatched work carries its intent.** When work is commissioned
+  from an adopted spec delta, its Commission record under `.syzygy/work/`
+  carries the work identity and the pinned warranted intent revision,
+  including a route to the requirement (RFC1-29, RFC8-10). Work no record
+  explains follows prerequisite 3 and the orphan distinction in RFC8-23.
+  Depends on prerequisites 1, 2, 3 and 5. *If G2 is rejected,* G1 survives
+  with Unknown warrants where no admissible link exists.
 - **G3 — The V0 work-axis slice, end to end.** From one adopted spec delta,
   one work item is dispatched and recorded (G2), a worker materializes it,
   and Trajectory shows the item, its warrant, its commits and the
   verification evidence that exists, with no verdict. This is v1.md's
-  propagation proof-of-concept on the work axis. Depends on G2. *Fallback
-  if G2 slips:* none; G3 waits for G2 and is never faked by a hand-written
-  record.
-- **G4 — "Running" and "cost" come from records.** Agent sessions that do
-  the work are captured as durable execution records, so the running and
-  cost answers rest on identified artifacts, not on live output. Depends on
-  prerequisite 1. *Fallback if G4 is rejected:* the running and cost answers
-  stay Unknown with their routes, as today.
+  V0 mandatory work-axis propagation proof. G2 is its acceptance dependency.
+  *If G2 is rejected or its evidence is missing,* stop G3 and report that
+  V0 work-axis criterion as unmet. G1 remains independently assessable.
+  Resume G3 when G2 is accepted and a normal dispatch on Butlers creates
+  or reuses the scheduled item with the matching canonical Commission
+  record and resolvable adopted requirement revision. From that event,
+  follow the worker's attributable change and the available verification
+  artifacts through both channels. A scheduler item created by Syzygy with
+  its Commission record missing routes to adjudication under RFC1-29 and
+  RFC8-23. G3 stays stopped until the matching governed evidence resolves.
+- **G4 — Capture and display derivable running and cost facts.** Depends on
+  prerequisite 1 for the existing RFC4-18/19 envelope when an admissible
+  durable run record is available. Each part has its own evidence:
+  - **Capture:** retain the identified scheduler state and transition
+    history available at capture, VCS and hosting observations, and any
+    retained worker or reviewer report that joins to the observed work.
+    Acceptance requires a reproducible named evaluation with source
+    references and captured facts. Where a durable run record is admissible,
+    its required envelope fields and fidelity are checkable using RFC4-19.
+  - **Display:** at that evaluation, both channels agree on the scheduler
+    claim and RFC8-16 activity result and on the independent cost measures
+    evidence supports. Examples are work-item lead time from retained
+    transitions and files touched from VCS. Recorded run boundary estimates
+    keep their reduced fidelity. Acceptance pairs a supported field with a
+    missing field and includes the no-signal and expired-signal cases in
+    RFC8-16. Unsupported measures are Unknown with reason and route, with
+    coverage disclosed for a partial aggregate.
+  - *If G4 capture or display is rejected,* G1 still reports the available
+    facts and discloses unsupported running and cost answers as Unknown
+    with their routes. G2 and G3 keep their existing acceptance evidence.
 
-**Sequenced after this specification (V1, not in scope):** a reconciliation
-verdict for the slice's requirement, computed from its evidence, under the
-V1 contract that RFC2-19 calls for. It is named here so it is not dropped.
+## Sequenced after this specification
+
+- **V1 reconciliation** computes a verdict for the slice's requirement
+  under the V1 contract RFC2-19 calls for.
+- **V1 fleet account** applies v1.md's fleet-account acceptance test across
+  the fleet. It needs preserved, attributable work, change, cost and warrant
+  records across the accountable fleet window, with the fleet population
+  and uncovered evidence disclosed. Acceptance is the account itself,
+  linked to the day's work items and sufficient for the owner to explain
+  what changed and why without reading raw diffs. The bounded V0 account is
+  its proving-ground predecessor and keeps RFC8-23 pinning.
+- **V1 structured post-hoc telemetry** uses captured Execution Records
+  under RFC8-20. It supplies the observed evidence that deferred live fleet
+  observability would annotate. Under Vision's eventual mandate, that
+  telemetry is the entry criterion for later live streaming, intervention
+  and control (RFC-0008 state and cost §7; SDR-5). Live views contribute
+  nothing to status claims. Output can contribute evidence once captured as
+  a durable, identified artifact under the applicable evidence rules.
 
 ## Riskiest assumption, tested first
 
@@ -119,8 +174,7 @@ the approach, not as a defect to patch around.
 
 - Computing gaps between intent and observed state, and computing a
   reconciliation verdict (V1, v1.md, RFC2-19).
-- Live fleet monitoring as a stream (deferred, v1.md; G4 records sessions
-  only once captured).
+- Live streaming, intervention and control (deferred in the sequence above).
 - Editing or dispatching work from the Trajectory page itself.
 - Mission Control and the deferred waves C1, C2, D1 and D2.
 - Multi-user use.
