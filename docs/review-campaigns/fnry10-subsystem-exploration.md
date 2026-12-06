@@ -6,19 +6,29 @@
 - `syzygy-fnry-10/R10-CODE-(RAW|DISPOSITION)\.md`
 - `syzygy-fnry-10/R-SUBSYS-REBUILD-1-(RAW|DISPOSITION)\.md`
 - `syzygy-fnry-10/R-SUBSYS-COMPOSE-1-(RAW|DISPOSITION)\.md`
+- `syzygy-fnry-10/R-SUBSYS-COMPOSE-2-(RAW|DISPOSITION)\.md`
 
 ## What was under review
 
 The successor to REQ-polaris-generation-034, reviewed as v2.99, rebuilt
-as v2.100 over dossier page chrome 2.99, and composed as v2.101 over
-dossier profile flamegraphs 2.100 (with syzygy-3efd.49):
+as v2.100 over dossier page chrome 2.99, composed as v2.101 over
+dossier profile flamegraphs 2.100, and composed as v2.102 over dossier
+computed-count basis 2.101 (with syzygy-3efd.49):
 a path-only subsystem partition and centrality ranking that check prints,
 draft schema v31's cards and deferrals with a coverage receipt, scouts as
 subagents of the authoring session, and the subsystems page.
 
 ## Last verdict of record, and where the findings landed
 
-`CONFIRM WITH EXCEPTIONS` (`syzygy-fnry-10/R-SUBSYS-COMPOSE-1-RAW.md:2`)
+`CONFIRM` (`syzygy-fnry-10/R-SUBSYS-COMPOSE-2-RAW.md:2`) over
+`b90456fea46ea7c8bae7c862bc0e87bea4d4c4e4`, the review of the composition
+as 2.102 over computed-count basis. It has seven notes and no blocking
+finding. The
+[2.102 disposition](../reviews/syzygy-fnry-10/R-SUBSYS-COMPOSE-2-DISPOSITION.md)
+records two points. `atlas/subsystems.html` is outside basis's rule.
+Extending basis notes to atlas pages is a separate future adoption.
+
+Before it, `CONFIRM WITH EXCEPTIONS` (`syzygy-fnry-10/R-SUBSYS-COMPOSE-1-RAW.md:2`)
 over `33980dc52a5969d19b8c6450a852100197c3d2fc`, the review of the
 composition as 2.101 over profile flamegraphs. It has ten notes and no
 blocking finding. The
@@ -48,5 +58,4 @@ than the size-partition precedent, including denied names and control
 characters), the boundaries, the render reading check's partition, the
 Unknown receipt text, the earlier-schema advice and the stated render limit.
 The earlier reviews bind earlier bytes. The adoption row pins
-`33980dc52`, the commit whose spec bytes the composition review
-confirmed.
+`b90456fea`, the commit whose spec bytes R-SUBSYS-COMPOSE-2 confirmed.
