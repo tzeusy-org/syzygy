@@ -5,7 +5,8 @@ import { tempDir } from '@syzygy/test-kit';
 import { declaredSubjectFixture } from './full-run.testkit.js';
 import type { FigureFit } from './figure-fit.js';
 import { readerAdvice } from './reader-advice.js';
-import { compareLedgers, readingDifference, readingLedger, type ReadingLedger } from './reading-ledger.js';
+import { NO_EARLIER_PROSE_MEASURES, compareLedgers, proseMeasuresDifference, readingDifference, readingLedger, storedLedger, withoutProseMeasures, type ReadingLedger } from './reading-ledger.js';
+import type { ProseMeasures } from './prose-measures.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 
@@ -71,7 +72,7 @@ describe('reading ledger', () => {
 
   it('counts every page by the stated rules, and the draft once', () => {
     const ledger = readingLedger(DRAFT, FIT, readerAdvice(DRAFT));
-    expect(ledger).toEqual({
+    expect(withoutProseMeasures(ledger)).toEqual({
       format: 'polaris-dossier-reading-ledger/1', wordsPerMinute: 200,
       pages: [
         { page: 'index.html', units: ['introduction', 'section:why'], proseWords: 11, readingMinutes: 1, figures: 1, advisories: { ...zero, 'RS-16': 1 }, figureFit: { ...noFit, unknown: 1 } },
@@ -82,6 +83,13 @@ describe('reading ledger', () => {
       ],
       draft: { proseWords: 326, readingMinutes: 2, figures: 5, advisories: { 'RS-13': 2, 'RS-14': 1, 'RS-16': 3, 'RS-17': 1, 'RS-19': 1 }, figureFit: { notFittingAt1440: 1, notFittingAt390: 2, unknown: 2 }, unplacedUnits: 1 },
     });
+    expect(ledger.pages[0]!.proseMeasures).toEqual({
+      sentenceLength: { sentences: 3, min: 3, median: 3, max: 5, spread: 2 },
+      apparatusPhrases: 0, quotationLeadIns: 0, identifiers: 0, identifiersPerHundredWords: 0,
+      openingIsAnswer: true, sections: 1, examples: 0, examplesPerSection: 0, numbers: 0, numbersPerSection: 0,
+      judgements: 0, worthKnowingMarks: 0,
+    });
+    expect(ledger.draft.proseMeasures).toBeDefined();
   });
 
   it('counts a v8 section\'s subsection answers and paragraphs on its page, and an earlier draft\'s never (version 2.16)', () => {
@@ -138,10 +146,16 @@ describe('reading ledger', () => {
   });
 
   it('counts nothing in a part that is not of the expected form, and holds only the landing page for a draft that is not an object', () => {
+    const emptyMeasures: ProseMeasures = {
+      sentenceLength: { sentences: 0, min: 0, median: 0, max: 0, spread: 0 },
+      apparatusPhrases: 0, quotationLeadIns: 0, identifiers: 0, identifiersPerHundredWords: 0,
+      openingIsAnswer: false, sections: 0, examples: 0, examplesPerSection: 0, numbers: 0, numbersPerSection: 0,
+      judgements: 0, worthKnowingMarks: 0,
+    };
     expect(readingLedger([1, 2], { ...FIT, entries: [] }, { standards: 'polaris-reader-standards-v1', note: '', advisories: [] })).toEqual({
       format: 'polaris-dossier-reading-ledger/1', wordsPerMinute: 200,
-      pages: [{ page: 'index.html', units: [], proseWords: 0, readingMinutes: 0, figures: 0, advisories: zero, figureFit: noFit }],
-      draft: { proseWords: 0, readingMinutes: 0, figures: 0, advisories: zero, figureFit: noFit, unplacedUnits: 0 },
+      pages: [{ page: 'index.html', units: [], proseWords: 0, readingMinutes: 0, figures: 0, advisories: zero, figureFit: noFit, proseMeasures: emptyMeasures }],
+      draft: { proseWords: 0, readingMinutes: 0, figures: 0, advisories: zero, figureFit: noFit, proseMeasures: emptyMeasures, unplacedUnits: 0 },
     });
   });
 });
@@ -373,7 +387,7 @@ describe('reading ledger: the figure kinds of schema v7', () => {
 
   it('counts both figures on their section\'s page', () => {
     const ledger = readingLedger(V7, NO_FIT, readerAdvice(V7));
-    expect(ledger.pages).toEqual([{ page: 'index.html', units: ['introduction', 'section:core'], proseWords: 10, readingMinutes: 1, figures: 2, advisories: { ...zero, 'RS-17': 1 }, figureFit: noFit }]);
+    expect(withoutProseMeasures(ledger).pages).toEqual([{ page: 'index.html', units: ['introduction', 'section:core'], proseWords: 10, readingMinutes: 1, figures: 2, advisories: { ...zero, 'RS-17': 1 }, figureFit: noFit }]);
   });
 });
 
@@ -400,12 +414,12 @@ describe('reading ledger: depths (version 2.65)', () => {
   it('places each unit\'s words at its depth, cumulative, immediately after readingMinutes', () => {
     const ledger = ledgerOf(V21);
     expect(ledger.format).toBe('polaris-dossier-reading-ledger/1');
-    expect(ledger.pages).toEqual([
+    expect(withoutProseMeasures(ledger).pages).toEqual([
       { page: 'index.html', units: ['introduction', 'hero-omission', 'section:s1'], proseWords: 470, readingMinutes: 3, depths: depths(150, 1, 170, 1, 470, 3), figures: 0, advisories: zero, figureFit: noFit },
       { page: 'deep-dives/dd.html', units: ['deep-dive:dd'], proseWords: 100, readingMinutes: 1, depths: depths(100, 1, 100, 1, 100, 1), figures: 0, advisories: zero, figureFit: noFit },
     ]);
-    expect(Object.keys(ledger.pages[0]!)).toEqual(['page', 'units', 'proseWords', 'readingMinutes', 'depths', 'figures', 'advisories', 'figureFit']);
-    expect(ledger.draft).toEqual({ proseWords: 570, readingMinutes: 3, depths: depths(250, 2, 270, 2, 570, 3), figures: 0, advisories: zero, figureFit: noFit, unplacedUnits: 0 });
+    expect(Object.keys(ledger.pages[0]!)).toEqual(['page', 'units', 'proseWords', 'readingMinutes', 'depths', 'figures', 'advisories', 'figureFit', 'proseMeasures']);
+    expect(withoutProseMeasures(ledger).draft).toEqual({ proseWords: 570, readingMinutes: 3, depths: depths(250, 2, 270, 2, 570, 3), figures: 0, advisories: zero, figureFit: noFit, unplacedUnits: 0 });
   });
 
   it('places a subsection block holding an Unknown child at depth 1', () => {
@@ -426,5 +440,63 @@ describe('reading ledger: depths (version 2.65)', () => {
     expect(compared.pages.map((entry) => [entry.page, entry.change])).toEqual([['index.html', 'unchanged'], ['deep-dives/dd.html', 'unchanged']]);
     expect(compared.draft.delta).toEqual({ proseWords: 0, readingMinutes: 0, figures: 0, advisories: zero, figureFit: noFit, unplacedUnits: 0 });
     expect(JSON.stringify(compared)).not.toContain('depths');
+    expect(JSON.stringify(compared)).not.toContain('proseMeasures');
+  });
+});
+
+describe('prose measures in the reading ledger and proseMeasuresDifference (version 2.105)', () => {
+  const pm = (overrides: Partial<ProseMeasures> = {}): ProseMeasures => ({
+    sentenceLength: { sentences: 2, min: 4, median: 5, max: 6, spread: 2 },
+    apparatusPhrases: 1, quotationLeadIns: 0, identifiers: 2, identifiersPerHundredWords: 20,
+    openingIsAnswer: false, sections: 1, examples: 0, examplesPerSection: 0, numbers: 1, numbersPerSection: 1,
+    judgements: 0, worthKnowingMarks: 1,
+    ...overrides,
+  });
+
+  it('loads pre-v2.105 stored ledgers without proseMeasures, and returns Unknown for proseMeasuresDifference against them', () => {
+    expect(storedLedger(EARLIER)).toEqual(EARLIER);
+    const root = tempDir('prose-diff-legacy-');
+    const self = runIn(root, id('c'), RUN_RECORD('kestrel'));
+    runIn(root, id('a'), RUN_RECORD('kestrel'), { 0: checkRecord('2026-11-22T10:00:00.000Z', EARLIER) });
+    const diff = proseMeasuresDifference(self, 'kestrel', NOW, {
+      pages: [{ page: 'index.html', measures: pm() }],
+      draft: pm(),
+    });
+    expect(diff).toEqual({ state: 'unknown', why: NO_EARLIER_PROSE_MEASURES, unreadableRuns: 0, unreadableCheckRecords: 0 });
+  });
+
+  it('compares prose measures against the previous run of the same repository and counts malformed proseMeasures unreadable', () => {
+    const prevPm = pm({ apparatusPhrases: 3, openingIsAnswer: false });
+    const nextPm = pm({ apparatusPhrases: 0, openingIsAnswer: true });
+    const prevLedger: ReadingLedger = {
+      format: 'polaris-dossier-reading-ledger/1', wordsPerMinute: 200,
+      pages: [{ ...page('index.html', 100), proseMeasures: prevPm }],
+      draft: { proseWords: 100, readingMinutes: 1, figures: 1, advisories: zero, figureFit: noFit, proseMeasures: prevPm, unplacedUnits: 0 },
+    };
+    const badLedger = {
+      ...prevLedger,
+      pages: [{ ...page('index.html', 100), proseMeasures: { ...prevPm, apparatusPhrases: -1 } }],
+    };
+    expect(storedLedger(badLedger)).toBeUndefined();
+
+    const root = tempDir('prose-diff-compared-');
+    const self = runIn(root, id('c'), RUN_RECORD('kestrel'));
+    runIn(root, id('a'), RUN_RECORD('kestrel'), {
+      0: checkRecord('2026-11-22T10:00:00.000Z', prevLedger, 0),
+      1: checkRecord('2026-11-22T11:00:00.000Z', badLedger, 1),
+    });
+    const diff = proseMeasuresDifference(self, 'kestrel', NOW, {
+      pages: [{ page: 'index.html', measures: nextPm }],
+      draft: nextPm,
+    });
+    expect(diff.state).toBe('compared');
+    if (diff.state === 'compared') {
+      expect(diff.against.runId).toBe(id('a'));
+      expect(diff.against.revision).toBe(0);
+      expect(diff.unreadableCheckRecords).toBe(1);
+      expect(diff.pages[0]!.change).toBe('changed');
+      expect(diff.pages[0]!.delta!.apparatusPhrases).toBe(-3);
+      expect(diff.pages[0]!.delta!.openingIsAnswer).toEqual({ before: false, after: true, changed: true });
+    }
   });
 });

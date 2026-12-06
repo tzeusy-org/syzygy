@@ -433,8 +433,11 @@ const oldNames = (version: string): Doc => {
 };
 const digest = (body: string): string => createHash('sha256').update(body, 'utf8').digest('hex');
 /** Version 2.101 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
- * render whatever the draft's schema; removing exactly those gives back the earlier version's bytes, so nothing else moved. */
+ * render whatever the draft's schema; R13 S1 (syzygy-5dhm.63) adds `PRINT_CSS` and `#print-citations` on cited pages. Removing exactly
+ * those gives back the earlier version's bytes, so nothing else moved. */
 const withoutBasis = (body: string): string => body
+  .replace(/\.print-citations\{display:none\}@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\}@media print\{[\s\S]*?\.print-cite-number\{[^}]*\}\}/u, '')
+  .replace(/<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations<\/h2><ol>.*?<\/ol><\/section>/su, '')
   .replace(/<p class="basis-note"(?: id="basis-[a-z-]+")? data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
   .replace(/<details class="details test-names-appendix" id="basis-[a-z-]+">/gu, '<details class="details test-names-appendix">')
   .replaceAll('<th scope="col">Basis</th>', '')
@@ -558,8 +561,10 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_OLD_NAMES,
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
-      'size-report.html': '81212154eb5b1dfc280048588540f32ee70d884ac8059d8399733178b3022cb5',
-      'size-report.json': 'e6957d3ce156355809c413db7194eee0fd5ee9f85489f49aeed06de534d03164',
+      'machine.json': '25d74e657e18d6367b64119f7b9502818826a54bbf560833d6f2461c02c79367',
+      'review.html': '474d339328b154b5aa6aa99969ffcccc359e55e13a24afacea0c4b14e8a87c82',
+      'size-report.html': 'adeaa00c6d563f42edff52040d6587cbf7138449ef8e8f482d5082d8cff01387',
+      'size-report.json': '92b3a3e1ccf8060235302847813f183bbb4d8069e6fb5d3aa241df768ad4eeb4',
     });
   });
 
@@ -571,8 +576,10 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_SEQUENCE,
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
-      'size-report.html': '8a5ea91fb21099a9e61c95911497875cf3caa1b4152325db6fc0ba3fdad0b511',
-      'size-report.json': 'c30cbedc2ff921b1ccd8247243a2cc114f9e5440425cb450867acd518a8d3843',
+      'machine.json': '0ac3e0f0bac9dbc3e330a6e8573c802e56a2fafe2db5baf42b1160493fb3a923',
+      'review.html': 'da3d50a273130eb57ada92d1d63b427c70b97516a901cc035618fab32a9f10fa',
+      'size-report.html': 'c2569e6eef77d5b574ff68cb75a9b5283d4e79df1f63816d1e00a0fc1b140636',
+      'size-report.json': 'dd1107c2ae966d5b712acfa36d48fbf684da3dccead62948ca4e789df36c2c9a',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');
