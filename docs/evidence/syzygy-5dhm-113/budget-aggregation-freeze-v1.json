@@ -1,0 +1,27 @@
+{
+  "format": "polaris-benchmark-budget-aggregation-freeze/1",
+  "version": "polaris-benchmark-budget-aggregation/1",
+  "frozenOn": "2026-12-07",
+  "bead": "syzygy-5dhm.113",
+  "moves": "syzygy-5dhm.1",
+  "parentProtocol": {
+    "version": "polaris-benchmark-protocol/4",
+    "protocolPath": "docs/polaris-generation/BENCHMARK-v4.md",
+    "protocolSha256": "1b5d29ef3733a25f7091c7f07a06f9c09d4e8498d8f6503a359d9da97885693b",
+    "freezePath": "docs/evidence/syzygy-5dhm-147/protocol-freeze-v4-r5.json",
+    "freezeSha256": "0fb0a498ce51cb3686a8403b152fa1fd95220048e680bdf4e55becbcf6e63b34"
+  },
+  "statement": "[Inferred] Committed before the first full corpus pass under protocol version 4. This addendum freezes the R1 budget-matched plain arm rules and the deterministic corpus aggregation rule without modifying any file frozen by protocol-freeze-v3.json, protocol-freeze-v4-r5.json, or tightening-schedule-freeze-v1.json. Any change to a part listed here requires a new version and freeze record.",
+  "parts": [
+    {
+      "role": "protocol-addendum",
+      "path": "docs/polaris-generation/BENCHMARK-BUDGET-AND-AGGREGATION-v1.md",
+      "sha256": "b8e655c9a77e01ef0fb5ae05d94f73b7a0492ee7101d27c380f724ddd7ebff69"
+    },
+    {
+      "role": "evaluator-and-scorer",
+      "path": "packages/polaris-dossier/src/benchmark-budget-aggregation.ts",
+      "sha256": "9ecab41f6a427b83a593435a61b187b1bdf46f29b60af669d08ee6b9bd2e5a28"
+    }
+  ]
+}
