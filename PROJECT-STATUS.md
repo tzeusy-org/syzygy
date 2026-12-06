@@ -745,6 +745,15 @@ with a compact marker linking to it; earlier schemas keep their bytes once notes
 removed, and provider mode is unchanged.
 With the dossier computed-count basis version effective, Polaris has 41 requirements and 953 scenarios.
 
+[Dossier house style amendment 2.102](openspec/changes/dossier-house-style) is agent-adopted in A-416.
+Brief v39 (`polaris-dossier-brief-v39`, issuing schema v30) teaches how a dossier reads by twelve
+weak-and-strong pairs over a made-up project (`polaris-dossier-house-style-v1`, pinned by digest)
+in place of the voice section and overlapping readability rules (`polaris-dossier-readability-v7`,
+with the list remedy folded into rule 3 and the audience sentence updated), shortening the brief
+from 9,902 to 9,871 words (31 words shorter); historical brief v35, retained brief v38, check,
+rendered pages, `machine.json` and provider mode are unchanged.
+With the dossier house style version effective, Polaris has 41 requirements and 956 scenarios.
+
 
 **Implementation is in progress.**
 
