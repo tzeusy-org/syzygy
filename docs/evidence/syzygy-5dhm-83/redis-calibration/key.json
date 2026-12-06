@@ -1,0 +1,312 @@
+{
+  "comprehension": [
+    {
+      "id": "purpose",
+      "part": "evaluation",
+      "question": "What is this project for: what problem does it exist to solve?",
+      "facts": [
+        {"id": "in-memory-data-server", "text": "Redis is a server (a TCP daemon) that stores a keyspace whose values are data structures, kept primarily in memory."},
+        {"id": "low-latency", "text": "It exists to give applications very low-latency (often sub-millisecond) reads and writes by keeping data in memory with efficient data structures."},
+        {"id": "many-roles", "text": "It serves as a cache, data structure server, NoSQL store, message broker/event store, and search/vector query engine for real-time applications."}
+      ],
+      "support": ["README.md:37-52", "README.md:56-58", "MANIFESTO:7-26"]
+    },
+    {
+      "id": "beneficiary",
+      "part": "evaluation",
+      "question": "Who is it for: who benefits from it, and how?",
+      "facts": [
+        {"id": "app-developers", "text": "Developers building real-time, data-driven applications, who use it through client libraries in many languages or redis-cli."},
+        {"id": "how-benefit", "text": "They get fast caching, session storage, counters, queues, leaderboards, rate limiters, pub/sub and streams without querying a slower primary database."},
+        {"id": "extenders", "text": "Developers who need new commands or data types can extend it through the modules API."}
+      ],
+      "support": ["README.md:39", "README.md:41-52", "README.md:60-68", "README.md:114-127"]
+    },
+    {
+      "id": "central-thesis",
+      "part": "evaluation",
+      "question": "What is its central thesis: the one idea the rest of the project follows from?",
+      "facts": [
+        {"id": "dsl-adt", "text": "Redis is a DSL for abstract data types: commands manipulate a keyspace whose values are abstract versions of fundamental data structures."},
+        {"id": "complexity-exposed", "text": "The API directly mirrors those data structures, so the space and time complexity of each operation is part of the contract and stays visible."},
+        {"id": "memory-simplicity", "text": "Keeping the dataset in memory with a simple, mostly single-threaded core is what makes this fast, predictable and simple."}
+      ],
+      "support": ["MANIFESTO:7-35", "MANIFESTO:62-83"]
+    },
+    {
+      "id": "important-capabilities",
+      "part": "evaluation",
+      "question": "What are its most important capabilities: what can someone do with it?",
+      "facts": [
+        {"id": "data-types", "text": "Store and operate on rich data types: strings, lists, sets, sorted sets, hashes, streams, bitmaps, HyperLogLog, geospatial indexes, vector sets (plus JSON, time series, probabilistic types and search via bundled modules)."},
+        {"id": "cache-features", "text": "Use it as a cache with key and hash-field expiration and configurable maxmemory eviction policies."},
+        {"id": "persistence-ha", "text": "Persist data with RDB snapshots and/or an append-only file, replicate to replicas, and shard across nodes with Redis Cluster."},
+        {"id": "programmability", "text": "Use pub/sub, MULTI/EXEC transactions, Lua scripting/functions, and modules to build higher-level behaviour."}
+      ],
+      "support": ["README.md:41-52", "README.md:161-188", "redis.conf:485-506", "redis.conf:1467-1491", "redis.conf:579-600", "redis.conf:1747-1753", "redis.conf:1230-1266"]
+    },
+    {
+      "id": "architectural-choice",
+      "part": "evaluation",
+      "question": "Name one architectural choice the project makes, and what that choice buys or costs it.",
+      "facts": [
+        {"id": "single-threaded-core", "text": "Acceptable choice: a mostly single-threaded, event-loop core (with optional I/O threads); it buys simplicity and no locking on the dataset, and costs using one core for command execution, so scaling is by more instances/cluster or I/O threads."},
+        {"id": "in-memory", "text": "Acceptable choice: keeping the dataset primarily in memory; it buys speed and predictable performance, and costs that the dataset is bounded by RAM (needing maxmemory and eviction or erroring writes)."},
+        {"id": "fork-persistence", "text": "Acceptable choice: persisting via fork() so a child writes the RDB/AOF rewrite while the parent keeps serving; it buys non-blocking snapshots, and costs copy-on-write memory and fork latency (hence avoiding dict resizes and disabling THP)."},
+        {"id": "async-replication", "text": "Acceptable choice: asynchronous master-replica replication; it buys low write latency, and costs possible loss of acknowledged writes on failover."}
+      ],
+      "support": ["MANIFESTO:17-26", "MANIFESTO:72-83", "redis.conf:1390-1421", "src/ae.c:497-504", "src/rdb.c:2223-2253", "src/dict.c:34-37", "redis.conf:1457-1465", "redis.conf:589-591", "redis.conf:864-884"]
+    },
+    {
+      "id": "limit",
+      "part": "evaluation",
+      "question": "Name one limit of the project: something it does not do, or does poorly, by design or by circumstance.",
+      "facts": [
+        {"id": "no-transparent-multikey", "text": "Acceptable limit: multi-key operations are not distributed transparently; in Cluster, keys in a multi-key command must share a hash slot or the request fails with CROSSSLOT."},
+        {"id": "durability-window", "text": "Acceptable limit: durability is bounded: RDB can lose minutes of writes, AOF everysec about one second, and asynchronous replication can lose writes on failover (min-replicas does not guarantee)."},
+        {"id": "ram-bound", "text": "Acceptable limit: the dataset must fit in memory; when maxmemory is reached under noeviction (or with no evictable keys) write commands return errors."},
+        {"id": "tls-io-threads", "text": "Acceptable limit: multi-threaded I/O is not currently supported for TLS connections, and Sentinel does not support TLS built as a module."}
+      ],
+      "support": ["MANIFESTO:85-93", "src/cluster.c:1202-1236", "redis.conf:1469-1480", "redis.conf:1526-1550", "redis.conf:864-884", "redis.conf:1205-1266", "TLS.md:18", "TLS.md:183-187"]
+    },
+    {
+      "id": "uncertainty",
+      "part": "evaluation",
+      "question": "Name one thing about the project that its own documents state as uncertain, experimental, unknown or not guaranteed.",
+      "facts": [
+        {"id": "vector-set-beta", "text": "Acceptable: the vector set data type is labelled beta."},
+        {"id": "solaris-best-effort", "text": "Acceptable: Solaris-derived systems are best-effort and Redis is not guaranteed to work as well there as on Linux, OSX and BSD."},
+        {"id": "min-replicas-no-guarantee", "text": "Acceptable: min-replicas-to-write does not guarantee that N replicas accept a write; it only limits the window of lost writes."},
+        {"id": "future-defaults", "text": "Acceptable: some defaults are explicitly provisional, e.g. sanitize-dump-payload is temporarily 'no' because of MIGRATE resharding, and propagation-error-behavior may default to a panic value in the future."}
+      ],
+      "support": ["README.md:173", "README.md:311", "redis.conf:864-884", "redis.conf:538-551", "redis.conf:827-841"]
+    },
+    {
+      "id": "request-lifecycle",
+      "part": "held-out",
+      "question": "How does a client command travel from the socket to execution and back as a reply?",
+      "facts": [
+        {"id": "event-loop", "text": "The ae event loop (aeMain repeatedly calling aeProcessEvents over epoll/kqueue/evport/select) fires the read handler readQueryFromClient."},
+        {"id": "parse", "text": "processInputBuffer parses the query buffer as RESP multibulk (starting with '*') or as an inline command into argv."},
+        {"id": "process-command", "text": "processCommand looks up the command and runs gates (arity, auth/ACL, cluster redirection, maxmemory, disk-error and read-only-replica checks, MULTI queuing) before call() executes it."},
+        {"id": "reply-write", "text": "Replies are buffered and written out in beforeSleep via handleClientsWithPendingWrites (or handed to I/O threads)."}
+      ],
+      "support": ["src/ae.c:13-28", "src/ae.c:497-504", "src/networking.c:3685-3760", "src/server.c:4459-4850", "src/server.c:2100-2110"]
+    },
+    {
+      "id": "write-propagation",
+      "part": "held-out",
+      "question": "How does a write command get propagated to the AOF and to replicas?",
+      "facts": [
+        {"id": "call-propagates", "text": "call() propagates a command to AOF and/or replicas when it modified the dataset (dirty), subject to client flags that force or prevent propagation."},
+        {"id": "propagate-now", "text": "Propagation feeds feedAppendOnlyFile for the AOF and replicationFeedSlaves for the replication stream."},
+        {"id": "aof-before-reply", "text": "The AOF buffer is flushed in beforeSleep before pending client replies are written, so with appendfsync always a client is not acknowledged before the write is on disk."}
+      ],
+      "support": ["src/server.c:3963-3991", "src/server.c:3744-3760", "src/replication.c:646-652", "src/server.c:2050-2056"]
+    },
+    {
+      "id": "rdb-background-save",
+      "part": "held-out",
+      "question": "How does a background RDB snapshot work, step by step, and why is it done that way?",
+      "facts": [
+        {"id": "fork-child", "text": "rdbSaveBackground calls redisFork; the child process writes the dataset with rdbSave and exits, while the parent records the child and keeps serving clients."},
+        {"id": "cow", "text": "The child sees a point-in-time copy through copy-on-write, so Redis avoids hash-table resizing while a child exists to limit memory copying."},
+        {"id": "triggers", "text": "Saves are triggered by save points (seconds/changes) from serverCron or by BGSAVE, and a failed background save stops writes by default."}
+      ],
+      "support": ["src/rdb.c:2223-2253", "src/dict.c:34-46", "redis.conf:487-521", "src/server.c:1543-1560", "MANIFESTO:79-81"]
+    },
+    {
+      "id": "aof-rewrite",
+      "part": "held-out",
+      "question": "How does the multi-part append-only file and its background rewrite work?",
+      "facts": [
+        {"id": "mp-aof-files", "text": "The AOF is a set of files in appenddirname: a base file (RDB or AOF format), incremental AOF files, and a manifest tracking their order."},
+        {"id": "rewrite-fork", "text": "On BGREWRITEAOF the server forks; the child writes a new base to a temp file while the parent opens a new INCR file for ongoing writes."},
+        {"id": "rewrite-finish", "text": "When the child succeeds, the parent renames the temp file into the new BASE, marks old base/INCR files as history, persists the manifest and deletes history files in the background."}
+      ],
+      "support": ["redis.conf:1493-1524", "src/aof.c:3183-3197", "redis.conf:1574-1592"]
+    },
+    {
+      "id": "replication-sync",
+      "part": "held-out",
+      "question": "How does a replica synchronize with its master, and when is a full resync needed?",
+      "facts": [
+        {"id": "async", "text": "Replication is asynchronous: the master streams write commands to replicas after executing them."},
+        {"id": "psync-partial", "text": "A reconnecting replica sends PSYNC with a replication ID and offset; the master answers +CONTINUE and sends the missing backlog if the ID matches (replid, or replid2 up to its offset) and the offset is still within the replication backlog."},
+        {"id": "full-sync", "text": "Otherwise a full resync transfers an RDB, either written to disk by a child or streamed directly to replica sockets (diskless)."}
+      ],
+      "support": ["redis.conf:581-600", "src/replication.c:1001-1075", "redis.conf:652-679", "redis.conf:768-779"]
+    },
+    {
+      "id": "key-expiration",
+      "part": "held-out",
+      "question": "How are expired keys removed?",
+      "facts": [
+        {"id": "lazy", "text": "Lazily: when a key is accessed, expireIfNeeded finds it logically expired and deletes it (on a master), propagating a DEL/UNLINK."},
+        {"id": "active", "text": "Actively: activeExpireCycle samples keys with TTLs in a slow cycle from serverCron and a fast cycle in beforeSleep, bounded by time and an accepted stale percentage tuned by active-expire-effort."},
+        {"id": "replicas", "text": "Replicas do not delete expired keys themselves; they report them as expired but wait for DELs synthesized by the master, for consistency."}
+      ],
+      "support": ["redis.conf:1308-1323", "src/db.c:2963-3030", "src/expire.c:60-100", "src/server.c:2005-2008"]
+    },
+    {
+      "id": "eviction-mechanism",
+      "part": "held-out",
+      "question": "How does maxmemory eviction choose which keys to remove, and why is it approximate?",
+      "facts": [
+        {"id": "sampling", "text": "LRU, LFU, LRM and volatile-ttl are approximated by sampling a few keys (maxmemory-samples, default 5) and keeping good candidates in a 16-entry eviction pool, to save memory."},
+        {"id": "lru-field", "text": "Each object has a 24-bit lru field; LFU reuses it as 16 bits of last-access time in minutes plus an 8-bit logarithmic counter that decays over time."},
+        {"id": "check-in-processcommand", "text": "performEvictions runs from processCommand before a command executes, and if memory cannot be freed, deny-OOM commands are rejected."}
+      ],
+      "support": ["redis.conf:1230-1278", "src/evict.c:24-45", "src/evict.c:227-256", "src/object.h:102-114", "src/server.c:4649-4680"]
+    },
+    {
+      "id": "cluster-sharding",
+      "part": "held-out",
+      "question": "How does Redis Cluster decide which node owns a key and what happens when a client asks the wrong node?",
+      "facts": [
+        {"id": "slots", "text": "The keyspace is split into 16384 hash slots; a key's slot is CRC16 of the key masked to 14 bits."},
+        {"id": "hash-tags", "text": "If the key contains a non-empty {...} hash tag, only the part inside the braces is hashed, letting related keys share a slot."},
+        {"id": "redirect", "text": "getNodeByQuery returns the serving node; if it is not this node the client gets a MOVED or ASK redirect, and multi-key requests across slots get CROSSSLOT."}
+      ],
+      "support": ["src/cluster.h:21-40", "src/cluster.h:53-79", "src/cluster.c:1202-1236", "src/server.c:4599-4625"]
+    }
+  ],
+  "depth": [
+    {
+      "id": "bgsave-error-stops-writes",
+      "question": "What happens to writes by default if a background RDB save fails, and why?",
+      "facts": [
+        {"id": "stop-writes", "text": "With save points configured, Redis stops accepting writes after a failed BGSAVE (stop-writes-on-bgsave-error yes) until a background save succeeds again."},
+        {"id": "why", "text": "This makes persistence failures noticed 'in a hard way' rather than silently losing durability."}
+      ],
+      "support": ["redis.conf:508-521"]
+    },
+    {
+      "id": "sanitize-default",
+      "question": "Why is deep sanitization of RDB/RESTORE payloads off by default?",
+      "facts": [
+        {"id": "temporarily-no", "text": "sanitize-dump-payload should default to 'clients' but is temporarily 'no' because full sanitization currently affects cluster resharding via MIGRATE."}
+      ],
+      "support": ["redis.conf:538-551"]
+    },
+    {
+      "id": "replica-buffers-not-counted",
+      "question": "Why are replica output buffers and AOF buffers excluded from used memory when enforcing maxmemory?",
+      "facts": [
+        {"id": "feedback-loop", "text": "Counting them could create a feedback loop: evictions generate DELs that grow the buffers, causing more evictions until the database empties."},
+        {"id": "advice", "text": "So with replicas attached, maxmemory should be set lower to leave free RAM for replica output buffers (unless the policy is noeviction)."}
+      ],
+      "support": ["redis.conf:1217-1226", "src/evict.c:310-318"]
+    },
+    {
+      "id": "no-fsync-on-rewrite",
+      "question": "What durability do you give up by setting no-appendfsync-on-rewrite yes?",
+      "facts": [
+        {"id": "like-no", "text": "While a BGSAVE or BGREWRITEAOF child runs, durability becomes the same as appendfsync no, which can lose up to about 30 seconds of log with default Linux settings."},
+        {"id": "why-exists", "text": "It exists because fsync can block the main thread for long under heavy child I/O, and even a threaded fsync would block the synchronous write(2)."}
+      ],
+      "support": ["redis.conf:1553-1572"]
+    },
+    {
+      "id": "lazyfree-threshold",
+      "question": "Does UNLINK / lazy freeing always free values in a background thread?",
+      "facts": [
+        {"id": "threshold", "text": "No: only values whose free effort (roughly number of allocations) exceeds LAZYFREE_THRESHOLD (64) and that are not shared are freed by the bio lazy-free thread; small ones are freed synchronously because that is faster."}
+      ],
+      "support": ["src/lazyfree.c:221-240", "src/bio.c:1-23"]
+    },
+    {
+      "id": "lazyfree-defaults",
+      "question": "When the server itself deletes data (eviction, expiry, overwrites, replica full resync), is that deletion blocking by default?",
+      "facts": [
+        {"id": "blocking-default", "text": "Yes: lazyfree-lazy-eviction, lazyfree-lazy-expire, lazyfree-lazy-server-del and replica-lazy-flush all default to no, so these deletions block like DEL unless configured to behave like UNLINK."}
+      ],
+      "support": ["redis.conf:1327-1372"]
+    },
+    {
+      "id": "output-buffer-limits",
+      "question": "Why do normal clients have no output buffer limit while pub/sub and replica clients do?",
+      "facts": [
+        {"id": "push", "text": "Normal clients only receive data after a request, while pub/sub subscribers and replicas receive data pushed to them, so they can fall behind without bound."},
+        {"id": "defaults", "text": "Defaults are replica 256mb hard / 64mb for 60s soft and pubsub 32mb hard / 8mb for 60s soft; exceeding them disconnects the client."}
+      ],
+      "support": ["redis.conf:2434-2476"]
+    },
+    {
+      "id": "tracking-table-limit",
+      "question": "What does tracking-table-max-keys trade off in client-side caching?",
+      "facts": [
+        {"id": "evict-invalidates", "text": "When the invalidation table reaches the limit (default 1M keys) Redis evicts entries even for unmodified keys, sending invalidations that force clients to drop cached values."},
+        {"id": "bcast", "text": "In broadcasting mode no server-side memory is used, so the setting does not apply."}
+      ],
+      "support": ["redis.conf:938-962"]
+    },
+    {
+      "id": "replica-ignore-maxmemory",
+      "question": "Do replicas evict keys when they hit their own maxmemory?",
+      "facts": [
+        {"id": "ignore", "text": "By default no: replicas ignore maxmemory and rely on DELs sent by the master, which keeps them consistent but means a replica can use more memory than maxmemory and must be monitored."}
+      ],
+      "support": ["redis.conf:1288-1306"]
+    },
+    {
+      "id": "cluster-bus-auth",
+      "question": "Is the cluster bus port authenticated?",
+      "facts": [
+        {"id": "no-auth", "text": "No: the cluster bus has no authentication of its own, and a MEET from any host that can reach it can add a node; only tls-cluster yes authenticates peers by certificate."},
+        {"id": "protected-mode", "text": "cluster-bus-port-protected-mode (default no) turns the startup warning about an unauthenticated bus into a refusal to start."}
+      ],
+      "support": ["redis.conf:1774-1797", "TLS.md:95-120"]
+    },
+    {
+      "id": "busy-script-kill",
+      "question": "What can you do when a Lua script or function exceeds busy-reply-threshold?",
+      "facts": [
+        {"id": "busy", "text": "After the threshold (default 5 seconds) Redis replies BUSY to most commands but keeps running the script."},
+        {"id": "kill-limit", "text": "SCRIPT KILL / FUNCTION KILL only work if the script has not yet performed a write; otherwise SHUTDOWN NOSAVE may be the only way to stop it."}
+      ],
+      "support": ["redis.conf:1725-1745"]
+    },
+    {
+      "id": "active-rehashing",
+      "question": "Why does Redis spend CPU on active rehashing of the main dictionary?",
+      "facts": [
+        {"id": "lazy-rehash", "text": "dict.c rehashes incrementally on operations, so on an idle server rehashing never finishes and extra memory stays in use; activerehashing spends 1 ms every 100 ms to finish it."},
+        {"id": "latency-cost", "text": "The cost is occasional replies delayed by about 2 ms, so 'activerehashing no' is suggested for hard latency requirements."}
+      ],
+      "support": ["redis.conf:2414-2432", "src/dict.c:397-405"]
+    }
+  ],
+  "tasks": [
+    {
+      "id": "eviction-policy",
+      "task": "Where would I change how keys are chosen for eviction when maxmemory is reached, or add a new maxmemory-policy?",
+      "paths": ["src/evict.c", "src/config.c", "src/server.h"],
+      "support": ["src/evict.c:24-45", "src/evict.c:532", "src/config.c:39", "src/config.c:3491", "src/server.h:710-719"]
+    },
+    {
+      "id": "active-expire",
+      "task": "Where would I change how expired keys are reclaimed in the background or on access?",
+      "paths": ["src/expire.c", "src/db.c", "src/server.c"],
+      "support": ["src/expire.c:60-100", "src/expire.c:287-300", "src/db.c:2963-3030", "src/server.c:2005-2008"]
+    },
+    {
+      "id": "pre-exec-checks",
+      "task": "Where would I change the checks that reject a command before it executes (e.g. OOM, read-only replica, disk-error write denial)?",
+      "paths": ["src/server.c"],
+      "support": ["src/server.c:4459-4850"]
+    },
+    {
+      "id": "cluster-slot-routing",
+      "task": "Where would I change how keys map to cluster hash slots or how MOVED/ASK/CROSSSLOT redirections are decided?",
+      "paths": ["src/cluster.h", "src/cluster.c"],
+      "support": ["src/cluster.h:53-79", "src/cluster.c:1202-1236"]
+    },
+    {
+      "id": "aof-fsync",
+      "task": "Where would I change how the append-only file is written and fsynced (appendfsync behaviour)?",
+      "paths": ["src/aof.c", "src/bio.c", "src/config.c"],
+      "support": ["src/aof.c:1385-1399", "src/aof.c:1575-1601", "src/bio.c:1-23", "src/config.c:3492"]
+    }
+  ]
+}

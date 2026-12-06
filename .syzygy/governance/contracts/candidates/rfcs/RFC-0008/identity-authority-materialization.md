@@ -432,12 +432,12 @@ evaluation** alongside the commission record.
 
 ## 7. Deliberately deferred — this module
 
-- Physical schemas for plan items, queue records, commission records and
-  compaction records → the OpenSpec specification of record for Trajectory,
-  within RFC 0003's namespace rules and its schema versioning and migration
-  rule (RFC3-22). RFC 0003 sends the internal schemas of `work/` to this
-  package (`manifests-and-namespace.md` §6), and this package sends them to
-  that specification; no contract fixes them.
+- The adopted Trajectory OpenSpec specification of record defines the
+  physical schemas for plan items, queue records, commission records and
+  compaction records. They follow the namespace, version stamp, and
+  identity-preserving migration rules in RFC 0003 (RFC3-19, RFC3-22–25).
+  RFC3-24 requires the migration record to name the exact adopted
+  specification version that defines the target schema.
 - Queue and board presentation, filters, and saved views → craft and personal
   presentation state (VIS-6, exception (a)), subject to the non-deferring
   layout obligation in `README.md` §7, except a default selection an answer's
