@@ -7,6 +7,9 @@ import { mapFigure, renderDossierSite, renderLocalDossier, type MapBox } from '.
 // manifest files; every expected string, count, caption, identity and mark is a literal written from the requirement's words.
 
 const REV = 'c'.repeat(40);
+// Version 2.101 (syzygy-5dhm.146): the derived facts' basis note, and the marker ending each entry.
+const FACTS_NOTE = `<p class="basis-note" id="basis-derived-facts" data-basis-population="tree">Basis of each count below: computed by Syzygy by rule top-level-unit version 1, at revision ${REV}, over every file the pinned tree lists, read from its paths and modes alone; files the run&#39;s screen withholds are counted, so a copy of the tree without them holds fewer, and a path a secret detector matches is counted apart and named nowhere.</p>`;
+const FACTS_MARK = ' <a class="row-basis" href="#basis-derived-facts">(basis: top-level-unit 1 · ccccccc · every file listed)</a>';
 const SHA = 'd'.repeat(64);
 const AT = '2026-11-22T09:30:00.000Z';
 const OBSERVED = { epistemic: 'observed', unknownReason: null } as const;
@@ -109,7 +112,9 @@ describe('the directory map', () => {
     // The list: each entry exactly the region's entry for that fact.
     const index = files.get('index.html')!;
     const regionList = /<ul class="derived-facts" id="diagram-text-derived">([^]*?)<\/ul>/u.exec(index)![1];
-    expect(main).toContain(`<h2>Every derived fact</h2><ul class="derived-facts">${regionList}</ul></section>`);
+    expect(main).toContain(`<h2>Every derived fact</h2>${FACTS_NOTE}<ul class="derived-facts">${regionList}</ul></section>`);
+    expect(index).toContain(`${FACTS_NOTE}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived">`);
+    expect(regionList!.split(FACTS_MARK)).toHaveLength(62);
     expect(main.match(/<li data-derived-id=/gu)).toHaveLength(61);
     // The overview links the computed maps below the system map, the derived region keeps its closing line, and the persistent nav lists them after Sources.
     expect(index).toContain('<nav class="overview-computed-maps" aria-label="Computed maps"><h2>Computed maps</h2><ol><li><a href="maps/directories.html">Directory map</a></li><li><a href="maps/units.html">Unit map</a></li><li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol></nav>');
