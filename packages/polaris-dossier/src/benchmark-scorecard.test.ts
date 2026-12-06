@@ -6,10 +6,12 @@ import type { LocalPage } from '@syzygy/polaris-generation-core/live';
 import {
   BENCHMARK_SCORECARD_RECORD_FORMAT,
   NO_EARLIER_BENCHMARK_SCORECARD,
+  WITHHELD_SCORECARD_TEXT,
   benchmarkScorecardGroup,
   compareBenchmarkScorecards,
   parseBenchmarkScorecardRecord,
   readRunBenchmarkScorecard,
+  round4,
   scorecardRecordFromVerdictV4,
   withBenchmarkScorecard,
   type BenchmarkScorecardRecord,
@@ -22,8 +24,10 @@ import { RUN_LAYOUT } from './state-directory.js';
 import { RUN_TREE_BOUNDS } from './run-tree-read.js';
 
 const DIGEST = 'a'.repeat(64);
+const OTHER_DIGEST = 'f'.repeat(64);
 const REPO_ID = 'repo-test-123';
 const OTHER_REPO_ID = 'repo-other-456';
+const identity = (value: string): string => value;
 
 const record = (overrides: Partial<BenchmarkScorecardRecord> = {}): BenchmarkScorecardRecord => ({
   format: BENCHMARK_SCORECARD_RECORD_FORMAT,
@@ -151,6 +155,62 @@ describe('parseBenchmarkScorecardRecord (version 2.106)', () => {
     const missingMetric = { ...record(), metrics: { comprehensionShare: 0.5 } };
     expect(parseBenchmarkScorecardRecord(missingMetric).ok).toBe(false);
   });
+
+  it('rejects extra keys on top-level, dimensions, and metrics as well as JSON __proto__ properties', () => {
+    const extraTop = parseBenchmarkScorecardRecord({ ...record(), secretKeyName: 'nope' });
+    expect(extraTop).toEqual({ ok: false, why: 'record contains unexpected key(s)' });
+
+    const extraDim = parseBenchmarkScorecardRecord({
+      ...record(),
+      dimensions: { ...record().dimensions, extraDim: 'pass' },
+    });
+    expect(extraDim).toEqual({ ok: false, why: 'dimensions contains unexpected key(s)' });
+
+    const extraMetric = parseBenchmarkScorecardRecord({
+      ...record(),
+      metrics: { ...record().metrics, extraMetric: 0.5 },
+    });
+    expect(extraMetric).toEqual({ ok: false, why: 'metrics contains unexpected key(s)' });
+
+    const protoTop = JSON.parse(`{"__proto__": {"polluted": true}, ${JSON.stringify(record()).slice(1)}`);
+    expect(parseBenchmarkScorecardRecord(protoTop)).toEqual({ ok: false, why: 'record contains unexpected key(s)' });
+
+    const protoMetrics = JSON.parse(
+      JSON.stringify(record()).replace('"metrics":{', '"metrics":{"__proto__":{"x":1},'),
+    );
+    expect(parseBenchmarkScorecardRecord(protoMetrics)).toEqual({ ok: false, why: 'metrics contains unexpected key(s)' });
+  });
+
+  it('normalizes -0 to +0 in parsed metrics and round4/deltas', () => {
+    expect(Object.is(round4(-0.00004), 0)).toBe(true);
+    expect(Object.is(round4(-0), 0)).toBe(true);
+
+    const parsedNegZero = JSON.parse(
+      JSON.stringify(record({
+        metrics: {
+          comprehensionShare: 0,
+          depthShare: 0,
+          tasksShare: 0,
+          claimErrorRate: 0,
+          polarisTokens: 0,
+          opponentTokens: 0,
+        },
+      })).replace(/:0(?=[,}])/gu, ':-0'),
+    );
+    expect(Object.is(parsedNegZero.metrics.comprehensionShare, -0)).toBe(true);
+    const result = parseBenchmarkScorecardRecord(parsedNegZero);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(Object.is(result.record.metrics.comprehensionShare, 0)).toBe(true);
+    expect(Object.is(result.record.metrics.polarisTokens, 0)).toBe(true);
+
+    const delta = compareBenchmarkScorecards(
+      record({ metrics: { ...record().metrics, comprehensionShare: 0.10004, polarisTokens: 100 } }),
+      record({ metrics: { ...record().metrics, comprehensionShare: 0.10000, polarisTokens: 100 } }),
+    );
+    expect(Object.is(delta.metrics.comprehensionShare, 0)).toBe(true);
+    expect(Object.is(delta.metrics.polarisTokens, 0)).toBe(true);
+  });
 });
 
 describe('scorecardRecordFromVerdictV4 and compareBenchmarkScorecards', () => {
@@ -202,6 +262,7 @@ describe('scorecardRecordFromVerdictV4 and compareBenchmarkScorecards', () => {
       metrics: { comprehensionShare: 0.85, depthShare: 0.8, tasksShare: null, claimErrorRate: 0.025, polarisTokens: 38_000, opponentTokens: 10_000 },
     });
     const delta = compareBenchmarkScorecards(before, after);
+    expect(delta.compatible).toBe(true);
     expect(delta.mechanismVersion).toEqual({ before: 'mech-v1', after: 'mech-v2', changed: true });
     expect(delta.verdict).toEqual({ before: 'unresolved', after: 'win', changed: true });
     expect(delta.dimensions.comprehension).toEqual({ before: 'unresolved', after: 'pass', changed: true });
@@ -216,6 +277,36 @@ describe('scorecardRecordFromVerdictV4 and compareBenchmarkScorecards', () => {
       opponentTokens: 0,
     });
   });
+
+  it('guards incompatible opponent or protocolSha256 by producing null (Unknown) numeric deltas', () => {
+    const diffOpponent = compareBenchmarkScorecards(
+      record({ opponent: 'equal-reach' }),
+      record({ opponent: 'full-reach' }),
+    );
+    expect(diffOpponent.compatible).toBe(false);
+    expect(diffOpponent.metrics).toEqual({
+      comprehensionShare: null,
+      depthShare: null,
+      tasksShare: null,
+      claimErrorRate: null,
+      polarisTokens: null,
+      opponentTokens: null,
+    });
+
+    const diffProtocol = compareBenchmarkScorecards(
+      record({ protocolSha256: DIGEST }),
+      record({ protocolSha256: OTHER_DIGEST }),
+    );
+    expect(diffProtocol.compatible).toBe(false);
+    expect(diffProtocol.metrics).toEqual({
+      comprehensionShare: null,
+      depthShare: null,
+      tasksShare: null,
+      claimErrorRate: null,
+      polarisTokens: null,
+      opponentTokens: null,
+    });
+  });
 });
 
 describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling comparison', () => {
@@ -226,7 +317,7 @@ describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling 
     expect(readRunBenchmarkScorecard(runDir, REPO_ID)).toEqual({ state: 'absent' });
   });
 
-  it('rejects symlinks, oversized files, invalid JSON, and schema-invalid records', () => {
+  it('rejects symlinks (valid and dangling), invalid UTF-8, oversized files, invalid JSON, and schema-invalid records', () => {
     const root = mkTemp();
     const target = path.join(root, 'outside.json');
     fs.writeFileSync(target, JSON.stringify(record()));
@@ -235,6 +326,16 @@ describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling 
     writeRunJson(symRun, REPO_ID);
     fs.symlinkSync(target, path.join(symRun, RUN_LAYOUT.benchmarkScorecard));
     expect(readRunBenchmarkScorecard(symRun, REPO_ID)).toEqual({ state: 'unreadable', why: 'not a regular file' });
+
+    const danglingRun = path.join(root, `run-${'a'.repeat(32)}`);
+    writeRunJson(danglingRun, REPO_ID);
+    fs.symlinkSync(path.join(root, 'does-not-exist.json'), path.join(danglingRun, RUN_LAYOUT.benchmarkScorecard));
+    expect(readRunBenchmarkScorecard(danglingRun, REPO_ID)).toEqual({ state: 'unreadable', why: 'not a regular file' });
+
+    const badUtf8Run = path.join(root, `run-${'b'.repeat(32)}`);
+    writeRunJson(badUtf8Run, REPO_ID);
+    fs.writeFileSync(path.join(badUtf8Run, RUN_LAYOUT.benchmarkScorecard), Buffer.from([0xff, 0xfe, 0xfd]));
+    expect(readRunBenchmarkScorecard(badUtf8Run, REPO_ID)).toEqual({ state: 'unreadable', why: 'invalid UTF-8' });
 
     const bigRun = path.join(root, `run-${'2'.repeat(32)}`);
     writeRunJson(bigRun, REPO_ID);
@@ -251,17 +352,19 @@ describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling 
 
     const badSchemaRun = path.join(root, `run-${'4'.repeat(32)}`);
     writeRunJson(badSchemaRun, REPO_ID);
-    fs.writeFileSync(path.join(badSchemaRun, RUN_LAYOUT.benchmarkScorecard), JSON.stringify({ format: 'wrong/1' }));
+    fs.writeFileSync(path.join(badSchemaRun, RUN_LAYOUT.benchmarkScorecard), JSON.stringify({ ...record(), format: 'wrong/1' }));
     expect(readRunBenchmarkScorecard(badSchemaRun, REPO_ID)).toEqual({
       state: 'unreadable',
       why: `format must be ${BENCHMARK_SCORECARD_RECORD_FORMAT}`,
     });
   });
 
-  it('compares against the latest earlier run of the same repository, ignores run-*.agents/, and counts unreadable siblings', () => {
+  it('compares only against matching (repositoryId, opponent, protocolSha256), ignores run-*.agents/, and counts unreadable siblings', () => {
     const root = mkTemp();
     const runOld = path.join(root, `run-${'1'.repeat(32)}`);
     const runPrev = path.join(root, `run-${'2'.repeat(32)}`);
+    const runDiffOpponent = path.join(root, `run-${'8'.repeat(32)}`);
+    const runDiffProtocol = path.join(root, `run-${'9'.repeat(32)}`);
     const runCur = path.join(root, `run-${'3'.repeat(32)}`);
     const runOtherRepo = path.join(root, `run-${'4'.repeat(32)}`);
     const runBadConfig = path.join(root, `run-${'5'.repeat(32)}`);
@@ -281,6 +384,21 @@ describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling 
       verdict: 'unresolved',
     })));
 
+    // Newer than runPrev, but incompatible opponent / protocolSha256 -> MUST be skipped!
+    writeRunJson(runDiffOpponent, REPO_ID);
+    fs.writeFileSync(path.join(runDiffOpponent, RUN_LAYOUT.benchmarkScorecard), JSON.stringify(record({
+      mechanismVersion: 'mech-equal-reach',
+      recordedAt: '2026-12-06T11:00:00.000Z',
+      opponent: 'equal-reach',
+    })));
+
+    writeRunJson(runDiffProtocol, REPO_ID);
+    fs.writeFileSync(path.join(runDiffProtocol, RUN_LAYOUT.benchmarkScorecard), JSON.stringify(record({
+      mechanismVersion: 'mech-other-proto',
+      recordedAt: '2026-12-06T11:30:00.000Z',
+      protocolSha256: OTHER_DIGEST,
+    })));
+
     writeRunJson(runCur, REPO_ID);
     fs.writeFileSync(path.join(runCur, RUN_LAYOUT.benchmarkScorecard), JSON.stringify(record({
       mechanismVersion: 'mech-v2',
@@ -291,7 +409,7 @@ describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling 
     writeRunJson(runOtherRepo, OTHER_REPO_ID);
     fs.writeFileSync(path.join(runOtherRepo, RUN_LAYOUT.benchmarkScorecard), JSON.stringify(record({
       mechanismVersion: 'mech-other',
-      recordedAt: '2026-12-06T11:30:00.000Z',
+      recordedAt: '2026-12-06T11:45:00.000Z',
     })));
 
     fs.mkdirSync(runBadConfig, { recursive: true });
@@ -314,17 +432,27 @@ describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling 
       mechanismVersion: 'mech-v1',
       recordedAt: '2026-12-06T10:00:00.000Z',
     });
+    expect(report.comparison.delta.compatible).toBe(true);
     expect(report.comparison.delta.mechanismVersion).toEqual({ before: 'mech-v1', after: 'mech-v2', changed: true });
     expect(report.comparison.delta.verdict).toEqual({ before: 'unresolved', after: 'win', changed: true });
     expect(report.comparison.unreadableRuns).toBe(1);
     expect(report.comparison.unreadableBenchmarkRecords).toBe(1);
   });
 
-  it('reports Unknown comparison when no earlier sibling record exists', () => {
+  it('reports Unknown comparison when only incompatible opponent or protocolSha256 siblings exist', () => {
     const root = mkTemp();
-    const runCur = path.join(root, `run-${'a'.repeat(32)}`);
+    const runPrev = path.join(root, `run-${'a'.repeat(32)}`);
+    const runCur = path.join(root, `run-${'b'.repeat(32)}`);
+    writeRunJson(runPrev, REPO_ID);
+    fs.writeFileSync(path.join(runPrev, RUN_LAYOUT.benchmarkScorecard), JSON.stringify(record({
+      opponent: 'equal-reach',
+      recordedAt: '2026-12-06T10:00:00.000Z',
+    })));
     writeRunJson(runCur, REPO_ID);
-    fs.writeFileSync(path.join(runCur, RUN_LAYOUT.benchmarkScorecard), JSON.stringify(record()));
+    fs.writeFileSync(path.join(runCur, RUN_LAYOUT.benchmarkScorecard), JSON.stringify(record({
+      opponent: 'full-reach',
+      recordedAt: '2026-12-06T12:00:00.000Z',
+    })));
 
     const report = readRunBenchmarkScorecard(runCur, REPO_ID);
     expect(report.state).toBe('present');
@@ -340,7 +468,7 @@ describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling 
 
 describe('benchmarkScorecardGroup and withBenchmarkScorecard', () => {
   it('renders absent and unreadable states explicitly as Unknown, never zero', () => {
-    const absentGroup = benchmarkScorecardGroup({ state: 'absent' });
+    const absentGroup = benchmarkScorecardGroup({ state: 'absent' }, identity);
     expect(absentGroup.id).toBe('review-benchmark-scorecard');
     expect(absentGroup.items).toHaveLength(1);
     expect(absentGroup.items[0]).toMatchObject({
@@ -351,13 +479,35 @@ describe('benchmarkScorecardGroup and withBenchmarkScorecard', () => {
     expect(absentGroup.items[0]!.text).toContain('Unknown');
     expect(absentGroup.items[0]!.text).not.toMatch(/\b0\b/);
 
-    const unreadableGroup = benchmarkScorecardGroup({ state: 'unreadable', why: 'not a regular file' });
+    const unreadableGroup = benchmarkScorecardGroup({ state: 'unreadable', why: 'not a regular file' }, identity);
     expect(unreadableGroup.items[0]!.marking).toBe('unknown');
     expect(unreadableGroup.items[0]!.text).toContain('Unknown');
     expect(unreadableGroup.items[0]!.details).toEqual(['Reason: not a regular file']);
   });
 
-  it('inserts review-benchmark-scorecard immediately before review-design on review.html only', () => {
+  it('sanitizes mechanismVersion, protocolVersion, and previous mechanismVersion fail-closed when sanitizer matches or throws', () => {
+    const before = record({ mechanismVersion: 'prev-SECRET', recordedAt: '2026-12-06T10:00:00.000Z' });
+    const after = record({ mechanismVersion: 'cur-SECRET', protocolVersion: 'proto-SECRET', recordedAt: '2026-12-06T12:00:00.000Z' });
+    const report = {
+      state: 'present' as const,
+      record: after,
+      comparison: {
+        state: 'compared' as const,
+        against: { runId: `run-${'1'.repeat(32)}`, mechanismVersion: before.mechanismVersion, recordedAt: before.recordedAt },
+        before,
+        delta: compareBenchmarkScorecards(before, after),
+        unreadableRuns: 0,
+        unreadableBenchmarkRecords: 0,
+      },
+    };
+    const throwingSanitizer = (): string => { throw new Error('screen failed'); };
+    const group = benchmarkScorecardGroup(report, throwingSanitizer);
+    const serialized = JSON.stringify(group);
+    expect(serialized).not.toContain('SECRET');
+    expect(serialized).toContain(WITHHELD_SCORECARD_TEXT);
+  });
+
+  it('inserts review-benchmark-scorecard immediately after review-prose-measures and immediately before review-design on review.html only', () => {
     const pages: LocalPage[] = [
       { path: 'discovery.html', title: 'Discovery', intro: '', groups: [] },
       {
@@ -371,7 +521,7 @@ describe('benchmarkScorecardGroup and withBenchmarkScorecard', () => {
         ],
       },
     ];
-    const updated = withBenchmarkScorecard(pages, { state: 'absent' });
+    const updated = withBenchmarkScorecard(pages, { state: 'absent' }, identity);
     expect(updated[0]!.groups).toEqual([]);
     expect(updated[1]!.groups.map((g) => g.id)).toEqual([
       'review-fidelity',
