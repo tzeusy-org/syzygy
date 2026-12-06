@@ -1,0 +1,249 @@
+{
+  "subject": "syzygy-3efd.53 newcomer questions by reading depth (REQ-polaris-generation-035 version 2.98)",
+  "commit": "d053e295b242598bf20a44604e3071e48ae2dc82",
+  "command": "npx vitest run packages/polaris-dossier/src/newcomer-depth.test.ts packages/polaris-dossier/src/newcomer-probe.test.ts packages/polaris-dossier/src/newcomer-probe-run.test.ts packages/polaris-dossier/src/status.test.ts",
+  "mutants": [
+    {
+      "id": "M01",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "  'uncertainty': 1,",
+      "new": "  'uncertainty': 2,",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 8 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M02",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "  'architectural-choice': 3,",
+      "new": "  'architectural-choice': 2,",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 7 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M03",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "{ 1: '30 seconds', 2:",
+      "new": "{ 1: '30 second', 2:",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 13 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M04",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "wrapper !== null && wrapper > depth) cut",
+      "new": "wrapper !== null && wrapper >= depth) cut",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 5 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M05",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (cut !== null && open.length === cut.level) {",
+      "new": "if (cut !== null && open.length <= cut.level + 1) {",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M06",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (open.length === 0) return { ok: false, reason: `a </div>",
+      "new": "if (open.length < 0) return { ok: false, reason: `a </div>",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M07",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "const unclosed = open.find((entry) => entry.wrapper !== null);",
+      "new": "const unclosed = open.find((entry) => entry.wrapper !== null && entry.wrapper > depth);",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M08",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "value === '1' || value === '2' || value === '3' ?",
+      "new": "value === '1' || value === '2' || value === '3' || value === '4' ?",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M09",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "const TOKEN = /<!--[\\s\\S]*?-->|<(script",
+      "new": "const TOKEN = /<(script",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M10",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "wrapperOf(match[2]) !== null) return true;",
+      "new": "wrapperOf(match[2]) === null) return true;",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 3 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M11",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "answered: set.filter((answer) => answer.answered).length",
+      "new": "answered: set.length",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 4 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M12",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": ".join(', ');\n}",
+      "new": ".join('; ');\n}",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 4 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M13",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "if (view.removed > 0) copied.set(page, view.content);",
+      "new": "if (view.removed >= 0) copied.set(page, view.content);",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M14",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "if (view.removed > 0) copied.set(page, view.content);",
+      "new": "if (view.removed > 0) copied.set(page, outside.files.get(page)!);",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M15",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "const depthMarked = pages.some(",
+      "new": "const depthMarked = pages.every(",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M16",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "const shown = depth === 3 ? undefined :",
+      "new": "const shown = depth === 1 ? undefined :",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M17",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "if (shown !== undefined && !shown.has(citation['sectionId']))",
+      "new": "if (shown !== undefined && shown.has(citation['sectionId']))",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 3 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M18",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "const unmarked = probe.depthMarked ? '' :",
+      "new": "const unmarked = !probe.depthMarked ? '' :",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M19",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "? `Newcomer answer, ${answer.label} (read for ${answer.read}): ${shown(",
+      "new": "? `Newcomer answer, ${answer.label}: ${shown(",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 3 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M20",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "export const NEWCOMER_PACKET_FORMAT = 'polaris-dossier-newcomer-packet/2';",
+      "new": "export const NEWCOMER_PACKET_FORMAT = 'polaris-dossier-newcomer-packet/1';",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M21",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": " Answer each question from its own read alone.",
+      "new": "",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M22",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "questionId: question.id, label: question.label, depth: question.depth,",
+      "new": "questionId: question.id, label: question.label, depth: 1 as const,",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 3 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M23",
+      "file": "packages/polaris-dossier/src/status.ts",
+      "old": "[{ depth, answered: (answer as Record<string, unknown>)['kind'] === 'answered' }]",
+      "new": "[{ depth, answered: true }]",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M24",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "(by read: ${byRead}${unmarked})",
+      "new": "(${unmarked})",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M25",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "  const depthMarked = pages.some((page) => marksDepth(outside.files.get(page)!));",
+      "new": "  const depthMarked = true;",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M26",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "return classed ? { invalid: 'has no data-depth' } : null;",
+      "new": "return null;",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 3 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M27",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (wrapper !== null && typeof wrapper === 'object') return",
+      "new": "if (wrapper === undefined && typeof wrapper === 'object') return",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M28",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": ".split(/[\\t\\n\\f\\r ]+/u).includes('depth');",
+      "new": ".split(/[\\t\\n\\f\\r ]+/u).some((token) => token.startsWith('depth'));",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M29",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "([^\\\\s\"'=<>\\`]+)))?(?=[\\\\s/]|$)`, 'u');",
+      "new": "([^\\\\s\"'=<>\\`]+)))?`, 'u');",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 1 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    },
+    {
+      "id": "M30",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "{ invalid: value === undefined ? 'has a data-depth with no value' :",
+      "new": "{ invalid: value !== undefined ? 'has a data-depth with no value' :",
+      "outcome": "killed",
+      "tests": "\u23af\u23af\u23af\u23af\u23af\u23af\u23af Failed Tests 2 \u23af\u23af\u23af\u23af\u23af\u23af\u23af"
+    }
+  ],
+  "killed": 30,
+  "total": 30
+}

@@ -1,0 +1,339 @@
+{
+  "subject": "syzygy-3efd.53 newcomer questions by reading depth (REQ-polaris-generation-035 version 2.98)",
+  "commit": "6fa6ddee40c33fe1a5c621081269de78d86d0771",
+  "command": "npx vitest run packages/polaris-dossier/src/newcomer-depth.test.ts packages/polaris-dossier/src/newcomer-probe.test.ts packages/polaris-dossier/src/newcomer-probe-run.test.ts packages/polaris-dossier/src/status.test.ts",
+  "mutants": [
+    {
+      "id": "M01",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "  'uncertainty': 1,",
+      "new": "  'uncertainty': 2,",
+      "outcome": "killed",
+      "tests": "Tests  9 failed | 91 passed (100)"
+    },
+    {
+      "id": "M02",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "  'architectural-choice': 3,",
+      "new": "  'architectural-choice': 2,",
+      "outcome": "killed",
+      "tests": "Tests  9 failed | 91 passed (100)"
+    },
+    {
+      "id": "M03",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "{ 1: '30 seconds', 2:",
+      "new": "{ 1: '30 second', 2:",
+      "outcome": "killed",
+      "tests": "Tests  16 failed | 84 passed (100)"
+    },
+    {
+      "id": "M04",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "wrapper !== null && wrapper > depth) cut",
+      "new": "wrapper !== null && wrapper >= depth) cut",
+      "outcome": "killed",
+      "tests": "Tests  5 failed | 95 passed (100)"
+    },
+    {
+      "id": "M05",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (cut !== null && open.length === cut.level) {",
+      "new": "if (cut !== null && open.length <= cut.level + 1) {",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M06",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (open.length === 0) return { ok: false, reason: `a </div>",
+      "new": "if (open.length < 0) return { ok: false, reason: `a </div>",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M07",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "const unclosed = open.find((entry) => entry.wrapper !== null);",
+      "new": "const unclosed = open.find((entry) => entry.wrapper !== null && entry.wrapper > depth);",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M08",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "value === '1' || value === '2' || value === '3' ?",
+      "new": "value === '1' || value === '2' || value === '3' || value === '4' ?",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M09",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (html.startsWith('<!--', lt)) {",
+      "new": "if (html.startsWith('<!--x', lt)) {",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M10",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "read.tags.some((tag) => tag.kind === 'open' && tag.wrapper !== null);",
+      "new": "read.tags.some((tag) => tag.kind === 'open' && tag.wrapper === null);",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 97 passed (100)"
+    },
+    {
+      "id": "M11",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "answered: set.filter((answer) => answer.answered).length",
+      "new": "answered: set.length",
+      "outcome": "killed",
+      "tests": "Tests  5 failed | 95 passed (100)"
+    },
+    {
+      "id": "M12",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": ".join(', ');\n}",
+      "new": ".join('; ');\n}",
+      "outcome": "killed",
+      "tests": "Tests  5 failed | 95 passed (100)"
+    },
+    {
+      "id": "M13",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "if (view.removed > 0) copied.set(page, view.content);",
+      "new": "if (view.removed >= 0) copied.set(page, view.content);",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M14",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "if (view.removed > 0) copied.set(page, view.content);",
+      "new": "if (view.removed > 0) copied.set(page, outside.files.get(page)!);",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 97 passed (100)"
+    },
+    {
+      "id": "M15",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "const depthMarked = pages.some(",
+      "new": "const depthMarked = pages.every(",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M16",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "const shown = depth === 3 ? undefined :",
+      "new": "const shown = depth === 1 ? undefined :",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M17",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "if (shown !== undefined && !shown.has(citation['sectionId']))",
+      "new": "if (shown !== undefined && shown.has(citation['sectionId']))",
+      "outcome": "killed",
+      "tests": "Tests  4 failed | 96 passed (100)"
+    },
+    {
+      "id": "M18",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "const unmarked = probe.depthMarked ? '' :",
+      "new": "const unmarked = !probe.depthMarked ? '' :",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M19",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "? `Newcomer answer, ${answer.label} (read for ${answer.read}): ${shown(",
+      "new": "? `Newcomer answer, ${answer.label}: ${shown(",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 97 passed (100)"
+    },
+    {
+      "id": "M20",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "export const NEWCOMER_PACKET_FORMAT = 'polaris-dossier-newcomer-packet/2';",
+      "new": "export const NEWCOMER_PACKET_FORMAT = 'polaris-dossier-newcomer-packet/1';",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M21",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": " Answer each question from its own read alone.",
+      "new": "",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M22",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "questionId: question.id, label: question.label, depth: question.depth,",
+      "new": "questionId: question.id, label: question.label, depth: 1 as const,",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 97 passed (100)"
+    },
+    {
+      "id": "M23",
+      "file": "packages/polaris-dossier/src/status.ts",
+      "old": "depth: NEWCOMER_QUESTION_DEPTH[answer['questionId'] as string]!, answered: answer['kind'] === 'answered',",
+      "new": "depth: NEWCOMER_QUESTION_DEPTH[answer['questionId'] as string]!, answered: true,",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M24",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "(by read: ${byRead}${unmarked})",
+      "new": "(${unmarked})",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M25",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "  const depthMarked = pages.some((page) => marksDepth(outside.files.get(page)!));",
+      "new": "  const depthMarked = true;",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M26",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "return classed ? { invalid: 'has no data-depth' } : null;",
+      "new": "return null;",
+      "outcome": "killed",
+      "tests": "Tests  3 failed | 97 passed (100)"
+    },
+    {
+      "id": "M27",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (typeof tag.wrapper === 'object') return { ok: false,",
+      "new": "if (typeof tag.wrapper === 'string') return { ok: false,",
+      "outcome": "killed",
+      "tests": "Tests  4 failed | 96 passed (100)"
+    },
+    {
+      "id": "M28",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "classValue.split(/[\\t\\n\\f\\r ]+/u).includes('depth');",
+      "new": "classValue.split(/[\\t\\n\\f\\r ]+/u).some((token) => token.startsWith('depth'));",
+      "outcome": "killed",
+      "tests": "Tests  2 failed | 98 passed (100)"
+    },
+    {
+      "id": "M29",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "const attribute = html.slice(start, k).toLowerCase();",
+      "new": "const attribute = html.slice(start, k);",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M30",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "const name = html.slice(lt + 1, k).toLowerCase();",
+      "new": "const name = html.slice(lt + 1, k);",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M31",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "while (k < n && (SPACE.test(html[k]!) || html[k] === '/')) k += 1;",
+      "new": "while (k < n && SPACE.test(html[k]!)) k += 1;",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M32",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (CLOSE_DIV.test(value)) return",
+      "new": "if (CLOSE_DIV.test('')) return",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M33",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "'script', 'style', 'textarea', 'title', 'xmp',",
+      "new": "'script', 'style', 'xmp',",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M34",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (CLOSE_DIV.test(content)) return",
+      "new": "if (CLOSE_DIV.test('')) return",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M35",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (looksLikeWrapper(match[1]!) && !wrappers.has(match.index)) {",
+      "new": "if (looksLikeWrapper(match[1]!) && wrappers.has(match.index)) {",
+      "outcome": "killed",
+      "tests": "Tests  16 failed | 76 passed | 8 skipped (100)"
+    },
+    {
+      "id": "M36",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "some((token) => token.toLowerCase() === 'depth');",
+      "new": "some((token) => token === 'depth');",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M37",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "if (!attributes.has(attribute)) attributes.set(attribute, value);",
+      "new": "attributes.set(attribute, value);",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M38",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "const name = html.slice(lt + 2, j).toLowerCase();",
+      "new": "const name = html.slice(lt + 2, j);",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M39",
+      "file": "packages/polaris-dossier/src/newcomer-depth.ts",
+      "old": "'noscript', 'plaintext', 'iframe', 'noembed', 'noframes']",
+      "new": "'noscript', 'iframe', 'noembed', 'noframes']",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M40",
+      "file": "packages/polaris-dossier/src/newcomer-probe.ts",
+      "old": "const shown = depth === 3 ? undefined :",
+      "new": "const shown = depth >= 2 ? undefined :",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    },
+    {
+      "id": "M41",
+      "file": "packages/polaris-dossier/src/status.ts",
+      "old": "if (ids.length !== known.length || known.some((id) => ids.filter((seen) => seen === id).length !== 1)) {",
+      "new": "if (ids.length !== known.length) {",
+      "outcome": "killed",
+      "tests": "Tests  1 failed | 99 passed (100)"
+    }
+  ],
+  "killed": 41,
+  "invalid": 0,
+  "rule": "killed only when the vitest summary reports a failed test; a non-zero exit without one, or a hang past 600 s, is invalid",
+  "total": 41
+}

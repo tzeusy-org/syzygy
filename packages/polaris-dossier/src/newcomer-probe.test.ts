@@ -39,7 +39,7 @@ describe('the newcomer packet', () => {
     const one = built();
     expect(one.pages).toEqual(['index.html', 'sources/a.html']);
     const packet = JSON.parse(one.bytes);
-    expect(packet).toMatchObject({ format: 'polaris-dossier-newcomer-packet/1', kind: 'newcomer', runId: 'run-x', pinnedRevision: 'a'.repeat(40), questionFile: { sha256: QUESTION_FILE_SHA256 } });
+    expect(packet).toMatchObject({ format: 'polaris-dossier-newcomer-packet/2', kind: 'newcomer', runId: 'run-x', pinnedRevision: 'a'.repeat(40), questionFile: { sha256: QUESTION_FILE_SHA256 } });
     expect(packet.files.map((file: { path: string }) => file.path)).toEqual(['index.html', 'sources/a.html']);
     expect(one.bytes).not.toContain('Fidelity review: none counts.');
     expect(one.bytes).not.toContain('polaris-dossier-local-machine-view/1');
@@ -117,7 +117,7 @@ describe('validateNewcomerAnswers', () => {
 
 describe('the probe in the review-status region', () => {
   const one = built();
-  const counted = (doc: Doc): NewcomerProbeState => ({ counts: true, number: 1, session: 1, packetSha256: one.sha256, answers: answersOfRecord(doc) });
+  const counted = (doc: Doc): NewcomerProbeState => ({ counts: true, number: 1, session: 1, packetSha256: one.sha256, answers: answersOfRecord(doc), depthMarked: true });
   const shown = (text: string): string => text;
 
   it('keeps an answer Inferred with its locations, a question not answered Unknown with the reader\'s reason, and every grade Unknown', () => {
@@ -128,8 +128,8 @@ describe('the probe in the review-status region', () => {
     for (const answer of record) expect(answer.grade).toEqual({ value: 'unknown', reason: 'not-graded', label: 'Unknown' });
     const items = newcomerAnswerItems(counted(doc), shown);
     expect(items.map((item) => item.id)).toEqual(IDS.map((id) => `${NEWCOMER_STATUS_ID}/${id}`));
-    expect(items[0]!.text).toBe('Newcomer answer, purpose: About purpose. (from index.html#overview; grade Unknown (not-graded)).');
-    expect(items[6]).toEqual({ id: `${NEWCOMER_STATUS_ID}/uncertainty`, text: 'Newcomer answer, an uncertainty: Unknown, the reader could not answer: The pages state none; grade Unknown (not-graded).', label: 'Unknown' });
+    expect(items[0]!.text).toBe('Newcomer answer, purpose (read for 30 seconds): About purpose. (from index.html#overview; grade Unknown (not-graded)).');
+    expect(items[6]).toEqual({ id: `${NEWCOMER_STATUS_ID}/uncertainty`, text: 'Newcomer answer, an uncertainty (read for 30 seconds): Unknown, the reader could not answer: The pages state none; grade Unknown (not-graded).', label: 'Unknown' });
     expect(newcomerStatusItem(counted(doc)).text).toContain('the reader answered 6 of 7 questions');
   });
 
