@@ -180,9 +180,11 @@ export const DOSSIER_STYLE = {
     svgLabel: '1.5',
     chartStroke: '2',
     svgEmphasis: '3',
+    svgFrameDash: '10 3 2 3',
     sourceLineMarker: '2px',
   },
   radius: {
+    none: '0',
     quote: '4px',
     chartPanel: '.35rem',
     hint: '6px',
@@ -203,6 +205,7 @@ export const DOSSIER_STYLE = {
   timing: {
     immediate: '0s',
     popupExit: '.35s',
+    singleIteration: '1',
   },
   family: {
     alternateProse: '"Iowan Old Style","Charter","Palatino Linotype","Book Antiqua",Georgia,serif',

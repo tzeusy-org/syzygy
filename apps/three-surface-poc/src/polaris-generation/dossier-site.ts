@@ -23,6 +23,7 @@ import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './do
 import { SUBSYSTEMS_PAGE, subsystemsMachine, subsystemsPage } from './dossier-subsystems.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
+import { SHAPE_CSS, shapeLegend, shapeOfType, type ShapeName } from './dossier-element-shapes.js';
 import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
 import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
 import { basisMark, basisNote, type Basis } from './dossier-basis.js';
@@ -351,6 +352,44 @@ const READING_NAV_CSS = `.contents a[aria-current="page"]{font-weight:${tokens.t
   + `width:min(${tokens.length.readingOrderMeasure},calc(${tokens.length.full} - ${tokens.length.navigationInset}));margin:${tokens.spacing.section} auto ${tokens.spacing.none}}`
   + `.reading-order a{min-height:${tokens.length.pageTurnTarget};padding:${tokens.spacing.small} ${tokens.spacing.none};overflow-wrap:anywhere}`;
 
+/** Print stylesheet and reduced-motion rules for operator-agent dossiers (R13 S1, syzygy-5dhm.63):
+ * forces the light palette regardless of screen theme, hides navigation chrome (including `.depth-switch`
+ * via `.reading-legend>p` without adding depth tokens to non-depth pages), starts Poles that follow
+ * preceding document content on new pages (including Pole 7+ with `hue: null`, without forcing an orphan
+ * leading page on standalone `poles/N.html` or `deep-dives/*.html`), flattens panels/details/asides/navs
+ * and hides pop-overs, prints `<details>` open via standard CSS `::details-content` (Chromium 131+ /
+ * Safari 18.4+ / Firefox 143+; no `<script>` is allowed on rendered pages, and Chrome <131 PDF export in
+ * R13 S2 opens `<details>` via CDP), keeps figures whole, and displays numbered citation notes with file,
+ * lines and commit so paper stays checkable. */
+export const PRINT_CSS = `.print-citations{display:none}`
+  + `@media (prefers-reduced-motion:reduce){`
+  + `*,*::before,*::after{animation-duration:${tokens.timing.immediate}!important;animation-iteration-count:${tokens.timing.singleIteration}!important;`
+  + `transition-duration:${tokens.timing.immediate}!important;transition-delay:${tokens.timing.immediate}!important;scroll-behavior:auto!important}}`
+  + `@media print{`
+  + `:root{--void:${tokens.light.canvas};--panel:${tokens.light.panel};--panel-raised:${tokens.light.raisedPanel};--ink:${tokens.light.ink};`
+  + `--muted:${tokens.light.quietInk};--line:${tokens.light.line};`
+  + `--cyan:${tokens.light.accent};--observed:${tokens.light.observed};--amber:${tokens.light.caution};--unknown:${tokens.light.unknown};--proposed:${tokens.light.proposed};--focus:${tokens.light.focus};`
+  + `--d-accent-tint:${tokens.light.accentWash};--d-ok-tint:${tokens.light.observedWash};--d-warn-tint:${tokens.light.cautionWash};--d-info-tint:${tokens.light.informationWash};`
+  + `--d-surface-2:${tokens.light.insetPanel};`
+  + `--h1:${tokens.light.firstPole};--h1t:${tokens.light.firstPoleWash};--h2:${tokens.light.secondPole};--h2t:${tokens.light.secondPoleWash};`
+  + `--h3:${tokens.light.thirdPole};--h3t:${tokens.light.thirdPoleWash};--h4:${tokens.light.fourthPole};--h4t:${tokens.light.fourthPoleWash};`
+  + `--h5:${tokens.light.fifthPole};--h5t:${tokens.light.fifthPoleWash};--h6:${tokens.light.sixthPole};--h6t:${tokens.light.sixthPoleWash};color-scheme:light}`
+  + `body{background:var(--void);color:var(--ink)}`
+  + `.skip,.contents,.desktop-contents,.mobile-contents,.nav-panel,.reading-order,.view-switch,.reading-legend>p{display:none!important}`
+  + `.layout,.reading-column{display:block;max-width:none;padding:${tokens.spacing.none};margin:${tokens.spacing.none}}`
+  + `header,main,footer{width:auto;max-width:none;margin:${tokens.spacing.none}}`
+  + `.pole-map~section[id^="section-"],header~section[data-pole],section[data-pole]~section[data-pole]{break-before:page;page-break-before:always}`
+  + `.cite-pop,.term-pop{display:none!important}`
+  + `.pipeline-notice,.run-disclosure,.review-status,.callout,.deep-dive,.note,.group-note,.reading-legend,li.card,.pole-map>ol>li,details,details.details,main aside,main aside[aria-label="Analogy"],main nav,main nav[aria-label="On this page"],.unresolved-asset,blockquote.exact-source{position:static;border-radius:${tokens.radius.none};box-shadow:none;overflow:visible;max-height:none}`
+  + `details::details-content{display:block;content-visibility:visible}`
+  + `figure,.diagram-scroll,figure.code-excerpt{break-inside:avoid;page-break-inside:avoid;overflow:visible}`
+  + `.table-scroll,.architecture-map .architecture-drawing,figure.code-excerpt pre{overflow:visible}`
+  + `figure svg,.diagram-scroll svg,.architecture-map .architecture-drawing svg{max-width:${tokens.length.full};height:auto}`
+  + `.print-citations{display:block;margin-top:${tokens.spacing.section};padding-top:${tokens.spacing.standard};border-top:${tokens.line.hairline} solid var(--line)}`
+  + `.print-citations ol{list-style:none;padding-left:${tokens.spacing.none};margin:${tokens.spacing.small} ${tokens.spacing.none}}`
+  + `.print-citations li{margin:${tokens.spacing.tight} ${tokens.spacing.none};font:${tokens.type.sourceHint}/${tokens.type.bodyLeading} var(--font-mono);color:var(--ink);overflow-wrap:anywhere}`
+  + `.print-cite-number{font-weight:${tokens.type.strongWeight}}}`;
+
 const LOCAL_REFLOW_CSS = new Map([
   ['appendix.html', '#appendix-disclosure{overflow-wrap:anywhere}'],
   ['clarifications.html', '#page-clarifications{overflow-wrap:anywhere}'],
@@ -361,13 +400,13 @@ const LOCAL_REFLOW_CSS = new Map([
   ['understanding.html', '#page-understanding{overflow-wrap:anywhere}'],
 ]);
 
-function page(title: string, path: string, nav: string, main: string, chrome?: PageChrome, figureKinds = '', mapCss = '', subsections = false): string {
+function page(title: string, path: string, nav: string, main: string, chrome?: PageChrome, figureKinds = '', mapCss = '', subsections = false, printNotes = ''): string {
   const content = `<main id="content" data-page="${escape(path)}"${chrome?.mainAttributes ?? ''}>${main}${chrome?.region(path) ?? ''}</main>`;
   // Wayfinding follows the reading text so the main-only converter retains its original input.
   const turn = chrome?.pageTurn(path) ?? '';
-  const column = turn === '' ? content : `<div class="reading-column">${content}${turn}</div>`;
+  const column = turn === '' ? `${content}${printNotes}` : `<div class="reading-column">${content}${turn}${printNotes}</div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${DRAFT_PREVIEW_CSP_META}<title>${escape(title)}</title><style>${DESIGN_TOKENS_CSS}
-${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}
+${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}${chrome === undefined ? '' : PRINT_CSS}
 </style></head><body><a class="skip" href="#content">Skip to content</a><div class="pipeline-notice">${chrome?.notice ?? 'Generated dossier draft — not reviewed or adopted'}</div>${chrome?.disclosure(path) ?? ''}<div class="layout">${chrome === undefined ? `<nav class="contents desktop-contents" aria-label="Dossier">${nav}</nav>` : `<details class="contents desktop-contents nav-panel" open><summary>Contents</summary><nav aria-label="Dossier">${nav}</nav></details>`}<details class="contents mobile-contents"><summary>In this dossier</summary><nav aria-label="${chrome === undefined ? 'Dossier' : 'Dossier (mobile)'}">${nav}</nav></details>${column}</div></body></html>`;
 }
 
@@ -552,6 +591,45 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     if (n === undefined) { n = onPage.size + 1; onPage.set(id, n); }
     return n;
   };
+  interface PrintCitationEntry {
+    readonly number: number;
+    readonly path: string;
+    readonly commit: string;
+    readonly ranges: CitationRange[];
+    readonly byteFragments: string[];
+    readonly redactionWords: string;
+  }
+  const printCitations = new Map<string, Map<string, PrintCitationEntry>>();
+  const recordPrintCitation = (from: string, id: string, n: number, ranges: readonly CitationRange[] | undefined, byteFragment: string | undefined, commit: string, redactionWords: string): void => {
+    let onPage = printCitations.get(from);
+    if (onPage === undefined) { onPage = new Map(); printCitations.set(from, onPage); }
+    let entry = onPage.get(id);
+    if (entry === undefined) {
+      entry = { number: n, path: sources.get(id)!.path, commit, ranges: [], byteFragments: [], redactionWords };
+      onPage.set(id, entry);
+    }
+    if (ranges !== undefined) {
+      for (const range of ranges) {
+        if (!entry.ranges.some(other => other.start === range.start && other.end === range.end)) entry.ranges.push(range);
+      }
+    } else if (byteFragment !== undefined && !entry.byteFragments.includes(byteFragment)) {
+      entry.byteFragments.push(byteFragment);
+    }
+  };
+  const printCitationsSection = (from: string): string => {
+    if (local === undefined) return '';
+    const onPage = printCitations.get(from);
+    if (onPage === undefined || onPage.size === 0) return '';
+    const entries = [...onPage.values()].sort((a, b) => a.number - b.number);
+    const items = entries.map(entry => {
+      const sortedRanges = [...entry.ranges].sort((a, b) => a.start - b.start || a.end - b.end);
+      const lineText = sortedRanges.length > 0 ? citationLabel(sortedRanges) : undefined;
+      const locations = [...(lineText !== undefined && lineText !== '' ? [lineText] : []), ...entry.byteFragments];
+      const location = locations.length > 0 ? locations.join(', ') : 'whole file';
+      return `<li value="${entry.number}"><span class="print-cite-number">[${entry.number}]</span> <code>${escape(entry.path)}</code>, ${escape(location)}, commit <code>${escape(entry.commit)}</code>${escape(entry.redactionWords)}</li>`;
+    }).join('');
+    return `<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations</h2><ol>${items}</ol></section>`;
+  };
   const sourceLabel = (from: string, id: string): string => `Source ${citeNumber(from, id)}: ${sources.get(id)!.path}`;
   // RFC5-17: a claim over a redacted file's surviving content states the redaction count on the claim. On an operator-agent page the
   // citation carries it, visibly as a dagger and the count (each page with one says what it means, RFC7-34) and in its accessible name,
@@ -585,7 +663,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const ranges = claimId === undefined ? undefined : local.citationLines?.get(claimId)?.get(id);
     const lines = citationLabel(ranges);
     const where = `${source.path}${lines === undefined ? '' : `, ${lines}`}${cited.words}`;
-    return `<a class="cite" href="${escape(href(from, target, lineFragment(id, ranges)))}" data-source-id="${escape(id)}"${cited.attribute} aria-label="${escape(`${sourceLabel(from, id)}${lines === undefined ? '' : `, ${lines}`}${cited.words}`)}">[${citeNumber(from, id)}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
+    const n = citeNumber(from, id);
+    recordPrintCitation(from, id, n, ranges, undefined, local.sourceAnchors.get(id)?.targetState ?? source.revision, cited.words);
+    return `<a class="cite" href="${escape(href(from, target, lineFragment(id, ranges)))}" data-source-id="${escape(id)}"${cited.attribute} aria-label="${escape(`${sourceLabel(from, id)}${lines === undefined ? '' : `, ${lines}`}${cited.words}`)}">[${n}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
   }).join(' ')}</span>`;
   // Every claim a page carries, in the order it is built; `add` files them under that page for the machine view.
   const pending: { id: string; epistemic: EpistemicMarking; unknownReason: string | null; v15?: ClaimMarks }[] = [];
@@ -660,7 +740,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // Like any citation mark, it shows its file and the quoted bytes on hover and on keyboard focus (v1.5).
     const where = `${sources.get(part.sourceId)!.path}, ${part.anchor.fragment === null ? 'whole file' : `bytes ${part.anchor.fragment.start}–${part.anchor.fragment.end}`}${cited.words}`;
     const range = part.anchor.fragment === null ? undefined : sourceByteRange(numberedSources?.get(part.sourceId), part.start, part.end);
-    return `<a class="anchor-link cite" href="${escape(href(from, target, lineFragment(part.sourceId, range === undefined ? undefined : [range])))}" data-source-id="${escape(part.sourceId)}"${cited.attribute} aria-label="${escape(label)}"${anchorAttributes(part.anchor, escape)}>[${citeNumber(from, part.sourceId)}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
+    const n = citeNumber(from, part.sourceId);
+    const byteFragment = part.anchor.fragment === null ? undefined : `bytes ${part.anchor.fragment.start}–${part.anchor.fragment.end}`;
+    recordPrintCitation(from, part.sourceId, n, range === undefined ? undefined : [range], byteFragment, part.anchor.targetState, cited.words);
+    return `<a class="anchor-link cite" href="${escape(href(from, target, lineFragment(part.sourceId, range === undefined ? undefined : [range])))}" data-source-id="${escape(part.sourceId)}"${cited.attribute} aria-label="${escape(label)}"${anchorAttributes(part.anchor, escape)}>[${n}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
   };
   // The generated index (the index-and-task-routes change) links a name to every block that names it, so each operator-agent block is a fragment target and
   // is filed here as it is drawn, with the text it shows. A block drawn inside a folded element is reached through that element: a
@@ -836,6 +919,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const relationEdges: { readonly index: number; readonly entry: Record<string, unknown> }[] = [];
   // A v15 view with a `base` (version 2.35): the pages drawing one carry its style rules; its elements are Syzygy's, by fact identity.
   const basePages = new Set<string>();
+  // The pages holding a figure that draws a model element's typed shape (version 2.108) carry the shape rules.
+  const shapePages = new Set<string>();
   const baseOf = (id: string): LocalBase | undefined => local?.bases?.get(id);
   // The map's own reason and words where it is not established at this render, as its page states them.
   const baseUnknown = (map: LocalBase['map']): { readonly reason: string; readonly words: string } => {
@@ -969,6 +1054,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // the first, in draft diagram order, whose view selects it and that renders as a `<figure>`; each later figure lists it `as shown in` that
   // one. A derived relationship is no claim: Observed in Syzygy's words where witnessed, Unknown in Syzygy's words otherwise.
   const model = local?.model;
+  // A model element's shape by its type (version 2.108): every graph view and containment draws it from the one table, a base element
+  // and every figure of no model keeping the plain box.
+  const typeOf = new Map(model?.elements.map(e => [e.id, e.type]) ?? []);
+  const shapeDecoration = (base: BoxDecoration | undefined, shape: ShapeName | undefined): BoxDecoration | undefined =>
+    (shape === undefined ? base : { ...(base ?? { double: false }), shape });
   const systemMap: LocalArchitectureMap | undefined = local?.systemMap === undefined ? undefined
     : local.draftLayer.state === 'unknown'
       ? { machine: { state: 'unknown', reason: local.draftLayer.reason, elements: [], relationships: [], declarations: [] } }
@@ -1170,6 +1260,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const attrs = `${sharedAttr(e.id, 'relationship')}${relation === undefined ? '' : witnessAttrs(relation)}${marking}`;
       return attrs === '' ? [] : [[e.id, attrs] as const];
     })]);
+    const shapeById = new Map(d.nodes.map(n => [n.id, isBase(n.id) ? undefined : shapeOfType(typeOf.get(n.id))]));
     if (architecture !== undefined) {
       let drawing = '';
       let walk = '';
@@ -1201,9 +1292,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     }
     let svg: string;
     try {
-      svg = drawnBase !== undefined ? renderDiagramSvg(d, index, escape, READABLE_SPACING, id => edgeAttrs.get(id) ?? '', id => baseDecoration(drawnBase, id))
-        : edgeAttrs.size === 0 ? renderDiagramSvg(d, index, escape, local === undefined ? undefined : READABLE_SPACING)
-        : renderDiagramSvg(d, index, escape, READABLE_SPACING, id => edgeAttrs.get(id) ?? '');
+      svg = renderDiagramSvg(d, index, escape, local === undefined ? undefined : READABLE_SPACING, id => edgeAttrs.get(id) ?? '',
+        id => shapeDecoration(drawnBase === undefined ? undefined : baseDecoration(drawnBase, id), shapeById.get(id)));
       assertInertSvg(svg);
     } catch {
       return notice(from, d.id, { kind: 'unresolved', reason: 'diagram could not be rendered inertly', references: [...new Set([...d.nodes, ...d.edges].flatMap(element => element.sourceIds))] }, asHero);
@@ -1216,6 +1306,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ? baseLegend([...d.nodes, ...d.edges].map(element => element.epistemic), [...own.nodes, ...own.edges].map(element => element.epistemic), own.nodes.length, own.edges.length, undefined, drawnBase.map,
         [...d.nodes, ...d.edges].filter(element => isBase(element.id)).map(element => element.epistemic), d.nodes.length - own.nodes.length, d.edges.length - own.edges.length, baseNote(drawnBase.map))
       : figureLegend([...d.nodes, ...d.edges].map(element => element.epistemic), d.nodes.length, d.edges.length);
+    // The shapes this figure draws (version 2.108), legended before its line styles; none in a figure of no model.
+    const shapes = shapeLegend([...shapeById.values()]);
+    if (shapes !== '') shapePages.add(from);
     if (drawnBase !== undefined) {
       basePages.add(from);
       figureStructures.push({ index, entry: { diagram: d.id, kind: d.kind, page: from,
@@ -1231,7 +1324,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const walked = local === undefined ? undefined : walkOf(from, d, index, isBase, drawnBase === undefined ? undefined : id => baseDecoration(drawnBase, id), held, asHero);
     const drawing = walked === undefined ? svg : `${walked.wrapper}${svg}${walked.layer}</div>`;
     drawnFigures.add(d.id);
-    return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
+    return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${shapes}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
   };
   // A v7 sequence or swimlane (REQ-polaris-generation-034 version 2.5): the figure a graph figure with its home takes, holding its drawing and
   // its phone form, of which the stylesheet displays one by the width of the `figure-forms` box. Each participant, lane and step is a claim
@@ -1286,10 +1379,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       reason: fact.epistemic === 'observed' ? null : 'fact-not-current', fact: fact.factId, rule: 'top-level-unit', ruleVersion: 1 });
     const baseElement = (id: string) => drawnBase?.elements.find(element => element.factId === id);
     const below = (group: DraftContainmentGroup): ContainmentGroupInput => ({ id: group.id, children: group.children.map(below), below: drawnBase !== undefined && baseDecoration(drawnBase, group.id)?.called !== undefined ? CALLED_HEIGHT : 0 });
+    const shapeById = new Map(preorder.map(({ group }) => [group.id, isBase(group.id) ? undefined : shapeOfType(typeOf.get(group.id))]));
     let svg: string, layout: ReturnType<typeof layoutContainment>;
     try {
-      svg = drawnBase === undefined ? renderContainmentSvg(groups, index, escape, id => sharedAttr(id, 'element'))
-        : renderContainmentSvg(groups, index, escape, id => isBase(id) ? baseIdAttrs(drawnBase.map, id, baseElement(id)?.unknownReason ?? null) : sharedAttr(id, 'element'), id => baseDecoration(drawnBase, id));
+      svg = drawnBase === undefined ? renderContainmentSvg(groups, index, escape, id => sharedAttr(id, 'element'), id => shapeDecoration(undefined, shapeById.get(id)))
+        : renderContainmentSvg(groups, index, escape, id => isBase(id) ? baseIdAttrs(drawnBase.map, id, baseElement(id)?.unknownReason ?? null) : sharedAttr(id, 'element'),
+          id => shapeDecoration(baseDecoration(drawnBase, id), shapeById.get(id)));
       assertInertSvg(svg);
       layout = layoutContainment(drawnBase === undefined ? groups : groups.map(below));
     } catch {
@@ -1322,6 +1417,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         preorder.filter(({ group }) => isBase(group.id)).map(({ group }) => group.epistemic), preorder.length - own.length, 0, '');
     // ` {N} nestings witnessed by Syzygy.` follows the tally where at least one nesting is witnessed.
     const witnessedTally = witnesses === 0 ? tally : tally.replace(/<\/p>$/u, ` ${counted(witnesses, 'nesting', 'nestings')} witnessed by Syzygy.</p>`);
+    // The shapes this containment draws (version 2.108), legended in its forms box after the drawing, so that the legend hides with the
+    // drawing where the outline form, which draws no shape, shows; the line-style legend follows the forms box.
+    const shapes = shapeLegend([...shapeById.values()]);
+    if (shapes !== '') shapePages.add(from);
     const legend = drawnBase === undefined ? witnessedTally : `${witnessedTally}${baseNote(drawnBase.map)}`;
     containmentPages.add(from);
     if (drawnBase !== undefined) basePages.add(from);
@@ -1341,7 +1440,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       `<span class="walk-node" style="${containmentBoxStyle(box)}">${zooms[k] === undefined ? '' : zoomLink(preorder[k]!.group.label, zooms[k]!)}</span>`).join('')}</div></div>`;
     drawnFigures.add(d.id);
     return `<figure${curated} data-figure-kind="${CONTAINMENT_KIND}"${drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${drawnBase === undefined ? '' : baseChip(drawnBase, from)}<p class="diagram-relationship"><span class="eyebrow">${CONTAINMENT_KIND}</span> ${escape(d.relationship)}</p>`
-      + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div><ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
+      + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div>${shapes}<ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
       + `${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${listed}${witnessed}${drawnBase === undefined ? '' : baseHiddenItems(drawnBase)}</ul>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid({ kind: CONTAINMENT_KIND, groups: [...groups] }))}</pre></details></details></figure>`;
   };
   const kindedFigure = (from: string, d: DraftDiagram, figure: Exclude<DrawnFigure, { readonly kind: typeof CONTAINMENT_KIND }>, index: number): string => {
@@ -1597,7 +1696,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${shapePages.has(path) ? SHAPE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path), printCitationsSection(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {

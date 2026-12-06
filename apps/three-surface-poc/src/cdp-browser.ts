@@ -36,8 +36,8 @@ export interface BrowserPage {
   /** Dispatches a real key press (down + up) through the browser's input pipeline. */
   press(key: KeyName, modifiers?: { readonly shift?: boolean }): Promise<void>;
   mouseMove(x: number, y: number): Promise<void>;
-  /** Emulates a CSS media type and optional color scheme. An empty media string restores the page's type. */
-  emulateMedia(media: '' | 'print' | 'screen', colorScheme?: 'light' | 'dark'): Promise<void>;
+  /** Emulates a CSS media type and optional color scheme / reduced-motion preference. An empty media string restores the page's type. */
+  emulateMedia(media: '' | 'print' | 'screen', colorScheme?: 'light' | 'dark', reducedMotion?: 'reduce' | 'no-preference'): Promise<void>;
   /** A PNG of the page region `clip` names, in CSS pixels from the document's top left, at the viewport's scale (syzygy-3efd.65). */
   screenshot(clip: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }): Promise<Uint8Array>;
   axTree(): Promise<readonly AxNode[]>;
@@ -221,8 +221,11 @@ class CdpPage implements BrowserPage {
     await this.connection.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }, this.sessionId);
   }
 
-  async emulateMedia(media: '' | 'print' | 'screen', colorScheme?: 'light' | 'dark'): Promise<void> {
-    const features = colorScheme === undefined ? [] : [{ name: 'prefers-color-scheme', value: colorScheme }];
+  async emulateMedia(media: '' | 'print' | 'screen', colorScheme?: 'light' | 'dark', reducedMotion?: 'reduce' | 'no-preference'): Promise<void> {
+    const features = [
+      ...(colorScheme === undefined ? [] : [{ name: 'prefers-color-scheme', value: colorScheme }]),
+      ...(reducedMotion === undefined ? [] : [{ name: 'prefers-reduced-motion', value: reducedMotion }]),
+    ];
     await this.connection.send('Emulation.setEmulatedMedia', { media, features }, this.sessionId);
   }
 

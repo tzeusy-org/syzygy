@@ -779,6 +779,22 @@ repository (or `Unknown` when no earlier run carries them); pre-version-2.105 le
 and provider mode is unchanged.
 With the dossier prose measures version effective, Polaris has 41 requirements and 971 scenarios.
 
+[Dossier benchmark scorecard amendment 2.106](openspec/changes/dossier-benchmark-scorecard) is agent-adopted in A-423.
+At render time, `review.html` carries a `Benchmark scorecard` group (`id="review-benchmark-scorecard"`,
+immediately after `review-prose-measures` and immediately before `review-design`) reading stored
+benchmark scorecard records (`benchmark-scorecard.json`, `polaris-benchmark-scorecard-record/1`) via
+atomic no-follow bounded regular-file reads and strict UTF-8 decoding with closed key sets, keyed per
+mechanism version and compared run over run against the latest compatible earlier run matching
+`(repositoryId, opponent, protocolSha256)` in the state root; free-text fields pass secret screening
+fail-closed (SEC-5), absent, unreadable, or malformed records render explicitly as `Unknown` and
+never zero (VIS-2), all dynamic strings are HTML-escaped, no `<script>` is added, and provider mode
+is unchanged.
+With the dossier benchmark scorecard version effective, Polaris has 41 requirements and 974 scenarios.
+
+[Shape vocabulary amendment 2.108](openspec/changes/dossier-shape-vocabulary) is agent-adopted in A-425.
+Each figure that draws a model element draws its type in one shape and legends the shapes it draws.
+With the shape vocabulary version effective, Polaris has 41 requirements and 979 scenarios.
+
 
 **Implementation is in progress.**
 
