@@ -12,8 +12,8 @@ import { designBlocking, validateDesignVerdict, type DesignPacketBuild } from '.
 import type { Outcome } from './outcome.js';
 import type { ReverifyRefusal } from './reverify.js';
 import { recheckSessionStatement, type SessionStatementOfRecord } from './session-statement.js';
-import { RUN_LAYOUT } from './state-directory.js';
-import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
+import { REVISION_FILE, RUN_LAYOUT } from './state-directory.js';
+import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, SUBJECT_JSON_LIMITS, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
 import { DESIGN_PACKET_DISCLOSURES, NEWCOMER_PACKET_DISCLOSURES, PACKET_DISCLOSURES, buildFidelityPacket, buildStoredDesignPacket, buildStoredNewcomerPacket, parseSubject, writePacket } from './review-packet.js';
 import { answersOfRecord, newcomerBlocking, validateNewcomerAnswers, type NewcomerPacketBuild, type NewcomerProbeState } from './newcomer-probe.js';
 import { pillarSupportOf, type PillarSupport } from './pillar-review.js';
@@ -22,7 +22,7 @@ import { placementSubjectOf, screenLoaderOf } from './screen.js';
 import { withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 import { WITHHELD_VERDICT_BYTES, detectorsOnly, withheldVerdictText, withheldVerdictValues } from './verdict-screen.js';
 import { isWithheldItem } from './withheld-items.js';
-import { BoundedJsonError } from '@syzygy/polaris-generation-core/live';
+import { BoundedJsonError, parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { RUN_TREE_BOUNDS, readCause } from './run-tree-read.js';
 export { FIDELITY_PACKET_FORMAT, REVIEW_CHECK_FORMAT, PACKET_FILE, PACKET_DIGEST_FILE, VERDICT_FILE, REVIEW_KINDS, isReviewKind, REVIEW_CHECKS, packetDirName, verdictFileName, reviewSessionDirName, reviewPromptRecordName, reviewLaunchRecordName, reviewSessionDirectory, latestReviewSession } from './review-model.js';
@@ -122,17 +122,45 @@ export const DESIGN_REVIEW_INFERRED: readonly string[] = Object.freeze([
   'that the verdict was written by the session declared for it, and the session identifier itself',
 ]);
 
-/** What stays Inferred about a newcomer probe however its answers validate (version 2.98). */
+/** What stays Inferred about a newcomer probe however its answers validate (version 2.82). */
 export const NEWCOMER_INFERRED: readonly string[] = Object.freeze([
-  'every answer, and every "cannot answer", is the newcomer session\'s own: Syzygy checks the answers for shape, completeness and that each cited location is a section of a packet page, never for truth, and grades none of them',
-  'that the newcomer session read the packet Syzygy emitted, unaltered, and nothing else: not the repository, the drafts or any knowledge of the project',
+  'every answer, and every "cannot answer", is the newcomer session\'s own: Syzygy checks the answers for shape and completeness, and that each cited location is a section of a packet page (Observed, as reported), never for truth, and grades none of them',
+  'that the newcomer session read the packet Syzygy emitted, unaltered, and nothing else: not the repository, the drafts or any knowledge of the project, and that it is no session of this run under another identifier',
   'that the session was a top-level session the operator started, in the launch form declared, and not a subagent or process of the authoring session',
   'that the answers were written by the session declared for them, and the session identifier itself',
 ]);
 
+/** The sessions a newcomer must differ from (version 2.82): every session of the run that has seen the project. */
+export const NEWCOMER_DISTINCT_FROM = 'the authoring session\'s identifiers declared by the frozen draft revisions, the inventory session\'s declared by every frozen inventory revision, and every fidelity and rendered-design review session\'s recorded by a review check';
+
+/** Every session identifier the run records for a session that has seen the project, with the words naming that session: the authoring
+ * session (frozen draft revisions), the inventory session (frozen inventory revisions) and every fidelity and rendered-design review
+ * session (their review check records, which hold the identifier as screened). Each file is read under its bound; one that cannot be read
+ * declares nothing. */
+export function seenSessionIds(run: string): ReadonlyMap<string, string> {
+  const seen = new Map<string, string>();
+  for (const id of authoringSessionIds(run).ids) seen.set(id, 'the authoring session');
+  const names = (dir: string): string[] => { try { return fs.readdirSync(path.join(run, dir)).sort(); } catch { return []; } };
+  for (const name of names(RUN_LAYOUT.inventory)) {
+    if (!REVISION_FILE.test(name)) continue;
+    try {
+      const id = declaredSessionId(parseBoundedJson(readBoundedFile(path.join(run, RUN_LAYOUT.inventory, name), RUN_TREE_BOUNDS.inventory).toString('utf8'), SUBJECT_JSON_LIMITS));
+      if (id !== null && !seen.has(id)) seen.set(id, 'the inventory session');
+    } catch { /* an unreadable revision declares nothing */ }
+  }
+  for (const name of names(REVIEW_CHECKS)) {
+    const match = /^(fidelity|design)-verdict-(?:0|[1-9][0-9]*)\.json$/u.exec(name);
+    if (match === null) continue;
+    const record = readRecord(path.join(run, REVIEW_CHECKS, name));
+    const id = record !== undefined && isRecord(record['session']) ? record['session']['sessionId'] : undefined;
+    if (typeof id === 'string' && !seen.has(id)) seen.set(id, `a ${match[1] === 'design' ? 'rendered-design' : 'fidelity'} review session`);
+  }
+  return seen;
+}
+
 const NEWCOMER_CHECK_DISCLOSURES = [
   RECORDS_WITHIN_REACH,
-  'Syzygy rebuilt the packet at this step from the HTML pages of the latest rendered site as it read them now, with the review-status region removed; the rebuilt packet, its digest and whether the answers name it are Observed. Everything else about the probe is Inferred, as listed.',
+  'Syzygy rebuilt the packet at this step from the reading pages of the latest rendered site as it read them now, with the review-status region removed; the rebuilt packet, its digest, whether the answers name it and whether every citation names a section of a packet page are Observed. Everything else about the probe is Inferred, as listed.',
   'Newcomer answers count only once the launch form of their session is recorded with `syzygy dossier launch-form`, and only while a render, at that render, builds from the pages it has just rendered a packet with the digest the answers name. They are advice: they never block the run and never make it ready.',
 ];
 
@@ -179,10 +207,10 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   if (kind === 'newcomer') {
     const built = buildStoredNewcomerPacket(opened);
     if (!built.ok) return refuse(built.stage, `the packet cannot be rebuilt, so no answers are checked: ${built.reason}`, undefined, run);
-    problems = verdict === undefined ? notJson : validateNewcomerAnswers(verdict, built, authoringSessionIds(run).ids);
+    problems = verdict === undefined ? notJson : validateNewcomerAnswers(verdict, built, seenSessionIds(run));
     blockingOf = newcomerBlocking;
     packet = { sha256: built.sha256, site: built.site! };
-    distinctFrom = 'the authoring session\'s identifiers declared by the frozen draft revisions';
+    distinctFrom = NEWCOMER_DISTINCT_FROM;
     basis = 'none: a newcomer probe is advice, so it never blocks the run and never makes it ready';
     counts = `only once the launch form of newcomer session ${session} is recorded, and only while a render builds from the pages it has just rendered a packet with the digest these answers name; as advice, never as a readiness condition`;
   } else if (kind === 'design') {
@@ -259,7 +287,11 @@ export async function reviewCheck(runDir: string, request: { readonly verdictFil
   logStep(run, 'review-check', now, { outcome, kind, number, problems: problems.length });
   return { ok: true, report: {
     command: 'review-check', run, checkFile, ...record,
-    observed: { packetSha256: packet.sha256, verdictNamesPacket: named === packet.sha256, label: 'Observed' },
+    observed: {
+      packetSha256: packet.sha256, verdictNamesPacket: named === packet.sha256,
+      ...(kind === 'newcomer' ? { citationsResolve: record.problems.some((problem) => problem.kind === 'unresolved-reference') ? false : record.outcome === 'validated' ? true : null } : {}),
+      label: 'Observed',
+    },
     inferred: { basis: kind === 'design' ? DESIGN_REVIEW_INFERRED : kind === 'newcomer' ? NEWCOMER_INFERRED : REVIEW_INFERRED, label: 'Inferred' },
     disclosures,
   } };
@@ -427,7 +459,7 @@ export async function designReviewOfRecord(
   };
 }
 
-/** The newcomer probe that counts for `built`, the newcomer packet of the pages a render has just produced (version 2.98): the latest
+/** The newcomer probe that counts for `built`, the newcomer packet of the pages a render has just produced (version 2.82): the latest
  * checked answers, validated, their frozen bytes unchanged, still valid against that packet, under an identifier the authoring session
  * does not declare, written in a session whose launch form is recorded. A change to the pages outside the region retires them. */
 export async function newcomerProbeOfRecord(
@@ -436,7 +468,7 @@ export async function newcomerProbeOfRecord(
   const { run } = opened;
   if (nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), 'newcomer') === 0) return { counts: false, why: 'no newcomer answers have been checked' };
   const checked = await latestCheckedVerdict(run, 'newcomer', (answers, number) => {
-    const problems = validateNewcomerAnswers(answers, built, authoringSessionIds(run).ids);
+    const problems = validateNewcomerAnswers(answers, built, seenSessionIds(run));
     return problems.length === 0 ? undefined : `newcomer answers ${number} no longer validate against the packet built from these pages (${problems.map((problem) => problem.kind).join(', ')}); a change to the pages outside the review-status region retires them`;
   }, recheck);
   if (!checked.ok) return { counts: false, why: checked.why };

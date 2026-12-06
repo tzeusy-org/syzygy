@@ -1,6 +1,6 @@
 {
   "subject": "golden render digests pinned by packages/polaris-dossier/src/state-figures.test.ts (V266_OLD_NAMES, V266_SEQUENCE and their overrides) and running-example.test.ts (STORED_RENDER_DIGESTS and its overrides)",
-  "change": "syzygy-fnry.7, REQ-polaris-generation-035 version 2.98: the review-status region gains the newcomer reader probe line on every page, and seven per-question lines on review.html and in machine.json reviewStatus",
+  "change": "syzygy-fnry.7, REQ-polaris-generation-035 version 2.82: the review-status region gains the newcomer reader probe line on every page, and seven per-question lines on review.html and in machine.json reviewStatus",
   "pinsReadAt": "07d63d1b81af5d24f7858d83aa2dc92b0dbe662d",
   "method": "each test's rendered files written out on the branch; newcomer_region_pin_compare.py removes exactly the newcomer probe's <li data-disclosure-id=\"review-status/newcomer...\"> items from each HTML page and its reviewStatus entries from machine.json (re-serialized in the file's own layout), and compares the digest with the pin read from the test at pinsReadAt",
   "outcome": {
@@ -61,7 +61,7 @@
       {
         "file": "machine.json",
         "old": "68f25af4e2b3354795233879f3c75d075318ef43e766d93ed1203e2a5c1913e3",
-        "new": "13d4a50a82ecec336de2773ab08ab8d4d2be8d69dd05216a2ef66016facfc569",
+        "new": "8b096e0752d4ead760f06cfd742db0b6b91a631e25dc023bc19e1de7a77b8ef7",
         "equalOnceProbeItemsRemoved": true
       },
       {
@@ -139,7 +139,7 @@
       {
         "file": "review.html",
         "old": "1a16b046289dc16b2e60640351bafaf99840cf7ff77f81a65559d659c0bfa437",
-        "new": "7ccf30e15ab3018d4c63ccbd26be45dd07e8c11582fe60c870f73e6cc206d385",
+        "new": "54b3d8b43128e36b9ffc797e13692c135192271ec61ffb6ab80cddc70a94af21",
         "equalOnceProbeItemsRemoved": true
       },
       {
@@ -219,7 +219,7 @@
       {
         "file": "machine.json",
         "old": "0adeb4ceec6e6ca602fdd33eae24825315608ae81654d8640bcc2ff970e25bcd",
-        "new": "347c1c0f08c59626111c41b8b75c09588d219f6f9bd61c95b75b20d9c97d39d8",
+        "new": "20ac5bb98aa28a6bca9541cbe1e6e7590c3efef71e709502a8d6327f86a05dac",
         "equalOnceProbeItemsRemoved": true
       },
       {
@@ -297,7 +297,7 @@
       {
         "file": "review.html",
         "old": "1a16b046289dc16b2e60640351bafaf99840cf7ff77f81a65559d659c0bfa437",
-        "new": "7ccf30e15ab3018d4c63ccbd26be45dd07e8c11582fe60c870f73e6cc206d385",
+        "new": "54b3d8b43128e36b9ffc797e13692c135192271ec61ffb6ab80cddc70a94af21",
         "equalOnceProbeItemsRemoved": true
       },
       {
@@ -377,7 +377,7 @@
       {
         "file": "machine.json",
         "old": "4893591888886222e34a71f481963a43fcc8f1a681692329249b70f2c7d6d664",
-        "new": "fcb6d60ee26d7f4f0dbb394198c1ae426a570a9a0caf81da1abeac02441f95c4",
+        "new": "5b84650d46e29a68102cf83ac61ac3d58e57e574a881c9ace3388b2f47da58ac",
         "equalOnceProbeItemsRemoved": true
       },
       {
@@ -461,7 +461,7 @@
       {
         "file": "review.html",
         "old": "977b3d6b46bbffef7f2fea57a08b71629337df2f989d4251f8f0c6db8850c138",
-        "new": "3837c8cb710db663ecf85cbdf524f67bbc4f4717515b6ea16e54fadc81b1ac41",
+        "new": "98b733b1aec5da8d719e8e52222f8ae677d565d7ea5e763c1f0e741c3b119f1b",
         "equalOnceProbeItemsRemoved": true
       },
       {

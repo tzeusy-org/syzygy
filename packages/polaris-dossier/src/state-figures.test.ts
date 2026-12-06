@@ -475,7 +475,7 @@ describe('state figure: the old names stay graph kinds (version 2.67)', () => {
 // Recaptured for syzygy-jcgd.2 with current test-name presentation and rule version, twice with matching bytes. Each map
 // retains 29 paths. The only changes are the machine rule version, test-name page and size report. See the compared commits
 // and file digests in docs/evidence/syzygy-jcgd-2/test-names-composed-pin-moves.json. Moved again for syzygy-fnry.7 (REQ-035
-// version 2.98) by the newcomer probe's region items alone: docs/evidence/syzygy-fnry-7/newcomer-region-pin-moves.json.
+// version 2.82) by the newcomer probe's region items alone: docs/evidence/syzygy-fnry-7/newcomer-region-pin-moves.json.
 const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'appendix.html': 'a2ed0f82239d78a0883be602bfa5810ec135b65e5abde3efe1257199db4a4440',
   'clarifications.html': 'eab20da3404144eb312a5fef77484e673ce275459a885e94137ca844358ed275',
@@ -487,7 +487,7 @@ const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'find-by-task.html': 'ab4f6bcdf1b333b63a6626c3fc60409b61b604d56ab400c48ac7b8db6cc4f104',
   'glossary.html': 'fe8b5b89e0e9fe419c241306ef9f4945a5e324c05d8ceeeea355badb4154981c',
   'index.html': '6e582f9e3efb69ac8b3aa81b20f311675859467fbd8dee7a2e62a1b9337887fb',
-  'machine.json': '13d4a50a82ecec336de2773ab08ab8d4d2be8d69dd05216a2ef66016facfc569',
+  'machine.json': '8b096e0752d4ead760f06cfd742db0b6b91a631e25dc023bc19e1de7a77b8ef7',
   'maps/ci.html': 'eac5c26729a3ec84ef4b64d30825e68d0faf11a0e80b06fc7b1efe04d20ca110',
   'maps/directories.html': '3d3241f8c058e9cab537e389dfeeeac12fde0af101b825a1dc5f968c484d8a72',
   'maps/infrastructure.html': '4bef91e4f01ad8e231c8bee27fed39404e9401304dd6503d21a6337836c217f9',
@@ -500,7 +500,7 @@ const V266_OLD_NAMES: Readonly<Record<string, string>> = {
   'reference/salience.html': 'd95dc4f758fb79f4da18942a4ee854cce447d4763658002ef450b1440391fe13',
   'reference/test-names.html': 'a3b40800ab8cdc0c769071609dd556da3b19ac0e64efc30b94c5712c89a5a53a',
   'reference/timeline.html': '586840cd796b7f1af1b830e167c6dabe8a9c7086f7441ef5d12e57198cc81878',
-  'review.html': '7ccf30e15ab3018d4c63ccbd26be45dd07e8c11582fe60c870f73e6cc206d385',
+  'review.html': '54b3d8b43128e36b9ffc797e13692c135192271ec61ffb6ab80cddc70a94af21',
   'size-report.html': 'bb4402f6bcd6a5ee39b6b4c0a8ddd9976fd7dd348f771c7437e639847cac39bc',
   'size-report.json': '5a4b6b714128714c0a705b6a239f60c16ee112b34a7534dd6aa68dfa82774fb6',
   'sources/5fca1f3b8db960c97170434f.html': '291255ac00de235a58ce2e6b92b1f90acd84c924d4a7f8788b81584389279b9b',
@@ -518,7 +518,7 @@ const V266_SEQUENCE: Readonly<Record<string, string>> = {
   'find-by-task.html': 'ab4f6bcdf1b333b63a6626c3fc60409b61b604d56ab400c48ac7b8db6cc4f104',
   'glossary.html': 'fe8b5b89e0e9fe419c241306ef9f4945a5e324c05d8ceeeea355badb4154981c',
   'index.html': 'dd9599328b4617202922dfa04b4afe6c2faa20d3799fd0b58280c78a8a9954f6',
-  'machine.json': '347c1c0f08c59626111c41b8b75c09588d219f6f9bd61c95b75b20d9c97d39d8',
+  'machine.json': '20ac5bb98aa28a6bca9541cbe1e6e7590c3efef71e709502a8d6327f86a05dac',
   'maps/ci.html': 'eac5c26729a3ec84ef4b64d30825e68d0faf11a0e80b06fc7b1efe04d20ca110',
   'maps/directories.html': '3d3241f8c058e9cab537e389dfeeeac12fde0af101b825a1dc5f968c484d8a72',
   'maps/infrastructure.html': '4bef91e4f01ad8e231c8bee27fed39404e9401304dd6503d21a6337836c217f9',
@@ -531,7 +531,7 @@ const V266_SEQUENCE: Readonly<Record<string, string>> = {
   'reference/salience.html': 'd95dc4f758fb79f4da18942a4ee854cce447d4763658002ef450b1440391fe13',
   'reference/test-names.html': 'a3b40800ab8cdc0c769071609dd556da3b19ac0e64efc30b94c5712c89a5a53a',
   'reference/timeline.html': '586840cd796b7f1af1b830e167c6dabe8a9c7086f7441ef5d12e57198cc81878',
-  'review.html': '7ccf30e15ab3018d4c63ccbd26be45dd07e8c11582fe60c870f73e6cc206d385',
+  'review.html': '54b3d8b43128e36b9ffc797e13692c135192271ec61ffb6ab80cddc70a94af21',
   'size-report.html': 'ac41f6a8c878d03c58f3d03e72752d424fa879ee9d02e1f97ad2b4f1259ee022',
   'size-report.json': '64e128c9c57bf09cb513e27558e7bbd7258f07fc8753a89c70932d3dd9df08b1',
   'sources/5fca1f3b8db960c97170434f.html': '291255ac00de235a58ce2e6b92b1f90acd84c924d4a7f8788b81584389279b9b',

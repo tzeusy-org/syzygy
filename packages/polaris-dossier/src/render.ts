@@ -367,7 +367,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const reviewed = buildDesignPacket({ run, runId, pinnedRevision: pinned, audience: declared.audience, files: pending, ...standardsInput(standards) });
   if (!reviewed.ok) return refuse('render', reviewed.stage === 'standards' ? `the design packet is not built: ${reviewed.reason}` : `the rendered pages cannot be compared outside the review-status region: ${reviewed.reason}`);
   const design = await designReviewOfRecord(opened, reviewed, { sources: deps.sources, now: () => now });
-  // Version 2.98: the newcomer probe of record is decided the same way, from these pages outside the region, and stated in the region.
+  // Version 2.82: the newcomer probe of record is decided the same way, from these pages outside the region, and stated in the region.
   const probed = buildNewcomerPacket({ run, runId, pinnedRevision: pinned, files: pending });
   const newcomer: NewcomerProbeState = probed.ok ? await newcomerProbeOfRecord(opened, probed, { sources: deps.sources, now: () => now })
     : { counts: false, why: `the newcomer packet is not built: ${probed.reason}` };

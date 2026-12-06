@@ -98,7 +98,7 @@ export type ReviewProblemKind =
   | 'page-review-incomplete' | 'duplicate-entry' | 'unresolved-reference' | 'quotation-count' | 'quotation-span' | 'quotation-unverified' | 'inconsistent'
   // v1.5: a `withheld` or `advisory` row on an entry it does not fit, or such an entry marked accurate or supported.
   | 'withheld-entry' | 'advisory-entry'
-  // 2.98: a newcomer question with no answer.
+  // 2.82: a newcomer question with no answer.
   | 'answer-incomplete';
 
 /** Why a verdict does not count. It never carries quoted text or any byte of a blob. */
@@ -130,6 +130,12 @@ export type ReviewCheckResult = Outcome<
 >;
 
 /** What this step observed: the packet Syzygy rebuilt, its digest and whether the verdict names it. */
-export interface ReviewObserved { readonly packetSha256: string; readonly verdictNamesPacket: boolean; readonly label: 'Observed' }
+export interface ReviewObserved {
+  readonly packetSha256: string; readonly verdictNamesPacket: boolean;
+  /** A newcomer check alone (version 2.82): true when the answers validate, every citation then naming a section of a packet page; false
+   * when a citation or attempted path names no such page or section; null (Unknown) when other problems leave that undecided. */
+  readonly citationsResolve?: boolean | null;
+  readonly label: 'Observed';
+}
 /** What stays Inferred however the verdict validates (REQ-polaris-generation-035). */
 export interface ReviewInferred { readonly basis: readonly string[]; readonly label: 'Inferred' }

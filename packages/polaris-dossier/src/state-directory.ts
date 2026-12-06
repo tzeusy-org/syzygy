@@ -35,8 +35,8 @@ export const RUN_LAYOUT = Object.freeze({
   launchDisclosure: 'launch.json',
 });
 export const REVISION_FILE = /^rev-(0|[1-9][0-9]*)\.json$/;
-export const REVIEW_PACKET_DIR = /^(fidelity|design|newcomer)-packet-([0-9a-f]{64})$/;
-export const REVIEW_VERDICT_FILE = /^(fidelity|design|newcomer)-verdict-(0|[1-9][0-9]*)\.json$/;
+export const REVIEW_PACKET_DIR = /^(fidelity|design)-packet-([0-9a-f]{64})$/;
+export const REVIEW_VERDICT_FILE = /^(fidelity|design)-verdict-(0|[1-9][0-9]*)\.json$/;
 export const RUN_ID = /^run-[0-9a-f]{32}$/;
 export const COMBINED_REVIEW_REPORT_LAYOUT = 'combined-v1';
 

@@ -198,9 +198,11 @@ export interface FullRunOptions {
   readonly executions?: (clone: string) => readonly Doc[];
   /** Called with the run directory after the last render and before close, to alter what close reads. */
   readonly beforeClose?: (run: string) => void;
-  /** Version 2.98: after the design review's render, hand a newcomer reader its packet, write these answers from it, check them, record
+  /** Version 2.82: after the design review's render, hand a newcomer reader its packet, write these answers from it, check them, record
    * the session's launch form and render once more. */
   readonly newcomer?: (packet: Doc, packetSha256: string) => Doc;
+  /** The exit `review-check --kind newcomer` is expected to give those answers: 0 by default, 1 for answers it refuses. */
+  readonly newcomerCheckExit?: number;
 }
 
 export interface FullRunStep { readonly argv: readonly string[]; readonly exit: number; readonly stdout: string; readonly stderr: string }
@@ -265,7 +267,7 @@ export async function fullFixtureRun(options: FullRunOptions): Promise<{ readonl
     const reader = await cli(['session-prompt', run, 'review', '--kind', 'newcomer']);
     const packet = JSON.parse(fs.readFileSync(path.join(reader['directory'] as string, 'packet.json'), 'utf8')) as Doc;
     write(path.join(reader['directory'] as string, 'verdict.json'), options.newcomer(packet, reader['packetSha256'] as string));
-    await cli(['review-check', run, '--kind', 'newcomer']);
+    await cli(['review-check', run, '--kind', 'newcomer'], options.newcomerCheckExit ?? 0);
     await cli(['launch-form', run, 'review', 'terminal', '--kind', 'newcomer']);
     await cli(['render', run]);
   }

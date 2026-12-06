@@ -9,7 +9,7 @@ import { readRunRecord, type RecordedRunConfig } from './run-record.js';
 import { REVIEW_PACKET_DIR, REVIEW_VERDICT_FILE, REVISION_FILE, RUN_LAYOUT } from './state-directory.js';
 import { isoOf } from './iso-of.js';
 import { costLine, isSessionUsage, sessionUsage } from './session-usage.js';
-import { isRecord } from '@syzygy/support';
+import { isRecord, sha256 } from '@syzygy/support';
 import { RUN_TREE_BOUNDS, readBoundedText, readCause } from './run-tree-read.js';
 
 /** `syzygy dossier status <run>`: the run's state, limits spent, open findings and reviews still
@@ -65,7 +65,7 @@ export interface StatusReport {
   readonly executionRecord: string;
   readonly openFindings: string;
   readonly reviewsStillRequired: readonly string[];
-  /** The newcomer reader probe (version 2.98): advice, never a review still required. */
+  /** The newcomer reader probe (version 2.82): advice, never a review still required. */
   readonly newcomerProbe: string;
   /** Entries in the run directory that no step writes. Listed, never read. */
   readonly unrecognizedEntries: readonly string[];
@@ -118,7 +118,9 @@ export function closedCost(file: string): string {
 
 export const NEWCOMER_ADVICE = 'advice only, never a readiness condition; whether these answers count is decided at render, from the pages it renders';
 
-/** The newcomer probe in words, from the latest newcomer check record and its frozen answers (version 2.98). */
+/** The newcomer probe in words, from the latest newcomer check record and its frozen answers (version 2.82). The count is Inferred: it is
+ * the reader's own, read from the frozen answers only when their bytes still have the digest the check record names, and the answers may
+ * be retired at the next render. */
 export function newcomerProbeLine(run: string): string {
   const checks = path.join(run, RUN_LAYOUT.reviews, 'checks');
   let numbers: number[];
@@ -126,15 +128,19 @@ export function newcomerProbeLine(run: string): string {
   if (numbers.length === 0) return `Newcomer reader probe: not run (${NEWCOMER_ADVICE}).`;
   const number = Math.max(...numbers);
   let check: unknown;
-  try { check = parseBoundedJson(readBoundedText(path.join(checks, `newcomer-verdict-${number}.json`), RUN_TREE_BOUNDS.verdict), CLOSE_RECORD_JSON_LIMITS); } catch { check = undefined; }
+  try { check = parseBoundedJson(readBoundedText(path.join(checks, `newcomer-verdict-${number}.json`), RUN_TREE_BOUNDS.record), CLOSE_RECORD_JSON_LIMITS); } catch { check = undefined; }
   if (!isRecord(check) || (check['outcome'] !== 'validated' && check['outcome'] !== 'refused')) return `Newcomer reader probe: Unknown; the result of newcomer answers ${number} cannot be read (${NEWCOMER_ADVICE}).`;
   if (check['outcome'] === 'refused') return `Newcomer reader probe: newcomer answers ${number} failed validation, so none count yet (${NEWCOMER_ADVICE}).`;
+  const recorded = isRecord(check['verdict']) ? check['verdict']['sha256'] : undefined;
+  let bytes: string | undefined;
+  try { bytes = readBoundedText(path.join(run, RUN_LAYOUT.reviews, `newcomer-verdict-${number}.json`), RUN_TREE_BOUNDS.verdict); } catch { bytes = undefined; }
+  if (bytes === undefined || typeof recorded !== 'string' || sha256(bytes) !== recorded) return `Newcomer reader probe: Unknown; the frozen newcomer answers ${number} cannot be read or no longer have the digest their check recorded (${NEWCOMER_ADVICE}).`;
   let answers: unknown;
-  try { answers = parseBoundedJson(readBoundedText(path.join(run, RUN_LAYOUT.reviews, `newcomer-verdict-${number}.json`), RUN_TREE_BOUNDS.verdict), CLOSE_RECORD_JSON_LIMITS); } catch { answers = undefined; }
+  try { answers = parseBoundedJson(bytes, CLOSE_RECORD_JSON_LIMITS); } catch { answers = undefined; }
   const list = isRecord(answers) && Array.isArray(answers['answers']) ? answers['answers'] : undefined;
   if (list === undefined) return `Newcomer reader probe: Unknown; the frozen newcomer answers ${number} cannot be read (${NEWCOMER_ADVICE}).`;
   const answered = list.filter((answer) => isRecord(answer) && answer['kind'] === 'answered').length;
-  return `Newcomer reader probe: newcomer answers ${number} validated; the reader answered ${answered} of ${list.length} questions, the rest Unknown, every answer ungraded (${NEWCOMER_ADVICE}).`;
+  return `Newcomer reader probe: newcomer answers ${number} validated when checked; by its own answers the reader answered ${answered} of ${list.length} questions, the rest Unknown, every answer ungraded (Inferred: the reader's own, and retired at the next render if the pages outside the region change; ${NEWCOMER_ADVICE}).`;
 }
 
 export const NO_RECORD_DEADLINE_PASSED = 'not written, and it will not be: the deadline passed before the run was closed, and close, like every step, refuses after it; the agent usage is therefore not recorded';

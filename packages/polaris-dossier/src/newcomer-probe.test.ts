@@ -5,7 +5,7 @@ import {
   validateNewcomerAnswers, type NewcomerProbeState,
 } from './newcomer-probe.js';
 
-// syzygy-fnry.7, REQ-polaris-generation-035 version 2.98: the newcomer reader probe's pure parts. Pages are literals written here; the
+// syzygy-fnry.7, REQ-polaris-generation-035 version 2.82: the newcomer reader probe's pure parts. Pages are literals written here; the
 // stand-in run goes through the ordinary steps in newcomer-probe-run.test.ts.
 
 const OPEN = '<aside class="review-status" data-review-status-region="review-status" aria-label="Review status">';
@@ -15,6 +15,8 @@ const machine = (reviewStatus: unknown): string => `${JSON.stringify({ format: '
 const site = (region?: string, overview = 'Kestrel moves files.'): Map<string, string> => new Map([
   ['index.html', page(`<section id="overview"><p>${overview}</p></section><section id="limits"><p>No Windows.</p></section>`, region)],
   ['sources/a.html', page('<section id="source-a"><p>A.</p></section>', region)],
+  ...['understanding.html', 'discovery.html', 'clarifications.html', 'executions.html', 'review.html', 'how-this-dossier-was-made.html', 'appendix.html', 'size-report.html']
+    .map((name): [string, string] => [name, page(`<section id="account"><p>The author's account in ${name}.</p></section>`, region)]),
   ['dossier.json', '{"pages":[]}\n'],
   ['machine.json', machine([{ id: 'review-status/design', text: 'none' }])],
 ]);
@@ -33,7 +35,7 @@ const answers = (packetSha256: string, edit: (list: Doc[]) => Doc[] = (list) => 
 const kinds = (problems: readonly { kind: string; at: string }[]): string[] => problems.map((problem) => `${problem.kind} ${problem.at}`);
 
 describe('the newcomer packet', () => {
-  it('holds the HTML pages outside the region and the seven questions, and nothing else of the render', () => {
+  it('holds the reading pages outside the region and the seven questions, and none of the run\'s account and report pages', () => {
     const one = built();
     expect(one.pages).toEqual(['index.html', 'sources/a.html']);
     const packet = JSON.parse(one.bytes);
@@ -41,6 +43,7 @@ describe('the newcomer packet', () => {
     expect(packet.files.map((file: { path: string }) => file.path)).toEqual(['index.html', 'sources/a.html']);
     expect(one.bytes).not.toContain('Fidelity review: none counts.');
     expect(one.bytes).not.toContain('polaris-dossier-local-machine-view/1');
+    expect(one.bytes).not.toContain('The author\'s account in');
     expect(packet.questions.map((question: { id: string }) => question.id)).toEqual(IDS);
     for (const question of packet.questions) expect(question.text).toMatch(/\?$|\.$/u);
     expect([...one.sections.get('index.html')!]).toEqual(['overview', 'limits']);
@@ -66,16 +69,21 @@ describe('the newcomer packet', () => {
 
 describe('validateNewcomerAnswers', () => {
   const one = built();
-  const check = (doc: Doc, authoring: readonly string[] = ['authoring-session-1']) => kinds(validateNewcomerAnswers(doc, one, new Set(authoring)));
+  const SEEN = new Map([['authoring-session-1', 'the authoring session'], ['inventory-session-1', 'the inventory session'], ['fidelity-session-1', 'a fidelity review session'], ['design-session-1', 'a rendered-design review session']]);
+  const check = (doc: Doc) => kinds(validateNewcomerAnswers(doc, one, SEEN));
 
   it('admits seven answers, each citing a section of a packet page, and a "cannot answer" with its reason', () => {
     expect(check(answers(one.sha256))).toEqual([]);
     expect(check(answers(one.sha256, (list) => [...list.slice(0, 6), { questionId: 'uncertainty', kind: 'cannot-answer', reason: 'The pages state none.', attemptedPaths: ['index.html', 'sources/a.html'] }]))).toEqual([]);
   });
 
-  it('refuses answers bound to another packet, or declaring the authoring session', () => {
+  it('refuses answers bound to another packet, or declaring a session that has seen the project', () => {
     expect(check(answers('b'.repeat(64)))).toEqual(['stale-packet $.packetSha256']);
-    expect(check({ ...answers(one.sha256), sessionId: 'authoring-session-1' })).toEqual(['session-identity $.sessionId']);
+    for (const [id, role] of SEEN) {
+      const problems = validateNewcomerAnswers({ ...answers(one.sha256), sessionId: id }, one, SEEN);
+      expect(kinds(problems)).toEqual(['session-identity $.sessionId']);
+      expect(problems[0]!.detail).toContain(role);
+    }
   });
 
   it('names each question with no answer, and each question answered twice', () => {
@@ -116,12 +124,12 @@ describe('the probe in the review-status region', () => {
     const doc = answers(one.sha256, (list) => [...list.slice(0, 6), { questionId: 'uncertainty', kind: 'cannot-answer', reason: 'The pages state none.', attemptedPaths: ['index.html'] }]);
     const record = answersOfRecord(doc);
     expect(record.map((answer) => answer.answer.label)).toEqual(['Inferred', 'Inferred', 'Inferred', 'Inferred', 'Inferred', 'Inferred', 'Unknown']);
-    expect(record[6]!.answer).toEqual({ kind: 'unknown', reason: 'the reader could not answer: The pages state none.', label: 'Unknown' });
+    expect(record[6]!.answer).toEqual({ kind: 'unknown', reason: 'the reader could not answer: The pages state none', label: 'Unknown' });
     for (const answer of record) expect(answer.grade).toEqual({ value: 'unknown', reason: 'not-graded', label: 'Unknown' });
     const items = newcomerAnswerItems(counted(doc), shown);
     expect(items.map((item) => item.id)).toEqual(IDS.map((id) => `${NEWCOMER_STATUS_ID}/${id}`));
-    expect(items[0]!.text).toBe('Newcomer answer, purpose: About purpose. (from index.html#overview; ungraded, grade Unknown).');
-    expect(items[6]).toEqual({ id: `${NEWCOMER_STATUS_ID}/uncertainty`, text: 'Newcomer answer, an uncertainty: Unknown, the reader could not answer: The pages state none..', label: 'Unknown' });
+    expect(items[0]!.text).toBe('Newcomer answer, purpose: About purpose. (from index.html#overview; grade Unknown (not-graded)).');
+    expect(items[6]).toEqual({ id: `${NEWCOMER_STATUS_ID}/uncertainty`, text: 'Newcomer answer, an uncertainty: Unknown, the reader could not answer: The pages state none; grade Unknown (not-graded).', label: 'Unknown' });
     expect(newcomerStatusItem(counted(doc)).text).toContain('the reader answered 6 of 7 questions');
   });
 
@@ -129,7 +137,7 @@ describe('the probe in the review-status region', () => {
     for (const probe of [undefined, { counts: false as const, why: 'no newcomer answers have been checked' }]) {
       const items = newcomerAnswerItems(probe, shown);
       expect(items).toHaveLength(7);
-      for (const item of items) expect(item).toMatchObject({ label: 'Unknown', text: expect.stringContaining(': Unknown, ') });
+      for (const item of items) expect(item).toMatchObject({ label: 'Unknown', text: expect.stringMatching(/: Unknown, .*; grade Unknown \(not-graded\)\.$/u) });
       expect(newcomerStatusItem(probe)).toMatchObject({ id: NEWCOMER_STATUS_ID, label: 'Unknown', text: expect.stringContaining('never blocks the run and never makes it ready') });
     }
   });

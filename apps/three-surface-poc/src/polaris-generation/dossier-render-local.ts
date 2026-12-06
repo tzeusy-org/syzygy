@@ -33,7 +33,7 @@ export function disclosureList(items: readonly LocalDisclosureItem[], escape: Es
 }
 
 /** The named review-status region. The review page shows packet identities in readable groups, and it alone shows the cost line
- * (REQ-polaris-generation-033 version 2.45) and the newcomer reader's answers (REQ-polaris-generation-035 version 2.98). */
+ * (REQ-polaris-generation-033 version 2.45) and the newcomer reader's answers (REQ-polaris-generation-035 version 2.82). */
 export function regionMarkup(items: readonly LocalDisclosureItem[], escape: Escape, report = false): (path: string) => string {
   const markup = (showDigests: boolean, hideIdentifiers = false): string => {
     const identifiers = reportIdentifiers(escape);

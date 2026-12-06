@@ -584,7 +584,7 @@ describe('the running example\'s premise: check (version 2.71)', () => {
  * Recaptured for syzygy-jcgd.2 as the historical draft renders with the current test-name rule, twice with matching bytes.
  * The added candidates affect only the test-name and salience data and pages and their size report.
  * See docs/evidence/syzygy-jcgd-2/test-names-composed-pin-moves.json for the compared commits and file digests.
- * Moved again for syzygy-fnry.7 (REQ-035 version 2.98) by the newcomer probe's region items alone:
+ * Moved again for syzygy-fnry.7 (REQ-035 version 2.82) by the newcomer probe's region items alone:
  * docs/evidence/syzygy-fnry-7/newcomer-region-pin-moves.json. */
 const STORED_RENDER_DIGESTS: Record<string, string> = {
   'appendix.html': '6e01148650bc000976539e4bc8a95cd72ff2b4deab234fa6ba999e3f52a175d2',
@@ -597,7 +597,7 @@ const STORED_RENDER_DIGESTS: Record<string, string> = {
   'find-by-task.html': '619891c11743702e4a5026fc1fa62d093d0f88f2e28e039c89af83cd922b9708',
   'glossary.html': '2e76da2065ae8707cc7cd37ab3f1a45c1f97761a5802afe52c2acf0fa83386c0',
   'index.html': 'b7f412b1e1ff529ba039757b13da3c185305044503a78dc8a887dc34e0e3223b',
-  'machine.json': 'fcb6d60ee26d7f4f0dbb394198c1ae426a570a9a0caf81da1abeac02441f95c4',
+  'machine.json': '5b84650d46e29a68102cf83ac61ac3d58e57e574a881c9ace3388b2f47da58ac',
   'maps/ci.html': '595a0f2e0b463da7608a1accb3e5199c0eaaccd527fff8d4475100d9adbd608c',
   'maps/directories.html': '3c4fd75434bfd8d698cde3ae8ab84eb58dac938dd0c042451f6518fbf72581ba',
   'maps/infrastructure.html': 'b5cee1cfa19426b1d0ef0b0e34e74d36c55df68d245f15ab6f37c590e6da682e',
@@ -611,7 +611,7 @@ const STORED_RENDER_DIGESTS: Record<string, string> = {
   'reference/salience.html': '9644a330116a4289acceefdebd249ea9f5ce9d7ec557cb7837ddb65393ca2aca',
   'reference/test-names.html': 'ba85435e1f34090520126e534f90240acb4228102f823a966df83904448bdf6f',
   'reference/timeline.html': 'de1c667474e82d2ea753f573322d88a358d9463883b4f7be96e4375bfa31e8dd',
-  'review.html': '3837c8cb710db663ecf85cbdf524f67bbc4f4717515b6ea16e54fadc81b1ac41',
+  'review.html': '98b733b1aec5da8d719e8e52222f8ae677d565d7ea5e763c1f0e741c3b119f1b',
   'size-report.html': '462b5373c6384bcc2295867cf1fb247bce31363aedcd0619cbfa773e28ef6b82',
   'size-report.json': '621dbdf44227154c1edd697e80e192e0e4b9ff556db06bbc26c194ccddcf98b9',
   'sources/47ccc4f358cf6c8cd3456048.html': '03f73034d7534ac0ef7d0a1c285163a324059807f466e354e90570a99219e423',

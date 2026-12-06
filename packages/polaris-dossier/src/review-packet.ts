@@ -392,7 +392,7 @@ export const NEWCOMER_PACKET_DISCLOSURES = [
   'The emitted packet lies within the agent sessions\' write reach, so that the newcomer session read it unaltered, and nothing else, is Inferred; the digest beside it lets the session re-hash it, a cheap check, not a proof.',
 ];
 
-/** The newcomer packet of the latest rendered site, as it reads now (version 2.98). */
+/** The newcomer packet of the latest rendered site, as it reads now (version 2.82). */
 export function buildStoredNewcomerPacket(opened: Extract<OpenedRun, { ok: true }>): (NewcomerPacketBuild & { readonly site?: number }) | { readonly ok: false; readonly stage: 'site'; readonly reason: string } {
   const site = readLatestSite(opened.run);
   if (!site.ok) return { ok: false, stage: 'site', reason: site.reason };
