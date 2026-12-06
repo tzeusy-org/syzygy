@@ -80,7 +80,7 @@ deliberate non-reification.
 **Also fixed here:**
 
 - A **Proposal** is the single container for every unadopted change, and
-  approved work crosses a one-way door (**materialization**) — which is how
+  approved work crosses a one-way door (**commission**) — which is how
   the SDR §5 plan-item question is resolved, as a Proposal lifecycle state
   rather than a new entity or a scheduler-native epic (RFC1-28).
 - There is deliberately **no "Feature" entity** — Capability is the only
@@ -218,7 +218,7 @@ profile (RFC1-7) or an amendment to this RFC.
 | | Contradiction | Kernel (derived, two-level — §3.5): declared scope + canonically ordered durable identities of the cited claims | Adjudicated only (an agent's adoption row, or the owner in an owner class — VIS-4); RFC1-18(b) |
 | | Challenge | The declared inference process, **or an attributed human via the governance plane** (RFC2-12); identity bound to one exact claim | V0 carries the admissibility floor only |
 | Proposal / work | Proposal | Author (owner, agent, worker); the authority-scoped, collision-free scheme is a named **RFC 0003 obligation** (RFC1-9) | Kinds incl. **execution intent** (the plan item, §3.8) |
-| | Materialization record | Kernel, at materialization: (proposal identity, work-item identity set, pinned warranted intent revision) | Immutable, one-way (SDR-7); the pinned revision is what RFC2-18's reconciliation evaluation and RFC4-19's warrant reference resolve (the RFC4-19 reference is informative, §5) |
+| | Commission record | Kernel, at commission: (proposal identity, work-item identity set, pinned warranted intent revision) | Immutable, one-way (SDR-7); the pinned revision is what RFC2-18's reconciliation evaluation and RFC4-19's warrant reference resolve (the RFC4-19 reference is informative, §5) |
 | | Work item | Scheduler-issued, **mirrored never minted** | Reached only through the typed adapter |
 | | Execution run | Toolchain-emitted run identity where one exists, else adapter-derived deterministically and labeled `derived` (RFC4-19 — informative, §5); + parent-run identity | Subagent runs are the same class with `part_of` |
 | | Verification run | CI/test adapter; run identity + identity of the revision(s) under test (the run's claimed subject, RFC2-11) | Observed, not execution — §3.6 |
@@ -236,7 +236,7 @@ profile (RFC1-7) or an amendment to this RFC.
   omission deliberate rather than accidental.)*
 - **VCS objects (commits, refs) are not V0-core entities.** A commit SHA is a
   named evidence class [Observed: trust-and-evidence.md]; at V0 commits enter
-  the graph as Evidence artifacts referenced by materialization and
+  the graph as Evidence artifacts referenced by commission and
   verification. First-class VCS entities, if ever warranted, enter only
   through an amendment to this RFC informed by RFC 0004's findings — RFC 0004
   itself declines to mint them; RFC1-5's closure is reopened by amendment
@@ -307,7 +307,7 @@ authority, and the kernel **never mints an identity it does not own**:
 - code-element identities come from the source adapter.
 
 Kernel-owned identities (snapshot, evaluation, claim, gap, contradiction,
-materialization record) are **deterministically derived** from their defining
+commission record) are **deterministically derived** from their defining
 inputs, so two runs over the same inputs mint the same identity (VIS-7).
 
 **The "in RFC1-5" locator is discharged by RFC1-7 for extension-profile
@@ -319,7 +319,7 @@ V0-core kernel-owned identity is.
 
 **Author-minted identities** (Proposal) are neither mirrored nor derived, so
 determinism protects them from nothing — two authors could otherwise mint
-colliding identifiers, and the materialization record, `succeeds` citations
+colliding identifiers, and the commission record, `succeeds` citations
 of superseded proposals, and exclusivity groups all key on this identity.
 
 - The authority-scoped, collision-free **identity scheme for Proposals is
@@ -495,7 +495,7 @@ below, and RFC1-25's semantic relation classes).
 | **Proposed** | Unadopted deltas: Proposals, each with an exclusivity group | Never desired, never observed; may not anchor the map |
 | **Observed** | What exists: code elements, evidence artifacts, observation records, verification runs | Deterministic, evidence-linked, immutable once recorded |
 | **Inferred** | A layer, not a substrate: challenges (V0) and inference-profile artifacts | Challenge authority only; never establishes or raises a status; conservative suspension to Unknown |
-| **Execution** | Work items, execution runs, materialization records, approved-unmaterialized execution intent (§3.8); Syzygy's own propagation acts, captured as Execution records (SDR-8) — no separate propagation entity is minted at V0 | **May never satisfy a desired-state claim** — work is never proof |
+| **Execution** | Work items, execution runs, commission records, approved-uncommissioned execution intent (§3.8); Syzygy's own propagation acts, captured as Execution records (SDR-8) — no separate propagation entity is minted at V0 | **May never satisfy a desired-state claim** — work is never proof |
 | **Historical** | The ordered series of superseded evaluations and their immutable observation records | Staleness visible on the primary surface; claims only degrade between evaluations over one snapshot |
 
 Plane assignment is evaluated **per (assertion, evaluation)**, not once and
@@ -609,7 +609,7 @@ follows:
 | `declared-dependency` | Capability→Capability; Topology entry→Topology entry | **Desired (declared)** | *Minted by A6.* The declared architectural dependency: a statement that one capability or topology entry is **intended** to depend on another. Owner-adopted via a governance artifact (`declares`); never derived, never inferred, never promoted from an observed or execution edge. It is the declared side of an intended-vs-observed dependency delta, and a divergence between it and the observed `depends_on` (Code element endpoint) is a gap or contradiction source, exactly as `realizes` is for structure. Absence of a declared edge is never evidence that no dependency exists — an undeclared dependency renders Unknown, reason #1 |
 | `placed_in` | Topology entry → Capability | **Desired (declared)** | *Minted by A7.* The cross-hierarchy placement edge. `contains`/`part_of` is confined to a single authority's own hierarchy and its rule requires a typed relation for cross-authority nesting; this is that relation. Minted by a governance artifact (`declares`), never by a renderer or a layout algorithm — an undeclared placement decided by an algorithm is a governance answer given by a renderer (RFC9-20). It is the declared basis for the component-block level (RFC9-4) and for district membership including shared infrastructure (RFC9-19(b)); an entry with no `placed_in` edge renders in the unmapped district (RFC9-44), never in a guessed one |
 | `proposes_change_to` | Proposal → any desired or observed entity | Proposed | Carries the exclusivity group (RFC1-27); never upgrades without adoption |
-| `materializes` | Materialization record: Proposal (execution intent) → Work item set | Execution | Immutable, one-way (SDR-7); commits enter as evidence, not edges, at V0 |
+| `commissions` | Commission record: Proposal (execution intent) → Work item set | Execution | Immutable, one-way (SDR-7); commits enter as evidence, not edges, at V0 |
 | `addresses` | Work item → Gap | Execution | *Addresses*, never *closes* — gap exit is RFC1-20 only |
 | `supports` | Evidence artifact (incl. observation record) → Claim | Observed | The **only** path from evidence to positive status |
 | `challenges` | Challenge → Claim | Inferred | Admissibility floor: one exact claim, falsifiable concern, provenance, individually resolvable; an open **admitted** challenge suspends to Unknown with the deterministic basis visible (lifecycle: RFC2-13 — submitted or rejected challenges suspend nothing) |
@@ -619,7 +619,7 @@ follows:
 | `scoped_to` | Claim/Gap/Contradiction instance → Evaluation | Derived | A status without an evaluation is not a status |
 | `produced_by` | Evidence → Verification run · Execution run; Observation record → Evaluation | Observed | The provenance backbone |
 | `identified_in` | Adapter identity · Policy · Repository state · consumed reports → Source snapshot | Derived | Snapshot closure: an uncaptured source must not influence deterministic claims |
-| `supersedes` | Same-class pairs only, enumerated from RFC1-31: (Decision → Decision), (Consent record → Consent record), (Policy → Policy) — the governance-act group, whose lifecycle names `superseded`; (Observation record → Observation record) — observed classes, whose records become historical when superseded; (Proposal → Proposal) — the proposal group's `superseded` state, reachable only before materialization (RFC1-29). The remaining two RFC1-31 groups contribute **no pair**: declared classes are amended in place under the same identifier and mint no successive version, and work-item versioning is scheduler-owned execution state mirrored under RFC1-9, never a kernel-minted edge. No cross-class pair exists | Matches endpoint | Version-level only; never supersedes an identifier. Pair set closed by RFC1-31: a class either versions there or does not, and this row states the answer for each of its six groups; each (C → C) pair resolves per RFC1-25(d) to the superseding endpoint's own assertion class |
+| `supersedes` | Same-class pairs only, enumerated from RFC1-31: (Decision → Decision), (Consent record → Consent record), (Policy → Policy) — the governance-act group, whose lifecycle names `superseded`; (Observation record → Observation record) — observed classes, whose records become historical when superseded; (Proposal → Proposal) — the proposal group's `superseded` state, reachable only before commission (RFC1-29). The remaining two RFC1-31 groups contribute **no pair**: declared classes are amended in place under the same identifier and mint no successive version, and work-item versioning is scheduler-owned execution state mirrored under RFC1-9, never a kernel-minted edge. No cross-class pair exists | Matches endpoint | Version-level only; never supersedes an identifier. Pair set closed by RFC1-31: a class either versions there or does not, and this row states the answer for each of its six groups; each (C → C) pair resolves per RFC1-25(d) to the superseding endpoint's own assertion class |
 | `succeeds` | Same-class pairs only: for each identity-bearing class whose RFC1-11 split/merge or RFC1-18(b) membership drift mints a successor, exactly the pair (that class → predecessor of the same class) — the declared classes of RFC1-31 (Capability → Capability, Topology entry → Topology entry, Declared region → Declared region, Declared implementation mapping → Declared implementation mapping) and (Contradiction → Contradiction); no cross-class pair exists | Matches endpoint | The split/merge continuity edge (RFC1-11); the same relation carries contradiction membership drift, where no declaration act exists to carry it. Each (C → C) pair resolves per RFC1-25(d): the four declared-class pairs resolve to **Desired (declared)**, minted by the declaration act; the (Contradiction → Contradiction) pair resolves to **Derived**, computed at the evaluation that mints the successor and a fact only when recorded inside that evaluation's observation record (RFC1-18(b)) |
 
 **RFC1-25(a) — Two relations minted by owner decision.** `declared-dependency`
@@ -762,65 +762,67 @@ render is *N candidate
 futures*, selectable one at a time (VIS-1). Competing proposals over one
 subject never collapse into a fictitious consensus.
 
-**RFC1-28.** **The approved-but-unmaterialized plan item is a lifecycle state
+**RFC1-28.** **The approved-but-uncommissioned plan item is a lifecycle state
 of the Proposal entity** — resolving SDR §5 question 1. A Proposal of kind
 *execution intent*, once approved through its adoption gate, enters state
 `approved` and resides under `.syzygy/work/**`, which owns approved execution
-intent before materialization (SDR-7). Same entity, same identity; approval
+intent before commission (SDR-7). Same entity, same identity; approval
 adds the approving Decision and mints nothing new. It sits in the **execution
 plane** (intent about work, not a behavioral claim about the system) and is
 therefore barred by RFC1-22 from ever satisfying a desired-state claim.
+The recorded `queued-for-commission` status on that approved Proposal is a
+work-plane fact within its existing `approved` lifecycle state (RFC8-7).
 
-**RFC1-29.** **Materialization is a one-way door.** Materializing an approved
-execution-intent Proposal creates an immutable **Materialization record**
+**RFC1-29.** **Commission is a one-way door.** Commissioning an approved
+execution-intent Proposal creates an immutable **Commission record**
 mapping the proposal identity to the scheduler-issued work-item identities
 **and pinning the exact intent revision — requirement, scenario, or governance
 clause version — cited by the proposal's warrant** (SDR-7); the pinned
 revision is the one RFC2-18's reconciliation evaluation binds its verdict to.
 From that instant the scheduler is authoritative for work lifecycle state, the
-proposal transitions to terminal state `materialized`, and the kernel never
+proposal transitions to terminal state `commissioned`, and the kernel never
 edits it again — divergence between record and later scheduler state is a fact
 about the scheduler, never grounds to rewrite history. At every instant
 exactly one authority answers "what is the state of this planned work": before
-materialization the approved Proposal, after it the scheduler through its
+commission the approved Proposal, after it the scheduler through its
 typed adapter — the second-source prohibition is honored by *sequencing*
 authority, not duplicating it.
 
-**The written materialization record is constitutive.** Because the scheduler
+**The written commission record is constitutive.** Because the scheduler
 issues work-item identities before the record can name them, the transition
 instant is fixed at the record, not at the issuance: **until the record
-exists, materialization has not occurred**, and the approved Proposal remains
+exists, commission has not occurred**, and the approved Proposal remains
 the sole authority for the state of the planned work, whatever the scheduler
 already holds.
 
 **Which unrecorded work is orphaned.** A scheduler work item matching no
-materialization record is an **orphaned-work contradiction** (§3.5) **when,
+commission record is an **orphaned-work contradiction** (§3.5) **when,
 and only when, it is Syzygy-created**: the scheduler's own history
 attributes the item's creation to the identity under which Syzygy's adapter
 writes (RFC4-17). Such an item is two stores answering one question, with no
 pinned intent revision for RFC2-18 to bind to and no warrant traceable
-through `materializes`. It is routed to adjudication (RFC1-21) and
+through `commissions`. It is routed to adjudication (RFC1-21) and
 **rendered**, never silently adopted into a record, never silently deleted,
-and never read as evidence that materialization happened. A work item the
+and never read as evidence that commission happened. A work item the
 scheduler's history attributes to any other writer — pre-Syzygy backlog, an
 import, work filed directly in the scheduler — is **Unknown-provenance**
 (RFC8-23), not orphaned work, however old or numerous it is, and whatever
 its fields hold: a warrant reference on such an item is a substrate
-annotation (RFC4-17), never a claim of materialization. Where the history
+annotation (RFC4-17), never a claim of commission. Where the history
 names no creator for an item, whether it is orphaned is itself Unknown: it
 renders Unknown-provenance with that undecided check disclosed and counted
 apart, never green.
 
 **How an orphan leaves.** Adjudication ends the contradiction in one of two
-ways: a new materialization record that cites and supersedes the orphan
+ways: a new commission record that cites and supersedes the orphan
 finding, or a recorded adjudication that disposes of the item otherwise.
 In the second case the item renders as that adjudication says and cites it,
 and is not minted as a new contradiction at the next evaluation. An agent
 assigned to an affected item, or one that worked it, never adjudicates it
 [Inferred: it keeps the agent that did the work from ruling on what the
 work was for].
-Re-materialization after a partial failure must **cite and supersede the
-orphan finding** in the new materialization record, so a retry is traceable
+Recommissioning after a partial failure must **cite and supersede the
+orphan finding** in the new commission record, so a retry is traceable
 rather than a second silent attempt (violation case 10 unchanged) [Inferred].
 
 *Diagram (non-normative; the clauses govern):* which authority answers "what
@@ -829,14 +831,14 @@ is the state of this planned work", and where unrecorded work goes.
 ```mermaid
 flowchart LR
     P["Approved execution-intent Proposal<br/>(sole authority until the record exists)"]
-    P -->|"Materialization record written:<br/>proposal identity, work-item identities,<br/>pinned intent revision"| M["Proposal: materialized (terminal)"]
+    P -->|"Commission record written:<br/>proposal identity, work-item identities,<br/>pinned intent revision"| M["Proposal: commissioned (terminal)"]
     M --> S["Scheduler, through its typed adapter<br/>(authority for work lifecycle state)"]
-    O["Syzygy-created scheduler work item<br/>(creation attributed to the adapter),<br/>matching no materialization record"] --> C["Orphaned-work contradiction:<br/>rendered, routed to adjudication"]
-    U["Scheduler work item created by any other writer,<br/>matching no materialization record"] --> K["Unknown-provenance (RFC8-23):<br/>counted, never green"]
+    O["Syzygy-created scheduler work item<br/>(creation attributed to the adapter),<br/>matching no commission record"] --> C["Orphaned-work contradiction:<br/>rendered, routed to adjudication"]
+    U["Scheduler work item created by any other writer,<br/>matching no commission record"] --> K["Unknown-provenance (RFC8-23):<br/>counted, never green"]
 ```
 
 **RFC1-30.** An approved execution-intent Proposal may be decomposed into
-child execution-intent Proposals (`part_of`), each individually materializable
+child execution-intent Proposals (`part_of`), each individually commissionable
 under the parent's warrant. Decomposition is authorship, not adoption:
 children inherit the parent's approval only if the approving Decision says so;
 otherwise they gate separately.
@@ -857,19 +859,19 @@ otherwise they gate separately.
   (absence is a fact, not a deletion); observation records are immutable and
   become historical when superseded, staleness rendered.
 - **Proposals**: drafted → under review → approved (kind (e): then `approved`
-  → `materialized`, RFC1-28/29) / adopted (kinds (a),(b)) / rejected /
+  → `commissioned`, RFC1-28/29) / adopted (kinds (a),(b)) / rejected /
   abandoned / superseded.
   - Kinds (c) *code change set* and (d) *generated code-shaped artifact*
     terminate by being **cited as inputs of a kind-(e) execution-intent
     proposal** — terminal state `incorporated`, recording the citing
     proposal — or else rejected / abandoned / superseded. Their contents
-    reach code no other way: only materialized execution intent is worked, so
+    reach code no other way: only commissioned execution intent is worked, so
     an implementation may not auto-wrap or adopt-as-artifact its way around
     the gate (VIS-5).
   - Rejection, abandonment, and supersession are reachable **only before
-    materialization** — `materialized` is terminal (RFC1-29), and superseding
-    a materialized proposal would recreate the second editable store;
-    post-materialization regret is expressed as a *new* proposal citing the
+    commission** — `commissioned` is terminal (RFC1-29), and superseding
+    a commissioned proposal would recreate the second editable store;
+    post-commission regret is expressed as a *new* proposal citing the
     old one.
 - **Work items**: lifecycle owned by the scheduler, mirrored with labeled
   staleness when the adapter degrades — never invisibly.
@@ -896,7 +898,7 @@ feature identifier.
 record from which implementation work may be scheduled**. No implementation
 work for user-observable consequences of this contract — project
 registration and declaration validation flows, entity and relation rendering,
-lifecycle and succession displays, proposal and materialization surfaces, API
+lifecycle and succession displays, proposal and commission surfaces, API
 answers over graph identities — may be scheduled solely from this RFC. Before
 implementation, every observable consequence either:
 
@@ -951,7 +953,7 @@ Recognizable, not rhetorical:
 9. *(RFC1-27)* Two proposals in one exclusivity group rendered as one merged
    future scene — comprehensible fiction.
 10. *(RFC1-28/29)* An approved plan item edited in `.syzygy/work/**` after its
-    materialization record exists; or one plan item materialized twice.
+    commission record exists; or one plan item commissioned twice.
 11. *(RFC1-32)* A surface stores `feature_id` alongside capability identities.
 
 ---
@@ -1009,7 +1011,7 @@ case.
 Moved wholesale to `../history/RFC-0001-history.md`, section "§6 (rev9) —
 Alternatives considered" (five rejected roads,
 including the three SDR §5 q1 options behind RFC1-28). One remains
-load-bearing for reading a live clause: a **dedicated pre-materialization
+load-bearing for reading a live clause: a **dedicated pre-commission
 plan-item entity** was rejected because it duplicates the Proposal machinery
 node for node — a second store of "what we intend to do" — which is why
 RFC1-29 honors the second-source prohibition by *sequencing* authority rather
