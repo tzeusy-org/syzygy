@@ -4,7 +4,7 @@
 Usage: shape_vocabulary_reconcile_mutation.py <worktree> <out.json>. The tree must be clean. Each mutant replaces one
 fragment (found exactly once) in one file, runs `scripts/check_spec_reconciliation.py --check` (or the counter),
 records whether the expected finding appears, and restores the file with `git checkout`. The selftest base is
-projected before the v2.36 advice, so v2.81 is effective only here, on the delivered tree.
+projected before the v2.36 advice, so v2.103 is effective only here, on the delivered tree.
 """
 import json
 import pathlib
@@ -22,20 +22,20 @@ CHECK_RUN = ['python3', CHECK, '--check']
 COUNT_RUN = ['python3', COUNT]
 
 MUTANTS = [
-    ('status-count-off', STATUS, 'Polaris has 41 requirements and 942 scenarios.', 'Polaris has 41 requirements and 941 scenarios.',
+    ('status-count-off', STATUS, 'Polaris has 41 requirements and 955 scenarios.', 'Polaris has 41 requirements and 954 scenarios.',
      CHECK_RUN, 'does not declare the exact shape vocabulary census'),
-    ('status-count-off-counter', STATUS, 'Polaris has 41 requirements and 942 scenarios.', 'Polaris has 41 requirements and 941 scenarios.',
+    ('status-count-off-counter', STATUS, 'Polaris has 41 requirements and 955 scenarios.', 'Polaris has 41 requirements and 954 scenarios.',
      COUNT_RUN, 'shape vocabulary count differs'),
-    ('status-route-old-id', STATUS, 'is agent-adopted in A-409.', 'is agent-adopted in A-399.',
-     CHECK_RUN, 'does not route shape vocabulary v2.81'),
-    ('index-old-tag', README, '`polaris-dossier-shape-vocabulary-v2.81`', '`polaris-dossier-shape-vocabulary-v2.40`',
-     CHECK_RUN, 'does not route shape vocabulary v2.81'),
+    ('status-route-old-id', STATUS, 'is agent-adopted in A-418.', 'is agent-adopted in A-414.',
+     CHECK_RUN, 'does not route shape vocabulary v2.103'),
+    ('index-old-tag', README, '`polaris-dossier-shape-vocabulary-v2.103`', '`polaris-dossier-shape-vocabulary-v2.40`',
+     CHECK_RUN, 'does not route shape vocabulary v2.103'),
     ('spec-one-byte', SPEC, '# Dossier shape vocabulary', '# Dossier shape vocabularz',
-     CHECK_RUN, 'differs from the reviewed v2.81 subject'),
-    ('row-old-tag', LEDGER, '| `polaris-dossier-shape-vocabulary-v2.81` |', '| `polaris-dossier-shape-vocabulary-v2.40` |',
-     CHECK_RUN, 'Shape vocabulary v2.81 is described as adopted while it is not in force'),
-    ('row-test-is-newcomer', CHECK, 'for line in adoption_table_rows(root) if is_shpv_row(line)]',
-     'for line in adoption_table_rows(root) if is_newcomer_row(line)]', CHECK_RUN, 'FAIL  R'),
+     CHECK_RUN, 'differs from the reviewed v2.103 subject'),
+    ('row-old-tag', LEDGER, '| `polaris-dossier-shape-vocabulary-v2.103` |', '| `polaris-dossier-shape-vocabulary-v2.40` |',
+     CHECK_RUN, 'Shape vocabulary v2.103 is described as adopted while it is not in force'),
+    ('row-test-is-flamegraph', CHECK, 'for line in adoption_table_rows(root) if is_shpv_row(line)]',
+     'for line in adoption_table_rows(root) if is_flamegraph_row(line)]', CHECK_RUN, 'FAIL  R'),
     ('census-skips-shpv', CHECK, '            a, extra_a = compose_figure_by_id(a, shpv_spec, SHPV_REPLACES)\n'
      '            b, extra_b = compose_figure_by_name(b, shpv_spec, SHPV_REPLACES)\n',
      '            extra_a = extra_b = []\n', CHECK_RUN, 'FAIL  R3'),
@@ -46,8 +46,8 @@ MUTANTS = [
      CHECK_RUN, 'selected census differs'),
     ('status-want-unadjusted', CHECK, "            want = (want[0], str(int(want[1]) - shpv_delta(root, findings)))\n", '',
      CHECK_RUN, 'FAIL  R5'),
-    ('delta-baseline-newcomer', CHECK, '    baseline = read_text(root, REPORT_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
-     '    baseline = read_text(root, NEWCOMER_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
+    ('delta-baseline-pchrome', CHECK, '    baseline = read_text(root, FLAMEGRAPH_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
+     '    baseline = read_text(root, PCHROME_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
      CHECK_RUN, 'FAIL  R'),
 ]
 

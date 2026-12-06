@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""syzygy-5dhm.57: wire REQ-polaris-generation-034 VERSION (shape vocabulary) into the reconciliation scripts after the v2.82 dossier
-newcomer probe, the newest link of the chain; its 034 member stands on the v2.97 dossier review reports (A-392), which the probe (035
-alone) does not touch.
+"""syzygy-5dhm.57: wire REQ-polaris-generation-034 VERSION (shape vocabulary) into the reconciliation scripts after the v2.100 dossier
+profile flamegraphs (A-414), the newest link of the chain and the effective REQ-034.
 
 Usage: shape_vocabulary_wire_reconciliation.py <worktree> <subject sha256>
 Edits scripts/check_spec_reconciliation.py and scripts/count_polaris_effective_scenarios.py in place. Each place the chain's newest link
-(NEWCOMER_*, the newcomer probe) is wired gains the same wiring for this version (SHPV_*), with the probe as its binding predecessor and
-the review reports' spec as its 034 delta baseline:
+(FLAMEGRAPH_*, the profile flamegraphs) is wired gains the same wiring for this version (SHPV_*), with the flamegraphs as its binding
+predecessor and its 034 delta baseline:
 constants, row/binding/delta functions, R1/R2 accounting, the census composition and its selected projection, the scenario arithmetic,
 tracked files and the dependency union, the status and index routes, the status census (this version's sentence states the current
 total, then the predecessor's states its own), the tag pin, the inputs, the earlier-history projection and a selftest case through
@@ -18,14 +17,14 @@ import pathlib
 import re
 import sys
 
-VERSION = '2.81'
+VERSION = '2.103'
 root, subject = pathlib.Path(sys.argv[1]), sys.argv[2]
 assert re.fullmatch(r'[0-9a-f]{64}', subject)
 recon = root / 'scripts/check_spec_reconciliation.py'
 count = root / 'scripts/count_polaris_effective_scenarios.py'
 s = recon.read_text(encoding='utf-8')
 assert 'SHPV_' not in s, 'already wired'
-assert 'REPORT_TAG = "polaris-dossier-review-reports-v2.97"' in s and 'NEWCOMER_TAG = "polaris-dossier-newcomer-probe-v2.82"' in s, 'predecessors are not the expected versions'
+assert 'FLAMEGRAPH_TAG = "polaris-dossier-profile-flamegraphs-v2.100"' in s, 'predecessor is not the expected version'
 
 
 def after(text: str, anchor: str, add: str) -> str:
@@ -39,10 +38,9 @@ def before(text: str, anchor: str, add: str) -> str:
 
 
 # 1. Constants.
-s = after(s, 'NEWCOMER_SUBJECTS = {NEWCOMER_SPEC: "95beea61bb725fbf74c62d602a9794d7b6fc02a7dbb026f701a1be92ad91594c"}\n', f'''
+s = after(s, 'FLAMEGRAPH_SUBJECTS = {FLAMEGRAPH_SPEC: "df226a1749c117fe595df1797b273762467e9d6a3645a3bad365d5222052eab9"}\n', f'''
 
-# The v{VERSION} shape vocabulary (syzygy-5dhm.57): REQ-polaris-generation-034 alone, over the v2.97 dossier review reports' 034,
-# bound after the v2.82 newcomer probe (035 alone).
+# The v{VERSION} shape vocabulary (syzygy-5dhm.57): REQ-polaris-generation-034 alone, over the v2.100 profile flamegraphs.
 SHPV_CHANGE = "dossier-shape-vocabulary"
 SHPV_HOME = f"{{CHANGES}}/{{SHPV_CHANGE}}"
 SHPV_SPEC = f"{{SHPV_HOME}}/proposed/polaris-generation/spec.md"
@@ -58,29 +56,28 @@ SHPV_SUBJECTS = {{SHPV_SPEC: "{subject}"}}
 ''')
 
 # 2. Row, rows, disposition, binding and delta, cloned from the predecessor's.
-start = s.index('def is_report_row(line):\n')
-end = s.index('    return added\n', s.index('def report_delta(root, findings):\n')) + len('    return added\n')
-newcomer_end = s.index('    return added\n', s.index('def newcomer_delta(root, findings):\n')) + len('    return added\n')
+start = s.index('def is_flamegraph_row(line):\n')
+end = s.index('    return added\n', s.index('def flamegraph_delta(root, findings):\n')) + len('    return added\n')
 funcs = s[start:end]
 mine = funcs
-for old, new in (('is_report_row', 'is_shpv_row'), ('report_rows', 'shpv_rows'), ('report_disposition', 'shpv_disposition'),
-                 ('report_binding', 'shpv_binding'), ('report_delta', 'shpv_delta'), ('REPORT_', 'SHPV_'),
-                 ('dossier review reports', 'shape vocabulary')):
+for old, new in (('is_flamegraph_row', 'is_shpv_row'), ('flamegraph_rows', 'shpv_rows'), ('flamegraph_disposition', 'shpv_disposition'),
+                 ('flamegraph_binding', 'shpv_binding'), ('flamegraph_delta', 'shpv_delta'), ('FLAMEGRAPH_', 'SHPV_'),
+                 ('dossier profile flamegraphs', 'shape vocabulary')):
     mine = mine.replace(old, new)
-for old, new in (('predecessor=ask_binding, predecessor_label="v2.96 checked dossier ask"',
-                  'predecessor=newcomer_binding, predecessor_label="v2.82 dossier newcomer probe"'),
-                 ('"""Select the reviewed presentation after the checked ask requirement."""',
-                  '"""Select the reviewed shape vocabulary after the newcomer probe."""'),
-                 ('"""Count new scenarios against the two exact Lean dossier members."""',
-                  '"""Count new scenarios against the exact v2.97 034 member."""'),
-                 ('baseline = read_text(root, LEAN_DOSSIER_SPEC) or ""', 'baseline = read_text(root, REPORT_SPEC) or ""')):
+for old, new in (('predecessor=pchrome_binding, predecessor_label="v2.99 dossier page chrome"',
+                  'predecessor=flamegraph_binding, predecessor_label="v2.100 dossier profile flamegraphs"'),
+                 ('"""Select the reviewed profile flamegraphs after dossier page chrome."""',
+                  '"""Select the reviewed shape vocabulary after the profile flamegraphs."""'),
+                 ('"""Count new scenarios against the exact v2.99 REQ-034 member."""',
+                  '"""Count new scenarios against the exact v2.100 REQ-034 member."""'),
+                 ('baseline = read_text(root, PCHROME_SPEC) or ""', 'baseline = read_text(root, FLAMEGRAPH_SPEC) or ""')):
     assert mine.count(old) == 1, old
     mine = mine.replace(old, new)
-s = s[:newcomer_end] + '\n\n\n' + mine + s[newcomer_end:]
+s = s[:end] + '\n\n\n' + mine + s[end:]
 
 # 3. R1/R2 accounting.
-s = after(s, '''    r1 += newcomer_records
-    r2 += newcomer_subjects
+s = after(s, '''    r1 += flamegraph_records
+    r2 += flamegraph_subjects
 ''', '''    shpv_spec, shpv_records, shpv_subjects = shpv_binding(root)
     if shpv_disposition(root, shpv_rows(root)):
         records += 2
@@ -92,9 +89,9 @@ s = after(s, '''    r1 += newcomer_records
 ''')
 
 # 4. The census composition.
-s = after(s, '''        if newcomer_spec is not None:
-            a, extra_a = compose_figure_by_id(a, newcomer_spec, NEWCOMER_REPLACES)
-            b, extra_b = compose_figure_by_name(b, newcomer_spec, NEWCOMER_REPLACES)
+s = after(s, '''        if flamegraph_spec is not None:
+            a, extra_a = compose_figure_by_id(a, flamegraph_spec, FLAMEGRAPH_REPLACES)
+            b, extra_b = compose_figure_by_name(b, flamegraph_spec, FLAMEGRAPH_REPLACES)
             pa += extra_a
             pb += extra_b
 ''', '''        shpv_spec, shpv_records, shpv_subjects = shpv_binding(root)
@@ -107,7 +104,7 @@ s = after(s, '''        if newcomer_spec is not None:
 ''')
 
 # 5. The selected census projection.
-s = after(s, '''            findings.append("POLARIS dossier newcomer probe: selected census projections disagree")
+s = after(s, '''            findings.append("POLARIS dossier profile flamegraphs: selected census projections disagree")
         selected_population = by_id
 ''', '''    shpv_spec, _records, _subjects = shpv_binding(root)
     if shpv_spec is not None:
@@ -119,23 +116,23 @@ s = after(s, '''            findings.append("POLARIS dossier newcomer probe: sel
 ''')
 
 # 6. The scenario arithmetic.
-s = after(s, '''    if newcomer_binding(root)[0] is not None:
-        n_scen += newcomer_delta(root, findings)
+s = after(s, '''    if flamegraph_binding(root)[0] is not None:
+        n_scen += flamegraph_delta(root, findings)
 ''', '''    if shpv_binding(root)[0] is not None:
         n_scen += shpv_delta(root, findings)
 ''')
 
 # 7. Tracked files and the dependency union.
-s = after(s, '''    if newcomer_spec is not None:
-        files += tracked(root, NEWCOMER_HOME)
+s = after(s, '''    if flamegraph_spec is not None:
+        files += tracked(root, FLAMEGRAPH_HOME)
 ''', '''    shpv_spec, _records, _subjects = shpv_binding(root)
     if shpv_spec is not None:
         files += tracked(root, SHPV_HOME)
 ''')
-s = after(s, '                        (newcomer_spec, NEWCOMER_UNION)', ', (shpv_spec, SHPV_UNION)')
+s = after(s, '                        (flamegraph_spec, FLAMEGRAPH_UNION)', ', (shpv_spec, SHPV_UNION)')
 
 # 8. The status and index routes.
-s = after(s, '''            findings.append("The dossier newcomer probe is described as adopted while it is not in force")
+s = after(s, '''            findings.append("The dossier profile flamegraphs is described as adopted while it is not in force")
 ''', '''    shpv_spec, _records, _subjects = shpv_binding(root)
     shpv_fields = scoped_route_lines(status, (SHPV_STATUS_PREFIX,))
     shpv_index_rows = rows.get(SHPV_CHANGE, [])
@@ -157,8 +154,8 @@ s = after(s, '''            findings.append("The dossier newcomer probe is descr
 ''')
 
 # 9. The status census: this version's sentence states the current total, then the predecessor's states its own.
-s = before(s, '''        if newcomer_spec is not None:
-            if scoped_route_lines(status, (NEWCOMER_COUNT_SCOPE,)) != [''', '''        if shpv_spec is not None:
+s = before(s, '''        if flamegraph_spec is not None:
+            if scoped_route_lines(status, (FLAMEGRAPH_COUNT_SCOPE,)) != [''', '''        if shpv_spec is not None:
             if scoped_route_lines(status, (SHPV_COUNT_SCOPE,)) != [
                     f"{SHPV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
                 findings.append(f"`{STATUS}` does not declare the exact shape vocabulary census")
@@ -168,7 +165,7 @@ s = before(s, '''        if newcomer_spec is not None:
 ''')
 
 # 10. The tag pin.
-s = after(s, '''            if failure := reviewed_tag_pin_failure(root, oid, NEWCOMER_TAG, "dossier newcomer probe"):
+s = after(s, '''            if failure := reviewed_tag_pin_failure(root, oid, FLAMEGRAPH_TAG, "dossier profile flamegraphs"):
                 findings.append(failure)
 ''', '''        if SHPV_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, SHPV_TAG, "shape vocabulary"):
@@ -176,16 +173,16 @@ s = after(s, '''            if failure := reviewed_tag_pin_failure(root, oid, NE
 ''')
 
 # 11. Inputs.
-s = after(s, '              REPORT_UNION, *REPORT_SUBJECTS, NEWCOMER_UNION, *NEWCOMER_SUBJECTS', ', SHPV_UNION, *SHPV_SUBJECTS')
+s = after(s, '              FLAMEGRAPH_UNION, *FLAMEGRAPH_SUBJECTS', ', SHPV_UNION, *SHPV_SUBJECTS')
 
 # 12. The earlier-history projection: this version stands on the review reports, so its row and routes leave with them.
-s = after(s, '                              and not is_newcomer_row(line.rstrip("\\n"))',
+s = after(s, '                              and not is_flamegraph_row(line.rstrip("\\n"))',
           '\n                              and not is_shpv_row(line.rstrip("\\n"))')
-s = after(s, '                REPORT_STATUS_PREFIX, REPORT_COUNT_SCOPE, NEWCOMER_STATUS_PREFIX, NEWCOMER_COUNT_SCOPE', ', SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE')
-s = after(s, '                                                       NEWCOMER_INDEX_PREFIX', ', SHPV_INDEX_PREFIX')
+s = after(s, '                FLAMEGRAPH_STATUS_PREFIX, FLAMEGRAPH_COUNT_SCOPE', ', SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE')
+s = after(s, 'PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX', ', SHPV_INDEX_PREFIX')
 
 # 13. The selftest case.
-s = after(s, '''        new="every grade may be Unknown with the reason `not-graded`", member_count=1,
+s = after(s, '''        new="524,288 bytes, 10,000 physical lines, 32 stack levels, 201 rendered frames", member_count=1,
     )
 ''', '''
 
@@ -194,43 +191,43 @@ def shpv_cases(tmp, witnesses, failures):
         tmp, witnesses, failures, name="shape-vocabulary", member=SHPV_SPEC,
         tag=SHPV_TAG, is_row=is_shpv_row, binding=shpv_binding,
         count_delta=shpv_delta, disposition=shpv_disposition,
-        prior_version="v2.82", is_prior_row=is_newcomer_row, prior_binding=newcomer_binding,
+        prior_version="v2.100", is_prior_row=is_flamegraph_row, prior_binding=flamegraph_binding,
         added=5, old="the rounded box inside it, 5 px within each edge",
         new="the rounded box inside it, 6 px within each edge",
     )
 ''')
-s = after(s, '        lambda w, f: newcomer_cases(tmp, w, f),\n', '        lambda w, f: shpv_cases(tmp, w, f),\n')
+s = after(s, '        lambda w, f: flamegraph_cases(tmp, w, f),\n', '        lambda w, f: shpv_cases(tmp, w, f),\n')
 recon.write_text(s, encoding='utf-8')
 
 # 14. The scenario counter.
 c = count.read_text(encoding='utf-8')
-fn_start = c.index('def dossier_newcomer_amendment(root: Path) -> str | None:\n')
+fn_start = c.index('def dossier_flamegraph_amendment(root: Path) -> str | None:\n')
 fn_end = c.index('    return text\n', fn_start) + len('    return text\n')
 fn = c[fn_start:fn_end]
 mine = fn
-for old, new in (('dossier_newcomer_amendment', 'shape_vocabulary_amendment'), ('newcomer_binding', 'shpv_binding'),
-                 ('newcomer_rows', 'shpv_rows'), ('NEWCOMER_', 'SHPV_'), ('dossier newcomer probe', 'shape vocabulary'),
-                 ('Require the reviewed newcomer probe version', 'Require the reviewed shape vocabulary version')):
+for old, new in (('dossier_flamegraph_amendment', 'shape_vocabulary_amendment'), ('flamegraph_binding', 'shpv_binding'),
+                 ('flamegraph_rows', 'shpv_rows'), ('FLAMEGRAPH_', 'SHPV_'), ('dossier profile flamegraphs', 'shape vocabulary'),
+                 ('Require the reviewed profile flamegraphs version', 'Require the reviewed shape vocabulary version')):
     assert old in mine, old
     mine = mine.replace(old, new)
 c = c[:fn_end] + '\n\n' + mine + c[fn_end:]
-c = after(c, '                        (adoption.NEWCOMER_SPEC, dossier_newcomer_amendment(root))',
+c = after(c, '                        (adoption.FLAMEGRAPH_SPEC, dossier_flamegraph_amendment(root))',
           ',\n                        (adoption.SHPV_SPEC, shape_vocabulary_amendment(root))')
-c = after(c, '    dossier_newcomer_amendment(root)\n    paths', '')  # anchor check only
-c = c.replace('    dossier_newcomer_amendment(root)\n    paths', '    dossier_newcomer_amendment(root)\n    shape_vocabulary_amendment(root)\n    paths', 1)
-c = after(c, '        *adoption.NEWCOMER_SUBJECTS,\n', '        *adoption.SHPV_SUBJECTS,\n')
+c = after(c, '    dossier_flamegraph_amendment(root)\n    paths', '')  # anchor check only
+c = c.replace('    dossier_flamegraph_amendment(root)\n    paths', '    dossier_flamegraph_amendment(root)\n    shape_vocabulary_amendment(root)\n    paths', 1)
+c = after(c, '        *adoption.FLAMEGRAPH_SUBJECTS,\n', '        *adoption.SHPV_SUBJECTS,\n')
 # The status reader: this version's count follows the review reports' count.
 old = '''def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_report_status('''
+    before = _read_pchrome_status('''
 assert c.count(old) == 1
 c = c.replace(old, '''def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_newcomer_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    before = _read_flamegraph_status(root, screening_state=screening_state, source_example_state=source_example_state)
     path = root / STATUS_PAGE_REL
     lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.SHPV_COUNT_SCOPE,))
     if shape_vocabulary_amendment(root) is None:
@@ -249,11 +246,11 @@ c = c.replace(old, '''def read_status_assertion(root: Path, *, screening_state: 
     return figure
 
 
-def _read_newcomer_status(root: Path, *, screening_state: str,
+def _read_flamegraph_status(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_report_status(''', 1)
-c = after(c, '    ("dossier_newcomer", "newcomer", "dossier newcomer probe"),\n', '    ("shape_vocabulary", "shpv", "shape vocabulary"),\n')
+    before = _read_pchrome_status(''', 1)
+c = after(c, '    ("dossier_flamegraph", "flamegraph", "dossier profile flamegraphs"),\n', '    ("shape_vocabulary", "shpv", "shape vocabulary"),\n')
 count.write_text(c, encoding='utf-8')
 print('wired')
