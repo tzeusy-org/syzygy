@@ -1,9 +1,9 @@
-# Design — computed-count basis (version 3.00)
+# Design — computed-count basis (version 2.101)
 
 ## D1. Version and predecessor
 
-- [Observed] The predecessor is REQ-polaris-generation-034 as the dossier review reports amendment 2.97 states it (row A-392, tag `polaris-dossier-review-reports-v2.97`). That was the newest effective REQ-034 on main when this change was drafted; the newcomer probe 2.82 that follows it replaces REQ-035 alone.
-- [Observed] 2.98 is used by an open branch (`polaris-dossier-newcomer-depth-v2.98`), and no tag or branch used 2.99 or 3.00 when this change was drafted. The coordinator expected 3.00 or later.
+- [Observed] The predecessor is REQ-polaris-generation-034 as the dossier profile flamegraphs amendment 2.100 states it (row A-414, tag `polaris-dossier-profile-flamegraphs-v2.100`), which itself builds on dossier page chrome 2.99 (row A-413, tag `polaris-dossier-page-chrome-v2.99`).
+- [Observed] Version 2.101 is the next monotonic version after 2.100 (`polaris-dossier-computed-count-basis-v2.101`).
 
 ## D2. Why the basis, and not a new number
 
