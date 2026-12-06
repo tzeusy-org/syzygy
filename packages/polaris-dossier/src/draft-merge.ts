@@ -36,6 +36,7 @@ export interface ExtractedBlock {
   readonly sectionTitle: string | null;
   readonly label: string | null;
   readonly text: string;
+  readonly structuralSignature: string;
   readonly citations: readonly CitedSpan[];
 }
 
@@ -114,6 +115,10 @@ export interface MergedOutlineSection {
   readonly blocks: readonly MergedBlock[];
 }
 
+/** Two-run transitive union-find cluster counts for the merged pair itself.
+ * Note: multi-run pooled-ceiling shares cannot be computed by dividing 2-run counts by
+ * an N-run union-find scalar (transitive bridges in the N-run partition collapse clusters);
+ * use `projectRunsOntoPooledClusters` over the full N-run cohort instead. */
 export interface ClusterCoverage {
   readonly threshold: 'any' | 0.5;
   readonly primaryClusters: number;
@@ -121,7 +126,18 @@ export interface ClusterCoverage {
   readonly mergedClusters: number;
   readonly secondaryAddsClusters: number;
   readonly secondaryAddsShareOfPrimary: number | null;
-  readonly pooledCeilingClusters: number | null;
+}
+
+export interface PooledClusterPairProjection {
+  readonly threshold: 'any' | 0.5;
+  readonly cohortRuns: number;
+  readonly pooledCeilingClusters: number;
+  readonly primaryRunId: string;
+  readonly secondaryRunId: string;
+  readonly primaryClustersInPool: number;
+  readonly secondaryClustersInPool: number;
+  readonly mergedClustersInPool: number;
+  readonly secondaryAddsClustersInPool: number;
   readonly primaryShareOfCeiling: number | null;
   readonly secondaryShareOfCeiling: number | null;
   readonly mergedShareOfCeiling: number | null;
@@ -161,11 +177,10 @@ export interface MergeCoverageReport {
   };
 }
 
+/** Additive set-union pooled ceiling references for the same block population being merged. */
 export interface PooledCeilingReference {
   readonly distinctPaths?: number;
   readonly distinctCitedLines?: number;
-  readonly clustersAny?: number;
-  readonly clustersStrict?: number;
 }
 
 export interface MergeDraftsOptions {
@@ -175,7 +190,7 @@ export interface MergeDraftsOptions {
   readonly supportedBlockIdsA?: ReadonlySet<string>;
   /** Optional filter restricting draft B's blocks to those verified as supported. */
   readonly supportedBlockIdsB?: ReadonlySet<string>;
-  /** Optional multi-run pooled ceiling figures (e.g. from R27) for ceiling-share reporting. */
+  /** Optional multi-run pooled ceiling figures for the SAME block population (additive set unions only). */
   readonly pooledCeiling?: PooledCeilingReference;
 }
 
@@ -209,7 +224,9 @@ const stringField = (record: Readonly<Record<string, unknown>>, key: string): st
 const positiveInt = (value: unknown): number | null =>
   typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null;
 
-/** Normalize a citations array into deterministic, sorted closed spans. */
+/** Normalize a citations array into deterministic, sorted closed spans.
+ * Defaults `endLine` to `startLine` ONLY when `endLine` is omitted (`undefined`);
+ * rejects malformed `endLine` values (e.g., 0, negative, non-integer, string, null, or < startLine). */
 export function normalizeCitations(raw: unknown): CitedSpan[] {
   if (!Array.isArray(raw)) return [];
   const spans: CitedSpan[] = [];
@@ -218,8 +235,10 @@ export function normalizeCitations(raw: unknown): CitedSpan[] {
     const citedPath = stringField(item, 'path');
     if (citedPath === null) continue;
     const start = positiveInt(item['startLine']);
-    const end = positiveInt(item['endLine']) ?? start;
-    if (start === null || end === null || end < start) continue;
+    if (start === null) continue;
+    const rawEnd = item['endLine'];
+    const end = rawEnd === undefined ? start : positiveInt(rawEnd);
+    if (end === null || end < start) continue;
     spans.push({ path: citedPath, startLine: start, endLine: end });
   }
   spans.sort((a, b) =>
@@ -323,13 +342,52 @@ function citedLineJaccard(a: IntervalMap, linesA: number, b: IntervalMap, linesB
   };
 }
 
-function extractBlockText(node: Readonly<Record<string, unknown>>): string {
+/** Epistemic label of a block: diagram elements store their epistemic status in `epistemic`
+ * (while `label` holds display text); prose blocks store it in `label`. */
+function extractEpistemicLabel(node: Readonly<Record<string, unknown>>, root: BlockRoot): string | null {
+  const epistemic = stringField(node, 'epistemic');
+  if (epistemic !== null) return epistemic;
+  if (root === 'diagrams') return null;
+  return stringField(node, 'label');
+}
+
+/** Human-readable claim text of a block across prose, diagram nodes/edges/steps, and unresolved items. */
+function extractBlockText(node: Readonly<Record<string, unknown>>, root: BlockRoot): string {
   const parts: string[] = [];
-  for (const key of ['text', 'statement', 'question', 'caption', 'title'] as const) {
+  const isDiagramElement = root === 'diagrams' || 'epistemic' in node;
+
+  if (isDiagramElement) {
+    const from = stringField(node, 'from');
+    const to = stringField(node, 'to');
+    const relation = stringField(node, 'relation');
+    if (from !== null || to !== null) {
+      const edgeHead = `${from ?? '?'} -> ${to ?? '?'}`;
+      parts.push(relation !== null ? `${edgeHead} [${relation}]` : edgeHead);
+    }
+    const displayLabel = stringField(node, 'label');
+    if (displayLabel !== null) parts.push(displayLabel.trim());
+  }
+
+  for (const key of ['text', 'statement', 'question', 'reason', 'caption', 'title', 'description', 'event', 'guard'] as const) {
     const value = stringField(node, key);
     if (value !== null) parts.push(value.trim());
   }
+
   return parts.join(' ').replace(/\s+/gu, ' ').trim();
+}
+
+/** Deterministic signature of scalar semantic fields (excluding `id` and `citations`)
+ * used to guard against false deduplication on blocks with empty extracted text. */
+function extractStructuralSignature(node: Readonly<Record<string, unknown>>): string {
+  const entries: [string, unknown][] = [];
+  for (const key of Object.keys(node).sort(compareCodeUnit)) {
+    if (key === 'id' || key === 'citations' || key === 'quotations' || key === 'children') continue;
+    const value = node[key];
+    if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+      entries.push([key, typeof value === 'string' ? value.toLowerCase().replace(/\s+/gu, ' ').trim() : value]);
+    }
+  }
+  return entries.length === 0 ? '' : JSON.stringify(entries);
 }
 
 function normalizeClaimText(text: string): string {
@@ -390,8 +448,9 @@ export function extractCitedBlocks(
           root,
           sectionId: currentSectionId,
           sectionTitle: currentSectionTitle,
-          label: stringField(node, 'label'),
-          text: extractBlockText(node),
+          label: extractEpistemicLabel(node, root),
+          text: extractBlockText(node, root),
+          structuralSignature: extractStructuralSignature(node),
           citations,
         });
       }
@@ -505,19 +564,21 @@ function indexBlock(block: ExtractedBlock): IndexedBlock {
   };
 }
 
-/** R27-compatible union-find clustering across two drafts at threshold 'any' or 0.5.
- * Items of the same draft never join directly; items of different drafts join when their
- * cited-line overlap meets the threshold. */
-function computeClusterCoverage(
-  primary: readonly IndexedBlock[],
-  secondary: readonly IndexedBlock[],
+/** Union-find cluster partition across N runs matching R27's exact `cluster` predicate:
+ * items of the same run never join directly; items of different runs join when their
+ * cited (path, line) sets meet `threshold` ('any' = share a line; 0.5 = Jaccard >= 0.5). */
+function computeRunClusterPartition(
+  runsById: Readonly<Record<string, readonly IndexedBlock[]>>,
   threshold: 'any' | 0.5,
-  pooledCeilingClusters: number | null,
-): ClusterCoverage {
-  const flat: readonly { readonly side: 'primary' | 'secondary'; readonly item: IndexedBlock }[] = [
-    ...primary.map((item) => ({ side: 'primary' as const, item })),
-    ...secondary.map((item) => ({ side: 'secondary' as const, item })),
-  ];
+): readonly ReadonlySet<string>[] {
+  const runIds = Object.keys(runsById).sort(compareCodeUnit);
+  const flat: { readonly runId: string; readonly item: IndexedBlock }[] = [];
+  for (const runId of runIds) {
+    for (const item of runsById[runId] ?? []) {
+      flat.push({ runId, item });
+    }
+  }
+
   const parent = flat.map((_, idx) => idx);
   const find = (i: number): number => {
     let cur = i;
@@ -533,61 +594,121 @@ function computeClusterCoverage(
     if (ra !== rb) parent[rb] = ra;
   };
 
-  // Pre-index primary blocks by cited path to avoid O(N*M) full scan on disjoint paths.
-  const primaryByPath = new Map<string, number[]>();
-  for (let i = 0; i < primary.length; i++) {
-    for (const citedPath of primary[i]!.paths) {
-      let bucket = primaryByPath.get(citedPath);
+  const byPath = new Map<string, number[]>();
+  for (let i = 0; i < flat.length; i++) {
+    for (const citedPath of flat[i]!.item.paths) {
+      let bucket = byPath.get(citedPath);
       if (!bucket) {
         bucket = [];
-        primaryByPath.set(citedPath, bucket);
+        byPath.set(citedPath, bucket);
       }
       bucket.push(i);
     }
   }
 
-  for (let j = 0; j < secondary.length; j++) {
-    const sec = secondary[j]!;
+  for (let i = 0; i < flat.length; i++) {
+    const { runId, item } = flat[i]!;
     const candidates = new Set<number>();
-    for (const citedPath of sec.paths) {
-      const bucket = primaryByPath.get(citedPath);
-      if (bucket) {
-        for (const i of bucket) candidates.add(i);
+    for (const citedPath of item.paths) {
+      const bucket = byPath.get(citedPath);
+      if (!bucket) continue;
+      for (const j of bucket) {
+        if (j > i) candidates.add(j);
       }
     }
-    for (const i of candidates) {
-      const pri = primary[i]!;
-      const { sharedLines } = intersectIntervals(pri.intervals, sec.intervals);
+    for (const j of candidates) {
+      const other = flat[j]!;
+      if (other.runId === runId) continue;
+      const { sharedLines } = intersectIntervals(item.intervals, other.item.intervals);
       if (sharedLines === 0) continue;
       if (threshold === 'any') {
-        union(i, primary.length + j);
+        union(i, j);
       } else {
-        const unionLines = pri.lineCount + sec.lineCount - sharedLines;
+        const unionLines = item.lineCount + other.item.lineCount - sharedLines;
         if (unionLines > 0 && sharedLines / unionLines >= threshold) {
-          union(i, primary.length + j);
+          union(i, j);
         }
       }
     }
   }
 
-  const allClusters = new Set<number>();
-  const primaryClusterSet = new Set<number>();
-  const secondaryClusterSet = new Set<number>();
-  for (let idx = 0; idx < flat.length; idx++) {
-    const root = find(idx);
-    allClusters.add(root);
-    if (flat[idx]!.side === 'primary') primaryClusterSet.add(root);
-    else secondaryClusterSet.add(root);
+  const membersByRoot = new Map<number, Set<string>>();
+  for (let i = 0; i < flat.length; i++) {
+    const root = find(i);
+    let set = membersByRoot.get(root);
+    if (!set) {
+      set = new Set<string>();
+      membersByRoot.set(root, set);
+    }
+    set.add(flat[i]!.runId);
+  }
+  return [...membersByRoot.values()];
+}
+
+/** Project a pair of runs onto the true N-run transitive cluster partition so that
+ * primary, secondary, and merged pair counts are genuine subsets of the N-run ceiling. */
+export function projectRunsOntoPooledClusters(
+  runsById: Readonly<Record<string, readonly ExtractedBlock[]>>,
+  primaryRunId: string,
+  secondaryRunId: string,
+  threshold: 'any' | 0.5,
+): PooledClusterPairProjection {
+  const indexed: Record<string, IndexedBlock[]> = {};
+  const runIds = Object.keys(runsById).sort(compareCodeUnit);
+  for (const runId of runIds) {
+    indexed[runId] = (runsById[runId] ?? []).map(indexBlock);
+  }
+  const clusters = computeRunClusterPartition(indexed, threshold);
+  const total = clusters.length;
+
+  let primaryInPool = 0;
+  let secondaryInPool = 0;
+  let mergedInPool = 0;
+  for (const members of clusters) {
+    const hasPri = members.has(primaryRunId);
+    const hasSec = members.has(secondaryRunId);
+    if (hasPri) primaryInPool++;
+    if (hasSec) secondaryInPool++;
+    if (hasPri || hasSec) mergedInPool++;
   }
 
-  const primaryClusters = primaryClusterSet.size;
-  const secondaryClusters = secondaryClusterSet.size;
-  const mergedClusters = allClusters.size;
-  const secondaryAddsClusters = mergedClusters - primaryClusters;
+  const primaryShare = safeRatio(primaryInPool, total);
+  const secondaryShare = safeRatio(secondaryInPool, total);
+  const mergedShare = safeRatio(mergedInPool, total);
 
-  const primaryShare = safeRatio(primaryClusters, pooledCeilingClusters);
-  const secondaryShare = safeRatio(secondaryClusters, pooledCeilingClusters);
-  const mergedShare = safeRatio(mergedClusters, pooledCeilingClusters);
+  return {
+    threshold,
+    cohortRuns: runIds.length,
+    pooledCeilingClusters: total,
+    primaryRunId,
+    secondaryRunId,
+    primaryClustersInPool: primaryInPool,
+    secondaryClustersInPool: secondaryInPool,
+    mergedClustersInPool: mergedInPool,
+    secondaryAddsClustersInPool: mergedInPool - primaryInPool,
+    primaryShareOfCeiling: primaryShare,
+    secondaryShareOfCeiling: secondaryShare,
+    mergedShareOfCeiling: mergedShare,
+    gainOverPrimaryShareOfCeiling:
+      primaryShare !== null && mergedShare !== null ? round3(mergedShare - primaryShare) : null,
+  };
+}
+
+/** Two-run union-find cluster coverage between primary and secondary blocks alone. */
+function computeClusterCoverage(
+  primary: readonly IndexedBlock[],
+  secondary: readonly IndexedBlock[],
+  threshold: 'any' | 0.5,
+): ClusterCoverage {
+  const clusters = computeRunClusterPartition({ primary, secondary }, threshold);
+  let primaryClusters = 0;
+  let secondaryClusters = 0;
+  for (const members of clusters) {
+    if (members.has('primary')) primaryClusters++;
+    if (members.has('secondary')) secondaryClusters++;
+  }
+  const mergedClusters = clusters.length;
+  const secondaryAddsClusters = mergedClusters - primaryClusters;
 
   return {
     threshold,
@@ -596,12 +717,6 @@ function computeClusterCoverage(
     mergedClusters,
     secondaryAddsClusters,
     secondaryAddsShareOfPrimary: safeRatio(secondaryAddsClusters, primaryClusters),
-    pooledCeilingClusters,
-    primaryShareOfCeiling: primaryShare,
-    secondaryShareOfCeiling: secondaryShare,
-    mergedShareOfCeiling: mergedShare,
-    gainOverPrimaryShareOfCeiling:
-      primaryShare !== null && mergedShare !== null ? round3(mergedShare - primaryShare) : null,
   };
 }
 
@@ -638,15 +753,31 @@ function collectAllCitedSpans(blocks: readonly ExtractedBlock[]): CitedSpan[] {
   return out;
 }
 
-function extractPrimarySections(draft: unknown): { readonly id: string; readonly title: string }[] {
-  if (!isRecord(draft) || !Array.isArray(draft['sections'])) return [];
-  const out: { readonly id: string; readonly title: string }[] = [];
-  for (let i = 0; i < draft['sections'].length; i++) {
-    const sec = draft['sections'][i];
-    if (!isRecord(sec)) continue;
-    const id = stringField(sec, 'id') ?? `section-${i + 1}`;
-    const title = stringField(sec, 'title') ?? id;
-    out.push({ id, title });
+/** Count distinct cited paths and lines across an arbitrary set of blocks (additive set union). */
+export function countCitedCoverage(blocks: readonly ExtractedBlock[]): {
+  readonly distinctPaths: number;
+  readonly distinctCitedLines: number;
+} {
+  const map = buildIntervalMap(collectAllCitedSpans(blocks));
+  return {
+    distinctPaths: map.size,
+    distinctCitedLines: countIntervalLines(map),
+  };
+}
+
+function extractPrimaryNamedContainers(
+  draft: unknown,
+  field: 'sections' | 'deepDives',
+  prefix: string,
+): { readonly id: string; readonly rawId: string; readonly title: string }[] {
+  if (!isRecord(draft) || !Array.isArray(draft[field])) return [];
+  const out: { readonly id: string; readonly rawId: string; readonly title: string }[] = [];
+  for (let i = 0; i < draft[field].length; i++) {
+    const item = draft[field][i];
+    if (!isRecord(item)) continue;
+    const rawId = stringField(item, 'id') ?? `${prefix}-${i + 1}`;
+    const title = stringField(item, 'title') ?? rawId;
+    out.push({ id: rawId, rawId, title });
   }
   return out;
 }
@@ -740,11 +871,21 @@ export function mergeDrafts(
     }
 
     const pri = indexedPrimary[bestIndex]!;
-    const sameText = normalizeClaimText(pri.block.text) === normalizeClaimText(sec.block.text);
+    const normPriText = normalizeClaimText(pri.block.text);
+    const normSecText = normalizeClaimText(sec.block.text);
     const sameLabel = pri.block.label === sec.block.label;
     const sameEvidence = intervalMapsEqual(pri.intervals, sec.intervals);
 
-    if (sameText && sameLabel) {
+    // Refuse silent deduplication when extracted text is empty unless full structural fields match.
+    const canDeduplicate = sameLabel && (
+      (normPriText.length > 0 && normPriText === normSecText)
+      || (normPriText.length === 0
+        && normSecText.length === 0
+        && pri.block.structuralSignature.length > 0
+        && pri.block.structuralSignature === sec.block.structuralSignature)
+    );
+
+    if (canDeduplicate) {
       const list = primaryDeduplicatedWith.get(bestIndex) ?? [];
       list.push(sec.block.blockId);
       primaryDeduplicatedWith.set(bestIndex, list);
@@ -793,16 +934,30 @@ export function mergeDrafts(
     conflictingSecondaryBlocks.push({ block: sec.block, primaryIndex: bestIndex, conflictId });
   }
 
-  // Assemble merged blocks under the primary outline.
-  const primarySectionDefs = extractPrimarySections(primaryDraft);
+  // Assemble merged blocks under the primary outline (sections + deepDives + introduction + unresolved).
+  const primarySectionDefs = extractPrimaryNamedContainers(primaryDraft, 'sections', 'section');
+  const sectionIdSet = new Set(primarySectionDefs.map((s) => s.id));
+  const primaryDeepDiveDefs = extractPrimaryNamedContainers(primaryDraft, 'deepDives', 'deep-dive').map((dd) => ({
+    bucketId: sectionIdSet.has(dd.id) ? `deep-dive:${dd.id}` : dd.id,
+    rawId: dd.rawId,
+    title: dd.title,
+  }));
+  const deepDiveBucketByRawId = new Map(primaryDeepDiveDefs.map((dd) => [dd.rawId, dd.bucketId]));
+
+  const primaryPlaceBucketIds: string[] = [
+    ...primarySectionDefs.map((s) => s.id),
+    ...primaryDeepDiveDefs.map((dd) => dd.bucketId),
+  ];
+
   const sectionOrder: { id: string; title: string; origin: 'primary-outline' | 'secondary-addition'; blocks: MergedBlock[] }[] = [
     { id: '__introduction__', title: 'Introduction', origin: 'primary-outline', blocks: [] },
     ...primarySectionDefs.map((s) => ({ id: s.id, title: s.title, origin: 'primary-outline' as const, blocks: [] })),
+    ...primaryDeepDiveDefs.map((dd) => ({ id: dd.bucketId, title: dd.title, origin: 'primary-outline' as const, blocks: [] })),
     { id: '__unresolved__', title: 'Unresolved', origin: 'primary-outline', blocks: [] },
   ];
   const sectionById = new Map(sectionOrder.map((s) => [s.id, s]));
 
-  // Track which cited paths each primary section covers, for placing secondary-only blocks.
+  // Track which cited paths each primary section / deep dive covers, for placing secondary-only blocks.
   const sectionPaths = new Map<string, Set<string>>();
   for (const s of sectionOrder) sectionPaths.set(s.id, new Set());
 
@@ -829,8 +984,16 @@ export function mergeDrafts(
   const resolvePrimaryBucketId = (block: ExtractedBlock): string => {
     if (block.root === 'introduction') return '__introduction__';
     if (block.root === 'unresolved') return '__unresolved__';
+    if (block.root === 'deepDives' && block.sectionId !== null) {
+      const ddBucket = deepDiveBucketByRawId.get(block.sectionId);
+      if (ddBucket !== undefined) return ddBucket;
+    }
     if (block.sectionId !== null && sectionById.has(block.sectionId)) return block.sectionId;
-    return primarySectionDefs[0]?.id ?? '__introduction__';
+    if (block.sectionId !== null) {
+      const ddBucket = deepDiveBucketByRawId.get(block.sectionId);
+      if (ddBucket !== undefined) return ddBucket;
+    }
+    return primaryPlaceBucketIds[0] ?? '__introduction__';
   };
 
   const allMergedBlocks: MergedBlock[] = [];
@@ -841,12 +1004,15 @@ export function mergeDrafts(
     const pri = primaryBlocks[i]!;
     const dedup = primaryDeduplicatedWith.get(i);
     const conflictIds = primaryConflictIds.get(i) ?? [];
+    // Count deduplications unconditionally so conservation holds even when a primary block has both a conflict and a dedup.
+    if (dedup && dedup.length > 0) {
+      identicalDeduplicatedCount += dedup.length;
+    }
     let origin: MergedBlockOrigin = 'primary-only';
     if (conflictIds.length > 0) {
       origin = 'conflicting-primary';
     } else if (dedup && dedup.length > 0) {
       origin = 'identical-deduplicated';
-      identicalDeduplicatedCount += dedup.length;
     } else {
       primaryOnlyCount++;
     }
@@ -898,7 +1064,7 @@ export function mergeDrafts(
     placeInSection(primaryBucketId, mergedBlock);
   }
 
-  // Place secondary-only blocks into the primary section with highest cited-path overlap, or secondary additions.
+  // Place secondary-only blocks into the primary section/deep dive with highest cited-path overlap, or secondary additions.
   for (const secBlock of secondaryOnlyBlocks) {
     let targetBucketId = '__secondary_additions__';
     if (secBlock.root === 'unresolved') {
@@ -906,8 +1072,8 @@ export function mergeDrafts(
     } else {
       let bestShared = 0;
       const blockPaths = new Set(secBlock.citations.map((c) => c.path));
-      for (const sec of primarySectionDefs) {
-        const paths = sectionPaths.get(sec.id);
+      for (const placeId of primaryPlaceBucketIds) {
+        const paths = sectionPaths.get(placeId);
         if (!paths) continue;
         let shared = 0;
         for (const p of blockPaths) {
@@ -915,7 +1081,7 @@ export function mergeDrafts(
         }
         if (shared > bestShared) {
           bestShared = shared;
-          targetBucketId = sec.id;
+          targetBucketId = placeId;
         }
       }
     }
@@ -958,8 +1124,8 @@ export function mergeDrafts(
     ceiling.distinctCitedLines ?? null,
   );
 
-  const clustersAny = computeClusterCoverage(indexedPrimary, indexedSecondary, 'any', ceiling.clustersAny ?? null);
-  const clustersStrict = computeClusterCoverage(indexedPrimary, indexedSecondary, 0.5, ceiling.clustersStrict ?? null);
+  const clustersAny = computeClusterCoverage(indexedPrimary, indexedSecondary, 'any');
+  const clustersStrict = computeClusterCoverage(indexedPrimary, indexedSecondary, 0.5);
 
   const conflictDifferentEvidence = conflicts.filter((c) => c.differentEvidence).length;
   const conflictSameEvidence = conflicts.length - conflictDifferentEvidence;
