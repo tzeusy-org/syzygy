@@ -9235,6 +9235,14 @@ def decode_git_adoption_rows(body):
         return []
 
 
+_CAP1_RFC_SCOPE_BREAK = re.compile(
+    rb"^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:=+|-+)[ \t]*$|"
+    rb"\*\*RFC[0-9]+-[0-9]+(?:\([a-z0-9]+\))?\.\*\*(?:[ \t]|$))",
+    re.M,
+)
+_CAP1_RFC_HTML_BLOCK = re.compile(rb"^ {0,3}</?[A-Za-z][A-Za-z0-9:-]*(?:[ \t/>]|$)", re.M)
+
+
 def cap1_root_rfc_passage_matches(path, body):
     """Require one exact reviewed passage inside its governing Markdown section."""
     if body is None:
@@ -9242,15 +9250,23 @@ def cap1_root_rfc_passage_matches(path, body):
     opening, closing, passage = CAP1_ROOT_RFC_PASSAGES[path]
     if any(body.count(fragment) != 1 for fragment in (opening, closing, passage)):
         return False
-    scoped, end, _ = body.partition(opening)[2].partition(closing)
-    if not end or passage not in b"\n" + scoped + b"\n":
+    section, end, _ = body.partition(opening)[2].partition(closing)
+    if not end or passage not in b"\n" + section + b"\n":
         return False
     try:
         lines = visible_route_lines(body.decode("utf-8"), keep_fence_breaks=True)
         visible = ("\n" + "\n".join(lines) + "\n").encode("utf-8")
     except UnicodeDecodeError:
         return False
-    return all(visible.count(fragment) == 1 for fragment in (opening, closing, passage))
+    if any(visible.count(fragment) != 1 for fragment in (opening, closing, passage)):
+        return False
+    before_passage, _, after_passage = visible.partition(passage)
+    _, start, lead_in = before_passage.partition(opening)
+    if not start or closing not in b"\n" + after_passage:
+        return False
+    # Plain contract prose has no intervening subsection, clause or HTML container.
+    return not (_CAP1_RFC_SCOPE_BREAK.search(lead_in)
+                or _CAP1_RFC_HTML_BLOCK.search(before_passage))
 
 
 def cap1_root_binding(root):
@@ -24247,8 +24263,14 @@ def cap1_root_binding_cases(tmp, witnesses, failures):
         wrong_scope = missing + passage
         fenced = body.replace(passage, "\n```text\n" + passage + "```\n")
         repeated = body + passage
+        under_heading = body.replace(passage, "\n## Another section\n" + passage)
+        under_setext = body.replace(passage, "\nAnother section\n---------------\n" + passage)
+        under_clause = body.replace(passage, "\n**RFC3-4(a).** Another clause.\n" + passage)
+        inside_html = body.replace(passage, '\n<div hidden>\n' + passage + '</div>\n')
         for name, value in (("unrelated-edit", renamed), ("wrong-scope", wrong_scope),
-                            ("fenced", fenced), ("duplicate", repeated)):
+                            ("fenced", fenced), ("duplicate", repeated),
+                            ("heading", under_heading), ("setext", under_setext),
+                            ("other-clause", under_clause), ("html", inside_html)):
             write(path, value)
             allowed = name == "unrelated-edit"
             check(f"rfc-{index}-{name}", path, body, value,

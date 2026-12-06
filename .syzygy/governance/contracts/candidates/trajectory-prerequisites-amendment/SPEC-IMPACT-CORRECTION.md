@@ -148,6 +148,14 @@ table and do not add requirement identities to this set.
 
 ## Propagation and confirmation
 
+[Observed] Agent `coordinator:codex-20261202-0e551d85` owns the POC
+amendment in `syzygy-oj20.4` and the Polaris manifesto-generation
+amendment in `syzygy-oj20.6`. The two tracker records name that actor
+and the corresponding affected and undecidable coverage. Their ordinary
+admission and the POC's launch-gate prerequisite govern when implementation
+starts. The spec impact sweep and the two spec amendments have recorded
+accountability under CC-IMPACT-5.
+
 - [Observed] `syzygy-oj20.4` already sequences the Trajectory first
   specification after the launch-gate re-administration. It names the POC
   supersession. Include the RFC8-23 coverage limbs, the status-mapping home,
