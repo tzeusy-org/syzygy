@@ -254,5 +254,17 @@ export const CHANGELOG_HEADING = {
   },
 } as const;
 
+/** The committed-profile flamegraph recognizer (REQ-polaris-generation-034 version 2.99, syzygy-ea4w.10), version 1: committed profile
+ * blobs (collapsed stacks, pprof text output, speedscope JSON) read through the bound screening policy (SEC-5) and bounded parsers at
+ * render time, never by executing observed code. Outside `DERIVE_RULES`. A change to a candidate suffix or parser grammar is a new version. */
+export const COMMITTED_PROFILE = {
+  id: 'committed-profile-flamegraph', version: 1,
+  forms: {
+    'collapsed-stacks': ['.folded.txt', '.collapsed.txt', '.stacks.txt', '.folded', '.collapsed', '.stacks'],
+    'pprof-text': ['.pprof.txt', '.pprof'],
+    'speedscope-json': ['.speedscope.json'],
+  },
+} as const;
+
 export const DERIVE_RULES: readonly DeriveRuleId[] = [VENDORED_PATH, GENERATED_PATH, LANGUAGE_BY_EXTENSION, DOCS_TREE, TESTS_PATH, MANIFEST_NAMES, TOP_LEVEL_UNIT, SERVER_ENTRY, CLI_ENTRY, LIBRARY_ENTRY]
   .map(({ id, version }) => ({ id, version }));

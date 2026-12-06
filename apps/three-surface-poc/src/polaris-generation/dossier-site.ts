@@ -24,6 +24,7 @@ import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_R
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
 import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
 import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
+import { PROFILE_FLAMEGRAPH_CSS, profileFlamegraphsMarkup } from './dossier-flamegraph.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, sourceLines, type CitationRange, type SourceHighlight } from './dossier-source-lines.js';
@@ -1054,6 +1055,20 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const architectureWidths = new Set<number>();
   const chartView = local?.quantitativeCharts;
   const quantitative = new Map((withheld ? [] : chartView?.figures ?? []).map((chart) => [chart.id, chart]));
+  const flamegraphView = withheld ? undefined : local?.profileFlamegraphs;
+  const flamegraphsOn = (from: string, kind: 'overview' | 'section' | 'deep-dive' | 'pillar', target?: string): string => {
+    if (flamegraphView === undefined) return '';
+    const { home } = flamegraphView;
+    const matches = home.kind === kind && (home.kind === 'overview' || home.target === target);
+    if (!matches) return '';
+    if (flamegraphView.state === 'drawn') {
+      for (const figure of flamegraphView.figures) {
+        drawnFigures.add(figure.id);
+        figureHomes.push({ id: figure.id, title: figure.caption, home: { page: from, fragment: 'figure-' + figure.id, label: 'Figure' } });
+      }
+    }
+    return profileFlamegraphsMarkup(flamegraphView);
+  };
   const diagram = (from: string, asDrafted: DraftDiagram, index: number, asHero = false): string => {
     if (asDrafted.disposition.kind !== 'produced') return notice(from, asDrafted.id, asDrafted.disposition, asHero);
     const chart = quantitative.get(asDrafted.id);
@@ -1576,7 +1591,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
@@ -1629,7 +1644,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const figures = draft.diagrams.map((d, i) => (d.home === undefined || (d.home.kind === 'deep-dive' && !deepPaths.has(d.home.id))) && d.sectionId === section.id
       ? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('')
       // A v26 deployment page with no placement of its own (version 2.77): the deployment view, after the figures whose home it is.
-      + deploymentOn('section', section.id);
+      + deploymentOn('section', section.id)
+      + flamegraphsOn(from, 'section', section.id);
     const dives = draft.deepDives.filter(dive => dive.sectionId === section.id).map(dive => dive.disposition.kind === 'produced'
       ? `<li><a href="${escape(href(from, deepPaths.get(dive.id)!))}">Explore: ${escape(dive.title)}</a></li>` : `<li>${notice(from, dive.id, dive.disposition)}</li>`).join('');
     // An operator-agent section leads with its diagrams (syzygy-mea.10.4); the provider mode's bytes are pinned, so its figures follow.
@@ -1701,7 +1717,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         content = claim('p', identity, 'unknown', `${escape(row.reason)} ${marking('unknown')}`, '',
           row.reason === 'Reason withheld' ? 'excluded-content' : 'missing-evidence');
       }
-      return `<li data-pillar-id="${escape(row.id)}" data-pillar-disposition="${row.disposition}"><h3>${escape(row.title)}</h3>${content}</li>`;
+      const flamegraphs = row.id === 'performance-and-cost' ? flamegraphsOn(from, 'pillar', 'performance-and-cost') : '';
+      return `<li data-pillar-id="${escape(row.id)}" data-pillar-disposition="${row.disposition}"><h3>${escape(row.title)}</h3>${content}${flamegraphs}</li>`;
     }).join('');
     return `<section id="pillar-map" data-reading-level="1"><h2>Pillar map</h2><ol>${rows}</ol></section>`;
   };
@@ -1847,7 +1864,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const parent = draft.sections.find(section => section.id === dive.sectionId)!;
     // A deep dive leads with the figures whose home it is, as a section does (syzygy-3efd.18).
     const diveFigures = draft.diagrams.map((d, i) => d.home?.kind === 'deep-dive' && d.home.id === dive.id ? diagram(path, d, i) : '').join('')
-      + deploymentOn('deep-dive', dive.id);
+      + deploymentOn('deep-dive', dive.id)
+      + flamegraphsOn(path, 'deep-dive', dive.id);
     add(path, 1, dive.title, `<section id="deep-dive-${escape(dive.id)}" data-reading-level="2"${topicAttr(dive.id)}${sectionHue(dive.sectionId)}><span class="eyebrow">Deep dive · <a href="${escape(sectionHref(path, parent.id))}">${escape(parent.title)}</a></span><h1>${escape(dive.title)}</h1>${bannerFor(`run-stopped/dive/${dive.id}`)}${diveFigures}${dive.paragraphs.map(b => block(path, b)).join('')}</section>`);
   }
 
@@ -2101,6 +2119,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       title,
       draftLayer: local.draftLayer,
       ...(chartView === undefined || withheld ? {} : { quantitativeCharts: chartView }),
+      ...(flamegraphView === undefined ? {} : { profileFlamegraphs: flamegraphView }),
       ...(pillarRows === undefined ? {} : { pillars: pillarRows.map(row => ({
         ...row, marking: row.disposition === 'unknown' ? 'unknown' : 'inferred',
       })) }),

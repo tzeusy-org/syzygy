@@ -1,4 +1,4 @@
-import { QUANTITATIVE_MAX_SAMPLES, quantitativeFigureWidth } from '@syzygy/polaris-generation-core/live';
+import { PROFILE_SVG_WIDTH, QUANTITATIVE_MAX_SAMPLES, quantitativeFigureWidth } from '@syzygy/polaris-generation-core/live';
 
 /**
  * Literal visual values owned by the dossier stylesheet. The shared design-token and
@@ -221,6 +221,8 @@ export const DOSSIER_STYLE = {
   figureFormWidths: [408, 592, 776, 960],
   /** Minimum container width in CSS pixels for the architecture drawing. */
   architectureDrawingWidth: 720,
+  /** Minimum container width in CSS pixels for the committed-profile flamegraph drawing. */
+  flamegraphDrawingWidth: PROFILE_SVG_WIDTH,
   /** A containment's laid-out widths (version 2.23): one to five columns, so it may also be 224 px wide. */
   containmentFormWidths: [224, 408, 592, 776, 960],
   quantitativeFormWidths: Array.from({ length: QUANTITATIVE_MAX_SAMPLES }, (_, index) => quantitativeFigureWidth(index + 1)),
