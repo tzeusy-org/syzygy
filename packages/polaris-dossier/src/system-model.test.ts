@@ -401,7 +401,7 @@ describe('system model: migration', () => {
 
   // Each member is compared as the bytes it serializes to (R37 finding 7): a figure is its HTML string, a record member its JSON text.
   const bytes = (value: unknown): string => JSON.stringify(value);
-  // Version 2.86: a migrated element is drawn in its type's shape, at the bounds of the plain box the original drew, and a figure drawing a
+  // Version 2.81: a migrated element is drawn in its type's shape, at the bounds of the plain box the original drew, and a figure drawing a
   // shape other than that box legends its shapes; read with every outline as its bounds and no shape legend, every figure keeps its bytes.
   const unshapedFigures = (files: ReadonlyMap<string, string>): Record<string, string[]> =>
     Object.fromEntries(Object.entries(figuresOf(files)).map(([file, figures]) => [file, figures.map(unshaped)]));
@@ -449,7 +449,7 @@ describe('system model: migration', () => {
       { id: 'src', label: 'Source', type: 'directory', epistemic: 'inferred', citations: [cite('c-src')], unit: tld('src') },
       { id: 'api', label: 'API', type: 'module', epistemic: 'inferred', citations: [cite('c-api')] },
     ], { elements: ['repo', 'src', 'api'], relationships: ['repo-src', 'src-api'] }]);
-    // The system and the directory take their shapes; the module keeps the plain box (version 2.86).
+    // The system and the directory take their shapes; the module keeps the plain box (version 2.81).
     const drawn = await keepsParity(v10);
     expect(['shape-cut-corner', 'shape-folder', 'Cut-corner box: a system', 'Tabbed folder: a directory', 'Rounded box: a module'].map(text => drawn.includes(text)))
       .toEqual([true, true, true, true, true]);
@@ -880,9 +880,9 @@ describe('schema v14: the model joined to the worth-knowing mark (version 2.33)'
   });
 });
 
-// Version 2.86 (R11 S4, syzygy-5dhm.57): one shape per element type, in a graph view and a containment alike, and each figure's shape
+// Version 2.81 (R11 S4, syzygy-5dhm.57): one shape per element type, in a graph view and a containment alike, and each figure's shape
 // legend names exactly the shapes it draws, in table order. Literals, never the table: a store is a cylinder, an external system a frame.
-describe('system model: the shape vocabulary (version 2.86)', () => {
+describe('system model: the shape vocabulary (version 2.81)', () => {
   const TYPED = (): Doc[] => [el('sys', 'Sys', 'system'), el('dir', 'Dir', 'directory', { parent: 'sys' }), el('pkg', 'Pkg', 'package', { parent: 'sys' }),
     el('mod', 'Mod', 'module'), el('svc', 'Svc', 'service'), el('job', 'Job', 'job'), el('db', 'Db', 'store'), el('ext', 'Ext', 'external'), el('who', 'Who', 'person')];
   const SHAPE_OF: Record<string, string> = { Sys: '<path class="shape-cut-corner"', Dir: '<path class="shape-folder"', Pkg: '<path class="shape-banded"',

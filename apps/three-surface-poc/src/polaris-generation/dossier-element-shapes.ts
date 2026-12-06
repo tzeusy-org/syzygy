@@ -1,5 +1,5 @@
 /**
- * The one shape vocabulary of the dossier's figures (REQ-polaris-generation-034 version 2.86, R11 S4): a model element's type names
+ * The one shape vocabulary of the dossier's figures (REQ-polaris-generation-034 version 2.81, R11 S4): a model element's type names
  * exactly one shape, in every figure kind that draws model elements (a graph view and a containment), and each figure's shape legend is
  * generated from this table for the shapes that figure draws. Every emitter in `diagram-layout.ts` draws a box's outline through
  * `shapeOutline`, so no figure can draw a shape this table, and so its legend, does not name.
@@ -9,7 +9,7 @@
  * system's frame, a dash-dot line that is the shape itself and claims nothing; the box inside it carries the marking.
  *
  * An untyped box (a figure that is no model view, a derived figure, a computed map, a base element) draws the `box` shape byte for byte
- * as every figure drew before version 2.86, so those figures and the provider mode's figures are unchanged.
+ * as every figure drew before version 2.81, so those figures and the provider mode's figures are unchanged.
  */
 
 /** The shapes, in legend order. */
@@ -52,7 +52,7 @@ const num = (value: number): string => String(Math.round(value * 10) / 10);
 const FRAME_GAP = 5;
 
 /** A box's outline in the shape named, at `x`, `y`, `width` by `height`. `undefined` and `box` draw the one rounded `<rect>` every figure
- * drew before version 2.86, byte for byte; every other shape carries `class="shape-<name>"`. */
+ * drew before version 2.81, byte for byte; every other shape carries `class="shape-<name>"`. */
 export function shapeOutline(shape: ShapeName | undefined, x: number, y: number, width: number, height: number): string {
   const right = x + width, bottom = y + height;
   const path = (name: ShapeName, d: string): string => `<path class="shape-${name}" d="${d}"/>`;

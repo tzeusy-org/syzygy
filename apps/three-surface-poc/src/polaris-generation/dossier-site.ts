@@ -836,7 +836,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const relationEdges: { readonly index: number; readonly entry: Record<string, unknown> }[] = [];
   // A v15 view with a `base` (version 2.35): the pages drawing one carry its style rules; its elements are Syzygy's, by fact identity.
   const basePages = new Set<string>();
-  // The pages holding a figure that draws a model element's typed shape (version 2.86) carry the shape rules.
+  // The pages holding a figure that draws a model element's typed shape (version 2.81) carry the shape rules.
   const shapePages = new Set<string>();
   const baseOf = (id: string): LocalBase | undefined => local?.bases?.get(id);
   // The map's own reason and words where it is not established at this render, as its page states them.
@@ -971,7 +971,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // the first, in draft diagram order, whose view selects it and that renders as a `<figure>`; each later figure lists it `as shown in` that
   // one. A derived relationship is no claim: Observed in Syzygy's words where witnessed, Unknown in Syzygy's words otherwise.
   const model = local?.model;
-  // A model element's shape by its type (version 2.86): every graph view and containment draws it from the one table, a base element
+  // A model element's shape by its type (version 2.81): every graph view and containment draws it from the one table, a base element
   // and every figure of no model keeping the plain box.
   const typeOf = new Map(model?.elements.map(e => [e.id, e.type]) ?? []);
   const shapeDecoration = (base: BoxDecoration | undefined, shape: ShapeName | undefined): BoxDecoration | undefined =>
@@ -1210,7 +1210,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ? baseLegend([...d.nodes, ...d.edges].map(element => element.epistemic), [...own.nodes, ...own.edges].map(element => element.epistemic), own.nodes.length, own.edges.length, undefined, drawnBase.map,
         [...d.nodes, ...d.edges].filter(element => isBase(element.id)).map(element => element.epistemic), d.nodes.length - own.nodes.length, d.edges.length - own.edges.length, baseNote(drawnBase.map))
       : figureLegend([...d.nodes, ...d.edges].map(element => element.epistemic), d.nodes.length, d.edges.length);
-    // The shapes this figure draws (version 2.86), legended before its line styles; none in a figure of no model.
+    // The shapes this figure draws (version 2.81), legended before its line styles; none in a figure of no model.
     const shapes = shapeLegend([...shapeById.values()]);
     if (shapes !== '') shapePages.add(from);
     if (drawnBase !== undefined) {
@@ -1321,7 +1321,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         preorder.filter(({ group }) => isBase(group.id)).map(({ group }) => group.epistemic), preorder.length - own.length, 0, '');
     // ` {N} nestings witnessed by Syzygy.` follows the tally where at least one nesting is witnessed.
     const witnessedTally = witnesses === 0 ? tally : tally.replace(/<\/p>$/u, ` ${counted(witnesses, 'nesting', 'nestings')} witnessed by Syzygy.</p>`);
-    // The shapes this containment draws (version 2.86), legended in its forms box after the drawing, so that the legend hides with the
+    // The shapes this containment draws (version 2.81), legended in its forms box after the drawing, so that the legend hides with the
     // drawing where the outline form, which draws no shape, shows; the line-style legend follows the forms box.
     const shapes = shapeLegend([...shapeById.values()]);
     if (shapes !== '') shapePages.add(from);
