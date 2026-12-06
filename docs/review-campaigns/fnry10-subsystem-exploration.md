@@ -5,18 +5,29 @@
 - `syzygy-fnry-10/R-SUBSYS-SPEC-1-(RAW|DISPOSITION)\.md`
 - `syzygy-fnry-10/R10-CODE-(RAW|DISPOSITION)\.md`
 - `syzygy-fnry-10/R-SUBSYS-REBUILD-1-(RAW|DISPOSITION)\.md`
+- `syzygy-fnry-10/R-SUBSYS-COMPOSE-1-(RAW|DISPOSITION)\.md`
 
 ## What was under review
 
-The successor to REQ-polaris-generation-034, reviewed as v2.99 and rebuilt
-as v2.100 over dossier page chrome 2.99 (with syzygy-3efd.49):
+The successor to REQ-polaris-generation-034, reviewed as v2.99, rebuilt
+as v2.100 over dossier page chrome 2.99, and composed as v2.101 over
+dossier profile flamegraphs 2.100 (with syzygy-3efd.49):
 a path-only subsystem partition and centrality ranking that check prints,
 draft schema v31's cards and deferrals with a coverage receipt, scouts as
 subagents of the authoring session, and the subsystems page.
 
 ## Last verdict of record, and where the findings landed
 
-`CONFIRM` (`syzygy-fnry-10/R-SUBSYS-REBUILD-1-RAW.md:2`) over
+`CONFIRM WITH EXCEPTIONS` (`syzygy-fnry-10/R-SUBSYS-COMPOSE-1-RAW.md:2`)
+over `33980dc52a5969d19b8c6450a852100197c3d2fc`, the review of the
+composition as 2.101 over profile flamegraphs. It has ten notes and no
+blocking finding. The
+[composition disposition](../reviews/syzygy-fnry-10/R-SUBSYS-COMPOSE-1-DISPOSITION.md)
+records the proof's new assertion on the spec head. Flamegraphs'
+inherited "version 2.99" falsifier label is left to a flamegraphs
+follow-up.
+
+Before it, `CONFIRM` (`syzygy-fnry-10/R-SUBSYS-REBUILD-1-RAW.md:2`) over
 `ee73aede997625473a820b9ecdefa6cf8516398a`, the focused review of the
 rebuild as 2.100 over page chrome. Its seven notes are disposed in the
 [rebuild disposition](../reviews/syzygy-fnry-10/R-SUBSYS-REBUILD-1-DISPOSITION.md):
@@ -36,5 +47,6 @@ record the repairs: the counting rule, the directory-name screen (stricter
 than the size-partition precedent, including denied names and control
 characters), the boundaries, the render reading check's partition, the
 Unknown receipt text, the earlier-schema advice and the stated render limit.
-The earlier reviews bind earlier bytes; the adoption row pins the commit
-whose spec bytes the rebuild review confirmed.
+The earlier reviews bind earlier bytes. The adoption row pins
+`33980dc52`, the commit whose spec bytes the composition review
+confirmed.

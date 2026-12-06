@@ -18,9 +18,11 @@ script proves the composition changes nothing else:
 4. The composed spec equals the reviewed head, then flamegraphs' block with the reviewed runs inserted at J1, J2 and J3 after
    exactly the substitutions in SUBSTITUTIONS, each applied exactly once: the version in the case bullet and in the body's opening
    sentence.
-5. The composed spec's bytes are the digest COMPOSED_SHA.
+5. The head before the block, in the reviewed and the composed spec alike, is the literal HEAD: the title, the candidate banner and
+   the `## MODIFIED Requirements` heading (review R-SUBSYS-COMPOSE-1 note 2).
+6. The composed spec's bytes are the digest COMPOSED_SHA.
 
-`--selftest` runs negative controls: a run at a wrong position, one changed byte in a run, an unlisted extra substitution, a changed
+`--selftest` runs negative controls: a run at a wrong position, a changed head byte, one changed byte in a run, an unlisted extra substitution, a changed
 predecessor byte and a dropped substitution must each fail the proof, and a composed spec of any other digest must fail its digest
 check. Read-only; needs git.
 """
@@ -41,6 +43,8 @@ NEW_PRED_TAG = "polaris-dossier-profile-flamegraphs-v2.100"
 COMPOSED_SHA = "d1cbdd1ad2108ce1c7602f5dedca739f1bc7aa634e8bbf443ca243b0ea81546f"
 START = "### Requirement: Agent brief and mechanically checked draft\n"
 END = "### Requirement: Fresh-context review in the operator-agent mode\n"
+HEAD = ("# Operator-agent dossier subsystem exploration\n\nCandidate amendment. Adoption and its version tag identify the effective version.\n\n"
+        "## MODIFIED Requirements\n\n")
 FIRST_SCENARIO = "#### Scenario: Brief carries topics, rules and schema\n"
 FALSIFIER = "- **Falsifier:** An altered, elided, joined or out-of-range quotation passes;"
 SEPARATORS = ("", "", "\n")
@@ -132,6 +136,8 @@ def compose(head: str, new_block: str, runs: list[str], at: list[int], substitut
 
 def prove(reviewed: str, composed: str, old_block: str, new_block: str, substitutions=SUBSTITUTIONS, at=None) -> dict:
     head, runs = reviewed_runs(reviewed, old_block)
+    if head != HEAD or not composed.startswith(HEAD) or composed[len(HEAD):].find(START) != 0:
+        raise ProofFailure("a head is not the literal title, banner and MODIFIED heading")
     where = junctions(old_block, new_block) if at is None else at
     if compose(head, new_block, runs, where, substitutions) != composed:
         raise ProofFailure("the composed spec is not flamegraphs' block with the reviewed runs at J1, J2, J3 after the listed substitutions")
@@ -168,6 +174,8 @@ def selftest() -> None:
             lambda: prove(reviewed, composed, old_block, new_block, at=[at[0], at[1] - 5, at[2]]),
         "a run at a wrong position (J3 before flamegraphs' scenarios)":
             lambda: prove(reviewed, composed, old_block, new_block, at=[at[0], at[1], at[2] - 29]),
+        "a changed head byte": lambda: prove(reviewed, composed.replace("Candidate amendment.", "Candidate amendment!", 1),
+                                             old_block, new_block),
         "a changed byte in a run": lambda: prove(reviewed, composed.replace(probe, probe.replace("root", "Root"), 1), old_block, new_block),
         "an unlisted extra substitution": lambda: prove(reviewed, composed.replace("deferred-by-budget`", "deferred-for-budget`", 1),
                                                         old_block, new_block),
