@@ -11,9 +11,9 @@
 
 [Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs and three scenarios are added after the prose-measures paragraphs of version 2.105:
 
-- bounded regular-file reading and strict validation of `<runDir>/benchmark-scorecard.json` (`polaris-benchmark-scorecard-record/1`, max 1,048,576 bytes);
-- `review.html` renders the `Benchmark scorecard` group (`id="review-benchmark-scorecard"`) immediately before `review-design` with current mechanism version, verdict, five dimensions, six metrics, and run-over-run comparison against the latest earlier run of the same repository in the state root;
-- absent, unreadable, or malformed records, absent metrics, and absent prior runs render explicitly as `Unknown` (never zero, VIS-2); all dynamic strings are HTML-escaped, no `<script>` is added, and provider mode is unchanged.
+- atomic no-follow bounded regular-file reading (`O_NOFOLLOW`), strict UTF-8 decoding, closed key sets, `-0` normalization, and strict validation of `<runDir>/benchmark-scorecard.json` (`polaris-benchmark-scorecard-record/1`, max 1,048,576 bytes);
+- `review.html` renders the `Benchmark scorecard` group (`id="review-benchmark-scorecard"`) immediately after `review-prose-measures` and immediately before `review-design` with current mechanism version, verdict, five dimensions, six metrics, and run-over-run comparison against the latest compatible earlier run matching `(repositoryId, opponent, protocolSha256)` in the state root;
+- free-text `mechanismVersion` and `protocolVersion` fields pass secret screening (`screen.screenBody`) fail-closed to withheld text (SEC-5); absent, unreadable, or malformed records, absent metrics, and absent compatible prior runs render explicitly as `Unknown` (never zero, VIS-2); all dynamic strings are HTML-escaped, no `<script>` is added, and provider mode is unchanged.
 
 REQ-034 goes from 613 to 616 scenarios, and Polaris from 971 to 974 scenarios.
 
