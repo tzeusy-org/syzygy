@@ -91,3 +91,45 @@ describe('the newcomer reader probe, end to end with a stand-in reader (version 
     expect(report['newcomerProbe']).toContain('the reader answered 6 of 7 questions, the rest Unknown, every answer ungraded');
   });
 });
+
+describe('a page change outside the region retires the newcomer answers (version 2.98)', () => {
+  let retiredSite: string;
+  beforeAll(async () => {
+    const module = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts')).href;
+    const base = ((await import(module)) as { renderLocalDossier: DossierRenderer }).renderLocalDossier;
+    // After the reader answers, every later render adds one comment to the index page's body, outside the review-status region.
+    let changed = false;
+    const renderer: DossierRenderer = (input) => {
+      const { files } = base(input);
+      if (!changed) return { files };
+      const next = new Map(files);
+      next.set('index.html', files.get('index.html')!.replace('</body>', '<!-- a later edition -->\n</body>'));
+      return { files: next };
+    };
+    const dir = tempDir('dossier-newcomer-retired-');
+    const made = makeClone(path.join(dir, 'repo'));
+    const out = await fullFixtureRun({
+      clone: made.clone, commit: made.commit, stateRoot: path.join(dir, 'state'), renderer,
+      newcomer: (packet, packetSha256) => {
+        const located = (packet['files'] as { path: string; content: string }[]).flatMap((file) => { const match = SECTION.exec(file.content); return match === null ? [] : [{ page: file.path, sectionId: match[1]! }]; });
+        const where = located[0]!;
+        changed = true;
+        return {
+          schema: 'polaris-dossier-newcomer-answers/1', packetSha256, sessionId: 'newcomer-1',
+          answers: (packet['questions'] as { id: string }[]).map(({ id }) => ({ questionId: id, kind: 'answered', text: `Stand-in answer to ${id}.`, citations: [where], attemptedPaths: [where.page] })),
+        };
+      },
+    });
+    const renders = out.steps.filter((step) => step.argv[0] === 'render');
+    retiredSite = (JSON.parse(renders[renders.length - 1]!.stdout) as Doc)['site'] as string;
+  }, 240_000);
+
+  it('states the probe and every question Unknown at the render whose pages changed', () => {
+    const review = fs.readFileSync(path.join(retiredSite, 'review.html'), 'utf8');
+    expect(fs.readFileSync(path.join(retiredSite, 'index.html'), 'utf8')).toContain('<!-- a later edition -->');
+    expect(review).toContain('Newcomer reader probe: none counts (newcomer answers 0 no longer validate against the packet built from these pages (stale-packet)');
+    expect(review).not.toContain('Stand-in answer to');
+    const status = (JSON.parse(fs.readFileSync(path.join(retiredSite, 'machine.json'), 'utf8')) as Doc)['reviewStatus'] as { id: string; label: string }[];
+    expect(status.filter((item) => item.id.startsWith('review-status/newcomer')).map((item) => item.label)).toEqual(Array(8).fill('Unknown'));
+  });
+});
