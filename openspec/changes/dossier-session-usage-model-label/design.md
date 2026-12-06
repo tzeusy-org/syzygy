@@ -8,7 +8,7 @@
 ## D2. Closed vocabulary and SEC-5 boundary
 
 - `sessionUsage` admits only numbers, closed labels and fixed reasons (REQ-polaris-generation-033 v2.45, SEC-5).
-- `readDeclaredModel(run)` reads `run.json` under the version 2.18 reader rule (`readBoundedText` under 65,536 bytes, non-blocking, regular files only) and validates it through `readRunRecord`. The declared model string is kept transient in memory solely for exact equality comparison against non-synthetic assistant `message.model` strings and is never copied into `Tally`, `RoleUsage`, `SessionUsage`, `costLine`, rendered HTML or status output.
+- `readDeclaredModel(run)` reads `run.json` under the version 2.18 reader rule (`readBoundedText` under 65,536 bytes, non-blocking, regular files only) and validates it through `readRunRecord`. The declared model string is kept transient in memory solely for exact equality comparison against non-synthetic assistant `message.model` strings and is never copied into `Tally`, `RoleUsage`, `SessionUsage`, `costLine`, `status`'s cost line, or the review-status cost item in rendered HTML; no transcript model string appears anywhere in rendered HTML or status output (`run.json`'s existing declared-model disclosure in `status` configuration and rendered pages under paragraph 8 remains unchanged).
 - Each `Inferred` `RoleUsage` carries `model: RoleModelAgreement`:
   - `{ state: 'all-on-declared-model' }`
   - `{ state: 'some-differ' }`
