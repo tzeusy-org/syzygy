@@ -1,0 +1,364 @@
+{
+  "schema_version": 1,
+  "kind": "independent-exact-delivery-review-evidence",
+  "subject": {
+    "pull_request_number": 1154,
+    "pull_request_url": "https://github.com/tzeusy-org/syzygy/pull/1154",
+    "head": "a9b0f0d5c523848a3ae1bdc8d0da88f9c03a12eb",
+    "tree": "9939b830088913efd3dbb4e17ee51b73c9fa7a3d",
+    "semantic_commit": "35c496610e00e508ff6bb92cb42620b0cb25e16e",
+    "frozen_base": "ba021a9890613e24a7140e18c5c65fc7e0920494",
+    "adoption_ordinal": "A-415",
+    "changed_paths": [
+      ".syzygy/governance/contracts/candidates/ACTIVE-CONTRACT-MANIFEST.txt",
+      ".syzygy/governance/contracts/candidates/CONTEXT-BUDGET-REPORT.md",
+      ".syzygy/governance/contracts/candidates/TASK-ROUTER.md",
+      ".syzygy/governance/contracts/candidates/fixtures/context-selection-1-polaris-narrative.md",
+      ".syzygy/governance/contracts/candidates/fixtures/context-selection-10-trajectory-lifecycle.md",
+      ".syzygy/governance/contracts/candidates/fixtures/context-selection-2-trajectory-adapter.md",
+      ".syzygy/governance/contracts/candidates/fixtures/context-selection-8-openspec-authoring.md",
+      ".syzygy/governance/contracts/candidates/fixtures/context-selection-9-evidence-adapter.md",
+      ".syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md",
+      ".syzygy/governance/contracts/candidates/rfcs/RFC-0007/narrative-contract.md",
+      ".syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md",
+      ".syzygy/governance/contracts/candidates/scripts/build_task_router.py",
+      ".syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md",
+      ".syzygy/governance/contracts/rfcs/RFC-0007/narrative-contract.md",
+      ".syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md",
+      ".syzygy/governance/decisions/AGENT-ADOPTIONS.md",
+      ".syzygy/intent/OVERVIEW.md",
+      "DIRECTIVE-REGISTER.md",
+      "PROJECT-STATUS.md",
+      "README.md",
+      "docs/launch-gate/trajectory/CHARTER.md",
+      "docs/launch-gate/trajectory/E2-E3-NORMALIZED-STATE-DELTA.md",
+      "docs/launch-gate/trajectory/evidence/E2-E3-NORMALIZED-STATE-FIXTURE.json",
+      "docs/review-campaigns/trajectory-launch-gate.md",
+      "docs/reviews/trajectory-launch-gate/R-OJ20-7-ADMITTED-MERGE-DELTA-RAW.md",
+      "openspec/README.md"
+    ],
+    "changed_path_count": 26
+  },
+  "coordination": {
+    "issue": "syzygy-uo0k",
+    "reviewer": "coordinator:codex-20261206-cfd2501a"
+  },
+  "delivery_disposition": "REVISE",
+  "case_and_mutation_replay": {
+    "fixture_path": "docs/launch-gate/trajectory/evidence/E2-E3-NORMALIZED-STATE-FIXTURE.json",
+    "fixture_sha256": "56a9dad78447b709fade53d88cd627fbd9cead0e1a294f20ef780ab4ace63819",
+    "case_count": 39,
+    "stored_mutation_count": 30,
+    "stored_mutation_disagreements": {
+      "prefer-active": [
+        "assessment active and merge at 95/100/10",
+        "admitted naming convention",
+        "reopened same identity and separately evidenced run",
+        "reconciled requires the verdict evaluation identity",
+        "reconciled requires matching verdict evaluation",
+        "reconciled requires gate-backed tier",
+        "reconciled requires Observed evidence",
+        "V0 cannot project reconciled even with paired synthetic verdict"
+      ],
+      "prefer-stale": [
+        "expiry with same captured merge"
+      ],
+      "prefer-absence": [
+        "no bound with merge",
+        "no timed signal with merge"
+      ],
+      "prefer-review-or-blocked": [
+        "blocked item that also has merge evidence",
+        "open exact-head review on same joined item"
+      ],
+      "accept-open-pr": [
+        "PR opened with no merge"
+      ],
+      "accept-uncaptured-merge": [
+        "merge outside snapshot",
+        "closed with uncaptured merge data"
+      ],
+      "ignore-item-identity": [
+        "merge attributable to another item",
+        "exact-head review with another item's merge",
+        "new work item has own claim, old merge does not join"
+      ],
+      "erase-join-fidelity": [
+        "admitted naming convention"
+      ],
+      "bypass-unmapped-status": [
+        "unmapped status despite admitted merge"
+      ],
+      "discard-reopened-merge": [
+        "reopened same identity and separately evidenced run"
+      ],
+      "drop-expired-signal": [
+        "bound expiry without merge",
+        "expiry with same captured merge"
+      ],
+      "drop-raw-status": [
+        "assessment active and merge at 95/100/10",
+        "claim without captured merge",
+        "bound expiry without merge",
+        "expiry with same captured merge",
+        "inclusive expiry boundary",
+        "no bound without merge",
+        "no bound with merge",
+        "no timed signal without merge",
+        "no timed signal with merge",
+        "future-dated signal",
+        "PR opened with no merge",
+        "merge outside snapshot",
+        "merge attributable to another item",
+        "broken join",
+        "admitted naming convention",
+        "unmapped status despite admitted merge",
+        "blocked item that also has merge evidence",
+        "open exact-head review on same joined item",
+        "closed case with no admitted merge",
+        "reopened same identity and separately evidenced run",
+        "new work item has own claim, old merge does not join",
+        "supported reconciled projection outside V0",
+        "reconciled requires the verdict evaluation identity",
+        "closed with broken join despite coverage attempt",
+        "closed with unsupported join despite coverage attempt",
+        "closed with uncaptured merge data",
+        "closed with available capture and missing coverage",
+        "closed reason persists with admitted merge",
+        "claimed with unsupported fuzzy join",
+        "reconciled requires matching verdict evaluation",
+        "reconciled requires gate-backed tier",
+        "reconciled requires Observed evidence",
+        "V0 cannot project reconciled even with paired synthetic verdict",
+        "open with captured eligible work and dependency facts",
+        "open with unmet captured dependency",
+        "open with missing captured dependency export",
+        "open with missing captured work export",
+        "ready candidate with same-item admitted merge"
+      ],
+      "collapse-chain": [
+        "assessment active and merge at 95/100/10",
+        "claim without captured merge",
+        "bound expiry without merge",
+        "expiry with same captured merge",
+        "inclusive expiry boundary",
+        "no bound without merge",
+        "no bound with merge",
+        "no timed signal without merge",
+        "no timed signal with merge",
+        "future-dated signal",
+        "PR opened with no merge",
+        "merge outside snapshot",
+        "merge attributable to another item",
+        "broken join",
+        "admitted naming convention",
+        "unmapped status despite admitted merge",
+        "blocked item that also has merge evidence",
+        "open exact-head review on same joined item",
+        "exact-head review with another item's merge",
+        "closed case with no admitted merge",
+        "reopened same identity and separately evidenced run",
+        "new work item has own claim, old merge does not join",
+        "supported reconciled projection outside V0",
+        "reconciled requires the verdict evaluation identity",
+        "closed with broken join despite coverage attempt",
+        "closed with unsupported join despite coverage attempt",
+        "closed with uncaptured merge data",
+        "closed with available capture and missing coverage",
+        "closed reason persists with admitted merge",
+        "claimed with unsupported fuzzy join",
+        "reconciled requires matching verdict evaluation",
+        "reconciled requires gate-backed tier",
+        "reconciled requires Observed evidence",
+        "V0 cannot project reconciled even with paired synthetic verdict",
+        "open with captured eligible work and dependency facts",
+        "open with unmet captured dependency",
+        "open with missing captured dependency export",
+        "open with missing captured work export",
+        "ready candidate with same-item admitted merge"
+      ],
+      "age-bound-exclusive": [
+        "inclusive expiry boundary"
+      ],
+      "admit-future-signal": [
+        "future-dated signal"
+      ],
+      "accept-broken-join": [
+        "broken join",
+        "closed with broken join despite coverage attempt"
+      ],
+      "exclude-convention-join": [
+        "admitted naming convention"
+      ],
+      "prefer-ready": [
+        "ready candidate with same-item admitted merge"
+      ],
+      "hide-unsupported-join": [
+        "closed with unsupported join despite coverage attempt",
+        "claimed with unsupported fuzzy join"
+      ],
+      "accept-fuzzy-join": [
+        "closed with unsupported join despite coverage attempt",
+        "claimed with unsupported fuzzy join"
+      ],
+      "hide-broken-closure": [
+        "closed with broken join despite coverage attempt",
+        "closed with unsupported join despite coverage attempt"
+      ],
+      "absence-without-coverage": [
+        "closed with available capture and missing coverage"
+      ],
+      "omit-missing-capture": [
+        "closed with uncaptured merge data"
+      ],
+      "allow-unmapped-verdict-tier": [
+        "reconciled requires gate-backed tier"
+      ],
+      "allow-inferred-verdict": [
+        "reconciled requires Observed evidence"
+      ],
+      "allow-mismatched-verdict-evaluation": [
+        "reconciled requires matching verdict evaluation"
+      ],
+      "allow-v0-reconciled": [
+        "V0 cannot project reconciled even with paired synthetic verdict"
+      ],
+      "ready-without-work-export": [
+        "open with missing captured work export"
+      ],
+      "ready-without-dependencies": [
+        "open with missing captured dependency export"
+      ],
+      "erase-closure-reason": [
+        "closed case with no admitted merge",
+        "closed with broken join despite coverage attempt",
+        "closed with unsupported join despite coverage attempt",
+        "closed with uncaptured merge data",
+        "closed with available capture and missing coverage",
+        "closed reason persists with admitted merge"
+      ]
+    },
+    "missing_eligibility_plus_admitted_merge": {
+      "extra_case": {
+        "raw": "open",
+        "dependencies_captured": false,
+        "dispatch_eligible": true
+      },
+      "expected_normalized": "merged",
+      "mutated_normalized": "eligibility-undetermined",
+      "mutation_old_fragment": "normalized = \"merged\"",
+      "mutation_new_fragment": "normalized = candidate if candidate == \"eligibility-undetermined\" else \"merged\"",
+      "disagreeing_retained_cases": []
+    },
+    "mapping_authority_boundary": {
+      "mapped_false_cases": [
+        "unmapped status despite admitted merge"
+      ],
+      "fixture_separately_models_in_effect_declaration": false,
+      "illustrative_out_of_model_inputs": {
+        "raw": "in_progress",
+        "mapping_declared": true,
+        "mapping_effective": false
+      },
+      "output": [
+        "merged",
+        "in_progress",
+        "current-progress",
+        95,
+        10,
+        "recorded-identity",
+        "reconciliation-pending",
+        null,
+        null
+      ]
+    },
+    "v0_default": {
+      "result": [
+        "merged",
+        "in_progress",
+        "current-progress",
+        95,
+        10,
+        "recorded-identity",
+        "reconciliation-pending",
+        null,
+        null
+      ],
+      "expected_figured_by_model": "normalized projection and supplied chain only",
+      "chain_local_absence_disclosure_asserted": false
+    }
+  },
+  "contract_bytes": {
+    "installed_candidate_twin_sha256": {
+      ".syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md": "df943017d77c3929b6db4d61c0fe6308b352896471c00677d337eda4d2fad236",
+      ".syzygy/governance/contracts/rfcs/RFC-0007/narrative-contract.md": "f158890ab50cbed06e6f2b9627cc43a52791666ceffe1aaad4c9f71ba194a534",
+      ".syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md": "ccdbc94e12ec7c70e8af5410dfcbeabff68750c7b165a08a5b2cb068b572f9e4"
+    },
+    "unchanged_rfc3_byte_pins": {
+      ".syzygy/governance/contracts/rfcs/RFC-0003/governance-homes-and-owner-acts.md": {
+        "sha256": "cfc58ad53a6057e290813b942922a05773a56605e08e3fe54e80e830b2fefe8d",
+        "rfc3_16b_sha256_with_identifier": "a4dfc1895ab48e0c1e6bbdd6241467a5111b9bc61748402f0761e0aa58ae7651"
+      },
+      ".syzygy/governance/contracts/candidates/rfcs/RFC-0003/governance-homes-and-owner-acts.md": {
+        "sha256": "cfc58ad53a6057e290813b942922a05773a56605e08e3fe54e80e830b2fefe8d",
+        "rfc3_16b_sha256_with_identifier": "a4dfc1895ab48e0c1e6bbdd6241467a5111b9bc61748402f0761e0aa58ae7651"
+      }
+    },
+    "embedded_installed_source_patch_reverse_applies": true,
+    "embedded_delta_sha256": "0d7e64854e468a7845c1c43946a53ed36048a90b81e0de350384dabefe55a1a8"
+  },
+  "canonical_battery": {
+    "clean_clone_head": "a9b0f0d5c523848a3ae1bdc8d0da88f9c03a12eb",
+    "clean_clone_tree": "9939b830088913efd3dbb4e17ee51b73c9fa7a3d",
+    "commands_matched": 140,
+    "passed": 140,
+    "failed": 0,
+    "exit": 0,
+    "log_sha256": "bc71a8c5ea041a8a2ef56abd5aea4ca459892aaed4632f5909538ff99d10097e",
+    "log_path": "/home/orca/.tmp/syzygy-looper-4.qjXaYO/restart-dec6.PSLOrY/trajectory-administration-admit.lMvzPk/trajectory-readiness-repair.gjflJX/protected-assessment-archive.RBFaGn/review-corrected-composition.wi06lS/rfc3-exact-binding.GMuX9n/final-governance.TYNUhe/check-battery.log"
+  },
+  "github": {
+    "exact_head_successful_check_runs": 24,
+    "required_checks": [
+      {
+        "link": "https://github.com/tzeusy-org/syzygy/actions/runs/47658574142/job/146112872307",
+        "name": "checks",
+        "state": "SUCCESS"
+      },
+      {
+        "link": "https://github.com/tzeusy-org/syzygy/actions/runs/47658574214/job/146112870164",
+        "name": "node",
+        "state": "SUCCESS"
+      }
+    ],
+    "pr_body_missing_receipt_fields": false
+  },
+  "protected_assessment": {
+    "subject": "95c0938786ae7327626eb285c8dd91b41be015b1",
+    "tree": "48c38cde10c903a1fd8a820865f80632c83ef1c6",
+    "verdict": "NOT READY",
+    "question_C4": "Not met",
+    "counts": {
+      "scored": 38,
+      "Met": 26,
+      "Unknown": 4,
+      "Not met": 8
+    },
+    "sha256": {
+      "docs/reviews/trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md": "9ebd8607687e2ecfc3b1a48e8b8378ca507452a211fd18201c07080f875d454d",
+      "docs/launch-gate/trajectory/evidence/LG-2026-12-06-95c09387-VERDICT.json": "51290570a8551a8669e6d1096ae397377989fa81b34dad42b855c602bda7c9df",
+      "docs/launch-gate/trajectory/evidence/LG-2026-12-06-95c09387-SWEEP.json": "d9b1c390a41f79ded0e3f6cd348571d7139484b1a133182a73b8b0b7aac8fca0"
+    }
+  },
+  "prior_normative_raw": {
+    "subject": "10f4f8aca3fd126e4710354974c34995e82e882b",
+    "disposition": "REVISE",
+    "path": "docs/reviews/trajectory-launch-gate/R-OJ20-7-ADMITTED-MERGE-DELTA-RAW.md",
+    "sha256": "1047f8ebd2bb5134a45f27d8be75ede4748c0e511045928708cba085a3e8ebb0"
+  },
+  "downstream_followups": {
+    "first_trajectory_specification": "syzygy-oj20.4",
+    "polaris_work_state": "syzygy-oj20.6",
+    "polaris_narrative_freeze": "syzygy-yjoq"
+  }
+}

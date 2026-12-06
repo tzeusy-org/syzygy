@@ -144,29 +144,46 @@ evidence of human authorship.
 
 ## Directed fixture
 
-[Observed] The author fixture compares 39 literal cases with a deterministic
-model of the proposed rule. The cases include the 95/100/10 collision,
-absent bound or timed signal, the exactly-at-bound case, later expiry with
-and without the merge, a future-dated signal, and external, broken or
-unsupported joins. Both admitted join bases are represented. The closure
-cases distinguish a covered negative, missing capture or coverage, a
-broken or unsupported join, and a joined merge with preserved closure
-reason. Other cases exercise uncovered mapping, same-item blocked/review
-and ready conflicts, captured eligibility and its missing inputs, same-ID
-reopening, and distinct work-item identity. The reconciliation cases retain
-a V1 gate-backed Observed verdict with the chain's matching evaluation
-identity. They reject a mismatched identifier, insufficient tier, Inferred
-evidence or emission of the normalized value in V0. The V0 probe supplies
-synthetic upstream verdict fields to exercise the projection guard.
-The mutation record names the exact fragment and the disagreeing case or
-cases for each of 30 one-fragment model mutations.
+[Observed] The author model compares 45 literal cases. The replay matches
+the recorded disagreements for 50 exact one-fragment mutations. The cases
+retain the 95/100/10 overlap, merge admission, activity bounds, and distinct
+raw, normalized and closure evidence. The added boundaries are:
 
-[Unknown] Served-page and machine parity, live readiness or actual adapter
-capture and coverage await their own verification. The fixture takes the
-supplied chain value, closure and coverage facts as inputs. Its disclosure
-labels illustrate the evidence and routes, with concrete output encoding
-left to the first specification. The assessment's protected verdict is
-unchanged.
+- **Mapping.** The same raw status has no mapping row, has a row in an
+  ineffective declaration, or has an effective row. With an admitted merge,
+  both uncovered cases stay `state-undetermined` and preserve the raw and
+  joined facts. Their modeled recovery distinguishes amending the mapping
+  from making an existing declaration effective. The model takes the
+  RFC3-16(a) effectiveness decision as an input.
+- **Eligibility.** An open item with either snapshot input missing has
+  `eligibility-undetermined` without an admitted merge. With an admitted
+  same-item merge it keeps normalized `merged`, including when both inputs
+  are missing. The modeled eligibility answer names each uncaptured input
+  and its capture route. These case outputs illustrate the eligibility
+  question independently of the normalized state.
+- **Verdict.** The normalized projection keeps the V1 gate-backed
+  Observed verdict only with the chain's matching evaluation identity. A
+  synthetic V0 verdict exercises the normalized-value guard. A supplied V0
+  `reconciliation-pending` chain carries "reconciliation evidence absent /
+  Unknown" beside the durable item, merge, warranted revision and recovery
+  action. The literal disclosure keeps the absence chain-local and carries
+  no RFC2-24 claim reason. The later same-ID reopening and separate-run case
+  preserves the supplied pending chain and its disclosure.
+
+Run `python3 scripts/check_trajectory_normalized_state_fixture.py` to
+compare the literals and replay the mutations against the author model.
+[Fixture record](evidence/E2-E3-NORMALIZED-STATE-FIXTURE.json).
+
+[Unknown] The fixture supplies chain and verdict facts, mapping
+effectiveness, scheduler and coverage facts, and snapshot eligibility
+inputs. The first-specification evidence under `syzygy-oj20.4` covers
+admission from declarations and snapshots, adapter capture and recovery
+routes, chain derivation across evaluations and runs, and the rendered
+chain-local counts, expansion and routing under RFC2-19(a). It also covers
+actual eligibility responses, live dispatch, serve-time privacy and
+human/machine parity. The fixture's structured descriptions leave served
+encoding and behavior to that evidence. The protected administration
+retains its historical verdict.
 
 ## Review and supersession
 
@@ -188,7 +205,7 @@ and launch assessment retain the subjects each names.
 | 1. Terminal closure overstates absence when the merge join is broken | RFC8 distinguishes observed scheduler closure from the absence or uncertainty of an admitted merge. The terminal-row and closure definitions use answering-evaluation evidence consistently. The fixture includes closed items with a broken or uncaptured join. |
 | 2. RFC7-25 carried the former owner-only autonomous adoption freeze | Current Syzygy review requires repair before reliance under VIS-3 and an agent adoption under VIS-4. Governed projects disclose failure and follow their own policy. Formal walkthrough judgments and owner-class release retain their separate governing requirements. RFC3-16's gate inventory already names the RFC7-25 owner judgment. Read that reference within its owner-class scope under amended RFC3-16 and VIS-4. The exact RFC3-16(b) wording used by the existing URL adoption check stays fixed. REQ-polaris-generation-024 still contains the older freeze in its frozen text. The default OpenSpec route identifies the scoped CC-IMPACT-6 lag through existing `syzygy-yjoq`, whose velocity work includes removing the surface freeze. |
 | 3. Default routes combined current and historical scope | The OpenSpec no-signal case needs a covered raw status. The generic specification and readiness routes start at Project Status and let it identify the current scope's charter and assessment. The Capability 1-specific route keeps its own historical material. The root README dates the founding acts and points to the current installed contract inventory. |
-| 4. The fixture's eligibility, join and verdict facts were insufficient | The corrected cases and mutation record constrain the modeled scope to genuine inputs. They check eligibility evidence, missing or ineffective mappings, invalid join basis, absent V0 verdicts, verdict tier and identity, and raw and normalized closure where merge evidence is incomplete. |
+| 4. The fixture's eligibility, join and verdict facts were insufficient | The directed fixture distinguishes a missing mapping row from an ineffective declaration, and a missing eligibility input with and without an admitted merge. It checks invalid joins, verdict tier and evaluation identity, and the V0 chain-local disclosure alongside normalized state. The model uses supplied declaration authority, snapshot and chain facts. The first-specification evidence under `syzygy-oj20.4` carries declaration admission, adapter capture, actual recovery routing and chain derivation and parity. |
 
 [Observed] The reviewed draft described the former general owner-only
 review freeze as preserved. The successor applies VIS-3 and VIS-4 to
@@ -196,6 +213,17 @@ the ordinary review disposition. Its materiality floor, target-drift
 trigger, formal walkthrough predicates and release authority retain
 their own governing scope. The correction does not add human-authorship
 evidence for C4 or change a historical gate verdict.
+
+## Delivery review of PR #1154
+
+[Observed] The independent delivery reviewer returned `REVISE` for
+`a9b0f0d5c523848a3ae1bdc8d0da88f9c03a12eb`, tree
+`9939b830088913efd3dbb4e17ee51b73c9fa7a3d`, and found that finding 4
+still credited three unexercised boundaries. The directed fixture above
+adds the missing discriminators and states what evidence belongs to the
+first specification. The retained delivery raw has SHA-256
+`d6689e3b4db0c816581cc3b003d9f78f52d27677ed6f1f9fccbaa051df7c74b7`.
+[Exact delivery review](../../reviews/trajectory-launch-gate/PR-1154-a9b0f0d5c-DELIVERY-RAW.md).
 
 ## Source diff
 

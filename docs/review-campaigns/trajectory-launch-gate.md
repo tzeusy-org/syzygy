@@ -6,6 +6,7 @@
 - `trajectory-launch-gate/LG-[0-9-]+-[0-9a-f]+-CORRECTION-RAW\.md`
 - `trajectory-launch-gate/R-OJ20-7-READINESS-DELTA-RAW\.md`
 - `trajectory-launch-gate/R-OJ20-7-ADMITTED-MERGE-DELTA-RAW\.md`
+- `trajectory-launch-gate/PR-1154-a9b0f0d5c-DELIVERY-(RAW\.md|EVIDENCE\.json)`
 
 ## What was under review
 
@@ -47,3 +48,10 @@ authority routes. Administration 3 retains its verdict on its assessed
 subject.
 [Raw normative review](../reviews/trajectory-launch-gate/R-OJ20-7-ADMITTED-MERGE-DELTA-RAW.md)
 [Successor review dispositions](../launch-gate/trajectory/E2-E3-NORMALIZED-STATE-DELTA.md#independent-review-disposition)
+
+[Observed] The independent delivery review of published PR #1154 head
+`a9b0f0d5c523848a3ae1bdc8d0da88f9c03a12eb` returned `REVISE` and
+identified remaining gaps in the directed fixture. The follow-up records
+the new cases and the limits of the model.
+[Raw delivery review](../reviews/trajectory-launch-gate/PR-1154-a9b0f0d5c-DELIVERY-RAW.md)
+[Evidence disposition](../launch-gate/trajectory/E2-E3-NORMALIZED-STATE-DELTA.md#delivery-review-of-pr-1154).
