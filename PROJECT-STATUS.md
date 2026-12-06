@@ -722,7 +722,7 @@ does not show is refused, and counted answers are reported by read, still ungrad
 [review disposition](docs/reviews/syzygy-3efd-53/DISPOSITION.md).
 With the dossier newcomer depth version effective, Polaris has 41 requirements and 940 scenarios.
 
-[Dossier page chrome amendment 2.99](openspec/changes/dossier-page-chrome) is agent-adopted in A-412.
+[Dossier page chrome amendment 2.99](openspec/changes/dossier-page-chrome) is agent-adopted in A-413.
 Operator-agent mode omits `contents.html`, links computed maps on the overview below the system map,
 removes status-like `data-hue` dots from navigation items, sets `.review-status` top margin to the
 section-break token (`1.5rem`, `h2` `margin-top: 0`), and updates design review criteria to flag
