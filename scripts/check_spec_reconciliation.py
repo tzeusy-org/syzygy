@@ -4601,6 +4601,20 @@ BASIS_REPLACES = (POLARIS_ID + "034",)
 BASIS_SUBJECTS = {BASIS_SPEC: "24217462b13002a466f086b320016e231c739cae1dd0c61e90c68e312c266bc5"}
 
 
+SUBEXP_CHANGE = "dossier-subsystem-exploration"
+SUBEXP_HOME = f"{CHANGES}/{SUBEXP_CHANGE}"
+SUBEXP_SPEC = f"{SUBEXP_HOME}/proposed/polaris-generation/spec.md"
+SUBEXP_UNION = f"{SUBEXP_HOME}/GOVERNING-DEPENDENCIES.json"
+SUBEXP_TAG = "polaris-dossier-subsystem-exploration-v2.102"
+SUBEXP_VERSION = "2.102"
+SUBEXP_STATUS_PREFIX = f"[Dossier subsystem exploration amendment {SUBEXP_VERSION}]({SUBEXP_HOME})"
+SUBEXP_INDEX_PREFIX = f"| [`{SUBEXP_CHANGE}`]("
+SUBEXP_COUNT_SCOPE = "With the dossier subsystem exploration version"
+SUBEXP_COUNT_PREFIX = f"{SUBEXP_COUNT_SCOPE} effective, Polaris has "
+SUBEXP_REPLACES = (POLARIS_ID + "034",)
+SUBEXP_SUBJECTS = {SUBEXP_SPEC: "1be3c048aedc6a65bc567755d9b2495e333d2c441bb093ee255291b2c09f554d"}
+
+
 MODEL_LABEL_CHANGE = "dossier-session-usage-model-label"
 MODEL_LABEL_HOME = f"{CHANGES}/{MODEL_LABEL_CHANGE}"
 MODEL_LABEL_SPEC = f"{MODEL_LABEL_HOME}/proposed/polaris-generation/spec.md"
@@ -7264,6 +7278,64 @@ def basis_delta(root, findings):
     return added
 
 
+def is_subexp_row(line):
+    return _is_reviewed_version_row(line, SUBEXP_TAG, SUBEXP_SUBJECTS)
+
+
+def subexp_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_subexp_row(line)]
+
+
+def subexp_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), SUBEXP_TAG,
+                                    SUBEXP_SUBJECTS, plain_revert=True)
+    return None
+
+
+def subexp_binding(root):
+    """Select the reviewed subsystem exploration after the computed-count basis version."""
+    return _reviewed_version_binding(
+        root, subexp_rows(root), subexp_disposition,
+        version_tag=SUBEXP_TAG, subjects_map=SUBEXP_SUBJECTS, spec=SUBEXP_SPEC,
+        predecessor=basis_binding, predecessor_label="v2.101 dossier computed-count basis",
+        version=f"v{SUBEXP_VERSION}", label="dossier subsystem exploration",
+    )
+
+
+def subexp_delta(root, findings):
+    """Count new scenarios against the exact v2.101 computed-count basis REQ-034 member."""
+    baseline = read_text(root, BASIS_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in SUBEXP_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in SUBEXP_REPLACES}
+    if set(current) != set(SUBEXP_REPLACES) or current != separate:
+        findings.append("POLARIS dossier subsystem exploration: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, SUBEXP_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, SUBEXP_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, SUBEXP_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier subsystem exploration: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier subsystem exploration: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def is_model_label_row(line):
     return _is_reviewed_version_row(line, MODEL_LABEL_TAG, MODEL_LABEL_SUBJECTS)
 
@@ -7282,11 +7354,11 @@ def model_label_disposition(root, rows):
 
 
 def model_label_binding(root):
-    """Select the reviewed session-usage model label after dossier computed-count basis."""
+    """Select the reviewed session-usage model label after dossier subsystem exploration."""
     return _reviewed_version_binding(
         root, model_label_rows(root), model_label_disposition,
         version_tag=MODEL_LABEL_TAG, subjects_map=MODEL_LABEL_SUBJECTS, spec=MODEL_LABEL_SPEC,
-        predecessor=basis_binding, predecessor_label="v2.101 dossier computed-count basis",
+        predecessor=subexp_binding, predecessor_label="v2.102 dossier subsystem exploration",
         version=f"v{MODEL_LABEL_VERSION}", label="dossier session-usage model label",
     )
 
@@ -8740,6 +8812,14 @@ def check_outcomes(root, report):
         subjects_seen += len(BASIS_SUBJECTS)
     r1 += basis_records
     r2 += basis_subjects
+    subexp_spec, subexp_records, subexp_subjects = subexp_binding(root)
+    if subexp_disposition(root, subexp_rows(root)):
+        records += 2
+    elif subexp_spec is not None or subexp_records or subexp_subjects:
+        records += 1
+        subjects_seen += len(SUBEXP_SUBJECTS)
+    r1 += subexp_records
+    r2 += subexp_subjects
     model_label_spec, model_label_records, model_label_subjects = model_label_binding(root)
     if model_label_disposition(root, model_label_rows(root)):
         records += 2
@@ -10876,6 +10956,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, basis_spec, BASIS_REPLACES)
             pa += extra_a
             pb += extra_b
+        subexp_spec, subexp_records, subexp_subjects = subexp_binding(root)
+        findings += subexp_records + subexp_subjects
+        if subexp_spec is not None:
+            a, extra_a = compose_figure_by_id(a, subexp_spec, SUBEXP_REPLACES)
+            b, extra_b = compose_figure_by_name(b, subexp_spec, SUBEXP_REPLACES)
+            pa += extra_a
+            pb += extra_b
         model_label_spec, model_label_records, model_label_subjects = model_label_binding(root)
         findings += model_label_records + model_label_subjects
         if model_label_spec is not None:
@@ -11402,6 +11489,13 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, basis_spec, BASIS_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier computed-count basis: selected census projections disagree")
+        selected_population = by_id
+    subexp_spec, _records, _subjects = subexp_binding(root)
+    if subexp_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, subexp_spec, SUBEXP_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, subexp_spec, SUBEXP_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier subsystem exploration: selected census projections disagree")
         selected_population = by_id
     model_label_spec, _records, _subjects = model_label_binding(root)
     if model_label_spec is not None:
@@ -11937,6 +12031,8 @@ def polaris_expected(root, findings):
         n_scen += flamegraph_delta(root, findings)
     if basis_binding(root)[0] is not None:
         n_scen += basis_delta(root, findings)
+    if subexp_binding(root)[0] is not None:
+        n_scen += subexp_delta(root, findings)
     if model_label_binding(root)[0] is not None:
         n_scen += model_label_delta(root, findings)
     return n_req, n_scen, ids
@@ -12368,6 +12464,9 @@ def check_generated(root, pop, report):
     basis_spec, _records, _subjects = basis_binding(root)
     if basis_spec is not None:
         files += tracked(root, BASIS_HOME)
+    subexp_spec, _records, _subjects = subexp_binding(root)
+    if subexp_spec is not None:
+        files += tracked(root, SUBEXP_HOME)
     model_label_spec, _records, _subjects = model_label_binding(root)
     if model_label_spec is not None:
         files += tracked(root, MODEL_LABEL_HOME)
@@ -12497,6 +12596,7 @@ def check_generated(root, pop, report):
                         (pchrome_spec, PCHROME_UNION),
                         (flamegraph_spec, FLAMEGRAPH_UNION),
                         (basis_spec, BASIS_UNION),
+                        (subexp_spec, SUBEXP_UNION),
                         (model_label_spec, MODEL_LABEL_UNION)):
         if delta is None:
             continue
@@ -14125,6 +14225,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in basis_fields) or any(
                 "Agent adoption" in line for line in basis_index_rows):
             findings.append("The dossier computed-count basis is described as adopted while it is not in force")
+    subexp_spec, _records, _subjects = subexp_binding(root)
+    subexp_fields = scoped_route_lines(status, (SUBEXP_STATUS_PREFIX,))
+    subexp_index_rows = rows.get(SUBEXP_CHANGE, [])
+    if subexp_spec is not None:
+        examined += 2
+        identity = subexp_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{SUBEXP_TAG}`. |"
+        if len(subexp_index_rows) != 1 or adoption_cell not in subexp_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier subsystem exploration to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or subexp_fields != [
+                f"{SUBEXP_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier subsystem exploration to {identity}")
+    elif SUBEXP_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in subexp_fields) or any(
+                "Agent adoption" in line for line in subexp_index_rows):
+            findings.append("The dossier subsystem exploration is described as adopted while it is not in force")
     model_label_spec, _records, _subjects = model_label_binding(root)
     model_label_fields = scoped_route_lines(status, (MODEL_LABEL_STATUS_PREFIX,))
     model_label_index_rows = rows.get(MODEL_LABEL_CHANGE, [])
@@ -14345,6 +14463,13 @@ def check_routes(root, pop, report):
             want = (want[0], str(int(want[1]) - model_label_delta(root, findings)))
         elif scoped_route_lines(status, (MODEL_LABEL_COUNT_SCOPE,)):
             findings.append(f"`{STATUS}` declares a dossier session-usage model label census while it is not in force")
+        if subexp_spec is not None:
+            if scoped_route_lines(status, (SUBEXP_COUNT_SCOPE,)) != [
+                    f"{SUBEXP_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier subsystem exploration census")
+            want = (want[0], str(int(want[1]) - subexp_delta(root, findings)))
+        elif scoped_route_lines(status, (SUBEXP_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier subsystem exploration census while it is not in force")
         if basis_spec is not None:
             if scoped_route_lines(status, (BASIS_COUNT_SCOPE,)) != [
                     f"{BASIS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -15276,6 +15401,9 @@ def check_row_pins(root, report):
         if BASIS_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, BASIS_TAG, "dossier computed-count basis"):
                 findings.append(failure)
+        if SUBEXP_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, SUBEXP_TAG, "dossier subsystem exploration"):
+                findings.append(failure)
         if MODEL_LABEL_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, MODEL_LABEL_TAG, "dossier session-usage model label"):
                 findings.append(failure)
@@ -15451,6 +15579,7 @@ def inputs(root):
               PCHROME_UNION, *PCHROME_SUBJECTS,
               FLAMEGRAPH_UNION, *FLAMEGRAPH_SUBJECTS,
               BASIS_UNION, *BASIS_SUBJECTS,
+              SUBEXP_UNION, *SUBEXP_SUBJECTS,
               MODEL_LABEL_UNION, *MODEL_LABEL_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
@@ -23822,12 +23951,23 @@ def basis_cases(tmp, witnesses, failures):
     )
 
 
+def subexp_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-subsystem-exploration", member=SUBEXP_SPEC,
+        tag=SUBEXP_TAG, is_row=is_subexp_row, binding=subexp_binding,
+        count_delta=subexp_delta, disposition=subexp_disposition,
+        prior_version="v2.101", is_prior_row=is_basis_row, prior_binding=basis_binding,
+        added=9, old="`subsystem-uncovered` for each subsystem no entry names",
+        new="`subsystem-uncovered` for some subsystem no entry names", member_count=1,
+    )
+
+
 def model_label_cases(tmp, witnesses, failures):
     complete_member_cases(
         tmp, witnesses, failures, name="dossier-session-usage-model-label", member=MODEL_LABEL_SPEC,
         tag=MODEL_LABEL_TAG, is_row=is_model_label_row, binding=model_label_binding,
         count_delta=model_label_delta, disposition=model_label_disposition,
-        prior_version="v2.101", is_prior_row=is_basis_row, prior_binding=basis_binding,
+        prior_version="v2.102", is_prior_row=is_subexp_row, prior_binding=subexp_binding,
         added=3, old="Under SEC-5, no free-text model string from `run.json` or any transcript SHALL ever be copied",
         new="Under SEC-5, a free-text model string from `run.json` or any transcript may be copied", member_count=1,
     )
@@ -25332,6 +25472,7 @@ def project_source_example_history(root):
                               and not is_pchrome_row(line.rstrip("\n"))
                               and not is_flamegraph_row(line.rstrip("\n"))
                               and not is_basis_row(line.rstrip("\n"))
+                              and not is_subexp_row(line.rstrip("\n"))
                               and not is_model_label_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
@@ -25361,6 +25502,7 @@ def project_source_example_history(root):
                 PCHROME_STATUS_PREFIX, PCHROME_COUNT_SCOPE,
                 FLAMEGRAPH_STATUS_PREFIX, FLAMEGRAPH_COUNT_SCOPE,
                 BASIS_STATUS_PREFIX, BASIS_COUNT_SCOPE,
+                SUBEXP_STATUS_PREFIX, SUBEXP_COUNT_SCOPE,
                 MODEL_LABEL_STATUS_PREFIX, MODEL_LABEL_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
@@ -25376,7 +25518,8 @@ def project_source_example_history(root):
                                                        COST_LEDGER_INDEX_PREFIX, ASK_INDEX_PREFIX, REPORT_INDEX_PREFIX,
                                                        NEWCOMER_INDEX_PREFIX, NDEPTH_INDEX_PREFIX,
                                                        PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
-                                                       BASIS_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX)) else line
+                                                       BASIS_INDEX_PREFIX,
+                                                       SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -26051,6 +26194,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: pchrome_cases(tmp, w, f),
         lambda w, f: flamegraph_cases(tmp, w, f),
         lambda w, f: basis_cases(tmp, w, f),
+        lambda w, f: subexp_cases(tmp, w, f),
         lambda w, f: model_label_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
