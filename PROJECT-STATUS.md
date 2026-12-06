@@ -722,6 +722,13 @@ does not show is refused, and counted answers are reported by read, still ungrad
 [review disposition](docs/reviews/syzygy-3efd-53/DISPOSITION.md).
 With the dossier newcomer depth version effective, Polaris has 41 requirements and 940 scenarios.
 
+[Dossier subsystem exploration amendment 2.99](openspec/changes/dossier-subsystem-exploration) is agent-adopted in A-412.
+Check divides the pinned tree into screened subsystems and ranks them by importing subsystems; a v31
+draft gives each a cited card or a deferral, with a coverage receipt, and a v31 render publishes the
+subsystems page. See the [spec](docs/reviews/syzygy-fnry-10/R-SUBSYS-SPEC-1-DISPOSITION.md) and
+[code](docs/reviews/syzygy-fnry-10/R10-CODE-DISPOSITION.md) review dispositions.
+With the dossier subsystem exploration version effective, Polaris has 41 requirements and 949 scenarios.
+
 
 **Implementation is in progress.**
 
