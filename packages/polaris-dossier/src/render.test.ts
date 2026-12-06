@@ -514,7 +514,7 @@ describe('render', () => {
       expect(review).toContain('2 of the 2 ranked units, fewer than 10, are cited by the dossier&#39;s reading content; 0 declined by the author, 0 cited nowhere, 0 Unknown.');
       expect(review).toContain('1. src: cited by the reading content');
       expect(review).toContain('A term of the ranking is partial or Unknown here');
-      // Version 2.102 (syzygy-5dhm.132): a draft before page types (schema v24) gets no question-kind group, so its review page keeps its bytes.
+      // Version 2.104 (syzygy-5dhm.132): a draft before page types (schema v24) gets no question-kind group, so its review page keeps its bytes.
       expect(review).not.toContain('Question kinds per major unit');
       const legend = files.get('index.html')!;
       expect(legend).toContain('<a href="#evidence-view">Show the evidence view</a>');
@@ -3869,7 +3869,7 @@ describe('the operator pillar map (v28)', () => {
     expect(overview).toMatch(/data-hero="omitted" id="system-map" data-system-map-state="omitted"[^]*No overview evidence is available\./u);
   });
 
-  // Version 2.102 (syzygy-5dhm.132): the question-kind coverage on the review page, after the top-unit coverage. The introduction cites
+  // Version 2.104 (syzygy-5dhm.132): the question-kind coverage on the review page, after the top-unit coverage. The introduction cites
   // src/kestrel.c; core-ideas (purpose and system-map pillars, the why section) cites src/kestrel.c and docs/notes.txt; held-section
   // (system-map and domain-model) cites nothing; both are narrative pages and no diagram, element kind or task route answers anything.
   it('states the question-kind gaps per major unit on the review page after the top-unit coverage', async () => {
