@@ -112,7 +112,7 @@ describe('brief: issued', () => {
     const result = await reverifyPinnedRevision(run, ports.sources, NOW, { openReader: tree() });
     expect(result).toMatchObject({ ok: false, refusals: expect.arrayContaining([{ code: 'source-changed', reason: expect.any(String) }]) });
   });
-  // Version 2.101 (syzygy-fnry.10): brief v39 ends with the subsystem paragraph, copied here from the requirement's code span; it names no
+  // Version 2.102 (syzygy-fnry.10): brief v39 ends with the subsystem paragraph, copied here from the requirement's code span; it names no
   // path, unit or subsystem of the run.
   it('ends brief v39 with the subsystem paragraph, verbatim from the requirement, naming no project content', async () => {
     const spec = fs.readFileSync(path.join(REAL_ROOT, 'openspec/changes/dossier-subsystem-exploration/proposed/polaris-generation/spec.md'), 'utf8');

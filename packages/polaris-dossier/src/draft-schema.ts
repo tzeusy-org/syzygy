@@ -137,7 +137,7 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V28 = 'polaris-dossier-local-draft-v28';
 export const LOCAL_DRAFT_SCHEMA_VERSION_V29 = 'polaris-dossier-local-draft-v29';
 /** v30 (REQ-polaris-generation-034 version 2.92): provenance-bound quantitative figures. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V30 = 'polaris-dossier-local-draft-v30';
-/** v31 (REQ-polaris-generation-034 version 2.101, syzygy-fnry.10): a schema-v30 draft with the required `subsystems` member, a card or a
+/** v31 (REQ-polaris-generation-034 version 2.102, syzygy-fnry.10): a schema-v30 draft with the required `subsystems` member, a card or a
  * `deferred-by-budget` entry for each subsystem of check's partition (subsystem-coverage.ts). Brief v39 issues it. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V31 = 'polaris-dossier-local-draft-v31';
 export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V31;
@@ -926,7 +926,7 @@ function withCharts({ root, defs }: DraftSchemaWithDefs, described = false): Dra
 
 export const chartDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withCharts(architectureDraftSchema(parameters));
 
-/** v31's subsystems member (version 2.101): 0 to 501 cards, each a subsystem identity, a summary and 1 to 6 responsibilities, every block of
+/** v31's subsystems member (version 2.102): 0 to 501 cards, each a subsystem identity, a summary and 1 to 6 responsibilities, every block of
  * the paragraph claim form; and 0 to 501 deferrals, each a subsystem identity and the one reason `deferred-by-budget`. */
 export const SUBSYSTEMS_DESCRIPTION = 'Required. `{"cards", "deferred"}`: one card `{"subsystem", "summary", "responsibilities"}` or one deferral '
   + '`{"subsystem", "reason": "deferred-by-budget"}` for every subsystem of the partition `syzygy dossier check` prints, by its identity. A card\'s '

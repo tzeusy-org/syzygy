@@ -3619,7 +3619,7 @@ describe('the operator pillar map (v28)', () => {
     }
   });
 
-  // syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.101): brief v39 issues schema v31; check writes the subsystem
+  // syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.102): brief v39 issues schema v31; check writes the subsystem
   // partition into the record and decides coverage over it; the render reads it back and publishes the subsystems page. The fixture tree
   // holds no manifest and no TypeScript, so the partition is the whole tree and the ranking is Unknown; every expected value is a literal.
   const v31 = (subsystems: Doc | undefined): Doc => {

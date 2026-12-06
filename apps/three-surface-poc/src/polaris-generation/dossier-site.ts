@@ -1478,7 +1478,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // Version 2.73: the atlas member, on every render holding the size and coverage page, and its pages, after that page, where it is derived.
   const atlas = sizeCoverage !== undefined && local?.atlas !== undefined ? local.atlas : undefined;
   const atlasPages = atlas?.state === 'derived' ? atlas : undefined;
-  // Version 2.101: a v31 draft's subsystems page, immediately after the atlas index where the atlas pages are published, else after the size
+  // Version 2.102: a v31 draft's subsystems page, immediately after the atlas index where the atlas pages are published, else after the size
   // and coverage page, for every v31 render: in its Unknown form where check's partition could not be read back, so no card is dropped.
   // One condition decides both the navigation item and the page: the page needs the derived
   // structure's revision, so a partition without size coverage yields neither (R-SUBSYS-REBUILD-1 N7).
@@ -2026,7 +2026,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     add(ATLAS_PAGE.path, 1, ATLAS_PAGE.title, atlasIndexPage(atlasPages, sizeCoverage.derived.revision));
     for (const page of atlasDomainPages(atlasPages)) add(page.path, 1, page.title, page.main);
   }
-  // --- the subsystems page (version 2.101), after the atlas pages, each card's blocks rendered as a section paragraph's.
+  // --- the subsystems page (version 2.102), after the atlas pages, each card's blocks rendered as a section paragraph's.
   if (subsystemPages !== undefined) {
     add(SUBSYSTEMS_PAGE.path, 1, SUBSYSTEMS_PAGE.title, subsystemsPage(subsystemPages.partition, subsystemPages.cards, subsystemPages.revision,
       (p, tag) => localParagraph(SUBSYSTEMS_PAGE.path, p, tag)));

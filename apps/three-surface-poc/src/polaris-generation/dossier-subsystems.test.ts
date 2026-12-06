@@ -3,7 +3,7 @@ import type { LocalAtlas, LocalBlock, LocalDerivedStructure, LocalSalience, Loca
 import { READING_SOURCE, readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
-// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.101): the subsystems page, its link order and the machine member.
+// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.102): the subsystems page, its link order and the machine member.
 // Inputs are built here; every expected string is a literal written from the requirement's words and its scenario "The subsystems page
 // lists every subsystem with its card or deferral" before the renderer ran.
 
@@ -55,7 +55,7 @@ const site = (partition: LocalSubsystemPartition | undefined, options: { atlas?:
 };
 const main = (html: string): string => html.slice(html.indexOf('<section id="subsystems"'), html.indexOf('</section>', html.indexOf('<section id="subsystems"')) + 10);
 
-describe('the subsystems page (version 2.101)', () => {
+describe('the subsystems page (version 2.102)', () => {
   const files = site(RANKED);
   const page = files.get('atlas/subsystems.html')!;
 

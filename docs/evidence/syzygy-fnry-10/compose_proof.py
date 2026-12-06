@@ -22,6 +22,9 @@ script proves the composition changes nothing else:
    the `## MODIFIED Requirements` heading (review R-SUBSYS-COMPOSE-1 note 2).
 6. The composed spec's bytes are the digest COMPOSED_SHA.
 
+The composed spec is read from COMPOSED_COMMIT, the commit R-SUBSYS-COMPOSE-1 reviewed; the working tree now holds the 2.102
+composition over computed-count basis, which compose_proof_2102.py proves.
+
 `--selftest` runs negative controls: a run at a wrong position, a changed head byte, one changed byte in a run, an unlisted extra substitution, a changed
 predecessor byte and a dropped substitution must each fail the proof, and a composed spec of any other digest must fail its digest
 check. Read-only; needs git.
@@ -40,6 +43,7 @@ OLD_PRED = "openspec/changes/dossier-page-chrome/proposed/polaris-generation/spe
 OLD_PRED_TAG = "polaris-dossier-page-chrome-v2.99"
 NEW_PRED = "openspec/changes/dossier-profile-flamegraphs/proposed/polaris-generation/spec.md"
 NEW_PRED_TAG = "polaris-dossier-profile-flamegraphs-v2.100"
+COMPOSED_COMMIT = "33980dc52a5969d19b8c6450a852100197c3d2fc"
 COMPOSED_SHA = "d1cbdd1ad2108ce1c7602f5dedca739f1bc7aa634e8bbf443ca243b0ea81546f"
 START = "### Requirement: Agent brief and mechanically checked draft\n"
 END = "### Requirement: Fresh-context review in the operator-agent mode\n"
@@ -149,7 +153,7 @@ def inputs() -> tuple[str, str, str, str]:
     reviewed = git_show(REVIEWED_COMMIT, SPEC)
     old_block = page_chrome_block(git_show(OLD_PRED_TAG, OLD_PRED))
     new_block = flamegraphs_block(git_show(NEW_PRED_TAG, NEW_PRED))
-    composed = (ROOT / SPEC).read_text(encoding="utf-8")
+    composed = git_show(COMPOSED_COMMIT, SPEC)
     return reviewed, composed, old_block, new_block
 
 

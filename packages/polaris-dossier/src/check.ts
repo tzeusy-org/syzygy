@@ -499,7 +499,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     });
     findings.push(...chartProofFindings(evaluated));
   }
-  // Version 2.101 (syzygy-fnry.10): a v31 draft's subsystem partition and ranking, from the tree this check listed and the import facts it
+  // Version 2.102 (syzygy-fnry.10): a v31 draft's subsystem partition and ranking, from the tree this check listed and the import facts it
   // derived, and the coverage rule's findings and receipt over it. The partition goes into the check record and the report, never the brief.
   let subsystemPartition: SubsystemPartition | undefined, subsystemReceipt: SubsystemCoverage | SubsystemCoverageUnknown | undefined;
   if (plan.command === 'check' && parseFault === null && isRecord(doc) && hasSubsystemForm(doc['schemaVersion'])) {
@@ -612,10 +612,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // bounded form was written, the report carries no `figureFit` and lists the full record's findings as `findingsLeftOut`.
   const reportFit = fit === undefined || !full ? {} : { figureFit: { ...fit, entries: fit.entries.filter((entry) => figureFitClass(entry) === 'author') } };
   const leftOut = full ? {} : { findingsLeftOut: findings };
-  // Version 2.101: a bounded record carries neither subsystem member, so the report states the partition Unknown and the receipt null.
+  // Version 2.102: a bounded record carries neither subsystem member, so the report states the partition Unknown and the receipt null.
   const boundedSubsystems = full || subsystemPartition === undefined ? {}
     : { subsystemPartition: subsystemPartitionUnknown(BOUNDED_WHY), subsystemCoverage: subsystemCoverageUnknown(BOUNDED_WHY) };
-  // Version 2.101 (review R10-CODE note 3): a run issued brief v39 may still submit an earlier schema, which is checked as its version checks
+  // Version 2.102 (review R10-CODE note 3): a run issued brief v39 may still submit an earlier schema, which is checked as its version checks
   // it; the report says so in one advice line, and the outcome is unchanged.
   const earlierSchema = plan.command === 'check' && checked.subsystemBrief === true && isRecord(doc) && typeof doc['schemaVersion'] === 'string'
     && !hasSubsystemForm(doc['schemaVersion']) ? /-(v\d+)$/u.exec(doc['schemaVersion'])?.[1] : undefined;

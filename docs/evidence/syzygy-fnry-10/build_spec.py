@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build the version 2.101 REQ-polaris-generation-034 member (syzygy-fnry.10, syzygy-3efd.49) from its predecessor's bytes.
+"""Build the version 2.102 REQ-polaris-generation-034 member (syzygy-fnry.10, syzygy-3efd.49) from its predecessor's bytes.
 
-The predecessor is the MODIFIED REQ-polaris-generation-034 of the dossier profile flamegraphs amendment, version 2.100 (A-414), read
-from its adopted tag. The block runs to the end of that spec. The script copies it byte for byte and inserts three pieces at anchors
-it asserts occur exactly once, each after the flamegraphs edit at the same junction: the body paragraphs before the block's first
-scenario, the case bullet after the block's falsifier bullet, and, after one separating blank line, the scenarios at the block's end.
+The predecessor is the MODIFIED REQ-polaris-generation-034 of the dossier computed-count basis amendment, version 2.101 (A-415),
+read from its adopted tag. The block runs to the end of that spec. The script copies it byte for byte and inserts three pieces at anchors
+it asserts occur exactly once, each after the computed-count basis edit at the same junction: the body paragraphs before the block's first
+scenario, the case bullet after the basis case bullet that follows the block's falsifier bullet, and, after one separating blank line, the scenarios at the block's end.
 `--check` compares the result with the committed spec and changes nothing.
 """
 import difflib
@@ -15,16 +15,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parent
-PREDECESSOR = "openspec/changes/dossier-profile-flamegraphs/proposed/polaris-generation/spec.md"
-PREDECESSOR_TAG = "polaris-dossier-profile-flamegraphs-v2.100"
+PREDECESSOR = "openspec/changes/dossier-computed-count-basis/proposed/polaris-generation/spec.md"
+PREDECESSOR_TAG = "polaris-dossier-computed-count-basis-v2.101"
 OUT = ROOT / "openspec/changes/dossier-subsystem-exploration/proposed/polaris-generation/spec.md"
 DIFF = ROOT / "openspec/changes/dossier-subsystem-exploration/REQUIREMENTS.diff"
 HEAD = "# Operator-agent dossier subsystem exploration\n\nCandidate amendment. Adoption and its version tag identify the effective version.\n\n## MODIFIED Requirements\n\n"
 START = "### Requirement: Agent brief and mechanically checked draft\n"
 FIRST_SCENARIO = "#### Scenario: Brief carries topics, rules and schema\n"
-FALSIFIER = "- **Falsifier:** An altered, elided, joined or out-of-range quotation passes;"
+BASIS_CASE = "- **Case, oracle and falsifier (computed-count basis, version 2.101):**"
 CASE = (
-    "- **Case, oracle and falsifier (subsystem exploration, version 2.101):** Controlled pinned trees: a workspace monorepo with a root "
+    "- **Case, oracle and falsifier (subsystem exploration, version 2.102):** Controlled pinned trees: a workspace monorepo with a root "
     "manifest, three package directories and one nested package; a flat repository; trees of 1, 2, 500 and 501 outer unit directories; "
     "trees of 2000 and 2001 blobs with 1, 2, 500 and 501 top-level directories and no unit directory; a unit directory and a top-level "
     "directory a secret detector matches as a path, one it matches as text, one under a denied path, one named like a denied file, one "
@@ -51,7 +51,7 @@ def once(text: str, anchor: str) -> int:
 
 
 def predecessor_block() -> str:
-    """The flamegraphs REQ-034 block, from its heading to the end of that spec, read from the adopted tag."""
+    """The computed-count basis REQ-034 block, from its heading to the end of that spec, read from the adopted tag."""
     source = subprocess.run(["git", "-C", str(ROOT), "show", f"{PREDECESSOR_TAG}:{PREDECESSOR}"],
                             check=True, capture_output=True).stdout.decode("utf-8")
     return source[once(source, START):]
@@ -67,11 +67,11 @@ def requirements_diff(text: str) -> str:
 
 def build() -> str:
     block = predecessor_block()
-    body = (HERE / "body-v2.101.txt").read_text(encoding="utf-8")
-    scenarios = (HERE / "scenarios-v2.101.txt").read_text(encoding="utf-8")
+    body = (HERE / "body-v2.102.txt").read_text(encoding="utf-8")
+    scenarios = (HERE / "scenarios-v2.102.txt").read_text(encoding="utf-8")
     at = once(block, FIRST_SCENARIO)
     block = block[:at] + body + "\n" + block[at:]
-    at = once(block, FALSIFIER)
+    at = once(block, BASIS_CASE)
     at = block.index("\n", at) + 1
     block = block[:at] + CASE + "\n" + block[at:]
     if not block.endswith("\n") or block.endswith("\n\n"):

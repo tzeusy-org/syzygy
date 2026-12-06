@@ -6,7 +6,7 @@ import {
 } from './subsystem-partition.js';
 
 /**
- * The render's subsystem partition (REQ-polaris-generation-034 version 2.101, review R-SUBSYS-SPEC-1 note 5): check's `subsystemPartition`
+ * The render's subsystem partition (REQ-polaris-generation-034 version 2.102, review R-SUBSYS-SPEC-1 note 5): check's `subsystemPartition`
  * member, read back from the rendered revision's check record under its closed form, never derived again. The record lies within the
  * agent sessions' write reach, so every member is checked against its form, every path against the render's own listing and the run's
  * screen under rule `subsystem-partition` version 1's admission test, and the draft's entries against the rows. Any failure makes the

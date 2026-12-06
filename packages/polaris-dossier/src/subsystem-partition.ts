@@ -4,7 +4,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { MANIFEST_RECOGNIZERS } from './manifest-facts.js';
 
 /**
- * Subsystem exploration (REQ-polaris-generation-034 version 2.101, syzygy-fnry.10 with syzygy-3efd.49): rule `subsystem-partition`
+ * Subsystem exploration (REQ-polaris-generation-034 version 2.102, syzygy-fnry.10 with syzygy-3efd.49): rule `subsystem-partition`
  * version 1 divides the pinned tree into subsystems, and rule `subsystem-centrality` version 1 ranks them by how many other subsystems
  * import them. Pure: the caller lists the tree and reads the import edges; nothing here reads a blob, a size or a file body, calls a model
  * or fetches anything, and the same inputs give the same bytes.

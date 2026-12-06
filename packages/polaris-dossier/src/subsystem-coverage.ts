@@ -3,7 +3,7 @@ import type { CheckFinding } from './check-model.js';
 import { identityWords } from './finding-names.js';
 import { subsystemOf, type SubsystemPartition, type Subsystem } from './subsystem-partition.js';
 
-/** The subsystem coverage rule of REQ-polaris-generation-034 version 2.101 (syzygy-fnry.10 with syzygy-3efd.49): every subsystem of the
+/** The subsystem coverage rule of REQ-polaris-generation-034 version 2.102 (syzygy-fnry.10 with syzygy-3efd.49): every subsystem of the
  * partition takes a card or a `deferred-by-budget` entry in a v31 draft's `subsystems` member, the most central carded first, and a card
  * cites only inside its subsystem. Pure. */
 
