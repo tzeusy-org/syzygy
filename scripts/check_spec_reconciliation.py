@@ -4671,6 +4671,21 @@ SCORECARD_REPLACES = (POLARIS_ID + "034",)
 SCORECARD_SUBJECTS = {SCORECARD_SPEC: "7e9202ee2ddbe7916b6930fd421a9debfc6ea7d8bfba755c3e4dafe2f8e5ddfc"}
 
 
+# The v2.108 shape vocabulary (syzygy-5dhm.57): REQ-polaris-generation-034 alone, over the v2.106 benchmark scorecard.
+SHPV_CHANGE = "dossier-shape-vocabulary"
+SHPV_HOME = f"{CHANGES}/{SHPV_CHANGE}"
+SHPV_SPEC = f"{SHPV_HOME}/proposed/polaris-generation/spec.md"
+SHPV_UNION = f"{SHPV_HOME}/GOVERNING-DEPENDENCIES.json"
+SHPV_TAG = "polaris-dossier-shape-vocabulary-v2.108"
+SHPV_VERSION = "2.108"
+SHPV_STATUS_PREFIX = f"[Shape vocabulary amendment {SHPV_VERSION}]({SHPV_HOME})"
+SHPV_INDEX_PREFIX = f"| [`{SHPV_CHANGE}`]("
+SHPV_COUNT_SCOPE = "With the shape vocabulary version"
+SHPV_COUNT_PREFIX = f"{SHPV_COUNT_SCOPE} effective, Polaris has "
+SHPV_REPLACES = (POLARIS_ID + "034",)
+SHPV_SUBJECTS = {SHPV_SPEC: "013795acdb3610bca4377a7dfb8cae67946cd4a4c08440e943ded7d4f4a1509e"}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -7610,6 +7625,65 @@ def scorecard_delta(root, findings):
     return added
 
 
+
+def is_shpv_row(line):
+    return _is_reviewed_version_row(line, SHPV_TAG, SHPV_SUBJECTS)
+
+
+def shpv_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_shpv_row(line)]
+
+
+def shpv_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), SHPV_TAG,
+                                    SHPV_SUBJECTS, plain_revert=True)
+    return None
+
+
+def shpv_binding(root):
+    """Select the reviewed shape vocabulary after the benchmark scorecard."""
+    return _reviewed_version_binding(
+        root, shpv_rows(root), shpv_disposition,
+        version_tag=SHPV_TAG, subjects_map=SHPV_SUBJECTS, spec=SHPV_SPEC,
+        predecessor=scorecard_binding, predecessor_label="v2.106 dossier benchmark scorecard",
+        version=f"v{SHPV_VERSION}", label="shape vocabulary",
+    )
+
+
+def shpv_delta(root, findings):
+    """Count new scenarios against the exact v2.106 REQ-034 member."""
+    baseline = read_text(root, SCORECARD_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in SHPV_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in SHPV_REPLACES}
+    if set(current) != set(SHPV_REPLACES) or current != separate:
+        findings.append("POLARIS shape vocabulary: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, SHPV_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, SHPV_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, SHPV_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS shape vocabulary: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS shape vocabulary: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -9068,6 +9142,14 @@ def check_outcomes(root, report):
         subjects_seen += len(SCORECARD_SUBJECTS)
     r1 += scorecard_records
     r2 += scorecard_subjects
+    shpv_spec, shpv_records, shpv_subjects = shpv_binding(root)
+    if shpv_disposition(root, shpv_rows(root)):
+        records += 2
+    elif shpv_spec is not None or shpv_records or shpv_subjects:
+        records += 1
+        subjects_seen += len(SHPV_SUBJECTS)
+    r1 += shpv_records
+    r2 += shpv_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -11231,6 +11313,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, scorecard_spec, SCORECARD_REPLACES)
             pa += extra_a
             pb += extra_b
+        shpv_spec, shpv_records, shpv_subjects = shpv_binding(root)
+        findings += shpv_records + shpv_subjects
+        if shpv_spec is not None:
+            a, extra_a = compose_figure_by_id(a, shpv_spec, SHPV_REPLACES)
+            b, extra_b = compose_figure_by_name(b, shpv_spec, SHPV_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -11786,6 +11875,13 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier benchmark scorecard: selected census projections disagree")
         selected_population = by_id
+    shpv_spec, _records, _subjects = shpv_binding(root)
+    if shpv_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, shpv_spec, SHPV_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, shpv_spec, SHPV_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS shape vocabulary: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -12323,6 +12419,8 @@ def polaris_expected(root, findings):
         n_scen += prose_delta(root, findings)
     if scorecard_binding(root)[0] is not None:
         n_scen += scorecard_delta(root, findings)
+    if shpv_binding(root)[0] is not None:
+        n_scen += shpv_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -12767,6 +12865,9 @@ def check_generated(root, pop, report):
     scorecard_spec, _records, _subjects = scorecard_binding(root)
     if scorecard_spec is not None:
         files += tracked(root, SCORECARD_HOME)
+    shpv_spec, _records, _subjects = shpv_binding(root)
+    if shpv_spec is not None:
+        files += tracked(root, SHPV_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -12897,7 +12998,7 @@ def check_generated(root, pop, report):
                         (model_label_spec, MODEL_LABEL_UNION),
                         (hsty_spec, HSTY_UNION),
                         (prose_spec, PROSE_UNION),
-                        (scorecard_spec, SCORECARD_UNION)):
+                        (scorecard_spec, SCORECARD_UNION), (shpv_spec, SHPV_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -14615,6 +14716,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in scorecard_fields) or any(
                 "Agent adoption" in line for line in scorecard_index_rows):
             findings.append("The dossier benchmark scorecard is described as adopted while it is not in force")
+    shpv_spec, _records, _subjects = shpv_binding(root)
+    shpv_fields = scoped_route_lines(status, (SHPV_STATUS_PREFIX,))
+    shpv_index_rows = rows.get(SHPV_CHANGE, [])
+    if shpv_spec is not None:
+        examined += 2
+        identity = shpv_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{SHPV_TAG}`. |"
+        if len(shpv_index_rows) != 1 or adoption_cell not in shpv_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route shape vocabulary v{SHPV_VERSION} to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or shpv_fields != [
+                f"{SHPV_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route shape vocabulary v{SHPV_VERSION} to {identity}")
+    elif SHPV_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in shpv_fields) or any(
+                "Agent adoption" in line for line in shpv_index_rows):
+            findings.append(f"Shape vocabulary v{SHPV_VERSION} is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -14810,6 +14929,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if shpv_spec is not None:
+            if scoped_route_lines(status, (SHPV_COUNT_SCOPE,)) != [
+                    f"{SHPV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact shape vocabulary census")
+            want = (want[0], str(int(want[1]) - shpv_delta(root, findings)))
+        elif scoped_route_lines(status, (SHPV_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a shape vocabulary census while it is not in force")
         if scorecard_spec is not None:
             if scoped_route_lines(status, (SCORECARD_COUNT_SCOPE,)) != [
                     f"{SCORECARD_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -15791,6 +15917,9 @@ def check_row_pins(root, report):
         if SCORECARD_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, SCORECARD_TAG, "dossier benchmark scorecard"):
                 findings.append(failure)
+        if SHPV_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, SHPV_TAG, "shape vocabulary"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -15967,7 +16096,7 @@ def inputs(root):
               MODEL_LABEL_UNION, *MODEL_LABEL_SUBJECTS,
               HSTY_UNION, *HSTY_SUBJECTS,
               PROSE_UNION, *PROSE_SUBJECTS,
-              SCORECARD_UNION, *SCORECARD_SUBJECTS}
+              SCORECARD_UNION, *SCORECARD_SUBJECTS, SHPV_UNION, *SHPV_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -24393,6 +24522,17 @@ def scorecard_cases(tmp, witnesses, failures):
     )
 
 
+def shpv_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="shape-vocabulary", member=SHPV_SPEC,
+        tag=SHPV_TAG, is_row=is_shpv_row, binding=shpv_binding,
+        count_delta=shpv_delta, disposition=shpv_disposition,
+        prior_version="v2.106", is_prior_row=is_scorecard_row, prior_binding=scorecard_binding,
+        added=5, old="the rounded box inside it, 5 px within each edge",
+        new="the rounded box inside it, 6 px within each edge",
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -25896,7 +26036,8 @@ def project_source_example_history(root):
                               and not is_model_label_row(line.rstrip("\n"))
                               and not is_hsty_row(line.rstrip("\n"))
                               and not is_prose_row(line.rstrip("\n"))
-                              and not is_scorecard_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_scorecard_row(line.rstrip("\n"))
+                              and not is_shpv_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -25929,7 +26070,7 @@ def project_source_example_history(root):
                 MODEL_LABEL_STATUS_PREFIX, MODEL_LABEL_COUNT_SCOPE,
                 HSTY_STATUS_PREFIX, HSTY_COUNT_SCOPE,
                 PROSE_STATUS_PREFIX, PROSE_COUNT_SCOPE,
-                SCORECARD_STATUS_PREFIX, SCORECARD_COUNT_SCOPE)
+                SCORECARD_STATUS_PREFIX, SCORECARD_COUNT_SCOPE, SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -25946,7 +26087,7 @@ def project_source_example_history(root):
                                                        PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
-                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX)) else line
+                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, SHPV_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -26626,6 +26767,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: hsty_cases(tmp, w, f),
         lambda w, f: prose_cases(tmp, w, f),
         lambda w, f: scorecard_cases(tmp, w, f),
+        lambda w, f: shpv_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

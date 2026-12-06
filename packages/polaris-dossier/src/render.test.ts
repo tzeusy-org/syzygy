@@ -3937,6 +3937,20 @@ describe('the operator pillar map (v28)', () => {
     expect(overview.match(/data-claim-id="live-worker"/gu)).toHaveLength(1);
   });
 
+  it('keeps the sketch outline and draws no typed shape or shape legend in the v29 placement hero (version 2.108)', async () => {
+    const doc = architectureDraft();
+    doc.model.elements.push({
+      id: 'live-store', label: 'Queue store', type: 'store', epistemic: 'inferred', citations: [cite('c-store', 'src/kestrel.c', 1, 1)],
+    });
+    doc.diagrams[0].view.elements.push('live-store');
+    const run = await prepared(doc, false);
+    const { overview } = await renderedPillars(run);
+    const hero = overview.match(/<figure data-hero="figure" class="architecture-map"[^]*?<\/figure>/u)?.[0] ?? '';
+    expect(hero.match(/<path class="sketch-outline"/gu)).toHaveLength(2);
+    expect(hero).not.toContain('shape-');
+    expect(overview).not.toContain('shape-legend');
+  });
+
   it('returns a model relationship to fidelity review when its product evidence is unavailable', async () => {
     const doc = architectureDraft();
     doc.model.elements.push(

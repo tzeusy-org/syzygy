@@ -791,6 +791,10 @@ never zero (VIS-2), all dynamic strings are HTML-escaped, no `<script>` is added
 is unchanged.
 With the dossier benchmark scorecard version effective, Polaris has 41 requirements and 974 scenarios.
 
+[Shape vocabulary amendment 2.108](openspec/changes/dossier-shape-vocabulary) is agent-adopted in A-425.
+Each figure that draws a model element draws its type in one shape and legends the shapes it draws.
+With the shape vocabulary version effective, Polaris has 41 requirements and 979 scenarios.
+
 
 **Implementation is in progress.**
 

@@ -180,6 +180,7 @@ export const DOSSIER_STYLE = {
     svgLabel: '1.5',
     chartStroke: '2',
     svgEmphasis: '3',
+    svgFrameDash: '10 3 2 3',
     sourceLineMarker: '2px',
   },
   radius: {

@@ -1,4 +1,5 @@
 import type { EpistemicMarking } from '@syzygy/polaris-generation-core/live';
+import { shapeOutline, type ShapeName } from './dossier-element-shapes.js';
 
 /**
  * Deterministic layered left-to-right layout for draft-preview diagrams. No
@@ -607,8 +608,9 @@ export function renderDiagramSvg(
       ? `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle"><tspan x="${noteX}" dy="0">No relationship</tspan><tspan x="${noteX}" dy="16">supplied</tspan></text>`
       : `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle">No relationship supplied</text>`;
     const inner = decoration?.double === true ? doubleRect(at.x, at.y, nodeWidth, NODE_HEIGHT) : '';
+    // The v29 overview architecture hero keeps its sketch outline and type glyph (version 2.89); every other box takes the shape its element type names.
     const outline = architectureTypes === undefined
-      ? `<rect x="${num(at.x)}" y="${num(at.y)}" width="${nodeWidth}" height="${NODE_HEIGHT}" rx="6"/>`
+      ? shapeOutline(decoration?.shape, at.x, at.y, nodeWidth, NODE_HEIGHT)
       : sketchOutline(at.x, at.y, nodeWidth, NODE_HEIGHT);
     const typeLine = type === undefined ? '' : architectureTypeLine(type, at.x + nodeWidth / 2, at.y, escape);
     return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title>${outline}${inner}${typeLine}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
@@ -681,7 +683,11 @@ export const containmentBoxStyle = (box: ContainmentBox): string => walkBoxStyle
 /** A base element's box (REQ-polaris-generation-034 version 2.35): a double border, an inner line 3 px inside the box's own, in the same
  * line style; and, where the draft names it, the `called <name>` line under the box in the figure's 13 px italic text (the page's `called`
  * rule), its slot `CALLED_HEIGHT` taller. `attributes` are Syzygy's, built and escaped by the caller. */
-export interface BoxDecoration { readonly double: boolean; readonly called?: { readonly text: string; readonly attributes: string } }
+export interface BoxDecoration {
+  readonly double: boolean; readonly called?: { readonly text: string; readonly attributes: string };
+  /** A model element's shape by its type (version 2.108, `dossier-element-shapes.ts`); absent, the plain box. */
+  readonly shape?: ShapeName;
+}
 export const CALLED_HEIGHT = 18;
 const DOUBLE_GAP = 3;
 const doubleRect = (x: number, y: number, width: number, height: number): string =>
@@ -806,7 +812,7 @@ function figureText(lines: readonly string[], x: number, firstBaseline: number, 
 function figureBox(element: FigureClaim, at: FigureBox, escape: (value: string) => string): string {
   const lines = figureLines(element, BOX_CHARS);
   const baseline = at.y + FIGURE_BOX / 2 + 5 - (lines.length - 1) * 8;
-  return `<g class="node ${element.epistemic}"><title>${escape(element.label)} (${element.epistemic})</title><rect x="${num(at.x)}" y="${num(at.y)}" width="${FIGURE_COLUMN}" height="${FIGURE_BOX}" rx="6"/>${figureText(lines, at.x + FIGURE_COLUMN / 2, baseline, 16, escape)}</g>`;
+  return `<g class="node ${element.epistemic}"><title>${escape(element.label)} (${element.epistemic})</title>${shapeOutline(undefined, at.x, at.y, FIGURE_COLUMN, FIGURE_BOX)}${figureText(lines, at.x + FIGURE_COLUMN / 2, baseline, 16, escape)}</g>`;
 }
 
 /** A swimlane's order arrows carry no claim, so they take their own head (`order-<index>`), drawn thin and grey with them, which the
@@ -1019,7 +1025,7 @@ export function renderContainmentSvg(roots: readonly ContainmentClaim[], index: 
     const decoration = decorate(group.id);
     const inner = decoration?.double === true ? doubleRect(at.x, at.y, at.width, at.height) : '';
     const called = decoration?.called === undefined ? '' : calledLine(decoration.called, at.x + at.width / 2, at.y + at.height + 14, escape);
-    return `<g class="node ${group.epistemic}"${elementAttributes(group.id)}><title>${escape(group.label)} (${group.epistemic})</title><rect x="${num(at.x)}" y="${num(at.y)}" width="${at.width}" height="${at.height}" rx="6"/>${inner}${figureText(lines, at.x + at.width / 2, baseline, 16, escape)}${called}</g>`;
+    return `<g class="node ${group.epistemic}"${elementAttributes(group.id)}><title>${escape(group.label)} (${group.epistemic})</title>${shapeOutline(decoration?.shape, at.x, at.y, at.width, at.height)}${inner}${figureText(lines, at.x + at.width / 2, baseline, 16, escape)}${called}</g>`;
   }).join('');
   // No marker is defined: the drawing has no arrow to head.
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${layout.width}" height="${layout.height}" role="img" aria-labelledby="diagram-title-${index}" aria-describedby="diagram-text-${index}">${body}</svg>`;
