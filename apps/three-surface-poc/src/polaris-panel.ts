@@ -11,13 +11,15 @@ import { mountPrefixForRequest, TAILNET_MOUNT_PREFIX, withMountPrefix } from './
  *
  * Security & reachability invariants:
  * - Loopback-only bind (`127.0.0.1` ONLY): refuses any non-loopback bind host before opening a socket.
- * - Tailnet-mount reachability: by default (`allowDirectLoopback: false`), accepts requests ONLY on the
- *   tailnet mount (`Host: tzeusy.parrot-hen.ts.net` via `tailscale serve --set-path /butlers-syzygy`).
- *   Any non-tailnet or non-loopback host is refused fail-closed with HTTP 403.
+ * - Tailnet-mount reachability FIRST: by default (`allowDirectLoopback: false`), accepts requests ONLY on the
+ *   tailnet mount (`Host: tzeusy.parrot-hen.ts.net` via `tailscale serve --set-path /butlers-syzygy`),
+ *   enforced before URL, route, or method dispatch so non-tailnet callers always receive 403.
+ * - Strict origin-form request target matching with no dot-segment normalization.
  * - Zero `<script>`: pure server-rendered HTML form + CSS with strict `Content-Security-Policy`
- *   (`default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`).
- * - Strict POST guards: required exact `Origin` header, HMAC-SHA256 CSRF token bound to the sitting,
- *   `application/x-www-form-urlencoded` content-type check, and bounded body size (413 on overflow).
+ *   (`default-src 'none'; script-src 'none'; object-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`).
+ * - Strict POST guards: required exact `Origin` header, `Sec-Fetch-Site` defense-in-depth,
+ *   single HMAC-SHA256 CSRF token bound to the sitting, `application/x-www-form-urlencoded` content-type,
+ *   exact form-field allowlist refusing duplicate/unexpected keys (anti-HPP), and bounded body size (413 + Connection: close).
  * - Owner-alone default (VIS-4): single-reader mode only; no multi-user auth or external access.
  * - Blinded presentation: renders only `Arm A` / `Arm B` (`arm-a` / `arm-b`) and never reveals true
  *   arm names (`polaris` / `full-reach`) before or during the form or confirmation.
@@ -29,7 +31,7 @@ export const POLARIS_PANEL_TAILNET_PATH = `${TAILNET_MOUNT_PREFIX}${POLARIS_PANE
 export const PANEL_DEFAULT_MAX_BODY_BYTES = 65_536 as const;
 
 export const PANEL_CSP_HEADER =
-  "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" as const;
+  "default-src 'none'; script-src 'none'; object-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" as const;
 
 export const PANEL_TAILNET_REFUSAL = {
   served: 'nothing',
@@ -166,36 +168,58 @@ export type PanelRequestGate =
   | { readonly allowed: true; readonly mountPrefix: '' | typeof TAILNET_MOUNT_PREFIX }
   | { readonly allowed: false; readonly status: 403; readonly refusal: { readonly served: 'nothing'; readonly reason: string } };
 
-/** Fail-closed reachability & origin check for the local human-panel page. */
+/** Fail-closed reachability & origin check for the local human-panel page.
+ * Explicitly rejects array-valued `origin`, `x-forwarded-host`, and `sec-fetch-site` headers. */
 export function checkPanelRequestReachability(
   method: string,
   headers: Readonly<Record<string, string | readonly string[] | undefined>>,
   allowDirectLoopback = false,
 ): PanelRequestGate {
+  // Explicitly reject array-valued Origin on both GET and POST (never coerce to undefined).
+  const rawOrigin = headers['origin'];
+  if (Array.isArray(rawOrigin)) {
+    return { allowed: false, status: 403, refusal: BROWSER_ORIGIN_REFUSAL };
+  }
+
   if (!browserRequestAllowed(headers)) {
     return { allowed: false, status: 403, refusal: BROWSER_ORIGIN_REFUSAL };
   }
+
   const host = singleHeader(headers['host']);
   if (host === undefined) {
     return { allowed: false, status: 403, refusal: BROWSER_ORIGIN_REFUSAL };
   }
-  const forwardedHost = singleHeader(headers['x-forwarded-host']);
-  if (forwardedHost !== undefined && forwardedHost !== host) {
+
+  // Explicitly reject array-valued or mismatched X-Forwarded-Host.
+  const rawForwardedHost = headers['x-forwarded-host'];
+  if (rawForwardedHost !== undefined && (typeof rawForwardedHost !== 'string' || rawForwardedHost !== host)) {
     return { allowed: false, status: 403, refusal: BROWSER_ORIGIN_REFUSAL };
   }
+
   if (!allowDirectLoopback && host !== TAILNET_HOST) {
     return { allowed: false, status: 403, refusal: PANEL_TAILNET_REFUSAL };
   }
+
   if (method === 'POST') {
-    const origin = singleHeader(headers['origin']);
-    if (origin === undefined) {
+    if (rawOrigin === undefined) {
       return { allowed: false, status: 403, refusal: PANEL_ORIGIN_REQUIRED_REFUSAL };
     }
-    const expectedOrigin = host === TAILNET_HOST ? `https://${host}` : `http://${host}`;
-    if (origin !== expectedOrigin) {
+    if (typeof rawOrigin !== 'string') {
       return { allowed: false, status: 403, refusal: BROWSER_ORIGIN_REFUSAL };
     }
+    const expectedOrigin = host === TAILNET_HOST ? `https://${host}` : `http://${host}`;
+    if (rawOrigin !== expectedOrigin) {
+      return { allowed: false, status: 403, refusal: BROWSER_ORIGIN_REFUSAL };
+    }
+    // Defense-in-depth: reject cross-site or non-string Sec-Fetch-Site on POST.
+    const rawSecFetchSite = headers['sec-fetch-site'];
+    if (rawSecFetchSite !== undefined) {
+      if (typeof rawSecFetchSite !== 'string' || rawSecFetchSite.trim().toLowerCase() === 'cross-site') {
+        return { allowed: false, status: 403, refusal: BROWSER_ORIGIN_REFUSAL };
+      }
+    }
   }
+
   return { allowed: true, mountPrefix: mountPrefixForRequest(headers) };
 }
 
@@ -405,67 +429,122 @@ export function renderHumanPanelConfirmationPage(input: {
   return panelDocument(heading, body);
 }
 
-// ---- Form Body Parsing ----
+// ---- Strict Form Body Parsing (Anti-HPP Allowlist) ----
 
-function parseStrictInt(raw: string | null): number {
-  if (raw === null || !/^[0-9]+$/u.test(raw.trim())) return Number.NaN;
+function parseStrictInt(raw: string | undefined): number {
+  if (raw === undefined || !/^[0-9]+$/u.test(raw.trim())) return Number.NaN;
   return Number.parseInt(raw.trim(), 10);
 }
 
-function parseStrictNumber(raw: string | null): number {
-  if (raw === null || raw.trim().length === 0) return Number.NaN;
+function parseStrictNumber(raw: string | undefined): number {
+  if (raw === undefined || raw.trim().length === 0) return Number.NaN;
   const trimmed = raw.trim();
   if (!/^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/u.test(trimmed)) return Number.NaN;
   return Number(trimmed);
 }
 
-function parseFormSubmission(
+function allowedFormFieldsFor(view: PanelSittingFormView): ReadonlySet<string> {
+  const allowed = new Set<string>([
+    'csrf_token',
+    'familiarity',
+    'panel_minutes',
+    'preference',
+    'trust_arm-a',
+    'clarity_arm-a',
+    'trust_arm-b',
+    'clarity_arm-b',
+  ]);
+  for (const blindId of ['arm-a', 'arm-b'] as const) {
+    for (const q of view.questions) {
+      allowed.add(`answer_${blindId}_${q.id}`);
+    }
+  }
+  return allowed;
+}
+
+type ParsedFormResult =
+  | { readonly ok: true; readonly submission: PanelFormSubmission }
+  | { readonly ok: false; readonly refusals: readonly string[] };
+
+function parseStrictFormSubmission(
   params: URLSearchParams,
   view: PanelSittingFormView,
   recordedAt: string,
-): PanelFormSubmission {
+): ParsedFormResult {
+  const allowed = allowedFormFieldsFor(view);
+  const seen = new Map<string, string>();
+  const refusals: string[] = [];
+  let vis4Refused = false;
+
+  for (const [key, value] of params.entries()) {
+    if (key === 'reader_id' || key === 'multi_user') {
+      if (!vis4Refused) {
+        refusals.push(
+          `form field "${key}" is refused: panel is single-reader owner-only by default (VIS-4); multi-user or alternate reader overrides are not permitted`,
+        );
+        vis4Refused = true;
+      }
+      continue;
+    }
+    if (!allowed.has(key)) {
+      refusals.push(`unexpected form field "${key}"`);
+      continue;
+    }
+    if (seen.has(key)) {
+      refusals.push(`duplicate form field "${key}"`);
+      continue;
+    }
+    seen.set(key, value);
+  }
+
+  if (refusals.length > 0) {
+    return { ok: false, refusals };
+  }
+
   const buildArm = (blindId: PanelBlindArmId) => {
     const answers: Record<string, string> = {};
     for (const q of view.questions) {
-      const value = params.get(`answer_${blindId}_${q.id}`);
-      if (value !== null) answers[q.id] = value;
+      const value = seen.get(`answer_${blindId}_${q.id}`);
+      if (value !== undefined) answers[q.id] = value;
     }
     return {
       answers,
       firstScreen: {
-        trust: parseStrictInt(params.get(`trust_${blindId}`)),
-        clarity: parseStrictInt(params.get(`clarity_${blindId}`)),
+        trust: parseStrictInt(seen.get(`trust_${blindId}`)),
+        clarity: parseStrictInt(seen.get(`clarity_${blindId}`)),
       },
     };
   };
 
-  const rawReaderId = params.get('reader_id');
-  const rawMultiUser = params.get('multi_user');
-
   return {
-    ...(rawReaderId === null ? {} : { readerId: rawReaderId }),
-    ...(rawMultiUser === 'true' || rawMultiUser === '1' ? { multiUserRequested: true } : {}),
-    familiarity: params.get('familiarity'),
-    panelMinutes: parseStrictNumber(params.get('panel_minutes')),
-    blindAnswers: {
-      'arm-a': buildArm('arm-a'),
-      'arm-b': buildArm('arm-b'),
+    ok: true,
+    submission: {
+      familiarity: seen.get('familiarity') ?? null,
+      panelMinutes: parseStrictNumber(seen.get('panel_minutes')),
+      blindAnswers: {
+        'arm-a': buildArm('arm-a'),
+        'arm-b': buildArm('arm-b'),
+      },
+      blindPreference: seen.get('preference') ?? null,
+      recordedAt,
     },
-    blindPreference: params.get('preference'),
-    recordedAt,
   };
 }
+
+type BodyReadResult =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: 'too-large' | 'invalid-utf8' | 'aborted' | 'io-error' };
 
 async function readBoundedBody(
   req: http.IncomingMessage,
   maxBytes: number,
-): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly reason: 'too-large' | 'invalid-utf8' | 'io-error' }> {
+): Promise<BodyReadResult> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     let total = 0;
     let settled = false;
 
-    const finish = (result: { readonly ok: true; readonly text: string } | { readonly ok: false; readonly reason: 'too-large' | 'invalid-utf8' | 'io-error' }) => {
+    const finish = (result: BodyReadResult) => {
       if (settled) return;
       settled = true;
       resolve(result);
@@ -490,6 +569,14 @@ async function readBoundedBody(
         finish({ ok: false, reason: 'invalid-utf8' });
       }
     });
+    req.on('aborted', () => {
+      finish({ ok: false, reason: 'aborted' });
+    });
+    req.on('close', () => {
+      if (!req.complete) {
+        finish({ ok: false, reason: 'aborted' });
+      }
+    });
     req.on('error', () => {
       finish({ ok: false, reason: 'io-error' });
     });
@@ -503,7 +590,9 @@ function writePanelResponse(
   status: number,
   contentType: string,
   body: string,
+  extraHeaders?: Readonly<Record<string, string>>,
 ): void {
+  if (res.headersSent || res.writableEnded || res.destroyed) return;
   res.writeHead(status, {
     'content-type': contentType,
     'content-security-policy': PANEL_CSP_HEADER,
@@ -511,6 +600,7 @@ function writePanelResponse(
     'x-frame-options': 'DENY',
     'referrer-policy': 'no-referrer',
     'cache-control': 'no-store',
+    ...(extraHeaders ?? {}),
   });
   res.end(body);
 }
@@ -553,142 +643,215 @@ export async function createPolarisPanelServer(
     req: http.IncomingMessage,
     res: http.ServerResponse,
   ): Promise<void> {
-    const method = req.method ?? 'GET';
-    const url = new URL(req.url ?? '/', `http://${DAEMON_HOST}`);
-    const pathname = url.pathname;
+    try {
+      const method = req.method ?? 'GET';
 
-    if (pathname !== POLARIS_PANEL_PATH && pathname !== POLARIS_PANEL_TAILNET_PATH) {
-      writePanelResponse(
-        res,
-        404,
-        'application/json',
-        JSON.stringify({ served: 'nothing', reason: 'unknown-route', method, path: pathname }),
-      );
-      return;
-    }
+      // Reachability gate runs FIRST, before URL, route, or method dispatch,
+      // so non-tailnet / direct-loopback callers always receive 403 rather than probing 404/405.
+      const gate = checkPanelRequestReachability(method, req.headers, allowDirectLoopback);
+      if (!gate.allowed) {
+        writePanelResponse(res, gate.status, 'application/json', JSON.stringify(gate.refusal));
+        return;
+      }
 
-    if (method !== 'GET' && method !== 'POST') {
-      writePanelResponse(
-        res,
-        405,
-        'application/json',
-        JSON.stringify({ served: 'nothing', reason: 'method-not-allowed', method }),
-      );
-      return;
-    }
+      // Strict origin-form request target validation with no dot-segment normalization.
+      const rawUrl = req.url;
+      if (typeof rawUrl !== 'string' || !rawUrl.startsWith('/') || rawUrl.startsWith('//')) {
+        writePanelResponse(
+          res,
+          400,
+          'application/json',
+          JSON.stringify({ served: 'nothing', reason: 'invalid-request-target' }),
+        );
+        return;
+      }
+      const queryIndex = rawUrl.indexOf('?');
+      const pathname = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
 
-    const gate = checkPanelRequestReachability(method, req.headers, allowDirectLoopback);
-    if (!gate.allowed) {
-      writePanelResponse(res, gate.status, 'application/json', JSON.stringify(gate.refusal));
-      return;
-    }
+      if (pathname !== POLARIS_PANEL_PATH && pathname !== POLARIS_PANEL_TAILNET_PATH) {
+        writePanelResponse(
+          res,
+          404,
+          'application/json',
+          JSON.stringify({ served: 'nothing', reason: 'unknown-route', method, path: pathname }),
+        );
+        return;
+      }
 
-    const view = options.backend.getSittingView();
+      if (method !== 'GET' && method !== 'POST') {
+        writePanelResponse(
+          res,
+          405,
+          'application/json',
+          JSON.stringify({ served: 'nothing', reason: 'method-not-allowed', method }),
+        );
+        return;
+      }
 
-    if (method === 'GET') {
-      const existingSha = options.backend.existingRecordSha256();
-      if (existingSha !== undefined) {
+      const view = options.backend.getSittingView();
+
+      if (method === 'GET') {
+        const existingSha = options.backend.existingRecordSha256();
+        if (existingSha !== undefined) {
+          writePanelResponse(
+            res,
+            200,
+            'text/html; charset=utf-8',
+            renderHumanPanelConfirmationPage({
+              sittingId: view.sittingId,
+              recordSha256: existingSha,
+              alreadyRecorded: true,
+            }),
+          );
+          return;
+        }
+        const csrfToken = makeCsrfToken(csrfSecret, view.sittingId);
         writePanelResponse(
           res,
           200,
           'text/html; charset=utf-8',
-          renderHumanPanelConfirmationPage({
-            sittingId: view.sittingId,
-            recordSha256: existingSha,
-            alreadyRecorded: true,
+          renderHumanPanelFormPage({ view, csrfToken, mountPrefix: gate.mountPrefix }),
+        );
+        return;
+      }
+
+      // POST
+      if (!isFormUrlEncodedContentType(req.headers['content-type'])) {
+        writePanelResponse(res, 415, 'application/json', JSON.stringify(PANEL_CONTENT_TYPE_REFUSAL));
+        return;
+      }
+
+      // Reject declared Content-Length > maxBodyBytes upfront before buffering.
+      const rawContentLength = req.headers['content-length'];
+      if (rawContentLength !== undefined) {
+        if (typeof rawContentLength !== 'string' || !/^[0-9]+$/u.test(rawContentLength.trim())) {
+          writePanelResponse(
+            res,
+            400,
+            'application/json',
+            JSON.stringify({ served: 'nothing', reason: 'invalid-content-length' }),
+          );
+          return;
+        }
+        const declaredLength = Number(rawContentLength.trim());
+        if (!Number.isSafeInteger(declaredLength) || declaredLength > maxBodyBytes) {
+          writePanelResponse(
+            res,
+            413,
+            'application/json',
+            JSON.stringify(PANEL_BODY_TOO_LARGE_REFUSAL),
+            { connection: 'close' },
+          );
+          return;
+        }
+      }
+
+      const bodyRead = await readBoundedBody(req, maxBodyBytes);
+      if (!bodyRead.ok) {
+        if (bodyRead.reason === 'too-large') {
+          writePanelResponse(
+            res,
+            413,
+            'application/json',
+            JSON.stringify(PANEL_BODY_TOO_LARGE_REFUSAL),
+            { connection: 'close' },
+          );
+          return;
+        }
+        if (bodyRead.reason === 'aborted') {
+          return;
+        }
+        writePanelResponse(
+          res,
+          400,
+          'application/json',
+          JSON.stringify({ served: 'nothing', reason: bodyRead.reason }),
+        );
+        return;
+      }
+
+      const params = new URLSearchParams(bodyRead.text);
+      const csrfValues = params.getAll('csrf_token');
+      if (csrfValues.length !== 1 || !verifyCsrfToken(csrfSecret, view.sittingId, csrfValues[0] ?? null)) {
+        writePanelResponse(res, 403, 'application/json', JSON.stringify(PANEL_CSRF_REFUSAL));
+        return;
+      }
+
+      const parsedForm = parseStrictFormSubmission(params, view, now());
+      if (!parsedForm.ok) {
+        writePanelResponse(
+          res,
+          400,
+          'text/html; charset=utf-8',
+          renderHumanPanelFormPage({
+            view,
+            csrfToken: makeCsrfToken(csrfSecret, view.sittingId),
+            mountPrefix: gate.mountPrefix,
+            errors: parsedForm.refusals,
           }),
         );
         return;
       }
-      const csrfToken = makeCsrfToken(csrfSecret, view.sittingId);
-      writePanelResponse(
-        res,
-        200,
-        'text/html; charset=utf-8',
-        renderHumanPanelFormPage({ view, csrfToken, mountPrefix: gate.mountPrefix }),
-      );
-      return;
-    }
 
-    // POST
-    if (!isFormUrlEncodedContentType(req.headers['content-type'])) {
-      writePanelResponse(res, 415, 'application/json', JSON.stringify(PANEL_CONTENT_TYPE_REFUSAL));
-      return;
-    }
+      const outcome = options.backend.submit(parsedForm.submission);
 
-    const bodyRead = await readBoundedBody(req, maxBodyBytes);
-    if (!bodyRead.ok) {
-      if (bodyRead.reason === 'too-large') {
-        writePanelResponse(res, 413, 'application/json', JSON.stringify(PANEL_BODY_TOO_LARGE_REFUSAL));
-        return;
-      }
-      writePanelResponse(
-        res,
-        400,
-        'application/json',
-        JSON.stringify({ served: 'nothing', reason: bodyRead.reason }),
-      );
-      return;
-    }
-
-    const params = new URLSearchParams(bodyRead.text);
-    if (!verifyCsrfToken(csrfSecret, view.sittingId, params.get('csrf_token'))) {
-      writePanelResponse(res, 403, 'application/json', JSON.stringify(PANEL_CSRF_REFUSAL));
-      return;
-    }
-
-    const submission = parseFormSubmission(params, view, now());
-    const outcome = options.backend.submit(submission);
-
-    if (!outcome.ok) {
-      if (outcome.kind === 'already-exists') {
-        const existingSha = options.backend.existingRecordSha256();
+      if (!outcome.ok) {
+        if (outcome.kind === 'already-exists') {
+          const existingSha = options.backend.existingRecordSha256();
+          writePanelResponse(
+            res,
+            409,
+            'text/html; charset=utf-8',
+            existingSha !== undefined
+              ? renderHumanPanelConfirmationPage({
+                  sittingId: view.sittingId,
+                  recordSha256: existingSha,
+                  alreadyRecorded: true,
+                })
+              : renderHumanPanelFormPage({
+                  view,
+                  csrfToken: makeCsrfToken(csrfSecret, view.sittingId),
+                  mountPrefix: gate.mountPrefix,
+                  errors: [outcome.why],
+                }),
+          );
+          return;
+        }
+        const errors = outcome.kind === 'invalid' ? outcome.refusals : [outcome.why];
+        const status = outcome.kind === 'invalid' ? 400 : 500;
         writePanelResponse(
           res,
-          409,
+          status,
           'text/html; charset=utf-8',
-          existingSha !== undefined
-            ? renderHumanPanelConfirmationPage({
-                sittingId: view.sittingId,
-                recordSha256: existingSha,
-                alreadyRecorded: true,
-              })
-            : renderHumanPanelFormPage({
-                view,
-                csrfToken: makeCsrfToken(csrfSecret, view.sittingId),
-                mountPrefix: gate.mountPrefix,
-                errors: [outcome.why],
-              }),
+          renderHumanPanelFormPage({
+            view,
+            csrfToken: makeCsrfToken(csrfSecret, view.sittingId),
+            mountPrefix: gate.mountPrefix,
+            errors,
+          }),
         );
         return;
       }
-      const errors = outcome.kind === 'invalid' ? outcome.refusals : [outcome.why];
-      const status = outcome.kind === 'invalid' ? 400 : 500;
+
       writePanelResponse(
         res,
-        status,
+        201,
         'text/html; charset=utf-8',
-        renderHumanPanelFormPage({
-          view,
-          csrfToken: makeCsrfToken(csrfSecret, view.sittingId),
-          mountPrefix: gate.mountPrefix,
-          errors,
+        renderHumanPanelConfirmationPage({
+          sittingId: outcome.sittingId,
+          recordSha256: outcome.recordSha256,
+          familiarity: outcome.familiarity,
+          panelMinutes: outcome.panelMinutes,
         }),
       );
-      return;
+    } catch {
+      writePanelResponse(
+        res,
+        500,
+        'application/json',
+        JSON.stringify({ served: 'nothing', reason: 'internal-error' }),
+      );
     }
-
-    writePanelResponse(
-      res,
-      201,
-      'text/html; charset=utf-8',
-      renderHumanPanelConfirmationPage({
-        sittingId: outcome.sittingId,
-        recordSha256: outcome.recordSha256,
-        familiarity: outcome.familiarity,
-        panelMinutes: outcome.panelMinutes,
-      }),
-    );
   }
 
   const port = options.port ?? 0;

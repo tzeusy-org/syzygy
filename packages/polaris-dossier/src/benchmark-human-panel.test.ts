@@ -12,6 +12,8 @@ import {
   HUMAN_PANEL_SITTING_FORMAT,
   listPanelSittings,
   PANEL_FAMILIARITY_LEVELS,
+  PANEL_MAX_QUESTIONS,
+  PANEL_MAX_RECORD_BYTES,
   PANEL_READER_MODE,
   panelArmRecordRefusals,
   panelReaderPolicyRefusals,
@@ -23,6 +25,7 @@ import {
   unblindPreference,
   writePanelSitting,
   type BlindPanelSubmission,
+  type PanelSittingRecord,
   type PanelSittingSpec,
 } from './benchmark-human-panel.js';
 
@@ -183,7 +186,7 @@ describe('deterministic blinding and unblinding', () => {
 });
 
 describe('fail-closed validation of submissions and stored records', () => {
-  it('refuses invalid familiarity, NaN/negative minutes, out-of-range ratings, missing answers, and unknown questions', () => {
+  it('refuses invalid familiarity, NaN/negative minutes, out-of-range ratings, missing answers, unknown questions, and malformed spec.questions without throwing', () => {
     const badFamiliarity = buildPanelSittingRecord(BASE_SPEC, validSubmission({ familiarity: 'expert' }));
     expect(badFamiliarity.ok).toBe(false);
 
@@ -235,9 +238,22 @@ describe('fail-closed validation of submissions and stored records', () => {
       },
     }));
     expect(extraQuestion.ok).toBe(false);
+
+    // Malformed spec.questions must refuse cleanly without throwing TypeError.
+    const badSpecNonArray = buildPanelSittingRecord(
+      { ...BASE_SPEC, questions: 'not-an-array' as unknown as PanelSittingSpec['questions'] },
+      validSubmission(),
+    );
+    expect(badSpecNonArray.ok).toBe(false);
+
+    const badSpecNullEntry = buildPanelSittingRecord(
+      { ...BASE_SPEC, questions: [null as unknown as PanelSittingSpec['questions'][number]] },
+      validSubmission(),
+    );
+    expect(badSpecNullEntry.ok).toBe(false);
   });
 
-  it('refuses tampered stored records (digest mismatch, preference mismatch, Inferred label)', () => {
+  it('refuses tampered stored records (digest mismatch, forged sittingId, extra keys, excessive answers, Inferred label)', () => {
     const built = buildPanelSittingRecord(BASE_SPEC, validSubmission());
     expect(built.ok).toBe(true);
     if (!built.ok) return;
@@ -247,6 +263,51 @@ describe('fail-closed validation of submissions and stored records', () => {
 
     const tamperedEpistemic = { ...built.value, epistemicLabel: 'Inferred' };
     expect(panelSittingRecordRefusals(tamperedEpistemic).some((r) => r.includes('Observed'))).toBe(true);
+
+    // Forged sittingId must be rejected even if recordSha256 is recomputed.
+    const forgedId = 'sitting-deadbeef00000000';
+    const forgedUnsigned: Omit<PanelSittingRecord, 'recordSha256'> = {
+      ...built.value,
+      sittingId: forgedId,
+      arms: {
+        polaris: { ...built.value.arms.polaris, sittingId: forgedId },
+        'full-reach': { ...built.value.arms['full-reach'], sittingId: forgedId },
+      },
+    };
+    const forgedRecord = { ...forgedUnsigned, recordSha256: panelSittingDigest(forgedUnsigned) };
+    expect(panelSittingRecordRefusals(forgedRecord).some((r) => r.includes('$.sittingId'))).toBe(true);
+    expect(panelArmRecordRefusals(forgedRecord.arms.polaris, 'polaris').some((r) => r.includes('$.sittingId'))).toBe(true);
+
+    // Extra keys on root, blinding, preference, arm root, and firstScreen must be refused.
+    expect(panelSittingRecordRefusals({ ...built.value, extraRoot: 1 }).some((r) => r.includes('unexpected key'))).toBe(true);
+    expect(
+      panelSittingRecordRefusals({ ...built.value, blinding: { ...built.value.blinding, leaked: true } })
+        .some((r) => r.includes('$.blinding: unexpected key')),
+    ).toBe(true);
+    expect(
+      panelSittingRecordRefusals({ ...built.value, preference: { ...built.value.preference, extra: 'x' } })
+        .some((r) => r.includes('$.preference: unexpected key')),
+    ).toBe(true);
+    expect(
+      panelArmRecordRefusals({ ...built.value.arms.polaris, extraArm: true }, 'polaris')
+        .some((r) => r.includes('unexpected key')),
+    ).toBe(true);
+    expect(
+      panelArmRecordRefusals(
+        { ...built.value.arms.polaris, firstScreen: { ...built.value.arms.polaris.firstScreen, extraFs: 1 } },
+        'polaris',
+      ).some((r) => r.includes('$.firstScreen: unexpected key')),
+    ).toBe(true);
+
+    // Arm record exceeding PANEL_MAX_QUESTIONS answers must be refused.
+    const tooManyAnswers: Record<string, string> = {};
+    for (let i = 0; i <= PANEL_MAX_QUESTIONS; i += 1) {
+      tooManyAnswers[`q${String(i).padStart(3, '0')}`] = 'ok';
+    }
+    expect(
+      panelArmRecordRefusals({ ...built.value.arms.polaris, answers: tooManyAnswers }, 'polaris')
+        .some((r) => r.includes('exceeding maximum')),
+    ).toBe(true);
 
     const wrongArm = panelArmRecordRefusals(built.value.arms.polaris, 'full-reach');
     expect(wrongArm.length).toBeGreaterThan(0);
@@ -297,7 +358,7 @@ describe('fail-closed atomic disk store', () => {
     if (listed.ok) expect(listed.value).toEqual([built.value.sittingId]);
   });
 
-  it('refuses symlinks, path traversal, and storing inside a Git repository worktree', () => {
+  it('refuses symlinks, symlinked ancestor into a Git repo, path traversal, Git worktrees, and oversized records', () => {
     const root = scratchDir('syzygy-human-panel-sec-');
     const realDir = path.join(root, 'real');
     const linkDir = path.join(root, 'link');
@@ -312,17 +373,36 @@ describe('fail-closed atomic disk store', () => {
     expect(symlinkWrite.ok).toBe(false);
     if (!symlinkWrite.ok) expect(symlinkWrite.kind).toBe('symlink-refused');
 
+    // Symlinked ancestor pointing into a Git repo with a non-existent child path must be refused
+    // without creating any directory inside the Git repo.
+    const gitRepo = path.join(root, 'repo');
+    fs.mkdirSync(path.join(gitRepo, '.git'), { recursive: true });
+    const symlinkToGit = path.join(root, 'sneaky-link');
+    fs.symlinkSync(gitRepo, symlinkToGit);
+    const nestedUnderSymlink = path.join(symlinkToGit, 'new-panel-subdir', 'nested');
+    const ancestorSymlinkWrite = writePanelSitting({ panelDir: nestedUnderSymlink }, built.value);
+    expect(ancestorSymlinkWrite.ok).toBe(false);
+    if (!ancestorSymlinkWrite.ok) expect(ancestorSymlinkWrite.kind).toBe('symlink-refused');
+    expect(fs.existsSync(path.join(gitRepo, 'new-panel-subdir'))).toBe(false);
+
     const traversalRead = readPanelSitting({ panelDir: realDir }, 'owner', '../escape');
     expect(traversalRead.ok).toBe(false);
     if (!traversalRead.ok) expect(traversalRead.kind).toBe('invalid-path');
 
-    // Fake Git repo marker -> refused fail-closed.
-    const gitRepo = path.join(root, 'repo');
+    // Direct path inside Git repo -> refused fail-closed.
     const insideGit = path.join(gitRepo, 'panel-state');
-    fs.mkdirSync(path.join(gitRepo, '.git'), { recursive: true });
     const gitWrite = writePanelSitting({ panelDir: insideGit }, built.value);
     expect(gitWrite.ok).toBe(false);
     if (!gitWrite.ok) expect(gitWrite.kind).toBe('inside-git-repo');
+
+    // Oversized record file (> PANEL_MAX_RECORD_BYTES) must be refused by bounded read.
+    const oversizedDir = path.join(realDir, 'readers', 'owner', 'sittings', built.value.sittingId);
+    fs.mkdirSync(oversizedDir, { recursive: true, mode: 0o700 });
+    const oversizedFile = path.join(oversizedDir, 'sitting.json');
+    fs.writeFileSync(oversizedFile, 'x'.repeat(PANEL_MAX_RECORD_BYTES + 16), 'utf8');
+    const oversizedRead = readPanelSitting({ panelDir: realDir }, 'owner', built.value.sittingId);
+    expect(oversizedRead.ok).toBe(false);
+    if (!oversizedRead.ok) expect(oversizedRead.kind).toBe('record-too-large');
   });
 
   it('summarizes familiarity strata and total panel minutes for R3 cost accounting', () => {

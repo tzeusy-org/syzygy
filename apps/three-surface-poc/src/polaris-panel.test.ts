@@ -15,6 +15,7 @@ import {
 } from '../../../packages/polaris-dossier/src/benchmark-human-panel.js';
 import { TAILNET_HOST } from './browser-origin.js';
 import {
+  checkPanelRequestReachability,
   createPolarisPanelServer,
   PANEL_CSP_HEADER,
   POLARIS_PANEL_PATH,
@@ -151,22 +152,18 @@ function validFormBody(csrfToken: string, overrides: Record<string, string> = {}
   const fields: Record<string, string> = {
     csrf_token: csrfToken,
     familiarity: 'somewhat-familiar',
-    trust_arm_a: '',
-    ...{
-      'trust_arm-a': '4',
-      'clarity_arm-a': '5',
-      'answer_arm-a_q01': 'Session.get_adapter matches longest URL prefix.',
-      'answer_arm-a_q02': 'SessionRedirectMixin.resolve_redirects checks max_redirects.',
-      'trust_arm-b': '3',
-      'clarity_arm-b': '3',
-      'answer_arm-b_q01': 'Adapters are looked up on the session object.',
-      'answer_arm-b_q02': 'Redirect loop enforces max_redirects.',
-      preference: 'arm-a',
-      panel_minutes: '22.5',
-    },
+    'trust_arm-a': '4',
+    'clarity_arm-a': '5',
+    'answer_arm-a_q01': 'Session.get_adapter matches longest URL prefix.',
+    'answer_arm-a_q02': 'SessionRedirectMixin.resolve_redirects checks max_redirects.',
+    'trust_arm-b': '3',
+    'clarity_arm-b': '3',
+    'answer_arm-b_q01': 'Adapters are looked up on the session object.',
+    'answer_arm-b_q02': 'Redirect loop enforces max_redirects.',
+    preference: 'arm-a',
+    panel_minutes: '22.5',
     ...overrides,
   };
-  delete fields['trust_arm_a'];
   return new URLSearchParams(fields).toString();
 }
 
@@ -183,10 +180,67 @@ describe('polaris human-panel server — loopback & tailnet-only reachability', 
     }
   });
 
-  it('serves GET on the tailnet mount and refuses non-tailnet and direct loopback hosts by default', async () => {
+  it('rejects array-valued origin/x-forwarded-host and cross-site/non-string sec-fetch-site in checkPanelRequestReachability', () => {
+    // Array-valued Origin refused on both GET and POST.
+    expect(checkPanelRequestReachability('GET', {
+      host: TAILNET_HOST,
+      origin: [`https://${TAILNET_HOST}`, 'https://evil.example'],
+    }).allowed).toBe(false);
+    expect(checkPanelRequestReachability('POST', {
+      host: TAILNET_HOST,
+      origin: [`https://${TAILNET_HOST}`],
+    }).allowed).toBe(false);
+
+    // Array-valued X-Forwarded-Host refused even if an element matches TAILNET_HOST.
+    expect(checkPanelRequestReachability('GET', {
+      host: TAILNET_HOST,
+      'x-forwarded-host': [TAILNET_HOST],
+    }).allowed).toBe(false);
+    expect(checkPanelRequestReachability('GET', {
+      host: TAILNET_HOST,
+      'x-forwarded-host': [TAILNET_HOST, 'evil.example'],
+    }).allowed).toBe(false);
+
+    // Sec-Fetch-Site defense-in-depth on POST.
+    expect(checkPanelRequestReachability('POST', {
+      host: TAILNET_HOST,
+      origin: `https://${TAILNET_HOST}`,
+      'sec-fetch-site': 'cross-site',
+    }).allowed).toBe(false);
+    expect(checkPanelRequestReachability('POST', {
+      host: TAILNET_HOST,
+      origin: `https://${TAILNET_HOST}`,
+      'sec-fetch-site': ['same-origin'],
+    }).allowed).toBe(false);
+    expect(checkPanelRequestReachability('POST', {
+      host: TAILNET_HOST,
+      origin: `https://${TAILNET_HOST}`,
+      'sec-fetch-site': 'same-origin',
+    }).allowed).toBe(true);
+  });
+
+  it('serves GET on the tailnet mount, enforces reachability BEFORE 404/405, refuses // and .. paths, and escapes HTML', async () => {
     const panelDir = createPanelDir();
+    const xssSpec: PanelSittingSpec = {
+      ...SPEC,
+      repository: 'https://github.com/psf/requests?<script>alert(1)</script>',
+      questions: [
+        { id: 'q01', prompt: 'Check <script>alert("q")</script> escaping?' },
+        { id: 'q02', prompt: 'Check & "quotes" escaping?' },
+      ],
+      armContents: {
+        polaris: {
+          arm: 'polaris',
+          firstScreenSummary: 'Summary <script>evil()</script> alpha.',
+        },
+        'full-reach': {
+          arm: 'full-reach',
+          firstScreenSummary: 'Summary <img src=x onerror=alert(1)> beta.',
+        },
+      },
+    };
     const start = await createPolarisPanelServer({
-      backend: makeBackend(panelDir),
+      backend: makeBackend(panelDir, xssSpec),
       now: () => FIXED_NOW,
     });
     expect(start.started).toBe(true);
@@ -205,31 +259,63 @@ describe('polaris human-panel server — loopback & tailnet-only reachability', 
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toBe('text/html; charset=utf-8');
       expect(res.headers['content-security-policy']).toBe(PANEL_CSP_HEADER);
+      expect(PANEL_CSP_HEADER).toContain("script-src 'none'");
+      expect(PANEL_CSP_HEADER).toContain("object-src 'none'");
       expect(res.headers['x-frame-options']).toBe('DENY');
       expect(res.headers['x-content-type-options']).toBe('nosniff');
       expect(res.headers['referrer-policy']).toBe('no-referrer');
       expect(res.headers['cache-control']).toBe('no-store');
-      // Zero-<script> invariant.
+      // Zero-<script> invariant even with hostile XSS payloads in repository/prompts/summaries.
       expect(/<script\b/i.test(res.body)).toBe(false);
+      expect(res.body).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+      expect(res.body).toContain('&lt;img src=x onerror=alert(1)&gt;');
       // Form posts back to the tailnet-prefixed mount path.
       expect(res.body).toContain(`action="${POLARIS_PANEL_TAILNET_PATH}"`);
       // Blinding invariant: no true arm labels or blinding seed leak into the form.
-      const mapping = deriveBlindArmMapping(SPEC);
+      const mapping = deriveBlindArmMapping(xssSpec);
       expect(res.body).not.toContain('full-reach');
       expect(res.body).not.toContain(mapping.seedSha256);
     }
 
-    // Direct loopback is refused by default (tailnet-mount-required).
-    const directLoopback = await rawRequest({
+    // Reachability runs BEFORE 404/405: direct loopback and external hosts get 403 even on unknown paths or DELETE.
+    const probeDirectLoopback = await rawRequest({
       port: start.server.port,
-      method: 'GET',
-      path: POLARIS_PANEL_PATH,
+      method: 'DELETE',
+      path: '/nonexistent-probe',
       headers: { host: `127.0.0.1:${start.server.port}` },
     });
-    expect(directLoopback.status).toBe(403);
-    expect(JSON.parse(directLoopback.body)).toEqual({ served: 'nothing', reason: 'tailnet-mount-required' });
+    expect(probeDirectLoopback.status).toBe(403);
+    expect(JSON.parse(probeDirectLoopback.body)).toEqual({ served: 'nothing', reason: 'tailnet-mount-required' });
 
-    // Non-tailnet / external host is refused fail-closed.
+    const probeExternal = await rawRequest({
+      port: start.server.port,
+      method: 'GET',
+      path: '/nonexistent-probe',
+      headers: { host: 'example.com' },
+    });
+    expect(probeExternal.status).toBe(403);
+    expect(JSON.parse(probeExternal.body)).toEqual({ served: 'nothing', reason: 'browser-origin-refused' });
+
+    // Malformed / double-slash / dot-segment paths on tailnet host are refused without normalization.
+    const doubleSlash = await rawRequest({
+      port: start.server.port,
+      method: 'GET',
+      path: '//polaris/panel',
+      headers: { host: TAILNET_HOST },
+    });
+    expect(doubleSlash.status).toBe(400);
+
+    for (const dotPath of ['/polaris/../polaris/panel', '/butlers-syzygy/polaris/../panel', '/polaris/./panel']) {
+      const res = await rawRequest({
+        port: start.server.port,
+        method: 'GET',
+        path: dotPath,
+        headers: { host: TAILNET_HOST },
+      });
+      expect(res.status).toBe(404);
+    }
+
+    // Non-tailnet / external host is refused fail-closed on panel path.
     for (const badHost of ['example.com', '10.0.0.5:7478', 'tzeusy.parrot-hen.ts.net.attacker.invalid']) {
       const res = await rawRequest({
         port: start.server.port,
@@ -250,10 +336,34 @@ describe('polaris human-panel server — loopback & tailnet-only reachability', 
     });
     expect(spoofed.status).toBe(403);
   });
+
+  it('catches unexpected backend throws and returns bounded 500 JSON without crashing', async () => {
+    const start = await createPolarisPanelServer({
+      backend: {
+        getSittingView: () => {
+          throw new Error('simulated backend failure');
+        },
+        existingRecordSha256: () => undefined,
+        submit: () => ({ ok: false, kind: 'store-error', why: 'boom' }),
+      },
+    });
+    expect(start.started).toBe(true);
+    if (!start.started) return;
+    servers.push(start.server);
+
+    const res = await rawRequest({
+      port: start.server.port,
+      method: 'GET',
+      path: POLARIS_PANEL_PATH,
+      headers: { host: TAILNET_HOST },
+    });
+    expect(res.status).toBe(500);
+    expect(JSON.parse(res.body)).toEqual({ served: 'nothing', reason: 'internal-error' });
+  });
 });
 
-describe('polaris human-panel server — POST guards, zero-<script>, and atomic storage', () => {
-  it('enforces Origin, Content-Type, body size, CSRF token, and VIS-4 owner-only policy', async () => {
+describe('polaris human-panel server — POST guards, anti-HPP, zero-<script>, and atomic storage', () => {
+  it('enforces Origin, Sec-Fetch-Site, Content-Type, Content-Length/body size with Connection: close, CSRF, and anti-HPP allowlist', async () => {
     const panelDir = createPanelDir();
     const start = await createPolarisPanelServer({
       backend: makeBackend(panelDir),
@@ -297,6 +407,21 @@ describe('polaris human-panel server — POST guards, zero-<script>, and atomic 
     });
     expect(wrongOrigin.status).toBe(403);
 
+    // Sec-Fetch-Site: cross-site on POST -> 403.
+    const crossSite = await rawRequest({
+      port: start.server.port,
+      method: 'POST',
+      path: POLARIS_PANEL_PATH,
+      headers: {
+        host: TAILNET_HOST,
+        origin: `https://${TAILNET_HOST}`,
+        'sec-fetch-site': 'cross-site',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: validFormBody(csrf),
+    });
+    expect(crossSite.status).toBe(403);
+
     // Wrong Content-Type -> 415.
     const wrongType = await rawRequest({
       port: start.server.port,
@@ -311,8 +436,9 @@ describe('polaris human-panel server — POST guards, zero-<script>, and atomic 
     });
     expect(wrongType.status).toBe(415);
 
-    // Oversized body -> 413.
-    const oversized = await rawRequest({
+    // Upfront Content-Length > maxBodyBytes -> 413 with Connection: close.
+    const oversizedBody = validFormBody(csrf, { 'answer_arm-a_q01': 'x'.repeat(3000) });
+    const oversizedUpfront = await rawRequest({
       port: start.server.port,
       method: 'POST',
       path: POLARIS_PANEL_PATH,
@@ -320,12 +446,30 @@ describe('polaris human-panel server — POST guards, zero-<script>, and atomic 
         host: TAILNET_HOST,
         origin: `https://${TAILNET_HOST}`,
         'content-type': 'application/x-www-form-urlencoded',
+        'content-length': String(Buffer.byteLength(oversizedBody, 'utf8')),
       },
-      body: validFormBody(csrf, { 'answer_arm-a_q01': 'x'.repeat(3000) }),
+      body: oversizedBody,
     });
-    expect(oversized.status).toBe(413);
+    expect(oversizedUpfront.status).toBe(413);
+    expect(oversizedUpfront.headers['connection']).toBe('close');
 
-    // Invalid CSRF token -> 403.
+    // Streaming oversized chunked body (no Content-Length) -> 413 with Connection: close.
+    const oversizedChunked = await rawRequest({
+      port: start.server.port,
+      method: 'POST',
+      path: POLARIS_PANEL_PATH,
+      headers: {
+        host: TAILNET_HOST,
+        origin: `https://${TAILNET_HOST}`,
+        'content-type': 'application/x-www-form-urlencoded',
+        'transfer-encoding': 'chunked',
+      },
+      body: oversizedBody,
+    });
+    expect(oversizedChunked.status).toBe(413);
+    expect(oversizedChunked.headers['connection']).toBe('close');
+
+    // Invalid or duplicated CSRF token -> 403.
     const badCsrf = await rawRequest({
       port: start.server.port,
       method: 'POST',
@@ -340,8 +484,7 @@ describe('polaris human-panel server — POST guards, zero-<script>, and atomic 
     expect(badCsrf.status).toBe(403);
     expect(JSON.parse(badCsrf.body)).toEqual({ served: 'nothing', reason: 'csrf-token-invalid' });
 
-    // Tampered multi-user / non-owner reader -> 400 (VIS-4 refusal, zero-<script>, nothing stored).
-    const multiUser = await rawRequest({
+    const dupCsrf = await rawRequest({
       port: start.server.port,
       method: 'POST',
       path: POLARIS_PANEL_PATH,
@@ -350,11 +493,69 @@ describe('polaris human-panel server — POST guards, zero-<script>, and atomic 
         origin: `https://${TAILNET_HOST}`,
         'content-type': 'application/x-www-form-urlencoded',
       },
-      body: validFormBody(csrf, { reader_id: 'guest', multi_user: 'true' }),
+      body: `${validFormBody(csrf)}&csrf_token=${csrf}`,
     });
-    expect(multiUser.status).toBe(400);
-    expect(/<script\b/i.test(multiUser.body)).toBe(false);
-    expect(multiUser.body).toContain('VIS-4');
+    expect(dupCsrf.status).toBe(403);
+
+    // Anti-HPP: reader_id=owner&reader_id=guest and multi_user=false&multi_user=true -> 400 with VIS-4 refusal.
+    const hppReader = await rawRequest({
+      port: start.server.port,
+      method: 'POST',
+      path: POLARIS_PANEL_PATH,
+      headers: {
+        host: TAILNET_HOST,
+        origin: `https://${TAILNET_HOST}`,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: `${validFormBody(csrf)}&reader_id=owner&reader_id=guest`,
+    });
+    expect(hppReader.status).toBe(400);
+    expect(/<script\b/i.test(hppReader.body)).toBe(false);
+    expect(hppReader.body).toContain('VIS-4');
+
+    const hppMulti = await rawRequest({
+      port: start.server.port,
+      method: 'POST',
+      path: POLARIS_PANEL_PATH,
+      headers: {
+        host: TAILNET_HOST,
+        origin: `https://${TAILNET_HOST}`,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: `${validFormBody(csrf)}&multi_user=false&multi_user=true`,
+    });
+    expect(hppMulti.status).toBe(400);
+    expect(hppMulti.body).toContain('VIS-4');
+
+    // Duplicate allowlisted key -> 400.
+    const dupKey = await rawRequest({
+      port: start.server.port,
+      method: 'POST',
+      path: POLARIS_PANEL_PATH,
+      headers: {
+        host: TAILNET_HOST,
+        origin: `https://${TAILNET_HOST}`,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: `${validFormBody(csrf)}&familiarity=familiar`,
+    });
+    expect(dupKey.status).toBe(400);
+    expect(dupKey.body).toContain('duplicate form field');
+
+    // Unexpected extra field -> 400.
+    const extraKey = await rawRequest({
+      port: start.server.port,
+      method: 'POST',
+      path: POLARIS_PANEL_PATH,
+      headers: {
+        host: TAILNET_HOST,
+        origin: `https://${TAILNET_HOST}`,
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: `${validFormBody(csrf)}&injected=1`,
+    });
+    expect(extraKey.status).toBe(400);
+    expect(extraKey.body).toContain('unexpected form field');
   });
 
   it('persists a valid blinded sitting per reader and per arm, preserves blinding on confirmation, and refuses duplicate writes', async () => {

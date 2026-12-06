@@ -25,8 +25,9 @@ run.
   on `POST` are refused with HTTP `403`. Nothing leaves the tailnet.
 - **Zero `<script>` and strict CSP:** the page is a server-rendered HTML form
   with inline CSS only (`Content-Security-Policy: default-src 'none';
-  style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none';
-  base-uri 'none'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
+  script-src 'none'; object-src 'none'; style-src 'unsafe-inline';
+  form-action 'self'; frame-ancestors 'none'; base-uri 'none'`),
+  `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer`, and `Cache-Control: no-store`.
 - **Epistemic labels (VIS-2):** every human answer, first-screen rating, and
   preference stored by the panel is labeled `Observed` evidence of that reader.
@@ -80,11 +81,19 @@ Each sitting record (`polaris-benchmark-human-panel-sitting/1`) stores:
 ## Fail-closed storage and POST guards
 
 - **Disk store:** refuses relative paths, NUL bytes, path traversal segments,
-  symbolic links (`lstatSync` + `O_NOFOLLOW`), directories inside a Git
-  worktree, invalid records, and duplicate sittings. Writes use exclusive
-  temporary files (`O_CREAT | O_EXCL | O_NOFOLLOW`, mode `0600`), `fsync`, and
-  non-overwriting `linkSync` + `unlinkSync` so an existing sitting is never
-  silently overwritten.
-- **HTTP `POST`:** requires exact `Origin` header, `Content-Type:
-  application/x-www-form-urlencoded`, bounded body size (`413` on overflow),
-  and a sitting-bound HMAC-SHA256 CSRF token verified in constant time.
+  symbolic links anywhere in the ancestor or leaf path (`lstatSync` +
+  `realpathSync` + `O_NOFOLLOW`), directories inside a Git worktree, records
+  exceeding `PANEL_MAX_RECORD_BYTES` (`2 MiB`, enforced via `readBoundedFile`),
+  extra/unknown record keys, forged `sittingId` values, and duplicate sittings.
+  Writes use random-nonce exclusive temporary files
+  (`O_CREAT | O_EXCL | O_NOFOLLOW`, mode `0600`), `fsync`, and non-overwriting
+  `linkSync` + `unlinkSync` so an existing sitting is never silently
+  overwritten.
+- **HTTP `POST`:** runs tailnet/loopback reachability before route/method
+  dispatch, validates strict origin-form paths with no dot-segment
+  normalization, requires exact `Origin` header, rejects `Sec-Fetch-Site:
+  cross-site` and array-valued `Origin`/`X-Forwarded-Host`, requires
+  `Content-Type: application/x-www-form-urlencoded`, enforces bounded body size
+  upfront and while streaming (`413` with `Connection: close`), verifies a
+  single sitting-bound HMAC-SHA256 CSRF token in constant time, and rejects
+  duplicate or unexpected form fields via an exact allowlist.

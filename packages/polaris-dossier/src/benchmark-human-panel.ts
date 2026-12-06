@@ -1,6 +1,9 @@
+import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { encodeCanonicalJson } from '@syzygy/polaris-generation-core/live';
 import { deepFreeze, isRecord, sha256 } from '@syzygy/support';
+import { NotARegularFileError, PastBoundError, readBoundedFile } from './check-record-read.js';
 
 /** R21 S1 — Local human-panel sitting schema, deterministic blinding model, and atomic disk store
  * (`syzygy-5dhm.101`, moving R21 `syzygy-5dhm.98`).
@@ -17,7 +20,7 @@ import { deepFreeze, isRecord, sha256 } from '@syzygy/support';
  *   downstream agreement reports can stratify with and without familiar samples.
  * - Cost accounting: `panelMinutes` is a non-negative finite duration recorded for R3's cost line.
  * - Fail-closed atomic storage: stores records per reader and per arm under a local state directory
- *   outside any Git worktree, refuses symlinks/traversal/overwrites, and never touches the network.
+ *   outside any Git worktree, refuses symlinks/traversal/overwrites/oversized reads, and never touches the network.
  */
 
 export const HUMAN_PANEL_SITTING_FORMAT = 'polaris-benchmark-human-panel-sitting/1' as const;
@@ -58,23 +61,62 @@ export const PANEL_RATING_MAX = 5 as const;
 export const PANEL_MAX_MINUTES = 1440 as const;
 export const PANEL_MAX_ANSWER_CHARS = 8_000 as const;
 export const PANEL_MAX_QUESTIONS = 100 as const;
+export const PANEL_MAX_RECORD_BYTES = 2_097_152 as const;
+const PANEL_CANONICAL_JSON_LIMITS = Object.freeze({
+  maxBytes: PANEL_MAX_RECORD_BYTES,
+  maxNodes: 10_000,
+  maxDepth: 16,
+});
 
 const HEX40 = /^[0-9a-f]{40}$/u;
 const HEX64 = /^[0-9a-f]{64}$/u;
 const SAFE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/u;
 
+const SITTING_ROOT_KEYS: ReadonlySet<string> = new Set([
+  'format',
+  'sittingId',
+  'readerId',
+  'readerMode',
+  'epistemicLabel',
+  'passId',
+  'repository',
+  'commit',
+  'questionFileSha256',
+  'familiarity',
+  'panelMinutes',
+  'blinding',
+  'arms',
+  'preference',
+  'recordedAt',
+  'recordSha256',
+]);
+
+const ARM_ROOT_KEYS: ReadonlySet<string> = new Set([
+  'format',
+  'sittingId',
+  'readerId',
+  'readerMode',
+  'passId',
+  'repository',
+  'commit',
+  'questionFileSha256',
+  'arm',
+  'blindLabel',
+  'epistemicLabel',
+  'answers',
+  'firstScreen',
+  'recordedAt',
+]);
+
+const BLINDING_KEYS: ReadonlySet<string> = new Set(['seedSha256', 'blindToTrue']);
+const PREFERENCE_KEYS: ReadonlySet<string> = new Set(['blindChoice', 'chosenArm', 'epistemicLabel']);
+const FIRST_SCREEN_KEYS: ReadonlySet<string> = new Set(['trust', 'clarity']);
+
 const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-function canonicalStringify(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalStringify(item)).join(',')}]`;
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).sort(compareCodeUnits);
-  const parts = keys
-    .filter((k) => record[k] !== undefined)
-    .map((k) => `${JSON.stringify(k)}:${canonicalStringify(record[k])}`);
-  return `{${parts.join(',')}}`;
+function unexpectedKeys(record: Record<string, unknown>, allowed: ReadonlySet<string>): string[] {
+  return Object.keys(record).filter((k) => !allowed.has(k)).sort(compareCodeUnits);
 }
 
 // ---- Question & Sitting Setup ----
@@ -404,9 +446,9 @@ function isBlindArm(value: unknown): value is PanelBlindArm {
   return typeof value === 'string' && (PANEL_BLIND_ARMS as readonly string[]).includes(value);
 }
 
-/** Deterministic SHA-256 over a sitting record (excluding `recordSha256`). */
+/** Deterministic SHA-256 over a sitting record (excluding `recordSha256`), using the shared canonical JSON encoder. */
 export function panelSittingDigest(record: Omit<PanelSittingRecord, 'recordSha256'>): string {
-  return sha256(canonicalStringify(record));
+  return sha256(encodeCanonicalJson(record, PANEL_CANONICAL_JSON_LIMITS));
 }
 
 /** Validate a blind human-panel submission against the sitting spec, unblind the arms deterministically,
@@ -416,7 +458,14 @@ export function buildPanelSittingRecord(
   submission: BlindPanelSubmission,
 ): PanelValidationResult<PanelSittingRecord> {
   const refusals: string[] = [];
-  refusals.push(...panelSittingSpecRefusals(spec));
+  const specRefusals = panelSittingSpecRefusals(spec);
+  refusals.push(...specRefusals);
+
+  if (!isRecord(submission)) {
+    refusals.push('$.submission: must be an object');
+    return { ok: false, refusals };
+  }
+
   refusals.push(...panelReaderPolicyRefusals({
     readerId: submission.readerId,
     multiUserRequested: submission.multiUserRequested,
@@ -445,9 +494,9 @@ export function buildPanelSittingRecord(
     refusals.push(`$.blindAnswers: unexpected arm key(s): ${extraBlindKeys.sort(compareCodeUnits).join(', ')}`);
   }
 
-  if (refusals.length > 0) {
-    // Still check arm contents so callers receive complete validation diagnostics.
-    validateBlindArmsInput(spec.questions, submission.blindAnswers, refusals);
+  // Only inspect arm answers against `spec.questions` when `spec` itself passed validation,
+  // so a malformed `spec.questions` can never throw a TypeError.
+  if (specRefusals.length > 0) {
     return { ok: false, refusals };
   }
 
@@ -543,13 +592,17 @@ function validateBlindArmsInput(
     if (!isRecord(firstScreen)) {
       refusals.push(`${at}.firstScreen: must be an object with integer trust and clarity ratings (${PANEL_RATING_MIN}-${PANEL_RATING_MAX})`);
     } else {
+      const extraFs = unexpectedKeys(firstScreen, FIRST_SCREEN_KEYS);
+      if (extraFs.length > 0) {
+        refusals.push(`${at}.firstScreen: unexpected key(s): ${extraFs.join(', ')}`);
+      }
       if (!isRatingInt(firstScreen['trust'])) {
         refusals.push(`${at}.firstScreen.trust: must be an integer between ${PANEL_RATING_MIN} and ${PANEL_RATING_MAX}`);
       }
       if (!isRatingInt(firstScreen['clarity'])) {
         refusals.push(`${at}.firstScreen.clarity: must be an integer between ${PANEL_RATING_MIN} and ${PANEL_RATING_MAX}`);
       }
-      if (isRatingInt(firstScreen['trust']) && isRatingInt(firstScreen['clarity'])) {
+      if (extraFs.length === 0 && isRatingInt(firstScreen['trust']) && isRatingInt(firstScreen['clarity'])) {
         validFirstScreen = { trust: firstScreen['trust'], clarity: firstScreen['clarity'] };
       }
     }
@@ -589,6 +642,12 @@ function validateBlindArmsInput(
 export function panelArmRecordRefusals(value: unknown, expectedArm?: PanelTrueArm): string[] {
   if (!isRecord(value)) return ['$: arm record must be a JSON object'];
   const out: string[] = [];
+
+  const extraRoot = unexpectedKeys(value, ARM_ROOT_KEYS);
+  if (extraRoot.length > 0) {
+    out.push(`$: unexpected key(s): ${extraRoot.join(', ')}`);
+  }
+
   if (value['format'] !== HUMAN_PANEL_ARM_RECORD_FORMAT) out.push(`$.format: expected ${HUMAN_PANEL_ARM_RECORD_FORMAT}`);
   if (typeof value['sittingId'] !== 'string' || !SAFE_SEGMENT.test(value['sittingId'])) out.push('$.sittingId: must be a safe identifier');
   out.push(...panelReaderPolicyRefusals({ readerId: value['readerId'] }));
@@ -608,16 +667,48 @@ export function panelArmRecordRefusals(value: unknown, expectedArm?: PanelTrueAr
     out.push('$.recordedAt: must be a valid ISO-8601 UTC timestamp');
   }
 
+  if (
+    typeof value['sittingId'] === 'string' &&
+    typeof value['passId'] === 'string' &&
+    typeof value['repository'] === 'string' &&
+    typeof value['commit'] === 'string' &&
+    typeof value['questionFileSha256'] === 'string' &&
+    typeof value['readerId'] === 'string'
+  ) {
+    const expectedSittingId = deriveSittingId({
+      passId: value['passId'],
+      repository: value['repository'],
+      commit: value['commit'],
+      questionFileSha256: value['questionFileSha256'],
+      readerId: value['readerId'],
+    });
+    if (value['sittingId'] !== expectedSittingId) {
+      out.push(`$.sittingId: expected ${expectedSittingId}, got ${value['sittingId']}`);
+    }
+  }
+
   const firstScreen = value['firstScreen'];
-  if (!isRecord(firstScreen) || !isRatingInt(firstScreen['trust']) || !isRatingInt(firstScreen['clarity'])) {
+  if (!isRecord(firstScreen)) {
     out.push(`$.firstScreen: trust and clarity must be integers between ${PANEL_RATING_MIN} and ${PANEL_RATING_MAX}`);
+  } else {
+    const extraFs = unexpectedKeys(firstScreen, FIRST_SCREEN_KEYS);
+    if (extraFs.length > 0) {
+      out.push(`$.firstScreen: unexpected key(s): ${extraFs.join(', ')}`);
+    }
+    if (!isRatingInt(firstScreen['trust']) || !isRatingInt(firstScreen['clarity'])) {
+      out.push(`$.firstScreen: trust and clarity must be integers between ${PANEL_RATING_MIN} and ${PANEL_RATING_MAX}`);
+    }
   }
 
   const answers = value['answers'];
   if (!isRecord(answers) || Object.keys(answers).length === 0) {
     out.push('$.answers: must be a non-empty map of question id to answer text');
   } else {
-    for (const [qId, ans] of Object.entries(answers)) {
+    const entries = Object.entries(answers);
+    if (entries.length > PANEL_MAX_QUESTIONS) {
+      out.push(`$.answers: contains ${entries.length} entries, exceeding maximum of ${PANEL_MAX_QUESTIONS}`);
+    }
+    for (const [qId, ans] of entries) {
       if (!SAFE_SEGMENT.test(qId)) out.push(`$.answers.${qId}: invalid question id`);
       if (typeof ans !== 'string' || ans.trim().length === 0 || ans.length > PANEL_MAX_ANSWER_CHARS) {
         out.push(`$.answers.${qId}: answer must be a non-empty string within ${PANEL_MAX_ANSWER_CHARS} characters`);
@@ -628,11 +719,18 @@ export function panelArmRecordRefusals(value: unknown, expectedArm?: PanelTrueAr
   return out;
 }
 
-/** Validate a stored sitting record (`PanelSittingRecord`), including blinding bijection,
- * unblinded preference consistency, per-arm agreement, and SHA-256 seal integrity. */
+/** Validate a stored sitting record (`PanelSittingRecord`), including exact key sets,
+ * derived sittingId verification, blinding bijection, unblinded preference consistency,
+ * per-arm agreement, and SHA-256 seal integrity. */
 export function panelSittingRecordRefusals(value: unknown): string[] {
   if (!isRecord(value)) return ['$: sitting record must be a JSON object'];
   const out: string[] = [];
+
+  const extraRoot = unexpectedKeys(value, SITTING_ROOT_KEYS);
+  if (extraRoot.length > 0) {
+    out.push(`$: unexpected key(s): ${extraRoot.join(', ')}`);
+  }
+
   if (value['format'] !== HUMAN_PANEL_SITTING_FORMAT) out.push(`$.format: expected ${HUMAN_PANEL_SITTING_FORMAT}`);
   if (typeof value['sittingId'] !== 'string' || !SAFE_SEGMENT.test(value['sittingId'])) out.push('$.sittingId: must be a safe identifier');
   out.push(...panelReaderPolicyRefusals({ readerId: value['readerId'] }));
@@ -648,11 +746,35 @@ export function panelSittingRecordRefusals(value: unknown): string[] {
     out.push('$.recordedAt: must be a valid ISO-8601 UTC timestamp');
   }
 
+  if (
+    typeof value['sittingId'] === 'string' &&
+    typeof value['passId'] === 'string' &&
+    typeof value['repository'] === 'string' &&
+    typeof value['commit'] === 'string' &&
+    typeof value['questionFileSha256'] === 'string' &&
+    typeof value['readerId'] === 'string'
+  ) {
+    const expectedSittingId = deriveSittingId({
+      passId: value['passId'],
+      repository: value['repository'],
+      commit: value['commit'],
+      questionFileSha256: value['questionFileSha256'],
+      readerId: value['readerId'],
+    });
+    if (value['sittingId'] !== expectedSittingId) {
+      out.push(`$.sittingId: expected ${expectedSittingId}, got ${value['sittingId']}`);
+    }
+  }
+
   let blindToTrue: Record<PanelBlindArm, PanelTrueArm> | undefined;
   const blinding = value['blinding'];
   if (!isRecord(blinding)) {
     out.push('$.blinding: must be an object');
   } else {
+    const extraBlinding = unexpectedKeys(blinding, BLINDING_KEYS);
+    if (extraBlinding.length > 0) {
+      out.push(`$.blinding: unexpected key(s): ${extraBlinding.join(', ')}`);
+    }
     if (typeof blinding['seedSha256'] !== 'string' || !HEX64.test(blinding['seedSha256'])) {
       out.push('$.blinding.seedSha256: must be 64 lower-case hex digits');
     }
@@ -699,6 +821,10 @@ export function panelSittingRecordRefusals(value: unknown): string[] {
   if (!isRecord(pref)) {
     out.push('$.preference: must be an object');
   } else {
+    const extraPref = unexpectedKeys(pref, PREFERENCE_KEYS);
+    if (extraPref.length > 0) {
+      out.push(`$.preference: unexpected key(s): ${extraPref.join(', ')}`);
+    }
     if (!isBlindPreference(pref['blindChoice'])) out.push(`$.preference.blindChoice: must be one of ${PANEL_BLIND_PREFERENCE_CHOICES.join(', ')}`);
     if (!isPreference(pref['chosenArm'])) out.push(`$.preference.chosenArm: must be one of ${PANEL_PREFERENCE_CHOICES.join(', ')}`);
     if (pref['epistemicLabel'] !== 'Observed') out.push('$.preference.epistemicLabel: must be Observed');
@@ -782,6 +908,7 @@ export type PanelStoreErrorKind =
   | 'inside-git-repo'
   | 'sitting-already-exists'
   | 'invalid-record'
+  | 'record-too-large'
   | 'not-found'
   | 'io-error';
 
@@ -827,40 +954,110 @@ function validateSafeSegment(segment: string, label: string): PanelStoreResult<s
   return { ok: true, value: segment };
 }
 
+function verifyNoSymlinkAncestors(existingDir: string): PanelStoreResult<string> {
+  const parsed = path.parse(existingDir);
+  const rel = path.relative(parsed.root, existingDir);
+  const parts = rel === '' ? [] : rel.split(path.sep).filter((p) => p.length > 0);
+  let cursor = parsed.root;
+
+  for (const part of parts) {
+    cursor = path.join(cursor, part);
+    try {
+      const stat = fs.lstatSync(cursor);
+      if (stat.isSymbolicLink()) {
+        return { ok: false, kind: 'symlink-refused', why: `refusing symbolic link ancestor at ${cursor}` };
+      }
+      if (!stat.isDirectory()) {
+        return { ok: false, kind: 'invalid-path', why: `expected directory at ${cursor}` };
+      }
+    } catch (error) {
+      return { ok: false, kind: 'io-error', why: `cannot inspect ancestor ${cursor}: ${error instanceof Error ? error.message : String(error)}` };
+    }
+  }
+
+  let real: string;
+  try {
+    real = fs.realpathSync(existingDir);
+  } catch (error) {
+    return { ok: false, kind: 'io-error', why: `cannot resolve realpath of ${existingDir}: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  if (real !== existingDir) {
+    return { ok: false, kind: 'symlink-refused', why: `refusing symlinked path ${existingDir} (resolves to ${real})` };
+  }
+  return { ok: true, value: real };
+}
+
 function ensureNoSymlinkPath(baseDir: string, segments: readonly string[], create: boolean): PanelStoreResult<string> {
   if (!path.isAbsolute(baseDir) || baseDir.includes('\0')) {
     return { ok: false, kind: 'invalid-path', why: 'panelDir must be an absolute path without NUL bytes' };
   }
   const resolvedBase = path.resolve(baseDir);
-  if (isInsideGitWorktree(resolvedBase)) {
+
+  // Walk upward to find the deepest existing ancestor, collecting any missing tail components.
+  const missingBaseParts: string[] = [];
+  let existingAncestor = resolvedBase;
+  for (;;) {
+    try {
+      fs.lstatSync(existingAncestor);
+      break;
+    } catch (error) {
+      if (errnoCode(error) !== 'ENOENT') {
+        return { ok: false, kind: 'io-error', why: `cannot inspect ${existingAncestor}: ${error instanceof Error ? error.message : String(error)}` };
+      }
+      const parent = path.dirname(existingAncestor);
+      if (parent === existingAncestor) {
+        return { ok: false, kind: 'not-found', why: `panelDir root ${existingAncestor} does not exist` };
+      }
+      missingBaseParts.unshift(path.basename(existingAncestor));
+      existingAncestor = parent;
+    }
+  }
+
+  // Verify every existing ancestor component is a real directory (not a symlink).
+  const ancestorCheck = verifyNoSymlinkAncestors(existingAncestor);
+  if (!ancestorCheck.ok) return ancestorCheck;
+  const realAncestor = ancestorCheck.value;
+
+  // Enforce Git-worktree exclusion on both the logical path and the resolved real ancestor.
+  if (isInsideGitWorktree(resolvedBase) || isInsideGitWorktree(realAncestor)) {
     return { ok: false, kind: 'inside-git-repo', why: 'panelDir must be a local state directory outside any Git repository worktree' };
   }
 
-  // Verify baseDir itself is not a symlink (and create if requested).
-  try {
-    const stat = fs.lstatSync(resolvedBase);
-    if (stat.isSymbolicLink()) {
-      return { ok: false, kind: 'symlink-refused', why: `panelDir ${resolvedBase} is a symbolic link` };
-    }
-    if (!stat.isDirectory()) {
-      return { ok: false, kind: 'invalid-path', why: `panelDir ${resolvedBase} is not a directory` };
-    }
-  } catch (error) {
-    if (errnoCode(error) === 'ENOENT' && create) {
-      try {
-        fs.mkdirSync(resolvedBase, { recursive: true, mode: 0o700 });
-      } catch (mkdirError) {
-        return { ok: false, kind: 'io-error', why: `failed to create panelDir: ${mkdirError instanceof Error ? mkdirError.message : String(mkdirError)}` };
-      }
-      const created = fs.lstatSync(resolvedBase);
-      if (created.isSymbolicLink() || !created.isDirectory()) {
-        return { ok: false, kind: 'symlink-refused', why: `panelDir ${resolvedBase} is not a real directory` };
-      }
-    } else if (errnoCode(error) === 'ENOENT') {
+  // Create any missing components of `resolvedBase` one by one without `recursive: true`.
+  if (missingBaseParts.length > 0) {
+    if (!create) {
       return { ok: false, kind: 'not-found', why: `panelDir ${resolvedBase} does not exist` };
-    } else {
-      return { ok: false, kind: 'io-error', why: `cannot inspect panelDir: ${error instanceof Error ? error.message : String(error)}` };
     }
+    let next = existingAncestor;
+    for (const part of missingBaseParts) {
+      next = path.join(next, part);
+      try {
+        fs.mkdirSync(next, { mode: 0o700 });
+      } catch (mkdirError) {
+        if (errnoCode(mkdirError) !== 'EEXIST') {
+          return { ok: false, kind: 'io-error', why: `failed to create directory ${next}: ${mkdirError instanceof Error ? mkdirError.message : String(mkdirError)}` };
+        }
+      }
+      let stat: fs.Stats;
+      try {
+        stat = fs.lstatSync(next);
+      } catch (statError) {
+        return { ok: false, kind: 'io-error', why: `cannot inspect ${next}: ${statError instanceof Error ? statError.message : String(statError)}` };
+      }
+      if (stat.isSymbolicLink()) {
+        return { ok: false, kind: 'symlink-refused', why: `refusing symbolic link at ${next}` };
+      }
+      if (!stat.isDirectory()) {
+        return { ok: false, kind: 'invalid-path', why: `expected directory at ${next}` };
+      }
+    }
+  }
+
+  // Re-verify `resolvedBase` realpath and Git-worktree containment after creation.
+  const baseCheck = verifyNoSymlinkAncestors(resolvedBase);
+  if (!baseCheck.ok) return baseCheck;
+  if (isInsideGitWorktree(baseCheck.value)) {
+    return { ok: false, kind: 'inside-git-repo', why: 'panelDir resolves inside a Git repository worktree' };
   }
 
   let current = resolvedBase;
@@ -900,8 +1097,8 @@ function ensureNoSymlinkPath(baseDir: string, segments: readonly string[], creat
   return { ok: true, value: current };
 }
 
-/** Write a file exclusively and atomically: temp file (`wx`, 0600) + fsync + non-overwriting `linkSync` + unlink temp.
- * Refuses symlinks and existing files without overwriting. */
+/** Write a file exclusively and atomically: random-nonce temp file (`wx`, 0600) + fsync +
+ * non-overwriting `linkSync` + unlink temp. Refuses symlinks and existing files without overwriting. */
 function writeFileAtomicExclusive(targetPath: string, content: string): PanelStoreResult<void> {
   // Refuse if target already exists (including dangling symlink).
   try {
@@ -918,27 +1115,36 @@ function writeFileAtomicExclusive(targetPath: string, content: string): PanelSto
 
   const dir = path.dirname(targetPath);
   const base = path.basename(targetPath);
-  const nonce = sha256(`${targetPath}\0${process.pid}\0${content}`).slice(0, 12);
+  const nonce = randomBytes(12).toString('hex');
   const tempPath = path.join(dir, `.${base}.${nonce}.tmp`);
 
   let fd: number | undefined;
+  let tempCreated = false;
+  let phase: 'open' | 'write' | 'link' | 'unlink' = 'open';
   try {
     fd = fs.openSync(tempPath, fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_NOFOLLOW, 0o600);
+    tempCreated = true;
+    phase = 'write';
     fs.writeFileSync(fd, content, { encoding: 'utf8' });
     fs.fsyncSync(fd);
     fs.closeSync(fd);
     fd = undefined;
 
     // `linkSync` fails with EEXIST if `targetPath` appeared concurrently — never silently overwrites.
+    phase = 'link';
     fs.linkSync(tempPath, targetPath);
+    phase = 'unlink';
     fs.unlinkSync(tempPath);
+    tempCreated = false;
     return { ok: true, value: undefined };
   } catch (error) {
     if (fd !== undefined) {
       try { fs.closeSync(fd); } catch { /* ignore */ }
     }
-    try { fs.unlinkSync(tempPath); } catch { /* ignore */ }
-    if (errnoCode(error) === 'EEXIST') {
+    if (tempCreated) {
+      try { fs.unlinkSync(tempPath); } catch { /* ignore */ }
+    }
+    if (phase === 'link' && errnoCode(error) === 'EEXIST') {
       return { ok: false, kind: 'sitting-already-exists', why: `record already exists at ${targetPath}; refusing silent overwrite` };
     }
     return { ok: false, kind: 'io-error', why: `atomic write failed for ${targetPath}: ${error instanceof Error ? error.message : String(error)}` };
@@ -954,15 +1160,16 @@ function readRegularUtf8File(filePath: string): PanelStoreResult<string> {
     if (!stat.isFile()) {
       return { ok: false, kind: 'invalid-path', why: `${filePath} is not a regular file` };
     }
-    const fd = fs.openSync(filePath, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
-    try {
-      const bytes = fs.readFileSync(fd);
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-      return { ok: true, value: text };
-    } finally {
-      fs.closeSync(fd);
-    }
+    const bytes = readBoundedFile(filePath, PANEL_MAX_RECORD_BYTES, { followLink: false });
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return { ok: true, value: text };
   } catch (error) {
+    if (error instanceof PastBoundError) {
+      return { ok: false, kind: 'record-too-large', why: `record at ${filePath} exceeds maximum size of ${PANEL_MAX_RECORD_BYTES} bytes` };
+    }
+    if (error instanceof NotARegularFileError) {
+      return { ok: false, kind: 'symlink-refused', why: `refusing non-regular file or symbolic link at ${filePath}` };
+    }
     if (errnoCode(error) === 'ENOENT') {
       return { ok: false, kind: 'not-found', why: `record not found at ${filePath}` };
     }
