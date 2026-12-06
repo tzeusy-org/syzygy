@@ -111,6 +111,9 @@ describe('depthView', () => {
     expect(marksDepth(page('<section id="s"><p>plain</p></section>'))).toBe(false);
     expect(marksDepth('<p data-depth="1">not a div</p><li data-depth-level="1"></li><div class="depth-switch"></div>')).toBe(false);
     expect(marksDepth('<div class="depth">x</div>')).toBe(true);
+    // An attribute that only begins with data-depth, or a class token that only begins with depth, marks no wrapper.
+    expect(marksDepth('<div class="depth-state" data-depth-state="1">x</div>')).toBe(false);
+    expect(depthView('<div class="depth-state" data-depth-state="1">x</div>', 1)).toEqual({ ok: true, content: '<div class="depth-state" data-depth-state="1">x</div>', removed: 0 });
   });
 });
 
