@@ -1,27 +1,27 @@
-# Context-selection fixture 10 — Trajectory work lifecycle (identity, dispatch, materialization, accounting, release)
+# Context-selection fixture 10 — Trajectory work lifecycle (identity, dispatch, commission, accounting, release)
 
 **Status:** DRAFT — a candidate fixture, new at round-2026-08d. Binds
 nothing. Written 2026-08-08 to close the coverage gap review RD-5 found:
 the fixture set counted fixture 2 against the Trajectory class while
 fixture 2 exercises the work-provider *adapter derivation-mapping* class,
 leaving the Trajectory *lifecycle* — work identity, dispatch,
-materialization, accounting, and release — covered by no fixture.
+commission, accounting, and release — covered by no fixture.
 
 ## Task
 
 **Objective.** A governed work item: amend the work-item lifecycle wiring
-for mission-spawned fleet runs — the identity a materialized work item
-carries, the warrant chain recorded from proposal through materialization
+for mission-spawned fleet runs — the identity a commissioned work item
+carries, the warrant chain recorded from proposal through commission
 to run and merge, the dispatch seam (including maximum time to first
 dispatch), and when a work item's budget reservation is spent, released,
 or recovered at each terminal state. Risk class: **work-plane authority
-and budget accounting** — materialization is a one-way door (RFC8-10,
+and budget accounting** — commission is a one-way door (RFC8-10,
 SDR-7), and release accounting decides when reserved budget frees
 (RFC10-17).
 
 **Warrant.** The work-item lifecycle seam end to end: work identity and
-its warrant chain; materialization; dispatch; accounting; reservation
-release at terminal states, for work items materialized under an approved
+its warrant chain; commission; dispatch; accounting; reservation
+release at terminal states, for work items commissioned under an approved
 mission. Declared change class: lifecycle-semantics amendment, spanning
 the RFC-0008/RFC-0010 release seam. The task performs no owner act,
 touches no substrate adapter mapping (fixture 2's class), and authors no
@@ -38,7 +38,7 @@ written down.*
 **Selection rule trace (RFC11-4, traversal per RFC11-14).**
 
 1. The warrant names the whole Trajectory lifecycle → RFC-0008, all three
-   modules + README: work identity, authority, and the materialization
+   modules + README: work identity, authority, and the commission
    one-way door (`identity-authority-materialization`, RFC8-9/10/11); the
    normalized state vocabulary and cost model dispatch consumes
    (`state-vocabulary-and-cost`, RFC8-12..20); the change-accounting chain
@@ -50,7 +50,7 @@ written down.*
    child-grant maximum time to first dispatch, parent termination — are
    the dispatch/terminal seam this task amends) + package README.
 3. Work identity is kernel identity: the work-item, proposal, and
-   materialization entities and their continuity are RFC-0001's
+   commission entities and their continuity are RFC-0001's
    (RFC1-27/28/29, cited in the loaded clauses' own text as the projection
    base) → RFC-0001 in full (single-file contract; no smaller load unit).
 4. Terminal and chain states render against closed vocabularies →
@@ -94,7 +94,7 @@ scripts/context_load.py rfcs/RFC-0001-project-graph-identity-state-planes.md \
   doctrine:vision.md
 ```
 
-Measured: **43,655 words ≈ 58,934 estimated tokens.**
+Measured: **43,922 words ≈ 59,295 estimated tokens.**
 
 ## ⚠️ Far above the decomposition trigger — the class's honest floor, and the shard that is the real default
 
@@ -111,10 +111,10 @@ says so.
 |---|---|
 | **Artifact** | This fixture's mandatory selection (the twelve files in the load command; measured in the anchored field above) |
 | **Reason** | The undivided lifecycle warrant spans kernel work identity (RFC-0001, indivisible), all three planes of the work surface (RFC-0008 in full), the mission-side reservation/release seam (RFC-0010 module 3), the state vocabularies and record envelope the chain joins on, and the surface-selection contract every rendering obeys. Every file answers a clause the warrant's own text names. The size is a property of the warrant's breadth, not of padding |
-| **Scope** | Amendments spanning the **whole** work-item lifecycle seam — identity + dispatch + materialization + accounting + release together, for mission-spawned work. A warrant touching only one segment takes the matching shard below instead |
+| **Scope** | Amendments spanning the **whole** work-item lifecycle seam — identity + dispatch + commission + accounting + release together, for mission-spawned work. A warrant touching only one segment takes the matching shard below instead |
 | **Reviewer** | **Unassigned.** This fixture is new at round-2026-08d; independent review is owed at the round's review pass, and this row says so rather than borrowing a signature from a review that never saw it |
 | **Expiry / revisit trigger** | The **earlier** of (a) the first real lifecycle-seam work item, or (b) the first owner acceptance act that binds the digest of any RFC module in this set |
-| **Decomposition reviewed** | The class shards along its own seam (each shard re-measurable from the load command; per-module words: `CONTEXT-BUDGET-REPORT.md` §3). **Shard A — accounting and release**: `state-vocabulary-and-cost` + `accounting-reconciliation-and-release` + RFC-0008 README + RFC-0010 README + `budget-reservation` + `rendering-vocabularies` + RFC-0002 README + `execution-record` + `vision.md` — drops the kernel and the surface-selection contract, lawful when work identity and materialization semantics are untouched. **Shard B — identity and materialization**: RFC-0001 + `identity-authority-materialization` + RFC-0008 README + `vision.md` — the fixture-7 genre, floored by the kernel's indivisibility. Whether the undivided form is ever a lawful single packet is an owner trade under RFC11-11; the sharded pair is this fixture's recommended default |
+| **Decomposition reviewed** | The class shards along its own seam (each shard re-measurable from the load command; per-module words: `CONTEXT-BUDGET-REPORT.md` §3). **Shard A — accounting and release**: `state-vocabulary-and-cost` + `accounting-reconciliation-and-release` + RFC-0008 README + RFC-0010 README + `budget-reservation` + `rendering-vocabularies` + RFC-0002 README + `execution-record` + `vision.md` — drops the kernel and the surface-selection contract, lawful when work identity and commission semantics are untouched. **Shard B — identity and commission**: RFC-0001 + `identity-authority-materialization` + RFC-0008 README + `vision.md` — the fixture-7 genre, floored by the kernel's indivisibility. Whether the undivided form is ever a lawful single packet is an owner trade under RFC11-11; the sharded pair is this fixture's recommended default |
 
 ## Omitted applicable candidates, with reasons
 
@@ -173,7 +173,7 @@ incomplete under RFC11-6 and the run does not launch on it.
 
 ## Why no applicable constraint was lost
 
-The materialization one-way door and pre-materialization authority
+The commission one-way door and pre-commission authority
 (RFC8-9/10), the work-identity projection base in the kernel's own words
 (RFC1-27/28/29 and their continuity semantics), the normalized state
 vocabulary and its two-field consumption rule (RFC8-12), the cost model
@@ -207,7 +207,7 @@ Suggestion never suppresses (RFC11-5).
 ## Packet digest
 
 sha256 over the mandatory files concatenated in listed order:
-`638d1a9feb8edd00…` (recompute: `cat <mandatory files> | sha256sum`, with
+`c92bbcba32e2c34d…` (recompute: `cat <mandatory files> | sha256sum`, with
 `doctrine:` resolved to `.syzygy/governance/doctrine/`). Measured, not
 compiled, by `scripts/context_load.py`; the placeholder digest here is
 overwritten by `build_budget_report.py` at first stamp and verified by

@@ -22,7 +22,7 @@ nothing.
 **Package:** module 3 of 3 of the RFC 0008 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
 amendment history, rejected alternatives, and answered §8 questions:
-`../../history/RFC-0008-history.md`.
+`.syzygy/governance/contracts/candidates/history/RFC-0008-history.md`.
 
 **Serves:** vision.md Thesis (work is never proof), VIS-1, VIS-2, VIS-6,
 VIS-7; SEC-5; trust-and-evidence.md (traceable authority; a narrative sentence
@@ -79,7 +79,7 @@ the phase rule RFC8-32, which binds the whole package.
 - **Neighbours in the package:**
   - The normalized work state that travels beside this module's chain state
     is defined in module 2 (RFC8-12/8-13).
-  - The materialization join the chain runs through is in module 1
+  - The commission join the chain runs through is in module 1
     (RFC8-10).
 
 ---
@@ -93,9 +93,9 @@ rather than renumber.
 
 **RFC8-21.** Trajectory must walk, in both directions, the chain: **warrant
 (normative reference or Decision) → approved plan item (execution-intent
-Proposal) → materialization record → work item → execution run(s) →
+Proposal) → commission record → work item → execution run(s) →
 commits/PR → merge fact → reconciliation verdict** — joined on the RFC1-25
-relations (`motivates`, `materializes`, `produced_by`, `supports`) and the
+relations (`motivates`, `commissions`, `produced_by`, `supports`) and the
 RFC4-22 adapter joins, each rendered with its declared basis
 (`recorded-identity` vs `naming-convention`, the latter `reduced-fidelity`).
 **Against today's actuator toolchain this chain is honest but thin**: several
@@ -112,7 +112,7 @@ RFC8-21 walks in both directions, from warrant to reconciliation verdict.
 flowchart LR
   W["Warrant<br/>normative reference or Decision"]
   P["Approved plan item<br/>execution-intent Proposal"]
-  M["Materialization record"]
+  M["Commission record"]
   I["Work item"]
   R["Execution run(s)"]
   C["Commits / PR"]
@@ -135,7 +135,9 @@ flowchart LR
 **RFC8-23.** A work item, run, or merged change with **no traceable warrant**
 renders **Unknown-provenance**: a first-class, filterable, counted rendered
 state — never green, never silently pooled into warranted work, and never an
-ingest rejection (RFC4-10).
+ingest rejection (RFC4-10). The fleet-day account view pins it, always visible
+and never filtered out; any other view that filters it discloses the count it
+hides (§8 q4).
 
 - A substrate-side warrant-field edit is an annotation, not a competing
   warrant (RFC8-11); the human intent behind such an edit surfaces as a
@@ -147,7 +149,7 @@ ingest rejection (RFC4-10).
   pre-Syzygy backlog item, an import, any unrecorded work item created by a
   writer other than Syzygy's adapter (RFC1-29) — and its route is *surface it*: counted, never green,
   resolvable by supplying a warrant.
-- An **orphaned work item** is a Syzygy-created one that no materialization
+- An **orphaned work item** is a Syzygy-created one that no commission
   record matches: two stores answering one question (RFC8-8; RFC1-29).
   Its **only** lawful exit is adjudication (RFC1-21; RFC2-15; RFC8-8).
 - **What separates them is who created the item, never its age, its
@@ -250,7 +252,7 @@ flowchart TD
 ### 3.13 Compaction and retention rendering (SDR-10)
 
 **RFC8-26.** **The preservation set is binding**: structured run summaries,
-work warrants, decisions, materialization mappings, known cost/token totals,
+work warrants, decisions, commission mappings, known cost/token totals,
 evidence identities and hashes, and reconciliation outcomes survive every
 compaction.
 
@@ -275,7 +277,7 @@ event** — never absent, never confidently restated from the summary.
   only through a new identified evaluation, never by a stored record's
   meaning shifting under a display query.
 - Artifact resolvability alone is still not the test (RFC4-13, amended under
-  AS-R3; RFC 0004's alternatives record — `../../history/RFC-0004-history.md`
+  AS-R3; RFC 0004's alternatives record — `.syzygy/governance/contracts/candidates/history/RFC-0004-history.md`
   §6 — lists "`gate-backed` on retention and format alone" as Rejected): a
   preserved hash with no capture artifact and no other satisfied route **caps
   at `report-fact`**, with the cap visible.
@@ -488,7 +490,7 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
 ## 5. Integration — this module
 
 - **Relies on RFC 0001:**
-  - the RFC1-25 relations the chain joins on (`motivates`, `materializes`,
+  - the RFC1-25 relations the chain joins on (`motivates`, `commissions`,
     `produced_by`, `supports`), whose warrant classes are closed;
   - adjudication-only Contradiction exits (RFC1-21);
   - the derived-absence rule that keeps a gap from becoming a work warrant
@@ -571,20 +573,20 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
 
 *Package numbering; question numbers never shift. Answered items keep their
 number here and their full text and reasoning live in
-`../../history/RFC-0008-history.md` §8. Full package index: `README.md` §8.*
+`.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §8. Full package index: `README.md` §8.*
 
-4. **Unknown-provenance visibility default (RFC8-23) — OPEN.** Filterable but
-   always counted. Should the fleet-day account view pin it (always visible,
-   never filtered out), as the surface's main honesty signal about untraceable
-   work? Proposed: yes for the account view; ordinary boards may filter with
-   the count disclosed. **Scope limit:** this governs Unknown-provenance only.
+4. **Unknown-provenance visibility default (RFC8-23) — ANSWERED, agent
+   adoption A-395.** Filterable but always counted. The fleet-day account view
+   pins it: always visible, never filtered out, as the surface's main honesty
+   signal about untraceable work. Ordinary boards may filter it, with the count
+   disclosed. **Scope limit:** this governs Unknown-provenance only.
    The **orphaned-work Contradiction** (RFC8-8/8-10, module 1) is *not*
    filterable under any answer — its only lawful exit is adjudication
    (RFC1-21; RFC2-15).
 6. **The "small" threshold on inherited mutations (RFC8-25; SDR-11).**
    **ANSWERED — owner decision B13:** the threshold is declared per project as
    quality-policy material and **fails closed** — where none is declared, no
-   mutation inherits. See `../../history/RFC-0008-history.md` §8 q6, which also
+   mutation inherits. See `.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §8 q6, which also
    records the rev9 fallback sentence this ruling superseded.
 
 ---

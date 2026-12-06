@@ -21,7 +21,7 @@ visible (RFC3-16). Absent such a record, this contract binds nothing.
 **Package:** module 1 of 5 of the RFC 0010 contract package. Index, clause
 map, lookup rule, package-level integration and deferrals: `README.md`.
 Rationale, amendment history, and violation cases:
-`../../history/RFC-0010-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0010-history.md` (non-normative).
 
 **Serves:** VIS-4 (always-human decision classes), VIS-5 (adapter
 authorization), SEC-1..SEC-5; owner direction OD-R10-1/OD-R10-2 (recorded in
@@ -229,7 +229,7 @@ flowchart TD
 ```
 
 **RFC10-6.** **A mission is not work, and work is never proof.** Missions
-authorize the *materialization* of work items; the work items themselves,
+authorize the *commission* of work items; the work items themselves,
 their states, dispatch, execution records, and evidence remain entirely RFC
 0008/0002 semantics. A mission's completion predicate is evaluated against
 **evidence** (RFC 0002), never against work having been performed. No mission

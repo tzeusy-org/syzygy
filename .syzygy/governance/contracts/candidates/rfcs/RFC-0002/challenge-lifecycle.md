@@ -20,7 +20,7 @@ nothing.
 **Package:** module 2 of 4 of the RFC 0002 contract package. Index, clause map,
 lookup rule, package-level scope, integration, deferrals and alternatives:
 `README.md`. Rationale, amendment history, and answered §8 questions:
-`../../history/RFC-0002-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` (non-normative).
 
 **Serves:** trust-and-evidence.md (inference-as-challenge; the admissibility floor;
 conservative suspension); VIS-4 (self-certification); SEC-3 (the untrusted
@@ -320,10 +320,10 @@ Cases 3 and 11 span this module and module 1 and are held at the package level
 ## 8. Owner questions (stubs; full text and reasoning in history)
 
 - **q2 — Challenge expiry (RFC2-13).** Answered at acceptance — **owner
-  decision B1**. See `../../history/RFC-0002-history.md` §8.
+  decision B1**. See `.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` §8.
 - **q5 — Challenge admission (RFC2-13).** Answered at acceptance — **owner
   decision B2**, amending the drafted uniform-mechanical position. See
-  `../../history/RFC-0002-history.md` §8.
+  `.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` §8.
 
 Question numbers are RFC-level and immutable; the package index is in
 `README.md` §8.
