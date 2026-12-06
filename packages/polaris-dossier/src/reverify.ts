@@ -9,7 +9,7 @@ import { buildDossierScreen } from './screen.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { governedSubject, type GovernedDecision } from './governed.js';
 import { readQuestionFileBinding, readRunRecord, sourceBindingSha256, type RecordedRunConfig } from './run-record.js';
-import { ARCHITECTURE_BRIEF_VERSION, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, QUANTITATIVE_BRIEF_VERSION, SUBSYSTEM_BRIEF_VERSION, sameQuestionFile } from './pillars.js';
+import { ARCHITECTURE_BRIEF_VERSION, HOUSE_STYLE_BRIEF_VERSION, PILLAR_BRIEF_VERSION, PILLAR_QUESTION_BINDING, QUANTITATIVE_BRIEF_VERSION, SUBSYSTEM_BRIEF_VERSION, sameQuestionFile } from './pillars.js';
 import { poleLimitOf } from './run-config.js';
 import type { QuestionFileBinding } from '@syzygy/polaris-generation-core/live';
 import { RUN_LAYOUT } from './state-directory.js';
@@ -72,6 +72,7 @@ const BOUND_DRAFT_SCHEMAS = new Map([
   [ARCHITECTURE_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V29],
   [QUANTITATIVE_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V30],
   [SUBSYSTEM_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V31],
+  [HOUSE_STYLE_BRIEF_VERSION, LOCAL_DRAFT_SCHEMA_VERSION_V31],
 ] as const);
 
 function matchesBriefSchema(run: string, fields: Record<string, unknown>, pin: string, maxQuestions: number): boolean {
@@ -119,7 +120,7 @@ function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state
     return { state: 'invalid', why: 'its bound draft schema version, digest or file differs' };
   }
   const version = fields['briefVersion'];
-  if (version !== PILLAR_BRIEF_VERSION && version !== ARCHITECTURE_BRIEF_VERSION && version !== QUANTITATIVE_BRIEF_VERSION && version !== SUBSYSTEM_BRIEF_VERSION) {
+  if (version !== PILLAR_BRIEF_VERSION && version !== ARCHITECTURE_BRIEF_VERSION && version !== QUANTITATIVE_BRIEF_VERSION && version !== SUBSYSTEM_BRIEF_VERSION && version !== HOUSE_STYLE_BRIEF_VERSION) {
     if (Object.hasOwn(fields, 'questionFile') || Object.hasOwn(fields, 'effectivePoleLimit')) {
       return { state: 'invalid', why: 'a legacy brief carries a current question-file or Pole-limit binding' };
     }
@@ -131,8 +132,8 @@ function briefDeclaredAgent(run: string, maxQuestions: number): { readonly state
     return { state: 'invalid', why: 'it cannot establish the recorded question file and effective Pole limit' };
   }
   return { state: 'ok', tool, provider, commit, sourceBinding, pillarBinding: { questionFile, poleLimit },
-    ...(version === QUANTITATIVE_BRIEF_VERSION || version === SUBSYSTEM_BRIEF_VERSION ? { quantitativeBrief: true as const } : {}),
-    ...(version === SUBSYSTEM_BRIEF_VERSION ? { subsystemBrief: true as const } : {}) };
+    ...(version === QUANTITATIVE_BRIEF_VERSION || version === SUBSYSTEM_BRIEF_VERSION || version === HOUSE_STYLE_BRIEF_VERSION ? { quantitativeBrief: true as const } : {}),
+    ...(version === SUBSYSTEM_BRIEF_VERSION || version === HOUSE_STYLE_BRIEF_VERSION ? { subsystemBrief: true as const } : {}) };
 }
 
 export async function reverifyPinnedRevision(runDir: string, sources: GateSources, now: number, options: ReverifyOptions = {}): Promise<ReverifyResult> {
