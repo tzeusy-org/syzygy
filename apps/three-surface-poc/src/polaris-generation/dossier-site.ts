@@ -351,6 +351,39 @@ const READING_NAV_CSS = `.contents a[aria-current="page"]{font-weight:${tokens.t
   + `width:min(${tokens.length.readingOrderMeasure},calc(${tokens.length.full} - ${tokens.length.navigationInset}));margin:${tokens.spacing.section} auto ${tokens.spacing.none}}`
   + `.reading-order a{min-height:${tokens.length.pageTurnTarget};padding:${tokens.spacing.small} ${tokens.spacing.none};overflow-wrap:anywhere}`;
 
+/** Print stylesheet and reduced-motion rules for operator-agent dossiers (R13 S1, syzygy-5dhm.63):
+ * forces the light palette regardless of screen theme, hides navigation chrome, starts Poles on new pages,
+ * flattens panels and pop-overs, prints `<details>` open where supported, keeps figures whole, and displays
+ * numbered citation notes with file, lines and commit so paper stays checkable. */
+export const PRINT_CSS = `.print-citations{display:none}`
+  + `@media (prefers-reduced-motion:reduce){`
+  + `*,*::before,*::after{animation-duration:${tokens.timing.immediate}!important;animation-iteration-count:${tokens.timing.singleIteration}!important;`
+  + `transition-duration:${tokens.timing.immediate}!important;transition-delay:${tokens.timing.immediate}!important;scroll-behavior:auto!important}}`
+  + `@media print{`
+  + `:root{--void:${tokens.light.canvas};--panel:${tokens.light.panel};--panel-raised:${tokens.light.raisedPanel};--ink:${tokens.light.ink};`
+  + `--muted:${tokens.light.quietInk};--line:${tokens.light.line};`
+  + `--cyan:${tokens.light.accent};--observed:${tokens.light.observed};--amber:${tokens.light.caution};--unknown:${tokens.light.unknown};--proposed:${tokens.light.proposed};--focus:${tokens.light.focus};`
+  + `--d-accent-tint:${tokens.light.accentWash};--d-ok-tint:${tokens.light.observedWash};--d-warn-tint:${tokens.light.cautionWash};--d-info-tint:${tokens.light.informationWash};`
+  + `--d-surface-2:${tokens.light.insetPanel};`
+  + `--h1:${tokens.light.firstPole};--h1t:${tokens.light.firstPoleWash};--h2:${tokens.light.secondPole};--h2t:${tokens.light.secondPoleWash};`
+  + `--h3:${tokens.light.thirdPole};--h3t:${tokens.light.thirdPoleWash};--h4:${tokens.light.fourthPole};--h4t:${tokens.light.fourthPoleWash};`
+  + `--h5:${tokens.light.fifthPole};--h5t:${tokens.light.fifthPoleWash};--h6:${tokens.light.sixthPole};--h6t:${tokens.light.sixthPoleWash};color-scheme:light}`
+  + `body{background:var(--void);color:var(--ink)}`
+  + `.skip,.contents,.desktop-contents,.mobile-contents,.nav-panel,.reading-order,.view-switch{display:none!important}`
+  + `.layout,.reading-column{display:block;max-width:none;padding:${tokens.spacing.none};margin:${tokens.spacing.none}}`
+  + `header,main,footer{width:auto;max-width:none;margin:${tokens.spacing.none}}`
+  + `section[data-pole],section[data-hue]{break-before:page;page-break-before:always}`
+  + `.cite-pop,.term-pop{display:none!important}`
+  + `.pipeline-notice,.run-disclosure,.review-status,.callout,.deep-dive,.note,.group-note,.reading-legend,li.card,.pole-map>ol>li,details.details{position:static;border-radius:${tokens.radius.none};box-shadow:none;overflow:visible;max-height:none}`
+  + `details::details-content{display:block;content-visibility:visible}`
+  + `figure,.diagram-scroll,.figure-html,figure.code-excerpt{break-inside:avoid;page-break-inside:avoid;overflow:visible}`
+  + `.table-scroll,.architecture-map .architecture-drawing,figure.code-excerpt pre{overflow:visible}`
+  + `figure svg,.diagram-scroll svg,.architecture-map .architecture-drawing svg{max-width:${tokens.length.full};height:auto}`
+  + `.print-citations{display:block;margin-top:${tokens.spacing.section};padding-top:${tokens.spacing.standard};border-top:${tokens.line.hairline} solid var(--line)}`
+  + `.print-citations ol{list-style:none;padding-left:${tokens.spacing.none};margin:${tokens.spacing.small} ${tokens.spacing.none}}`
+  + `.print-citations li{margin:${tokens.spacing.tight} ${tokens.spacing.none};font:${tokens.type.sourceHint}/${tokens.type.bodyLeading} var(--font-mono);color:var(--ink);overflow-wrap:anywhere}`
+  + `.print-cite-number{font-weight:${tokens.type.strongWeight}}}`;
+
 const LOCAL_REFLOW_CSS = new Map([
   ['appendix.html', '#appendix-disclosure{overflow-wrap:anywhere}'],
   ['clarifications.html', '#page-clarifications{overflow-wrap:anywhere}'],
@@ -361,13 +394,13 @@ const LOCAL_REFLOW_CSS = new Map([
   ['understanding.html', '#page-understanding{overflow-wrap:anywhere}'],
 ]);
 
-function page(title: string, path: string, nav: string, main: string, chrome?: PageChrome, figureKinds = '', mapCss = '', subsections = false): string {
+function page(title: string, path: string, nav: string, main: string, chrome?: PageChrome, figureKinds = '', mapCss = '', subsections = false, printNotes = ''): string {
   const content = `<main id="content" data-page="${escape(path)}"${chrome?.mainAttributes ?? ''}>${main}${chrome?.region(path) ?? ''}</main>`;
   // Wayfinding follows the reading text so the main-only converter retains its original input.
   const turn = chrome?.pageTurn(path) ?? '';
-  const column = turn === '' ? content : `<div class="reading-column">${content}${turn}</div>`;
+  const column = turn === '' ? `${content}${printNotes}` : `<div class="reading-column">${content}${turn}${printNotes}</div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${DRAFT_PREVIEW_CSP_META}<title>${escape(title)}</title><style>${DESIGN_TOKENS_CSS}
-${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}
+${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${PRINT_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}
 </style></head><body><a class="skip" href="#content">Skip to content</a><div class="pipeline-notice">${chrome?.notice ?? 'Generated dossier draft — not reviewed or adopted'}</div>${chrome?.disclosure(path) ?? ''}<div class="layout">${chrome === undefined ? `<nav class="contents desktop-contents" aria-label="Dossier">${nav}</nav>` : `<details class="contents desktop-contents nav-panel" open><summary>Contents</summary><nav aria-label="Dossier">${nav}</nav></details>`}<details class="contents mobile-contents"><summary>In this dossier</summary><nav aria-label="${chrome === undefined ? 'Dossier' : 'Dossier (mobile)'}">${nav}</nav></details>${column}</div></body></html>`;
 }
 
@@ -552,6 +585,44 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     if (n === undefined) { n = onPage.size + 1; onPage.set(id, n); }
     return n;
   };
+  interface PrintCitationEntry {
+    readonly number: number;
+    readonly path: string;
+    readonly commit: string;
+    readonly ranges: CitationRange[];
+    readonly byteFragments: string[];
+    readonly redactionWords: string;
+  }
+  const printCitations = new Map<string, Map<string, PrintCitationEntry>>();
+  const recordPrintCitation = (from: string, id: string, n: number, ranges: readonly CitationRange[] | undefined, byteFragment: string | undefined, commit: string, redactionWords: string): void => {
+    let onPage = printCitations.get(from);
+    if (onPage === undefined) { onPage = new Map(); printCitations.set(from, onPage); }
+    let entry = onPage.get(id);
+    if (entry === undefined) {
+      entry = { number: n, path: sources.get(id)!.path, commit, ranges: [], byteFragments: [], redactionWords };
+      onPage.set(id, entry);
+    }
+    if (ranges !== undefined) {
+      for (const range of ranges) {
+        if (!entry.ranges.some(other => other.start === range.start && other.end === range.end)) entry.ranges.push(range);
+      }
+    } else if (byteFragment !== undefined && !entry.byteFragments.includes(byteFragment)) {
+      entry.byteFragments.push(byteFragment);
+    }
+  };
+  const printCitationsSection = (from: string): string => {
+    if (local === undefined) return '';
+    const onPage = printCitations.get(from);
+    if (onPage === undefined || onPage.size === 0) return '';
+    const entries = [...onPage.values()].sort((a, b) => a.number - b.number);
+    const items = entries.map(entry => {
+      const sortedRanges = [...entry.ranges].sort((a, b) => a.start - b.start || a.end - b.end);
+      const lineText = sortedRanges.length > 0 ? citationLabel(sortedRanges) : undefined;
+      const location = lineText !== undefined && lineText !== '' ? lineText : entry.byteFragments.length > 0 ? entry.byteFragments.join(', ') : 'whole file';
+      return `<li value="${entry.number}"><span class="print-cite-number">[${entry.number}]</span> <code>${escape(entry.path)}</code>, ${escape(location)}, commit <code>${escape(entry.commit)}</code>${escape(entry.redactionWords)}</li>`;
+    }).join('');
+    return `<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations</h2><ol>${items}</ol></section>`;
+  };
   const sourceLabel = (from: string, id: string): string => `Source ${citeNumber(from, id)}: ${sources.get(id)!.path}`;
   // RFC5-17: a claim over a redacted file's surviving content states the redaction count on the claim. On an operator-agent page the
   // citation carries it, visibly as a dagger and the count (each page with one says what it means, RFC7-34) and in its accessible name,
@@ -585,7 +656,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const ranges = claimId === undefined ? undefined : local.citationLines?.get(claimId)?.get(id);
     const lines = citationLabel(ranges);
     const where = `${source.path}${lines === undefined ? '' : `, ${lines}`}${cited.words}`;
-    return `<a class="cite" href="${escape(href(from, target, lineFragment(id, ranges)))}" data-source-id="${escape(id)}"${cited.attribute} aria-label="${escape(`${sourceLabel(from, id)}${lines === undefined ? '' : `, ${lines}`}${cited.words}`)}">[${citeNumber(from, id)}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
+    const n = citeNumber(from, id);
+    recordPrintCitation(from, id, n, ranges, undefined, local.sourceAnchors.get(id)?.targetState ?? source.revision, cited.words);
+    return `<a class="cite" href="${escape(href(from, target, lineFragment(id, ranges)))}" data-source-id="${escape(id)}"${cited.attribute} aria-label="${escape(`${sourceLabel(from, id)}${lines === undefined ? '' : `, ${lines}`}${cited.words}`)}">[${n}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
   }).join(' ')}</span>`;
   // Every claim a page carries, in the order it is built; `add` files them under that page for the machine view.
   const pending: { id: string; epistemic: EpistemicMarking; unknownReason: string | null; v15?: ClaimMarks }[] = [];
@@ -660,7 +733,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // Like any citation mark, it shows its file and the quoted bytes on hover and on keyboard focus (v1.5).
     const where = `${sources.get(part.sourceId)!.path}, ${part.anchor.fragment === null ? 'whole file' : `bytes ${part.anchor.fragment.start}–${part.anchor.fragment.end}`}${cited.words}`;
     const range = part.anchor.fragment === null ? undefined : sourceByteRange(numberedSources?.get(part.sourceId), part.start, part.end);
-    return `<a class="anchor-link cite" href="${escape(href(from, target, lineFragment(part.sourceId, range === undefined ? undefined : [range])))}" data-source-id="${escape(part.sourceId)}"${cited.attribute} aria-label="${escape(label)}"${anchorAttributes(part.anchor, escape)}>[${citeNumber(from, part.sourceId)}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
+    const n = citeNumber(from, part.sourceId);
+    const byteFragment = part.anchor.fragment === null ? undefined : `bytes ${part.anchor.fragment.start}–${part.anchor.fragment.end}`;
+    recordPrintCitation(from, part.sourceId, n, range === undefined ? undefined : [range], byteFragment, part.anchor.targetState, cited.words);
+    return `<a class="anchor-link cite" href="${escape(href(from, target, lineFragment(part.sourceId, range === undefined ? undefined : [range])))}" data-source-id="${escape(part.sourceId)}"${cited.attribute} aria-label="${escape(label)}"${anchorAttributes(part.anchor, escape)}>[${n}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
   };
   // The generated index (the index-and-task-routes change) links a name to every block that names it, so each operator-agent block is a fragment target and
   // is filed here as it is drawn, with the text it shows. A block drawn inside a folded element is reached through that element: a
@@ -1597,7 +1673,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path), printCitationsSection(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {

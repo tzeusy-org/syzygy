@@ -183,6 +183,7 @@ export const DOSSIER_STYLE = {
     sourceLineMarker: '2px',
   },
   radius: {
+    none: '0',
     quote: '4px',
     chartPanel: '.35rem',
     hint: '6px',
@@ -203,6 +204,7 @@ export const DOSSIER_STYLE = {
   timing: {
     immediate: '0s',
     popupExit: '.35s',
+    singleIteration: '1',
   },
   family: {
     alternateProse: '"Iowan Old Style","Charter","Palatino Linotype","Book Antiqua",Georgia,serif',
