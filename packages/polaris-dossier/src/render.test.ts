@@ -4887,8 +4887,10 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
     const secondReview = readSite(secondRendered.report.site).get('review.html')!;
     expect(secondReview).toContain('id="review-benchmark-scorecard"');
     expect(secondReview).toContain('Mechanism version mech-v2 &lt;alpha&amp;beta&gt; &quot;v2&quot;');
+    expect(secondReview).toContain('Verdict: unresolved (tentative win blocked by panel calibration: comprehension, depth, tasks, truth)');
     expect(secondReview).toContain(`Compared with previous run ${firstId} (mechanism version mech-v1, recorded 2026-12-06T10:00:00.000Z).`);
-    expect(secondReview).toContain('verdict: unresolved -&gt; win');
+    expect(secondReview).toContain('verdict: unchanged (unresolved)');
+    expect(secondReview).not.toContain('verdict: unresolved -&gt; win');
     expect(secondReview).toContain('Comprehension share delta: +0.1500');
     expect(secondReview).toContain('Depth share delta: Unknown');
     expect(secondReview).toContain('Tasks share delta: Unknown');
@@ -5035,5 +5037,55 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
     expect(review).toContain('without familiar 15/20 (0.7500, uncalibrated)');
     expect(review).toContain('Human answers: Observed; model answers: Inferred.');
     expect(review.toLowerCase()).not.toContain('<script');
+
+    // Loss verdict with uncalibrated calibration stays 'loss' verbatim, and secret-matching passIds are withheld fail-closed (SEC-5).
+    const secretPassMarker = `ghp_${'a'.repeat(36)}`;
+    const secPassCal = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-sec-pass-render',
+        passId: secretPassMarker,
+        repository: 'psf/requests',
+        familiarity: 'unfamiliar',
+        panelMinutes: 14,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 14, total: 20 },
+          depth: { agreed: 14, total: 20 },
+          tasks: { agreed: 14, total: 20 },
+          truth: { agreed: 14, total: 20 },
+        },
+      },
+    ]);
+    if (!secPassCal.ok) throw new Error(secPassCal.refusals.join('; '));
+
+    const lossRunDir = await makeRun(`run-${'8'.repeat(32)}`, LATER + 60_000);
+    fs.writeFileSync(path.join(lossRunDir, 'benchmark-scorecard.json'), JSON.stringify({
+      format: 'polaris-benchmark-scorecard-record/1',
+      mechanismVersion: 'mech-cal-loss',
+      recordedAt: '2026-12-07T02:00:00.000Z',
+      protocolVersion: 'polaris-benchmark-protocol/4',
+      protocolSha256: 'e'.repeat(64),
+      opponent: 'full-reach',
+      verdict: 'loss',
+      dimensions: { truth: 'loss', 'answer-economy': 'pass', comprehension: 'pass', depth: 'pass', cost: 'pass' },
+      metrics: { comprehensionShare: 0.7, depthShare: 0.7, tasksShare: 0.7, claimErrorRate: 0.15, polarisTokens: 35_000, opponentTokens: 10_000 },
+      panelCalibration: secPassCal.value,
+    }));
+    const lossRendered = await renderRun(lossRunDir, renderDeps({ now: () => LATER + 60_500 }));
+    if (!lossRendered.ok) throw new Error(lossRendered.refusal.reason);
+    const lossFiles = readSite(lossRendered.report.site);
+    const lossReview = lossFiles.get('review.html')!;
+    const lossMachine = lossFiles.get('machine.json')!;
+    expect(lossReview).toContain('Verdict: loss against full-reach');
+    expect(lossReview).toContain('verdict: unresolved -&gt; loss');
+    expect(lossReview).toContain('Pooled passes: [withheld: a secret detector matches this text]');
+    expect(lossReview).not.toContain(secretPassMarker);
+    expect(lossMachine).not.toContain(secretPassMarker);
+
+    const lossDesignPkt = await reviewPacket(lossRunDir, { kind: 'design' }, { sources: sources(), now: () => LATER + 61_000 });
+    if (!lossDesignPkt.ok) throw new Error(lossDesignPkt.refusal.reason);
+    const lossPktJson = fs.readFileSync(path.join(lossDesignPkt.report.directory, 'packet.json'), 'utf8');
+    expect(lossPktJson).not.toContain(secretPassMarker);
   });
 });

@@ -295,8 +295,9 @@ export function parseBenchmarkScorecardRecord(value: unknown): ParseBenchmarkSco
 }
 
 /** Build a stored scorecard record from a scored version-4 benchmark verdict and run metadata. Pure.
- * When `panelCalibration` is supplied, applies the fail-closed win-rule calibration gate so an
- * uncalibrated or calibrating measure can never produce a `'win'` verdict. */
+ * Always applies the fail-closed win-rule calibration gate (`applyCalibrationToVerdict`, treating an
+ * omitted `panelCalibration` as `null` / calibrating) so an uncalibrated or calibrating measure can
+ * never produce a `'win'` verdict. */
 export function scorecardRecordFromVerdictV4(
   verdict: BenchmarkVerdictV4,
   meta: {
@@ -310,9 +311,7 @@ export function scorecardRecordFromVerdictV4(
 ): BenchmarkScorecardRecord {
   const dimensions = {} as Record<Dimension, TermOutcome>;
   for (const dim of DIMENSIONS) dimensions[dim] = verdict.terms[dim].outcome;
-  const effectiveVerdict = meta.panelCalibration === undefined
-    ? verdict.verdict
-    : applyCalibrationToVerdict(verdict.verdict, meta.panelCalibration).effectiveVerdict;
+  const effectiveVerdict = applyCalibrationToVerdict(verdict.verdict, meta.panelCalibration ?? null).effectiveVerdict;
   return {
     format: BENCHMARK_SCORECARD_RECORD_FORMAT,
     mechanismVersion: meta.mechanismVersion,
@@ -350,6 +349,8 @@ const intDelta = (before: number | null, after: number | null): number | null =>
 const transition = <T>(before: T, after: T): Transition<T> => ({ before, after, changed: before !== after });
 
 /** Pure run-over-run comparison of two validated benchmark scorecard records.
+ * Applies the fail-closed win-rule calibration gate to both `before` and `after` verdicts so
+ * an uncalibrated or calibrating tentative `'win'` is compared as `'unresolved'`.
  * Guards against incompatible `opponent` arms or `protocolSha256` digests: when either differs,
  * `compatible` is `false` and all numeric metric deltas are `null` (Unknown). */
 export function compareBenchmarkScorecards(
@@ -361,12 +362,14 @@ export function compareBenchmarkScorecards(
   for (const dim of DIMENSIONS) {
     dimensions[dim] = transition(before.dimensions[dim], after.dimensions[dim]);
   }
+  const beforeVerdict = applyCalibrationToVerdict(before.verdict, before.panelCalibration ?? null).effectiveVerdict;
+  const afterVerdict = applyCalibrationToVerdict(after.verdict, after.panelCalibration ?? null).effectiveVerdict;
   return {
     compatible,
     mechanismVersion: transition(before.mechanismVersion, after.mechanismVersion),
     opponent: transition(before.opponent, after.opponent),
     protocolSha256: transition(before.protocolSha256, after.protocolSha256),
-    verdict: transition(before.verdict, after.verdict),
+    verdict: transition(beforeVerdict, afterVerdict),
     dimensions,
     metrics: compatible
       ? {
@@ -639,27 +642,29 @@ export function benchmarkScorecardGroup(
   });
 
   if (comparison.state === 'compared') {
-    const { delta, against } = comparison;
+    const { delta, against, before } = comparison;
     const prevMechanism = clean(against.mechanismVersion);
     const mechTransition: Transition<string> = {
       before: prevMechanism,
       after: currentMechanism,
       changed: delta.mechanismVersion.changed,
     };
+    const beforeEffectiveVerdict = applyCalibrationToVerdict(before.verdict, before.panelCalibration ?? null).effectiveVerdict;
+    const verdictTransition = transition(beforeEffectiveVerdict, calibrationGate.effectiveVerdict);
     items.push({
       id: 'review/benchmark-scorecard/comparison',
       marking: delta.compatible ? 'inferred' : 'unknown',
       unknownReason: delta.compatible ? null : 'missing-evidence',
       title: 'Run-over-run comparison',
       text: `Compared with previous run ${against.runId} (mechanism version ${prevMechanism}, recorded ${against.recordedAt}). `
-        + `Mechanism version: ${formatTransition(mechTransition)}; verdict: ${formatTransition(delta.verdict)}; `
+        + `Mechanism version: ${formatTransition(mechTransition)}; verdict: ${formatTransition(verdictTransition)}; `
         + `comprehension delta ${formatRateDelta(delta.metrics.comprehensionShare)}; depth delta ${formatRateDelta(delta.metrics.depthShare)}; `
         + `tasks delta ${formatRateDelta(delta.metrics.tasksShare)}; claim error rate delta ${formatRateDelta(delta.metrics.claimErrorRate)}.`,
       details: [
         `Mechanism version: ${formatTransition(mechTransition)}`,
         `Opponent: ${formatTransition(delta.opponent)}`,
         `Protocol digest: ${delta.protocolSha256.changed ? `${delta.protocolSha256.before} -> ${delta.protocolSha256.after}` : `unchanged (${delta.protocolSha256.after})`}`,
-        `Verdict: ${formatTransition(delta.verdict)}`,
+        `Verdict: ${formatTransition(verdictTransition)}`,
         `Comprehension share delta: ${formatRateDelta(delta.metrics.comprehensionShare)}`,
         `Depth share delta: ${formatRateDelta(delta.metrics.depthShare)}`,
         `Tasks share delta: ${formatRateDelta(delta.metrics.tasksShare)}`,

@@ -21,7 +21,7 @@
     {
       "role": "evaluator-and-gate",
       "path": "packages/polaris-dossier/src/benchmark-panel-calibration.ts",
-      "sha256": "284d64991c3ccca0ecb6dd1d553104e9ea0dccfbb43b7e707e34427142da8707"
+      "sha256": "c38bde2ce5955665030dbba713ad0dd84899c03f3a1ff873491e2799d20db86a"
     }
   ]
 }

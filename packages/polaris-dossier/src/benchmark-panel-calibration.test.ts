@@ -27,7 +27,7 @@ const PARENT_PROTOCOL_PATH = 'docs/polaris-generation/BENCHMARK-v4.md';
 const PINNED_PARENT_PROTOCOL_SHA256 = '1b5d29ef3733a25f7091c7f07a06f9c09d4e8498d8f6503a359d9da97885693b';
 const PINNED_PARENT_FREEZE_SHA256 = '0fb0a498ce51cb3686a8403b152fa1fd95220048e680bdf4e55becbcf6e63b34';
 const PINNED_ADDENDUM_SHA256 = '87b449592570b3dce96c6138277272f095702bd406185f0b63d77af9367932ec';
-const PINNED_MODULE_SHA256 = '284d64991c3ccca0ecb6dd1d553104e9ea0dccfbb43b7e707e34427142da8707';
+const PINNED_MODULE_SHA256 = 'c38bde2ce5955665030dbba713ad0dd84899c03f3a1ff873491e2799d20db86a';
 
 function makeSitting(
   overrides: Partial<PanelSittingCalibrationInput> = {},
@@ -99,6 +99,16 @@ describe('meetsAgreementBound (exact BigInt rational arithmetic)', () => {
     expect(meetsAgreementBound(21, 20)).toBe(false);
     expect(meetsAgreementBound(-1, 20)).toBe(false);
     expect(meetsAgreementBound(Number.NaN, 20)).toBe(false);
+  });
+
+  it('decides repeating-decimal bounds (e.g. 2/3) with exact BigInt cross-multiplication', () => {
+    const twoThirds = { numerator: 2, denominator: 3 };
+    expect(meetsAgreementBound(2, 3, twoThirds)).toBe(true);
+    expect(meetsAgreementBound(1, 3, twoThirds)).toBe(false);
+    expect(meetsAgreementBound(666_666_666_666, 999_999_999_999, twoThirds)).toBe(true);
+    expect(meetsAgreementBound(666_666_666_665, 999_999_999_999, twoThirds)).toBe(false);
+    expect(meetsAgreementBound(2_000_000_000_000, 3_000_000_000_000, twoThirds)).toBe(true);
+    expect(meetsAgreementBound(1_999_999_999_999, 3_000_000_000_000, twoThirds)).toBe(false);
   });
 });
 
@@ -322,6 +332,154 @@ describe('evaluatePanelCalibration (pooling, familiarity stratification, panel m
     const forgedRate = JSON.parse(JSON.stringify(valid.value));
     forgedRate.measures.comprehension.allSamples.agreementRate = 0.99;
     expect(parsePanelCalibrationSummary(forgedRate).ok).toBe(false);
+  });
+
+  it('parsePanelCalibrationSummary refuses sitting-count/stratum inconsistencies and passIds.length > sittingsCount', () => {
+    const valid = evaluatePanelCalibration([
+      makeSitting({
+        sittingId: 'sitting-base',
+        familiarity: 'unfamiliar',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 18, total: 20 },
+          tasks: { agreed: 18, total: 20 },
+          truth: { agreed: 18, total: 20 },
+        },
+      }),
+    ]);
+    expect(valid.ok).toBe(true);
+    if (!valid.ok) return;
+
+    // passIds.length > sittingsCount -> refused
+    const tooManyPasses = JSON.parse(JSON.stringify(valid.value));
+    tooManyPasses.passIds = ['pass-1', 'pass-2'];
+    expect(parsePanelCalibrationSummary(tooManyPasses).ok).toBe(false);
+
+    // sittingsCount === 0 with non-zero stratum counts -> refused
+    const zeroSittingsWithCounts = JSON.parse(JSON.stringify(valid.value));
+    zeroSittingsWithCounts.sittingsCount = 0;
+    zeroSittingsWithCounts.familiarSittingsCount = 0;
+    zeroSittingsWithCounts.withoutFamiliarSittingsCount = 0;
+    zeroSittingsWithCounts.passIds = [];
+    zeroSittingsWithCounts.totalPanelMinutes = null;
+    expect(parsePanelCalibrationSummary(zeroSittingsWithCounts).ok).toBe(false);
+
+    // withoutFamiliarSittingsCount === 0 with non-zero withoutFamiliar counts -> refused
+    const zeroUnfamiliarWithCounts = JSON.parse(JSON.stringify(valid.value));
+    zeroUnfamiliarWithCounts.familiarSittingsCount = 1;
+    zeroUnfamiliarWithCounts.withoutFamiliarSittingsCount = 0;
+    expect(parsePanelCalibrationSummary(zeroUnfamiliarWithCounts).ok).toBe(false);
+
+    // familiarSittingsCount === 0 with divergent allSamples vs withoutFamiliar -> refused
+    const withBoth = evaluatePanelCalibration([
+      makeSitting({
+        sittingId: 's-u',
+        familiarity: 'unfamiliar',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 18, total: 20 },
+          tasks: { agreed: 18, total: 20 },
+          truth: { agreed: 18, total: 20 },
+        },
+      }),
+      makeSitting({
+        sittingId: 's-f',
+        familiarity: 'familiar',
+        measures: {
+          comprehension: { agreed: 10, total: 10 },
+          depth: { agreed: 10, total: 10 },
+          tasks: { agreed: 10, total: 10 },
+          truth: { agreed: 10, total: 10 },
+        },
+      }),
+    ]);
+    expect(withBoth.ok).toBe(true);
+    if (!withBoth.ok) return;
+    const zeroFamiliarDivergent = JSON.parse(JSON.stringify(withBoth.value));
+    zeroFamiliarDivergent.familiarSittingsCount = 0;
+    zeroFamiliarDivergent.withoutFamiliarSittingsCount = 2;
+    expect(parsePanelCalibrationSummary(zeroFamiliarDivergent).ok).toBe(false);
+  });
+
+  it('parsePanelCalibrationSummary refuses totalPanelMinutes > sittingsCount * PANEL_MAX_MINUTES and 1e307 overflow', () => {
+    const valid = evaluatePanelCalibration([makeSitting({ sittingId: 's-min' })]);
+    expect(valid.ok).toBe(true);
+    if (!valid.ok) return;
+
+    const overflow = JSON.parse(JSON.stringify(valid.value));
+    overflow.totalPanelMinutes = 1e307;
+    expect(parsePanelCalibrationSummary(overflow).ok).toBe(false);
+
+    const overMax = JSON.parse(JSON.stringify(valid.value));
+    overMax.totalPanelMinutes = 1441;
+    expect(parsePanelCalibrationSummary(overMax).ok).toBe(false);
+
+    const atMax = JSON.parse(JSON.stringify(valid.value));
+    atMax.totalPanelMinutes = 1440;
+    expect(parsePanelCalibrationSummary(atMax).ok).toBe(true);
+  });
+
+  it('treats all-familiar sittings (withoutFamiliarSittingsCount === 0) as calibrating and blocks wins', () => {
+    const allFamiliar = evaluatePanelCalibration([
+      makeSitting({
+        sittingId: 's-fam-only',
+        familiarity: 'familiar',
+        measures: {
+          comprehension: { agreed: 25, total: 25 },
+          depth: { agreed: 25, total: 25 },
+          tasks: { agreed: 25, total: 25 },
+          truth: { agreed: 25, total: 25 },
+        },
+      }),
+    ]);
+    expect(allFamiliar.ok).toBe(true);
+    if (!allFamiliar.ok) return;
+    expect(allFamiliar.value.familiarSittingsCount).toBe(1);
+    expect(allFamiliar.value.withoutFamiliarSittingsCount).toBe(0);
+    for (const measure of MODEL_GRADED_MEASURES) {
+      expect(allFamiliar.value.measures[measure].allSamples.status).toBe('calibrated');
+      expect(allFamiliar.value.measures[measure].withoutFamiliar.total).toBe(0);
+      expect(allFamiliar.value.measures[measure].withoutFamiliar.status).toBe('calibrating');
+      expect(allFamiliar.value.measures[measure].withoutFamiliar.agreementRate).toBeNull();
+      expect(allFamiliar.value.measures[measure].status).toBe('calibrating');
+    }
+    const gate = applyCalibrationToVerdict('win', allFamiliar.value);
+    expect(gate.effectiveVerdict).toBe('unresolved');
+    expect(gate.demotedFromWin).toBe(true);
+    expect(gate.blockedByMeasures).toEqual([...MODEL_GRADED_MEASURES]);
+  });
+
+  it('normalizes -0 to +0 in both evaluatePanelCalibration and parsePanelCalibrationSummary', () => {
+    const evalRes = evaluatePanelCalibration([
+      makeSitting({
+        sittingId: 's-neg-zero',
+        panelMinutes: -0,
+        measures: {
+          comprehension: { agreed: -0, total: -0 },
+          depth: { agreed: -0, total: 20 },
+          tasks: { agreed: -0, total: 20 },
+          truth: { agreed: -0, total: 20 },
+        },
+      }),
+    ]);
+    expect(evalRes.ok).toBe(true);
+    if (!evalRes.ok) return;
+    expect(Object.is(evalRes.value.totalPanelMinutes, 0)).toBe(true);
+    expect(Object.is(evalRes.value.measures.comprehension.allSamples.agreed, 0)).toBe(true);
+    expect(Object.is(evalRes.value.measures.comprehension.allSamples.total, 0)).toBe(true);
+    expect(Object.is(evalRes.value.measures.depth.allSamples.agreementRate, 0)).toBe(true);
+
+    const parsedNegZero = JSON.parse(
+      JSON.stringify(evalRes.value).replace(/:0(?=[,}])/gu, ':-0'),
+    );
+    expect(Object.is(parsedNegZero.totalPanelMinutes, -0)).toBe(true);
+    const parsed = parsePanelCalibrationSummary(parsedNegZero);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(Object.is(parsed.summary.totalPanelMinutes, 0)).toBe(true);
+    expect(Object.is(parsed.summary.familiarSittingsCount, 0)).toBe(true);
+    expect(Object.is(parsed.summary.measures.depth.allSamples.agreed, 0)).toBe(true);
+    expect(Object.is(parsed.summary.measures.depth.allSamples.agreementRate, 0)).toBe(true);
   });
 });
 

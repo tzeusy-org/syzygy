@@ -517,6 +517,9 @@ export function parsePanelCalibrationSummary(
   if (sittingsCount > 0 && passIds.length === 0) {
     return { ok: false, why: 'panelCalibration.passIds must be non-empty when sittingsCount > 0' };
   }
+  if (passIds.length > sittingsCount) {
+    return { ok: false, why: 'panelCalibration.passIds cannot contain more passes than sittingsCount' };
+  }
 
   const totalPanelMinutesRaw = value['totalPanelMinutes'];
   let totalPanelMinutes: number | null;
@@ -526,10 +529,21 @@ export function parsePanelCalibrationSummary(
     }
     totalPanelMinutes = null;
   } else {
-    if (typeof totalPanelMinutesRaw !== 'number' || !Number.isFinite(totalPanelMinutesRaw) || totalPanelMinutesRaw < 0) {
-      return { ok: false, why: 'panelCalibration.totalPanelMinutes must be a finite non-negative number when sittingsCount > 0' };
+    const maxMinutes = sittingsCount * PANEL_MAX_MINUTES;
+    if (
+      typeof totalPanelMinutesRaw !== 'number'
+      || !Number.isFinite(totalPanelMinutesRaw)
+      || totalPanelMinutesRaw < 0
+      || !Number.isFinite(maxMinutes)
+      || totalPanelMinutesRaw > maxMinutes
+    ) {
+      return { ok: false, why: `panelCalibration.totalPanelMinutes must be a finite non-negative number <= ${PANEL_MAX_MINUTES} per sitting` };
     }
-    totalPanelMinutes = round2(normalizeZero(totalPanelMinutesRaw));
+    const roundedMinutes = round2(normalizeZero(totalPanelMinutesRaw));
+    if (!Number.isFinite(roundedMinutes) || roundedMinutes > maxMinutes) {
+      return { ok: false, why: 'panelCalibration.totalPanelMinutes overflows finite bounds after rounding' };
+    }
+    totalPanelMinutes = roundedMinutes;
   }
 
   const measuresRaw = value['measures'];
@@ -583,6 +597,18 @@ export function parsePanelCalibrationSummary(
       || (allSamples.total - withoutFamiliar.total) < (allSamples.agreed - withoutFamiliar.agreed)
     ) {
       return { ok: false, why: `${at}: withoutFamiliar counts cannot exceed allSamples counts` };
+    }
+    if (sittingsCount === 0 && (allSamples.total !== 0 || withoutFamiliar.total !== 0)) {
+      return { ok: false, why: `${at}: stratum counts must be 0 when sittingsCount is 0` };
+    }
+    if (withoutFamiliarSittingsCount === 0 && withoutFamiliar.total !== 0) {
+      return { ok: false, why: `${at}: withoutFamiliar counts must be 0 when withoutFamiliarSittingsCount is 0` };
+    }
+    if (
+      familiarSittingsCount === 0
+      && (allSamples.total !== withoutFamiliar.total || allSamples.agreed !== withoutFamiliar.agreed)
+    ) {
+      return { ok: false, why: `${at}: allSamples must equal withoutFamiliar when familiarSittingsCount is 0` };
     }
     const recomputedStatus = combineStrataStatus(allSamples.status, withoutFamiliar.status);
     if (entry['status'] !== recomputedStatus) {
