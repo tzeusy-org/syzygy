@@ -1,4 +1,5 @@
 import type { QuantitativeCharts } from './quantitative-chart.js';
+import type { LocalProfileFlamegraphs } from './profile-flamegraph.js';
 import type { DossierDraft, DraftParagraph, EpistemicMarking } from './draft-model.js';
 
 /**
@@ -810,6 +811,7 @@ export interface LocalRenderInput {
   readonly draftLayer: LocalDraftLayer;
   readonly pillars?: LocalPillars;
   readonly quantitativeCharts?: QuantitativeCharts;
+  readonly profileFlamegraphs?: LocalProfileFlamegraphs;
   /** Every claim block of the draft (introduction, section and deep-dive paragraphs and children), by id. */
   readonly blocks: ReadonlyMap<string, LocalBlock>;
   /** The glossary: the understanding record's terminology. */

@@ -174,6 +174,7 @@ export const E2E_TESTS: readonly string[] = [
   'apps/three-surface-poc/src/polaris-generation/html-figures.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/page-sink-csp.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/pipeline-demo.test.ts',
+  'apps/three-surface-poc/src/polaris-generation/profile-flamegraphs.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/quantitative-charts.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/state.browser.test.ts',
   'apps/three-surface-poc/src/polaris-generation/walk.browser.test.ts',

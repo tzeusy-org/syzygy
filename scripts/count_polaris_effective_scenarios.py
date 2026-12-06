@@ -1438,6 +1438,27 @@ def dossier_pchrome_amendment(root: Path) -> str | None:
     return text
 
 
+def dossier_flamegraph_amendment(root: Path) -> str | None:
+    """Require the reviewed profile flamegraphs version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.flamegraph_binding(root)
+    label = "dossier profile flamegraphs adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.flamegraph_rows(root)[0]
+        path = adoption.FLAMEGRAPH_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.FLAMEGRAPH_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.FLAMEGRAPH_TAG, "dossier profile flamegraphs"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
 def dossier_subexp_amendment(root: Path) -> str | None:
     """Require the reviewed subsystem exploration version and verify its history pin."""
     import check_spec_reconciliation as adoption
@@ -1594,6 +1615,7 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.NEWCOMER_SPEC, dossier_newcomer_amendment(root)),
                         (adoption.NDEPTH_SPEC, dossier_ndepth_amendment(root)),
                         (adoption.PCHROME_SPEC, dossier_pchrome_amendment(root)),
+                        (adoption.FLAMEGRAPH_SPEC, dossier_flamegraph_amendment(root)),
                         (adoption.SUBEXP_SPEC, dossier_subexp_amendment(root))):
         if text is not None:
             sources.append((label, text))
@@ -1722,6 +1744,7 @@ def composition_inputs(root: Path) -> list[Path]:
     dossier_newcomer_amendment(root)
     dossier_ndepth_amendment(root)
     dossier_pchrome_amendment(root)
+    dossier_flamegraph_amendment(root)
     dossier_subexp_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
@@ -1742,6 +1765,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.NEWCOMER_SUBJECTS,
         *adoption.NDEPTH_SUBJECTS,
         *adoption.PCHROME_SUBJECTS,
+        *adoption.FLAMEGRAPH_SUBJECTS,
         *adoption.SUBEXP_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
@@ -1757,7 +1781,7 @@ def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_pchrome_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    before = _read_flamegraph_status(root, screening_state=screening_state, source_example_state=source_example_state)
     path = root / STATUS_PAGE_REL
     lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.SUBEXP_COUNT_SCOPE,))
     if dossier_subexp_amendment(root) is None:
@@ -1773,6 +1797,29 @@ def read_status_assertion(root: Path, *, screening_state: str,
     figure = int(match[1]), int(match[2])
     if findings or figure != (before[0], before[1] + delta):
         raise ScenarioCountError(f"{path} dossier subsystem exploration count differs from its source members")
+    return figure
+
+
+def _read_flamegraph_status(root: Path, *, screening_state: str,
+                            source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_pchrome_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.FLAMEGRAPH_COUNT_SCOPE,))
+    if dossier_flamegraph_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier profile flamegraphs count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.FLAMEGRAPH_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.flamegraph_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier profile flamegraphs count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier profile flamegraphs count differs from its source members")
     return figure
 
 
@@ -3292,6 +3339,7 @@ AMENDMENT_LABELS = (
     ("dossier_newcomer", "newcomer", "dossier newcomer probe"),
     ("dossier_ndepth", "ndepth", "dossier newcomer depth"),
     ("dossier_pchrome", "pchrome", "dossier page chrome"),
+    ("dossier_flamegraph", "flamegraph", "dossier profile flamegraphs"),
     ("dossier_subexp", "subexp", "dossier subsystem exploration"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),

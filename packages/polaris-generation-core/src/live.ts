@@ -50,3 +50,12 @@ export { pairVisibility, PUBLIC_BY_FORM_ACTS, readSourceVisibility, type SourceV
 export { QUANTITATIVE_MAX_SAMPLES, QUANTITATIVE_PRESENTATION, quantitativeFigureWidth, quantitativeLiteralSource, QUANTITATIVE_SIBLINGS, QUANTITATIVE_TIERS, type QuantitativeChart, type QuantitativeCharts, type QuantitativeEvaluation,
   type QuantitativeReason, type QuantitativeSibling, type QuantitativePosition, type QuantitativeComposition, type QuantitativeEndpoint,
   type QuantitativeStack, type QuantitativeMark, type QuantitativeAnchor, type QuantitativeLiteralAnchor } from './quantitative-chart.js';
+
+export {
+  PROFILE_FLAMEGRAPH_FORMAT, PROFILE_FLAMEGRAPH_RULE, PROFILE_LABEL_LIMIT, PROFILE_MAX_BYTES, PROFILE_MAX_DEPTH,
+  PROFILE_MAX_FIGURES, PROFILE_MAX_FRAMES, PROFILE_MAX_LINES, PROFILE_MODULE_SLOTS, PROFILE_READ_LIMIT, PROFILE_SVG_WIDTH,
+  profileCaption,
+  type LocalProfileFlamegraphs, type ProfileCandidateFile, type ProfileFileReason, type ProfileFlamegraph,
+  type ProfileFlamegraphHome, type ProfileFormat, type ProfileFrameNode, type ProfileModuleEntry, type ProfileModuleSlot,
+  type ProfileOmissionReason, type ProfileUnit,
+} from './profile-flamegraph.js';
