@@ -1,0 +1,109 @@
+{
+  "format": "polaris-benchmark-protocol-freeze/3",
+  "frozenOn": "2026-12-06",
+  "version": "polaris-benchmark-protocol/3",
+  "parts": [
+    {
+      "role": "protocol",
+      "path": "docs/polaris-generation/BENCHMARK-v3.md",
+      "sha256": "7558783f857146083781180fd99f0ac81bf8b846eac1704ce2958b5314e41afb"
+    },
+    {
+      "role": "rule",
+      "path": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "sha256": "fd82cbb92a9d8bad1c81adb6c606d5a04f0ad6b696b03a293d16d84ed90b20ca"
+    },
+    {
+      "role": "rule-v1-helpers",
+      "path": "packages/polaris-dossier/src/benchmark-win-rule.ts",
+      "sha256": "7be227b79d9120eb273b05550877c8c79e63288edcc23367c623008f876e1b08"
+    },
+    {
+      "role": "sampler",
+      "path": "scripts/benchmark_claim_sample_v3.py",
+      "sha256": "0085cfadb54297bcf74d4d3b2d22fbfc72e82a4f5ce3cc31e4e33fca54da65af"
+    },
+    {
+      "role": "tally",
+      "path": "scripts/benchmark_v3_tally.py",
+      "sha256": "58e3234b92a3c7a30a1016da547306ab3fa49aec5c82575534be89e142b66393"
+    },
+    {
+      "role": "session-runner",
+      "path": "scripts/benchmark_session.mjs",
+      "sha256": "f55dfbc32cd40715a4c821548f6d2ab73dee8fe6ad31c190055a80e3948b8601"
+    },
+    {
+      "role": "scorer-command",
+      "path": "scripts/score_benchmark_v3.mjs",
+      "sha256": "c550d953ab9f284df1a75e9f2ad0b0904f50df71f810c16a8f05e752304f7973"
+    },
+    {
+      "role": "text-converter",
+      "path": "scripts/dossier_site_to_text.py",
+      "sha256": "33e3fe3ee1c8cc1ccf316995dc3be69d0483f5bbbd6371e35d32ba146f9d1d1a"
+    },
+    {
+      "role": "page-classes",
+      "path": "scripts/dossier_page_classes.json",
+      "sha256": "baa8806cb9b5eda8e1e80a18e7228f1f69516a8fbb9b3aaf6429dded60a8fec6"
+    },
+    {
+      "role": "screened-tree",
+      "path": "scripts/dossier_pilot_screened_tree.mjs",
+      "sha256": "b43ccc7cd5c0adeb312c7444afb382013e7f243c11e900786bbeb718c969c612"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/claim-checker.txt",
+      "sha256": "534592d3aa2ddb9f6c58e163489b0ce984d2e557ed70643cb60d931e0d6c505c"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/grader.txt",
+      "sha256": "2be6d110cf4b88c9e7eba5b1fa2e75dbfe74b5b88eba4fdbc5c190349bd99b94"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/key.txt",
+      "sha256": "443dc264c5bc1cfee2665adec9705ac62a02d9714cf4acf0753aa557e68608a8"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/plain-author.txt",
+      "sha256": "a46ffbd4cc79975697011482ee599ed0ef9c2271782c86621720ee683c8ad8de"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/plain-revise.txt",
+      "sha256": "1c00b344f95744825ee5bdcb0e88ee7a44ea95323403003b00d51ce218c78e6b"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/public-questions.txt",
+      "sha256": "67884e13416189dcbf5c63169658a883a29b640f112119107a379845031bd404"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/reader-alone.txt",
+      "sha256": "e7ef08d169707cebe8470655287c81528010c60942328262891665d3368873d0"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/reader-may-ask.txt",
+      "sha256": "9c7c1309e62b07554b991ed4891c9a77bff44cf5850baf06769c13a22cb97e11"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v3/source-reader.txt",
+      "sha256": "89aaf46bddf914df7230f7dd5de641ee9bc053fc3a35f88a0e9a2af9a1fffc2a"
+    }
+  ],
+  "supersedes": {
+    "version": "polaris-benchmark-protocol/2",
+    "freeze": "docs/evidence/syzygy-5dhm-143/protocol-freeze.json",
+    "commit": "43c7e44e9fea0fb36940c16d9111d604fc248586",
+    "scored": "nothing"
+  },
+  "statement": "[Inferred] Committed before any key, reader answer, grade or claim check of protocol version 3 was made: the operator started none before this commit, and git records only what was committed. The two Redis dossier runs of the calibration were started earlier, after version 2 was frozen, at the run limits this version keeps (BENCHMARK-v3.md, Calibration). The commit that adds this record is the freeze; every later score names it, and the scorer refuses to score when any part listed here has moved."
+}

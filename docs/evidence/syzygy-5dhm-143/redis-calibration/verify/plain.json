@@ -1,0 +1,16 @@
+{
+  "text": {
+    "file": "/home/orca/.tmp/w-syzygy-5dhm.143/v3/arms/plain.md",
+    "sha256": "8c900218d42f082f936614eeb6d4f9a6db260779ce12e26ce9d61c693afba1f8",
+    "bytes": 20805
+  },
+  "run": "run-47a6dba6caca14c571958397693c47e6",
+  "tally": {
+    "quotation-verified": 11,
+    "reference-unverified": 60,
+    "path-missing": 4,
+    "quotation-not-found": 4,
+    "unanchored": 59,
+    "withheld": 3
+  }
+}
