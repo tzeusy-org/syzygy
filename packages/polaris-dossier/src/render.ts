@@ -10,8 +10,10 @@ import {
 import { isRecord, sha256 } from '@syzygy/support';
 import { collectBlocks, collectCitations, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
 import { figurePlanFindings, withoutFigurePlan } from './figure-plan.js';
-import { pagesShowingDeploymentView, withoutPageScaffolding } from './page-views.js';
+import { pagesShowingDeploymentView, PERFORMANCE_AND_COST_VIEW, withoutPageScaffolding } from './page-views.js';
 import { deploymentView } from './deployment-view.js';
+import { deriveProfileFlamegraphs, hasReadableProfileCandidates, profileFlamegraphsUnreadable } from './profile-flamegraphs.js';
+import { PROFILE_MAX_BYTES, type LocalProfileFlamegraphs, type ProfileFlamegraphHome, type QuantitativeEvaluation } from '@syzygy/polaris-generation-core/live';
 import { levelFindings, viewLevelsAt, withoutLevels } from './view-level.js';
 import { codeMarkFindings, codeMarksAt, withoutCodeMarks } from './code-marks.js';
 import { heroRegionFindings, heroRegionsAt, withoutHeroRegions } from './hero-regions.js';
@@ -36,6 +38,7 @@ import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './ex
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
+import { openBoundBodyReads, withBodyReads, type BodyReads } from './body-reads.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { importFactsDigest } from './import-facts.js';
 import { topUnitCoverage, withTopUnitCoverage } from './top-unit-coverage.js';
@@ -209,6 +212,11 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // A v26 or v27 draft's deployment pages that home no placement and carry no `viewOmitted` (version 2.77), read before the scaffolding goes; each
   // shows the deployment view, or says this render did not derive it.
   const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesShowingDeploymentView(doc) : undefined;
+  const performanceCostSections = hasChartForm(doc['schemaVersion'])
+    ? list(doc['sections']).flatMap((section) => isRecord(section) && section['pageType'] === PERFORMANCE_AND_COST_VIEW
+      && typeof section['id'] === 'string' && isRecord(section['disposition']) && section['disposition']['kind'] === 'produced'
+      ? [section['id']] : [])
+    : [];
   doc = withoutPageScaffolding(withoutFigurePlan(doc));
   // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
   // other reader is handed the draft without them.
@@ -267,6 +275,8 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
       run, revision: draftRev.revision, pinned, repositoryId: subject.repository.repositoryId, reader, isSecretPath: secretPathOf(screen),
       policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
     }),
+    // Its own 1 MiB session, not the one `renderBodyMembers` opens later: the maps are read at one of two points (before the draft's bases
+    // for a v15 draft, after them otherwise), so sharing would hold a session open across the steps between.
     manifestFacts: await renderManifestFacts(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader),
   });
   // A v15 draft's bases (version 2.35) are drawn from the maps as this render derives them, so for it alone the maps are read before the
@@ -298,21 +308,10 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const model = hasModelForm(doc['schemaVersion']) ? localModelOf(modelDoc, drawnEnd) : undefined;
   const systemMap = hasArchitectureMapForm(doc['schemaVersion'])
     ? renderArchitecture(doc, pinned, manifestFacts, draftRev.check, derived, screen, opened.contentClasses, input) : undefined;
-  // Version 2.38 (syzygy-5dhm.45): the declared test names, derived here the same way, for the test-names reference page.
-  const testNames = await renderTestNames(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
-  // Version 2.43 (syzygy-5dhm.46): the rough-edge markers, derived here the same way, for the rough-edges reference page; version 2.48
-  // (syzygy-5dhm.119): the documents' paths and identifiers, resolved here the same way, for the docs-and-code page. Both read their
-  // bodies one at a time through one session of the same bounded reader (syzygy-5dhm.138), so the store is opened once, not per file.
-  const bodies = openBodyReads(subject.clone.path, pinned, deps);
-  let roughEdges: RoughEdges, docsAndCode: DocsAndCode;
-  try {
-    roughEdges = await renderRoughEdges(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, bodies.read);
-    docsAndCode = await renderDocsAndCode(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, bodies.read);
-  } finally {
-    await bodies.close();
-  }
-  // Version 2.61 (syzygy-5dhm.47): the changelog timeline, derived here the same way, for the timeline reference page.
-  const changelogTimeline = await renderChangelogTimeline(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
+  // The declared test names (version 2.38, syzygy-5dhm.45), the rough-edge markers (2.43, syzygy-5dhm.46), the documents' paths and
+  // identifiers (2.48, syzygy-5dhm.119) and the changelog timeline (2.61, syzygy-5dhm.47), each derived here the same way for its
+  // reference page, through one blob session of one bounded reader (syzygy-5dhm.138, syzygy-5dhm.141).
+  const { testNames, roughEdges, docsAndCode, changelogTimeline } = await renderBodyMembers(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.80 (syzygy-5dhm.77): the salience ranking, computed from the derived structure, the rendered revision's stored import facts
   // and the test names above; it reads no blob.
   const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
@@ -335,13 +334,13 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
+  const evaluationBinding = { run: opened.runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(now).toISOString() };
   const quantitativeCharts = hasChartForm(doc['schemaVersion']) && input.local.draftLayer.state === 'editorial-draft' ? (() => {
-    const binding = { run: opened.runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(now).toISOString() };
     const evidence = evaluateChartEvidence(doc, {
-      binding, screen, classes: opened.contentClasses, algorithm: reader.algorithm, admitted: derived.admitted,
+      binding: evaluationBinding, screen, classes: opened.contentClasses, algorithm: reader.algorithm, admitted: derived.admitted,
       excluded: new Set(derived.citedBlobs.flatMap((blob) => blob.path !== null && blob.outcome !== 'admitted' ? [blob.path] : [])),
       counts: { stage: 'rebuild', fresh: deriveTreeFacts(derived.listedTree, secretPathOf(screen)), kept: derivedStructure },
-      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
+      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(evaluationBinding) }),
       literalReachable: (anchor) => quantitativeLiteralSource(input.sources, anchor) !== undefined,
       estimateStanding: (claim) => {
         const block = input.local.blocks.get(claim);
@@ -350,9 +349,12 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
         return 'missing-evidence';
       },
     });
-    return projectQuantitativeCharts(binding, evidence);
+    return projectQuantitativeCharts(evaluationBinding, evidence);
   })() : undefined;
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const profileFlamegraphs = hasPillarForm(doc['schemaVersion']) && input.local.draftLayer.state === 'editorial-draft'
+    ? await renderProfileFlamegraphs(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, evaluationBinding, profileFlamegraphHome(input.local, performanceCostSections))
+    : undefined;
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -513,10 +515,11 @@ function establishedAtCheck(run: string, revision: number, derivedStructure: Loc
   return { directories: derivedStructure.state === 'derived', units };
 }
 
-/** The render's own manifest-facts member (version 2.9): the tree listed by `reader`, each manifest read alone through a second pinned
- * reader on the same clone whose object bound is `MANIFEST_BLOB_LIMIT`; `unknown` where the tree cannot be listed. */
+/** The render's own manifest-facts member (version 2.9): the tree listed by `reader`, each manifest read alone, through `read` where the
+ * caller shares one, else through one blob session of a second pinned reader on the same clone whose object bound is `MANIFEST_BLOB_LIMIT`
+ * (`openBodyReads`); `unknown` where the tree cannot be listed. */
 export async function renderManifestFacts(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<ManifestFacts> {
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<ManifestFacts> {
   let entries: readonly TreeEntry[];
   try {
     entries = await reader.listTree();
@@ -524,14 +527,13 @@ export async function renderManifestFacts(clonePath: string, pinned: string, dep
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return manifestFactsUnknown(cause.reason);
   }
-  const manifestReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-  return deriveManifestFacts({ entries, screen, consented, read: async (manifestPath) => (await manifestReader.readBlobs([manifestPath]))[0]! });
+  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveManifestFacts({ entries, screen, consented, read: own }));
 }
 
-/** The render's own test-names member (version 2.42): as `renderManifestFacts`, each test file read alone through its own pinned reader
- * whose object bound is `MANIFEST_BLOB_LIMIT`; `unknown` where the tree cannot be listed. */
+/** The render's own test-names member (version 2.42): as `renderManifestFacts`, each test file read alone; `unknown` where the tree cannot
+ * be listed. */
 export async function renderTestNames(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<TestNames> {
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<TestNames> {
   let entries: readonly TreeEntry[];
   try {
     entries = await reader.listTree();
@@ -539,18 +541,31 @@ export async function renderTestNames(clonePath: string, pinned: string, deps: P
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return testNamesUnknown(cause.reason);
   }
-  const testReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-  return deriveTestNames({ entries, screen, consented, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });
+  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveTestNames({ entries, screen, consented, read: own }));
 }
 
-/** One reader bound at `MANIFEST_BLOB_LIMIT` on the clone, read one blob per call (syzygy-5dhm.138). Where the reader offers a blob
- * session, every call goes through one session, which opens the object store once and still re-hashes each blob's way down from the
- * pinned commit under a fresh per-call budget; otherwise each call is `readBlobs([path])`. What either returns or refuses is the same. */
-export function openBodyReads(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>): { readonly read: (path: string) => Promise<VerifiedBlob>; readonly close: () => Promise<void> } {
-  const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-  const session = reader.openBlobSession?.();
-  if (session === undefined) return { read: async (blobPath) => (await reader.readBlobs([blobPath]))[0]!, close: async () => undefined };
-  return { read: (blobPath) => session.readBlob(blobPath), close: () => session.close() };
+/** One reader bound at `MANIFEST_BLOB_LIMIT` on the clone, read one blob per call through one blob session where the reader offers one
+ * (`body-reads.ts`, syzygy-5dhm.138). */
+export function openBodyReads(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>): BodyReads {
+  return openBoundBodyReads(deps.openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT);
+}
+
+/** The render's single-blob members after its maps: test names, rough edges, docs and code, and the changelog timeline, every body read
+ * through one session of one reader bound at `MANIFEST_BLOB_LIMIT` (syzygy-5dhm.141), so the object store is opened once for all four. */
+export async function renderBodyMembers(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }):
+  Promise<{ readonly testNames: TestNames; readonly roughEdges: RoughEdges; readonly docsAndCode: DocsAndCode; readonly changelogTimeline: ChangelogTimeline }> {
+  const bodies = openBodyReads(clonePath, pinned, deps);
+  try {
+    return {
+      testNames: await renderTestNames(clonePath, pinned, deps, screen, consented, reader, bodies.read),
+      roughEdges: await renderRoughEdges(clonePath, pinned, deps, screen, consented, reader, bodies.read),
+      docsAndCode: await renderDocsAndCode(clonePath, pinned, deps, screen, consented, reader, bodies.read),
+      changelogTimeline: await renderChangelogTimeline(clonePath, pinned, deps, screen, consented, reader, bodies.read),
+    };
+  } finally {
+    await bodies.close();
+  }
 }
 
 /** The render's own rough-edges member (version 2.43): as `renderTestNames`, each source file read alone, through `read` where the
@@ -564,9 +579,7 @@ export async function renderRoughEdges(clonePath: string, pinned: string, deps: 
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return roughEdgesUnknown(cause.reason);
   }
-  if (read !== undefined) return deriveRoughEdges({ entries, screen, consented, read });
-  const own = openBodyReads(clonePath, pinned, deps);
-  try { return await deriveRoughEdges({ entries, screen, consented, read: own.read }); } finally { await own.close(); }
+  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveRoughEdges({ entries, screen, consented, read: own }));
 }
 
 /** The render's own docs-and-code member (version 2.48): as `renderRoughEdges`, each document and code file read alone, through `read`
@@ -581,15 +594,13 @@ export async function renderDocsAndCode(clonePath: string, pinned: string, deps:
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return docsAndCodeUnknown(cause.reason);
   }
-  if (read !== undefined) return deriveDocsAndCode({ entries, screen, consented, read });
-  const own = openBodyReads(clonePath, pinned, deps);
-  try { return await deriveDocsAndCode({ entries, screen, consented, read: own.read }); } finally { await own.close(); }
+  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveDocsAndCode({ entries, screen, consented, read: own }));
 }
 
-/** The render's own changelog timeline (version 2.61): as `renderRoughEdges`, each changelog file read alone through its own pinned reader
- * whose object bound is `MANIFEST_BLOB_LIMIT`; `unknown` where the tree cannot be listed. */
+/** The render's own changelog timeline (version 2.61): as `renderRoughEdges`, each changelog file read alone; `unknown` where the tree
+ * cannot be listed. */
 export async function renderChangelogTimeline(clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
-  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }): Promise<ChangelogTimeline> {
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> }, read?: (path: string) => Promise<VerifiedBlob>): Promise<ChangelogTimeline> {
   let entries: readonly TreeEntry[];
   try {
     entries = await reader.listTree();
@@ -597,8 +608,7 @@ export async function renderChangelogTimeline(clonePath: string, pinned: string,
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     return changelogTimelineUnknown(cause.reason);
   }
-  const changelogReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-  return deriveChangelogTimeline({ entries, screen, consented, read: async (filePath) => (await changelogReader.readBlobs([filePath]))[0]! });
+  return withBodyReads(read, () => openBodyReads(clonePath, pinned, deps), (own) => deriveChangelogTimeline({ entries, screen, consented, read: own }));
 }
 
 /** The render's own limits-and-defaults member (version 2.62): as `renderDocsAndCode`, through its own pinned reader whose object bound is
@@ -614,6 +624,46 @@ export async function renderLimits(clonePath: string, pinned: string, deps: Pick
   }
   const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
   return deriveLimits({ entries, screen, consented, readMany: (paths) => bodyReader.readBlobs(paths) });
+}
+
+/** Choose the home for committed-profile flamegraphs (version 2.99): the first produced section covering the `performance-and-cost`
+ * pillar, else the first produced `performance-and-cost` page-type section, else the `performance-and-cost` pillar entry itself. */
+function profileFlamegraphHome(local: LocalRenderInput, performanceCostSections: readonly string[]): ProfileFlamegraphHome {
+  const produced = new Set(local.draft.sections.filter((section) => section.disposition.kind === 'produced').map((section) => section.id));
+  if (local.pillars?.kind === 'accounted') {
+    const perf = local.pillars.rows.find((row) => row.id === PERFORMANCE_AND_COST_VIEW);
+    if (perf?.disposition === 'covered') {
+      const target = perf.sections.find((id) => produced.has(id));
+      if (target !== undefined) return { kind: 'section', target };
+    }
+  }
+  const typed = performanceCostSections.find((id) => produced.has(id));
+  if (typed !== undefined) return { kind: 'section', target: typed };
+  return { kind: 'pillar', target: PERFORMANCE_AND_COST_VIEW };
+}
+
+/** Committed-profile flamegraphs derived at render time (version 2.99, syzygy-ea4w.10): reads screened profile blobs through a reader
+ * bound at `PROFILE_MAX_BYTES`, opening no blob session when no readable candidate profile exists in the pinned tree. */
+export async function renderProfileFlamegraphs(
+  clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> },
+  evaluation: QuantitativeEvaluation, home: ProfileFlamegraphHome,
+): Promise<LocalProfileFlamegraphs> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return profileFlamegraphsUnreadable(evaluation, home, cause.reason);
+  }
+  if (!hasReadableProfileCandidates(entries, screen, consented)) {
+    return deriveProfileFlamegraphs({
+      entries, screen, consented, evaluation, home,
+      read: async () => { throw new Error('profile flamegraphs: unexpected blob read with no admitted candidate'); },
+    });
+  }
+  return withBodyReads(undefined, () => openBoundBodyReads(deps.openReader, clonePath, pinned, PROFILE_MAX_BYTES),
+    (read) => deriveProfileFlamegraphs({ entries, screen, consented, evaluation, home, read }));
 }
 
 /** Write the site into a new numbered directory under `site/`, through a staging directory renamed into place only when every file is

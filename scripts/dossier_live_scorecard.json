@@ -1,0 +1,106 @@
+{
+  "format": "polaris-live-scorecard-questions/1",
+  "version": 1,
+  "bead": "syzygy-3efd.57",
+  "status": "Frozen instrument of a local tool, not authority and not a specification. A score is advice: never a readiness input, a verdict or a gate. Any edit to this file changes its SHA-256, so a grade written against these bytes judges no run scored under the new ones; change the questions only by writing version 2 beside this file. A separate instrument from the question file of syzygy-5dhm.21 (packages/polaris-generation-core/src/question-file.ts): that file holds the questions that reach authoring, reader and comparison roles; these are for a grader alone, per repository shape, and never reach an author.",
+  "protocol": {
+    "runs": "Only the owner starts a dossier run and gives its consent, in person at a terminal (REQ-polaris-generation-046). This tool starts no run, opens no run-*.agents or run-*.sessions directory and reads only the closed Execution Record (record.json) of each finished run it is given.",
+    "grading": "One fresh grader session per run, which has seen no other run's site, reads that run's rendered site and answers, for each question of the run's shape, whether the site answers it: answered (a newcomer could act on the answer with the site alone), partial (the site starts the answer but leaves a step the reader must find elsewhere) or missed. The grader writes only the marks, in a grade record (format polaris-live-scorecard-grade/1) naming the run and this file's SHA-256; no answer text, quotation or page text goes into the record. A model grader's marks are Inferred.",
+    "score": "answeredShare is answered over graded questions; partial is counted and never credited. A run pinned to a commit other than its entry's is listed apart and left out of every share. An entry or kind with no graded run is Unknown, never zero, and carries no count beside its Unknown."
+  },
+  "policy": {
+    "rule": "A run is scored only when its subject binds a successor of the version 1 declared-source policy (syzygy-3efd.24), named here by path, version and SHA-256. A run bound to version 1 measures the old reach and is listed as not scored.",
+    "admitted": [
+      {
+        "path": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v2.json",
+        "policyVersion": "dossier-declared-source/2.0.0",
+        "sha256": "8c10531f57d129ad5d402e53d7d9fdc741387f6eaab701bbdb46419181b11967"
+      },
+      {
+        "path": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json",
+        "policyVersion": "dossier-declared-source/3.0.0",
+        "sha256": "1b9726884376922805fc8ebd973bdb4dc25ff54464264cdb995662806117a16e"
+      },
+      {
+        "path": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v4.json",
+        "policyVersion": "dossier-declared-source/4.0.0",
+        "sha256": "d3abcb31c98bfd303c2bf477cc461787cacf26811cb640d925da1de347246da9"
+      }
+    ]
+  },
+  "corpus": {
+    "source": "The five repositories of syzygy-3efd.15, at the commits that record measured: docs/evidence/syzygy-3efd-15/citable-share-2026-11-21.json, SHA-256 b0ac24ec4a630378418a6a071530bc2c8f88ca54f3aa3e63f5cf95a0e784e583. corpusV2Entry names the same repository's entry in docs/polaris-generation/dossier-corpus-v2.json where it has one (null where it has none); that corpus pins its own commits and its pass rule is separate.",
+    "entries": [
+      {
+        "id": "L1",
+        "repository": "https://github.com/BurntSushi/ripgrep",
+        "commit": "4e588dd8b27693797984a71ee62aea1a9013c23b",
+        "shape": "command-line-tool",
+        "corpusV2Entry": "C03"
+      },
+      {
+        "id": "L2",
+        "repository": "https://github.com/pallets/flask",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+        "shape": "library",
+        "corpusV2Entry": null
+      },
+      {
+        "id": "L3",
+        "repository": "https://github.com/excalidraw/excalidraw",
+        "commit": "2c3dcc06ec807e81ab9437eceb1a8f7a3c590743",
+        "shape": "front-end-monorepo",
+        "corpusV2Entry": "C05"
+      },
+      {
+        "id": "L4",
+        "repository": "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+        "commit": "577ad620abe00da27a3a0f1e5acee041959fb3be",
+        "shape": "infrastructure-module",
+        "corpusV2Entry": "C07"
+      },
+      {
+        "id": "L5",
+        "repository": "https://github.com/ageron/handson-ml3",
+        "commit": "ef1c9f5ab11083584635b9b3a7846f49c58a6084",
+        "shape": "notebooks-and-data",
+        "corpusV2Entry": null
+      }
+    ]
+  },
+  "marks": ["answered", "partial", "missed"],
+  "kinds": ["using", "working", "when", "extending"],
+  "kindsBasis": "The four reader questions of the page kinds in openspec/changes/polaris-lean-rescope/design.md (Using it, How it works, When to use it, Extending it): a question asks what a reader needs, never which page or section carries it.",
+  "shapes": {
+    "command-line-tool": [
+      { "id": "cli-using", "kind": "using", "text": "What command do I type to get a first useful result, on what input, and what does it print?" },
+      { "id": "cli-working", "kind": "working", "text": "What happens between reading the arguments and printing the result, in the order it happens?" },
+      { "id": "cli-when", "kind": "when", "text": "When would I reach for this tool instead of a familiar alternative, and which documented limit could stop me?" },
+      { "id": "cli-extending", "kind": "extending", "text": "Where would I add a new option or behaviour, and what must the change preserve?" }
+    ],
+    "library": [
+      { "id": "lib-using", "kind": "using", "text": "What is the smallest program that uses the library to get a useful result, and what do I install first?" },
+      { "id": "lib-working", "kind": "working", "text": "What does the library do between my call and the value or response I get back?" },
+      { "id": "lib-when", "kind": "when", "text": "What kind of project is the library for, and which documented limit or trade-off affects choosing it?" },
+      { "id": "lib-extending", "kind": "extending", "text": "Where does the library let me plug in my own behaviour, and what contract must that code keep?" }
+    ],
+    "front-end-monorepo": [
+      { "id": "web-using", "kind": "using", "text": "How do I run the application locally or embed it in my own page, and what do I see first?" },
+      { "id": "web-working", "kind": "working", "text": "Which packages make up the workspace, and how does one user action travel through them to the screen?" },
+      { "id": "web-when", "kind": "when", "text": "What is the application for, and which documented limit affects using or embedding it?" },
+      { "id": "web-extending", "kind": "extending", "text": "Where would I make a change to one feature, and how does the repository check that change?" }
+    ],
+    "infrastructure-module": [
+      { "id": "iac-using", "kind": "using", "text": "What is the smallest configuration that calls the module, and what resources does it create?" },
+      { "id": "iac-working", "kind": "working", "text": "How do the module's inputs decide which resources are created and how they connect?" },
+      { "id": "iac-when", "kind": "when", "text": "What network layout is the module for, and which documented limit or cost should I plan around?" },
+      { "id": "iac-extending", "kind": "extending", "text": "Where would I add an input or resource, and how does the repository verify the change?" }
+    ],
+    "notebooks-and-data": [
+      { "id": "nb-using", "kind": "using", "text": "How do I set up an environment and run the first notebook end to end?" },
+      { "id": "nb-working", "kind": "working", "text": "How are the notebooks ordered, and what data does each one read or produce?" },
+      { "id": "nb-when", "kind": "when", "text": "Who is the collection for, and which documented requirement (hardware, data download, versions) could stop me?" },
+      { "id": "nb-extending", "kind": "extending", "text": "Where would I correct or add a notebook, and what must stay consistent with the others?" }
+    ]
+  }
+}

@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 import { findBrowserExecutable, launchBrowser, type Browser } from '../cdp-browser.js';
 import { lineCitationInput, navigationInput, readingInput, splitLineCitationInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
+import { DOSSIER_STYLE } from './dossier-style-tokens.js';
 
 const executable = findBrowserExecutable();
 /** Per figure: its drawn width, its laid-out width (the SVG's width attribute), whether its box holds it with no sideways scroll, and the
@@ -39,6 +40,20 @@ it.skipIf(executable === undefined)('folds the navigation, keeps diagram labels 
         // Every figure, the plain chain, the loop and the pair, is stacked top to bottom and drawn at its laid-out 248 px, never scaled, and
         // fits its box at both widths with no sideways scroll (syzygy-3efd.19, syzygy-3efd.66).
         expect(await page.evaluate(FIGURES), `${width} px`).toEqual([0, 1, 2].map(() => [248, 248, true, width === 390 ? 261 : 966]));
+        // The review-status region's top margin equals the section-break token at both 1440 and 390 (syzygy-ea4w.9), with no stacked h2 margin.
+        const reviewStatus = await page.evaluate<{ marginTop: string; h2MarginTop: string; expectedPx: string }>(
+          `(() => {
+            const box = document.querySelector('.review-status');
+            const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+            return {
+              marginTop: getComputedStyle(box).marginTop,
+              h2MarginTop: getComputedStyle(box.querySelector('h2')).marginTop,
+              expectedPx: (rootPx * ${parseFloat(DOSSIER_STYLE.spacing.section)}) + 'px',
+            };
+          })()`,
+        );
+        expect(reviewStatus.marginTop, `${width} px review-status margin-top`).toBe(reviewStatus.expectedPx);
+        expect(reviewStatus.h2MarginTop, `${width} px review-status h2 margin-top`).toBe('0px');
       }
       await page.setViewport(1440, 900);
       await page.navigate(pathToFileURL(join(directory, 'index.html')).href);
@@ -143,7 +158,7 @@ it.skipIf(executable === undefined)('keeps every dossier reading page oriented a
   const directory = await mkdtemp(join(tmpdir(), 'polaris-wayfinding-'));
   const order = [
     'index.html', 'find-by-task.html', 'name-index.html', 'deep-dives/why-detail.html',
-    'poles/2.html', 'deep-dives/words-detail.html', 'poles/3.html', 'contents.html', 'glossary.html',
+    'poles/2.html', 'deep-dives/words-detail.html', 'poles/3.html', 'glossary.html',
     'sources/index.html', 'maps/directories.html', 'maps/units.html', 'maps/ci.html', 'maps/infrastructure.html',
     'understanding.html', 'size-report.html', 'appendix.html',
   ];
@@ -318,7 +333,7 @@ it.skipIf(executable === undefined)('fits every dossier page at 390 by 844 and s
   ] as const);
   const { files } = renderLocalDossier({ sources: [...sources, pathOnlySource, quotedSource], local: layoutFixture });
   const pages = [...files].filter(([path]) => path.endsWith('.html'));
-  expect(pages).toHaveLength(23);
+  expect(pages).toHaveLength(22);
   expect(pages.map(([path]) => path)).toEqual(expect.arrayContaining([...longText.keys()]));
   expect(JSON.parse(files.get('machine.json')!).reviewStatus).toEqual(reviewStatus);
   const directory = await mkdtemp(join(tmpdir(), 'polaris-review-reflow-'));

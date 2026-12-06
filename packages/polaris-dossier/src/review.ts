@@ -122,12 +122,13 @@ export const DESIGN_REVIEW_INFERRED: readonly string[] = Object.freeze([
   'that the verdict was written by the session declared for it, and the session identifier itself',
 ]);
 
-/** What stays Inferred about a newcomer probe however its answers validate (version 2.82). */
+/** What stays Inferred about a newcomer probe however its answers validate (versions 2.82 and 2.98). */
 export const NEWCOMER_INFERRED: readonly string[] = Object.freeze([
   'every answer, and every "cannot answer", is the newcomer session\'s own: Syzygy checks the answers for shape and completeness, and that each cited location is a section of a packet page (Observed, as reported), never for truth, and grades none of them',
   'that the newcomer session read the packet Syzygy emitted, unaltered, and nothing else: not the repository, the drafts or any knowledge of the project, and that it is no session of this run under another identifier',
   'that the session was a top-level session the operator started, in the launch form declared, and not a subagent or process of the authoring session',
   'that the answers were written by the session declared for them, and the session identifier itself',
+  'that the reader answered each question from its own read (30 seconds, 5 minutes or everything) and nothing deeper: Syzygy checks only that a shorter-read citation names a section that read shows (Observed, as reported) (version 2.98)',
 ]);
 
 /** The sessions a newcomer must differ from (version 2.82): every session of the run that has seen the project. */
@@ -472,7 +473,7 @@ export async function newcomerProbeOfRecord(
     return problems.length === 0 ? undefined : `newcomer answers ${number} no longer validate against the packet built from these pages (${problems.map((problem) => problem.kind).join(', ')}); a change to the pages outside the review-status region retires them`;
   }, recheck);
   if (!checked.ok) return { counts: false, why: checked.why };
-  return { counts: true, number: checked.number, session: checked.session, packetSha256: built.sha256, answers: answersOfRecord(checked.verdict) };
+  return { counts: true, number: checked.number, session: checked.session, packetSha256: built.sha256, answers: answersOfRecord(checked.verdict), depthMarked: built.depthMarked };
 }
 
 export { LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION };

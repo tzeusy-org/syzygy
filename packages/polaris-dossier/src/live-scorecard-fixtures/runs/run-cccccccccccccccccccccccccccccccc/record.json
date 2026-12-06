@@ -1,0 +1,44 @@
+{
+  "format": "polaris-dossier-execution-record/2",
+  "runId": "run-cccccccccccccccccccccccccccccccc",
+  "mode": "operator-agent",
+  "label": "Inferred",
+  "closedAt": "2026-12-06T00:00:00.000Z",
+  "subject": {
+    "repository": {
+      "url": "https://github.com/pallets/flask",
+      "repositoryId": "repository:fixture",
+      "role": "observed-source"
+    },
+    "clone": {
+      "path": "/fixture/CANARY-CLONE-PATH",
+      "declaredBy": "operator",
+      "label": "Inferred",
+      "use": "read"
+    },
+    "pinnedRevision": {
+      "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+      "label": "fixture",
+      "pinnedAt": "2026-12-05T00:00:00.000Z"
+    },
+    "screeningPolicy": {
+      "path": ".syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v4.json",
+      "commit": "ffffffffffffffffffffffffffffffffffffffff",
+      "policyId": "polaris-butlers-project-shape-secrets",
+      "policyVersion": "dossier-declared-source/4.0.0",
+      "sha256": "d3abcb31c98bfd303c2bf477cc461787cacf26811cb640d925da1de347246da9"
+    }
+  },
+  "reportedCommands": {
+    "label": "Inferred",
+    "count": 1,
+    "commands": [
+      {
+        "position": 1,
+        "id": "c1",
+        "command": "CANARY-COMMAND-TEXT",
+        "workingDirectory": "."
+      }
+    ]
+  }
+}

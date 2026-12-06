@@ -73,11 +73,11 @@ describe('the rough-edges reference page (version 2.43)', () => {
     expect(page).not.toContain('href="https://');
   });
 
-  it('links the page from the contents page and names the member in the machine view', () => {
+  it('links the page from the persistent navigation and names the member in the machine view', () => {
     const files = site(MEMBER);
-    expect(files.get('contents.html')).toContain(`<li><a href="${PAGE}">Rough edges</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="${PAGE}">Rough edges</a></li>`);
     // The last of the reference items: here, with no computed maps and no test-names page, right after Sources (R-ROUGH-EDGES-1 F7).
-    expect(files.get('contents.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Rough edges</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Rough edges</a></li>`);
     const machine = JSON.parse(files.get('machine.json')!) as { roughEdges: { page: string; state: string; markers: unknown[] } };
     expect([machine.roughEdges.page, machine.roughEdges.state, machine.roughEdges.markers.length]).toEqual([PAGE, 'derived', 4]);
   });
@@ -86,7 +86,7 @@ describe('the rough-edges reference page (version 2.43)', () => {
     const input = readingInput();
     const testNames = { format: 'polaris-dossier-test-names/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' } as const;
     const files = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived, testNames, roughEdges: MEMBER } }).files;
-    expect(files.get('contents.html')).toContain('<li><a href="reference/test-names.html">Test names</a></li><li><a href="reference/rough-edges.html">Rough edges</a></li>');
+    expect(files.get('index.html')).toContain('<li><a href="reference/test-names.html">Test names</a></li><li><a href="reference/rough-edges.html">Rough edges</a></li>');
   });
 
   it('says counts are never a total when files are left out for a secret path and none is Unknown (R-ROUGH-EDGES-1 F10)', () => {
