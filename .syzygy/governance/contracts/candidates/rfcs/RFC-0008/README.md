@@ -16,12 +16,11 @@ tags: [work-state-vocabulary, reconciliation-chain, cost, provenance, compaction
 
 # RFC 0008 — Trajectory (Work Surface)
 
-**Status:** Proposed foundational contract (self-declaration at authoring
-time). Effective status is established solely by an owner-act record binding
-each module file's exact content digest — either owner-adopted (bootstrap,
-uncorrelated) or Syzygy-verified, with the exact provenance state always
-visible (RFC3-16). Absent such a record, this
-contract binds nothing.
+**Status:** Accepted under the foundational Wave B act. The founding
+act and its exact digest are historical evidence. Current amendments
+take effect under VIS-4 and RFC3-16 through the adoption recorded on the
+default branch. The applicable provenance is shown under RFC3-16(c).
+The package's `status_source` metadata points to its foundational act record.
 
 **Date:** 2026-07-30 (amended through 2026-08-02; compacted and split into a
 package at rev10). **Rationale, amendment history, rejected alternatives, the
@@ -340,8 +339,8 @@ implementation work may be scheduled.
 - Its clause-to-requirement coverage matrix must cover **every clause of this
   contract other than RFC8-32 itself, across all three modules** — not module
   3 alone, and not a range that stops moving when a clause is appended.
-- RFC8-32 also fixes the home and the provenance gate of the reviewed N/A
-  judgment; the clause states both.
+- RFC8-32 also fixes the reviewed N/A judgment's home in `decisions/` and
+  its adoption under VIS-4 and RFC3-16(a).
 
 ---
 

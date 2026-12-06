@@ -43,9 +43,9 @@ them apart.
 
 | | What it is | Where it comes from |
 |---|---|---|
-| **Desired state** | what should be true | human-approved specifications and doctrine |
+| **Desired state** | what should be true | owner-adopted doctrine and specifications agents adopt within it (VIS-4) |
 | **Observed state** | what is true | code, tests, CI, runtime — captured as **evidence** |
-| **Execution state** | what was *done* | runs, merges, work lifecycle |
+| **Execution state** | what work was scheduled or carried out | work lifecycle and execution runs |
 
 Execution state never stands in for either of the others. The computed
 **difference** between desired and observed state — gaps, contradictions, and
@@ -55,14 +55,14 @@ Unknowns — is what generates work, and agent fleets do that work.
 flowchart LR
     Desired["Desired state<br/>(specs, declarations)"]
     Observed["Observed state<br/>(code + captured evidence)"]
-    Exec["Execution state<br/>(runs, merges, work lifecycle)"]
+    Exec["Execution state<br/>(runs, work lifecycle)"]
     Diff["Difference<br/>gaps · contradictions · Unknowns"]
     Fleet["Agent fleets"]
     Desired --> Diff
     Observed --> Diff
     Diff -->|"work, once approved"| Fleet
     Fleet -->|recorded as| Exec
-    Exec -->|"merged changes — evidence, never proof"| Observed
+    Fleet -->|"changes code, observed again"| Observed
 ```
 
 ## One shared project model, and what looks at it
