@@ -767,13 +767,7 @@ describe('render', () => {
         expect(folded.endsWith('</ol></details>'), file).toBe(true);
       }
     }
-    const contents = files.get('contents.html')!.split('<section id="contents">')[1]!.split('</section>')[0]!;
-    const heading = contents.indexOf('<h2 id="about-this-run">About this run</h2>');
-    expect(heading).toBeGreaterThan(0);
-    for (const path of report) {
-      expect(contents.indexOf(`href="${path}"`), path).toBeGreaterThan(heading);
-    }
-    expect(contents.indexOf('href="sources/index.html"')).toBeLessThan(heading);
+    expect(files.has('contents.html')).toBe(false);
   });
 
   it('folds exactly the pages the one page-class definition classes as run pages (scripts/dossier_page_classes.json, syzygy-5dhm.136)', async () => {
@@ -798,9 +792,7 @@ describe('render', () => {
         expect(linked, file).toEqual(runPages);
       }
     }
-    const contents = files.get('contents.html')!.split('<section id="contents">')[1]!.split('</section>')[0]!;
-    const after = contents.slice(contents.indexOf('<h2 id="about-this-run">About this run</h2>'));
-    expect([...after.matchAll(/href="([^"#]*)/gu)].map(match => match[1]!)).toEqual(runPages);
+    expect(files.has('contents.html')).toBe(false);
   });
 
   it('opens each run report and account part with the fixture’s actual population counts', async () => {
@@ -1062,7 +1054,7 @@ describe('render', () => {
     // A narrative page's legend explains the dagger (dossier spec v1.5), once.
     expect(reading.split('<span class="legend-sample">\u2020N</span> on a citation counts the N lines of that citation\'s file that screening withheld.').length - 1).toBe(1);
     expect(reading).not.toContain('<p class="redaction-legend">');
-    expect(site.get('contents.html')!).not.toContain('<p class="redaction-legend">');
+    expect(site.get('glossary.html')!).not.toContain('<p class="redaction-legend">');
   });
 
   // P-116 (screening scope version 5, C): a redacted body the project-documentation exemption admitted is scanned at a page that cannot
@@ -1471,7 +1463,7 @@ describe('render: figure homes (schema v5)', () => {
     expect(index.indexOf('</header>')).toBeLessThan(index.indexOf(caption('zq-overview figure')));
     expect(index.indexOf(caption('zq-overview figure'))).toBeLessThan(index.indexOf('<section id="section-core-ideas"'));
     // In a region of its own at reading level 1, carrying no topics, that holds the overview figure and nothing else.
-    const region = index.slice(index.indexOf('<section id="overview-figures"'), index.indexOf('<section id="section-core-ideas"'));
+    const region = index.slice(index.indexOf('<section id="overview-figures"'), index.indexOf('<nav class="overview-computed-maps"'));
     expect(region.startsWith('<section id="overview-figures" data-reading-level="1" data-topics="">')).toBe(true);
     expect(region.endsWith('</section>')).toBe(true);
     expect(count(region, '<figure')).toBe(1);
@@ -1780,10 +1772,10 @@ describe('rendered-design review (S9b)', () => {
     const leaky: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'index.html' ? page.replace('</main>', `<p>${input.local.reviewStatus.map((item) => item.text).join(' ')}</p></main>`) : page])) });
     expect(await renderRun(run, renderDeps({ renderer: leaky }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'stating the rendered-design review in the review-status region changed the pages outside that region, so the review of record cannot be decided from them' } });
     // A page with no region, or two, cannot be compared outside it.
-    const bare: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'contents.html' ? page.replace(REGION, '') : page])) });
-    expect(await renderRun(run, renderDeps({ renderer: bare }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'the rendered pages cannot be compared outside the review-status region: contents.html does not hold exactly one review-status region' } });
-    const twice: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'contents.html' ? page.replace('</main>', `${regionOf(page)}</main>`) : page])) });
-    expect(await renderRun(run, renderDeps({ renderer: twice }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'the rendered pages cannot be compared outside the review-status region: contents.html does not hold exactly one review-status region' } });
+    const bare: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'glossary.html' ? page.replace(REGION, '') : page])) });
+    expect(await renderRun(run, renderDeps({ renderer: bare }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'the rendered pages cannot be compared outside the review-status region: glossary.html does not hold exactly one review-status region' } });
+    const twice: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'glossary.html' ? page.replace('</main>', `${regionOf(page)}</main>`) : page])) });
+    expect(await renderRun(run, renderDeps({ renderer: twice }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'the rendered pages cannot be compared outside the review-status region: glossary.html does not hold exactly one review-status region' } });
     expect(fs.existsSync(path.join(run, 'site'))).toBe(false);
   });
 
@@ -1866,8 +1858,8 @@ describe('rendered-design review (S9b)', () => {
       findings: v.findings.map((row: Doc) => ({ ...row, page: tokenFor(row.page) })),
     };
     const sites = ['$.packetSha256', '$.sessionId', ...v.pageReview.map((_row: Doc, i: number) => `$.pageReview[${i}].page`), '$.findings[0].page'];
-    // The verdict names 23 rendered pages, its packet, its session and the page named by its finding.
-    expect(sites).toHaveLength(26);
+    // The verdict names 22 rendered pages, its packet, its session and the page named by its finding.
+    expect(sites).toHaveLength(25);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
     if (!checked.ok) throw new Error(checked.refusal.reason);
@@ -3498,7 +3490,7 @@ describe('render: atlas pages (version 2.73)', () => {
     expect(atlas.cards[0]).toEqual({ id: '_atlas-1', domain: 'libs/', page: 'atlas/1-1.html', path: 'libs/p001/package.json', rule: 'npm-package-manifest', name: 'p001', nameState: 'declared', dependents: null });
     expect(atlas.cards[300]).toMatchObject({ path: 'libs/p301/package.json', page: 'atlas/1-7.html', name: null, nameState: 'unknown' });
     expect(files.get('atlas/1-1.html')).toContain('<code class="atlas-path" data-provenance="derived">libs/p001/package.json</code> <span class="atlas-name" data-provenance="derived" data-epistemic="inferred">p001</span>');
-    expect(files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/index.html">Atlas</a></li>');
+    expect(files.get('index.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/index.html">Atlas</a></li>');
     expect(files.get('reference/coverage.html')).toContain('<p class="atlas-state">Atlas: published, by the manifest condition of rule atlas-trigger version 1.</p>');
     const sizeReport = files.get('size-report.json')!;
     for (const page of ['atlas/index.html', 'atlas/1-7.html']) expect(sizeReport).toContain(`"${page}"`);

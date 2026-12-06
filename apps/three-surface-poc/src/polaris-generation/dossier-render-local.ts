@@ -14,8 +14,8 @@ export const LOCAL_MACHINE_VIEW = 'machine.json';
 export { REVIEW_STATUS_REGION };
 
 export const LOCAL_CSS = `.run-disclosure{border-block:${tokens.line.hairline} solid var(--line);padding:${tokens.spacing.small} ${tokens.spacing.standard};font-size:${tokens.type.bodySmall}}`
-  + `.run-disclosure ul{margin:${tokens.spacing.small} ${tokens.spacing.none}}.review-status{border-top:${tokens.line.hairline} solid var(--line);margin-top:${tokens.spacing.large};`
-  + `font-size:${tokens.type.bodySmall}}.verified-quote{font-style:normal}.anchor-link,.evidence-anchor{font:${tokens.type.sourceHint}/${tokens.type.bodyLeading} var(--font-mono);`
+  + `.run-disclosure ul{margin:${tokens.spacing.small} ${tokens.spacing.none}}.review-status{border-top:${tokens.line.hairline} solid var(--line);margin-top:${tokens.spacing.section};`
+  + `font-size:${tokens.type.bodySmall}}.review-status h2{margin-top:${tokens.spacing.none}}.verified-quote{font-style:normal}.anchor-link,.evidence-anchor{font:${tokens.type.sourceHint}/${tokens.type.bodyLeading} var(--font-mono);`
   + `overflow-wrap:anywhere}.evidence-anchor dt{font-weight:${tokens.type.strongWeight}}.non-normative{color:var(--muted)}`
   + `.quote-withheld,.unknown-reason,.executions,.group-note,.read-note{color:var(--muted);font-size:${tokens.type.bodySmall}}`;
 

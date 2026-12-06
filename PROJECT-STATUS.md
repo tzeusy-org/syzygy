@@ -722,13 +722,12 @@ does not show is refused, and counted answers are reported by read, still ungrad
 [review disposition](docs/reviews/syzygy-3efd-53/DISPOSITION.md).
 With the dossier newcomer depth version effective, Polaris has 41 requirements and 940 scenarios.
 
-[Dossier profile flamegraphs amendment 2.99](openspec/changes/dossier-profile-flamegraphs) is agent-adopted in A-413.
-Committed repository profile data (collapsed stacks, pprof text, or speedscope JSON) renders on the
-performance-and-cost pillar as a static inert SVG icicle flamegraph under bounded parsing and
-unchanged SEC-5 screening, captioned `profile as committed in <path>` and labelled Inferred for
-current behaviour, or is omitted with an explicit reason; earlier schemas before v28 and provider
-mode keep their bytes.
-With the dossier profile flamegraphs version effective, Polaris has 41 requirements and 945 scenarios.
+[Dossier page chrome amendment 2.99](openspec/changes/dossier-page-chrome) is agent-adopted in A-413.
+Operator-agent mode omits `contents.html`, links computed maps on the overview below the system map,
+removes status-like `data-hue` dots from navigation items, sets `.review-status` top margin to the
+section-break token (`1.5rem`, `h2` `margin-top: 0`), and updates design review criteria to flag
+status-like colour on navigation; provider mode is unchanged.
+With the dossier page chrome version effective, Polaris has 41 requirements and 945 scenarios.
 
 
 **Implementation is in progress.**
@@ -1019,12 +1018,13 @@ within VIS-4 and record each adoption. Two lines of work are open on the
 surfaces:
 
 - **Trajectory's first specification of record.** RFC8-32 forbids scheduling
-  Trajectory behaviour from RFC-0008 alone. [Observed] The latest retained
-  administration (2026-12-06) returned **NOT READY**. Its scoped correction
-  preserves that verdict. [Unknown] A fresh independent full administration
-  at the repaired protected commit is needed before `syzygy-oj20.4` can
-  author the specification. [Assessment trend](docs/launch-gate/trajectory/TREND.md)
-  [Remediation](docs/launch-gate/trajectory/REMEDIATION-2026-12-06.md).
+  Trajectory behaviour from RFC-0008 alone. [Observed] The independent
+  administration on protected `95c09387` returned **NOT READY**. RFC8-13
+  allows both the `active` and `merged` predicates to hold for a single
+  item without selecting its normalized state. Authority and reading-path
+  findings also remain. `syzygy-oj20.4` awaits a passing administration.
+  [Assessment trend](docs/launch-gate/trajectory/TREND.md)
+  [Remediation](docs/launch-gate/trajectory/REMEDIATION-2026-12-06-95c09387.md).
   [Observed] The adopted Three-Surface POC covers the selected tracker's
   day window, an ordinary filterable board, absent-bound activity and
   tracker-measured lead time, age, arrivals and closures with machine parity.

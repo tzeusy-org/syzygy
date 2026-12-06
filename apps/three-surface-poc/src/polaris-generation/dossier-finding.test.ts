@@ -127,7 +127,7 @@ describe('the generated index of the reading fixture', () => {
     expect([...files].filter(([path, html]) => path.endsWith('.html') && html.includes('.route-where,.route-see{')).map(([path]) => path).sort()).toEqual(['find-by-task.html', 'name-index.html']);
   });
 
-  it('gives no page two elements with one id: 10 pages, each id once', () => {
+  it('gives no page two elements with one id: 9 pages, each id once', () => {
     let pages = 0;
     for (const [path, html] of renderLocalDossier(routed()).files) {
       if (!path.endsWith('.html')) continue;
@@ -135,15 +135,16 @@ describe('the generated index of the reading fixture', () => {
       const ids = [...html.matchAll(/ id="([^"]*)"/gu)].map(match => match[1]!);
       expect(ids.filter((id, i) => ids.indexOf(id) !== i), path).toEqual([]);
     }
-    expect(pages).toBe(10);
+    expect(pages).toBe(9);
   });
 
   it('places the two pages in the reading order: find by task after the overview, the index directly after it (syzygy-5dhm.136)', () => {
     const order = (JSON.parse(files.get('dossier.json')!) as { pages: { path: string }[] }).pages.map(page => page.path);
     expect(order.slice(0, 3)).toEqual(['index.html', 'find-by-task.html', 'name-index.html']);
     expect(order.filter(page => page === 'name-index.html')).toHaveLength(1);
-    expect(files.get('contents.html')!).toContain('<ol><li><a href="find-by-task.html">Find by task</a></li><li><a href="name-index.html">Index</a></li>');
-    expect(files.get('contents.html')!).toContain('<li><a href="glossary.html">Glossary</a></li><li><a href="sources/index.html">Sources</a></li>');
+    expect(files.has('contents.html')).toBe(false);
+    expect(files.get('index.html')!).toContain('<li><a href="index.html" aria-current="page">Overview</a></li><li><a href="find-by-task.html">Find by task</a></li><li><a href="name-index.html">Index</a></li>');
+    expect(files.get('index.html')!).toContain('<li><a href="glossary.html">Glossary</a></li><li><a href="sources/index.html">Sources</a></li>');
   });
 
   it('indexes no name of the agent\'s while the draft layer is Unknown', () => {
