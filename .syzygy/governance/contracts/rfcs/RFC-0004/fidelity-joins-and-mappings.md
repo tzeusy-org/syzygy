@@ -10,12 +10,9 @@ depends_on: [RFC-0001, RFC-0002, RFC-0003]
 tags: [provenance, liveness, reduced-fidelity, coverage, derivation-first, sdr-3, sdr-4, sdr-31, sdr-33, vis-1, vis-2]
 ---
 
-**Status:** Proposed foundational contract (self-declaration at authoring
-time). Effective status is established solely by an owner-act record binding
-this file's exact content digest — either owner-adopted (bootstrap,
-uncorrelated) or Syzygy-verified, with the exact provenance state always
-visible (RFC3-16). Absent such a record, this contract binds
-nothing.
+**Status:** Accepted under the foundational Wave A act. The founding act
+and its digest record the original adoption. Current amendments take
+effect under VIS-4 and RFC3-16, with provenance rendered under RFC3-16(c).
 
 **Package:** module 4 of 4 of the RFC 0004 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
@@ -99,19 +96,17 @@ existence outlive the processes they describe [Observed]. Therefore:
    branch tip moved, new commit, PR state changed — rendered with its instant
    and the declared staleness bound (bound value: policy material; the
    obligation to declare is binding here).
-   - That bound is an owner-approved declaration that unblocks a claim class
-     — **until it is declared, this contract yields no admissible liveness
-     input, so `active` cannot be rendered from it** (the surface-side
-     statement of the same obligation is RFC8-16, a parallel-obligation
-     pointer, not this rule's source) — so it is honored only through an
-     **effective owner act under RFC3-16(a)**: a bound an untrusted writer
-     could mint would make `active` renderable, and a generous one would hold
-     a dead worker green indefinitely on a signal that never comes.
-   - A valid state-(1) or state-(2) act is effective and its exact provenance
-     state is rendered; a bound with a missing or invalid act is no
-     declaration, so liveness stays unrenderable rather than degrading to a
-     permissive default.
-   - The act warrants use of the bound; it is never liveness evidence.
+   - The bound is an authorization-bearing declaration honored under
+     RFC3-16(a). Under VIS-4, an agent adopts the effective declaration on
+     the default branch and records it in `decisions/AGENT-ADOPTIONS.md`.
+     Render its applicable provenance under RFC3-16(c), including the
+     historical provenance of any still-effective pre-D10 act.
+   - Until an effective declaration exists, this contract yields no admissible
+     liveness input and `active` is unrenderable (RFC8-16). Missing or invalid
+     adoption leaves the bound undeclared. A value posted by an untrusted
+     writer and a permissive default have no standing.
+   - Adoption warrants use of the bound. A worker's progress signal supplies
+     the evidence of liveness.
 3. Between signals, worker liveness renders **Unknown**; past the bound, the
    item renders stale-or-dead with the last-signal instant shown — never
    "active", never green.
