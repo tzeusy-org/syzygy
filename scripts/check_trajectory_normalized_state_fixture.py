@@ -8,12 +8,29 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "docs/launch-gate/trajectory/evidence/E2-E3-NORMALIZED-STATE-FIXTURE.json"
+FIXTURE_SHA256 = "c7da2e96ebfe7859e8ba9240742c4e72306beb941ca1167c57a7fbb5e573297d"
+CONTRACTS = (
+    "RFC-0008/state-vocabulary-and-cost.md",
+    "RFC-0004/fidelity-joins-and-mappings.md",
+)
+SUBJECTS = {
+    f".syzygy/governance/contracts/{area}/{contract}"
+    for area in ("rfcs", "candidates/rfcs")
+    for contract in CONTRACTS
+}
+ASSESSMENT = "docs/reviews/trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md"
 SIGNALS = {"branch-tip", "commit", "pr-state"}
 
 
+def read_checkout_bytes(path):
+    if path.resolve() != path:
+        raise SystemExit(f"{path}: expected a file at its exact checkout path")
+    return path.read_bytes()
+
+
 def compare(model_source, defaults, cases):
-    namespace = {"SIGNALS": SIGNALS}
-    # Replay the checked-in author model, independent of the production adapters.
+    namespace = {"SIGNALS": SIGNALS, "__builtins__": {"bool": bool, "list": list}}
+    # Replay only the authenticated repository fixture, independent of production adapters.
     exec(compile(model_source, str(FIXTURE), "exec"), namespace)
     evaluate = namespace["evaluate"]
     disagreements = {}
@@ -25,11 +42,17 @@ def compare(model_source, defaults, cases):
 
 
 def main():
-    fixture_bytes = FIXTURE.read_bytes()
+    fixture_bytes = read_checkout_bytes(FIXTURE)
+    fixture_digest = hashlib.sha256(fixture_bytes).hexdigest()
+    if fixture_digest != FIXTURE_SHA256:
+        raise SystemExit("Fixture differs from the exact author model and mutation evidence")
     fixture = json.loads(fixture_bytes)
-    pins = fixture["candidate_subjects"] | {fixture["assessment"]: fixture["assessment_sha256"]}
-    for path, expected_sha in pins.items():
-        actual_sha = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
+    if fixture["candidate_subjects"].keys() != SUBJECTS or fixture["assessment"] != ASSESSMENT:
+        raise SystemExit("Fixture does not name the fixed repository subjects")
+    pins = fixture["candidate_subjects"] | {ASSESSMENT: fixture["assessment_sha256"]}
+    for path in sorted(SUBJECTS | {ASSESSMENT}):
+        expected_sha = pins[path]
+        actual_sha = hashlib.sha256(read_checkout_bytes(ROOT / path)).hexdigest()
         if actual_sha != expected_sha:
             raise SystemExit(f"{path}: expected SHA-256 {expected_sha}, found {actual_sha}")
 
@@ -67,7 +90,7 @@ def main():
         f"PASS: {len(cases)} literal cases, {len(mutations)} exact mutations "
         f"with matching disagreements, {len(pins)} SHA-256 pins"
     )
-    print(f"Fixture SHA-256 {hashlib.sha256(fixture_bytes).hexdigest()}")
+    print(f"Fixture SHA-256 {fixture_digest}")
 
 
 if __name__ == "__main__":

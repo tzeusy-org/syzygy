@@ -170,8 +170,11 @@ raw, normalized and closure evidence. The added boundaries are:
   no RFC2-24 claim reason. The later same-ID reopening and separate-run case
   preserves the supplied pending chain and its disclosure.
 
-Run `python3 scripts/check_trajectory_normalized_state_fixture.py` to
-compare the literals and replay the mutations against the author model.
+In a trusted Syzygy checkout, run
+`python3 scripts/check_trajectory_normalized_state_fixture.py` to compare
+the literals and replay the mutations against the author model. The
+checker binds the exact fixture bytes before evaluating the authored
+model. It reads the five repository subjects from fixed checkout paths.
 [Fixture record](evidence/E2-E3-NORMALIZED-STATE-FIXTURE.json).
 
 [Unknown] The fixture supplies chain and verdict facts, mapping
