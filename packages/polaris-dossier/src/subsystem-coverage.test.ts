@@ -91,8 +91,8 @@ describe('the subsystem coverage rule (version 2.99)', () => {
     expect(subsystemCoverage(doc, unranked).findings.slice(0, 2).map((f) => f.detail)).toEqual(['named here names no subsystem of the partition', 'named here names no subsystem of the partition']);
   });
 
-  it('decides nothing where the partition is Unknown', () => {
+  it('decides nothing where the partition is Unknown, and states the receipt Unknown with its why, never null', () => {
     const unknown = deriveSubsystemPartition(null, ADMIT, GRAPH);
-    expect(subsystemCoverage(draft([], []), unknown)).toEqual({ findings: [], coverage: null });
+    expect(subsystemCoverage(draft([], []), unknown)).toEqual({ findings: [], coverage: 'Unknown (the pinned tree could not be listed)' });
   });
 });

@@ -46,7 +46,9 @@ A subsystem's path is printed in the check report, written to the check record a
 - [Observed] Each path and leading directory is read as a path and as text, as `secretPathOf` reads one (the path detectors, then the body detectors over the path's own text).
 - [Observed] The file that lets a directory be named must also be admitted by path: no denied path, no secret detector match and a content class that admits it. A directory whose every file is a denied path, or admitted by no content class, names nothing.
 
-A directory the screen does not admit is left out, counted in `leftOut` and named nowhere, and its blobs belong to the subsystem that holds it. The screen has no undecided outcome: its detectors compile at load, and a screen that cannot load refuses check at its screen stage, as it does for every draft, so no partition is written. If any part of this were ever narrower than the precedent, it would be an owner-class weakening of SEC-5 and would go to the owner; as written it is stricter.
+A directory the screen does not admit is left out, counted in `leftOut` and named nowhere, and its blobs belong to the subsystem that holds it. The screen has no undecided outcome: its detectors compile at load, and a screen that cannot load refuses check at its screen stage, as it does for every draft, so no partition is written. Code review R10-CODE (notes 1 and 5) tightened it twice more: a directory that a denied-path rule denies, or one under such a directory, read as a file path, is left out even where it holds admitted files (a directory named `secrets.json` or `x.pem`); and a directory whose path holds a C0 or C1 control character or DEL is left out, fail closed. Rule `size-partition` version 1 is left as it is and differs from this test on both points: it names such directories where they hold a first-party file.
+
+If any part of this were ever narrower than the precedent, it would be an owner-class weakening of SEC-5 and would go to the owner; as written it is stricter.
 
 ## D5. Centrality and scout assignment
 
@@ -61,7 +63,11 @@ A card is `{subsystem, summary, responsibilities}`, whose blocks have the paragr
 
 Counting (review finding 1): check reads `cards`, then `deferred`, each in array order. The first entry naming a subsystem decides it. A later entry naming the same subsystem is a `subsystem-duplicate`, and an entry naming no subsystem is a `subsystem-unknown`. Neither takes part in any other subsystem rule, so a carded subsystem's duplicate deferral raises no order finding; this was chosen so that one mistake gives one finding. The receipt `subsystemCoverage` counts subsystems, not entries: `carded` and `deferred` count subsystems by their first naming entry and `uncovered` counts the rest, so the three sum to `subsystems`. A duplicate card's blocks are still claim blocks, since they are in the draft and in the fidelity packet.
 
-An Unknown partition decides no coverage finding, so a draft may pass with it. Its coverage is never shown as complete (VIS-2, note 7): the receipt is null, the report states coverage Unknown with the partition's why, and the subsystems page reads `Coverage: Unknown`. A bounded check record holds neither member, and the report says so; a bounded revision never passes, so it never renders (note 6).
+An Unknown partition decides no coverage finding, so a draft may pass with it. Its coverage is never shown as complete (VIS-2, note 7): the receipt is the text `Unknown (<why>)` with the partition's why, never null (code review R10-CODE note 6), and the subsystems page reads `Coverage: Unknown`. A bounded check record holds neither member, and the report says so; a bounded revision never passes, so it never renders (note 6).
+
+A draft is checked as its own schema checks it, so a run issued brief v39 may submit a v30 draft and pass with no subsystem coverage. Check keeps that long-standing rule and adds one advice line to the report, `subsystem coverage not checked: draft schema v30`, with no change of outcome (R10-CODE note 3).
+
+Stated limit (R10-CODE note 4, Inferred): the render reads check's partition and does not derive it again or repeat the card-scope rule, so an edit of the record and the draft together that keeps the closed form and the screen (two rows' paths exchanged, say) renders as written. The page labels the partition Inferred.
 
 ## D6a. The render reads check's partition (review note 5)
 

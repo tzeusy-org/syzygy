@@ -56,9 +56,11 @@ export interface PartitionScreen { readonly isSecretPath: (path: string) => bool
 /** The regular blob modes: a file that can let a directory be named. */
 const REGULAR_MODES: ReadonlySet<string> = new Set(['100644', '100755']);
 
-/** The directories the screen admits as names (review R-SUBSYS-SPEC-1 finding 2): those no detector matches, as a path or as text, in
- * their path or a leading directory, and that hold at least one admitted file, a regular blob the screen admits by its path and whose
- * path and leading directories no detector matches. Never narrower than rule `size-partition` version 1's candidate test. */
+/** The directories the screen admits as names (review R-SUBSYS-SPEC-1 finding 2, R10-CODE notes 1 and 5): those no detector matches, as
+ * a path or as text, in their path or a leading directory; that no denied-path rule denies, nor any leading directory, read as a file
+ * path; whose path holds no control character; and that hold at least one admitted file, a regular blob the screen admits by its path and
+ * whose path and leading directories no detector matches. Stricter than rule `size-partition` version 1's candidate test, which it leaves
+ * unchanged. */
 export function admittedDirectories(entries: readonly PartitionEntry[], screen: PartitionScreen): (dir: string) => boolean {
   const holding = new Set<string>();
   for (const entry of entries) {
@@ -67,7 +69,17 @@ export function admittedDirectories(entries: readonly PartitionEntry[], screen: 
     if (secretOrUnder(segments, screen.isSecretPath)) continue;
     for (let i = 1; i < segments.length; i++) holding.add(segments.slice(0, i).join('/'));
   }
-  return (dir) => holding.has(dir) && !secretOrUnder(dir.split('/'), screen.isSecretPath);
+  return (dir) => holding.has(dir) && !CONTROL.test(dir) && !secretOrUnder(dir.split('/'), screen.isSecretPath) && !deniedOrUnder(dir, screen);
+}
+
+/** A C0 or C1 control character or DEL (review R10-CODE note 5): a directory name holding one is left out, fail closed. */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/u;
+
+/** Whether the screen's denied-path rules deny the directory or a leading directory, each read as a file path (review R10-CODE note 1):
+ * a directory named like a denied file (`secrets.json`, `x.pem`) is left out even where it holds admitted files. */
+function deniedOrUnder(dir: string, screen: PartitionScreen): boolean {
+  const segments = dir.split('/');
+  return segments.some((_, i) => screen.screenPath(segments.slice(0, i + 1).join('/')) === 'denied-path');
 }
 
 const RULES: Rules = [SUBSYSTEM_PARTITION, SUBSYSTEM_CENTRALITY].map(({ id, version }) => ({ rule: id, ruleVersion: version }));

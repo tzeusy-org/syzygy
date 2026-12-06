@@ -129,6 +129,33 @@ describe('rule subsystem-partition version 1', () => {
     ]);
   });
 
+  it('leaves out a directory whose only file a detector withholds by a leading directory alone (the file-level test)', () => {
+    // `a/s` is secret-shaped, but the screen's own decision on the file's path admits it: `a` holds no admitted file.
+    const screen: PartitionScreen = { isSecretPath: (path) => path === 'a/s', screenPath: () => undefined };
+    const admitted = admittedDirectories([blob('a/s/x.ts'), blob('b/y.ts')], screen);
+    expect(['a', 'a/s', 'b'].map((dir) => [dir, admitted(dir)])).toEqual([['a', false], ['a/s', false], ['b', true]]);
+  });
+
+  it('leaves out a directory named like a denied file, or under one, even where it holds admitted files', () => {
+    const screen: PartitionScreen = { isSecretPath: () => false, screenPath: (path) => (/(^|\/)(secrets\.json|x\.pem)$/u.test(path) ? 'denied-path' : undefined) };
+    const tree = ['secrets.json/package.json', 'x.pem/inner/package.json', 'ok/package.json', 'ok2/package.json'].map((x) => blob(x));
+    const admitted = admittedDirectories(tree, screen);
+    expect(['secrets.json', 'x.pem', 'x.pem/inner', 'ok'].map((dir) => [dir, admitted(dir)])).toEqual([['secrets.json', false], ['x.pem', false], ['x.pem/inner', false], ['ok', true]]);
+    const p = derived(deriveSubsystemPartition(tree, screen, NO_IMPORTS));
+    expect([p.basis, p.leftOut, p.subsystems.map((s) => s.path)]).toEqual(['manifest', 2, ['.', 'ok', 'ok2']]);
+    expect(JSON.stringify(p)).not.toMatch(/secrets|pem/u);
+  });
+
+  it('leaves out a directory whose name holds a C0 or C1 control character or DEL, fail closed', () => {
+    const names = ['bell\u0007x', 'nl\nname', 'del\u007fx', 'c1\u0085x', 'esc\u009bx'];
+    const tree = [...names.map((n) => blob(`${n}/package.json`)), blob('ok/package.json'), blob('ok2/package.json')];
+    const admitted = admittedDirectories(tree, ADMIT_ALL);
+    expect(names.map((n) => admitted(n))).toEqual([false, false, false, false, false]);
+    expect(admitted('ok')).toBe(true);
+    const p = derived(deriveSubsystemPartition(tree, ADMIT_ALL, NO_IMPORTS));
+    expect([p.leftOut, p.subsystems.map((s) => s.path)]).toEqual([5, ['.', 'ok', 'ok2']]);
+  });
+
   it('leaves out a unit a secret detector matches, naming it nowhere', () => {
     const tree = ['a/package.json', 'b/package.json', 'secrets/package.json'].map((x) => blob(x));
     const p = derived(deriveSubsystemPartition(tree, { isSecretPath: (path) => path === 'secrets', screenPath: () => undefined }, NO_IMPORTS));

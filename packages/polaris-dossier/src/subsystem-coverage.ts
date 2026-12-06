@@ -25,10 +25,14 @@ function cardCitations(card: Readonly<Record<string, unknown>>, at: string): { a
     ? list(block['citations']).flatMap((c, k) => (isRecord(c) ? [{ at: `${where}.citations[${k}]`, path: c['path'] }] : [])) : []));
 }
 
+/** The coverage receipt's Unknown form (review R10-CODE note 6): the text `Unknown (<why>)`, never null and never a count. */
+export type SubsystemCoverageUnknown = `Unknown (${string})`;
+export const subsystemCoverageUnknown = (why: string): SubsystemCoverageUnknown => `Unknown (${why})`;
+
 /** The findings and the coverage receipt for `doc`'s `subsystems` member under `partition`. Where the partition is Unknown no finding is
- * decided and the receipt is null. */
-export function subsystemCoverage(doc: Readonly<Record<string, unknown>>, partition: SubsystemPartition): { findings: CheckFinding[]; coverage: SubsystemCoverage | null } {
-  if (partition.state !== 'derived') return { findings: [], coverage: null };
+ * decided and the receipt is its Unknown form, with the partition's why. */
+export function subsystemCoverage(doc: Readonly<Record<string, unknown>>, partition: SubsystemPartition): { findings: CheckFinding[]; coverage: SubsystemCoverage | SubsystemCoverageUnknown } {
+  if (partition.state !== 'derived') return { findings: [], coverage: subsystemCoverageUnknown(partition.why) };
   const findings: CheckFinding[] = [];
   const member = isRecord(doc[SUBSYSTEMS_FIELD]) ? doc[SUBSYSTEMS_FIELD] : {};
   const byId = new Map(partition.subsystems.map((s) => [s.id, s]));

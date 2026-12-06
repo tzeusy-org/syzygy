@@ -56,7 +56,9 @@ import { figureAdvice as computeFigureAdvice, figurePlanFindings, plansFigures, 
 import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
-import { subsystemCoverage, type SubsystemCoverage } from './subsystem-coverage.js';
+import { subsystemCoverage, subsystemCoverageUnknown, type SubsystemCoverage, type SubsystemCoverageUnknown } from './subsystem-coverage.js';
+
+const BOUNDED_WHY = 'the check record was written in its bounded form';
 import { deriveSubsystemPartition, subsystemPartitionUnknown, type SubsystemPartition } from './subsystem-partition.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 import { chartProofFindings, evaluateChartEvidence } from './chart-evidence.js';
@@ -499,7 +501,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   }
   // Version 2.99 (syzygy-fnry.10): a v31 draft's subsystem partition and ranking, from the tree this check listed and the import facts it
   // derived, and the coverage rule's findings and receipt over it. The partition goes into the check record and the report, never the brief.
-  let subsystemPartition: SubsystemPartition | undefined, subsystemReceipt: SubsystemCoverage | null | undefined;
+  let subsystemPartition: SubsystemPartition | undefined, subsystemReceipt: SubsystemCoverage | SubsystemCoverageUnknown | undefined;
   if (plan.command === 'check' && parseFault === null && isRecord(doc) && hasSubsystemForm(doc['schemaVersion'])) {
     const edges = importFacts?.state === 'derived' ? { state: 'derived' as const, edges: importFacts.edges.map(({ from, to }) => ({ from, to })), scanned: importFacts.scanned } : { state: 'unknown' as const };
     subsystemPartition = deriveSubsystemPartition(listedEntries ?? null, { isSecretPath: secretPathOf(screen), screenPath: screen.screenPath }, edges);
@@ -575,7 +577,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   const stored = withoutWithheldIdentities({
     ...record, ...(fit === undefined ? {} : { figureFit: fit }), ...(ledger === undefined ? {} : { readingLedger: ledger }),
     ...(importFacts === undefined ? {} : { importFacts }), ...(manifestFacts === undefined ? {} : { manifestFacts }),
-    ...(subsystemPartition === undefined ? {} : { subsystemPartition, subsystemCoverage: subsystemReceipt ?? null }),
+    ...(subsystemPartition === undefined ? {} : { subsystemPartition, subsystemCoverage: subsystemReceipt! }),
   }, identities.values);
   // Version 2.10 (syzygy-3efd.73 (a)): every check record written lies within the read bound. The record is measured as a reader measures
   // it before it is written; past any bound, its bounded form is written in its place, with one repair finding, and the full findings go
@@ -612,8 +614,13 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   const leftOut = full ? {} : { findingsLeftOut: findings };
   // Version 2.99: a bounded record carries neither subsystem member, so the report states the partition Unknown and the receipt null.
   const boundedSubsystems = full || subsystemPartition === undefined ? {}
-    : { subsystemPartition: subsystemPartitionUnknown('the check record was written in its bounded form'), subsystemCoverage: null };
-  const disclosures = credential.required ? [...plan.disclosures, CREDENTIAL_CHECK_DISCLOSURE] : plan.disclosures;
+    : { subsystemPartition: subsystemPartitionUnknown(BOUNDED_WHY), subsystemCoverage: subsystemCoverageUnknown(BOUNDED_WHY) };
+  // Version 2.99 (review R10-CODE note 3): a run issued brief v39 may still submit an earlier schema, which is checked as its version checks
+  // it; the report says so in one advice line, and the outcome is unchanged.
+  const earlierSchema = plan.command === 'check' && checked.subsystemBrief === true && isRecord(doc) && typeof doc['schemaVersion'] === 'string'
+    && !hasSubsystemForm(doc['schemaVersion']) ? /-(v\d+)$/u.exec(doc['schemaVersion'])?.[1] : undefined;
+  const advised = earlierSchema === undefined ? plan.disclosures : [...plan.disclosures, `subsystem coverage not checked: draft schema ${earlierSchema}`];
+  const disclosures = credential.required ? [...advised, CREDENTIAL_CHECK_DISCLOSURE] : advised;
   const visibility = reviewVisibility(citedBlobs, screen.contentClass, checked.contentClasses);
   // The difference from the previous run of this repository: computed now from the state root, never written to any file. A bounded form
   // keeps no ledger, so it is Unknown in the bounded form's own words, never the not-parse words (version 2.11).

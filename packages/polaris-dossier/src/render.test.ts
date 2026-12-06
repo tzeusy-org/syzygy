@@ -10,7 +10,7 @@ import { evaluateDossier, excludedSourceId, parseDossierManifest, scanDossierPag
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core/live';
 import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_GUIDANCE_VERSION, READABILITY_GUIDANCE_VERSION_V5 } from './brief.js';
 import { checkDraft, deriveFindings, draftRules, measureCheckRecord, type CheckDeps } from './check.js';
-import { runDossierCli } from './cli.js';
+import { renderHuman, runDossierCli } from './cli.js';
 import { createCredentialProbe } from './credential-probe.js';
 import { derivedRecordFile } from './derived-record.js';
 import { buildDesignPacket, designCriteria } from './design-review.js';
@@ -3688,17 +3688,49 @@ describe('the operator pillar map (v28)', () => {
     expect(page).toContain('<li class="subsystem" id="subsystem-1"><span class="subsystem-path" data-epistemic="unknown" data-unknown-reason="missing-evidence">Path: Unknown.</span><p class="subsystem-deferred">');
   });
 
-  it('states the partition Unknown and the receipt null where the check record is written in its bounded form', async () => {
+  it('states the partition and the receipt Unknown where the check record is written in its bounded form', async () => {
     const { run, checked } = await started(v31(DEFERRED), undefined, { measureRecord: (text) => ({ ...measureCheckRecord(text), bytes: 1_000_000_000 }) });
     if (!checked.ok) throw new Error(checked.refusal.reason);
     const report = checked.report as Doc;
     expect(report.subsystemPartition).toEqual({ format: 'polaris-dossier-subsystem-partition/1', state: 'unknown',
       rules: [{ rule: 'subsystem-partition', ruleVersion: 1 }, { rule: 'subsystem-centrality', ruleVersion: 1 }], why: 'the check record was written in its bounded form' });
-    expect(report.subsystemCoverage).toBeNull();
+    expect(report.subsystemCoverage).toBe('Unknown (the check record was written in its bounded form)');
+    expect(renderHuman(report)).toContain('\nsubsystemCoverage: Unknown (the check record was written in its bounded form)\n');
     expect(checked.report.outcome).not.toBe('passed');
     const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(run, 'checks', 'rev-0.json'), 'utf8')) as Doc);
     expect(keys).not.toContain('subsystemPartition');
     expect(keys).not.toContain('subsystemCoverage');
+  });
+
+  it('carries a card through check and render: its claims appear on the subsystems page under its subsystem', async () => {
+    const block = (id: string, text: string) => ({ id, label: 'inferred', basis: 'source', text, citations: [cite(`${id}-c`, 'src/kestrel.c', 1, 1)], quotations: [] });
+    const CARDED = { cards: [{ subsystem: 'subsystem-1', summary: block('sub-summary', 'The whole tree is one small server named Kestrel.'),
+      responsibilities: [block('sub-r1', 'It keeps every key in memory.'), block('sub-r2', 'It answers one command at a time.')] }], deferred: [] };
+    const { checked } = await started(v31(CARDED));
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect([checked.report.outcome, checked.report.findings]).toEqual(['passed', []]);
+    expect((checked.report as Doc).subsystemCoverage).toEqual({ subsystems: 1, carded: 1, deferred: 0, uncovered: 0 });
+    const rendered = await renderedPillars(await prepared(v31(CARDED), false));
+    const page = rendered.files.get('atlas/subsystems.html')!;
+    expect(page).toContain('<p class="subsystem-coverage" data-epistemic="inferred">Subsystems: 1. Carded: 1. Deferred by budget: 0.</p>');
+    const item = page.slice(page.indexOf('<li class="subsystem" id="subsystem-1"'), page.indexOf('</ol>', page.indexOf('class="subsystems"')));
+    expect(item).toContain('The whole tree is one small server named Kestrel.');
+    expect([...item.matchAll(/data-claim-id="(sub-[^"]+)"/gu)].map((m) => m[1])).toEqual(['sub-summary', 'sub-r1', 'sub-r2']);
+    expect(item).toContain('<ul class="subsystem-responsibilities">');
+    expect(item).not.toContain('subsystem-deferred');
+  });
+
+  it('advises, with no change of outcome, that a v30 draft under brief v39 has its subsystem coverage unchecked', async () => {
+    const early = draftWithOmittedArchitecture();
+    early.schemaVersion = 'polaris-dossier-local-draft-v30';
+    const { checked } = await started(early);
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.outcome).toBe('passed');
+    expect(checked.report.disclosures).toContain('subsystem coverage not checked: draft schema v30');
+    expect(Object.keys(checked.report)).not.toContain('subsystemCoverage');
+    const v31Checked = (await started(v31(DEFERRED))).checked;
+    if (!v31Checked.ok) throw new Error(v31Checked.refusal.reason);
+    expect(v31Checked.report.disclosures.filter((line) => line.startsWith('subsystem coverage'))).toEqual([]);
   });
 
   it('reports an uncovered subsystem in a v31 draft, and a v30 draft\'s subsystems member as field-version', async () => {

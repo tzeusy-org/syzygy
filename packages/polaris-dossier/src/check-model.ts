@@ -31,7 +31,7 @@ import type { QuestionKindAdvice } from './question-kinds.js';
 import type { TopUnitAdvice } from './top-unit-coverage.js';
 import type { WalkCoverage } from './walk-coverage.js';
 import type { FigureAdvice } from './figure-plan.js';
-import type { SubsystemCoverage } from './subsystem-coverage.js';
+import type { SubsystemCoverage, SubsystemCoverageUnknown } from './subsystem-coverage.js';
 import type { SubsystemPartition } from './subsystem-partition.js';
 
 /** The check's record formats, finding and result types, and the small shared readers; split out of `check.ts` unchanged. */
@@ -279,7 +279,7 @@ export interface CheckReportMembers {
    * facts, never from the draft, and its coverage receipt (`subsystem-coverage.ts`), null where the partition is Unknown. Carried once, as
    * part of the check record; never in the brief. */
   readonly subsystemPartition?: SubsystemPartition;
-  readonly subsystemCoverage?: SubsystemCoverage | null;
+  readonly subsystemCoverage?: SubsystemCoverage | SubsystemCoverageUnknown;
   /** The ledger's difference from the previous run of the same repository in the state root, computed at this check and written to no
    * file; Unknown, never zero, where there is none. */
   readonly readingDifference?: ReadingDifference;
