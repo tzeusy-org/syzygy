@@ -16,6 +16,7 @@ import {
   withBenchmarkScorecard,
   type BenchmarkScorecardRecord,
 } from './benchmark-scorecard.js';
+import { evaluatePanelCalibration } from './benchmark-panel-calibration.js';
 import { PROTOCOL_MODEL, scoreBenchmarkV4 } from './benchmark-win-rule-v4.js';
 import { declaredSubjectFixture } from './full-run.testkit.js';
 import { parseRunConfig } from './run-config.js';
@@ -247,21 +248,118 @@ describe('scorecardRecordFromVerdictV4 and compareBenchmarkScorecards', () => {
     expect(rec.metrics.claimErrorRate).toBeNull();
   });
 
-  it('computes exact deltas per mechanism version and keeps absent metrics null (never zero)', () => {
+  it('demotes a tentative win in scorecardRecordFromVerdictV4 when panelCalibration is omitted or uncalibrated, and admits win only when calibrated', () => {
+    const winVerdict = scoreBenchmarkV4({
+      format: 'polaris-benchmark-record/4',
+      protocolSha256: DIGEST,
+      subject: { repository: 'r', commit: 'c' },
+      run: 'run-win',
+      pass: 1,
+      opponent: 'full-reach',
+      models: {
+        polaris: [PROTOCOL_MODEL],
+        opponent: [PROTOCOL_MODEL],
+        mayAsk: [PROTOCOL_MODEL],
+        sourceReader: [PROTOCOL_MODEL],
+        others: [PROTOCOL_MODEL],
+      },
+      artifactAlone: {
+        polaris: { comprehension: { awarded: 9, possible: 10 }, depth: { awarded: 9, possible: 10 }, tasks: { awarded: 9, possible: 10 }, notStated: 0, words: 1200 },
+        opponent: { comprehension: { awarded: 7, possible: 10 }, depth: { awarded: 7, possible: 10 }, tasks: { awarded: 7, possible: 10 }, notStated: 1, words: 1000 },
+      },
+      claims: {
+        polaris: { sampled: 80, supported: 80, partly: 0, contradicted: 0, notFound: 0, derivedShown: 0 },
+        opponent: { sampled: 80, supported: 80, partly: 0, contradicted: 0, notFound: 0, derivedShown: 0 },
+      },
+      cost: { polarisTokens: 50_000, opponentTokens: 10_000 },
+      reportedCost: { polarisSeconds: 100, opponentSeconds: 50, polarisOperatorMinutes: 2, opponentOperatorMinutes: 1 },
+      withAsking: {
+        polaris: { correct: 10, tokens: 5_000, seconds: 30, comprehension: { awarded: 9, possible: 10 }, depth: { awarded: 9, possible: 10 } },
+        sourceReader: { correct: 10, tokens: 20_000, seconds: 120, comprehension: { awarded: 9, possible: 10 }, depth: { awarded: 9, possible: 10 } },
+      },
+    }, DIGEST);
+    expect(winVerdict.ok).toBe(true);
+    if (!winVerdict.ok) return;
+    expect(winVerdict.verdict.verdict).toBe('win');
+
+    // Omitted panelCalibration -> fail-closed demotion from 'win' to 'unresolved'.
+    const omitted = scorecardRecordFromVerdictV4(winVerdict.verdict, {
+      mechanismVersion: 'mech-v4-uncal',
+      recordedAt: '2026-12-06T12:00:00.000Z',
+    });
+    expect(omitted.verdict).toBe('unresolved');
+    expect(omitted.panelCalibration).toBeUndefined();
+
+    // Calibrated panelCalibration -> admits 'win'.
+    const cal = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-v4-cal',
+        passId: 'pass-1',
+        repository: 'r',
+        familiarity: 'unfamiliar',
+        panelMinutes: 20,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 18, total: 20 },
+          tasks: { agreed: 18, total: 20 },
+          truth: { agreed: 18, total: 20 },
+        },
+      },
+    ]);
+    expect(cal.ok).toBe(true);
+    if (!cal.ok) return;
+    const calibratedRec = scorecardRecordFromVerdictV4(winVerdict.verdict, {
+      mechanismVersion: 'mech-v4-cal',
+      recordedAt: '2026-12-06T12:00:00.000Z',
+      panelCalibration: cal.value,
+    });
+    expect(calibratedRec.verdict).toBe('win');
+  });
+
+  it('computes exact deltas per mechanism version, gates verdict transitions through calibration, and keeps absent metrics null (never zero)', () => {
+    const cal = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-cmp-cal',
+        passId: 'pass-1',
+        repository: 'r',
+        familiarity: 'unfamiliar',
+        panelMinutes: 15,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 18, total: 20 },
+          tasks: { agreed: 18, total: 20 },
+          truth: { agreed: 18, total: 20 },
+        },
+      },
+    ]);
+    expect(cal.ok).toBe(true);
+    if (!cal.ok) return;
+
     const before = record({
       mechanismVersion: 'mech-v1',
       verdict: 'unresolved',
       dimensions: { truth: 'pass', 'answer-economy': 'pass', comprehension: 'unresolved', depth: 'unknown', cost: 'pass' },
       metrics: { comprehensionShare: 0.7, depthShare: null, tasksShare: 0.6, claimErrorRate: 0.05, polarisTokens: 40_000, opponentTokens: 10_000 },
     });
-    const after = record({
+    const afterUncalibrated = record({
       mechanismVersion: 'mech-v2',
       recordedAt: '2026-12-06T11:00:00.000Z',
       verdict: 'win',
       dimensions: { truth: 'pass', 'answer-economy': 'pass', comprehension: 'pass', depth: 'pass', cost: 'pass' },
       metrics: { comprehensionShare: 0.85, depthShare: 0.8, tasksShare: null, claimErrorRate: 0.025, polarisTokens: 38_000, opponentTokens: 10_000 },
     });
-    const delta = compareBenchmarkScorecards(before, after);
+    const uncalDelta = compareBenchmarkScorecards(before, afterUncalibrated);
+    expect(uncalDelta.verdict).toEqual({ before: 'unresolved', after: 'unresolved', changed: false });
+
+    const afterCalibrated = record({
+      ...afterUncalibrated,
+      panelCalibration: cal.value,
+    });
+    const delta = compareBenchmarkScorecards(before, afterCalibrated);
     expect(delta.compatible).toBe(true);
     expect(delta.mechanismVersion).toEqual({ before: 'mech-v1', after: 'mech-v2', changed: true });
     expect(delta.verdict).toEqual({ before: 'unresolved', after: 'win', changed: true });
@@ -399,11 +497,32 @@ describe('readRunBenchmarkScorecard: fail-closed filesystem reading and sibling 
       protocolSha256: OTHER_DIGEST,
     })));
 
+    const calCur = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-read-cal',
+        passId: 'pass-1',
+        repository: REPO_ID,
+        familiarity: 'unfamiliar',
+        panelMinutes: 18,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 18, total: 20 },
+          tasks: { agreed: 18, total: 20 },
+          truth: { agreed: 18, total: 20 },
+        },
+      },
+    ]);
+    expect(calCur.ok).toBe(true);
+    if (!calCur.ok) return;
+
     writeRunJson(runCur, REPO_ID);
     fs.writeFileSync(path.join(runCur, RUN_LAYOUT.benchmarkScorecard), JSON.stringify(record({
       mechanismVersion: 'mech-v2',
       recordedAt: '2026-12-06T12:00:00.000Z',
       verdict: 'win',
+      panelCalibration: calCur.value,
     })));
 
     writeRunJson(runOtherRepo, OTHER_REPO_ID);
@@ -529,5 +648,153 @@ describe('benchmarkScorecardGroup and withBenchmarkScorecard', () => {
       'review-benchmark-scorecard',
       'review-design',
     ]);
+  });
+
+  it('renders panel calibration per model-graded measure, panel minutes on the cost line, and blocks wins on calibrating/uncalibrated measures (version 2.107)', () => {
+    // 1. No panelCalibration on record -> calibrating fail-closed, panel minutes Unknown, tentative win demoted to unresolved.
+    const noCalRecord = record({ verdict: 'win' });
+    const noCalGroup = benchmarkScorecardGroup({
+      state: 'present',
+      record: noCalRecord,
+      comparison: { state: 'unknown', why: NO_EARLIER_BENCHMARK_SCORECARD, unreadableRuns: 0, unreadableBenchmarkRecords: 0 },
+    }, identity);
+    const noCalSummary = noCalGroup.items.find((i) => i.id === 'review/benchmark-scorecard/summary')!;
+    expect(noCalSummary.text).toContain('Verdict: unresolved (tentative win blocked by panel calibration: comprehension, depth, tasks, truth)');
+    expect(noCalSummary.text).toContain('panel minutes Unknown.');
+    const noCalComp = noCalGroup.items.find((i) => i.id === 'review/benchmark-scorecard/calibration/comprehension')!;
+    expect(noCalComp.marking).toBe('unknown');
+    expect(noCalComp.text).toContain('Status: calibrating');
+    expect(noCalComp.text).toContain('Cannot carry a win');
+    expect(noCalComp.text).toContain('Human answers: Observed; model answers: Inferred.');
+
+    // 2. Uncalibrated measure -> shows both all-samples and without-familiar agreement, panel minutes on cost line, demotes win to unresolved.
+    const uncalRes = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-u1',
+        passId: 'pass-1',
+        repository: 'psf/requests',
+        familiarity: 'unfamiliar',
+        panelMinutes: 25,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 14, total: 20 },
+          tasks: { agreed: 17, total: 20 },
+          truth: { agreed: 19, total: 20 },
+        },
+      },
+      {
+        sittingId: 'sitting-f1',
+        passId: 'pass-2',
+        repository: 'redis/redis',
+        familiarity: 'familiar',
+        panelMinutes: 15,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 10, total: 10 },
+          depth: { agreed: 10, total: 10 },
+          tasks: { agreed: 10, total: 10 },
+          truth: { agreed: 10, total: 10 },
+        },
+      },
+    ]);
+    expect(uncalRes.ok).toBe(true);
+    if (!uncalRes.ok) return;
+    const uncalRec = record({ verdict: 'win', panelCalibration: uncalRes.value });
+    expect(parseBenchmarkScorecardRecord(uncalRec)).toEqual({ ok: true, record: uncalRec });
+    const uncalGroup = benchmarkScorecardGroup({
+      state: 'present',
+      record: uncalRec,
+      comparison: { state: 'unknown', why: NO_EARLIER_BENCHMARK_SCORECARD, unreadableRuns: 0, unreadableBenchmarkRecords: 0 },
+    }, identity);
+    const uncalSummary = uncalGroup.items.find((i) => i.id === 'review/benchmark-scorecard/summary')!;
+    expect(uncalSummary.text).toContain('Verdict: unresolved (tentative win blocked by panel calibration: depth)');
+    expect(uncalSummary.text).toContain('panel minutes 40 min.');
+    const depthItem = uncalGroup.items.find((i) => i.id === 'review/benchmark-scorecard/calibration/depth')!;
+    expect(depthItem.text).toContain('Status: uncalibrated');
+    expect(depthItem.text).toContain('all samples 24/30 (0.8000, calibrated)');
+    expect(depthItem.text).toContain('without familiar 14/20 (0.7000, uncalibrated)');
+    expect(depthItem.text).toContain('Cannot carry a win');
+
+    // 3. All measures calibrated -> admits win and shows panel minutes on the cost line.
+    const calRes = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-c1',
+        passId: 'pass-1',
+        repository: 'psf/requests',
+        familiarity: 'unfamiliar',
+        panelMinutes: 32.5,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 17, total: 20 },
+          depth: { agreed: 16, total: 20 },
+          tasks: { agreed: 18, total: 20 },
+          truth: { agreed: 19, total: 20 },
+        },
+      },
+    ]);
+    expect(calRes.ok).toBe(true);
+    if (!calRes.ok) return;
+    const calRec = record({ verdict: 'win', panelCalibration: calRes.value });
+    const calGroup = benchmarkScorecardGroup({
+      state: 'present',
+      record: calRec,
+      comparison: { state: 'unknown', why: NO_EARLIER_BENCHMARK_SCORECARD, unreadableRuns: 0, unreadableBenchmarkRecords: 0 },
+    }, identity);
+    const calSummary = calGroup.items.find((i) => i.id === 'review/benchmark-scorecard/summary')!;
+    expect(calSummary.text).toContain('Verdict: win against full-reach');
+    expect(calSummary.text).toContain('panel minutes 32.5 min.');
+
+    // 4. Loss verdict is preserved verbatim even with calibrating/uncalibrated calibration, and comparison matches summary.
+    const lossRec = record({ verdict: 'loss', panelCalibration: uncalRes.value });
+    const lossGroup = benchmarkScorecardGroup({
+      state: 'present',
+      record: lossRec,
+      comparison: {
+        state: 'compared',
+        against: { runId: `run-${'1'.repeat(32)}`, mechanismVersion: 'mech-prev', recordedAt: '2026-12-06T09:00:00.000Z' },
+        before: noCalRecord,
+        delta: compareBenchmarkScorecards(noCalRecord, lossRec),
+        unreadableRuns: 0,
+        unreadableBenchmarkRecords: 0,
+      },
+    }, identity);
+    const lossSummary = lossGroup.items.find((i) => i.id === 'review/benchmark-scorecard/summary')!;
+    const lossComparison = lossGroup.items.find((i) => i.id === 'review/benchmark-scorecard/comparison')!;
+    expect(lossSummary.text).toContain('Verdict: loss against full-reach');
+    expect(lossComparison.text).toContain('verdict: unresolved -> loss');
+
+    // 5. SEC-5: panelCalibration.passIds pass through sanitizer fail-closed.
+    const secretPassRes = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-sec-pass',
+        passId: 'pass-SECRET-token',
+        repository: 'psf/requests',
+        familiarity: 'unfamiliar',
+        panelMinutes: 10,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 18, total: 20 },
+          tasks: { agreed: 18, total: 20 },
+          truth: { agreed: 18, total: 20 },
+        },
+      },
+    ]);
+    expect(secretPassRes.ok).toBe(true);
+    if (!secretPassRes.ok) return;
+    const secRec = record({ verdict: 'win', panelCalibration: secretPassRes.value });
+    const secGroup = benchmarkScorecardGroup({
+      state: 'present',
+      record: secRec,
+      comparison: { state: 'unknown', why: NO_EARLIER_BENCHMARK_SCORECARD, unreadableRuns: 0, unreadableBenchmarkRecords: 0 },
+    }, (val) => (val.includes('SECRET') ? WITHHELD_SCORECARD_TEXT : val));
+    const secSerialized = JSON.stringify(secGroup);
+    expect(secSerialized).not.toContain('SECRET');
+    expect(secSerialized).toContain(`Pooled passes: ${WITHHELD_SCORECARD_TEXT}`);
   });
 });

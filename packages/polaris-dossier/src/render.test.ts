@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { evaluateDossier, excludedSourceId, parseDossierManifest, scanDossierPage } from '@syzygy/polaris-generation-core';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core/live';
+import { evaluatePanelCalibration } from './benchmark-panel-calibration.js';
 import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_GUIDANCE_V6, READABILITY_GUIDANCE_VERSION, READABILITY_GUIDANCE_VERSION_V5, READABILITY_GUIDANCE_VERSION_V6 } from './brief.js';
 import { checkDraft, deriveFindings, draftRules, measureCheckRecord, type CheckDeps } from './check.js';
 import { renderHuman, runDossierCli } from './cli.js';
@@ -4900,8 +4901,10 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
     const secondReview = readSite(secondRendered.report.site).get('review.html')!;
     expect(secondReview).toContain('id="review-benchmark-scorecard"');
     expect(secondReview).toContain('Mechanism version mech-v2 &lt;alpha&amp;beta&gt; &quot;v2&quot;');
+    expect(secondReview).toContain('Verdict: unresolved (tentative win blocked by panel calibration: comprehension, depth, tasks, truth)');
     expect(secondReview).toContain(`Compared with previous run ${firstId} (mechanism version mech-v1, recorded 2026-12-06T10:00:00.000Z).`);
-    expect(secondReview).toContain('verdict: unresolved -&gt; win');
+    expect(secondReview).toContain('verdict: unchanged (unresolved)');
+    expect(secondReview).not.toContain('verdict: unresolved -&gt; win');
     expect(secondReview).toContain('Comprehension share delta: +0.1500');
     expect(secondReview).toContain('Depth share delta: Unknown');
     expect(secondReview).toContain('Tasks share delta: Unknown');
@@ -4966,5 +4969,137 @@ describe('render: benchmark scorecard on review.html per mechanism version (vers
     expect(afterSecretReview).toContain('[withheld: a secret detector matches this text]');
     expect(afterSecretReview).not.toContain(secretMarker);
     expect(afterSecretMachine).not.toContain(secretMarker);
+  });
+
+  it('renders panel calibration agreement figures with and without familiar samples, panel minutes on the cost line, and blocks wins on uncalibrated measures (version 2.107)', async () => {
+    const stateRoot = tempDir('dossier-panel-cal-');
+    const makeRun = async (runId: string, checkedAtMs: number): Promise<string> => {
+      const clone = path.join(tempDir('dossier-panel-cal-clone-'), 'kestrel');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
+      const run = path.join(stateRoot, runId);
+      fs.mkdirSync(run, { recursive: true });
+      const parsed = parseRunConfig(JSON.stringify({
+        operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+        deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+      }));
+      if (!parsed.ok) throw new Error('fixture configuration refused');
+      fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
+      if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
+      fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
+      fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(draft(), null, 2));
+      const checked = await checkDraft(run, {}, { ...checkDeps(), now: () => checkedAtMs });
+      if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`fixture check failed: ${JSON.stringify(checked)}`);
+      return run;
+    };
+
+    const uncalRes = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-r1',
+        passId: 'pass-1',
+        repository: 'psf/requests',
+        familiarity: 'unfamiliar',
+        panelMinutes: 22.5,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 15, total: 20 },
+          tasks: { agreed: 17, total: 20 },
+          truth: { agreed: 19, total: 20 },
+        },
+      },
+      {
+        sittingId: 'sitting-r2',
+        passId: 'pass-2',
+        repository: 'redis/redis',
+        familiarity: 'familiar',
+        panelMinutes: 12.5,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 10, total: 10 },
+          depth: { agreed: 10, total: 10 },
+          tasks: { agreed: 10, total: 10 },
+          truth: { agreed: 10, total: 10 },
+        },
+      },
+    ]);
+    if (!uncalRes.ok) throw new Error(uncalRes.refusals.join('; '));
+
+    const runDir = await makeRun(`run-${'9'.repeat(32)}`, LATER + 50_000);
+    fs.writeFileSync(path.join(runDir, 'benchmark-scorecard.json'), JSON.stringify({
+      format: 'polaris-benchmark-scorecard-record/1',
+      mechanismVersion: 'mech-cal-v1',
+      recordedAt: '2026-12-07T01:00:00.000Z',
+      protocolVersion: 'polaris-benchmark-protocol/4',
+      protocolSha256: 'e'.repeat(64),
+      opponent: 'full-reach',
+      verdict: 'win',
+      dimensions: { truth: 'pass', 'answer-economy': 'pass', comprehension: 'pass', depth: 'pass', cost: 'pass' },
+      metrics: { comprehensionShare: 0.9, depthShare: 0.85, tasksShare: 0.8, claimErrorRate: 0.01, polarisTokens: 35_000, opponentTokens: 10_000 },
+      panelCalibration: uncalRes.value,
+    }));
+    const rendered = await renderRun(runDir, renderDeps({ now: () => LATER + 50_500 }));
+    if (!rendered.ok) throw new Error(rendered.refusal.reason);
+    const review = readSite(rendered.report.site).get('review.html')!;
+    expect(review).toContain('Verdict: unresolved (tentative win blocked by panel calibration: depth)');
+    expect(review).toContain('panel minutes 35 min.');
+    expect(review).toContain('data-claim-id="review/benchmark-scorecard/calibration/depth"');
+    expect(review).toContain('Status: uncalibrated');
+    expect(review).toContain('all samples 25/30 (0.8333, calibrated)');
+    expect(review).toContain('without familiar 15/20 (0.7500, uncalibrated)');
+    expect(review).toContain('Human answers: Observed; model answers: Inferred.');
+    expect(review.toLowerCase()).not.toContain('<script');
+
+    // Loss verdict with uncalibrated calibration stays 'loss' verbatim, and secret-matching passIds are withheld fail-closed (SEC-5).
+    const secretPassMarker = `ghp_${'a'.repeat(36)}`;
+    const secPassCal = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-sec-pass-render',
+        passId: secretPassMarker,
+        repository: 'psf/requests',
+        familiarity: 'unfamiliar',
+        panelMinutes: 14,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 14, total: 20 },
+          depth: { agreed: 14, total: 20 },
+          tasks: { agreed: 14, total: 20 },
+          truth: { agreed: 14, total: 20 },
+        },
+      },
+    ]);
+    if (!secPassCal.ok) throw new Error(secPassCal.refusals.join('; '));
+
+    const lossRunDir = await makeRun(`run-${'8'.repeat(32)}`, LATER + 60_000);
+    fs.writeFileSync(path.join(lossRunDir, 'benchmark-scorecard.json'), JSON.stringify({
+      format: 'polaris-benchmark-scorecard-record/1',
+      mechanismVersion: 'mech-cal-loss',
+      recordedAt: '2026-12-07T02:00:00.000Z',
+      protocolVersion: 'polaris-benchmark-protocol/4',
+      protocolSha256: 'e'.repeat(64),
+      opponent: 'full-reach',
+      verdict: 'loss',
+      dimensions: { truth: 'loss', 'answer-economy': 'pass', comprehension: 'pass', depth: 'pass', cost: 'pass' },
+      metrics: { comprehensionShare: 0.7, depthShare: 0.7, tasksShare: 0.7, claimErrorRate: 0.15, polarisTokens: 35_000, opponentTokens: 10_000 },
+      panelCalibration: secPassCal.value,
+    }));
+    const lossRendered = await renderRun(lossRunDir, renderDeps({ now: () => LATER + 60_500 }));
+    if (!lossRendered.ok) throw new Error(lossRendered.refusal.reason);
+    const lossFiles = readSite(lossRendered.report.site);
+    const lossReview = lossFiles.get('review.html')!;
+    const lossMachine = lossFiles.get('machine.json')!;
+    expect(lossReview).toContain('Verdict: loss against full-reach');
+    expect(lossReview).toContain('verdict: unresolved -&gt; loss');
+    expect(lossReview).toContain('Pooled passes: [withheld: a secret detector matches this text]');
+    expect(lossReview).not.toContain(secretPassMarker);
+    expect(lossMachine).not.toContain(secretPassMarker);
+
+    const lossDesignPkt = await reviewPacket(lossRunDir, { kind: 'design' }, { sources: sources(), now: () => LATER + 61_000 });
+    if (!lossDesignPkt.ok) throw new Error(lossDesignPkt.refusal.reason);
+    const lossPktJson = fs.readFileSync(path.join(lossDesignPkt.report.directory, 'packet.json'), 'utf8');
+    expect(lossPktJson).not.toContain(secretPassMarker);
   });
 });
