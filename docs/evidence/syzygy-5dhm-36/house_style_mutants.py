@@ -25,7 +25,7 @@ PAIRS_T = 'holds twelve pairs'
 PRINT_T = 'prints as the brief carries it'
 NAMES_T = 'names no registered repository'
 RULES_T = 'stands for every rule it replaces'
-WORDS_T = 'is shorter than the rules brief v32 drops'
+WORDS_T = 'is shorter than the rules brief v39 drops'
 MUTANTS = [
     # (name, old, new, test filter, re-encode the JSON file)
     ('encoding-order', 'format: style.format, version: style.version, project: style.project, lead: style.lead,',

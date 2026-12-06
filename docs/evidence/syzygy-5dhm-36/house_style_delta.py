@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Generate SEMANTIC-DELTA.md for the house style version (over top-unit coverage 2.84) from the bytes of the predecessor and the new text. Usage: house_style_delta.py <worktree>."""
+"""Generate SEMANTIC-DELTA.md for the house style version (over computed-count basis 2.101) from the bytes of the predecessor and the new text. Usage: house_style_delta.py <worktree>."""
 import difflib
 import hashlib
 import pathlib
 import sys
 
 W = pathlib.Path(sys.argv[1])
-V = '2.85'
-PRED = 'openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md'
+V = '2.102'
+PRED = 'openspec/changes/dossier-computed-count-basis/proposed/polaris-generation/spec.md'
 NEW = 'openspec/changes/dossier-house-style/proposed/polaris-generation/spec.md'
 pb, nb_ = (W / PRED).read_bytes(), (W / NEW).read_bytes()
 old, new = pb.decode('utf-8').split('\n'), nb_.decode('utf-8').split('\n')
@@ -27,7 +27,6 @@ for tag, i1, i2, j1, j2 in sm.get_opcodes():
     if tag == 'replace' and i2 - i1 == j2 - j1:
         changed += list(zip(range(i1, i2), range(j1, j2)))
     elif tag == 'replace' and i2 - i1 < j2 - j1:
-        # A line amended in place with new lines after it: the old lines pair with the first new ones.
         changed += list(zip(range(i1, i2), range(j1, j1 + (i2 - i1))))
         inserted += list(range(j1 + (i2 - i1), j2))
     elif tag == 'replace':
@@ -61,11 +60,11 @@ out = f'''# Version {V} semantic delta
 
 ## Change class
 
-Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and three scenarios added after the comparison paragraph that the claim-ledger equality, version 2.83, added and the top-unit coverage, version 2.84, carries: the house style record (`polaris-dossier-house-style-v1`, twelve weak-and-strong pairs over a made-up project, pinned by digest), and brief v32, which carries the house style in place of the voice section and readability guidance v7, which is v6 less the rules the pairs teach. This changes what the brief must say: the voice rules and three readability rules leave the brief and the pairs take their place; no draft schema, finding, record, page or `machine.json` byte changes. Classified before review so a reviewer can contradict it.
+Normative: one MODIFIED requirement, REQ-polaris-generation-034, in one home (the specification). Two paragraphs and three scenarios added after the computed-count basis paragraph that version 2.101 added: the house style record (`polaris-dossier-house-style-v1`, twelve weak-and-strong pairs over a made-up project, pinned by digest), and brief v39, which issues schema v30 and carries the house style in place of the voice section and readability guidance v7 (v6 less the rules the pairs teach, with the list remedy folded into rule 6 and remaining rules renumbered 1 to 4). This changes what the brief must say: the voice rules and three readability rules leave the brief and the pairs take their place; historical v1/unmarked runs continue on brief v35, retained v38 runs remain valid, and no draft schema, finding, record, page, `machine.json` or provider-mode byte changes. Classified before review so a reviewer can contradict it.
 
 ## Composition
 
-[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier top-unit coverage version 2.84, row A-363, tag `polaris-dossier-top-unit-coverage-v2.84`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.84. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.84's, byte for byte.
+[Observed] The predecessor is the MODIFIED text in `{PRED}` (dossier computed-count basis version 2.101, row A-415, tag `polaris-dossier-computed-count-basis-v2.101`; sha256 `{sha(pb)}`). [Inferred] Once adopted, this version's complete MODIFIED REQ-polaris-generation-034 (`{NEW}`, sha256 `{sha(nb_)}`) replaces that text, composed after version 2.101. Its ID, Source line, Scope line, name and warrants block are unchanged, so `GOVERNING-DEPENDENCIES.json` is version 2.101's, byte for byte.
 
 ## Carried unchanged
 
@@ -91,7 +90,7 @@ Every other new sentence is appended to or set inside an existing line and appea
 
 ## Effect on bytes
 
-[Inferred] As `design.md` D6 states: the code of syzygy-5dhm.36 adds the house style record and its tests to `packages/polaris-dossier`, and nothing imports it yet. The brief code still issues brief v29, because the brief v30 and v31 code has not landed; a follow-up issues brief v32 once it does. Until then no brief byte moves, and under any brief no finding, check record, page, `machine.json` or provider-mode byte moves.
+[Observed] The code of syzygy-5dhm.36 adds the house style record (`packages/polaris-dossier/src/house-style.ts` and `house-style/v1.json`) and wires brief v39 (`polaris-dossier-brief-v39`) and readability guidance v7 (`polaris-dossier-readability-v7`) into `packages/polaris-dossier/src/brief.ts`, `pillars.ts`, `audience.ts` and `reverify.ts`. For the standard fixture run, brief v38 holds 9,902 words (60,273 bytes) and brief v39 holds 9,871 words (60,182 bytes): 31 words (91 bytes) shorter. Historical brief v35 stays 9,311 words (56,256 bytes, byte-identical), and no draft schema, finding, check record, rendered page, `machine.json` or provider-mode golden byte moves.
 '''
 (W / 'openspec/changes/dossier-house-style/SEMANTIC-DELTA.md').write_text(out, encoding='utf-8')
 assert not removed, removed

@@ -1,43 +1,42 @@
 #!/usr/bin/env python3
-"""Build, over top-unit coverage 2.84, the MODIFIED REQ-polaris-generation-034 in which brief v32 teaches house style by twelve
-weak-and-strong pairs in place of the voice rules and the readability rules they overlap (syzygy-5dhm.36, R6 S3). First built over
-claim-ledger equality 2.83; rebuilt over top-unit coverage 2.84, which landed first. Its paragraphs stay after 2.83's comparison
-paragraph, which 2.84 carries unchanged.
+"""Build, over computed-count basis 2.101, the MODIFIED REQ-polaris-generation-034 in which brief v39 teaches house style by twelve
+weak-and-strong pairs in place of the voice rules and the readability rules they overlap (syzygy-5dhm.36, R6 S3). First drafted over
+claim-ledger equality 2.83 and top-unit coverage 2.84; re-composed over computed-count basis 2.101 (A-415), which landed on main.
 
 Built from the predecessor's bytes by anchored edits; every edit asserts its anchor occurs exactly once.
 Usage: house_style_build_spec.py <worktree> <out> <house style sha256>.
 
-1. Two paragraphs after the predecessor's last paragraph, its comparison paragraph (design.md D1 to D4): the house style record,
-   and brief v32 with readability guidance v7.
-2. Three scenarios, last in the requirement (design.md D5).
+1. Two paragraphs after the predecessor's last paragraph, its computed-count basis paragraph (design.md D1 to D4): the house style
+   record, and brief v39 with readability guidance v7.
+2. Three scenarios, last in the requirement (design.md D7).
 """
 import pathlib
 import re
 import sys
 
-V = '2.85'
+V = '2.102'
 W = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2])
 SHA = sys.argv[3]
 assert re.fullmatch(r'[0-9a-f]{64}', SHA)
 # The predecessor: its path, the start of its title line, its version, the name the preamble gives it, and its last paragraph.
-PREDECESSOR = 'openspec/changes/dossier-top-unit-coverage/proposed/polaris-generation/spec.md'
-PRED_TITLE = '# Dossier top-unit coverage'
-PRED_VERSION = '2.84'
-PRED_NAME = 'top-unit coverage'
-ANCHOR = 'Two revisions SHALL compare equal exactly when'
+PREDECESSOR = 'openspec/changes/dossier-computed-count-basis/proposed/polaris-generation/spec.md'
+PRED_TITLE = '# Operator-agent dossier computed-count basis'
+PRED_VERSION = '2.101'
+PRED_NAME = 'computed-count basis'
+ANCHOR = 'From version 2.101 every count Syzygy computes and a reference page or the overview states in a table row or a list item SHALL carry its basis.'
 src = (W / PREDECESSOR).read_text(encoding='utf-8')
 
 lines = src.split('\n')
 assert lines[0].startswith(PRED_TITLE), lines[0]
-assert lines[2].startswith(f'Candidate version {PRED_VERSION}'), lines[2][:40]
+assert lines[2].startswith('Candidate amendment.'), lines[2][:40]
 lines[0] = '# Dossier house style: the brief teaches how a dossier reads by twelve weak-and-strong pairs'
 lines[2] = (f"Candidate version {V}; binds nothing until its agent adoption row in AGENT-ADOPTIONS.md and its version tag. One "
             "MODIFIED requirement, REQ-polaris-generation-034, whose complete text below replaces the effective text that "
             f"the {PRED_NAME} version {PRED_VERSION} gave it. A versioned house style, twelve pairs of a weak paragraph and a "
             "strong one over a made-up project, each tagged with the habit it fixes, takes the place in the brief of the "
-            "voice rules and of the readability rules they overlap, and the brief gets shorter: brief v32 issues schema v23 "
-            "as brief v31 does, and readability guidance v7 is v6 less the rules the pairs teach. No finding, record, page or "
+            "voice rules and of the readability rules they overlap, and the brief gets shorter: brief v39 issues schema v30 "
+            "as brief v38 does, and readability guidance v7 is v6 less the rules the pairs teach. No finding, record, page or "
             "`machine.json` byte changes, and the provider mode is unchanged. Every other sentence and scenario of the "
             "predecessor is carried unchanged; the exact changes are in SEMANTIC-DELTA.md. Unmentioned effective "
             "requirements are unchanged.")
@@ -58,40 +57,44 @@ STYLE = (
     'carries it a new brief version.')
 
 BRIEF = (
-    'Brief v32 SHALL issue schema v23; it is brief v31 changed only in its version line, its voice section, its '
-    'readability heading and guidance, and one phrase of its audience sentence. Its voice section, the heading `## Voice`, the sentence under it and the five voice '
-    'rules, is replaced, in the same place, by the house style as the brief prints it: a heading line that reads "## House '
-    'style (", the record\'s `version` in backticks and ")", a blank line, the record\'s `lead`, a blank line, and one line per '
-    'pair in the record\'s order, which reads the pair\'s number from 1, a full stop and a space, its `habit`, the words '
-    '" Weak: ", its `weak` paragraph, the words " Strong: " and its `strong` paragraph. Its readability heading names '
-    '`polaris-dossier-readability-v7` in place of `polaris-dossier-readability-v6`, and readability guidance '
-    '`polaris-dossier-readability-v7` is `polaris-dossier-readability-v6` without its rule 1 (the reader), its rule 3 '
-    '(lists) and its rule 4 (code), and without the sentence of its rule 7 that begins "Title a section entry or a deep '
-    'dive by what it explains" and the space before it; in its rule 6 the words "steps or a diagram" read "steps, a '
-    'diagram or a short lead block with one child block per item (at most twelve; group more under several lead blocks)"; '
-    'and its four remaining rules are numbered 1 to 4 in their order. In the audience sentence the brief prints after the '
-    'declared audience, the words "its readability and voice rules" read "its readability guidance and house style". Every '
-    'statement above of what brief v31 carries, equals or differs by holds of brief v32 apart from those differences; where '
-    'this requirement says the brief carries the voice rules, brief v32 carries the house style in their place, and the '
-    'voice rules above stay the habits the house style teaches. Brief v32 SHALL hold fewer words, counted as runs of '
-    'characters that are not white space, than brief v31 for the same run. The success report and the brief record SHALL '
-    'name brief v32. The house style is brief guidance, open to the rendered-design review and to no mechanical check: a '
-    f'draft is checked and rendered exactly as version {PRED_VERSION} checks and renders it, the same findings and the same '
-    'bytes of every page, of `machine.json` and of every record check writes, and the provider mode is unchanged.')
+    'For a first brief on the operator-agent form with the recognized operator question-file v2 binding, brief v39 '
+    '(`polaris-dossier-brief-v39`) SHALL issue schema `polaris-dossier-local-draft-v30`; it is brief v38 changed only in '
+    'its version line, its voice section, its readability heading and guidance, and one phrase of its audience sentence. '
+    'Its voice section, the heading `## Voice`, the sentence under it and the five voice rules, is replaced, in the same '
+    'place, by the house style as the brief prints it: a heading line that reads "## House style (", the record\'s `version` '
+    'in backticks and ")", a blank line, the record\'s `lead`, a blank line, and one line per pair in the record\'s order, '
+    'which reads the pair\'s number from 1, a full stop and a space, its `habit`, the words " Weak: ", its `weak` paragraph, '
+    'the words " Strong: " and its `strong` paragraph. Its readability heading names `polaris-dossier-readability-v7` in '
+    'place of `polaris-dossier-readability-v6`, and readability guidance `polaris-dossier-readability-v7` is '
+    '`polaris-dossier-readability-v6` without its rule 1 (the reader), its rule 3 (lists) and its rule 4 (code), and without '
+    'the sentence of its rule 7 that begins "Title a section entry or a deep dive by what it explains" and the space before '
+    'it; in its rule 6 the words "steps or a diagram" read "steps, a diagram or a short lead block with one child block per '
+    'item (at most twelve; group more under several lead blocks)"; and its four remaining rules are numbered 1 to 4 in their '
+    'order. In the audience sentence the brief prints after the declared audience, the words "its readability and voice '
+    'rules" read "its readability guidance and house style". Every statement above of what brief v38 carries, equals or '
+    'differs by holds of brief v39 apart from those differences; where this requirement says the brief carries the voice '
+    'rules, brief v39 carries the house style in their place, and the voice rules above stay the habits the house style '
+    'teaches. The existing unmarked and v1 historical selection continues to issue brief v35 and schema v27, and a run with '
+    'an already issued valid brief (including brief v38) preserves and verifies its recorded brief version, schema digest, '
+    'question binding and effective Pole limit. Brief v39 SHALL hold fewer words, counted as runs of characters that are not '
+    'white space, than brief v38 for the same run. The success report and the brief record SHALL name brief v39. The house '
+    'style is brief guidance, open to the rendered-design review and to no mechanical check: a draft is checked and rendered '
+    f'exactly as version {PRED_VERSION} checks and renders it, the same findings and the same bytes of every page, of '
+    '`machine.json` and of every record check writes, and the provider mode is unchanged.')
 
 lines[at[0] + 1:at[0] + 1] = ['', STYLE, '', BRIEF]
 text = '\n'.join(lines)
 
 assert text.endswith('\n'), 'the predecessor ends with a newline'
-text = text + ('\n#### Scenario: Brief v32 teaches house style by example\n\n'
-    f'- **WHEN** a local-agent run writes its brief from version {V}\n'
-    '- **THEN** the brief is `polaris-dossier-brief-v32`, issuing schema `polaris-dossier-local-draft-v23`, and equals brief '
-    'v31 for the same run except its version line, the house style section in place of the voice section, and its '
+text = text + ('\n#### Scenario: Brief v39 teaches house style by example\n\n'
+    f'- **WHEN** a local-agent run with the recognized operator question-file v2 binding writes its brief from version {V}\n'
+    '- **THEN** the brief is `polaris-dossier-brief-v39`, issuing schema `polaris-dossier-local-draft-v30`, and equals brief '
+    'v38 for the same run except its version line, the house style section in place of the voice section, and its '
     'readability heading, which names `polaris-dossier-readability-v7`, its readability guidance and its audience sentence\n'
     '- **AND** it carries the twelve pairs of `polaris-dossier-house-style-v1`, numbered 1 to 12, and none of the five voice '
     'rules, the readability rules on the reader, lists and code, or the readability sentence on titles\n'
-    '- **AND** it holds fewer words than brief v31 for the same run, and the success report and the brief record name brief '
-    'v32\n'
+    '- **AND** it holds fewer words than brief v38 for the same run, and the success report and the brief record name brief '
+    'v39; historical v1 or unmarked runs continue to issue brief v35 and retained brief v38 runs stay valid\n'
     '\n#### Scenario: The house style is about a project that does not exist\n\n'
     '- **WHEN** house style `polaris-dossier-house-style-v1` is read\n'
     f'- **THEN** its encoding has the digest `{SHA}`, and it holds twelve pairs with twelve distinct `id` values, each '

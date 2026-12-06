@@ -1,6 +1,6 @@
-# Dossier house style — version 2.85
+# Dossier house style — version 2.102
 
-[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over top-unit coverage 2.84 (design D1).
+[Inferred] Candidate agent-decided change under VIS-4 as amended by GOVERNANCE-SIMPLIFICATION-D10, built over computed-count basis 2.101 (design D1).
 
 ## Why
 
@@ -10,17 +10,16 @@
 
 ## What changes
 
-[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs after the comparison paragraph that 2.83 added and 2.84 carries:
+[Observed] One MODIFIED requirement, REQ-polaris-generation-034 ("Agent brief and mechanically checked draft"), with its complete text in `proposed/polaris-generation/spec.md`. Two paragraphs after the computed-count basis paragraph that 2.101 added:
 
 - the house style record: its format, version, digest, members, the twelve pairs and what they may not name (design D2, D3);
-- brief v32: the house style in place of the voice section, readability guidance v7, a brief shorter than v31, and no change to any check (D4, D5).
+- brief v39: issuing schema v30 with the house style in place of the voice section, readability guidance v7, the updated audience sentence, a brief shorter than v38, retained v38 and historical v35 continuity, and no change to any check (D4, D5, D6).
 
-Three scenarios are added (D7). REQ-034 goes from 432 to 435 scenarios, and Polaris from 762 to 765.
+Three scenarios are added (D7). REQ-034 goes from 598 to 601 scenarios, and Polaris from 953 to 956.
 
 ## Non-goals
 
 [Inferred] Left out:
-- issuing brief v32: the brief code issues v29 until the v30 and v31 code lands; a follow-up bead wires the house style in (design D6);
 - the editor session's brief, which will carry the same house style (R6 slice 2), and comparing house style versions (R6 slice 5);
 - any mechanical check of voice: the house style stays brief guidance, as the voice rules were;
 - the dossier guidance `polaris-author-dossier-v2`, whose bytes a test pins and whose version the provider pipeline shares; its overlapping sentences stay;
