@@ -236,9 +236,8 @@ flowchart LR
 ```
 
 **No foundation defect is outstanding.** The queued-for-commission stage is a
-work-plane fact, not a kernel state (module 1 §5, §8 q2). RFC 0001 and RFC
-0003's manifests module still call Syzygy's act *materialization*; read it as
-commission, the word this package uses.
+work-plane fact within the approved Proposal's lifecycle state (RFC1-28,
+RFC8-7, module 1 §5 and §8 q2).
 
 - Four further defects reported against RFC 0001/0002 are **closed** and the
   trail is preserved in `.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §5.
@@ -288,12 +287,12 @@ live clause.
 
 Per-module deferrals are in each module's §7. Four are stated here.
 
-- Physical schemas for plan items, queue records, commission records and
-  compaction records → the OpenSpec specification of record for Trajectory,
-  within RFC 0003's namespace rules and its schema versioning and migration
-  rule (RFC3-22). RFC 0003 sends the internal schemas of `work/` to this
-  package (`manifests-and-namespace.md` §6), and this package sends them to
-  that specification; no contract fixes them.
+- The adopted Trajectory OpenSpec specification of record defines the
+  physical schemas for plan items, queue records, commission records and
+  compaction records. They follow the namespace, version stamp, and
+  identity-preserving migration rules in RFC 0003 (RFC3-19, RFC3-22–25).
+  RFC3-24 requires the migration record to name the exact adopted
+  specification version that defines the target schema.
 - The substrate statuses each adapter must map, and the mapping the
   specification ships as each project's starting declaration → the same
   specification. The mapping itself stays what RFC3-16(a) makes it: a policy

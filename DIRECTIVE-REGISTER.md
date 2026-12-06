@@ -233,12 +233,12 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC1-25(d)` | Typed relation identity: the spelling is never the identity | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:686 |
 | `RFC1-26` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:738 |
 | `RFC1-27` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:748 |
-| `RFC1-28` | The approved-but-unmaterialized plan item is a lifecycle state of the Proposal entity | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:765 |
-| `RFC1-29` | Materialization is a one-way door | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:774 |
-| `RFC1-30` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:838 |
-| `RFC1-31` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:846 |
-| `RFC1-32` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:885 |
-| `RFC1-33` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:895 |
+| `RFC1-28` | The approved-but-uncommissioned plan item is a lifecycle state of the Proposal entity | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:765 |
+| `RFC1-29` | Commission is a one-way door | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:776 |
+| `RFC1-30` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:840 |
+| `RFC1-31` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:848 |
+| `RFC1-32` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:887 |
+| `RFC1-33` | — | `.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md`:897 |
 | `RFC2-1` | The closed rule, restated as binding | `.syzygy/governance/contracts/rfcs/RFC-0002/snapshot-and-evaluation-core.md`:72 |
 | `RFC2-2` | Uncaptured means uninfluential | `.syzygy/governance/contracts/rfcs/RFC-0002/snapshot-and-evaluation-core.md`:112 |
 | `RFC2-3` | Evaluation identity | `.syzygy/governance/contracts/rfcs/RFC-0002/snapshot-and-evaluation-core.md`:122 |
@@ -296,15 +296,15 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC3-22` | Version stamps | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:469 |
 | `RFC3-23` | Migrations are identity-preserving | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:476 |
 | `RFC3-24` | Migration is an explicit, reviewed, revertable act | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:485 |
-| `RFC3-25` | Forward and backward behavior | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:497 |
-| `RFC3-26` | openspec/ | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:508 |
-| `RFC3-27` | — | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:516 |
-| `RFC3-28` | Spec anchors (SDR-32) | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:528 |
-| `RFC3-29` | One plane per repository; one root per Project — upheld | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:541 |
-| `RFC3-30` | Dual roles are lawful and per-pair | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:546 |
-| `RFC3-31` | Nesting is composition by declaration | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:602 |
-| `RFC3-32` | What a parent may never do | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:614 |
-| `RFC3-33` | — | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:638 |
+| `RFC3-25` | Forward and backward behavior | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:500 |
+| `RFC3-26` | openspec/ | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:511 |
+| `RFC3-27` | — | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:519 |
+| `RFC3-28` | Spec anchors (SDR-32) | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:531 |
+| `RFC3-29` | One plane per repository; one root per Project — upheld | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:544 |
+| `RFC3-30` | Dual roles are lawful and per-pair | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:549 |
+| `RFC3-31` | Nesting is composition by declaration | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:605 |
+| `RFC3-32` | What a parent may never do | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:617 |
+| `RFC3-33` | — | `.syzygy/governance/contracts/rfcs/RFC-0003/manifests-and-namespace.md`:641 |
 | `RFC4-1` | Two roles, one discipline | `.syzygy/governance/contracts/rfcs/RFC-0004/general-contract.md`:69 |
 | `RFC4-2` | Mandatory declaration set | `.syzygy/governance/contracts/rfcs/RFC-0004/general-contract.md`:77 |
 | `RFC4-3` | Emission obligations | `.syzygy/governance/contracts/rfcs/RFC-0004/general-contract.md`:100 |
@@ -570,12 +570,12 @@ Candidate — **binds nothing.** RFC-0010 and RFC-0011, plus the candidate copie
 | `RFC1-25(d)` | Typed relation identity: the spelling is never the identity | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:686 |
 | `RFC1-26` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:738 |
 | `RFC1-27` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:748 |
-| `RFC1-28` | The approved-but-unmaterialized plan item is a lifecycle state of the Proposal entity | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:765 |
-| `RFC1-29` | Materialization is a one-way door | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:774 |
-| `RFC1-30` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:838 |
-| `RFC1-31` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:846 |
-| `RFC1-32` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:885 |
-| `RFC1-33` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:895 |
+| `RFC1-28` | The approved-but-uncommissioned plan item is a lifecycle state of the Proposal entity | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:765 |
+| `RFC1-29` | Commission is a one-way door | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:776 |
+| `RFC1-30` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:840 |
+| `RFC1-31` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:848 |
+| `RFC1-32` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:887 |
+| `RFC1-33` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0001-project-graph-identity-state-planes.md`:897 |
 | `RFC2-1` | The closed rule, restated as binding | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/snapshot-and-evaluation-core.md`:72 |
 | `RFC2-2` | Uncaptured means uninfluential | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/snapshot-and-evaluation-core.md`:112 |
 | `RFC2-3` | Evaluation identity | `.syzygy/governance/contracts/candidates/rfcs/RFC-0002/snapshot-and-evaluation-core.md`:122 |
@@ -633,15 +633,15 @@ Candidate — **binds nothing.** RFC-0010 and RFC-0011, plus the candidate copie
 | `RFC3-22` | Version stamps | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:469 |
 | `RFC3-23` | Migrations are identity-preserving | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:476 |
 | `RFC3-24` | Migration is an explicit, reviewed, revertable act | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:485 |
-| `RFC3-25` | Forward and backward behavior | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:497 |
-| `RFC3-26` | openspec/ | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:508 |
-| `RFC3-27` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:516 |
-| `RFC3-28` | Spec anchors (SDR-32) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:528 |
-| `RFC3-29` | One plane per repository; one root per Project — upheld | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:541 |
-| `RFC3-30` | Dual roles are lawful and per-pair | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:546 |
-| `RFC3-31` | Nesting is composition by declaration | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:602 |
-| `RFC3-32` | What a parent may never do | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:614 |
-| `RFC3-33` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:638 |
+| `RFC3-25` | Forward and backward behavior | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:500 |
+| `RFC3-26` | openspec/ | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:511 |
+| `RFC3-27` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:519 |
+| `RFC3-28` | Spec anchors (SDR-32) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:531 |
+| `RFC3-29` | One plane per repository; one root per Project — upheld | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:544 |
+| `RFC3-30` | Dual roles are lawful and per-pair | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:549 |
+| `RFC3-31` | Nesting is composition by declaration | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:605 |
+| `RFC3-32` | What a parent may never do | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:617 |
+| `RFC3-33` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0003/manifests-and-namespace.md`:641 |
 | `RFC4-1` | Two roles, one discipline | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/general-contract.md`:69 |
 | `RFC4-2` | Mandatory declaration set | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/general-contract.md`:77 |
 | `RFC4-3` | Emission obligations | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/general-contract.md`:100 |

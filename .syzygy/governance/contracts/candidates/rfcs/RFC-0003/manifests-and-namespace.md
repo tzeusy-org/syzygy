@@ -428,14 +428,14 @@ migration, and nothing in them may become independently authoritative over
 kernel semantics (architecture.md, one kernel).
 
 **RFC3-19.** **`.syzygy/work/**` owns approved execution intent before
-materialization** (SDR-7; RFC1-28): approved execution-intent Proposals
-reside there until their immutable materialization record exists, after which
+commission** (SDR-7; RFC1-28): approved execution-intent Proposals
+reside there until their immutable commission record exists, after which
 the scheduler is authoritative for lifecycle and the proposal is terminal.
-`work/**` also holds materialization records and Execution Records (Evidence
-artifacts, SDR-8). The materialization record's schema **must pin the exact
+`work/**` also holds commission records and Execution Records (Evidence
+artifacts, SDR-8). The commission record's schema **must pin the exact
 intent revision cited by the warrant** — RFC 0002's reconciliation chain
 binds its verdict to that pinned revision (RFC2-18). The obligation is stated
-once, in RFC 0001 (RFC1-29, with RFC1-5's materialization-record row); this
+once, in RFC 0001 (RFC1-29, with RFC1-5's commission-record row); this
 clause restates its schema consequence and requests no amendment.
 
 ### 2.5 Cache and local state
@@ -490,9 +490,12 @@ own adoption gate.
   revertable (SEC-4), and records what it transformed.
 - Migration definitions fall under the craft cluster's mandatory
   independent-review class 5 — "`.syzygy/**` schema migrations, any
-  identity-affecting store change" (CC-REV-1) — and under this RFC once
-  accepted: migrating to a schema no accepted contract defines is a
-  violation.
+  identity-affecting store change" (CC-REV-1). An accepted contract
+  must define the target schema. For plan items, queue records, commission
+  records and compaction records, RFC 0008 §7 expressly delegates physical
+  schema definition to the adopted Trajectory specification of record.
+  A migration to a delegated schema names in its migration record the exact
+  adopted specification version that defines its target schema.
 
 **RFC3-25.** **Forward and backward behavior.**
 
@@ -693,7 +696,7 @@ and the cache/local limbs of 9.)*
    `depends-on` edge is rendered, legended, or queried as RFC1-25's observed
    `depends_on`.
 8. *(RFC3-19)* An approved plan item is edited in `work/**` after its
-   materialization record exists (also RFC1-29); or a materialization record
+   commission record exists (also RFC1-29); or a commission record
    omits the warranted intent revision and the reconciliation chain silently
    evaluates against current intent.
 9. *(RFC3-20/21)* An observation record under `cache/` is lost to a purge; or
