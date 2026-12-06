@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rule-6 mutation run for syzygy-5dhm.57 (REQ-polaris-generation-034 version 2.64, the shape vocabulary).
+// Rule-6 mutation run for syzygy-5dhm.57 (REQ-polaris-generation-034 version 2.81, the shape vocabulary; first run at 2.64).
 // Usage: node docs/evidence/syzygy-5dhm-57/shape_vocabulary_mutation.mjs <out.json>
 // Applies each mutant (an exact, unique old -> new fragment) to a clean tree, runs the shape tests (the unit file and the system-model
 // render tests named by -t), records the failed-test count read from vitest's output, and restores the file byte for byte. Refuses to
@@ -12,8 +12,8 @@ const DIR = 'apps/three-surface-poc/src/polaris-generation';
 const SHAPES = `${DIR}/dossier-element-shapes.ts`;
 const LAYOUT = `${DIR}/diagram-layout.ts`;
 const SITE = `${DIR}/dossier-site.ts`;
-const UNIT = [`${DIR}/dossier-element-shapes.test.ts`, 'packages/polaris-dossier/src/system-model.test.ts', '-t', 'shape|migrates a v10|keeps check and every figure'];
-const TEST_FILES = UNIT.slice(0, 2);
+const UNIT = [`${DIR}/dossier-element-shapes.test.ts`, 'packages/polaris-dossier/src/system-model.test.ts', 'packages/polaris-dossier/src/render.test.ts', '-t', 'shape|migrates a v10|keeps check and every figure'];
+const TEST_FILES = UNIT.slice(0, 3);
 const BROWSER = UNIT;
 
 // [id, layer, file, old, new]
@@ -31,7 +31,8 @@ const MUTANTS = [
   ['legend-always-box', 'legend', SHAPES, 'SHAPES.filter(shape => drawn.includes(shape))', "SHAPES.filter(shape => shape === 'box' || drawn.includes(shape))"],
   ['frame-dash-literal', 'legend', SHAPES, 'stroke-dasharray:${tokens.line.svgFrameDash}', 'stroke-dasharray:6 4'],
   ['containment-hide-rule-dropped', 'legend', SHAPES, "  + tokens.containmentFormWidths.map(w => `@container (width < ${w}px){.figure-forms[data-figure-width=\"${w}\"]>.shape-legend{display:none}}`).join('')", "  + ''"],
-  ['graph-emitter-unshaped', 'wiring', LAYOUT, '${shapeOutline(decoration?.shape, at.x, at.y, nodeWidth, NODE_HEIGHT)}', '${shapeOutline(undefined, at.x, at.y, nodeWidth, NODE_HEIGHT)}'],
+  ['graph-emitter-unshaped', 'wiring', LAYOUT, '? shapeOutline(decoration?.shape, at.x, at.y, nodeWidth, NODE_HEIGHT)', '? shapeOutline(undefined, at.x, at.y, nodeWidth, NODE_HEIGHT)'],
+  ['hero-takes-typed-shape', 'wiring', LAYOUT, ': sketchOutline(at.x, at.y, nodeWidth, NODE_HEIGHT);', ": shapeOutline('cylinder', at.x, at.y, nodeWidth, NODE_HEIGHT);"],
   ['containment-emitter-unshaped', 'wiring', LAYOUT, '${shapeOutline(decoration?.shape, at.x, at.y, at.width, at.height)}', '${shapeOutline(undefined, at.x, at.y, at.width, at.height)}'],
   ['figure-box-off-table', 'wiring', LAYOUT, '${shapeOutline(undefined, at.x, at.y, FIGURE_COLUMN, FIGURE_BOX)}', '<rect x="${num(at.x)}" y="${num(at.y)}" width="${FIGURE_COLUMN}" height="${FIGURE_BOX}" rx="9"/>'],
   ['site-graph-untyped', 'wiring', SITE, 'const shapeById = new Map(d.nodes.map(n => [n.id, isBase(n.id) ? undefined : shapeOfType(typeOf.get(n.id))]));', 'const shapeById = new Map(d.nodes.map(n => [n.id, isBase(n.id) ? undefined : shapeOfType(undefined)]));'],
@@ -77,7 +78,7 @@ for (const [id, layer, file, oldText, newText, tier] of MUTANTS) {
 }
 const after = { unit: run(UNIT) };
 const record = {
-  subject: 'REQ-polaris-generation-034 version 2.64 shape vocabulary (syzygy-5dhm.57)',
+  subject: 'REQ-polaris-generation-034 version 2.81 shape vocabulary (syzygy-5dhm.57)',
   rule: 'AGENTS.md verification rule 6',
   commit,
   files,
