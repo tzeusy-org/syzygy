@@ -752,6 +752,15 @@ render publishes the subsystems page. See the
 [composition review disposition](docs/reviews/syzygy-fnry-10/R-SUBSYS-COMPOSE-2-DISPOSITION.md).
 With the dossier subsystem exploration version effective, Polaris has 41 requirements and 962 scenarios.
 
+[Dossier session-usage model label amendment 2.103](openspec/changes/dossier-session-usage-model-label) is agent-adopted in A-420.
+Each `Inferred` role row of launched-run `sessionUsage` and `sessionUsage.total` carry a closed
+`model` agreement label (`all-on-declared-model`, `some-differ`, or `unknown` with a fixed reason)
+comparing every counted non-synthetic assistant response against `run.json`'s declared model read
+under the version 2.18 reader rule, without copying any free-text model string (SEC-5) or claiming
+agreement without positive evidence (VIS-2); pre-version-2.103 stored records stay readable, and the
+cost line, rendered pages and provider mode are unchanged.
+With the dossier session-usage model label version effective, Polaris has 41 requirements and 965 scenarios.
+
 
 **Implementation is in progress.**
 
