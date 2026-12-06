@@ -91,11 +91,12 @@ function weigh(sizeMap: SizeMap, manifestUnits: number | null): { trigger: Atlas
   return { trigger: { words: ATLAS_TRIGGER.words, conditions: { tier, units, manifest } }, undecided };
 }
 
-interface Unit { readonly path: string; readonly rule: string; readonly leftOut: boolean; read: boolean }
+export interface ManifestUnit { readonly path: string; readonly rule: string; readonly leftOut: boolean; read: boolean }
+type Unit = ManifestUnit;
 
 /** The manifest units of the tree listing, in path order: every candidate of the four package recognizers that its rule does not set
  * apart, a candidate a secret detector matches by path or by a directory prefix among them (tested first, as the recognizer tests it). */
-function manifestUnits(entries: readonly SizeEntry[], isSecretPath: (path: string) => boolean): Unit[] {
+export function manifestUnits(entries: readonly Pick<SizeEntry, 'path' | 'mode'>[], isSecretPath: (path: string) => boolean): Unit[] {
   const units: Unit[] = [];
   for (const entry of entries) {
     if (!CANDIDATE_MODES.has(entry.mode)) continue;

@@ -41,7 +41,7 @@ import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, c
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
 import { BASE_BASIS, type BaseContext, type ResolvedBase, admitOf, baseNestingFindings, checkBaseMaps, readBases } from './derived-base.js';
 import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFindings, modelUndecided, undecidedViews } from './system-model.js';
-import { hasArchitectureMapForm, hasChartForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
+import { hasArchitectureMapForm, hasChartForm, hasSubsystemForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
 import { pageViewFindings, withoutPageScaffolding } from './page-views.js';
@@ -56,6 +56,10 @@ import { figureAdvice as computeFigureAdvice, figurePlanFindings, plansFigures, 
 import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
+import { subsystemCoverage, subsystemCoverageUnknown, type SubsystemCoverage, type SubsystemCoverageUnknown } from './subsystem-coverage.js';
+
+const BOUNDED_WHY = 'the check record was written in its bounded form';
+import { deriveSubsystemPartition, subsystemPartitionUnknown, type SubsystemPartition } from './subsystem-partition.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 import { chartProofFindings, evaluateChartEvidence } from './chart-evidence.js';
 import { glossaryAdvice, glossaryTermFindings } from './glossary-terms.js';
@@ -276,6 +280,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   if (parseFault !== null) findings.push({ kind: 'not-json', at: '$', detail: parseFault });
   else if (plan.command === 'check' && isRecord(doc) && hasChartForm(doc['schemaVersion']) && checked.quantitativeBrief !== true) {
     findings.push({ kind: 'field-version', at: '$.schemaVersion', detail: 'v30 requires the issued quantitative brief and its exact schema binding' });
+  } else if (plan.command === 'check' && isRecord(doc) && hasSubsystemForm(doc['schemaVersion']) && checked.subsystemBrief !== true) {
+    findings.push({ kind: 'field-version', at: '$.schemaVersion', detail: 'v31 requires the issued subsystem brief and its exact schema binding' });
   } else {
     let derived: Derived;
     try {
@@ -493,6 +499,16 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     });
     findings.push(...chartProofFindings(evaluated));
   }
+  // Version 2.102 (syzygy-fnry.10): a v31 draft's subsystem partition and ranking, from the tree this check listed and the import facts it
+  // derived, and the coverage rule's findings and receipt over it. The partition goes into the check record and the report, never the brief.
+  let subsystemPartition: SubsystemPartition | undefined, subsystemReceipt: SubsystemCoverage | SubsystemCoverageUnknown | undefined;
+  if (plan.command === 'check' && parseFault === null && isRecord(doc) && hasSubsystemForm(doc['schemaVersion'])) {
+    const edges = importFacts?.state === 'derived' ? { state: 'derived' as const, edges: importFacts.edges.map(({ from, to }) => ({ from, to })), scanned: importFacts.scanned } : { state: 'unknown' as const };
+    subsystemPartition = deriveSubsystemPartition(listedEntries ?? null, { isSecretPath: secretPathOf(screen), screenPath: screen.screenPath }, edges);
+    const covered = subsystemCoverage(doc, subsystemPartition);
+    for (const finding of covered.findings) findings.push(finding);
+    subsystemReceipt = covered.coverage;
+  }
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.
@@ -561,6 +577,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   const stored = withoutWithheldIdentities({
     ...record, ...(fit === undefined ? {} : { figureFit: fit }), ...(ledger === undefined ? {} : { readingLedger: ledger }),
     ...(importFacts === undefined ? {} : { importFacts }), ...(manifestFacts === undefined ? {} : { manifestFacts }),
+    ...(subsystemPartition === undefined ? {} : { subsystemPartition, subsystemCoverage: subsystemReceipt! }),
   }, identities.values);
   // Version 2.10 (syzygy-3efd.73 (a)): every check record written lies within the read bound. The record is measured as a reader measures
   // it before it is written; past any bound, its bounded form is written in its place, with one repair finding, and the full findings go
@@ -595,7 +612,15 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // bounded form was written, the report carries no `figureFit` and lists the full record's findings as `findingsLeftOut`.
   const reportFit = fit === undefined || !full ? {} : { figureFit: { ...fit, entries: fit.entries.filter((entry) => figureFitClass(entry) === 'author') } };
   const leftOut = full ? {} : { findingsLeftOut: findings };
-  const disclosures = credential.required ? [...plan.disclosures, CREDENTIAL_CHECK_DISCLOSURE] : plan.disclosures;
+  // Version 2.102: a bounded record carries neither subsystem member, so the report states the partition Unknown and the receipt null.
+  const boundedSubsystems = full || subsystemPartition === undefined ? {}
+    : { subsystemPartition: subsystemPartitionUnknown(BOUNDED_WHY), subsystemCoverage: subsystemCoverageUnknown(BOUNDED_WHY) };
+  // Version 2.102 (review R10-CODE note 3): a run issued brief v39 may still submit an earlier schema, which is checked as its version checks
+  // it; the report says so in one advice line, and the outcome is unchanged.
+  const earlierSchema = plan.command === 'check' && checked.subsystemBrief === true && isRecord(doc) && typeof doc['schemaVersion'] === 'string'
+    && !hasSubsystemForm(doc['schemaVersion']) ? /-(v\d+)$/u.exec(doc['schemaVersion'])?.[1] : undefined;
+  const advised = earlierSchema === undefined ? plan.disclosures : [...plan.disclosures, `subsystem coverage not checked: draft schema ${earlierSchema}`];
+  const disclosures = credential.required ? [...advised, CREDENTIAL_CHECK_DISCLOSURE] : advised;
   const visibility = reviewVisibility(citedBlobs, screen.contentClass, checked.contentClasses);
   // The difference from the previous run of this repository: computed now from the state root, never written to any file. A bounded form
   // keeps no ledger, so it is Unknown in the bounded form's own words, never the not-parse words (version 2.11).
@@ -667,7 +692,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     try { coverageOfWalks = computeWalkCoverage(walked, findings, checkBaseMaps(treeFacts, manifestFacts)); } catch { coverageOfWalks = undefined; }
   }
   return { ok: true, report: withoutWithheldIdentities({
-    command: plan.command, run, checkFile, ...written, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
+    command: plan.command, run, checkFile, ...written, ...boundedSubsystems, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
     ...(structureRecord === undefined ? {} : { structureRecord }), ...(referenceTables === undefined ? {} : { referenceTables }),
     ...(harvests === undefined ? {} : { harvests }),
     ...(advice === undefined ? {} : { readerAdvice: advice }), ...(depthAdvice === undefined ? {} : { pillarDepthAdvice: depthAdvice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),
