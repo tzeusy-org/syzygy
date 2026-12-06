@@ -23,6 +23,8 @@ export const PILLARS_FIELD = 'pillars';
 export const PILLAR_BRIEF_VERSION = 'polaris-dossier-brief-v36';
 export const ARCHITECTURE_BRIEF_VERSION = 'polaris-dossier-brief-v37';
 export const QUANTITATIVE_BRIEF_VERSION = 'polaris-dossier-brief-v38';
+/** Brief v39 (REQ-polaris-generation-034 version 2.99, syzygy-fnry.10): brief v38 issuing draft schema v31, with the subsystem paragraph. */
+export const SUBSYSTEM_BRIEF_VERSION = 'polaris-dossier-brief-v39';
 
 /** Version 2 changes the operator's public brief questions. The provider and evaluator keep version 1's inputs. */
 export const PILLAR_QUESTION_FILE: QuestionFile = deepFreeze({

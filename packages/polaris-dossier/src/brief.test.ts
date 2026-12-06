@@ -116,7 +116,7 @@ describe('brief: issued', () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v38', schemaVersion: 'polaris-dossier-local-draft-v30',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v39', schemaVersion: 'polaris-dossier-local-draft-v31',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
@@ -125,7 +125,7 @@ describe('brief: issued', () => {
     expect(brief).toContain('Repository role: observed-source (Inferred); governance-root material keeps this same repository identity.');
     expect(brief).toContain(`- Run: \`${RUN_ID}\``);
     expect(brief).toContain(`- Pinned revision: \`${REV}\` (label-in-run-json)`);
-    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v30\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
+    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v31\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
     expect(brief).toContain('Your draft names that revision in `pinnedRevision`');
     expect(brief).toContain('Write it to `drafts/next.json` in the run directory and run `syzygy dossier check <run>`;');
     // The one quotation form, with an example, and what quoted text without it is: the brief and the schema say the same.
@@ -148,8 +148,8 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v38', reviewReportLayout: 'combined-v1', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
-      schemaVersion: 'polaris-dossier-local-draft-v30', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v39', reviewReportLayout: 'combined-v1', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      schemaVersion: 'polaris-dossier-local-draft-v31', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
       effectivePoleLimit: 6, questionFile: { format: 'polaris-question-file/1', version: 2, sha256: '6a972d1150030b58102857a9f651f6b30811b4ac61645854fe597b151db4c944' },
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
       deadline: { declared: 'PT1H', seconds: 3600, endsAt: '2026-10-07T13:00:00.000Z' },
@@ -162,15 +162,15 @@ describe('brief: issued', () => {
     for (const name of ['brief.md', 'draft.schema.json', 'brief.json']) expect(fs.statSync(path.join(run, name)).mode & 0o777).toBe(0o600);
   });
 
-  it('refuses substitutions in the issued v38 schema file and digest after verifying its unmodified binding', async () => {
+  it('refuses substitutions in the issued v39 schema file and digest after verifying its unmodified binding', async () => {
     const run = runDirectory();
     const ports = { sources: sources(), openReader: tree(), now: () => NOW };
     expect((await issueBrief(run, ports)).ok).toBe(true);
     const reverify = () => reverifyPinnedRevision(run, ports.sources, NOW, { openReader: tree() });
-    expect(await reverify()).toMatchObject({ ok: true, quantitativeBrief: true });
+    expect(await reverify()).toMatchObject({ ok: true, quantitativeBrief: true, subsystemBrief: true });
     const text = read(run, 'draft.schema.json');
     const file = path.join(run, 'draft.schema.json');
-    fs.writeFileSync(file, text.replace('polaris-dossier-local-draft-v30', 'polaris-dossier-local-draft-v29'));
+    fs.writeFileSync(file, text.replace('polaris-dossier-local-draft-v31', 'polaris-dossier-local-draft-v30'));
     const refused = { ok: false, refusals: [expect.objectContaining({ code: 'declared-changed', reason: expect.stringContaining('bound draft schema') })] };
     expect(await reverify()).toMatchObject(refused);
     fs.writeFileSync(file, text);

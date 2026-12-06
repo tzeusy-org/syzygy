@@ -31,7 +31,7 @@ import { baseViewsAt, edgeRelationsAt, expandFigureModel, type RecordImportFacts
 import type { ImportFactsInput } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, hasArchitectureMapForm, hasChartForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, hasArchitectureMapForm, hasChartForm, hasSubsystemForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -64,6 +64,7 @@ import { CLASS_NOT_CONSENTED, unconsentedClass, unconsentedText } from './class-
 import { placementSubjectOf, screenLoaderOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { deriveSizeMap, sizedPaths, type SizeEntry, type SizeMap } from './size-coverage.js';
 import { deriveAtlas, type Atlas, type AtlasImports } from './atlas.js';
+import { deriveSubsystemPartition } from './subsystem-partition.js';
 import { readBriefRecord } from './run-dir.js';
 import { COMBINED_REVIEW_REPORT_LAYOUT, RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
@@ -317,6 +318,11 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // the rendered revision's stored import edges; it reads no blob.
   const atlas: Atlas = deriveAtlas({ sizeMap, structure: derivedStructure, entries: sized.entries, screen: sized.screen, inspected: sized.inspected,
     manifest: manifestFacts, imports: importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))) });
+  // Version 2.99 (syzygy-fnry.10): a v31 draft's subsystem partition, derived here by the same two rules check uses, from the listing the size
+  // map read, the run's screen and the rendered revision's stored import edges; it reads no blob.
+  const subsystemPartition = hasSubsystemForm(doc['schemaVersion'])
+    ? deriveSubsystemPartition(sized.entries, sized.screen.isSecretPath, importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))),
+      'the pinned tree could not be listed at this render') : undefined;
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
   const walks = walksAt(walked, bases.resolved);
   // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
@@ -344,7 +350,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
     });
     return projectQuantitativeCharts(binding, evidence);
   })() : undefined;
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -1136,6 +1142,24 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     if (home['kind'] === 'overview') return { sectionId: '', home: { kind: 'overview' } };
     return { sectionId: text(home['target'])! };
   };
+  // Version 2.99: a v31 draft's subsystem cards, each block a section paragraph's form, and its deferrals, by subsystem identity. The first
+  // entry naming a subsystem stands; check refuses a draft naming one twice.
+  const subsystemCards = hasSubsystemForm(doc['schemaVersion']) && isRecord(doc['subsystems']) ? (() => {
+    const member = doc['subsystems'] as Readonly<Record<string, unknown>>;
+    const cards = new Map<string, { summary: DraftParagraph; responsibilities: DraftParagraph[] }>();
+    const deferred = new Set<string>();
+    for (const card of list(member['cards'])) {
+      if (!isRecord(card)) continue;
+      const id = text(card['subsystem']);
+      if (id === undefined || cards.has(id) || !isRecord(card['summary'])) continue;
+      cards.set(id, { summary: paragraph(card['summary']), responsibilities: list(card['responsibilities']).filter((block) => isRecord(block)).map(paragraph) });
+    }
+    for (const entry of list(member['deferred'])) {
+      const id = isRecord(entry) ? text(entry['subsystem']) : undefined;
+      if (id !== undefined && !cards.has(id)) deferred.add(id);
+    }
+    return { cards, deferred };
+  })() : undefined;
   const draft: DossierDraft = {
     title: title(doc['title']),
     introduction: paragraph(doc['introduction']),
@@ -1433,6 +1457,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     local: {
       draft, withheldTitle: `Dossier of ${subject.repository.url} at ${pinned.slice(0, 12)}`, draftLayer, blocks, glossary, disclosure,
       ...(pillars === undefined ? {} : { pillars }),
+      ...(subsystemCards === undefined ? {} : { subsystemCards }),
       sourceAnchors, pages: combinedReport ? pages : pages.map(({ report: _, ...page }) => page), reviewStatus, withheldElements, citationLines,
       authoring: { tool: declared.agentTool, model: declared.model },
       ...(localBases === undefined ? {} : { bases: localBases }),

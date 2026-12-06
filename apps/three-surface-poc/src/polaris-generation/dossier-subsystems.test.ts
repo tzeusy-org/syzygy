@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import type { LocalAtlas, LocalBlock, LocalDerivedStructure, LocalSalience, LocalSizeMap, LocalSubsystemCards, LocalSubsystemPartition } from '@syzygy/polaris-generation-core/live';
+import { READING_SOURCE, readingInput } from './dossier-reading.testkit.js';
+import { renderLocalDossier } from './dossier-site.js';
+
+// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.99): the subsystems page, its link order and the machine member.
+// Inputs are built here; every expected string is a literal written from the requirement's words and its scenario "The subsystems page
+// lists every subsystem with its card or deferral" before the renderer ran.
+
+const REV = 'c'.repeat(40);
+const WORDS = 'manifest: 2 to 500 outer unit directories; top-level: otherwise, more than 2000 blobs and 2 to 500 top-level directories; whole: otherwise';
+const RULES = [{ rule: 'subsystem-partition', ruleVersion: 1 }, { rule: 'subsystem-centrality', ruleVersion: 1 }];
+const derived: LocalDerivedStructure = {
+  state: 'derived', revision: REV, recordRevision: REV, capturedAt: '2026-11-30T09:30:00.000Z', recordText: '{}\n', sha256: 'd'.repeat(64), currencyPolicy: null, unitsNotListed: 0,
+  facts: [{ id: '_tree-root', fact: 'tree-root', rule: 'top-level-unit', ruleVersion: 1, epistemic: 'observed', unknownReason: null, path: '.', count: 1, to: null }],
+  tree: { files: 1, rootFiles: 1, unitsListed: 0, unitFiles: 0, unitsNotListed: 0, secretPathsLeftOut: 0, submodules: 0 }, countsMatch: true,
+};
+const SIZE_MAP: LocalSizeMap = { format: 'polaris-dossier-size-map/1', state: 'unknown', why: 'w' };
+const SALIENCE: LocalSalience = { format: 'polaris-dossier-salience/1', state: 'unknown', why: 'w' };
+
+/** The specification's ranked monorepo: core 2, cli 1, `.` 0 and web 0. */
+const RANKED: LocalSubsystemPartition = {
+  format: 'polaris-dossier-subsystem-partition/1', state: 'derived', rules: RULES, label: 'inferred', basis: 'manifest', words: WORDS, leftOut: 0, ranking: 'derived',
+  subsystems: [
+    { id: 'subsystem-1', path: '.', rules: [], centrality: 0, rank: 3 },
+    { id: 'subsystem-2', path: 'libs/cli', rules: ['npm-package-manifest'], centrality: 1, rank: 2 },
+    { id: 'subsystem-3', path: 'libs/core', rules: ['npm-package-manifest'], centrality: 2, rank: 1 },
+    { id: 'subsystem-4', path: 'libs/<web>', rules: ['npm-package-manifest'], centrality: 0, rank: 4 },
+  ],
+};
+const UNRANKED: LocalSubsystemPartition = { ...RANKED, ranking: 'unknown', subsystems: RANKED.subsystems.map((s) => ({ ...s, centrality: null, rank: null })) };
+const p = (id: string) => ({ id, text: 'x', sourceIds: [READING_SOURCE.sourceId] });
+const CARDS: LocalSubsystemCards = {
+  cards: new Map([
+    ['subsystem-3', { summary: p('core-summary'), responsibilities: [p('core-r1'), p('core-r2')] }],
+    ['subsystem-2', { summary: p('cli-summary'), responsibilities: [p('cli-r1')] }],
+  ]),
+  deferred: new Set(['subsystem-1', 'subsystem-4']),
+};
+const claim = (text: string): LocalBlock => ({ marking: 'inferred', unknownReason: null, basis: 'fixture', executions: [], segments: [{ kind: 'prose', text }] });
+const CARD_TEXT: Record<string, string> = {
+  'core-summary': 'Core holds the shared model.', 'core-r1': 'Parses the input.', 'core-r2': 'Validates the model.',
+  'cli-summary': 'The command line wraps core.', 'cli-r1': 'Reads the arguments.',
+};
+
+const site = (partition: LocalSubsystemPartition | undefined, options: { atlas?: LocalAtlas; cards?: LocalSubsystemCards | undefined } = {}) => {
+  const input = readingInput();
+  const blocks = new Map(input.local.blocks);
+  for (const [id, text] of Object.entries(CARD_TEXT)) blocks.set(id, claim(text));
+  const cards = 'cards' in options ? options.cards : CARDS;
+  return renderLocalDossier({ ...input, local: { ...input.local, blocks, derivedStructure: derived, salience: SALIENCE, sizeMap: SIZE_MAP,
+    ...(options.atlas === undefined ? {} : { atlas: options.atlas }),
+    ...(cards === undefined ? {} : { subsystemCards: cards }), ...(partition === undefined ? {} : { subsystemPartition: partition }) } }).files;
+};
+const main = (html: string): string => html.slice(html.indexOf('<section id="subsystems"'), html.indexOf('</section>', html.indexOf('<section id="subsystems"')) + 10);
+
+describe('the subsystems page (version 2.99)', () => {
+  const files = site(RANKED);
+  const page = files.get('atlas/subsystems.html')!;
+
+  it('publishes the page at reading depth 1 with no script', () => {
+    expect(page).toContain('<section id="subsystems" data-reading-level="1" data-topics=""><h1>Subsystems</h1>');
+    expect(page).not.toContain('<script');
+    expect(main(page)).not.toContain('<details');
+  });
+
+  it('writes the note, the partition words, the coverage line, and no ranking line where the ranking is derived', () => {
+    expect(page).toContain('<p class="map-note">Computed by Syzygy at this render from the tree at revision cccccccccccccccccccccccccccccccccccccccc, by rules subsystem-partition version 1 and subsystem-centrality version 1, on the manifest basis, with no model and nothing fetched. The partition rests on paths and import facts alone. Each card is the authoring session&#39;s cited account of its subsystem, rendered as its claims are. A subsystem deferred by budget is one no reading in this run covered.</p>');
+    expect(page).toContain(`<p class="subsystem-partition">Partition: <code>${WORDS}</code></p>`);
+    expect(page).toContain('<p class="subsystem-coverage" data-epistemic="inferred">Subsystems: 4. Carded: 2. Deferred by budget: 2.</p>');
+    expect(page).not.toContain('Ranking: Unknown');
+  });
+
+  it('lists the subsystems in rank order, each with its path, its floor of dependents and its card or deferral', () => {
+    const ids = [...main(page).matchAll(/<li class="subsystem" id="([^"]+)" data-provenance="derived">/gu)].map((m) => m[1]);
+    expect(ids).toEqual(['subsystem-3', 'subsystem-2', 'subsystem-1', 'subsystem-4']);
+    expect(page).toContain('<li class="subsystem" id="subsystem-3" data-provenance="derived"><code class="subsystem-path" data-provenance="derived">libs/core</code> <span class="subsystem-centrality" data-provenance="derived" data-epistemic="inferred">Depended on by at least 2 other subsystems.</span><p ');
+    expect(page).toContain('<li class="subsystem" id="subsystem-4" data-provenance="derived"><code class="subsystem-path" data-provenance="derived">libs/&lt;web&gt;</code> <span class="subsystem-centrality" data-provenance="derived" data-epistemic="inferred">Depended on by at least 0 other subsystems.</span><p class="subsystem-deferred">Deferred by budget: no reading in this run covered this subsystem.</p></li>');
+    const core = main(page).slice(main(page).indexOf('id="subsystem-3"'), main(page).indexOf('id="subsystem-2"'));
+    expect(core).toContain('Core holds the shared model.');
+    expect(core).toContain('<ul class="subsystem-responsibilities"><li ');
+    expect(core.indexOf('Parses the input.')).toBeLessThan(core.indexOf('Validates the model.'));
+    expect(core).toContain('id="block-core-r2"');
+    expect(main(page).match(/class="subsystem-deferred"/gu)).toHaveLength(2);
+  });
+
+  it('marks the ranking and every centrality Unknown and keeps partition order where no import fact was read', () => {
+    const unranked = main(site(UNRANKED).get('atlas/subsystems.html')!);
+    expect(unranked).toContain('<p class="subsystem-ranking" data-epistemic="unknown" data-unknown-reason="missing-evidence">Ranking: Unknown, since no import facts were read, so subsystems are listed by path.</p>');
+    expect([...unranked.matchAll(/<li class="subsystem" id="([^"]+)"/gu)].map((m) => m[1])).toEqual(['subsystem-1', 'subsystem-2', 'subsystem-3', 'subsystem-4']);
+    expect(unranked.match(/<span class="subsystem-centrality" data-provenance="derived" data-epistemic="unknown" data-unknown-reason="missing-evidence">Dependents: Unknown.<\/span>/gu)).toHaveLength(4);
+  });
+
+  it('links the page immediately after the size and coverage page on contents.html where no atlas is published', () => {
+    expect(files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
+  });
+
+  it('carries the partition exactly in machine.json and the page in its pages list', () => {
+    const machine = JSON.parse(files.get('machine.json')!) as Record<string, unknown>;
+    expect(machine['subsystemPartition']).toEqual(RANKED);
+    expect(JSON.stringify(machine['pages'])).toContain('atlas/subsystems.html');
+  });
+
+  it('publishes no page, and holds the Unknown member, where the render\'s partition is Unknown', () => {
+    const unknown: LocalSubsystemPartition = { format: 'polaris-dossier-subsystem-partition/1', state: 'unknown', rules: RULES, why: 'the pinned tree could not be listed at this render' };
+    const held = site(unknown);
+    expect(held.has('atlas/subsystems.html')).toBe(false);
+    expect(held.get('contents.html')).not.toContain('Subsystems');
+    expect(JSON.parse(held.get('machine.json')!)['subsystemPartition']).toEqual(unknown);
+  });
+
+  it('keeps every byte of a render without the members (an earlier schema)', () => {
+    const before = site(undefined, { cards: undefined });
+    expect(before.has('atlas/subsystems.html')).toBe(false);
+    expect(before.get('machine.json')).not.toContain('subsystemPartition');
+    expect([...before.keys()].sort()).toEqual([...site(undefined, { cards: undefined }).keys()].sort());
+  });
+});

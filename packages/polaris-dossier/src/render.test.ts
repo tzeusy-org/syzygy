@@ -3627,6 +3627,57 @@ describe('the operator pillar map (v28)', () => {
     }
   });
 
+  // syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.99): brief v39 issues schema v31; check writes the subsystem
+  // partition into the record and decides coverage over it; the render derives its own and publishes the subsystems page. The fixture tree
+  // holds no manifest and no TypeScript, so the partition is the whole tree and the ranking is Unknown; every expected value is a literal.
+  const v31 = (subsystems: Doc | undefined): Doc => {
+    const doc = draftWithOmittedArchitecture();
+    doc.schemaVersion = 'polaris-dossier-local-draft-v31';
+    if (subsystems !== undefined) doc.subsystems = subsystems;
+    return doc;
+  };
+  const WHOLE = {
+    format: 'polaris-dossier-subsystem-partition/1', state: 'derived',
+    rules: [{ rule: 'subsystem-partition', ruleVersion: 1 }, { rule: 'subsystem-centrality', ruleVersion: 1 }], label: 'inferred', basis: 'whole',
+    words: 'manifest: 2 to 500 outer unit directories; top-level: otherwise, more than 2000 blobs and 2 to 500 top-level directories; whole: otherwise',
+    leftOut: 0, ranking: 'unknown', subsystems: [{ id: 'subsystem-1', path: '.', rules: [], centrality: null, rank: null }],
+  };
+  const DEFERRED = { cards: [], deferred: [{ subsystem: 'subsystem-1', reason: 'deferred-by-budget' }] };
+
+  it('checks a v31 draft against the partition check writes into its record, and renders the subsystems page from its own', async () => {
+    const { run, checked } = await started(v31(DEFERRED));
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    expect(checked.report.outcome).toBe('passed');
+    const record = JSON.parse(fs.readFileSync(path.join(run, 'checks', 'rev-0.json'), 'utf8')) as Doc;
+    expect(record.subsystemPartition).toEqual(WHOLE);
+    expect(record.subsystemCoverage).toEqual({ subsystems: 1, carded: 0, deferred: 1, uncovered: 0 });
+    expect((checked.report as Doc).subsystemPartition).toEqual(WHOLE);
+    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).toContain('polaris-dossier-brief-v39');
+    expect(fs.readFileSync(path.join(run, 'brief.md'), 'utf8')).not.toContain('subsystem-1');
+
+    const rendered = await renderedPillars(await prepared(v31(DEFERRED), false));
+    expect(rendered.machine.subsystemPartition).toEqual(WHOLE);
+    const page = rendered.files.get('atlas/subsystems.html')!;
+    expect(page).toContain('<p class="subsystem-coverage" data-epistemic="inferred">Subsystems: 1. Carded: 0. Deferred by budget: 1.</p>');
+    expect(page).toContain('<li class="subsystem" id="subsystem-1" data-provenance="derived"><code class="subsystem-path" data-provenance="derived">.</code> <span class="subsystem-centrality" data-provenance="derived" data-epistemic="unknown" data-unknown-reason="missing-evidence">Dependents: Unknown.</span><p class="subsystem-deferred">Deferred by budget: no reading in this run covered this subsystem.</p></li>');
+    expect(rendered.files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
+  });
+
+  it('reports an uncovered subsystem in a v31 draft, and a v30 draft\'s subsystems member as field-version', async () => {
+    const uncovered = await started(v31({ cards: [], deferred: [] }));
+    if (!uncovered.checked.ok) throw new Error(uncovered.checked.refusal.reason);
+    expect(uncovered.checked.report.findings.map(({ kind, at, detail }) => ({ kind, at, detail }))).toEqual([
+      { kind: 'subsystem-uncovered', at: '$.subsystems', detail: 'subsystem-1 (".") has neither a card nor a deferral' },
+    ]);
+    const early = v31(DEFERRED);
+    early.schemaVersion = 'polaris-dossier-local-draft-v30';
+    const v30 = await started(early);
+    if (!v30.checked.ok) throw new Error(v30.checked.refusal.reason);
+    expect(v30.checked.report.findings.map(({ kind, at }) => ({ kind, at }))).toEqual([{ kind: 'field-version', at: '$.subsystems' }]);
+    const record = JSON.parse(fs.readFileSync(path.join(v30.run, 'checks', 'rev-0.json'), 'utf8')) as Doc;
+    expect(Object.keys(record)).not.toContain('subsystemPartition');
+  });
+
   it('retains an independently admissible v30 estimate after isolated count proof loss and whole-verdict retirement', async () => {
     const doc = draftWithOmittedArchitecture();
     doc.schemaVersion = 'polaris-dossier-local-draft-v30';

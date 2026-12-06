@@ -2,7 +2,7 @@ import * as path from 'node:path';
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import { DIAGRAM_KINDS, checkShape, ref, handle, leadInQuotations, lineCount, locateQuote, normaliseTracked, retainedWithMarkers, spanTouchesWithheld, verifiedRedactedBody, type VerifiedRedactedBody, type TrackedText, type Schema } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
-import { EXAMPLE_FIELD, STATE_KIND, chartDraftSchema, hasChartForm, LOCAL_DRAFT_SCHEMA_VERSION_V30, exampleDraftSchema, hasArchitectureMapForm, architectureDraftSchema, SYSTEM_MAP_DECLARATIONS, hasPillarForm, pillarDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasIntroductionForm, introductionDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
+import { EXAMPLE_FIELD, STATE_KIND, chartDraftSchema, hasChartForm, hasSubsystemForm, subsystemDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V31, LOCAL_DRAFT_SCHEMA_VERSION_V30, exampleDraftSchema, hasArchitectureMapForm, architectureDraftSchema, SYSTEM_MAP_DECLARATIONS, hasPillarForm, pillarDraftSchema, hasExampleForm, hasStateForm, stateDraftSchema, hasPageViewForm, pageViewDraftSchema, hasTermForm, termDraftSchema, hasIntroductionForm, introductionDraftSchema, hasFigurePlanForm, hasHtmlFigureForm, htmlKindsDraftSchema, PRESENTATION_ELEMENT_KINDS, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, figureMembersOf, hasContainmentForm, hasModelForm, LOCAL_DRAFT_SCHEMA_VERSIONS, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, FIGURE_PLAN_FIELD, issuedDraftSchema, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, RELATION_FIELD, UNIT_FIELD, hasRelationForm, hasHeroForm, heroOf, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, INVENTORY_OMISSIONS_SINCE, PRE_V5_SCHEMA_VERSIONS, SUBSECTIONS_FIELD, TASK_ROUTE_FIELD, UNDERSTANDING_ITEMS, V4_FIELDS, V7_FIGURE_MEMBERS, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, QUESTION_KINDS_FIELD, hasWorthKnowingForm, hasFigureKindForm, hasHomeForm, hasSubsectionForm, hasThesisBasisForm, hasV4Forms, checkDraftShape, localDraftSchema, membersOfKind, type DraftSchemaWithDefs } from './draft-schema.js';
 import { CHART_MEMBERS, chartStructureFindings, isChartKind } from './chart-draft.js';
 import { isEntryPoint } from './derive.js';
 import { admitOf, baseFieldVersionFindings, baseSchemaReading } from './derived-base.js';
@@ -894,6 +894,8 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
   const pillars = pillarDraftSchema(parameters);
   const architecture = architectureDraftSchema(parameters);
   const charts = chartDraftSchema(parameters);
+  // v31 is v30's schema with the required `subsystems` member (version 2.99).
+  const subsystems = subsystemDraftSchema(parameters);
   const v13 = localDraftSchema({ ...parameters, hero: 'required' });
   // Every schema before v13 has no worth-knowing mark (version 2.26).
   const v10 = localDraftSchema({ ...parameters, hero: 'required' }, 'home', 'required', 'taken', 'taken', 'taken', 'absent');
@@ -960,6 +962,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       const fieldVersioned = (path: string): boolean => subsectionPaths.has(path) || relationPaths.has(path)
         || (!hasChartForm(version) && isChartPath(doc, path))
         || (!hasPillarForm(version) && path === `$.${PILLARS_FIELD}`)
+        || (!hasSubsystemForm(version) && path === '$.subsystems')
         || (hasHeroForm(version) && (path === '$.hero' || path === '$.hero.figure'));
       if (hasFigureKindForm(version)) {
         const standing = new Set(figureKindFindings(doc).map((finding) => finding.member));
@@ -990,7 +993,7 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
           return [{ path: unit, detail: unitFormsDetail }];
         });
         const replaced = (error: { readonly path: string; readonly detail: string }) => baseReading.replaced(error) ?? unitsRead(error);
-        const schema = hasChartForm(version) ? charts : hasArchitectureMapForm(version) ? architecture : hasPillarForm(version) ? pillars : hasIntroductionForm(version) ? introductions : hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
+        const schema = hasSubsystemForm(version) ? subsystems : hasChartForm(version) ? charts : hasArchitectureMapForm(version) ? architecture : hasPillarForm(version) ? pillars : hasIntroductionForm(version) ? introductions : hasTermForm(version) ? terms : hasPageViewForm(version) ? pageViews : hasStateForm(version) ? state : hasExampleForm(version) ? example : hasHtmlFigureForm(version) ? htmlKinds : hasFigurePlanForm(version) ? current : hasWorthKnowingForm(version) ? v13 : hasModelForm(version) ? v12 : hasContainmentForm(version) ? v11 : hasHeroForm(version) ? v10 : hasRelationForm(version) ? v9 : version === LOCAL_DRAFT_SCHEMA_VERSION_V8 ? v8 : v7;
         return { schema, reported: { test: (path) => standing.has(path) || fieldVersioned(path) }, replaced };
       }
       const fieldVersion = new Set(figureFieldVersionPaths(doc));
@@ -1010,6 +1013,10 @@ export function draftRules(pinned: string, maxQuestions: number, poleLimit: numb
       // Version 2.54: a v3 to v17 draft's code excerpts' `highlights` and `notes`, `field-version`.
       for (const finding of codeMarkFieldVersionFindings(doc)) add(finding);
       for (const finding of chartFieldVersionFindings(doc)) add(finding);
+      // Version 2.99: a draft before v31 holding `subsystems`, `field-version`.
+      if (!hasSubsystemForm(doc['schemaVersion']) && LOCAL_DRAFT_SCHEMA_VERSIONS.some((known) => known === doc['schemaVersion']) && Object.hasOwn(doc, 'subsystems')) {
+        add({ kind: 'field-version', at: '$.subsystems', detail: 'the subsystems member needs draft schema ' + LOCAL_DRAFT_SCHEMA_VERSION_V31 });
+      }
     },
     blocks: collectBlocks,
     account: { key: 'discovery', parts: ['selected', 'excluded', 'unresolved', 'deferred'] },
@@ -1273,6 +1280,15 @@ export function collectBlocks(doc: Readonly<Record<string, unknown>>): Block[] {
   }
   // A route step is a claim block and only ever Inferred: an unknown or non-normative step would send a reader nowhere.
   routeSteps(doc, (step, at) => out.push({ ...claim(at, step), allowed: ['inferred'] }));
+  // A v31 card's summary and responsibilities are claim blocks of a section paragraph's form (version 2.99), so every claim rule reads them
+  // and the fidelity packet counts them.
+  if (hasSubsystemForm(doc['schemaVersion']) && isRecord(doc['subsystems'])) {
+    list(doc['subsystems']['cards']).forEach((card, i) => {
+      if (!isRecord(card)) return;
+      if (isRecord(card['summary'])) out.push(claim(`$.subsystems.cards[${i}].summary`, card['summary']));
+      list(card['responsibilities']).forEach((block, k) => { if (isRecord(block)) out.push(claim(`$.subsystems.cards[${i}].responsibilities[${k}]`, block)); });
+    });
+  }
   const understanding = isRecord(doc['understanding']) ? doc['understanding'] : {};
   for (const item of UNDERSTANDING_ITEMS) {
     list(understanding[item]).forEach((entry, i) => { if (isRecord(entry)) out.push({ at: `$.understanding.${item}[${i}]`, value: entry, textKey: 'statement', allowed: ['inferred', 'unknown'], quotable: null, unquotable: CLAIM_UNQUOTABLE }); });
@@ -1290,6 +1306,11 @@ export function collectCitations(doc: Readonly<Record<string, unknown>>): Citati
   }
   if (!hasPillarForm(doc['schemaVersion']) && Object.hasOwn(body, PILLARS_FIELD)) {
     const { [PILLARS_FIELD]: _oldField, ...prior } = body;
+    body = prior;
+  }
+  // A draft before v31 has no subsystem cards: a `subsystems` member there is field-version and adds no read (version 2.99).
+  if (!hasSubsystemForm(doc['schemaVersion']) && Object.hasOwn(body, 'subsystems')) {
+    const { subsystems: _early, ...prior } = body;
     body = prior;
   }
   if (Array.isArray(body['diagrams'])) {
