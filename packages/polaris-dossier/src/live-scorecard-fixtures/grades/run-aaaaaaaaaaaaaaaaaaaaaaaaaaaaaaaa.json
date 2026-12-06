@@ -1,0 +1,15 @@
+{
+  "format": "polaris-live-scorecard-grade/1",
+  "runId": "run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "questionsSha256": "d70f348f31fa9d80816185e0bee18b59ad27e38a43033233f03fad2327bd10a3",
+  "grader": {
+    "kind": "model-session",
+    "session": "grader-aaaa"
+  },
+  "marks": {
+    "cli-using": "answered",
+    "cli-working": "answered",
+    "cli-when": "partial",
+    "cli-extending": "missed"
+  }
+}
