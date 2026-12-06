@@ -13,7 +13,7 @@ import { COMMITTED_PROFILE } from './derive-rules.js';
  * structural reason carrying no unscreened raw input text, and produces a deterministic left-heavy icicle tree with one module-colour
  * slot per module. */
 
-export type ProfileParseFailureReason = 'oversize-input' | 'frame-cap-exceeded' | 'malformed-input';
+export type ProfileParseFailureReason = 'oversize-input' | 'malformed-input';
 
 export interface ParsedProfile {
   readonly format: ProfileFormat;
@@ -80,7 +80,8 @@ export function moduleOfFrame(frameName: string, file?: string): string {
 }
 
 function validLabel(value: string): boolean {
-  return value.length > 0 && value.length <= PROFILE_LABEL_LIMIT && value.trim().length > 0 && !CONTROL.test(value);
+  const codePoints = Array.from(value);
+  return codePoints.length > 0 && codePoints.length <= PROFILE_LABEL_LIMIT && value.trim().length > 0 && !CONTROL.test(value);
 }
 
 function splitBoundedLines(text: string): { readonly ok: true; readonly lines: readonly string[] } | { readonly ok: false; readonly detail: string } {
@@ -126,6 +127,7 @@ function createTrie(): TrieBuilder {
       if (frames.length === 0) return 'empty stack';
       if (frames.length > PROFILE_MAX_DEPTH) return `stack depth exceeds the ${PROFILE_MAX_DEPTH}-frame limit`;
       if (!Number.isFinite(weight) || weight <= 0) return 'frame weight must be a positive finite number';
+      if (cleanWeight(weight) <= 0) return 'frame weight rounds to zero at 6 decimal places';
       const nextRootTotal = root.totalWeight + weight;
       if (!Number.isFinite(nextRootTotal) || nextRootTotal > Number.MAX_SAFE_INTEGER) return 'total profile weight exceeds safe integer bounds';
       let current = root;
@@ -157,7 +159,8 @@ const formatShare = (weight: number, total: number): string => ((weight / total)
 
 function finalizeTree(builder: TrieBuilder, format: ProfileFormat, unit: ProfileUnit, idPrefix: string): ProfileParseResult {
   const totalWeight = builder.root.totalWeight;
-  if (builder.nodeCount === 0 || !Number.isFinite(totalWeight) || totalWeight <= 0) {
+  const cleanedTotal = cleanWeight(totalWeight);
+  if (builder.nodeCount === 0 || !Number.isFinite(totalWeight) || totalWeight <= 0 || cleanedTotal <= 0) {
     return fail('malformed-input', 'empty profile: no positive samples found');
   }
   const moduleStats = new Map<string, { selfWeight: number; maxTotal: number }>();
@@ -180,14 +183,14 @@ function finalizeTree(builder: TrieBuilder, format: ProfileFormat, unit: Profile
     rankedModules.forEach(([module, stat], index) => {
       const slot = (index + 1) as ProfileModuleSlot;
       slotByModule.set(module, slot);
-      modules.push({ slot, module, totalWeight: cleanWeight(stat.selfWeight), sharePercent: formatShare(stat.selfWeight, totalWeight) });
+      modules.push({ slot, module, selfWeight: cleanWeight(stat.selfWeight), sharePercent: formatShare(stat.selfWeight, totalWeight) });
     });
   } else {
     const direct = PROFILE_MODULE_SLOTS - 1;
     rankedModules.slice(0, direct).forEach(([module, stat], index) => {
       const slot = (index + 1) as ProfileModuleSlot;
       slotByModule.set(module, slot);
-      modules.push({ slot, module, totalWeight: cleanWeight(stat.selfWeight), sharePercent: formatShare(stat.selfWeight, totalWeight) });
+      modules.push({ slot, module, selfWeight: cleanWeight(stat.selfWeight), sharePercent: formatShare(stat.selfWeight, totalWeight) });
     });
     let otherWeight = 0;
     const rest = rankedModules.slice(direct);
@@ -198,7 +201,7 @@ function finalizeTree(builder: TrieBuilder, format: ProfileFormat, unit: Profile
     modules.push({
       slot: PROFILE_MODULE_SLOTS as ProfileModuleSlot,
       module: 'Other modules',
-      totalWeight: cleanWeight(otherWeight),
+      selfWeight: cleanWeight(otherWeight),
       sharePercent: formatShare(otherWeight, totalWeight),
       otherModules: rest.length,
     });
@@ -234,7 +237,7 @@ function finalizeTree(builder: TrieBuilder, format: ProfileFormat, unit: Profile
     profile: {
       format,
       unit,
-      totalWeight: cleanWeight(totalWeight),
+      totalWeight: cleanedTotal,
       maxDepth: builder.maxDepth,
       frameCount: frames.length,
       modules,
@@ -263,15 +266,15 @@ export function parseCollapsedStacks(text: string, idPrefix = 'flamegraph-1'): P
     const weight = Number(weightText);
     if (!Number.isSafeInteger(weight)) return fail('malformed-input', `line ${i + 1}: sample weight exceeds safe integer bounds`);
     const rawFrames = stackText.split(';');
-    if (rawFrames.length > PROFILE_MAX_DEPTH) return fail('frame-cap-exceeded', `line ${i + 1}: stack depth exceeds the ${PROFILE_MAX_DEPTH}-frame limit`);
+    if (rawFrames.length > PROFILE_MAX_DEPTH) return fail('oversize-input', `line ${i + 1}: stack depth exceeds the ${PROFILE_MAX_DEPTH}-frame limit`);
     const frames: { readonly name: string; readonly module: string }[] = [];
     for (const raw of rawFrames) {
-      if (!validLabel(raw)) return fail('malformed-input', `line ${i + 1}: frame label is empty, over ${PROFILE_LABEL_LIMIT} characters, or holds control bytes`);
+      if (!validLabel(raw)) return fail('malformed-input', `line ${i + 1}: frame label is empty, over ${PROFILE_LABEL_LIMIT} code points, or holds control bytes`);
       frames.push({ name: raw, module: moduleOfFrame(raw) });
     }
     const err = trie.addStack(frames, weight);
     if (err !== null) {
-      return fail(err.includes('limit') ? 'frame-cap-exceeded' : 'malformed-input', `line ${i + 1}: ${err}`);
+      return fail(err.includes('limit') ? 'oversize-input' : 'malformed-input', `line ${i + 1}: ${err}`);
     }
     sampleLines++;
   }
@@ -295,7 +298,7 @@ const PPROF_UNITS: Readonly<Record<string, PprofUnitSpec>> = {
   GB: { family: 'bytes', factor: 1024 * 1024 * 1024, rank: 3, unit: 'bytes' },
   TB: { family: 'bytes', factor: 1024 * 1024 * 1024 * 1024, rank: 4, unit: 'bytes' },
 };
-const PPROF_PREAMBLE = /^(?:File:|Build ID:|Type:|Time:|Duration:|Active filters:|Showing nodes accounting for\b|Dropped \d+ nodes\b)/u;
+const PPROF_PREAMBLE = /^(?:File:|Build ID:|Type:|Time:|Duration:|Active filters:|Showing nodes accounting for\b|Showing top \d+ nodes out of \d+\b|Dropped \d+ nodes\b)/u;
 const PPROF_HEADER = /^\s*flat\s+flat%\s+sum%\s+cum\s+cum%\s*$/u;
 const PPROF_ROW = /^\s*([0-9]+(?:\.[0-9]+)?)\s*([a-zA-Z\u00b5]*)\s+[0-9]+(?:\.[0-9]+)?%\s+[0-9]+(?:\.[0-9]+)?%\s+([0-9]+(?:\.[0-9]+)?)\s*([a-zA-Z\u00b5]*)\s+[0-9]+(?:\.[0-9]+)?%\s+(.+?)\s*$/u;
 
@@ -338,7 +341,7 @@ export function parsePprofText(text: string, idPrefix = 'flamegraph-1'): Profile
     if (flatValue > 0 && cumValue > 0 && flatSpec.family !== cumSpec.family) {
       return fail('malformed-input', `line ${i + 1}: mixed pprof unit families`);
     }
-    if (!validLabel(name)) return fail('malformed-input', `line ${i + 1}: frame label is empty, over ${PROFILE_LABEL_LIMIT} characters, or holds control bytes`);
+    if (!validLabel(name)) return fail('malformed-input', `line ${i + 1}: frame label is empty, over ${PROFILE_LABEL_LIMIT} code points, or holds control bytes`);
     if (flatValue === 0) continue;
     if (family === null) family = flatSpec.family;
     else if (family !== flatSpec.family) return fail('malformed-input', `line ${i + 1}: mixed pprof unit families`);
@@ -354,7 +357,7 @@ export function parsePprofText(text: string, idPrefix = 'flamegraph-1'): Profile
     const scaled = row.flat * (row.spec.factor / divisor);
     const err = trie.addStack([{ name: row.name, module: moduleOfFrame(row.name) }], scaled);
     if (err !== null) {
-      return fail(err.includes('limit') ? 'frame-cap-exceeded' : 'malformed-input', `line ${row.line}: ${err}`);
+      return fail(err.includes('limit') ? 'oversize-input' : 'malformed-input', `line ${row.line}: ${err}`);
     }
   }
   return finalizeTree(trie, 'pprof-text', targetUnit, idPrefix);
@@ -378,8 +381,8 @@ export function parseSpeedscopeJson(text: string, idPrefix = 'flamegraph-1'): Pr
   try {
     parsed = parseBoundedJson(text, { maxBytes: PROFILE_MAX_BYTES, maxNodes: 50_000, maxDepth: 16 });
   } catch (cause) {
-    if (cause instanceof BoundedJsonError && (cause.code === 'byte-limit' || cause.code === 'node-limit')) {
-      return fail('oversize-input', `profile exceeds the ${PROFILE_MAX_BYTES}-byte or JSON node input limit`);
+    if (cause instanceof BoundedJsonError && (cause.code === 'byte-limit' || cause.code === 'node-limit' || cause.code === 'depth-limit')) {
+      return fail('oversize-input', `profile exceeds the ${PROFILE_MAX_BYTES}-byte, JSON node, or JSON depth input limit`);
     }
     return fail('malformed-input', 'speedscope input is not bounded JSON');
   }
@@ -388,7 +391,7 @@ export function parseSpeedscopeJson(text: string, idPrefix = 'flamegraph-1'): Pr
   }
   const rawFrames = parsed['shared']['frames'] as unknown[];
   if (rawFrames.length === 0) return fail('malformed-input', 'speedscope shared.frames is empty');
-  if (rawFrames.length > PROFILE_MAX_FRAMES) return fail('frame-cap-exceeded', `speedscope shared.frames exceeds the ${PROFILE_MAX_FRAMES}-frame limit`);
+  if (rawFrames.length > PROFILE_MAX_FRAMES) return fail('oversize-input', `speedscope shared.frames exceeds the ${PROFILE_MAX_FRAMES}-frame limit`);
 
   const sharedFrames: { readonly name: string; readonly module: string }[] = [];
   for (let i = 0; i < rawFrames.length; i++) {
@@ -428,7 +431,7 @@ export function parseSpeedscopeJson(text: string, idPrefix = 'flamegraph-1'): Pr
     for (let i = 0; i < samples.length; i++) {
       const sample = samples[i], weight = weights[i];
       if (!Array.isArray(sample) || sample.length === 0) return fail('malformed-input', `speedscope samples[${i}] must be a non-empty frame list`);
-      if (sample.length > PROFILE_MAX_DEPTH) return fail('frame-cap-exceeded', `speedscope samples[${i}] exceeds the ${PROFILE_MAX_DEPTH}-frame depth limit`);
+      if (sample.length > PROFILE_MAX_DEPTH) return fail('oversize-input', `speedscope samples[${i}] exceeds the ${PROFILE_MAX_DEPTH}-frame depth limit`);
       if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0) {
         return fail('malformed-input', `speedscope weights[${i}] must be a positive finite number`);
       }
@@ -440,7 +443,7 @@ export function parseSpeedscopeJson(text: string, idPrefix = 'flamegraph-1'): Pr
         stack.push(sharedFrames[frameIndex]!);
       }
       const err = trie.addStack(stack, weight);
-      if (err !== null) return fail(err.includes('limit') ? 'frame-cap-exceeded' : 'malformed-input', `speedscope samples[${i}]: ${err}`);
+      if (err !== null) return fail(err.includes('limit') ? 'oversize-input' : 'malformed-input', `speedscope samples[${i}]: ${err}`);
     }
     return finalizeTree(trie, 'speedscope-json', unit, idPrefix);
   }
@@ -471,13 +474,13 @@ export function parseSpeedscopeJson(text: string, idPrefix = 'flamegraph-1'): Pr
       if (prevAt !== null && at > prevAt && openStack.length > 0) {
         const stack = openStack.map((index) => sharedFrames[index]!);
         const err = trie.addStack(stack, at - prevAt);
-        if (err !== null) return fail(err.includes('limit') ? 'frame-cap-exceeded' : 'malformed-input', `speedscope events[${i}]: ${err}`);
+        if (err !== null) return fail(err.includes('limit') ? 'oversize-input' : 'malformed-input', `speedscope events[${i}]: ${err}`);
       }
       prevAt = at;
       if (event['type'] === 'O') {
         openStack.push(frameIndex);
         if (openStack.length > PROFILE_MAX_DEPTH) {
-          return fail('frame-cap-exceeded', `speedscope events[${i}] exceeds the ${PROFILE_MAX_DEPTH}-frame depth limit`);
+          return fail('oversize-input', `speedscope events[${i}] exceeds the ${PROFILE_MAX_DEPTH}-frame depth limit`);
         }
       } else {
         const top = openStack.pop();

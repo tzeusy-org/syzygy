@@ -3,11 +3,11 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
-  PROFILE_LABEL_LIMIT, PROFILE_MAX_BYTES, PROFILE_MAX_DEPTH, PROFILE_MAX_FRAMES, PROFILE_MAX_LINES,
-  type QuantitativeEvaluation,
+  PROFILE_FLAMEGRAPH_RULE, PROFILE_LABEL_LIMIT, PROFILE_MAX_BYTES, PROFILE_MAX_DEPTH, PROFILE_MAX_FIGURES, PROFILE_MAX_FRAMES,
+  PROFILE_MAX_LINES, PROFILE_READ_LIMIT, type QuantitativeEvaluation,
 } from '@syzygy/polaris-generation-core/live';
 import { GitObjectReadRefusal, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
-import { deriveProfileFlamegraphs } from './profile-flamegraphs.js';
+import { deriveProfileFlamegraphs, hasReadableProfileCandidates, profileFlamegraphsUnreadable } from './profile-flamegraphs.js';
 import { moduleOfFrame, parseCollapsedStacks, parsePprofText, parseSpeedscopeJson, profileFormatOf } from './profile-parse.js';
 import { buildDossierScreen, type DossierScreen } from './screen.js';
 
@@ -39,6 +39,7 @@ const PPROF_VALID = [
   'Type: cpu',
   'Time: 2026-11-20 10:00:00 UTC',
   'Duration: 30.00s, Total samples = 1.20s (4.00%)',
+  'Showing top 20 nodes out of 150',
   'Showing nodes accounting for 1200ms, 100% of 1200ms total',
   '      flat  flat%   sum%        cum   cum%',
   '     500ms 41.67% 41.67%      800ms 66.67%  net/http.(*Server).Serve',
@@ -137,8 +138,15 @@ describe('bounded profile parsers', () => {
       ['db.Query', 0, 0.5],
       ['net/http.Serve', 0.5, 0.5],
     ]);
-    // Every module colour slot maps uniquely to one module.
-    expect(profile.modules.map((m) => m.slot)).toEqual([1, 2, 3, 4, 5, 6]);
+    // Every module colour slot maps uniquely to one module, ranked by selfWeight.
+    expect(profile.modules.map((m) => [m.slot, m.module, m.selfWeight, m.sharePercent])).toEqual([
+      [1, 'sql', 50, '50.0'],
+      [2, 'encoding/json', 30, '30.0'],
+      [3, 'runtime', 20, '20.0'],
+      [4, 'main', 0, '0.0'],
+      [5, 'db', 0, '0.0'],
+      [6, 'net/http', 0, '0.0'],
+    ]);
     expect(profile.modules.every((m) => m.otherModules === undefined)).toBe(true);
   });
 
@@ -148,7 +156,7 @@ describe('bounded profile parsers', () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.profile.modules).toHaveLength(6);
-    expect(parsed.profile.modules[5]).toMatchObject({ slot: 6, module: 'Other modules', otherModules: 3 });
+    expect(parsed.profile.modules[5]).toMatchObject({ slot: 6, module: 'Other modules', selfWeight: 120, otherModules: 3 });
     expect(parsed.profile.frames.filter((f) => f.slot === 6)).toHaveLength(3);
   });
 
@@ -198,18 +206,62 @@ describe('bounded profile parsers', () => {
     expect(parseSpeedscopeJson(oversizeSpeedscope)).toEqual({ ok: false, reason: 'oversize-input', detail: expect.stringContaining(String(PROFILE_MAX_BYTES)) });
   });
 
-  it('refuses inputs exceeding the frame count cap or stack depth cap', () => {
+  it('refuses inputs exceeding the frame count cap, stack depth cap, or JSON depth/node limits as oversize-input', () => {
     const tooManyFrames = Array.from({ length: PROFILE_MAX_FRAMES + 1 }, (_, i) => `mod.fn${i} 1`).join('\n');
-    expect(parseCollapsedStacks(tooManyFrames)).toEqual({ ok: false, reason: 'frame-cap-exceeded', detail: expect.stringContaining(String(PROFILE_MAX_FRAMES)) });
+    expect(parseCollapsedStacks(tooManyFrames)).toEqual({ ok: false, reason: 'oversize-input', detail: expect.stringContaining(String(PROFILE_MAX_FRAMES)) });
 
     const tooDeep = `${Array.from({ length: PROFILE_MAX_DEPTH + 1 }, (_, i) => `f${i}`).join(';')} 5\n`;
-    expect(parseCollapsedStacks(tooDeep)).toEqual({ ok: false, reason: 'frame-cap-exceeded', detail: expect.stringContaining(String(PROFILE_MAX_DEPTH)) });
+    expect(parseCollapsedStacks(tooDeep)).toEqual({ ok: false, reason: 'oversize-input', detail: expect.stringContaining(String(PROFILE_MAX_DEPTH)) });
 
     const tooManySpeedscopeFrames = JSON.stringify({
       shared: { frames: Array.from({ length: PROFILE_MAX_FRAMES + 1 }, (_, i) => ({ name: `f${i}` })) },
       profiles: [{ type: 'sampled', unit: 'none', samples: [[0]], weights: [1] }],
     });
-    expect(parseSpeedscopeJson(tooManySpeedscopeFrames)).toEqual({ ok: false, reason: 'frame-cap-exceeded', detail: expect.stringContaining(String(PROFILE_MAX_FRAMES)) });
+    expect(parseSpeedscopeJson(tooManySpeedscopeFrames)).toEqual({ ok: false, reason: 'oversize-input', detail: expect.stringContaining(String(PROFILE_MAX_FRAMES)) });
+
+    // JSON nesting past maxDepth (16) and JSON node count past maxNodes (50,000) both refuse as oversize-input.
+    const deeplyNested = '{"a":'.repeat(20) + '1' + '}'.repeat(20);
+    expect(parseSpeedscopeJson(deeplyNested)).toEqual({ ok: false, reason: 'oversize-input', detail: expect.stringContaining('JSON depth') });
+
+    const manyNodes = '[' + '0,'.repeat(50_005) + '0]';
+    expect(parseSpeedscopeJson(manyNodes)).toEqual({ ok: false, reason: 'oversize-input', detail: expect.stringContaining('JSON node') });
+  });
+
+  it('refuses sub-microsecond weights that quantize to zero and admits the 1e-6 boundary cleanly', () => {
+    const tinySampled = JSON.stringify({
+      version: '0.0.1',
+      shared: { frames: [{ name: 'worker.run' }] },
+      profiles: [{ type: 'sampled', unit: 'seconds', samples: [[0]], weights: [4e-7] }],
+    });
+    expect(parseSpeedscopeJson(tinySampled)).toEqual({ ok: false, reason: 'malformed-input', detail: expect.stringContaining('rounds to zero') });
+
+    const tinyEvented = JSON.stringify({
+      version: '0.0.1',
+      shared: { frames: [{ name: 'worker.run' }] },
+      profiles: [{ type: 'evented', unit: 'seconds', events: [{ type: 'O', frame: 0, at: 0 }, { type: 'C', frame: 0, at: 1e-9 }] }],
+    });
+    expect(parseSpeedscopeJson(tinyEvented)).toEqual({ ok: false, reason: 'malformed-input', detail: expect.stringContaining('rounds to zero') });
+
+    const boundarySampled = JSON.stringify({
+      version: '0.0.1',
+      shared: { frames: [{ name: 'worker.run' }] },
+      profiles: [{ type: 'sampled', unit: 'seconds', samples: [[0]], weights: [1e-6] }],
+    });
+    const ok = parseSpeedscopeJson(boundarySampled);
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.profile.totalWeight).toBe(0.000001);
+      expect(ok.profile.frames[0]!.totalWeight).toBe(0.000001);
+    }
+  });
+
+  it('counts frame label length by Unicode code points rather than UTF-16 code units', () => {
+    const emoji200 = '\u{1F525}'.repeat(PROFILE_LABEL_LIMIT);
+    expect(emoji200.length).toBe(PROFILE_LABEL_LIMIT * 2);
+    const valid = parseCollapsedStacks(`${emoji200} 10\n`);
+    expect(valid.ok).toBe(true);
+    const emoji201 = '\u{1F525}'.repeat(PROFILE_LABEL_LIMIT + 1);
+    expect(parseCollapsedStacks(`${emoji201} 10\n`)).toEqual({ ok: false, reason: 'malformed-input', detail: expect.stringContaining(`over ${PROFILE_LABEL_LIMIT} code points`) });
   });
 
   it.each([
@@ -237,6 +289,8 @@ describe('bounded profile parsers', () => {
 
   it.each([
     ['invalid JSON', '{not json', 'not bounded JSON'],
+    ['__proto__ key', '{"__proto__":{"polluted":true},"shared":{"frames":[{"name":"a"}]},"profiles":[]}', 'not bounded JSON'],
+    ['NaN literal', '{"shared":{"frames":[{"name":"a"}]},"profiles":[{"type":"sampled","unit":"none","samples":[[0]],"weights":[NaN]}]}', 'not bounded JSON'],
     ['out-of-range frame index', JSON.stringify({ shared: { frames: [{ name: 'a' }] }, profiles: [{ type: 'sampled', unit: 'none', samples: [[5]], weights: [1] }] }), 'out-of-range frame index'],
     ['unbalanced evented close', JSON.stringify({ shared: { frames: [{ name: 'a' }, { name: 'b' }] }, profiles: [{ type: 'evented', unit: 'milliseconds', events: [{ type: 'O', frame: 0, at: 0 }, { type: 'C', frame: 1, at: 10 }] }] }), 'closes a frame that is not open'],
     ['backward evented timestamp', JSON.stringify({ shared: { frames: [{ name: 'a' }] }, profiles: [{ type: 'evented', unit: 'milliseconds', events: [{ type: 'O', frame: 0, at: 10 }, { type: 'C', frame: 0, at: 5 }] }] }), 'backwards in time'],
@@ -266,6 +320,8 @@ describe('screened committed-profile derivation (SEC-5)', () => {
       home: HOME,
       read: async (p) => blobOf(p, bodies.get(p)!, String([...bodies.keys()].indexOf(p) + 1).repeat(40)),
     });
+    expect(result.rule).toEqual(PROFILE_FLAMEGRAPH_RULE);
+    expect(result.rule).toEqual({ id: 'committed-profile', version: 1 });
     expect(result.state).toBe('drawn');
     expect(result.omissionReason).toBeNull();
     expect(result.figures).toHaveLength(3);
@@ -274,6 +330,83 @@ describe('screened committed-profile derivation (SEC-5)', () => {
       ['flamegraph-2', 'docs/profiles/cpu.pprof.txt', 'pprof-text', 'inferred', 'profile as committed in docs/profiles/cpu.pprof.txt'],
       ['flamegraph-3', 'profiles/cpu.speedscope.json', 'speedscope-json', 'inferred', 'profile as committed in profiles/cpu.speedscope.json'],
     ]);
+    expect(result.figures.every((f) => typeof f.objectId === 'string')).toBe(true);
+
+    // Private repository redacts objectId to null on admitted figures.
+    const privateResult = await deriveProfileFlamegraphs({
+      entries,
+      screen: v3Screen('private'),
+      consented: ['code-content', 'project-documentation'],
+      evaluation: EVAL,
+      home: HOME,
+      read: async (p) => blobOf(p, bodies.get(p)!, String([...bodies.keys()].indexOf(p) + 1).repeat(40)),
+    });
+    expect(privateResult.state).toBe('drawn');
+    expect(privateResult.figures.every((f) => f.objectId === null)).toBe(true);
+  });
+
+  it('sets apart vendored, generated, and test directories and emits no-profile-data when only set-apart candidates exist', async () => {
+    const entries = [
+      blobEntry('vendor/profiles/cpu.folded.txt', '1'.repeat(40)),
+      blobEntry('dist/profiles/cpu.pprof.txt', '2'.repeat(40)),
+      blobEntry('tests/fixtures/cpu.folded.txt', '3'.repeat(40)),
+      blobEntry('src/__tests__/cpu.speedscope.json', '4'.repeat(40)),
+    ];
+    expect(hasReadableProfileCandidates(entries, v3Screen('public'), ['code-content', 'project-documentation'])).toBe(false);
+    const result = await deriveProfileFlamegraphs({
+      entries,
+      screen: v3Screen('public'),
+      consented: ['code-content', 'project-documentation'],
+      evaluation: EVAL,
+      home: HOME,
+      read: async () => { throw new Error('must not read set-apart profile fixtures'); },
+    });
+    expect(result.state).toBe('omitted');
+    expect(result.omissionReason).toBe('no-profile-data');
+    expect(result.candidates).toBe(4);
+    expect(result.setApart).toBe(4);
+    expect(result.secretPathsLeftOut).toBe(0);
+    expect(result.figures).toEqual([]);
+  });
+
+  it('treats non-UTF-8 profile blobs as withheld-by-screening and unreadable trees as read-unavailable', async () => {
+    const badUtf8 = await deriveProfileFlamegraphs({
+      entries: [blobEntry('docs/profiles/binary.folded.txt')],
+      screen: v3Screen('public'),
+      consented: ['code-content', 'project-documentation'],
+      evaluation: EVAL,
+      home: HOME,
+      read: async (p) => ({ path: p, id: '1'.repeat(40), mode: '100644', bytes: new Uint8Array([0xff, 0xfe, 0x80]) }),
+    });
+    expect(badUtf8.state).toBe('omitted');
+    expect(badUtf8.omissionReason).toBe('withheld-by-screening');
+    expect(badUtf8.files[0]).toMatchObject({ path: 'docs/profiles/binary.folded.txt', outcome: 'withheld', reason: 'not-utf8-text' });
+
+    const treeUnreadable = profileFlamegraphsUnreadable(EVAL, HOME, 'git-failed');
+    expect(treeUnreadable.state).toBe('omitted');
+    expect(treeUnreadable.omissionReason).toBe('read-unavailable');
+    expect(treeUnreadable.omissionDetail).toContain('git-failed');
+  });
+
+  it('enforces PROFILE_MAX_FIGURES (6) and PROFILE_READ_LIMIT (50) bounds cleanly', async () => {
+    const entries = Array.from({ length: PROFILE_READ_LIMIT + 1 }, (_, i) =>
+      blobEntry(`docs/profiles/p${String(i + 1).padStart(2, '0')}.folded.txt`, String((i % 9) + 1).repeat(40)));
+    const readPaths: string[] = [];
+    const result = await deriveProfileFlamegraphs({
+      entries,
+      screen: v3Screen('public'),
+      consented: ['code-content', 'project-documentation'],
+      evaluation: EVAL,
+      home: HOME,
+      read: async (p) => { readPaths.push(p); return blobOf(p, COLLAPSED_VALID); },
+    });
+    expect(readPaths).toHaveLength(PROFILE_READ_LIMIT);
+    expect(result.state).toBe('drawn');
+    expect(result.figures).toHaveLength(PROFILE_MAX_FIGURES);
+    expect(result.files).toHaveLength(PROFILE_READ_LIMIT);
+    expect(result.filesNotListed).toBe(1);
+    expect(result.files.filter((f) => f.outcome === 'drawn')).toHaveLength(PROFILE_MAX_FIGURES);
+    expect(result.files.filter((f) => f.reason === 'over-figure-limit')).toHaveLength(PROFILE_READ_LIMIT - PROFILE_MAX_FIGURES);
   });
 
   it('omits with no-profile-data when the pinned tree holds no profile files', async () => {

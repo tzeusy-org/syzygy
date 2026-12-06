@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { expect, it } from 'vitest';
 import {
   PROFILE_FLAMEGRAPH_FORMAT, PROFILE_FLAMEGRAPH_RULE, PROFILE_SVG_WIDTH, QUANTITATIVE_PRESENTATION, profileCaption,
-  type LocalProfileFlamegraphs, type ProfileFlamegraph,
+  type LocalProfileFlamegraphs, type ProfileFlamegraph, type ProfileFlamegraphHome, type ProfileOmissionReason,
 } from '@syzygy/polaris-generation-core/live';
 import { findBrowserExecutable, launchBrowser } from '../cdp-browser.js';
 import { readingInput } from './dossier-reading.testkit.js';
@@ -17,7 +17,14 @@ const pin = 'c'.repeat(40);
 const PROFILE_PATH = 'docs/profiles/cpu-service-latency-profile.folded.txt';
 const LONG_FRAME = 'net/http.(*Server).ServeWithVeryLongFrameNameThatWrapsCleanlyAtMobileColumnWidth_' + 'segment'.repeat(12);
 
-function flamegraphSite(state: 'drawn' | 'omitted' = 'drawn') {
+function flamegraphSite(options: {
+  readonly state?: 'drawn' | 'omitted';
+  readonly home?: ProfileFlamegraphHome;
+  readonly omissionReason?: ProfileOmissionReason;
+} = {}) {
+  const state = options.state ?? 'drawn';
+  const home = options.home ?? { kind: 'section', target: 'one' };
+  const omissionReason: ProfileOmissionReason | null = state === 'drawn' ? null : (options.omissionReason ?? 'no-profile-data');
   const { sources, local } = readingInput();
   const figure: ProfileFlamegraph = {
     id: 'flamegraph-1',
@@ -33,12 +40,12 @@ function flamegraphSite(state: 'drawn' | 'omitted' = 'drawn') {
     maxDepth: 3,
     frameCount: 8,
     modules: [
-      { slot: 1, module: 'net/http', totalWeight: 25, sharePercent: '25.0' },
-      { slot: 2, module: 'encoding/json', totalWeight: 20, sharePercent: '20.0' },
-      { slot: 3, module: 'db', totalWeight: 18, sharePercent: '18.0' },
-      { slot: 4, module: 'runtime', totalWeight: 15, sharePercent: '15.0' },
-      { slot: 5, module: 'cache', totalWeight: 12, sharePercent: '12.0' },
-      { slot: 6, module: 'Other modules', totalWeight: 10, sharePercent: '10.0', otherModules: 2 },
+      { slot: 1, module: 'net/http', selfWeight: 25, sharePercent: '25.0' },
+      { slot: 2, module: 'encoding/json', selfWeight: 20, sharePercent: '20.0' },
+      { slot: 3, module: 'db', selfWeight: 18, sharePercent: '18.0' },
+      { slot: 4, module: 'runtime', selfWeight: 15, sharePercent: '15.0' },
+      { slot: 5, module: 'cache', selfWeight: 12, sharePercent: '12.0' },
+      { slot: 6, module: 'Other modules', selfWeight: 10, sharePercent: '10.0', otherModules: 2 },
     ],
     frames: [
       { id: 'flamegraph-1-frame-1', name: 'main', module: 'main', slot: 6, depth: 1, startFraction: 0, widthFraction: 1, totalWeight: 100, selfWeight: 0, sharePercent: '100.0' },
@@ -56,18 +63,27 @@ function flamegraphSite(state: 'drawn' | 'omitted' = 'drawn') {
     rule: PROFILE_FLAMEGRAPH_RULE,
     ...QUANTITATIVE_PRESENTATION,
     evaluation: { run: 'run-test', repositoryId: 'synthetic:reading', pin, draftSha256: 'd'.repeat(64), asOf: '2026-12-06T12:00:00.000Z' },
-    home: { kind: 'section', target: 'one' },
+    home,
     state,
-    omissionReason: state === 'drawn' ? null : 'no-profile-data',
-    omissionDetail: state === 'drawn' ? '' : 'Profile flamegraph omitted: no committed profile data (collapsed stacks, pprof text, or speedscope JSON) was found at the pinned revision.',
-    candidates: state === 'drawn' ? 1 : 0,
+    omissionReason,
+    omissionDetail: state === 'drawn' ? '' : omissionReason === 'withheld-by-screening'
+      ? 'Profile flamegraph omitted: committed profile data at the pinned revision was withheld by screening (excluded-content).'
+      : 'Profile flamegraph omitted: no committed profile data (collapsed stacks, pprof text, or speedscope JSON) was found at the pinned revision.',
+    candidates: state === 'drawn' || omissionReason === 'withheld-by-screening' ? 1 : 0,
     secretPathsLeftOut: 0,
     setApart: 0,
     figures: state === 'drawn' ? [figure] : [],
-    files: state === 'drawn' ? [{ path: PROFILE_PATH, format: 'collapsed-stacks', outcome: 'drawn', reason: null, detail: null }] : [],
+    files: state === 'drawn'
+      ? [{ path: PROFILE_PATH, format: 'collapsed-stacks', outcome: 'drawn', reason: null, detail: null }]
+      : omissionReason === 'withheld-by-screening'
+        ? [{ path: PROFILE_PATH, format: 'collapsed-stacks', outcome: 'withheld', reason: 'secret-detector-match', detail: 'profile blob withheld by screening' }]
+        : [],
     filesNotListed: 0,
   };
-  return { profileFlamegraphs, ...renderLocalDossier({ sources, local: { ...local, profileFlamegraphs } }) };
+  const pillars = home.kind === 'pillar'
+    ? { kind: 'accounted' as const, rows: [{ id: 'performance-and-cost' as const, title: 'Performance and cost', disposition: 'unknown' as const, reason: 'Unresolved in fixture.' }] }
+    : undefined;
+  return { profileFlamegraphs, ...renderLocalDossier({ sources, local: { ...local, ...(pillars === undefined ? {} : { pillars }), profileFlamegraphs } }) };
 }
 
 const FOOTPRINT = `(() => {
@@ -140,58 +156,64 @@ const CONTRAST = `(() => {
   return { barRatios, listText, legendText, captionText, svgFont };
 })()`;
 
-it.skipIf(executable === undefined)('fits static SVG icicle at 1440 px and wrapping text at 390 px with AA contrast in both themes', async () => {
+it.skipIf(executable === undefined)('fits static SVG icicle at 1440 px and wrapping text at 390 px with AA contrast in both themes (section and pillar homes)', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'polaris-flamegraph-browser-'));
   try {
-    const { files, profileFlamegraphs } = flamegraphSite('drawn');
-    expect(JSON.parse(files.get(LOCAL_MACHINE_VIEW)!).profileFlamegraphs).toEqual(profileFlamegraphs);
-    for (const [file, content] of files) {
-      await mkdir(dirname(join(directory, file)), { recursive: true });
-      await writeFile(join(directory, file), content);
-    }
     const browser = await launchBrowser(executable!);
     try {
       const page = await browser.newPage();
-      const url = pathToFileURL(join(directory, 'index.html')).href;
-      for (const theme of ['light', 'dark'] as const) {
-        for (const [viewport, expectedSelected] of [[1440, true], [390, false]] as const) {
-          await page.setViewport(viewport, 844);
-          await page.emulateMedia('', theme);
-          await page.navigate(url);
-          const footprint = await page.evaluate(FOOTPRINT) as {
-            column: number; selected: boolean; svgWidth: number; overflow: boolean; viewportOverflow: boolean;
-            clipped: boolean; labelOverflow: boolean; caption: string; epistemic: string; rows: number;
-            legendCount: number; font: string; wrapRects: number; labelCount: number; descriptionCounts: number[]; scripts: number;
-          };
-          expect(footprint, theme + ' ' + viewport).toMatchObject({
-            selected: expectedSelected,
-            svgWidth: PROFILE_SVG_WIDTH,
-            overflow: false,
-            viewportOverflow: false,
-            clipped: false,
-            labelOverflow: false,
-            caption: expect.stringContaining(`profile as committed in ${PROFILE_PATH}`),
-            epistemic: 'inferred',
-            rows: 8,
-            legendCount: 6,
-            font: '13px',
-            labelCount: 1,
-            descriptionCounts: [1, 1],
-            scripts: 0,
-          });
-          if (viewport === 390) expect(footprint.wrapRects).toBeGreaterThan(2);
-          const contrast = await page.evaluate<{
-            barRatios: { slot: string; textOnFill: number | null; strokeOnBg: number }[];
-            listText: number; legendText: number; captionText: number; svgFont: string | null;
-          }>(CONTRAST);
-          expect(contrast.listText, `${theme} ${viewport} listText`).toBeGreaterThanOrEqual(4.5);
-          expect(contrast.legendText, `${theme} ${viewport} legendText`).toBeGreaterThanOrEqual(4.5);
-          expect(contrast.captionText, `${theme} ${viewport} captionText`).toBeGreaterThanOrEqual(4.5);
-          if (viewport === 1440) {
-            expect(contrast.svgFont, `${theme} svgFont`).toBe('13px');
-            for (const bar of contrast.barRatios) {
-              if (bar.textOnFill !== null) expect(bar.textOnFill, `${theme} slot ${bar.slot} textOnFill`).toBeGreaterThanOrEqual(4.5);
-              expect(bar.strokeOnBg, `${theme} slot ${bar.slot} strokeOnBg`).toBeGreaterThanOrEqual(3);
+      for (const home of [
+        { kind: 'section', target: 'one' } as const,
+        { kind: 'pillar', target: 'performance-and-cost' } as const,
+      ]) {
+        const sub = join(directory, home.kind);
+        const { files, profileFlamegraphs } = flamegraphSite({ state: 'drawn', home });
+        expect(JSON.parse(files.get(LOCAL_MACHINE_VIEW)!).profileFlamegraphs).toEqual(profileFlamegraphs);
+        for (const [file, content] of files) {
+          await mkdir(dirname(join(sub, file)), { recursive: true });
+          await writeFile(join(sub, file), content);
+        }
+        const url = pathToFileURL(join(sub, 'index.html')).href;
+        for (const theme of ['light', 'dark'] as const) {
+          for (const [viewport, expectedSelected] of [[1440, true], [390, false]] as const) {
+            await page.setViewport(viewport, 844);
+            await page.emulateMedia('', theme);
+            await page.navigate(url);
+            const footprint = await page.evaluate(FOOTPRINT) as {
+              column: number; selected: boolean; svgWidth: number; overflow: boolean; viewportOverflow: boolean;
+              clipped: boolean; labelOverflow: boolean; caption: string; epistemic: string; rows: number;
+              legendCount: number; font: string; wrapRects: number; labelCount: number; descriptionCounts: number[]; scripts: number;
+            };
+            expect(footprint, `${home.kind} ${theme} ${viewport}`).toMatchObject({
+              selected: expectedSelected,
+              svgWidth: PROFILE_SVG_WIDTH,
+              overflow: false,
+              viewportOverflow: false,
+              clipped: false,
+              labelOverflow: false,
+              caption: expect.stringContaining(`profile as committed in ${PROFILE_PATH}`),
+              epistemic: 'inferred',
+              rows: 8,
+              legendCount: 6,
+              font: '13px',
+              labelCount: 1,
+              descriptionCounts: [1, 1],
+              scripts: 0,
+            });
+            if (viewport === 390) expect(footprint.wrapRects).toBeGreaterThan(2);
+            const contrast = await page.evaluate<{
+              barRatios: { slot: string; textOnFill: number | null; strokeOnBg: number }[];
+              listText: number; legendText: number; captionText: number; svgFont: string | null;
+            }>(CONTRAST);
+            expect(contrast.listText, `${home.kind} ${theme} ${viewport} listText`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast.legendText, `${home.kind} ${theme} ${viewport} legendText`).toBeGreaterThanOrEqual(4.5);
+            expect(contrast.captionText, `${home.kind} ${theme} ${viewport} captionText`).toBeGreaterThanOrEqual(4.5);
+            if (viewport === 1440) {
+              expect(contrast.svgFont, `${home.kind} ${theme} svgFont`).toBe('13px');
+              for (const bar of contrast.barRatios) {
+                if (bar.textOnFill !== null) expect(bar.textOnFill, `${home.kind} ${theme} slot ${bar.slot} textOnFill`).toBeGreaterThanOrEqual(4.5);
+                expect(bar.strokeOnBg, `${home.kind} ${theme} slot ${bar.slot} strokeOnBg`).toBeGreaterThanOrEqual(3);
+              }
             }
           }
         }
@@ -204,47 +226,60 @@ it.skipIf(executable === undefined)('fits static SVG icicle at 1440 px and wrapp
   }
 }, 120_000);
 
-it.skipIf(executable === undefined)('renders the omission notice cleanly without overflow and with AA contrast in both themes', async () => {
+it.skipIf(executable === undefined)('renders no-profile-data and [Unknown] omission notices cleanly without overflow and with AA contrast in both themes', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'polaris-flamegraph-omitted-browser-'));
   try {
-    const { files, profileFlamegraphs } = flamegraphSite('omitted');
-    expect(JSON.parse(files.get(LOCAL_MACHINE_VIEW)!).profileFlamegraphs).toEqual(profileFlamegraphs);
-    for (const [file, content] of files) {
-      await mkdir(dirname(join(directory, file)), { recursive: true });
-      await writeFile(join(directory, file), content);
-    }
     const browser = await launchBrowser(executable!);
     try {
       const page = await browser.newPage();
-      const url = pathToFileURL(join(directory, 'index.html')).href;
-      for (const theme of ['light', 'dark'] as const) {
-        for (const viewport of [1440, 390] as const) {
-          await page.setViewport(viewport, 844);
-          await page.emulateMedia('', theme);
-          await page.navigate(url);
-          const measured = await page.evaluate(`(() => {
-            const notice = document.querySelector('aside[data-profile-flamegraph-state="omitted"]');
-            const luminance = rgb => rgb.match(/\\d+/g).slice(0,3).map(Number).map(c => {
-              const f = c / 255; return f <= 0.04045 ? f/12.92 : ((f+0.055)/1.055)**2.4;
-            }).reduce((s, c, i) => s + [0.2126, 0.7152, 0.0722][i]*c, 0);
-            const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-            return {
-              hasFigure: document.querySelector('figure[data-flamegraph]') !== null,
-              reason: notice.dataset.profileOmissionReason,
-              text: notice.textContent,
-              overflow: document.documentElement.scrollWidth > innerWidth,
-              contrast: ratio(luminance(getComputedStyle(notice.querySelector('p')).color), luminance(getComputedStyle(notice).backgroundColor)),
-              scripts: document.scripts.length,
-            };
-          })()`) as { hasFigure: boolean; reason: string; text: string; overflow: boolean; contrast: number; scripts: number };
-          expect(measured, theme + ' ' + viewport).toMatchObject({
-            hasFigure: false,
-            reason: 'no-profile-data',
-            text: expect.stringContaining('no committed profile data'),
-            overflow: false,
-            scripts: 0,
-          });
-          expect(measured.contrast, theme + ' ' + viewport).toBeGreaterThanOrEqual(4.5);
+      for (const omissionReason of ['no-profile-data', 'withheld-by-screening'] as const) {
+        const sub = join(directory, omissionReason);
+        const { files, profileFlamegraphs } = flamegraphSite({ state: 'omitted', omissionReason });
+        expect(JSON.parse(files.get(LOCAL_MACHINE_VIEW)!).profileFlamegraphs).toEqual(profileFlamegraphs);
+        for (const [file, content] of files) {
+          await mkdir(dirname(join(sub, file)), { recursive: true });
+          await writeFile(join(sub, file), content);
+        }
+        const url = pathToFileURL(join(sub, 'index.html')).href;
+        for (const theme of ['light', 'dark'] as const) {
+          for (const viewport of [1440, 390] as const) {
+            await page.setViewport(viewport, 844);
+            await page.emulateMedia('', theme);
+            await page.navigate(url);
+            const measured = await page.evaluate(`(() => {
+              const notice = document.querySelector('aside[data-profile-flamegraph-state="omitted"]');
+              const luminance = rgb => rgb.match(/\\d+/g).slice(0,3).map(Number).map(c => {
+                const f = c / 255; return f <= 0.04045 ? f/12.92 : ((f+0.055)/1.055)**2.4;
+              }).reduce((s, c, i) => s + [0.2126, 0.7152, 0.0722][i]*c, 0);
+              const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+              const bg = luminance(getComputedStyle(notice).backgroundColor);
+              const candidateLi = notice.querySelector('.flamegraph-candidates li');
+              return {
+                hasFigure: document.querySelector('figure[data-flamegraph]') !== null,
+                reason: notice.dataset.profileOmissionReason,
+                epistemic: notice.dataset.epistemic ?? null,
+                text: notice.textContent,
+                overflow: document.documentElement.scrollWidth > innerWidth,
+                contrast: ratio(luminance(getComputedStyle(notice.querySelector('p')).color), bg),
+                candidateContrast: candidateLi === null ? null : ratio(luminance(getComputedStyle(candidateLi).color), bg),
+                scripts: document.scripts.length,
+              };
+            })()`) as { hasFigure: boolean; reason: string; epistemic: string | null; text: string; overflow: boolean; contrast: number; candidateContrast: number | null; scripts: number };
+            expect(measured, `${omissionReason} ${theme} ${viewport}`).toMatchObject({
+              hasFigure: false,
+              reason: omissionReason,
+              epistemic: omissionReason === 'no-profile-data' ? null : 'unknown',
+              overflow: false,
+              scripts: 0,
+            });
+            expect(measured.contrast, `${omissionReason} ${theme} ${viewport}`).toBeGreaterThanOrEqual(4.5);
+            if (omissionReason === 'withheld-by-screening') {
+              expect(measured.text).toContain('[Unknown]');
+              expect(measured.candidateContrast).toBeGreaterThanOrEqual(4.5);
+            } else {
+              expect(measured.text).toContain('no committed profile data');
+            }
+          }
         }
       }
     } finally {

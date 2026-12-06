@@ -258,7 +258,7 @@ export const CHANGELOG_HEADING = {
  * blobs (collapsed stacks, pprof text output, speedscope JSON) read through the bound screening policy (SEC-5) and bounded parsers at
  * render time, never by executing observed code. Outside `DERIVE_RULES`. A change to a candidate suffix or parser grammar is a new version. */
 export const COMMITTED_PROFILE = {
-  id: 'committed-profile-flamegraph', version: 1,
+  id: 'committed-profile', version: 1,
   forms: {
     'collapsed-stacks': ['.folded.txt', '.collapsed.txt', '.stacks.txt', '.folded', '.collapsed', '.stacks'],
     'pprof-text': ['.pprof.txt', '.pprof'],

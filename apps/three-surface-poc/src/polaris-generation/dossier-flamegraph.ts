@@ -35,17 +35,16 @@ const detailId = (frameId: string): string => 'flamegraph-disclosure-' + frameId
 function fitLabel(label: string, widthPx: number): string | null {
   const maxChars = Math.floor((widthPx - 2 * TEXT_PAD_X) / CHAR_WIDTH_PX);
   if (maxChars < MIN_LABEL_CHARS) return null;
-  if (label.length <= maxChars) return label;
-  return label.slice(0, maxChars - 1) + '\u2026';
+  const chars = Array.from(label);
+  if (chars.length <= maxChars) return label;
+  return chars.slice(0, maxChars - 1).join('') + '\u2026';
 }
 
 const OMISSION_UNKNOWN_REASON: Readonly<Record<Exclude<ProfileOmissionReason, 'no-profile-data'>, string>> = {
   'withheld-by-screening': 'excluded-content',
   'refused-oversize': 'mapping-coverage-absent',
-  'refused-frame-cap': 'mapping-coverage-absent',
   'refused-malformed': 'mapping-coverage-absent',
-  'unreadable-profile': 'source-uncaptured-or-unreachable',
-  'mixed-unavailable': 'mapping-coverage-absent',
+  'read-unavailable': 'source-uncaptured-or-unreachable',
 };
 
 function renderIcicleSvg(figure: ProfileFlamegraph, captionId: string, descriptionId: string, detailsId: string): string {
@@ -103,7 +102,7 @@ function renderOneFigure(figure: ProfileFlamegraph, view: LocalProfileFlamegraph
     '<li data-flamegraph-module-slot="' + entry.slot + '"><span class="flamegraph-swatch flamegraph-module-' + entry.slot
       + '" aria-hidden="true"></span><b>' + escape(entry.module) + '</b>'
       + (entry.otherModules === undefined ? '' : ` (${entry.otherModules} modules)`)
-      + ' · ' + escape(`${entry.totalWeight} ${figure.unit} (${entry.sharePercent}% self)`) + '</li>',
+      + ' · ' + escape(`${entry.selfWeight} ${figure.unit} (${entry.sharePercent}% self)`) + '</li>',
   ).join('');
   const frameRows = figure.frames.map((frame) =>
     '<li id="' + escape(detailId(frame.id)) + '"' + PRESENTATION + ' data-flamegraph-frame="' + escape(frame.id)
@@ -147,7 +146,7 @@ function candidateNotes(view: LocalProfileFlamegraphs): string {
     items.push('<li>' + view.secretPathsLeftOut + ' candidate profile path(s) withheld because a secret detector matched the path.</li>');
   }
   if (view.setApart > 0) {
-    items.push('<li>' + view.setApart + ' candidate profile path(s) set apart as vendored or generated content.</li>');
+    items.push('<li>' + view.setApart + ' candidate profile path(s) set apart as vendored, generated, or test content.</li>');
   }
   if (view.filesNotListed > 0) {
     items.push('<li>' + view.filesNotListed + ' additional candidate profile file(s) not listed.</li>');

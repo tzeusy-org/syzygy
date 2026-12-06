@@ -1056,11 +1056,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const chartView = local?.quantitativeCharts;
   const quantitative = new Map((withheld ? [] : chartView?.figures ?? []).map((chart) => [chart.id, chart]));
   const flamegraphView = withheld ? undefined : local?.profileFlamegraphs;
-  const flamegraphsOn = (from: string, kind: 'overview' | 'section' | 'deep-dive' | 'pillar', target?: string): string => {
+  const flamegraphsOn = (from: string, kind: 'section' | 'pillar', target: string): string => {
     if (flamegraphView === undefined) return '';
     const { home } = flamegraphView;
-    const matches = home.kind === kind && (home.kind === 'overview' || home.target === target);
-    if (!matches) return '';
+    if (home.kind !== kind || home.target !== target) return '';
     if (flamegraphView.state === 'drawn') {
       for (const figure of flamegraphView.figures) {
         drawnFigures.add(figure.id);
@@ -1864,8 +1863,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const parent = draft.sections.find(section => section.id === dive.sectionId)!;
     // A deep dive leads with the figures whose home it is, as a section does (syzygy-3efd.18).
     const diveFigures = draft.diagrams.map((d, i) => d.home?.kind === 'deep-dive' && d.home.id === dive.id ? diagram(path, d, i) : '').join('')
-      + deploymentOn('deep-dive', dive.id)
-      + flamegraphsOn(path, 'deep-dive', dive.id);
+      + deploymentOn('deep-dive', dive.id);
     add(path, 1, dive.title, `<section id="deep-dive-${escape(dive.id)}" data-reading-level="2"${topicAttr(dive.id)}${sectionHue(dive.sectionId)}><span class="eyebrow">Deep dive · <a href="${escape(sectionHref(path, parent.id))}">${escape(parent.title)}</a></span><h1>${escape(dive.title)}</h1>${bannerFor(`run-stopped/dive/${dive.id}`)}${diveFigures}${dive.paragraphs.map(b => block(path, b)).join('')}</section>`);
   }
 

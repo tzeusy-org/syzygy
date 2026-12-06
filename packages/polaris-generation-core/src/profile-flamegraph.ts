@@ -1,4 +1,4 @@
-import type { QUANTITATIVE_PRESENTATION, QuantitativeEvaluation, QuantitativeHome } from './quantitative-chart.js';
+import type { QUANTITATIVE_PRESENTATION, QuantitativeEvaluation } from './quantitative-chart.js';
 
 /** Committed-profile flamegraph figures (REQ-polaris-generation-034 version 2.99, syzygy-ea4w.10):
  * static SVG icicle/flamegraph figures derived at render time from screened committed profile data
@@ -9,7 +9,7 @@ import type { QUANTITATIVE_PRESENTATION, QuantitativeEvaluation, QuantitativeHom
  * current behaviour. Reuses quantitative-chart presentation metadata and evaluation binding. */
 
 export const PROFILE_FLAMEGRAPH_FORMAT = 'polaris-dossier-profile-flamegraphs/1';
-export const PROFILE_FLAMEGRAPH_RULE = { id: 'committed-profile-flamegraph', version: 1 } as const;
+export const PROFILE_FLAMEGRAPH_RULE = { id: 'committed-profile', version: 1 } as const;
 
 /** Input byte cap for one committed profile blob (512 KiB). */
 export const PROFILE_MAX_BYTES = 512 * 1024;
@@ -23,7 +23,7 @@ export const PROFILE_MAX_DEPTH = 32;
 export const PROFILE_MAX_FIGURES = 6;
 /** Maximum candidate profile blobs read per render. */
 export const PROFILE_READ_LIMIT = 50;
-/** Maximum length of one frame label or module name (code units). */
+/** Maximum length of one frame label or module name (Unicode code points). */
 export const PROFILE_LABEL_LIMIT = 200;
 /** Number of distinct module colour slots (maps onto the dossier stylesheet's six Pole hues). */
 export const PROFILE_MODULE_SLOTS = 6;
@@ -39,10 +39,8 @@ export type ProfileOmissionReason =
   | 'no-profile-data'
   | 'withheld-by-screening'
   | 'refused-oversize'
-  | 'refused-frame-cap'
   | 'refused-malformed'
-  | 'unreadable-profile'
-  | 'mixed-unavailable';
+  | 'read-unavailable';
 
 export type ProfileFileReason =
   | 'path-not-citable'
@@ -57,13 +55,12 @@ export type ProfileFileReason =
   | 'secret-detector-match'
   | 'active-content'
   | 'redacted-body'
-  | 'frame-cap-exceeded'
   | 'malformed-input';
 
 export interface ProfileModuleEntry {
   readonly slot: ProfileModuleSlot;
   readonly module: string;
-  readonly totalWeight: number;
+  readonly selfWeight: number;
   readonly sharePercent: string;
   /** Present on slot 6 when more than six modules appear and the remaining modules share the overflow slot. */
   readonly otherModules?: number;
@@ -108,7 +105,9 @@ export interface ProfileCandidateFile {
   readonly detail: string | null;
 }
 
-export type ProfileFlamegraphHome = QuantitativeHome | { readonly kind: 'pillar'; readonly target: 'performance-and-cost' };
+export type ProfileFlamegraphHome =
+  | { readonly kind: 'section'; readonly target: string }
+  | { readonly kind: 'pillar'; readonly target: 'performance-and-cost' };
 
 export interface LocalProfileFlamegraphs extends Readonly<typeof QUANTITATIVE_PRESENTATION> {
   readonly format: typeof PROFILE_FLAMEGRAPH_FORMAT;

@@ -6,7 +6,7 @@ import {
 } from '@syzygy/polaris-generation-core/live';
 import { shownPath } from './census.js';
 import { unconsentedClass } from './class-gate.js';
-import { secretOrUnder, vendoredOrGeneratedPath } from './derive.js';
+import { secretOrUnder, setApartPath } from './derive.js';
 import { BLOB_MODES, GitObjectReadRefusal, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
 import { MANIFEST_PATH_LIMIT } from './manifest-facts.js';
 import { parseCommittedProfile, profileFormatOf } from './profile-parse.js';
@@ -47,31 +47,35 @@ const fileOutcome = (
 function summarizeOmission(
   candidates: number, secretPathsLeftOut: number, setApart: number, outcomes: readonly CandidateOutcome[],
 ): { readonly reason: ProfileOmissionReason; readonly detail: string } {
-  if (candidates === 0) {
+  if (candidates === setApart && secretPathsLeftOut === 0 && outcomes.length === 0) {
     return {
       reason: 'no-profile-data',
-      detail: 'Profile flamegraph omitted: no committed profile data (collapsed stacks, pprof text, or speedscope JSON) was found at the pinned revision.',
+      detail: setApart > 0
+        ? 'Profile flamegraph omitted: no committed profile data (collapsed stacks, pprof text, or speedscope JSON) was found at the pinned revision outside vendored, generated, or test paths.'
+        : 'Profile flamegraph omitted: no committed profile data (collapsed stacks, pprof text, or speedscope JSON) was found at the pinned revision.',
     };
   }
-  const hasWithheld = secretPathsLeftOut > 0 || outcomes.some(({ file }) => file.outcome === 'withheld');
-  const hasOversize = outcomes.some(({ file }) => file.reason === 'oversize-input');
-  const hasFrameCap = outcomes.some(({ file }) => file.reason === 'frame-cap-exceeded');
-  const hasMalformed = outcomes.some(({ file }) => file.reason === 'malformed-input');
-  const hasUnreadable = setApart > 0 || outcomes.some(({ file }) =>
-    file.reason === 'object-read-refused' || file.reason === 'not-utf8-text' || file.reason === 'symbolic-link'
-    || file.reason === 'path-not-citable' || file.reason === 'over-read-limit');
-  const active: [boolean, ProfileOmissionReason, string][] = [
-    [hasWithheld, 'withheld-by-screening', 'Profile flamegraph omitted: committed profile data at the pinned revision was withheld by screening (excluded-content).'],
-    [hasOversize, 'refused-oversize', 'Profile flamegraph omitted: committed profile data exceeded the bounded input size limit.'],
-    [hasFrameCap, 'refused-frame-cap', 'Profile flamegraph omitted: committed profile data exceeded the bounded frame count or stack depth limit.'],
-    [hasMalformed, 'refused-malformed', 'Profile flamegraph omitted: committed profile data was malformed and could not be parsed.'],
-    [hasUnreadable, 'unreadable-profile', 'Profile flamegraph omitted: committed profile data at the pinned revision could not be read.'],
-  ];
-  const matched = active.filter(([flag]) => flag);
-  if (matched.length === 1) return { reason: matched[0]![1], detail: matched[0]![2] };
+  if (secretPathsLeftOut > 0 || outcomes.some(({ file }) => file.outcome === 'withheld')) {
+    return {
+      reason: 'withheld-by-screening',
+      detail: 'Profile flamegraph omitted: committed profile data at the pinned revision was withheld by screening (excluded-content).',
+    };
+  }
+  if (outcomes.some(({ file }) => file.reason === 'oversize-input')) {
+    return {
+      reason: 'refused-oversize',
+      detail: 'Profile flamegraph omitted: committed profile data exceeded the bounded input size, line, depth, or frame limit.',
+    };
+  }
+  if (outcomes.some(({ file }) => file.reason === 'malformed-input')) {
+    return {
+      reason: 'refused-malformed',
+      detail: 'Profile flamegraph omitted: committed profile data was malformed and could not be parsed.',
+    };
+  }
   return {
-    reason: 'mixed-unavailable',
-    detail: 'Profile flamegraph omitted: committed profile candidates at the pinned revision were withheld, refused, or unreadable.',
+    reason: 'read-unavailable',
+    detail: 'Profile flamegraph omitted: committed profile data at the pinned revision could not be read.',
   };
 }
 
@@ -84,7 +88,7 @@ export function hasReadableProfileCandidates(
     if (!BLOB_MODES.has(entry.mode)) continue;
     if (profileFormatOf(entry.path) === undefined) continue;
     if (secretOrUnder(entry.path.split('/'), isSecretPath)) continue;
-    if (vendoredOrGeneratedPath(entry.path)) continue;
+    if (setApartPath(entry.path)) continue;
     if (entry.path.length > MANIFEST_PATH_LIMIT || CONTROL.test(entry.path)) continue;
     if (entry.mode === '120000') continue;
     if (screen.screenPath(entry.path) !== undefined) continue;
@@ -111,7 +115,7 @@ export async function deriveProfileFlamegraphs(inputs: ProfileFlamegraphInputs):
     const { path, mode } = candidate.entry;
     const { format } = candidate;
     if (secretOrUnder(path.split('/'), isSecretPath)) { secretPathsLeftOut++; continue; }
-    if (vendoredOrGeneratedPath(path)) { setApart++; continue; }
+    if (setApartPath(path)) { setApart++; continue; }
     if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) {
       outcomes.push(fileOutcome(path, format, 'refused', 'path-not-citable', 'profile path is not citable', false));
       continue;
@@ -217,7 +221,7 @@ async function readAndParseOne(
   try {
     text = STRICT_UTF8.decode(blob.bytes);
   } catch {
-    return { outcome: fileOutcome(path, format, 'refused', 'not-utf8-text', 'profile blob is not valid UTF-8 text', true) };
+    return { outcome: fileOutcome(path, format, 'withheld', 'not-utf8-text', 'profile blob is not valid UTF-8 text', true) };
   }
   const screened = screen.screenTargetBody(text, path);
   if (screened.kind === 'excluded') {
@@ -277,7 +281,7 @@ export const profileFlamegraphsUnreadable = (
   evaluation,
   home,
   state: 'omitted',
-  omissionReason: 'unreadable-profile',
+  omissionReason: 'read-unavailable',
   omissionDetail: `Profile flamegraph omitted: the pinned tree could not be listed (${reason}).`,
   candidates: 0,
   secretPathsLeftOut: 0,
