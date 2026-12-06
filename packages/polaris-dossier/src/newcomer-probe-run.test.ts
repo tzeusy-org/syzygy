@@ -160,7 +160,7 @@ describe('a page change outside the region retires the newcomer answers (version
   });
 });
 
-describe('newcomer answers a secret detector matches are withheld and never count (version 2.82)', () => {
+describe('newcomer answers a secret detector matches, with a path outside the packet, are withheld and never count (version 2.82)', () => {
   let retained: { run: string; steps: readonly FullRunStep[] };
   beforeAll(async () => {
     const module = pathToFileURL(path.join(REAL_ROOT, 'apps/three-surface-poc/src/polaris-generation/dossier-site.ts')).href;
@@ -176,7 +176,7 @@ describe('newcomer answers a secret detector matches are withheld and never coun
           schema: 'polaris-dossier-newcomer-answers/1', packetSha256, sessionId: 'newcomer-1',
           answers: (packet['questions'] as { id: string }[]).map(({ id }) => (id === 'limit'
             ? { questionId: id, kind: 'cannot-answer', reason: `The pages show only ${PLANTED_SECRET}.`, attemptedPaths: [where.page] }
-            : { questionId: id, kind: 'answered', text: `Stand-in answer to ${id}.`, citations: [where], attemptedPaths: [where.page] })),
+            : { questionId: id, kind: 'answered', text: `Stand-in answer to ${id}.`, citations: [where], attemptedPaths: id === 'purpose' ? ['README.md'] : [where.page] })),
         };
       },
     });
@@ -186,7 +186,10 @@ describe('newcomer answers a secret detector matches are withheld and never coun
     const check = retained.steps.find((step) => step.argv[0] === 'review-check' && step.argv.includes('newcomer'))!;
     const report = JSON.parse(check.stdout) as Doc;
     expect(report['outcome']).toBe('refused');
-    expect((report['problems'] as { kind: string; at: string }[]).map((problem) => `${problem.kind} ${problem.at}`)).toContain('schema $.answers[5].reason');
+    const problems = (report['problems'] as { kind: string; at: string }[]).map((problem) => `${problem.kind} ${problem.at}`);
+    expect(problems).toContain('schema $.answers[5].reason');
+    expect(problems).toContain('unresolved-reference $.answers[0].attemptedPaths[0]');
+    expect(report['observed']).toMatchObject({ verdictNamesPacket: true, citationsResolve: false, label: 'Observed' });
     expect(check.stdout).not.toContain(PLANTED_SECRET);
     expect(fs.readFileSync(path.join(retained.run, 'reviews', 'newcomer-verdict-0.json'))).toEqual(Buffer.from(WITHHELD_VERDICT_BYTES));
     const renders = retained.steps.filter((step) => step.argv[0] === 'render');
