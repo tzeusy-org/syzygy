@@ -346,22 +346,22 @@ TASKS = [
     ),
     dict(
         key="spec-authoring",
-        title="Author or judge a specification (once authorized)",
+        title="Author or judge a specification",
         clauses={
             "RFC6-28":
                 f"{C}/rfcs/RFC-0006-cross-surface-selection-query-drawer.md"},
         modules=[
+            "PROJECT-STATUS.md",
             f"{C}/HOW-TO-AUTHOR-A-SYZYGY-SPEC.md",
-            f"{C}/FIRST-OPENSPEC-SEQUENCE.md",
             f"{C}/policy-candidates/"
             "SPECIFICATION-ACCEPTANCE-POLICY-CANDIDATE.md",
         ],
         doctrine=[("VIS-4", f"{D}/vision.md")],
         craft=[("CC-REV-2", f"{CR}/review-and-documentation.md")],
-        omissions=["No spec may be authored yet: the answer to 'may I "
-                   "implement X?' is no until OpenSpec exists, and the "
-                   "answer to 'may I author OpenSpec?' is the owner's "
-                   "launch decision"],
+        note="VIS-4 governs who adopts the specification. "
+             "Read PROJECT-STATUS.md for current prerequisites and "
+             "readiness in the intended scope.",
+        omissions=[],
     ),
     dict(
         key="doctrine-question",
@@ -377,12 +377,12 @@ TASKS = [
         key="readiness",
         title="Is this ready for OpenSpec? (current status)",
         clauses={},
-        modules=["PROJECT-STATUS.md", "launch-gate-pre-specifications.md",
-                 f"{C}/FIRST-OPENSPEC-SEQUENCE.md"],
+        modules=["PROJECT-STATUS.md"],
         doctrine=[("VIS-2", f"{D}/vision.md")],
         craft=[],
-        omissions=["The superseded 09 readiness report is history and "
-                   "answers nothing"],
+        note="Use the current status route for the intended scope to "
+             "find its charter and independently recorded assessment.",
+        omissions=[],
     ),
     dict(
         key="author-capability-1",
@@ -403,8 +403,8 @@ TASKS = [
              "first, a bounded Beads backlog, and code in ordinary root "
              "implementation paths (`apps/**`, `packages/**`, tooling, "
              "root manifests) — never inside `openspec/**` or "
-             "`.syzygy/**`. No capability beyond Capability 1 may be "
-             "authored or implemented without a new owner act. The Wave A "
+             "`.syzygy/**`. For other capabilities, use VIS-4 and the "
+             "scope's current prerequisites. The Wave A "
              "and B acts were performed 2026-08-17, "
              "so every clause below is **accepted** contract text "
              "installed at `contracts/rfcs/` (`PROJECT-STATUS.md` owns "

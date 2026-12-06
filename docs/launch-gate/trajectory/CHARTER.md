@@ -38,9 +38,12 @@ Recording a dispatch preserves evidence of the commission and its warrant.
 
 ## Prerequisites
 
-[Observed] The installed contracts settle the first specification's shape
-prerequisites. The schemas and the starting mapping remain deliverables of
-the specification. Their adoption and implementation are later steps.
+The first specification takes these shape prerequisites from the installed
+contracts. The schemas and starting mapping remain specification deliverables.
+Adoption and implementation are later steps. The archived assessment of
+`95c09387` retains its **NOT READY** verdict. The launch gate judges the
+repaired shape at its own identified subject.
+[Archived assessment](../../reviews/trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md).
 
 1. RFC3-24 and RFC-0008 §7 delegate the plan, queue, commission and
    compaction schemas to the adopted Trajectory specification (A-401).
@@ -54,6 +57,11 @@ the specification. Their adoption and implementation are later steps.
    mapping policy (A-396, A-402).
 5. RFC1-29 governs commission and VIS-5 governs worker materialization
    (A-398, A-405).
+6. RFC8-13 selects a single normalized value when an admitted merge joins
+   to the same item as a covered scheduler status. RFC8-14 preserves the
+   unmapped case, RFC8-16 preserves the activity evidence, and RFC8-28
+   carries the separate chain state. The specification exercises these
+   outcomes at one identified evaluation in both channels.
 
 RFC8-2(c) places the bounded fleet-day account in V0. RFC8-13/16 govern
 normalized liveness and its absences. RFC8-20 governs V0 capture and

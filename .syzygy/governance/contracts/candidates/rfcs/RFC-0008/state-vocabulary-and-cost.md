@@ -94,8 +94,9 @@ finished with, and not being determinable stays legible:
 - **eight live states** — `future`, `planned`, `ready`, `active`, `blocked`,
   `review`, `merged`, `reconciled`;
 - **one terminal state** — `closed-unmerged`: the scheduler closed the item
-  and no merge fact exists (RFC8-15). It is named here, in the contract,
-  precisely so that no implementer has to name it: it is **never** `done`,
+  and the answering evaluation has no admitted merge for it. RFC8-15
+  governs the separate disclosure of merge evidence. The terminal state is
+  **never** `done`,
   `complete`, `finished`, or `resolved`, because "done" is exactly the word
   the closure fallacy needs (README §6, Alternatives considered; RFC8-30);
 - **four absence values** — `state-undetermined`, `eligibility-undetermined`,
@@ -189,9 +190,9 @@ in the observation record (RFC2-6).
 - It remains a projection, not a second claim: it mints no RFC2-5 two-level
   claim identity and no observation-record membership of its own, and the
   verdict claim the tier belongs to is the chain field's.
-- Where the tier or the evaluation identity is not available, the normalized
-  field does not render `reconciled` — `merged` with the chain state beside
-  it is the honest answer, which is already V0's (RFC8-13; RFC8-29).
+- Where the tier or the evaluation identity is unavailable, RFC8-13's
+  admitted-merge branch renders `merged` with the chain state beside it.
+  V0 uses that branch for merged work with covered status (RFC8-29).
 
 The substrate-to-normalized mapping is a **declared, versioned derivation
 artifact** in the governance plane and a snapshot input (**RFC2-1 item 7** —
@@ -207,8 +208,44 @@ deterministic parsing configuration).
   strength of an unadopted file.
 - Substrate statuses are read from the tool, verbatim, per RFC4-15.
 
-**RFC8-13.** The derivations. Every value RFC8-12 enumerates has a row here,
-and every row states its honest-absence behavior. **Live states:**
+**RFC8-13.** Support a single normalized value for the work item from the
+answering evaluation's snapshot (RFC2-2). Apply these rules before considering
+the remaining derivations in the tables:
+
+1. An uncovered raw substrate status yields `state-undetermined` under
+   RFC8-14, including when a merge fact joins to that item. Keep the raw
+   status and mapping route, and render the joined VCS evidence and the
+   separate chain state under their own rules (RFC8-28).
+2. For a work item whose raw status is covered by the effective mapping, a
+   VCS merge fact captured by RFC4-11 and joined under RFC4-22 to the same
+   durable work-item identity (RFC4-15) selects `merged` ahead of any
+   scheduler-derived state. Where the chain supports normalized
+   `reconciled` with its required tier and evaluation identity, apply the
+   RFC8-12 projection. This choice applies to a mapped claim with current
+   progress, no effective bound, no admissible timed signal, or an expired
+   signal. It also applies when the same item meets the review or blocked
+   predicate. Chain state continues to derive under RFC2-18 on that durable
+   identity.
+3. Without a captured merge fact with an admitted join to the item, apply
+   the remaining derivations on their own evidence. A PR without a merge
+   fact, a fact outside the answering snapshot, a merge joined to a
+   different item, and a broken join cannot select `merged` for this item.
+   Carry each admitted join's basis and fidelity, including
+   `naming-convention`. A broken join or a join with an unsupported basis
+   renders Unknown (RFC4-22).
+
+Keep the raw status queryable under RFC8-14 and disclose the captured claim
+and applicable activity evidence or absence under RFC8-16 alongside the
+normalized selection. A merge fact supplies no worker liveness or verdict.
+
+A scheduler reopening on the same identity leaves an admitted merge for that
+item in effect at evaluations that capture it. A separately captured run
+remains a run of the same item under RFC4-19/20. A distinct work-item identity
+is evaluated on its own facts and joins. A reopen or later progress on an
+existing item supplies no new work-item identity or reconciliation verdict.
+
+Every value RFC8-12 enumerates has a row here, and every row states its
+honest-absence behavior. **Live states:**
 
 | State | Meaning | Derivation | Honest absence |
 |---|---|---|---|
@@ -218,14 +255,14 @@ and every row states its honest-absence behavior. **Live states:**
 | `active` | Claimed, with current progress | Claimed (in-progress + assignee) **and** a progress signal — branch tip moved, new commit, PR state changed — within the declared staleness bound (RFC4-23) | See RFC8-16: no effective bound or no admissible progress signal with a last-signal instant ⇒ `activity-undetermined`; a known last signal older than the effective bound ⇒ `stale-or-dead` |
 | `blocked` | Open, waiting on something nameable | Substrate blocked/waiting status, dependency edges, gates | Carries its blocked-cause **set** — every cause whose declared derivation resolves — or cause-Unknown where none does (RFC8-17) |
 | `review` | An open review lane bound to an exact head SHA | Open PR facts (hosting sub-adapter) + review work item/labels + `external_ref` | Lane-open is derivable; **reviewer activity is never claimed** (a review lock label is a lock, not liveness); a merge-readiness verdict binds to its head SHA and expires when the head moves |
-| `merged` | The change reached the integration branch | **A VCS merge fact only** (RFC4-11) — never inferred from scheduler closure | Execution state: never done, never green; enters the RFC2-18 chain as `reconciliation-pending` at the evaluation that first captures the merge fact |
+| `merged` | The change reached the integration branch | The admitted-merge branch above uses a captured VCS merge fact and its join to this item (RFC4-11/22) | Execution state, never green. A commissioned item's chain enters `reconciliation-pending` at the first evaluation that captures its merge fact under RFC2-18 |
 | `reconciled` | `reconciled@E` per RFC2-18 | A reconciliation verdict claim, gate-backed Observed (RFC2-25), rendered with its evaluation identity | V0: never renders (`accounting-reconciliation-and-release.md` §3.14); merged-but-unreconciled renders "reconciliation evidence absent / Unknown" |
 
 **Terminal state:**
 
 | State | Meaning | Derivation | Honest absence |
 |---|---|---|---|
-| `closed-unmerged` | The scheduler closed the item and no merge fact exists — abandoned, superseded, deduplicated, or unexplained | Scheduler read: item closed (RFC4-15) **and** no VCS merge fact joins to it (RFC4-11/RFC4-22). Closure alone never derives `merged`, and this state never derives `reconciled` | The substrate's closure reason renders **verbatim**; where the substrate recorded none, the reason renders Unknown citing the substrate's silence — never guessed. Never `done`, `complete`, or green (RFC8-15/8-30); the closure event stays queryable execution history, and a `closed-unmerged` item is never counted among satisfied, reconciled, or completed work |
+| `closed-unmerged` | The scheduler recorded closure; the answering evaluation has no admitted merge for this item | Covered scheduler status showing closure (RFC4-15) and no captured VCS merge fact with an admitted join to this item (RFC4-11/RFC4-22) | RFC8-15 distinguishes a covered negative from Unknown merge evidence. The closure reason renders **verbatim** or as Unknown citing the substrate's silence. The closure event stays queryable execution history and never counts as satisfied, reconciled, or completed work (RFC8-30) |
 
 **Absence values** (state-local per RFC8-12 — never RFC2-24 Unknown reasons):
 
@@ -253,13 +290,20 @@ lens, never a replacement.
 
 **RFC8-15.** **Closure is not a normalized "done."**
 
-- Scheduler closure without a merge fact (abandoned, superseded,
-  deduplicated, unexplained) renders as the terminal state
-  **`closed-unmerged`** (RFC8-12/8-13) with the substrate's reason verbatim —
-  never `merged`, never `reconciled`, never green (RFC2-20), and never under
-  any label meaning done, complete, finished, or resolved.
-- Closure *with* a merge fact renders `merged` and enters the reconciliation
-  chain; the closure event stays queryable execution history.
+- A mapped scheduler closure without an admitted merge at the answering
+  evaluation renders as the terminal state **`closed-unmerged`** (RFC8-12/8-13).
+  Show the substrate's closure reason verbatim or as Unknown if absent.
+  The closure remains an execution fact (RFC2-20), never green and never
+  under a label meaning done, complete, finished, or resolved.
+- With that state, say no merge was found only within the scope of executed
+  coverage sufficient to settle the item's merge status (RFC4-27). When
+  capture or coverage is missing or insufficient, or a necessary join is
+  broken or has an unsupported basis, show the item's merge status as
+  Unknown and include the actual limitation and the route to recover the
+  evidence (RFC4-11/22/27). The closure remains visible in either case.
+- For closure with an admitted merge, RFC8-13 governs the normalized field
+  and RFC2-18 governs the chain. The closure event stays queryable execution
+  history.
 
 ### 3.6 Activity and liveness
 
@@ -267,6 +311,12 @@ lens, never a replacement.
 identified instant at or before the answering evaluation and within the
 effective staleness bound. RFC4-23(2) governs the bound's declaration and adoption
 (RFC3-16(a), VIS-4). Its value belongs in quality policy.
+
+For a claimed item, the following activity cases supply the normalized
+value when the activity derivation applies under RFC8-13. When an admitted
+merge selects a different normalized state, both channels still disclose
+the captured claim, the effective bound and last-signal instant when
+available, and the applicable activity limitation and its resolution route.
 
 - With an absent or ineffective bound, a claimed item renders
   **`activity-undetermined`**. The state-local reason says there is no
@@ -290,10 +340,9 @@ effective staleness bound. RFC4-23(2) governs the bound's declaration and adopti
   and worktree existence establish neither worker activity nor a worker
   progress instant (RFC4-23).
 
-*Diagram (non-normative; the clauses govern):* how a claimed item's liveness
-value is decided under RFC8-16 and the RFC8-13 rows for `active`,
-`activity-undetermined` and `stale-or-dead`; it shows only those rows, not
-RFC8-16's Unknown for worker liveness between signals.
+*Diagram (non-normative; the clauses govern):* the activity branch for a
+claimed item under RFC8-13, after checking its mapping and whether a merge
+joins to it. Worker liveness between signals remains Unknown.
 
 ```mermaid
 flowchart TD

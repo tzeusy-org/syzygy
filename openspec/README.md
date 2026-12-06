@@ -33,16 +33,25 @@ addition, followed by the declared-source five-requirement replacement recorded 
 These are separate from the five.
 
 [Observed] For Polaris generator work activity (REQ-polaris-generation-028),
-RFC8-13 and RFC8-16 now supply the predicate for an effective bound with
-no admissible timed worker signal. Preserve the tracker claim and report
-`activity-undetermined` with the missing-signal reason and observation
-route. The frozen `WORK-STATE-CONTRACT.md` lines 71–78 say the case still
+RFC8-13 and RFC8-16 supply the predicate for an effective bound with
+no admissible timed worker signal. With a covered raw status and no
+admitted same-item merge, preserve the tracker claim and report
+`activity-undetermined` with the missing-signal reason and observation route. The frozen
+`WORK-STATE-CONTRACT.md` lines 71–78 say the case still
 has no accepted fallback and refuse on that basis. The frozen
 `CAPABILITY-COVERAGE.md` lines 48–52 call the case explicitly unresolved.
 Both statements are superseded for this input by the installed predicate.
 [Current clauses](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
 [Work-state contract, lines 71–78](changes/polaris-manifesto-generation/WORK-STATE-CONTRACT.md#L71-L78)
 [Capability coverage, lines 48–52](changes/polaris-manifesto-generation/CAPABILITY-COVERAGE.md#L48-L52).
+
+[Observed] The frozen `WORK-STATE-CONTRACT.md` also describes missing bounds
+and expired signals at lines 55–65. For a mapped claim whose same-item VCS
+merge is admitted at the answering evaluation, RFC8-13 governs its normalized
+state. The merge takes precedence over the tracker projection. Its raw claim,
+worker-progress evidence and separate reconciliation chain remain visible.
+[Current clauses](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#35-the-normalized-state-vocabulary)
+[Work-state contract, lines 55–65](changes/polaris-manifesto-generation/WORK-STATE-CONTRACT.md#L55-L65).
 
 [Observed] `APPLICABILITY-DECISIONS.md` lines 34–40 record a separate
 unperformed draft and supply no reviewed N/A. The conditional refusal in
@@ -54,12 +63,21 @@ commission, scheduler or provider effects. Phase A remains mechanics
 exercised with fixtures, without a live work-state consumer or effect.
 [Unknown] Implementation support in a selected live profile requires
 profile-specific evidence. `syzygy-oj20.6` carries reconciliation of the
-frozen companion statements and the existing accounting and commission
-wording under CC-IMPACT-6.
+frozen companion statements, the scenario for a claimed item with an admitted
+merge, and the existing accounting and commission wording under CC-IMPACT-6.
 [Applicability decisions, lines 34–40](changes/polaris-manifesto-generation/APPLICABILITY-DECISIONS.md#L34-L40)
 [Execution phases, lines 41–56](changes/polaris-manifesto-generation/EXECUTION-PHASES.md#L41-L56)
 [REQ-polaris-generation-028](changes/polaris-manifesto-generation/specs/polaris-generation/spec.md#L1596-L1615)
 [Impact record](../docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#affected-or-previously-lagging).
+
+[Observed] REQ-polaris-generation-024 includes the earlier owner-cleared
+autonomous adoption freeze. For ordinary review in this repository, VIS-3,
+VIS-4 and RFC7-25 require repair before reliance and record the disposition
+through the applicable agent adoption. The formal walkthrough judgment and
+owner-class release decisions retain their governing rules. `syzygy-yjoq`
+carries the frozen requirement's reconciliation under CC-IMPACT-6.
+[Current narrative review clause](../.syzygy/governance/contracts/rfcs/RFC-0007/narrative-contract.md#37-authoring-and-adoption-workflow)
+[Frozen requirement](changes/polaris-manifesto-generation/specs/polaris-generation/spec.md#owner-walkthrough-and-review-freeze-discipline).
 
 | Directory | What it specifies | State | First act · latest binding outcome |
 |---|---|---|---|

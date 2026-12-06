@@ -330,13 +330,13 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC4-21` | Model, timing, token, and cost semantics | `.syzygy/governance/contracts/rfcs/RFC-0004/execution-record.md`:158 |
 | `RFC4-22` | Declared join bases | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:74 |
 | `RFC4-23` | Worker liveness honesty | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:88 |
-| `RFC4-24` | The labeling schema (SDR-33; delegated by RFC2) | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:118 |
-| `RFC4-25` | Degradation mapping | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:142 |
-| `RFC4-26` | Declaration sites (SDR-3/4) | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:149 |
-| `RFC4-27` | Executed coverage behind every absence claim | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:188 |
-| `RFC4-28` | The invariant | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:205 |
-| `RFC4-29` | The enrichment roadmap, named but never required | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:219 |
-| `RFC4-30` | — | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:245 |
+| `RFC4-24` | The labeling schema (SDR-33; delegated by RFC2) | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:119 |
+| `RFC4-25` | Degradation mapping | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:143 |
+| `RFC4-26` | Declaration sites (SDR-3/4) | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:150 |
+| `RFC4-27` | Executed coverage behind every absence claim | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:189 |
+| `RFC4-28` | The invariant | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:206 |
+| `RFC4-29` | The enrichment roadmap, named but never required | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:220 |
+| `RFC4-30` | — | `.syzygy/governance/contracts/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:246 |
 | `RFC5-1` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:93 |
 | `RFC5-2` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:114 |
 | `RFC5-3` | — | `.syzygy/governance/contracts/rfcs/RFC-0005/admission-and-boundary.md`:126 |
@@ -445,14 +445,14 @@ Owner-approved craft. 55 identifiers, defined across 8 files.
 | `RFC8-10` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/identity-authority-materialization.md`:294 |
 | `RFC8-11` | Divergence renders; Trajectory never adjudicates it | `.syzygy/governance/contracts/rfcs/RFC-0008/identity-authority-materialization.md`:332 |
 | `RFC8-12` | (this paragraph restates it for orientation) | `.syzygy/governance/contracts/rfcs/RFC-0008/README.md`:215 |
-| `RFC8-13` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:210 |
-| `RFC8-14` | Raw provider status stays visible and queryable | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:239 |
-| `RFC8-15` | Closure is not a normalized "done." | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:254 |
-| `RFC8-16` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:266 |
-| `RFC8-17` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:312 |
-| `RFC8-18` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:342 |
-| `RFC8-19` | Absent means Unknown, never zero | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:378 |
-| `RFC8-20` | V1 | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:388 |
+| `RFC8-13` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:211 |
+| `RFC8-14` | Raw provider status stays visible and queryable | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:276 |
+| `RFC8-15` | Closure is not a normalized "done." | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:291 |
+| `RFC8-16` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:310 |
+| `RFC8-17` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:361 |
+| `RFC8-18` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:391 |
+| `RFC8-19` | Absent means Unknown, never zero | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:427 |
+| `RFC8-20` | V1 | `.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md`:437 |
 | `RFC8-21` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:92 |
 | `RFC8-22` | A broken join renders; it is never silently skipped | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:122 |
 | `RFC8-23` | — | `.syzygy/governance/contracts/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:133 |
@@ -667,13 +667,13 @@ Candidate — **binds nothing.** RFC-0010 and RFC-0011, plus the candidate copie
 | `RFC4-21` | Model, timing, token, and cost semantics | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/execution-record.md`:158 |
 | `RFC4-22` | Declared join bases | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:74 |
 | `RFC4-23` | Worker liveness honesty | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:88 |
-| `RFC4-24` | The labeling schema (SDR-33; delegated by RFC2) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:118 |
-| `RFC4-25` | Degradation mapping | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:142 |
-| `RFC4-26` | Declaration sites (SDR-3/4) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:149 |
-| `RFC4-27` | Executed coverage behind every absence claim | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:188 |
-| `RFC4-28` | The invariant | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:205 |
-| `RFC4-29` | The enrichment roadmap, named but never required | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:219 |
-| `RFC4-30` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:245 |
+| `RFC4-24` | The labeling schema (SDR-33; delegated by RFC2) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:119 |
+| `RFC4-25` | Degradation mapping | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:143 |
+| `RFC4-26` | Declaration sites (SDR-3/4) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:150 |
+| `RFC4-27` | Executed coverage behind every absence claim | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:189 |
+| `RFC4-28` | The invariant | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:206 |
+| `RFC4-29` | The enrichment roadmap, named but never required | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:220 |
+| `RFC4-30` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0004/fidelity-joins-and-mappings.md`:246 |
 | `RFC5-1` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0005/admission-and-boundary.md`:93 |
 | `RFC5-2` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0005/admission-and-boundary.md`:114 |
 | `RFC5-3` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0005/admission-and-boundary.md`:126 |
@@ -782,14 +782,14 @@ Candidate — **binds nothing.** RFC-0010 and RFC-0011, plus the candidate copie
 | `RFC8-10` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/identity-authority-materialization.md`:294 |
 | `RFC8-11` | Divergence renders; Trajectory never adjudicates it | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/identity-authority-materialization.md`:332 |
 | `RFC8-12` | (this paragraph restates it for orientation) | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/README.md`:215 |
-| `RFC8-13` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:210 |
-| `RFC8-14` | Raw provider status stays visible and queryable | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:239 |
-| `RFC8-15` | Closure is not a normalized "done." | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:254 |
-| `RFC8-16` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:266 |
-| `RFC8-17` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:312 |
-| `RFC8-18` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:342 |
-| `RFC8-19` | Absent means Unknown, never zero | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:378 |
-| `RFC8-20` | V1 | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:388 |
+| `RFC8-13` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:211 |
+| `RFC8-14` | Raw provider status stays visible and queryable | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:276 |
+| `RFC8-15` | Closure is not a normalized "done." | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:291 |
+| `RFC8-16` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:310 |
+| `RFC8-17` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:361 |
+| `RFC8-18` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:391 |
+| `RFC8-19` | Absent means Unknown, never zero | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:427 |
+| `RFC8-20` | V1 | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/state-vocabulary-and-cost.md`:437 |
 | `RFC8-21` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:92 |
 | `RFC8-22` | A broken join renders; it is never silently skipped | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:122 |
 | `RFC8-23` | — | `.syzygy/governance/contracts/candidates/rfcs/RFC-0008/accounting-reconciliation-and-release.md`:133 |

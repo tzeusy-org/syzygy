@@ -1019,12 +1019,17 @@ surfaces:
 
 - **Trajectory's first specification of record.** RFC8-32 forbids scheduling
   Trajectory behaviour from RFC-0008 alone. [Observed] The independent
-  administration on protected `95c09387` returned **NOT READY**. RFC8-13
-  allows both the `active` and `merged` predicates to hold for a single
-  item without selecting its normalized state. Authority and reading-path
-  findings also remain. `syzygy-oj20.4` awaits a passing administration.
+  administration on protected `95c09387` returned **NOT READY**. That
+  assessment found that both `active` and `merged` could apply to the same
+  item and cited stale authority and reading routes. The successor RFC8-13
+  defines how an admitted same-item merge takes precedence over a mapped
+  scheduler projection. The default authority and reading routes cite
+  their installed sources. [Unknown] The successor still needs independent
+  launch-gate evidence, and independent human attribution remains a
+  documented limitation. `syzygy-oj20.4` awaits a passing administration.
   [Assessment trend](docs/launch-gate/trajectory/TREND.md)
-  [Remediation](docs/launch-gate/trajectory/REMEDIATION-2026-12-06-95c09387.md).
+  [Remediation](docs/launch-gate/trajectory/REMEDIATION-2026-12-06-95c09387.md)
+  [Successor delta and scope](docs/launch-gate/trajectory/E2-E3-NORMALIZED-STATE-DELTA.md).
   [Observed] The adopted Three-Surface POC covers the selected tracker's
   day window, an ordinary filterable board, absent-bound activity and
   tracker-measured lead time, age, arrivals and closures with machine parity.
@@ -1040,7 +1045,9 @@ surfaces:
   applicability require evidence. `syzygy-oj20.6` carries the frozen
   work-state and coverage companion reconciliation, fleet-day applicability
   and the older generator commission wording. The POC and Polaris gaps
-  remain visible under CC-IMPACT-6.
+  remain visible under CC-IMPACT-6. The frozen REQ-polaris-generation-024
+  wording retains the former general autonomous adoption freeze.
+  `syzygy-yjoq` carries that reconciliation under CC-IMPACT-6.
   [Polaris generator reading route](openspec/README.md)
   [Readiness repair impact](docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md).
   [Requirement-level impact record](.syzygy/governance/contracts/candidates/trajectory-prerequisites-amendment/SPEC-IMPACT-CORRECTION.md).

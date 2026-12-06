@@ -5,6 +5,7 @@
 - `trajectory-launch-gate/LG-[0-9-]+-[0-9a-f]+-RAW\.md`
 - `trajectory-launch-gate/LG-[0-9-]+-[0-9a-f]+-CORRECTION-RAW\.md`
 - `trajectory-launch-gate/R-OJ20-7-READINESS-DELTA-RAW\.md`
+- `trajectory-launch-gate/R-OJ20-7-ADMITTED-MERGE-DELTA-RAW\.md`
 
 ## What was under review
 
@@ -37,3 +38,12 @@ specification impact. Administration 2 retains its verdict on its own
 assessed subject.
 [Raw normative review](../reviews/trajectory-launch-gate/R-OJ20-7-READINESS-DELTA-RAW.md)
 [Readiness repair impact](../launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#independent-review-disposition).
+
+[Observed] The independent review of the same-item merge and reading-route
+delta returned `REVISE` for proposed subject `10f4f8aca3fd126e4710354974c34995e82e882b`
+(`trajectory-launch-gate/R-OJ20-7-ADMITTED-MERGE-DELTA-RAW.md:1`).
+The dispositions record the corrected evidence boundaries and current
+authority routes. Administration 3 retains its verdict on its assessed
+subject.
+[Raw normative review](../reviews/trajectory-launch-gate/R-OJ20-7-ADMITTED-MERGE-DELTA-RAW.md)
+[Successor review dispositions](../launch-gate/trajectory/E2-E3-NORMALIZED-STATE-DELTA.md#independent-review-disposition)
