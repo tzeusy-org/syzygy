@@ -1,0 +1,27 @@
+{
+  "format": "polaris-benchmark-tightening-schedule-freeze/1",
+  "version": "polaris-benchmark-tightening-schedule/1",
+  "frozenOn": "2026-12-07",
+  "bead": "syzygy-5dhm.96",
+  "moves": "syzygy-5dhm.18",
+  "parentProtocol": {
+    "version": "polaris-benchmark-protocol/4",
+    "protocolPath": "docs/polaris-generation/BENCHMARK-v4.md",
+    "protocolSha256": "868f95a469982ebb526dbd7f2a2fd8bdd10c4f1d6b1de9bde8ffdab7c1ca7ba4",
+    "freezePath": "docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r4.json",
+    "freezeSha256": "49a640eee03b0eb4dd09c1e6dc3eaebbb4aff74fbe615c68e208bef33c298b28"
+  },
+  "statement": "[Inferred] Committed before the first full corpus pass under protocol version 4. This addendum freezes the R18 tightening schedule over comprehension and depth without modifying any file frozen by protocol-freeze-v3.json or protocol-freeze-v4-r4.json. Any change to a part listed here requires a new version and freeze record.",
+  "parts": [
+    {
+      "role": "protocol-addendum",
+      "path": "docs/polaris-generation/BENCHMARK-TIGHTENING-SCHEDULE-v1.md",
+      "sha256": "61a772a53d33367ef702d5ed674afbb5bfe9147ffb2651eb0583fe8f94423beb"
+    },
+    {
+      "role": "evaluator",
+      "path": "packages/polaris-dossier/src/benchmark-tightening-schedule.ts",
+      "sha256": "f1934916fd2b99dc0b9d8fea978cc16ae7904541e27b293a97b7258eea32e634"
+    }
+  ]
+}
