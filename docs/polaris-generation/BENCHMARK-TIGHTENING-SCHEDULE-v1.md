@@ -9,12 +9,12 @@ Protocol addendum `polaris-benchmark-tightening-schedule/1`, for pursuit
 
 This addendum binds over `docs/polaris-generation/BENCHMARK-v4.md` (protocol
 `polaris-benchmark-protocol/4`, SHA-256
-`868f95a469982ebb526dbd7f2a2fd8bdd10c4f1d6b1de9bde8ffdab7c1ca7ba4`, frozen by
-`docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r4.json`, SHA-256
-`49a640eee03b0eb4dd09c1e6dc3eaebbb4aff74fbe615c68e208bef33c298b28`). It is an
+`1b5d29ef3733a25f7091c7f07a06f9c09d4e8498d8f6503a359d9da97885693b`, frozen by
+`docs/evidence/syzygy-5dhm-147/protocol-freeze-v4-r5.json`, SHA-256
+`0fb0a498ce51cb3686a8403b152fa1fd95220048e680bdf4e55becbcf6e63b34`). It is an
 experiment's procedure addendum, not a specification: it changes no adopted
 requirement, binds no render or run, and modifies no file frozen by
-`protocol-freeze-v3.json` or `protocol-freeze-v4-r4.json`.
+`protocol-freeze-v3.json` or `protocol-freeze-v4-r5.json`.
 
 ## Freeze commitment
 

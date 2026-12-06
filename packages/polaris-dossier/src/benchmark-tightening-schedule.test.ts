@@ -21,7 +21,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const FREEZE_PATH = 'docs/evidence/syzygy-5dhm-96/tightening-schedule-freeze-v1.json';
 const ADDENDUM_PATH = 'docs/polaris-generation/BENCHMARK-TIGHTENING-SCHEDULE-v1.md';
 const EVALUATOR_PATH = 'packages/polaris-dossier/src/benchmark-tightening-schedule.ts';
-const PARENT_FREEZE_PATH = 'docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r4.json';
+const PARENT_FREEZE_PATH = 'docs/evidence/syzygy-5dhm-147/protocol-freeze-v4-r5.json';
 const PARENT_PROTOCOL_PATH = 'docs/polaris-generation/BENCHMARK-v4.md';
 
 const evalOk = (
