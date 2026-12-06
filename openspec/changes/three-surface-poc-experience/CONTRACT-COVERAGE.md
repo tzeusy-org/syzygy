@@ -1,7 +1,8 @@
 # Contract coverage — three-surface-poc-experience
 
-> **Candidate.** Ships with the candidate specification and binds
-> nothing until owner sign-off. **CC-SPEC-8 coverage matrix.** Rows are
+> **Adopted with the specification it covers.** Its amendments since D10
+> are agent adoptions, each a row in `decisions/AGENT-ADOPTIONS.md`.
+> **CC-SPEC-8 coverage matrix.** Rows are
 > **per observable consequence, not per clause** (the unit RFC1-33 and
 > RFC6-28 fix). Consequence phrasings are row labels for mapping only —
 > the clause text is the authority, and nothing here restates a clause
