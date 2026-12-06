@@ -737,6 +737,14 @@ current behaviour, or is omitted with an explicit reason; earlier schemas before
 mode keep their bytes.
 With the dossier profile flamegraphs version effective, Polaris has 41 requirements and 950 scenarios.
 
+[Dossier computed-count basis amendment 2.101](openspec/changes/dossier-computed-count-basis) is agent-adopted in A-415.
+Every computed count table or list on Syzygy-generated reference pages and the overview carries one
+basis note naming its rules and versions, the full pinned revision, and a fixed population sentence
+that states plainly whether files the run's screen withholds are counted, and every row or item ends
+with a compact marker linking to it; earlier schemas keep their bytes once notes and markers are
+removed, and provider mode is unchanged.
+With the dossier computed-count basis version effective, Polaris has 41 requirements and 953 scenarios.
+
 
 **Implementation is in progress.**
 

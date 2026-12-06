@@ -1,4 +1,5 @@
 import type { LocalDocRow, LocalDocsAndCode, LocalDocsFile } from '@syzygy/polaris-generation-core/live';
+import { BASIS_HEAD, basisCell, basisNote, type Basis } from './dossier-basis.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
 /** The docs-and-code reference page (REQ-polaris-generation-034 version 2.48, syzygy-5dhm.119, pursuit move R24 slice 1): every path and
@@ -95,13 +96,15 @@ export function docsAndCodePage(member: LocalDocsAndCode, revision: string): str
   ].join(' '))}</p>`;
 
   const k = member.counts;
-  const classes = `<div class="table-scroll"><table class="docs-and-code-classes"><caption>Rows by class</caption><thead><tr><th scope="col">Class</th><th scope="col">Rows</th></tr></thead><tbody>`
-    + `<tr data-epistemic="observed"><th scope="row">Resolves</th><td>${k.resolves}</td></tr><tr data-epistemic="observed"><th scope="row">Document only</th><td>${k.documentOnly}</td></tr>`
-    + `<tr data-epistemic="unknown"><th scope="row">Unknown</th><td>${k.unknown}</td></tr></tbody></table></div>`;
+  // Version 2.101 (syzygy-5dhm.146): each table carries its basis, a note before it and a marker ending every row.
+  const basis: Basis = { id: 'docs-and-code', rules: [member.rule], revision, population: 'docs' };
+  const classes = `${basisNote(basis)}<div class="table-scroll"><table class="docs-and-code-classes"><caption>Rows by class</caption><thead><tr><th scope="col">Class</th><th scope="col">Rows</th>${BASIS_HEAD}</tr></thead><tbody>`
+    + `<tr data-epistemic="observed"><th scope="row">Resolves</th><td>${k.resolves}</td>${basisCell(basis)}</tr><tr data-epistemic="observed"><th scope="row">Document only</th><td>${k.documentOnly}</td>${basisCell(basis)}</tr>`
+    + `<tr data-epistemic="unknown"><th scope="row">Unknown</th><td>${k.unknown}</td>${basisCell(basis)}</tr></tbody></table></div>`;
   const read = d.files.filter(file => file.epistemic === 'observed');
   const perDoc = read.length === 0 ? '<p>No document was read, so no document has a row.</p>'
-    : `<div class="table-scroll"><table class="docs-and-code-documents"><caption>${escape(`Rows per document read: ${counted(read.length, 'document', 'documents')} listed`)}</caption><thead><tr><th scope="col">Document</th><th scope="col">Resolves</th><th scope="col">Document only</th><th scope="col">Unknown</th></tr></thead><tbody>`
-      + read.map(file => `<tr data-docs-document="${escape(file.path)}" data-epistemic="observed"><th scope="row">${escape(file.path)}</th><td>${file.resolves ?? 0}</td><td>${file.documentOnly ?? 0}</td><td>${file.unknown ?? 0}</td></tr>`).join('')
+    : `<div class="table-scroll"><table class="docs-and-code-documents"><caption>${escape(`Rows per document read: ${counted(read.length, 'document', 'documents')} listed`)}</caption><thead><tr><th scope="col">Document</th><th scope="col">Resolves</th><th scope="col">Document only</th><th scope="col">Unknown</th>${BASIS_HEAD}</tr></thead><tbody>`
+      + read.map(file => `<tr data-docs-document="${escape(file.path)}" data-epistemic="observed"><th scope="row">${escape(file.path)}</th><td>${file.resolves ?? 0}</td><td>${file.documentOnly ?? 0}</td><td>${file.unknown ?? 0}</td>${basisCell(basis)}</tr>`).join('')
       + '</tbody></table></div>';
   const unread = d.unknown + d.secretPathsLeftOut;
   const floor = unread === 0 ? ''

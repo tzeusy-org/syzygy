@@ -7,6 +7,9 @@ import { renderDerivedRegion, renderLocalDossier } from './dossier-site.js';
 // every expected string is a literal written from the requirement's words.
 
 const REV = 'c'.repeat(40);
+// Version 2.101 (syzygy-5dhm.146): the derived facts' basis note, and the marker ending each entry.
+const FACTS_NOTE = `<p class="basis-note" id="basis-derived-facts" data-basis-population="tree">Basis of each count below: computed by Syzygy by rule top-level-unit version 1, at revision ${REV}, over every file the pinned tree lists, read from its paths and modes alone; files the run&#39;s screen withholds are counted, so a copy of the tree without them holds fewer, and a path a secret detector matches is counted apart and named nowhere.</p>`;
+const FACTS_MARK = ' <a class="row-basis" href="#basis-derived-facts">(basis: top-level-unit 1 · ccccccc · every file listed)</a>';
 const SHA = 'd'.repeat(64);
 const AT = '2026-11-21T09:30:00.000Z';
 type Marking = Pick<LocalDerivedFact, 'epistemic' | 'unknownReason'>;
@@ -44,9 +47,9 @@ describe('the derived-structure region', () => {
     expect(html).toContain('<title>Repository root (observed)</title>');
     expect(html).toContain('<title>src/ (3 files) (observed)</title>');
     expect(legendOf(html)).toBe('<ul class="diagram-legend" aria-label="Line styles"><li><span class="legend-line observed" aria-hidden="true"></span>Solid: observed</li></ul><p class="diagram-tally">3 boxes and 2 arrows, derived by Syzygy: 5 observed, 0 inferred, 0 unknown.</p>');
-    expect(html).toContain(`<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived"><li data-derived-id="_tree-root" data-derived-fact="tree-root" data-epistemic="observed" data-derived-rule="top-level-unit" data-derived-rule-version="1" data-derived-path="." data-derived-record="sha256:${SHA}" data-derived-revision="${REV}">Repository root: 2 files at the root. <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> Evidence: label Observed; derived by Syzygy by rule top-level-unit version 1; source path .; record sha256:${SHA}; current for revision ${REV}.</span></li>`);
+    expect(html).toContain(`${FACTS_NOTE}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived"><li data-derived-id="_tree-root" data-derived-fact="tree-root" data-epistemic="observed" data-derived-rule="top-level-unit" data-derived-rule-version="1" data-derived-path="." data-derived-record="sha256:${SHA}" data-derived-revision="${REV}">Repository root: 2 files at the root. <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> Evidence: label Observed; derived by Syzygy by rule top-level-unit version 1; source path .; record sha256:${SHA}; current for revision ${REV}.</span>${FACTS_MARK}</li>`);
     expect(html).toContain(`<li data-derived-id="_tree-unit-2" data-derived-fact="top-level-unit" data-epistemic="observed" data-derived-rule="top-level-unit" data-derived-rule-version="1" data-derived-path="src" data-derived-record="sha256:${SHA}" data-derived-revision="${REV}">src/: 3 files. <span class="derived-mark">Derived by Syzygy</span>`);
-    expect(html).toContain(`<li data-derived-id="_tree-contains-1" data-derived-fact="contains" data-epistemic="observed" data-derived-rule="top-level-unit" data-derived-rule-version="1" data-derived-path="docs" data-derived-record="sha256:${SHA}" data-derived-revision="${REV}">Repository root contains docs/. <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> Evidence: label Observed; derived by Syzygy by rule top-level-unit version 1; source path docs; record sha256:${SHA}; current for revision ${REV}.</span></li>`);
+    expect(html).toContain(`<li data-derived-id="_tree-contains-1" data-derived-fact="contains" data-epistemic="observed" data-derived-rule="top-level-unit" data-derived-rule-version="1" data-derived-path="docs" data-derived-record="sha256:${SHA}" data-derived-revision="${REV}">Repository root contains docs/. <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> Evidence: label Observed; derived by Syzygy by rule top-level-unit version 1; source path docs; record sha256:${SHA}; current for revision ${REV}.</span>${FACTS_MARK}</li>`);
     expect(html.match(/<li data-derived-id=/gu)).toHaveLength(5);
     const order = ['<figcaption id="diagram-title-derived">', 'class="derived-note"', '<svg ', 'class="diagram-legend"', 'class="diagram-tally"', 'Read every derived fact'].map((s) => html.indexOf(s));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
@@ -63,7 +66,7 @@ describe('the derived-structure region', () => {
     expect(html).not.toMatch(/class="(?:node|edge|edge-text|legend-line) observed|data-epistemic="observed"|Solid/u);
     expect(html).toMatch(/>Repository root \?<\/tspan>/u);
     expect(legendOf(html)).toBe('<ul class="diagram-legend" aria-label="Line styles"><li><span class="legend-line unknown" aria-hidden="true"></span>Dotted: unknown (label ends \u201c?\u201d)</li></ul><p class="diagram-tally">3 boxes and 2 arrows, derived by Syzygy: 0 observed, 0 inferred, 5 unknown.</p>');
-    expect(html).toContain(`<li data-derived-id="_tree-unit-1" data-derived-fact="top-level-unit" data-epistemic="unknown" data-unknown-reason="no-currency-bound-declared" data-derived-rule="top-level-unit" data-derived-rule-version="1" data-derived-path="docs" data-derived-record="sha256:${SHA}" data-derived-revision="${REV}">docs/: 2 files. <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> Evidence: label Unknown; reason no-currency-bound-declared; derived by Syzygy by rule top-level-unit version 1; source path docs; record sha256:${SHA}.</span></li>`);
+    expect(html).toContain(`<li data-derived-id="_tree-unit-1" data-derived-fact="top-level-unit" data-epistemic="unknown" data-unknown-reason="no-currency-bound-declared" data-derived-rule="top-level-unit" data-derived-rule-version="1" data-derived-path="docs" data-derived-record="sha256:${SHA}" data-derived-revision="${REV}">docs/: 2 files. <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> Evidence: label Unknown; reason no-currency-bound-declared; derived by Syzygy by rule top-level-unit version 1; source path docs; record sha256:${SHA}.</span>${FACTS_MARK}</li>`);
   });
 
   it('legends and tallies exactly what it draws when markings are mixed', () => {
@@ -75,6 +78,10 @@ describe('the derived-structure region', () => {
     expect([boxes, arrows, observed, unknown]).toEqual([4, 3, 5, 2]);
     expect(legendOf(html)).toBe('<ul class="diagram-legend" aria-label="Line styles"><li><span class="legend-line observed" aria-hidden="true"></span>Solid: observed</li><li><span class="legend-line unknown" aria-hidden="true"></span>Dotted: unknown (label ends \u201c?\u201d)</li></ul><p class="diagram-tally">4 boxes and 3 arrows, derived by Syzygy: 5 observed, 0 inferred, 2 unknown.</p>');
     expect(html).toContain('data-epistemic="unknown" data-unknown-reason="stale-beyond-currency-bound"');
+    const priorRev = 'a'.repeat(40);
+    const staleRevHtml = renderDerivedRegion({ ...structure(0, [['a', 1]], () => stale), recordRevision: priorRev } as LocalDerivedStructure);
+    expect(staleRevHtml).toContain(`at revision ${priorRev}, over every file the pinned tree lists`);
+    expect(staleRevHtml).toContain('(basis: top-level-unit 1 · aaaaaaa · every file listed)');
   });
 
   it('writes a count of one in the singular', () => {

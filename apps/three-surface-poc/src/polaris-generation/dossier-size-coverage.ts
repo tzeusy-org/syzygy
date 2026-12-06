@@ -1,5 +1,6 @@
 import type { LocalAtlas, LocalSizeBand, LocalSizeMap, LocalSizePart, LocalSizeState } from '@syzygy/polaris-generation-core/live';
 import { atlasLine } from './dossier-atlas.js';
+import { BASIS_HEAD, basisCell, basisNote, type Basis } from './dossier-basis.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
 /** The size and coverage reference page (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47): the pinned tree in first-party bytes,
@@ -35,12 +36,12 @@ const BANDS: readonly { readonly key: keyof Derived['bands']; readonly name: str
   { key: 'withheld', name: 'Withheld' },
 ];
 
-function bandRow(name: string, key: string, band: LocalSizeBand, total: Derived['total']): string {
-  return `<tr data-size-band="${key}"><th scope="row">${escape(name)}</th>${band.files === null ? unknownCell() : `<td>${band.files}</td>`}${bytesCell(band.bytes, band.state)}${shareCell(band, total)}</tr>`;
+function bandRow(name: string, key: string, band: LocalSizeBand, total: Derived['total'], basis: Basis): string {
+  return `<tr data-size-band="${key}"><th scope="row">${escape(name)}</th>${band.files === null ? unknownCell() : `<td>${band.files}</td>`}${bytesCell(band.bytes, band.state)}${shareCell(band, total)}${basisCell(basis)}</tr>`;
 }
 
-function partRow(part: LocalSizePart): string {
-  return `<tr${part.over ? ' data-size-over="true"' : ''}><th scope="row">${escape(part.part)}</th><td>${part.files}</td>${bytesCell(part.bytes, part.state, part.over)}</tr>`;
+function partRow(part: LocalSizePart, basis: Basis): string {
+  return `<tr${part.over ? ' data-size-over="true"' : ''}><th scope="row">${escape(part.part)}</th><td>${part.files}</td>${bytesCell(part.bytes, part.state, part.over)}${basisCell(basis)}</tr>`;
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -65,15 +66,19 @@ export function sizeCoveragePage(member: LocalSizeMap, revision: string, atlas?:
     ? `<p class="size-tier" data-epistemic="unknown" data-unknown-reason="${UNKNOWN_REASON}">Tier: Unknown</p>`
     : `<p class="size-tier" data-epistemic="inferred">Tier: ${floor ? 'at least ' : ''}${escape(tier)}</p>`;
   const bounds = `<p class="size-bounds">Bounds: <code>${escape(member.tierBounds)}</code></p>`;
-  const coverageHead = '<tr><th scope="col">Band</th><th scope="col">Files</th><th scope="col">Bytes</th><th scope="col">Share</th></tr>';
-  const totalRow = `<tr data-size-band="total"><th scope="row">First-party total</th><td>${member.files}</td>${bytesCell(member.total.bytes, member.total.state)}${shareCell(member.total, member.total)}</tr>`;
-  const coverage = `<h2>Coverage</h2><div class="table-scroll"><table class="size-coverage"><thead>${coverageHead}</thead><tbody>${BANDS.map((b) => bandRow(b.name, b.key, member.bands[b.key], member.total)).join('')}${totalRow}</tbody></table></div>`;
+  // Version 2.101 (syzygy-5dhm.146): each table carries its basis, a note before it and a marker ending every row.
+  const ruled = (...ids: readonly string[]): Basis['rules'] => member.rules.filter((r) => ids.includes(r.rule));
+  const bandBasis: Basis = { id: 'size-coverage', rules: ruled('first-party-bytes'), revision, population: 'first-party' };
+  const partBasis: Basis = { id: 'size-parts', rules: ruled('first-party-bytes', 'size-partition'), revision, population: 'first-party-parts' };
+  const coverageHead = `<tr><th scope="col">Band</th><th scope="col">Files</th><th scope="col">Bytes</th><th scope="col">Share</th>${BASIS_HEAD}</tr>`;
+  const totalRow = `<tr data-size-band="total"><th scope="row">First-party total</th><td>${member.files}</td>${bytesCell(member.total.bytes, member.total.state)}${shareCell(member.total, member.total)}${basisCell(bandBasis)}</tr>`;
+  const coverage = `<h2>Coverage</h2>${basisNote(bandBasis)}<div class="table-scroll"><table class="size-coverage"><thead>${coverageHead}</thead><tbody>${BANDS.map((b) => bandRow(b.name, b.key, member.bands[b.key], member.total, bandBasis)).join('')}${totalRow}</tbody></table></div>`;
   const { vendored, generated, links, submodules } = member.setApart;
   const apart = `<p class="size-set-apart">Set apart, in no band: ${vendored} vendored, ${generated} generated, ${links} symbolic link(s) and ${submodules} submodule(s).</p>`;
   const caption = `${plural(member.parts.length, 'part', 'parts')} listed${member.partsNotListed === 0 ? '' : `; ${plural(member.partsNotListed, 'more part', 'more parts')} not listed`}`;
   const partition = member.parts.length === 0
     ? '<h2>Partition</h2><p>The tree holds no first-party file, so there is no part.</p>'
-    : `<h2>Partition</h2><div class="table-scroll"><table class="size-parts"><caption>${escape(caption)}</caption><thead><tr><th scope="col">Part</th><th scope="col">Files</th><th scope="col">Bytes</th></tr></thead><tbody>${member.parts.map(partRow).join('')}</tbody></table></div>`;
+    : `<h2>Partition</h2>${basisNote(partBasis)}<div class="table-scroll"><table class="size-parts"><caption>${escape(caption)}</caption><thead><tr><th scope="col">Part</th><th scope="col">Files</th><th scope="col">Bytes</th>${BASIS_HEAD}</tr></thead><tbody>${member.parts.map((part) => partRow(part, partBasis)).join('')}</tbody></table></div>`;
   return `${open}${note}${tierLine}${bounds}${atlasState}${coverage}${apart}${partition}</section>`;
 }
 
