@@ -729,6 +729,14 @@ section-break token (`1.5rem`, `h2` `margin-top: 0`), and updates design review 
 status-like colour on navigation; provider mode is unchanged.
 With the dossier page chrome version effective, Polaris has 41 requirements and 945 scenarios.
 
+[Dossier profile flamegraphs amendment 2.100](openspec/changes/dossier-profile-flamegraphs) is agent-adopted in A-414.
+Committed repository profile data (collapsed stacks, pprof text, or speedscope JSON) renders on the
+performance-and-cost pillar as a static inert SVG icicle flamegraph under bounded parsing and
+unchanged SEC-5 screening, captioned `profile as committed in <path>` and labelled Inferred for
+current behaviour, or is omitted with an explicit reason; earlier schemas before v28 and provider
+mode keep their bytes.
+With the dossier profile flamegraphs version effective, Polaris has 41 requirements and 950 scenarios.
+
 
 **Implementation is in progress.**
 
