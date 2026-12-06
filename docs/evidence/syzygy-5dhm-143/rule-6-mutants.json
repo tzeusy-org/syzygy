@@ -1,0 +1,200 @@
+{
+  "format": "rule-6-mutants/1",
+  "commit": "af308f820f167d6d973febba2b89fb6d8f37328a",
+  "mutants": [
+    {
+      "id": "truth-margin-ignored",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "return upper <= TRUTH_MARGIN",
+      "new": "return upper <= 1",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "truth-fisher-loss-dropped",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "&& fisher <= TRUTH_ALPHA) return { outcome: 'loss'",
+      "new": "&& fisher <= 0) return { outcome: 'loss'",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "truth-count-floor",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "polaris.sampled !== CLAIM_COUNT || opponent.sampled !== CLAIM_COUNT",
+      "new": "polaris.sampled < 1 || opponent.sampled < 1",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "economy-both-zero-loss",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "if (polaris.correct === 0 && sourceReader.correct === 0) return { outcome: 'unresolved'",
+      "new": "if (polaris.correct === 0 && sourceReader.correct === 0) return { outcome: 'loss'",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "economy-zero-figure-accepted",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": ".some((figure) => figure === 0)) {",
+      "new": ".some((figure) => figure === -1)) {",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "cost-zero-accepted",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "if (polarisTokens === 0 || opponentTokens === 0)",
+      "new": "if (polarisTokens === -1 || opponentTokens === -1)",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "model-not-checked",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "list as string[]).filter((model) => model !== PROTOCOL_MODEL)",
+      "new": "list as string[]).filter(() => false)",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "ran-side-may-be-empty",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "if (required.includes(side) && list.length === 0)",
+      "new": "if (false && list.length === 0)",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "over-count-accepted",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "else if ((tally['sampled'] as number) > CLAIM_COUNT)",
+      "new": "else if ((tally['sampled'] as number) > 9999)",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "reported-cost-unchecked",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "if (!isRecord(reported) || !['polarisSeconds'",
+      "new": "if (false && !['polarisSeconds'",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "runs-not-sorted",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "const sorted = [...verdicts].sort((a, b) => (a.run < b.run ? -1 : a.run > b.run ? 1 : 0));",
+      "new": "const sorted = [...verdicts];",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "weaker-errors-ignored",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "(byComprehension === 0 && byErrors > 0)",
+      "new": "(byComprehension === 0 && false)",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "weaker-share-ignored",
+      "file": "packages/polaris-dossier/src/benchmark-win-rule-v3.ts",
+      "old": "(byComprehension < 0 ||",
+      "new": "(false ||",
+      "check": "npx vitest run packages/polaris-dossier/src/benchmark-win-rule-v3.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "navigation-kept",
+      "file": "scripts/benchmark_claim_sample_v3.py",
+      "old": "return page_class(str(file.relative_to(root).with_suffix('.html'))) == 'navigation'",
+      "new": "return False",
+      "check": "python3 scripts/benchmark_claim_sample_v3.py --selftest",
+      "outcome": "killed"
+    },
+    {
+      "id": "checker-not-interleaved",
+      "file": "scripts/benchmark_claim_sample_v3.py",
+      "old": "    rows.sort(key=lambda row: row[0])\n",
+      "new": "",
+      "check": "python3 scripts/benchmark_claim_sample_v3.py --selftest",
+      "outcome": "killed"
+    },
+    {
+      "id": "unmarked-sentence-skipped",
+      "file": "scripts/benchmark_claim_sample_v3.py",
+      "old": "                raise SystemExit(f'{label}: sentence {item_id} has no verdict",
+      "new": "                continue\n                raise SystemExit(f'{label}: sentence {item_id} has no verdict",
+      "check": "python3 scripts/benchmark_claim_sample_v3.py --selftest",
+      "outcome": "killed"
+    },
+    {
+      "id": "tally-past-count",
+      "file": "scripts/benchmark_claim_sample_v3.py",
+      "old": "            if result['sampled'] == CLAIM_COUNT:\n                break",
+      "new": "            if result['sampled'] == CLAIM_COUNT + 1:\n                break",
+      "check": "python3 scripts/benchmark_claim_sample_v3.py --selftest",
+      "outcome": "killed"
+    },
+    {
+      "id": "scrub-polaris-kept",
+      "file": "scripts/benchmark_claim_sample_v3.py",
+      "old": "(re.compile(r'\\b(?:(?:the|a|an|this|our)\\s+)?Polaris\\b', re.I), 'the text'),",
+      "new": "",
+      "check": "python3 scripts/benchmark_claim_sample_v3.py --selftest",
+      "outcome": "survived"
+    },
+    {
+      "id": "leak-filter-off",
+      "file": "scripts/benchmark_claim_sample_v3.py",
+      "old": "            if leaks(sentence) or len(sentence.split()) < 6:",
+      "new": "            if len(sentence.split()) < 6:",
+      "check": "python3 scripts/benchmark_claim_sample_v3.py --selftest",
+      "outcome": "killed"
+    },
+    {
+      "id": "top-level-dir-credit",
+      "file": "scripts/benchmark_v3_tally.py",
+      "old": "    if '/' in n and k.startswith(n + '/'):",
+      "new": "    if n and k.startswith(n + '/'):",
+      "check": "python3 scripts/benchmark_v3_tally.py --selftest",
+      "outcome": "killed"
+    },
+    {
+      "id": "task-half-correct",
+      "file": "scripts/benchmark_v3_tally.py",
+      "old": "            correct += s > 0.5",
+      "new": "            correct += s >= 0.5",
+      "check": "python3 scripts/benchmark_v3_tally.py --selftest",
+      "outcome": "killed"
+    },
+    {
+      "id": "missing-fact-scored-zero",
+      "file": "scripts/benchmark_v3_tally.py",
+      "old": "                if missing:\n                    raise SystemExit",
+      "new": "                if False:\n                    raise SystemExit",
+      "check": "python3 scripts/benchmark_v3_tally.py --selftest",
+      "outcome": "killed"
+    },
+    {
+      "id": "fact-score-unchecked",
+      "file": "scripts/benchmark_v3_tally.py",
+      "old": "if any(value not in (0, 0.5, 1) for value in facts):",
+      "new": "if False:",
+      "check": "python3 scripts/benchmark_v3_tally.py --selftest",
+      "outcome": "killed"
+    }
+  ],
+  "killed": 22,
+  "total": 23,
+  "survivors": [
+    {
+      "id": "scrub-polaris-kept",
+      "label": "Observed",
+      "why": "The sampler selftest has no bare \"Polaris\" case: its one case, \"Polaris dossier\", is scrubbed by the first pattern too. Probed directly, the frozen scrub turns \"Polaris keeps one copy; polaris says so.\" into \"The text keeps one copy; the text says so.\" The selftest sits inside a frozen part, so adding the case is a version 4 change."
+    }
+  ],
+  "history": "A first run at 9187983a0 left weaker-errors-ignored surviving too: the test gave the run with more errors the earlier id. d9df27f3a gave it the later id, and this run kills it."
+}
