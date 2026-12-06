@@ -889,11 +889,13 @@ fixture tests that include published losses. The command is
 
 - [Observed] The protocol, the rule and the sampler were frozen by digest in
   `docs/evidence/syzygy-5dhm-83/protocol-freeze.json`.
-  - That record was committed and pushed at 12:45:54 (+08:00), as
-    `4f4752822`, before any key existed.
+  - That record was committed at 12:45:54 (+08:00), as `4f4752822`.
   - The Redis key's digest was committed at 12:50:50, as `eb05f074b`.
-  - Only after that was the plain arm generated and any reader, grader or
-    claim checker run.
+- [Inferred] No key existed when the protocol was frozen, and the plain arm
+  was generated and every reader, grader and claim checker run after the key
+  freeze. The administrator says so. Git shows only the commit dates, and the
+  stored file times (plain prompt issued 12:50:56, last claim check 13:10)
+  agree with that order.
 - [Observed] Win-rule terms after the pilot:
   - The truth term is "no more claim errors than the plain arm". A higher
     rate counts as a loss only when a one-sided Fisher exact test resolves
@@ -912,15 +914,19 @@ fixture tests that include published losses. The command is
   - The opponent was one equal-reach plain session over the screened copy
     (1,178 files, 0 differences from the pilot manifest).
   - The plain session got the fixed prompt and three follow-ups.
-  - One key writer, two readers, one blind grader and one blind claim checker
-    were each a fresh session.
+  - One key writer, two readers, one grader and one claim checker were each a
+    fresh session. The grader and the checker got shuffled labels, but they
+    were not blind in practice: one dossier answer says "The dossier itself
+    marks as Unknown …", and the checker's dossier set opened with
+    review-status and evidence-label lines.
   - The record is under `docs/evidence/syzygy-5dhm-83/`; the key, now spent,
     is published there.
 - [Observed] The verdict under the frozen rule is **unresolved**. No term
   could be judged:
   - Truth: unresolved. The dossier text's 80 drawn sentences held only 26
     claims; 54 were navigation and source-index lines. That is under the
-    floor of 40.
+    floor of 40. Had both samples reached 40 with no errors, as both had
+    here, the term would have passed.
   - Answer economy, comprehension and depth: unknown. No source reader and no
     may-ask reader were run.
   - Cost: unknown. The stored run recorded no usage. The plain session's
@@ -954,15 +960,42 @@ fixture tests that include published losses. The command is
   path and quoted nothing checkable.
 - Calibration findings. Each needs a protocol version 2, because the frozen
   version is not edited:
-  - draw at least 160 sentences, or leave navigation and source-index text
-    out of the claim population;
-  - record every turn's tokens for the plain session;
-  - run a fresh dossier with recorded usage before a cost term can be judged;
-  - run the source-reader and may-ask arms, without which the main term stays
+  - Blind the grader and checker in practice: scrub each arm's
+    self-references (the word "dossier", run banners, label markup) before
+    grading and claim checking.
+  - Spread the claim draw over the whole text. Today's sampler stops after
+    `count` sentences at step `sentences // count`, and the first forty claims
+    in order count. The plain arm's 45 checked sentences all came from its
+    first 134 of 282, so the sections the second and third follow-ups added
+    were never sampled. Drawing more sentences in order would make this
+    worse, not better.
+  - Leave navigation and source-index text out of the claim population.
+  - Record every turn's tokens for the plain session, and wall time and
+    operator minutes for every arm, as Unknown where not recorded.
+  - Run a fresh dossier with recorded usage and a recorded model before a
+    cost term can be judged.
+  - Run the source-reader and may-ask arms, without which the main term stays
     unknown.
-  - Neither arm made a claim error in its sample, so the truth term will stay
-    unresolved at feasible sample sizes until the rates differ. R2's
-    deterministic tallies are the sharper truth signal.
+  - Write down the parts of the move that are still open:
+    - the number of corpus repositories;
+    - a pass budget;
+    - which of two dossier runs counts as the weaker;
+    - what one "correct answer" is in the economy term;
+    - "the same model" rather than the same family.
+  - Fix two scorer edge cases:
+    - answer economy is a loss when both readers give no correct answer;
+    - cost is a loss whenever the opponent recorded 0 tokens.
+  - Score path precision in reader tasks: today a long path list cannot lose.
+- [Inferred] A limit of the rule as frozen: the truth term is asymmetric.
+  - Any observed dossier error rate no higher than the plain arm's passes,
+    with no test.
+  - A higher rate is a loss only when Fisher p ≤ 0.05.
+  - At 40 claims against a plain arm with no errors, a dossier needs 5 errors
+    before it loses (p 0.027), and 4 is not enough (p 0.058).
+  - Version 2 decides whether a non-inferiority form is wanted.
+- [Observed] R2's deterministic tallies are the sharper truth signal in this
+  calibration: 11 missing paths and 6 quotations not found in the plain
+  synthesis, against 1 missing path in the dossier.
 - Owner: nothing to start. Agent-started runs on public repositories are
   allowed, so the next pass (two fresh dossier runs per corpus repository
   plus the missing arms) can be started by an agent. No owner decision is

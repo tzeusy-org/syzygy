@@ -23,7 +23,10 @@
         "sourcePagesLeftOut": 27,
         "concatenatedSha256": "a57f53e07b03674d5a80d5fb8253c986166d761bc4786d583ffd7e0fa092f1d3",
         "stored": false,
-        "why": "re-derived from the stored run by the command; the pilot did not store dossier text either"
+        "why": "re-derived from the stored run by the command; the pilot did not store dossier text either",
+        "concatenatedSha256Rule": "SHA-256 of the eight page texts concatenated byte for byte (cat) in this order: index.md, contents.md, glossary.md, poles/*.md, deep-dives/*.md, sources/index.md; the text R2's check read",
+        "sampledTextSha256": "15a4c7d3844b729b337b100331f777e34e69cb10ecdd4aa566491399b5686f96",
+        "sampledTextSha256Rule": "SHA-256 of the same eight page texts in sorted path order joined with one line feed, as scripts/benchmark_claim_sample.py reads a directory"
       },
       "tokens": {
         "value": null,
@@ -35,6 +38,21 @@
         "to": "2026-11-15T08:19:06.786Z",
         "label": "Observed",
         "note": "first to last line of steps.jsonl; the authoring before the first recorded step is not in it, so this is no wall time for the run"
+      },
+      "model": {
+        "value": null,
+        "label": "Unknown",
+        "why": "the stored run records no model for its sessions; the protocol asks for the same model as the plain arm, which this calibration cannot show"
+      },
+      "wallTime": {
+        "value": null,
+        "label": "Unknown",
+        "why": "the run recorded no wall time; recordedStepSpan is not one"
+      },
+      "operatorMinutes": {
+        "value": null,
+        "label": "Unknown",
+        "why": "not recorded by the run"
       }
     },
     "equal-reach": {
@@ -68,6 +86,16 @@
         "to": "2026-12-06T13:01:27+08:00",
         "label": "Inferred",
         "note": "prompt issued to the final file's last write, including the administrator's wait between turns"
+      },
+      "operatorMinutes": {
+        "value": null,
+        "label": "Unknown",
+        "why": "not recorded; the administrator was an agent session"
+      },
+      "model": {
+        "value": "claude-opus-5-5",
+        "label": "Inferred",
+        "why": "the model the administrator started the session with"
       }
     }
   },
@@ -211,5 +239,11 @@
     "prompts/reader-plain.txt": "5e1498708d7d487764cca9f65dd7a9bb967fc720f38de1a23fd825908bdcb418",
     "prompts/reader-polaris.txt": "38bf6bfd34e7455824dc7d32100f4b9834ba3837bfc4de8a2f1b53462102cdea",
     "prompts/reader.txt": "04c3787441ffa691da15786eaa0b59af10ac37a353e86c7100d5067d1e410a85"
-  }
+  },
+  "disclosures": [
+    "[Observed] The grader was not blind to the arm: one Polaris answer in grader-input.json says \"The dossier itself marks as Unknown ...\", and the claim checker's set X began with review-status and evidence-label markup. Both arms were also distinguishable by length and style. Protocol v2 scrubs self-references (the word dossier, run banners, label markup) before grading and claim checking.",
+    "[Observed] The claim draw covers only the head of each text: the sampler takes step = sentences // count and stops at count, and the first forty claims in sample order count. The plain arm's 45 checked sentences all have sentenceIndex <= 133 of 282, so the sections the second and third follow-ups added were not sampled. Protocol v2 spreads the draw over the whole population.",
+    "[Inferred] protocol-freeze.json labels its statement Observed; git shows only that nothing was committed before the freeze, and the absence of any key, answer, grade or check outside the repository at that time is the administrator's statement, Inferred. Its bytes are left as frozen.",
+    "[Observed] The scorer's answer-economy term returns loss when both readers give no correct answer, and its cost term returns loss for any dossier figure when the opponent recorded 0 tokens; neither case arose here. Both are v2 corrections, not edits of the frozen rule."
+  ]
 }
