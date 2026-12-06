@@ -20,6 +20,7 @@ import { CLIFFS_LEGEND, CLIFFS_PAGE, cliffsMachine, cliffsPage } from './dossier
 import { SALIENCE_LEGEND, SALIENCE_PAGE, salienceMachine, saliencePage } from './dossier-salience.js';
 import { SIZE_COVERAGE_PAGE, sizeCoverageMachine, sizeCoveragePage } from './dossier-size-coverage.js';
 import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './dossier-atlas.js';
+import { SUBSYSTEMS_PAGE, subsystemsMachine, subsystemsPage } from './dossier-subsystems.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
 import { SHAPE_CSS, shapeLegend, shapeOfType, type ShapeName } from './dossier-element-shapes.js';
@@ -1494,7 +1495,15 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // Version 2.73: the atlas member, on every render holding the size and coverage page, and its pages, after that page, where it is derived.
   const atlas = sizeCoverage !== undefined && local?.atlas !== undefined ? local.atlas : undefined;
   const atlasPages = atlas?.state === 'derived' ? atlas : undefined;
-  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE])];
+  // Version 2.102: a v31 draft's subsystems page, immediately after the atlas index where the atlas pages are published, else after the size
+  // and coverage page, for every v31 render: in its Unknown form where check's partition could not be read back, so no card is dropped.
+  // One condition decides both the navigation item and the page: the page needs the derived
+  // structure's revision, so a partition without size coverage yields neither (R-SUBSYS-REBUILD-1 N7).
+  const subsystemPages = sizeCoverage !== undefined && local?.subsystemCards !== undefined && local.subsystemPartition !== undefined
+    ? { partition: local.subsystemPartition, cards: local.subsystemCards, revision: sizeCoverage.derived.revision }
+    : undefined;
+  const subsystemPartition = subsystemPages?.partition;
+  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE]), ...(subsystemPages === undefined ? [] : [SUBSYSTEMS_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [
     ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [] })),
@@ -2034,6 +2043,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     add(ATLAS_PAGE.path, 1, ATLAS_PAGE.title, atlasIndexPage(atlasPages, sizeCoverage.derived.revision));
     for (const page of atlasDomainPages(atlasPages)) add(page.path, 1, page.title, page.main);
   }
+  // --- the subsystems page (version 2.102), after the atlas pages, each card's blocks rendered as a section paragraph's.
+  if (subsystemPages !== undefined) {
+    add(SUBSYSTEMS_PAGE.path, 1, SUBSYSTEMS_PAGE.title, subsystemsPage(subsystemPages.partition, subsystemPages.cards, subsystemPages.revision,
+      (p, tag) => localParagraph(SUBSYSTEMS_PAGE.path, p, tag)));
+  }
 
   // --- the operator-agent report and its four independently linkable accounts.
   if (hasAccountReport) {
@@ -2154,6 +2168,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ...(salience === undefined ? {} : { salience: salienceMachine(salience.member) }),
       ...(sizeCoverage === undefined ? {} : { sizeMap: sizeCoverageMachine(sizeCoverage.member) }),
       ...(atlas === undefined ? {} : { atlas: atlasMachine(atlas) }),
+      ...(subsystemPartition === undefined ? {} : { subsystemPartition: subsystemsMachine(subsystemPartition) }),
       // Present only for a render holding a sequence or swimlane figure (version 2.5), so every other machine view keeps its bytes.
       ...(figureStructures.length === 0 ? {} : { figureStructures: [...figureStructures].sort((a, b) => a.index - b.index).map(({ entry }) => entry) }),
       // Present only for a schema-v9 draft (version 2.19): each graph edge as drawn, with its relation and witness state. A witnessed edge is

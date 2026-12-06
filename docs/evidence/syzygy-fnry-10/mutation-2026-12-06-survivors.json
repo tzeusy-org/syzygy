@@ -1,0 +1,91 @@
+{
+  "subject": "REQ-polaris-generation-034 version 2.99 implementation (syzygy-fnry.10 with syzygy-3efd.49)",
+  "commit": "b98898c16f8b977ec120cfc2ec78d9fd8536f81a",
+  "rule": "killed only when the named vitest files report at least one failed test; a load failure or zero tests is survived",
+  "mutants": 6,
+  "killed": 4,
+  "survived": 2,
+  "rows": [
+    {
+      "id": "M06",
+      "file": "packages/polaris-dossier/src/subsystem-partition.ts",
+      "old": "    if (unit.leftOut) unitLeftOut.add(dir);\n",
+      "new": "",
+      "tests": [
+        "packages/polaris-dossier/src/subsystem-partition.test.ts",
+        "packages/polaris-dossier/src/subsystem-coverage.test.ts"
+      ],
+      "outcome": "killed",
+      "total": 31,
+      "failed": 1,
+      "suitesFailed": 2
+    },
+    {
+      "id": "M11",
+      "file": "packages/polaris-dossier/src/subsystem-partition.ts",
+      "old": "subsystem.path.length > best.path.length",
+      "new": "subsystem.path.length < best.path.length",
+      "tests": [
+        "packages/polaris-dossier/src/subsystem-partition.test.ts",
+        "packages/polaris-dossier/src/subsystem-coverage.test.ts"
+      ],
+      "outcome": "killed",
+      "total": 31,
+      "failed": 1,
+      "suitesFailed": 2
+    },
+    {
+      "id": "M17",
+      "file": "packages/polaris-dossier/src/subsystem-coverage.ts",
+      "old": "if (partition.ranking === 'derived' && carded.length > 0) {",
+      "new": "if (carded.length > 0) {",
+      "tests": [
+        "packages/polaris-dossier/src/subsystem-coverage.test.ts"
+      ],
+      "outcome": "survived",
+      "total": 10,
+      "failed": 0,
+      "suitesFailed": 0
+    },
+    {
+      "id": "M35",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "...(atlasPages === undefined ? [] : [ATLAS_PAGE]), ...(subsystemPages === undefined ? [] : [SUBSYSTEMS_PAGE])];",
+      "new": "...(subsystemPages === undefined ? [] : [SUBSYSTEMS_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE])];",
+      "tests": [
+        "apps/three-surface-poc/src/polaris-generation/dossier-subsystems.test.ts"
+      ],
+      "outcome": "killed",
+      "total": 9,
+      "failed": 1,
+      "suitesFailed": 2
+    },
+    {
+      "id": "M38",
+      "file": "packages/polaris-dossier/src/subsystem-partition.ts",
+      "old": " && !secretOrUnder(dir.split('/'), screen.isSecretPath) && !deniedOrUnder(",
+      "new": " && !deniedOrUnder(",
+      "tests": [
+        "packages/polaris-dossier/src/subsystem-partition.test.ts",
+        "packages/polaris-dossier/src/subsystem-coverage.test.ts"
+      ],
+      "outcome": "survived",
+      "total": 31,
+      "failed": 0,
+      "suitesFailed": 0
+    },
+    {
+      "id": "M47",
+      "file": "packages/polaris-dossier/src/subsystem-record.ts",
+      "old": "    if (row['path'] === ROOT_SUBSYSTEM && k !== 0) return unknown(SUBSYSTEM_RECORD_WHY.malformed);\n",
+      "new": "",
+      "tests": [
+        "packages/polaris-dossier/src/subsystem-record.test.ts"
+      ],
+      "outcome": "killed",
+      "total": 7,
+      "failed": 1,
+      "suitesFailed": 2
+    }
+  ]
+}
