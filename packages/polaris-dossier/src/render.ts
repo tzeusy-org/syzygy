@@ -10,8 +10,10 @@ import {
 import { isRecord, sha256 } from '@syzygy/support';
 import { collectBlocks, collectCitations, deriveFindings, draftRules, type BlobRedaction, type Derived } from './check.js';
 import { figurePlanFindings, withoutFigurePlan } from './figure-plan.js';
-import { pagesShowingDeploymentView, withoutPageScaffolding } from './page-views.js';
+import { pagesShowingDeploymentView, PERFORMANCE_AND_COST_VIEW, withoutPageScaffolding } from './page-views.js';
 import { deploymentView } from './deployment-view.js';
+import { deriveProfileFlamegraphs, hasReadableProfileCandidates, profileFlamegraphsUnreadable } from './profile-flamegraphs.js';
+import { PROFILE_MAX_BYTES, type LocalProfileFlamegraphs, type ProfileFlamegraphHome, type QuantitativeEvaluation } from '@syzygy/polaris-generation-core/live';
 import { levelFindings, viewLevelsAt, withoutLevels } from './view-level.js';
 import { codeMarkFindings, codeMarksAt, withoutCodeMarks } from './code-marks.js';
 import { heroRegionFindings, heroRegionsAt, withoutHeroRegions } from './hero-regions.js';
@@ -210,6 +212,11 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // A v26 or v27 draft's deployment pages that home no placement and carry no `viewOmitted` (version 2.77), read before the scaffolding goes; each
   // shows the deployment view, or says this render did not derive it.
   const deploymentPages = hasDeploymentViewForm(doc['schemaVersion']) ? pagesShowingDeploymentView(doc) : undefined;
+  const performanceCostSections = hasChartForm(doc['schemaVersion'])
+    ? list(doc['sections']).flatMap((section) => isRecord(section) && section['pageType'] === PERFORMANCE_AND_COST_VIEW
+      && typeof section['id'] === 'string' && isRecord(section['disposition']) && section['disposition']['kind'] === 'produced'
+      ? [section['id']] : [])
+    : [];
   doc = withoutPageScaffolding(withoutFigurePlan(doc));
   // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
   // other reader is handed the draft without them.
@@ -327,13 +334,13 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const limitsAndDefaults = await renderLimits(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader);
   // Version 2.59: a v19 draft's hero regions, each element with the index of the Pole it names.
   const heroRegions = heroRegionsAt(walked);
+  const evaluationBinding = { run: opened.runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(now).toISOString() };
   const quantitativeCharts = hasChartForm(doc['schemaVersion']) && input.local.draftLayer.state === 'editorial-draft' ? (() => {
-    const binding = { run: opened.runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(draftRev.bytes), asOf: new Date(now).toISOString() };
     const evidence = evaluateChartEvidence(doc, {
-      binding, screen, classes: opened.contentClasses, algorithm: reader.algorithm, admitted: derived.admitted,
+      binding: evaluationBinding, screen, classes: opened.contentClasses, algorithm: reader.algorithm, admitted: derived.admitted,
       excluded: new Set(derived.citedBlobs.flatMap((blob) => blob.path !== null && blob.outcome !== 'admitted' ? [blob.path] : [])),
       counts: { stage: 'rebuild', fresh: deriveTreeFacts(derived.listedTree, secretPathOf(screen)), kept: derivedStructure },
-      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
+      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(evaluationBinding) }),
       literalReachable: (anchor) => quantitativeLiteralSource(input.sources, anchor) !== undefined,
       estimateStanding: (claim) => {
         const block = input.local.blocks.get(claim);
@@ -342,9 +349,12 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
         return 'missing-evidence';
       },
     });
-    return projectQuantitativeCharts(binding, evidence);
+    return projectQuantitativeCharts(evaluationBinding, evidence);
   })() : undefined;
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const profileFlamegraphs = hasPillarForm(doc['schemaVersion']) && input.local.draftLayer.state === 'editorial-draft'
+    ? await renderProfileFlamegraphs(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, evaluationBinding, profileFlamegraphHome(input.local, performanceCostSections))
+    : undefined;
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withTopUnitCoverage(input.local.pages, topUnits), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -614,6 +624,46 @@ export async function renderLimits(clonePath: string, pinned: string, deps: Pick
   }
   const bodyReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
   return deriveLimits({ entries, screen, consented, readMany: (paths) => bodyReader.readBlobs(paths) });
+}
+
+/** Choose the home for committed-profile flamegraphs (version 2.99): the first produced section covering the `performance-and-cost`
+ * pillar, else the first produced `performance-and-cost` page-type section, else the `performance-and-cost` pillar entry itself. */
+function profileFlamegraphHome(local: LocalRenderInput, performanceCostSections: readonly string[]): ProfileFlamegraphHome {
+  const produced = new Set(local.draft.sections.filter((section) => section.disposition.kind === 'produced').map((section) => section.id));
+  if (local.pillars?.kind === 'accounted') {
+    const perf = local.pillars.rows.find((row) => row.id === PERFORMANCE_AND_COST_VIEW);
+    if (perf?.disposition === 'covered') {
+      const target = perf.sections.find((id) => produced.has(id));
+      if (target !== undefined) return { kind: 'section', target };
+    }
+  }
+  const typed = performanceCostSections.find((id) => produced.has(id));
+  if (typed !== undefined) return { kind: 'section', target: typed };
+  return { kind: 'pillar', target: PERFORMANCE_AND_COST_VIEW };
+}
+
+/** Committed-profile flamegraphs derived at render time (version 2.99, syzygy-ea4w.10): reads screened profile blobs through a reader
+ * bound at `PROFILE_MAX_BYTES`, opening no blob session when no readable candidate profile exists in the pinned tree. */
+export async function renderProfileFlamegraphs(
+  clonePath: string, pinned: string, deps: Pick<RenderDeps, 'openReader'>, screen: DossierScreen,
+  consented: readonly string[] | null, reader: { readonly listTree: () => Promise<readonly TreeEntry[]> },
+  evaluation: QuantitativeEvaluation, home: ProfileFlamegraphHome,
+): Promise<LocalProfileFlamegraphs> {
+  let entries: readonly TreeEntry[];
+  try {
+    entries = await reader.listTree();
+  } catch (cause) {
+    if (!(cause instanceof GitObjectReadRefusal)) throw cause;
+    return profileFlamegraphsUnreadable(evaluation, home, cause.reason);
+  }
+  if (!hasReadableProfileCandidates(entries, screen, consented)) {
+    return deriveProfileFlamegraphs({
+      entries, screen, consented, evaluation, home,
+      read: async () => { throw new Error('profile flamegraphs: unexpected blob read with no admitted candidate'); },
+    });
+  }
+  return withBodyReads(undefined, () => openBoundBodyReads(deps.openReader, clonePath, pinned, PROFILE_MAX_BYTES),
+    (read) => deriveProfileFlamegraphs({ entries, screen, consented, evaluation, home, read }));
 }
 
 /** Write the site into a new numbered directory under `site/`, through a staging directory renamed into place only when every file is
