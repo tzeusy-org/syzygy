@@ -156,6 +156,19 @@ describe('rule subsystem-partition version 1', () => {
     expect([p.leftOut, p.subsystems.map((s) => s.path)]).toEqual([5, ['.', 'ok', 'ok2']]);
   });
 
+  it('leaves out a unit directory holding a unit atlas-cards version 1 leaves out, though the directory itself is admitted', () => {
+    // A detector matches the manifest's own path alone: the unit is left out, and so is its directory, whose other file is admitted.
+    const tree = ['a/package.json', 'a/main.c', 'b/package.json', 'c/package.json'].map((x) => blob(x));
+    const p = derived(deriveSubsystemPartition(tree, { isSecretPath: (path) => path === 'a/package.json', screenPath: () => undefined }, NO_IMPORTS));
+    expect([p.leftOut, p.subsystems.map((s) => s.path)]).toEqual([1, ['.', 'b', 'c']]);
+  });
+
+  it('assigns a path to the longest subsystem directory holding it, whatever the list order', () => {
+    const nested = { subsystems: [{ id: 'subsystem-1', path: '.', rules: [], centrality: null, rank: null }, { id: 'subsystem-2', path: 'a', rules: [], centrality: null, rank: null },
+      { id: 'subsystem-3', path: 'a/b', rules: [], centrality: null, rank: null }] };
+    expect(['a/b/x.c', 'a/x.c', 'x.c'].map((path) => subsystemOf(nested, path)?.id)).toEqual(['subsystem-3', 'subsystem-2', 'subsystem-1']);
+  });
+
   it('leaves out a unit a secret detector matches, naming it nowhere', () => {
     const tree = ['a/package.json', 'b/package.json', 'secrets/package.json'].map((x) => blob(x));
     const p = derived(deriveSubsystemPartition(tree, { isSecretPath: (path) => path === 'secrets', screenPath: () => undefined }, NO_IMPORTS));

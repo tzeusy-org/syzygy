@@ -43,6 +43,8 @@ describe('subsystemPartitionOfRecord', () => {
       withRow(1, { id: 'subsystem-9' }), withRow(1, { path: 'libs/core' }), withRow(1, { path: '.' }), withRow(1, { rules: ['made-up'] }),
       withRow(1, { rules: ['npm-package-manifest', 'npm-package-manifest'] }), withRow(1, { rank: 1 }), withRow(1, { rank: 4 }), withRow(1, { centrality: null }),
       { ...MEMBER, ranking: 'unknown' }, withRow(1, { note: 'x' }),
+      // `.` second, with no `.` first: only the root-first rule refuses it.
+      { ...MEMBER, subsystems: [{ ...MEMBER.subsystems[1], id: 'subsystem-1' }, { ...MEMBER.subsystems[0], id: 'subsystem-2' }, MEMBER.subsystems[2]] },
     ];
     expect(cases.map((member) => why(member))).toEqual(cases.map(() => malformed));
   });

@@ -95,6 +95,19 @@ describe('the subsystems page (version 2.99)', () => {
     expect(files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
   });
 
+  it('links the page immediately after the atlas index where the atlas pages are published', () => {
+    const atlas: LocalAtlas = {
+      format: 'polaris-dossier-atlas/1', state: 'derived', rules: [{ rule: 'atlas-trigger', ruleVersion: 1 }, { rule: 'atlas-cards', ruleVersion: 1 }], label: 'inferred',
+      trigger: { words: 'atlas: the size tier is atlas or at least atlas; or more than 300 top-level units; or more than 300 manifest units', conditions: { tier: 'false', units: 'false', manifest: 'holds' } },
+      split: 'derived', counts: { units: 2, leftOut: 0, readInDepth: 0, cards: 1, namesUnknown: 0, namesWithheld: 0 },
+      domains: [{ domain: 'libs/', cards: 1, cardsNotListed: 0, pages: ['atlas/1-1.html'] }],
+      cards: [{ id: '_atlas-1', domain: 'libs/', page: 'atlas/1-1.html', path: 'libs/a/package.json', rule: 'npm-package-manifest', name: 'a', nameState: 'declared', dependents: null }],
+      cardsNotListed: 0, readInDepth: [], readInDepthNotListed: 0, pages: ['atlas/index.html', 'atlas/1-1.html'],
+    };
+    const contents = site(RANKED, { atlas }).get('contents.html')!;
+    expect(contents).toContain('<li><a href="atlas/index.html">Atlas</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
+  });
+
   it('carries the partition exactly in machine.json and the page in its pages list', () => {
     const machine = JSON.parse(files.get('machine.json')!) as Record<string, unknown>;
     expect(machine['subsystemPartition']).toEqual(RANKED);
