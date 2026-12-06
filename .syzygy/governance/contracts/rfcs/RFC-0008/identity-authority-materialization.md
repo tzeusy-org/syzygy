@@ -12,12 +12,10 @@ tags: [anti-thesis, rebuildable-projection, one-way-door, orphaned-work-contradi
 
 # RFC 0008 — Trajectory (Work Surface): identity, authority, commission
 
-**Status:** Proposed foundational contract (self-declaration at authoring
-time). Effective status is established solely by an owner-act record binding
-this file's exact content digest — either owner-adopted (bootstrap,
-uncorrelated) or Syzygy-verified, with the exact provenance state always
-visible (RFC3-16). Absent such a record, this contract binds
-nothing.
+**Status:** Accepted under the foundational Wave B act. The founding
+act and its exact digest are historical evidence. Current amendments
+take effect under VIS-4 and RFC3-16 through the adoption recorded on the
+default branch. The applicable provenance is shown under RFC3-16(c).
 
 **Package:** module 1 of 3 of the RFC 0008 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
@@ -93,7 +91,14 @@ determined is counted and rendered Unknown, never omitted or guessed.
   (RFC2-20);
 - (c) a board showing current state that cannot answer "what did the fleet
   change, at what cost, under whose authority" for a past window at the
-  fidelity the preserved records support.
+  fidelity the preserved records support. The first V0 Trajectory
+  specification includes a bounded fleet-day account for the selected
+  proving-ground project and its observed work, with the account window
+  and covered population visible. Its changed work, cost and warrant
+  answers follow the recorded joins and disclose uncovered evidence as
+  Unknown (RFC8-18/19/21/22/24). RFC8-23's pin applies to every fleet-day
+  account, including this scope. The portfolio-wide V1 fleet-account
+  stage test in v1.md remains a separate acceptance obligation.
 
 **RFC8-3.** Trajectory is a **rebuildable projection** (VIS-6) over the kernel,
 the `.syzygy/work/**` plane (RFC3-19), and the typed adapters — never

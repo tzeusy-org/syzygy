@@ -145,9 +145,11 @@ the wall clock.
   (Ctrl-D) leaves watch mode; the daemon keeps serving.
 - Concurrent requests single-flight, whether from the browser or the console.
 - A failed re-observation leaves the prior complete model served.
-- A materialize rebuilds the served model as a new named evaluation: the
-  same repository revision, a fresh observation instant and currency probe,
-  superseding the evaluation before it. A failed rebuild swaps nothing.
+- A successful POC scheduler create-or-reuse action rebuilds the served
+  model as a new named evaluation: the same repository revision, a fresh
+  observation instant and currency probe, superseding the evaluation before
+  it. A failed rebuild swaps nothing. The action is presently foreclosed;
+  see the walkthrough's commission route.
 
 **Named re-evaluation result** (`syzygy-u05.2`). Each re-observation returns a
 result that names:
@@ -289,8 +291,15 @@ eligibility reason remains visible when a separate edge is unresolved.
    for WhatsApp transport identity normalization.
 2. Confirm the live-runtime relationship is visibly Unknown. Repository state
    is not deployment evidence.
-3. In Trajectory, review the materialize panel's preview of the exact Bead a
-   human-triggered action would create.
+3. In Trajectory, review the preview of the exact Bead the POC's
+   human-triggered scheduler action would create or reuse. The installed
+   contract calls Syzygy's effect on approved intent and the scheduler
+   **commission** (RFC1-29). **Materialization** is the worker's subsequent
+   work (VIS-5). The panel, button and route keep the bounded POC
+   predecessor's materialization label until `syzygy-oj20.4`. The current
+   POC action does not establish the adopted Commission-record path.
+   [Commission contract](../.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md#38-proposals-exclusivity-groups-and-the-approved-plan-item)
+   [VIS-5](../.syzygy/governance/doctrine/vision.md#non-negotiable-rules)
    - The packet preview always renders, read-only.
    - The write is foreclosed: the panel shows "Foreclosed by owner ruling
      P-71-Q5" with its citation
@@ -298,13 +307,14 @@ eligibility reason remains visible when a separate edge is unresolved.
      and the "Materialize this work item" button is disabled.
    - A direct POST to the action is refused with HTTP 403; Beads is not run
      and nothing is written to the configured Butlers repository.
-   - Lifting it needs a dated owner act naming the write, then a
-     registry-entry amendment, then a fresh implementation authorization.
+   - The P-71-Q5 record preserves the owner’s foreclosure of this bounded
+     path. Any later change to the path follows VIS-4 and the applicable
+     authority and registry rules.
 4. Trajectory opens with five answers, before the scope statement and the
    board, each counted over every served work item rather than the board's
    selection (`trajectory.answers` on the machine answer):
    - what remains: the served count for each tracker status (the tracker's
-     items only, not checked against materialization records);
+     items only, with no check against Commission records);
    - what is running: how many items the tracker marks `in_progress`, as
      the tracker's claim, with liveness `activity-undetermined` because no
      staleness bound is declared;
@@ -322,13 +332,36 @@ eligibility reason remains visible when a separate edge is unresolved.
      commit that old, a failed read, or a merge or out-of-order dates
      between the start and the observed revision) is Unknown with its
      reason, never zero;
-   - what it cost: Unknown, with reason and route;
+   - what it cost covers tracker-recorded lead time for closed items, age
+     at capture for open items, and weekly arrivals and closures
+     (POC-REQ-045). Each measure shows its covered share and uses the same
+     values in `trajectory.timeMeasures`. An unavailable measure and
+     other cost dimensions, including active compute time and billed cost,
+     show Unknown with a reason and route.
+     [Elapsed-time requirement](../openspec/changes/three-surface-poc-experience/specs/three-surface-poc-experience/spec.md#L1460).
    - verified against intent: three separate counts, never added together.
-     They are the items with no traceable warrant; the materialized work on
+     They are the items with no traceable warrant; work observed on
      the default branch, each with reconciliation evidence absent; and
      orphaned work, which is not checked, so its count is Unknown.
 
    When work items are not observed, all five still render, each Unknown.
+
+   [Observed] This POC preserves the absent-bound rendering documented in
+   the frozen contract coverage map. The map's “effective owner act”
+   wording at line 246 and “effective state-(1) or state-(2) owner act”
+   wording at line 461 are superseded by the effective-adoption rule in
+   RFC4-23(2) and RFC8-16, which use RFC3-16(a) for applicability and
+   RFC3-16(c) for provenance. Line 245 still describes the absent-bound
+   case. `syzygy-oj20.4` carries the successor requirements and mappings
+   under CC-IMPACT-6, including normalized liveness, the pinned fleet-day
+   account, and V0 capture and display from joined execution facts.
+   The POC measures cover the served tracker population. [Unknown] The
+   successor joins, retained-input coverage and displayed answers require
+   their own evidence.
+   [Frozen coverage map, lines 245–246](../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L245-L246)
+   [Frozen coverage map, line 461](../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L461)
+   [Effective liveness rule](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
+   [Readiness repair impact](launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#affected-or-previously-lagging).
 
    The machine answer also joins each served work item to the observed
    repository's commits that name it (`commitJoins`, POC-REQ-064,

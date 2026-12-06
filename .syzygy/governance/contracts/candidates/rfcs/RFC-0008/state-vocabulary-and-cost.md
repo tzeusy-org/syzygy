@@ -12,12 +12,10 @@ tags: [closed-vocabulary, state-machine, honest-absence, unknown-never-zero, no-
 
 # RFC 0008 — Trajectory (Work Surface): state vocabulary, liveness, cost
 
-**Status:** Proposed foundational contract (self-declaration at authoring
-time). Effective status is established solely by an owner-act record binding
-this file's exact content digest — either owner-adopted (bootstrap,
-uncorrelated) or Syzygy-verified, with the exact provenance state always
-visible (RFC3-16). Absent such a record, this contract binds
-nothing.
+**Status:** Accepted under the foundational Wave B act. The founding
+act and its exact digest are historical evidence. Current amendments
+take effect under VIS-4 and RFC3-16 through the adoption recorded on the
+default branch. The applicable provenance is shown under RFC3-16(c).
 
 **Package:** module 2 of 3 of the RFC 0008 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
@@ -77,7 +75,7 @@ synthetic "effort" number).
   - `.syzygy/governance/**` is writable by untrusted fleet workers.
   - A mapping row projecting a custom substrate status into `ready` or
     `active` would make the board and the endpoints report dispatch-eligible
-    and live work on the strength of a file no owner act authorized.
+    and live work on the strength of an unadopted file.
   - RFC3-16(a)'s own example list cites RFC8-12.
 
 ---
@@ -206,7 +204,7 @@ deterministic parsing configuration).
   committed artifacts by the premise RFC3-16(a) states), and a mapping row
   projecting a custom substrate status into `ready` or `active` would make
   the board and the endpoints report dispatch-eligible and live work on the
-  strength of a file no owner act authorized.
+  strength of an unadopted file.
 - Substrate statuses are read from the tool, verbatim, per RFC4-15.
 
 **RFC8-13.** The derivations. Every value RFC8-12 enumerates has a row here,
@@ -217,7 +215,7 @@ and every row states its honest-absence behavior. **Live states:**
 | `future` | Approved execution intent, pre-commission | `.syzygy/work/**`: Proposal approved or queued-for-commission; no commission record | Sub-state (approved vs queued, queue order) always visible; drafted proposals are *unadopted draft*, not `future`. **Exclusivity binds here:** two proposals in one exclusivity group never render as parallel `future` work and never sum into one remaining-work total — the honest render is *N candidate futures*, selectable one at a time (RFC1-27; RFC6-24), and a scenario context naming both resolves `incompatible-scenario` (RFC6-5) |
 | `planned` | Commissioned, open, not dispatch-eligible | Scheduler read: open with unmet dependency edges, or deliberately frozen (`deferred`/equivalent, with its reason) | Frozen-vs-dependency distinction rendered; an unreadable dependency set renders `eligibility-undetermined`, not `planned` |
 | `ready` | Open, unblocked, dispatch-eligible | A derived query at the answering evaluation **over snapshot inputs only** — the work-state export captured in the snapshot (RFC2-1 item 3) plus RFC4-15's dependency feed — recomputed per evaluation, never cached as truth. **No implementation may invoke the substrate's live readiness computation at answer time**: a source not identified in the snapshot must not influence that evaluation's answers (RFC2-2), and calling a substrate whose state has moved defeats RFC2-3's identity test on re-run — the same rule RFC2-18 states for chain states | A ready-set without its evaluation identity is not a ready-set; where the work-state export or the dependency feed is uncaptured, the item renders `eligibility-undetermined`, never `ready` |
-| `active` | Claimed, with current progress | Claimed (in-progress + assignee) **and** a progress signal — branch tip moved, new commit, PR state changed — within the declared staleness bound (RFC4-23) | See RFC8-16: no declared bound ⇒ `activity-undetermined`; signal older than the bound ⇒ `stale-or-dead`; never `active` in either case |
+| `active` | Claimed, with current progress | Claimed (in-progress + assignee) **and** a progress signal — branch tip moved, new commit, PR state changed — within the declared staleness bound (RFC4-23) | See RFC8-16: no effective bound or no admissible progress signal with a last-signal instant ⇒ `activity-undetermined`; a known last signal older than the effective bound ⇒ `stale-or-dead` |
 | `blocked` | Open, waiting on something nameable | Substrate blocked/waiting status, dependency edges, gates | Carries its blocked-cause **set** — every cause whose declared derivation resolves — or cause-Unknown where none does (RFC8-17) |
 | `review` | An open review lane bound to an exact head SHA | Open PR facts (hosting sub-adapter) + review work item/labels + `external_ref` | Lane-open is derivable; **reviewer activity is never claimed** (a review lock label is a lock, not liveness); a merge-readiness verdict binds to its head SHA and expires when the head moves |
 | `merged` | The change reached the integration branch | **A VCS merge fact only** (RFC4-11) — never inferred from scheduler closure | Execution state: never done, never green; enters the RFC2-18 chain as `reconciliation-pending` at the evaluation that first captures the merge fact |
@@ -235,7 +233,7 @@ and every row states its honest-absence behavior. **Live states:**
 |---|---|---|---|
 | `state-undetermined` | The declared mapping has no row for this item's raw substrate status | The verbatim substrate status (RFC4-15) falls outside the declared substrate-to-normalized mapping (RFC8-12/8-14) | Raw status always rendered and queryable beside it; the item is never dropped and never force-fitted into a neighbouring state. Resolution: amend the declared mapping, honored only under RFC3-16(a) |
 | `eligibility-undetermined` | Commissioned and open; dispatch-eligibility could not be computed | The dependency set or the work-state export needed to decide `planned` vs `ready` was not readable at the answering evaluation — adapter degraded (RFC4-15), uncaptured (RFC2-2), or lost past the retention horizon (RFC4-16) | The open fact is never suppressed and the item never renders `ready` or `planned` on a guess; the render cites *what* could not be read, and where the cause is a retention event it cites that event (RFC8-24) |
-| `activity-undetermined` | Claimed, but no staleness bound is declared, so no signal can count as current | A claim fact exists and RFC4-23's staleness bound is undeclared — RFC2-9's mechanics applied to liveness | `active` is **unrenderable** until the bound is declared (RFC8-16). The claim fact and its instant still render; resolution is a governance act — declare the bound — not fresh evidence |
+| `activity-undetermined` | Claimed, with insufficient basis to determine activity | A claim fact exists and either RFC4-23's staleness bound is ineffective or no admissible progress signal has an identified instant at the evaluation | RFC8-16 governs the reason and route. Preserve the claim and its recorded instant. Worker liveness is Unknown |
 | `stale-or-dead` | Claimed; the last progress signal is older than the declared staleness bound | A claim fact plus a last-signal instant older than the declared bound (RFC4-23) | The last-signal instant is always shown; never `active`, never green. The coordinator heartbeat, lock labels, and worktree existence are never admissible as signal (RFC8-16) |
 
 **RFC8-14.** **Raw provider status stays visible and queryable** behind every
@@ -265,26 +263,32 @@ lens, never a replacement.
 
 ### 3.6 Activity and liveness
 
-**RFC8-16.** `active` requires a **progress signal within a declared staleness
-bound** (bound value: quality-policy material; the obligation to declare is
-binding — RFC4-23(2), **including that clause's requirement that the bound be
-honored only through an effective owner act under RFC3-16(a)**: a valid
-state-(1) or state-(2) act is effective with state rendered, while a
-worker-minted bound with a missing or invalid act leaves this clause's floor
-exactly where an undeclared one does).
+**RFC8-16.** `active` requires an admissible progress signal with an
+identified instant at or before the answering evaluation and within the
+effective staleness bound. RFC4-23(2) governs the bound's declaration and adoption
+(RFC3-16(a), VIS-4). Its value belongs in quality policy.
 
-- Until the bound is declared, `active` is unrenderable: claimed items render
-  **`activity-undetermined`** on RFC2-9's mechanics applied to liveness (the
-  condition RFC2-24 reason `no-currency-bound-declared` names for claims; the
-  *state* value is state-local per RFC8-12, never that reason, never counted
-  among a project's Unknown-reason totals — RFC6-6).
-- Between signals, worker liveness renders **Unknown**; past the bound,
-  **`stale-or-dead` with the last-signal instant shown** — never `active`,
-  never green.
-- **Never admissible as liveness:** the coordinator heartbeat
-  (coordinator-claim only), lock labels, worktree existence (RFC4-23)
-  [Observed: substrate audit — workers never heartbeat in the initial
-  substrate].
+- With an absent or ineffective bound, a claimed item renders
+  **`activity-undetermined`**. The state-local reason says there is no
+  effective staleness bound, and the route is to adopt the bound.
+- With an effective bound and no admissible progress signal with an
+  identified last-signal instant at or before that evaluation, a claimed
+  item renders **`activity-undetermined`**. The state-local reason says no admissible
+  progress signal with an identified instant was observed. Worker liveness
+  is Unknown. The route is to observe a qualifying signal and its instant.
+  The scheduler claim and its recorded instant remain visible; it supplies
+  neither a progress signal nor a last-signal instant.
+- With an effective bound and an admissible last signal strictly older than
+  that bound, a claimed item renders **`stale-or-dead`** with the last-signal
+  instant and bound shown. It remains non-green. This is evidence of an
+  expired signal; worker liveness between signals remains Unknown.
+- The page and machine answer carry the same state value, applicable
+  state-local reason, claim, evaluation identity and last-signal instant
+  when observed (RFC8-12, RFC6-13/14). A state-local reason remains outside
+  RFC2-24 claim reasons and their totals (RFC6-6).
+- Coordinator heartbeats establish coordinator-claim liveness. Lock labels
+  and worktree existence establish neither worker activity nor a worker
+  progress instant (RFC4-23).
 
 *Diagram (non-normative; the clauses govern):* how a claimed item's liveness
 value is decided under RFC8-16 and the RFC8-13 rows for `active`,
@@ -293,12 +297,14 @@ RFC8-16's Unknown for worker liveness between signals.
 
 ```mermaid
 flowchart TD
-  A["Claimed item"] --> B{"Staleness bound declared<br/>through an effective owner act?"}
-  B -- "no (undeclared, or missing / invalid act)" --> U["activity-undetermined<br/>active is unrenderable"]
-  B -- "yes" --> S{"Admissible progress signal<br/>within the bound?"}
-  S -- "yes" --> ACT["active"]
-  S -- "no: last signal older than the bound" --> D["stale-or-dead<br/>last-signal instant shown"]
-  H["Coordinator heartbeat · lock labels ·<br/>worktree existence"] -. "never admissible as signal" .-> S
+  A["Claimed item"] --> B{"Effective staleness bound<br/>(RFC4-23)?"}
+  B -- "no" --> U["activity-undetermined<br/>no effective bound"]
+  B -- "yes" --> S{"Admissible progress signal<br/>with identified instant?"}
+  S -- "no" --> N["activity-undetermined<br/>no admissible timed signal"]
+  S -- "yes" --> C{"Within bound?"}
+  C -- "yes" --> ACT["active"]
+  C -- "no: older than the bound" --> D["stale-or-dead<br/>last-signal instant shown"]
+  H["Coordinator heartbeat · lock labels ·<br/>worktree existence"] -. "inadmissible as worker signal" .-> S
 ```
 
 ### 3.7 Blocked causes
@@ -385,8 +391,27 @@ per-run model/runtime, timing, tokens/cost, attempts, gate outcomes at their
 RFC2-25 tiers, parent/child run structure — absent fields Unknown. **Deferred
 entirely**: terminal-grade streaming, live intervention, and control
 [Observed: SDR-5; vision.md eventual mandate — live views never contribute to
-status claims]. **V0** renders what the derivation-first adapters provide
-(RFC4-28) and the rest Unknown; nothing at V0 may simulate telemetry.
+status claims]. **V0** captures and renders derivation-first evidence.
+The inputs are identified scheduler state and retained transition history,
+VCS and hosting observations (branch, commit, PR and merge facts), and
+retained worker or reviewer reports where available (RFC4-15/16,
+RFC4-22/23/28). A durable run record, where admissible, uses the RFC4-18/19
+Execution Record envelope with its source references, required fields,
+fidelity and Unknown disclosures.
+
+- **Running** can show a scheduler claim and worker activity only at the
+  fidelity allowed by RFC8-16 and RFC4-23.
+- **Cost** can show independent supported measures: work-item lead time from
+  recorded transitions, touched files from VCS, and run boundary estimates
+  as labeled reduced-fidelity boundaries where the recorded joins support
+  them (RFC4-19/28, RFC8-18/19). Run boundary estimates do not establish
+  active compute time. Unsupported measures render Unknown with reason and
+  route, and partial measures disclose coverage.
+- Capture proves durable identified inputs. Display proves that the page
+  and machine answer derive the same facts and absences at the named
+  evaluation. Toolchain instrumentation and structured post-hoc telemetry
+  belong to the later path in this clause and RFC4-29. V0 never simulates
+  telemetry.
 
 ---
 
@@ -435,7 +460,7 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
     declared estimates out of the inference plane (RFC2-7, RFC2-8).
 - **RFC 0003:**
   - quality-policy material (RFC3-15);
-  - **the owner-act provenance predicate governing the
+  - **the adoption predicate governing the
     substrate-to-normalized derivation mapping (RFC3-16(a))**.
 - **RFC 0004:**
   - substrate-qualified raw status (RFC4-6);
