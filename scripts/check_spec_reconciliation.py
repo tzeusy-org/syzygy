@@ -9235,10 +9235,8 @@ def decode_git_adoption_rows(body):
         return []
 
 
-_CAP1_RFC_SCOPE_BREAK = re.compile(
-    rb"^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:=+|-+)[ \t]*$|"
-    rb"\*\*RFC[0-9]+-[0-9]+(?:\([a-z0-9]+\))?\.\*\*(?:[ \t]|$))",
-    re.M,
+_CAP1_RFC_HEADING = re.compile(
+    rb"^ {0,3}(?:#{1,6}(?:[ \t]|$)|(?:=+|-+)[ \t]*$)", re.M,
 )
 _CAP1_RFC_HTML_BLOCK = re.compile(rb"^ {0,3}</?[A-Za-z][A-Za-z0-9:-]*(?:[ \t/>]|$)", re.M)
 
@@ -9265,7 +9263,8 @@ def cap1_root_rfc_passage_matches(path, body):
     if not start or closing not in b"\n" + after_passage:
         return False
     # Plain contract prose has no intervening subsection, clause or HTML container.
-    return not (_CAP1_RFC_SCOPE_BREAK.search(lead_in)
+    return not (_CAP1_RFC_HEADING.search(lead_in)
+                or RFC_CLAUSE_START.search(lead_in.decode("utf-8"))
                 or _CAP1_RFC_HTML_BLOCK.search(before_passage))
 
 
@@ -24265,12 +24264,15 @@ def cap1_root_binding_cases(tmp, witnesses, failures):
         repeated = body + passage
         under_heading = body.replace(passage, "\n## Another section\n" + passage)
         under_setext = body.replace(passage, "\nAnother section\n---------------\n" + passage)
-        under_clause = body.replace(passage, "\n**RFC3-4(a).** Another clause.\n" + passage)
+        under_clause = body.replace(passage, "\n**RFC3-4(a). Another clause.**\n" + passage)
+        under_dash_clause = body.replace(
+            passage, "\n**RFC3-4(a) \u2014 Another clause.**\n" + passage)
         inside_html = body.replace(passage, '\n<div hidden>\n' + passage + '</div>\n')
         for name, value in (("unrelated-edit", renamed), ("wrong-scope", wrong_scope),
                             ("fenced", fenced), ("duplicate", repeated),
                             ("heading", under_heading), ("setext", under_setext),
-                            ("other-clause", under_clause), ("html", inside_html)):
+                            ("other-clause", under_clause), ("dash-clause", under_dash_clause),
+                            ("html", inside_html)):
             write(path, value)
             allowed = name == "unrelated-edit"
             check(f"rfc-{index}-{name}", path, body, value,

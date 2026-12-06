@@ -37,3 +37,12 @@ checks governing heading, clause, and visibility scope and records both
 named amendment responsibilities. The raw SHA-256 is
 `5381d9199183eb30d98afb5618522887c46d1b2fee57748bf2c3fa6d866200fa`.
 [Corrective subject review](../reviews/R-OJ20-2-PREREQUISITES-3-RAW.md).
+
+[Observed] The next narrow verification returned
+`REVISE` (`R-OJ20-2-PREREQUISITES-4-RAW.md:7`) at
+`6ed600af80f8aca9a079f8aa808cb0dbac740023`. An intervening clause with
+the published dash-form heading still passed. The CAP1 boundary now
+uses the established RFC clause recognizer and exercises both ordinary
+clause heading forms. The raw SHA-256 is
+`4e0f476e00f48e613d91856e60b602030421a8a40f7b7cff3daf3697182953e5`.
+[Second corrective subject review](../reviews/R-OJ20-2-PREREQUISITES-4-RAW.md).
