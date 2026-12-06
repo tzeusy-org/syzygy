@@ -12,8 +12,14 @@ import { RUN_ID } from './state-directory.js';
  * only. Output: identifiers, counts and shares; never draft text, question text, quoted source or a clone path.
  *
  * Elapsed time, tokens and paired review rounds are the cost ledger's own projection (`projectCostLedgerRow`), not a second reading. A run
- * is scored only when it binds an admitted successor policy (syzygy-3efd.24); one bound to version 1 is listed as not scored. An entry or
- * kind with no graded run is Unknown, never zero (VIS-2). */
+ * is scored only when it binds an admitted successor policy (syzygy-3efd.24); one bound to version 1, or a record of a format this module
+ * does not read, is listed as not scored. A run pinned to a commit other than its corpus entry's is listed apart (`otherPin`) and left out
+ * of every share, so a share never mixes commits. An entry or kind with no graded run is Unknown, never zero (VIS-2), and carries no count
+ * beside its Unknown. Refusals name inputs by position, never by their text.
+ *
+ * These questions are a separate instrument from the question file of syzygy-5dhm.21 (`packages/polaris-generation-core/src/question-file.ts`):
+ * that file holds the questions that reach authoring, reader and comparison roles; these are grader-only, per repository shape, and
+ * never reach an author. */
 
 export const QUESTIONS_FORMAT = 'polaris-live-scorecard-questions/1';
 export const GRADE_FORMAT = 'polaris-live-scorecard-grade/1';
@@ -72,17 +78,17 @@ export function readQuestions(bytes: Uint8Array, doc: unknown): { ok: true; ques
   if (!isRecord(shapesRaw) || Object.keys(shapesRaw).length === 0) return fail('shapes must name at least one shape');
   const shapes = new Map<string, readonly Question[]>();
   const questionIds = new Set<string>();
-  for (const [shape, list] of Object.entries(shapesRaw)) {
-    if (!SLUG.test(shape)) { faults.push(`shape ${JSON.stringify(shape)} is not a slug`); continue; }
-    if (!Array.isArray(list) || list.length === 0) { faults.push(`shape ${shape} has no questions`); continue; }
+  for (const [shapeIndex, [shape, list]] of Object.entries(shapesRaw).entries()) {
+    if (!SLUG.test(shape)) { faults.push(`shapes key ${shapeIndex} is not a slug`); continue; }
+    if (!Array.isArray(list) || list.length === 0) { faults.push(`shapes[${shapeIndex}] has no questions`); continue; }
     const questions: Question[] = [];
     for (const [index, row] of list.entries()) {
       if (!isRecord(row) || !keysAre(row, ['id', 'kind', 'text']) || typeof row['id'] !== 'string' || !SLUG.test(row['id'])
         || typeof row['kind'] !== 'string' || !kinds.includes(row['kind']) || !text(row['text'])) {
-        faults.push(`shapes.${shape}[${index}] must carry exactly an id slug, one of the kinds and its text`);
+        faults.push(`shapes[${shapeIndex}][${index}] must carry exactly an id slug, one of the kinds and its text`);
         continue;
       }
-      if (questionIds.has(row['id'])) { faults.push(`question id ${row['id']} appears twice`); continue; }
+      if (questionIds.has(row['id'])) { faults.push(`shapes[${shapeIndex}][${index}] repeats a question id`); continue; }
       questionIds.add(row['id']);
       questions.push({ id: row['id'], kind: row['kind'] });
     }
@@ -118,10 +124,13 @@ export interface RunFacts {
   readonly ledger: ReturnType<typeof projectCostLedgerRow>;
 }
 
-/** The facts of one Execution Record; a fault otherwise. A record that names no readable subject cannot be placed in the corpus. */
-export function readRunFacts(doc: unknown): RunFacts | { readonly fault: string } {
-  if (!isRecord(doc) || typeof doc['format'] !== 'string' || !EXECUTION_RECORD_FORMATS.includes(doc['format'])) return { fault: 'not-an-execution-record' };
-  if (typeof doc['runId'] !== 'string' || !RUN_ID.test(doc['runId']) || typeof doc['closedAt'] !== 'string') return { fault: 'run-id-or-close-instant-malformed' };
+/** The facts of one Execution Record; a record of another format with a readable run id is `unread` (listed as not scored); a fault
+ * otherwise. A record that names no readable subject cannot be placed in the corpus. */
+export function readRunFacts(doc: unknown): RunFacts | { readonly unread: string; readonly why: 'record-format-not-read' } | { readonly fault: string } {
+  if (!isRecord(doc) || typeof doc['format'] !== 'string') return { fault: 'not-an-execution-record' };
+  if (typeof doc['runId'] !== 'string' || !RUN_ID.test(doc['runId'])) return { fault: 'run-id-malformed' };
+  if (!EXECUTION_RECORD_FORMATS.includes(doc['format'])) return { unread: doc['runId'], why: 'record-format-not-read' };
+  if (typeof doc['closedAt'] !== 'string') return { fault: 'close-instant-malformed' };
   const subject = doc['subject'];
   const repository = isRecord(subject) && isRecord(subject['repository']) && typeof subject['repository']['url'] === 'string'
     ? readRecordedUrl(subject['repository']['url']) : null;
@@ -173,6 +182,11 @@ const add = (a: Tally, b: Tally): Tally => ({ questions: a.questions + b.questio
 /** Answered over graded questions, to four decimal places; Unknown with no graded question. */
 export const shareOf = (tally: Tally, why: string): Share => (tally.questions === 0
   ? { label: 'Unknown', why } : { label: 'Inferred', value: Math.round((tally.answered * 10_000) / tally.questions) / 10_000 });
+/** A tally and its share, or the Unknown share alone: no count stands beside an Unknown, so none can be read as a zero. */
+const tallied = (tally: Tally, why: string) => {
+  const share = shareOf(tally, why);
+  return share.label === 'Unknown' ? { answeredShare: share } : { ...tally, answeredShare: share };
+};
 
 type Reader = { readonly state: 'graded'; readonly grader: Grade['grader'] } & Tally | { readonly state: 'unknown'; readonly why: string };
 
@@ -182,26 +196,33 @@ export function scoreLiveCorpus(questions: Questions, records: readonly unknown[
   { ok: true; scorecard: Readonly<Record<string, unknown>> } | { ok: false; refusals: string[] } {
   const refusals: string[] = [];
   const runs: RunFacts[] = [];
-  const seenRuns = new Set<string>();
+  const notScored: { runId: string; why: string }[] = [];
+  const positionOf = new Map<string, number>();
   records.forEach((doc, index) => {
     const facts = readRunFacts(doc);
     if ('fault' in facts) { refusals.push(`record ${index + 1}: ${facts.fault}`); return; }
-    if (seenRuns.has(facts.runId)) { refusals.push(`record ${index + 1}: ${facts.runId} is supplied twice`); return; }
-    seenRuns.add(facts.runId);
-    runs.push(facts);
+    const runId = 'unread' in facts ? facts.unread : facts.runId;
+    const earlier = positionOf.get(runId);
+    if (earlier !== undefined) { refusals.push(`record ${index + 1}: the same run as record ${earlier}`); return; }
+    positionOf.set(runId, index + 1);
+    if ('unread' in facts) notScored.push({ runId, why: facts.why });
+    else runs.push(facts);
   });
   const gradeOf = new Map<string, Grade>();
+  const gradePositionOf = new Map<string, number>();
   grades.forEach((doc, index) => {
     const grade = readGrade(doc);
     if ('fault' in grade) { refusals.push(`grade ${index + 1}: ${grade.fault}`); return; }
-    if (gradeOf.has(grade.runId)) { refusals.push(`grade ${index + 1}: ${grade.runId} is graded twice`); return; }
-    if (!seenRuns.has(grade.runId)) { refusals.push(`grade ${index + 1}: ${grade.runId} names no supplied record`); return; }
+    const earlier = gradePositionOf.get(grade.runId);
+    if (earlier !== undefined) { refusals.push(`grade ${index + 1}: grades the same run as grade ${earlier}`); return; }
+    if (!positionOf.has(grade.runId)) { refusals.push(`grade ${index + 1}: names no supplied record`); return; }
+    gradePositionOf.set(grade.runId, index + 1);
     gradeOf.set(grade.runId, grade);
   });
   if (refusals.length > 0) return { ok: false, refusals };
 
   const entryOf = new Map(questions.corpus.map((entry) => [entry.repository, entry]));
-  const notScored: { runId: string; why: string }[] = [];
+  const otherPin: { runId: string; entry: string }[] = [];
   const scored: { facts: RunFacts; entry: CorpusEntry; reader: Reader; byKind: Map<string, Tally> }[] = [];
   for (const facts of runs) {
     const entry = entryOf.get(facts.repository);
@@ -209,6 +230,7 @@ export function scoreLiveCorpus(questions: Questions, records: readonly unknown[
     const admitted = questions.admitted.some((policy) => policy.path === facts.policy.path
       && policy.policyVersion === facts.policy.policyVersion && policy.sha256 === facts.policy.sha256);
     if (!admitted) { notScored.push({ runId: facts.runId, why: 'policy-not-admitted' }); continue; }
+    if (facts.commit !== entry.commit) { otherPin.push({ runId: facts.runId, entry: entry.id }); continue; }
     const shapeQuestions = questions.shapes.get(entry.shape)!;
     const grade = gradeOf.get(facts.runId);
     const byKind = new Map<string, Tally>();
@@ -233,21 +255,25 @@ export function scoreLiveCorpus(questions: Questions, records: readonly unknown[
   const order = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   scored.sort((a, b) => order(a.entry.id, b.entry.id) || order(a.facts.runId, b.facts.runId));
   notScored.sort((a, b) => order(a.runId, b.runId));
+  otherPin.sort((a, b) => order(a.entry, b.entry) || order(a.runId, b.runId));
+  const scoredIds = new Set(scored.map((run) => run.facts.runId));
+  const gradesUnused = [...gradeOf.keys()].filter((runId) => !scoredIds.has(runId)).sort(order);
   const entries = questions.corpus.map((entry) => {
     const mine = scored.filter((run) => run.entry.id === entry.id);
     const graded = mine.filter((run) => run.reader.state === 'graded');
     const tally = graded.reduce((sum, run) => add(sum, run.reader as Tally), EMPTY);
     return {
       entry: entry.id, shape: entry.shape, scoredRuns: mine.length, gradedRuns: graded.length,
-      pinMatchingRuns: mine.filter((run) => run.facts.commit === entry.commit).length,
-      ...tally, answeredShare: shareOf(tally, mine.length === 0 ? 'no-scored-run' : 'no-graded-run'),
+      otherPinRuns: otherPin.filter((run) => run.entry === entry.id).length,
+      ...tallied(tally, mine.length === 0 ? 'no-scored-run' : 'no-graded-run'),
     };
   });
   const byKind = questions.kinds.map((kind) => {
-    const tally = scored.reduce((sum, run) => add(sum, run.byKind.get(kind) ?? EMPTY), EMPTY);
-    return { kind, ...tally, answeredShare: shareOf(tally, 'no-graded-question-of-this-kind') };
+    const contributing = scored.filter((run) => run.byKind.has(kind));
+    const tally = contributing.reduce((sum, run) => add(sum, run.byKind.get(kind)!), EMPTY);
+    return { kind, gradedRuns: contributing.length, ...tallied(tally, 'no-graded-question-of-this-kind') };
   });
-  const total = entries.reduce((sum, entry) => add(sum, entry), EMPTY);
+  const total = scored.filter((run) => run.reader.state === 'graded').reduce((sum, run) => add(sum, run.reader as Tally), EMPTY);
   return {
     ok: true,
     scorecard: {
@@ -257,19 +283,22 @@ export function scoreLiveCorpus(questions: Questions, records: readonly unknown[
       questions: { version: questions.version, sha256: questions.sha256 },
       supplied: { records: records.length, grades: grades.length },
       runs: scored.map(({ facts, entry, reader }) => ({
-        runId: facts.runId, entry: entry.id, shape: entry.shape, pinMatchesCorpus: facts.commit === entry.commit,
-        policyVersion: facts.policy.policyVersion, elapsedMs: facts.ledger.elapsedMs, tokens: facts.ledger.tokens,
-        pairedReviewRounds: facts.ledger.pairedReviewRounds, reader,
+        runId: facts.runId, entry: entry.id, shape: entry.shape, policyVersion: facts.policy.policyVersion,
+        elapsedMs: facts.ledger.elapsedMs, tokens: facts.ledger.tokens, pairedReviewRounds: facts.ledger.pairedReviewRounds, reader,
       })),
+      otherPin,
       notScored,
+      gradesUnused: { count: gradesUnused.length, runIds: gradesUnused },
       entries,
       byKind,
       corpus: {
         entries: entries.length,
         entriesScored: entries.filter((entry) => entry.scoredRuns > 0).length,
         entriesGraded: entries.filter((entry) => entry.gradedRuns > 0).length,
-        ...total,
-        answeredShare: shareOf(total, 'no-graded-run'),
+        scoredRuns: scored.length,
+        gradedRuns: scored.filter((run) => run.reader.state === 'graded').length,
+        otherPinRuns: otherPin.length,
+        ...tallied(total, 'no-graded-run'),
       },
     },
   };

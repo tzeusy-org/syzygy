@@ -2,11 +2,11 @@
   "format": "polaris-live-scorecard-questions/1",
   "version": 1,
   "bead": "syzygy-3efd.57",
-  "status": "Frozen instrument of a local tool, not authority and not a specification. A score is advice: never a readiness input, a verdict or a gate. Any edit to this file changes its SHA-256, so a grade written against these bytes judges no run scored under the new ones; change the questions only by writing version 2 beside this file.",
+  "status": "Frozen instrument of a local tool, not authority and not a specification. A score is advice: never a readiness input, a verdict or a gate. Any edit to this file changes its SHA-256, so a grade written against these bytes judges no run scored under the new ones; change the questions only by writing version 2 beside this file. A separate instrument from the question file of syzygy-5dhm.21 (packages/polaris-generation-core/src/question-file.ts): that file holds the questions that reach authoring, reader and comparison roles; these are for a grader alone, per repository shape, and never reach an author.",
   "protocol": {
     "runs": "Only the owner starts a dossier run and gives its consent, in person at a terminal (REQ-polaris-generation-046). This tool starts no run, opens no run-*.agents or run-*.sessions directory and reads only the closed Execution Record (record.json) of each finished run it is given.",
     "grading": "One fresh grader session per run, which has seen no other run's site, reads that run's rendered site and answers, for each question of the run's shape, whether the site answers it: answered (a newcomer could act on the answer with the site alone), partial (the site starts the answer but leaves a step the reader must find elsewhere) or missed. The grader writes only the marks, in a grade record (format polaris-live-scorecard-grade/1) naming the run and this file's SHA-256; no answer text, quotation or page text goes into the record. A model grader's marks are Inferred.",
-    "score": "answeredShare is answered over graded questions; partial is counted and never credited. An entry or kind with no graded run is Unknown, never zero."
+    "score": "answeredShare is answered over graded questions; partial is counted and never credited. A run pinned to a commit other than its entry's is listed apart and left out of every share. An entry or kind with no graded run is Unknown, never zero, and carries no count beside its Unknown."
   },
   "policy": {
     "rule": "A run is scored only when its subject binds a successor of the version 1 declared-source policy (syzygy-3efd.24), named here by path, version and SHA-256. A run bound to version 1 measures the old reach and is listed as not scored.",

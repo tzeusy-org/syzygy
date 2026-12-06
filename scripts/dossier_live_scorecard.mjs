@@ -4,14 +4,15 @@
 // advice, never a readiness input, verdict or gate. The rules are packages/polaris-dossier/src/live-scorecard.ts.
 //
 //   node scripts/dossier_live_scorecard.mjs --check [--questions <file>]
-//       check the questions file and print its version, SHA-256 (what a grade record must name), corpus entries and question counts.
-//       Exit 0 when valid, 1 when not
+//       check the questions file and print its version, SHA-256 (what a grade record must name), the number of corpus entries, the
+//       kinds and the number of questions per shape. Exit 0 when valid, 1 when not
 //   node scripts/dossier_live_scorecard.mjs --score [--questions <file>] --record <run dir>/record.json ... [--grade <grade.json> ...]
-//       print the scorecard (polaris-live-scorecard/1) as JSON. Exit 0 when scored, 1 when an input is refused (the reasons are
-//       printed, never an input's text)
+//       print the scorecard (polaris-live-scorecard/1) as JSON. Exit 0 when scored, 1 when an input is refused (fixed reasons with
+//       the input's position are printed, never an input's text or path)
 //
-// Any other fault exits 2. It reads only the files named: the closed Execution Record of each finished run, and grade records. It
-// starts no run, asks for no consent, opens no run-*.agents or run-*.sessions directory and writes nothing. The output holds
+// Any other fault exits 2. It reads only the files named: the questions file, the closed Execution Record of each finished run, and
+// grade records. It starts no run, asks for no consent and writes nothing. Every one of those paths passes one guard before it is
+// opened: no `..` segment, and no run-*.agents or run-*.sessions component as written or in its directory's real path. The output holds
 // identifiers, counts and shares only: never draft text, question text or quoted source. Only the owner starts a dossier run.
 // Run `npm run build` first: the rules are loaded from this checkout's dist.
 import * as fs from 'node:fs';
@@ -42,15 +43,14 @@ function parse(argv) {
 async function main(argv) {
   const options = parse(argv);
   if (!fs.existsSync(path.join(DIST, 'live-scorecard-read.js'))) throw new Error('packages/polaris-dossier/dist is missing: run `npm run build` first');
-  const { scoreFiles } = await import(pathToFileURL(path.join(DIST, 'live-scorecard-read.js')).href);
+  const { scoreFiles, readQuestionsFile } = await import(pathToFileURL(path.join(DIST, 'live-scorecard-read.js')).href);
   if (options.mode === '--check') {
-    // An empty run population scores nothing and checks the questions file in full.
-    const result = scoreFiles(options.questions, [], []);
-    if (!result.ok) { process.stdout.write(`${JSON.stringify({ valid: false, refusals: result.refusals }, null, 2)}\n`); return 1; }
-    const card = result.scorecard;
+    const read = readQuestionsFile(options.questions);
+    if (!read.ok) { process.stdout.write(`${JSON.stringify({ valid: false, refusals: read.refusals }, null, 2)}\n`); return 1; }
+    const q = read.questions;
     process.stdout.write(`${JSON.stringify({
-      valid: true, version: card.questions.version, sha256: card.questions.sha256, entries: card.corpus.entries,
-      kinds: card.byKind.map((row) => row.kind),
+      valid: true, version: q.version, sha256: q.sha256, entries: q.corpus.length, kinds: q.kinds,
+      questionsPerShape: Object.fromEntries([...q.shapes].map(([shape, list]) => [shape, list.length])),
     }, null, 2)}\n`);
     return 0;
   }
