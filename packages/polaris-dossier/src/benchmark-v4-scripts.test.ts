@@ -94,10 +94,10 @@ describe('benchmark protocol version 4 scripts', () => {
   });
 
   it('refuses to score when any frozen v4 part differs from its freeze digest', async () => {
-    const freezeRel = 'docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r4.json';
+    const freezeRel = 'docs/evidence/syzygy-5dhm-147/protocol-freeze-v4-r5.json';
     const freeze = JSON.parse(fs.readFileSync(path.join(ROOT, freezeRel), 'utf8')) as { parts: { path: string; sha256: string }[] };
     const fakeRoot = path.join(scratch, 'scorer-drift');
-    fs.mkdirSync(path.join(fakeRoot, 'docs/evidence/syzygy-5dhm-144'), { recursive: true });
+    fs.mkdirSync(path.dirname(path.join(fakeRoot, freezeRel)), { recursive: true });
     fs.copyFileSync(path.join(ROOT, freezeRel), path.join(fakeRoot, freezeRel));
     fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(fakeRoot, 'node_modules'), 'dir');
     // Name the frozen workspace rule inputs so their changes select this integration test.

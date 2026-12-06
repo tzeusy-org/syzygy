@@ -22,9 +22,14 @@ it names as its parts:
 - what shapes the Polaris arm's text and the screened tree: `scripts/dossier_site_to_text.py`, `scripts/dossier_page_classes.json` and `scripts/dossier_pilot_screened_tree.mjs`;
 - every session prompt, under `docs/polaris-generation/benchmark-v4/`.
 
-The freeze record `docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r4.json`
-names each digest (see "Freeze history" for the three earlier records). The commit that adds it is the freeze. A record scored
-under another digest is refused, and a change to any part is a new version.
+The freeze record `docs/evidence/syzygy-5dhm-147/protocol-freeze-v4-r5.json`
+names each digest (see "Freeze history" for the four earlier records). The commit that adds it is the freeze. A record scored
+under another digest is refused, and a change to any part is a new version, with one exception: a session-runner fix that changes
+only what a turn's log records, and no rule, prompt, sample, score or what a session is given, is a refreeze of this version,
+recorded under "Freeze history" (the fifth freeze is one). That exception is itself a change to this
+version's versioning rule, adopted with the fifth freeze (`AGENT-ADOPTIONS.md`, the `syzygy-5dhm.147` row), not by this sentence alone:
+it moves no figure a score reads, since a refreeze changes no rule, prompt, sample, score or session input, and every score still names
+the freeze it ran under.
 
 ## What changed from version 3, and why
 
@@ -80,8 +85,16 @@ answered.
 
 Every session but the dossier run's own is started by
 `scripts/benchmark_session_v4.mjs`, which is version 3's runner reading the
-version 4 templates, with `--keep`. Its enforcement, logging and limits are
-version 3's.
+version 4 templates, with `--keep`. Its enforcement and limits are version 3's.
+Its logging is version 3's until the fifth freeze, which adds what a failed
+turn records: the sandbox's exit code and signal (bubblewrap's process status),
+any spawn error code, the agent tool's error flag, a cause (`usage-limit` when
+stderr, or the result of a reply flagged as an error, uses the agent tool's
+usage-limit wording, else `Unknown`, or `timed-out`, `no-reply`,
+`credential-copy-deleted`), the screened tails of the reply's `result`, of
+stderr and, when stdout held no reply, of stdout, and `usage: Unknown` with a
+reason when no usage was reported. A turn that exits non-zero fails, as
+before, whatever the reply says.
 
 **Models.** Each benchmark session's turn log names every model the agent
 tool reported for it. The dossier run declares its model in `run.json`
@@ -209,4 +222,6 @@ Each finding of `docs/reviews/syzygy-5dhm.144/01-REVIEW-RAW.md` (REVISE, over
 - The builder now compares the two path lists as sets and builds under a working name that it renames only once verified; its selftest holds a file that sorts differently in the two orders. Every part was then frozen again, in `protocol-freeze-v4-r2.json` at commit `c57c373a4`. The first record is kept unedited.
 - [Observed] The second freeze bound nothing either. Both calibration dossier runs were started under it, and both stopped at the run's `init`, before any session or key, with `HEAD is not detached at 2dd795016eef…; the clone must hold the consented commit alone`: the builder's clone carried a branch ref and `.git/info/attributes`, which `packages/polaris-dossier/src/clone-shape.ts` refuses. No session was started.
 - The builder now hands over the form `init` admits: a repository made with an empty template, the one commit fetched into it alone and checked out detached, every file then rewritten from the committed bytes and hashed again. The integration test builds a clone and passes it through `cloneGitDirShape` and `cloneStoreShape`, the two checks `init` runs. Every part was frozen a third time, in `protocol-freeze-v4-r3.json` at commit `1f2a54e44`.
-- [Observed] The third freeze bound nothing either: PR review before any version 4 run found a destructive refusal when a pre-existing `.final` directory existed, a `.final` cleanup gap in the selftest, unencoded `file://` fetch paths on `%`, a missed `sub/.git` regular-file check, and revisionless derivation notes scanning past sentence boundaries. Every defect was repaired and pinned by tests, and every part was frozen a fourth time, in `protocol-freeze-v4-r4.json`, which the scorer reads. All three earlier records are kept unedited.
+- [Observed] The third freeze bound nothing either: PR review before any version 4 run found a destructive refusal when a pre-existing `.final` directory existed, a `.final` cleanup gap in the selftest, unencoded `file://` fetch paths on `%`, a missed `sub/.git` regular-file check, and revisionless derivation notes scanning past sentence boundaries. Every defect was repaired and pinned by tests, and every part was frozen a fourth time, in `protocol-freeze-v4-r4.json`. All three earlier records are kept unedited.
+  - *Corrected 2026-12-07 (`syzygy-5dhm.147`): the sentence above says the third freeze "bound nothing" and was reviewed "before any version 4 run", and `protocol-freeze-v4-r4.json` and row A-416 say of the earlier freezes "no session or key ran". [Observed] Both are wrong for the third freeze; the record is `docs/evidence/syzygy-5dhm-147/calibration-r3-usage.json` (the runner's turn log, unchanged, with its SHA-256, and both runs' identifiers and ends).* The psf/requests calibration was started under the third freeze (Syzygy `1f2a54e44`): two dossier runs (`run-27945a31…`, which ended at its deadline in its fidelity step, and `run-7de9ded9…`, which closed), and the key, plain, source-reader and artifact-alone r2 sessions, which ended ok. The artifact-alone plain and sensitivity sessions, the may-ask r2 session and the sensitivity claim checker failed; the graders, the main checker and the r1 readers never ran. No term was scored, and none of it is a result: the fourth freeze changed the sampler, so its samples and question set are not inputs of this version as frozen since. The third freeze's rule-6 record, 32 of 32 mutants killed at `e680d22ae` (the commit the third freeze followed), is `docs/evidence/syzygy-5dhm-144/rule-6-mutants-r3.json`.
+- [Observed] The four failed sessions above logged `ok: false`, exit 1, the agent tool's subtype `success` and an empty stderr tail (`calibration-r3-usage.json`). Their cause is Unknown and stays so: the runner did not log the reply's `result` or error flag. [Observed] A probe with an unknown model gave exit 1, `is_error: true`, subtype `success`, the reason in `result` on stdout and one tagged line on stderr; [Inferred] `claude -p --output-format json` reports a refused turn that way generally, which is why the stderr tails were empty. The runner now records the error flag, a cause, and the screened `result` and stderr tails, and usage `Unknown` with a reason (`syzygy-5dhm.147`; 23 of 23 rule-6 mutants killed at `f96715d84`, `docs/evidence/syzygy-5dhm-147/rule-6-mutants.json`). It changes no rule, prompt, sample, score or session input, so every part was frozen a fifth time, in `docs/evidence/syzygy-5dhm-147/protocol-freeze-v4-r5.json`, which the scorer reads. [Inferred] Nothing was run under the fourth freeze by the operator that ran the third's calibration; whether another session started one is Unknown, and a run under it would be scored under the fourth freeze's digests, which the scorer now refuses.

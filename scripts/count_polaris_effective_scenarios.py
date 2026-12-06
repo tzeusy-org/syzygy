@@ -1501,6 +1501,27 @@ def dossier_subexp_amendment(root: Path) -> str | None:
     return text
 
 
+def dossier_model_label_amendment(root: Path) -> str | None:
+    """Require the reviewed session-usage model-label version and verify its history pin."""
+    import check_spec_reconciliation as adoption
+
+    text, records, subjects = adoption.model_label_binding(root)
+    label = "dossier session-usage model label adoption findings:"
+    if records or subjects:
+        raise ScenarioCountError(label + "\n" + "\n".join(records + subjects))
+    if text is not None:
+        identity, _date, pin, *_remaining = adoption.model_label_rows(root)[0]
+        path = adoption.MODEL_LABEL_SPEC
+        commit = pin.strip("`")
+        state, digest = adoption.read_reviewed_subject_pin(root, commit, path)
+        if state != "blob" or digest != adoption.MODEL_LABEL_SUBJECTS[path]:
+            problem = "reviewed requirement differs" if state == "blob" else state.replace("-", " ")
+            raise ScenarioCountError(f"{label}\n{identity} pins {pin} ({problem})")
+        if failure := adoption.reviewed_tag_pin_failure(root, commit, adoption.MODEL_LABEL_TAG, "dossier session-usage model label"):
+            raise ScenarioCountError(f"{label}\n{failure}")
+    return text
+
+
 def dossier_hsty_amendment(root: Path) -> str | None:
     """Require the reviewed house style version and verify its history pin."""
     import check_spec_reconciliation as adoption
@@ -1660,6 +1681,7 @@ def build_composition(root: Path, *, screening_authority: Path | None = None) ->
                         (adoption.FLAMEGRAPH_SPEC, dossier_flamegraph_amendment(root)),
                         (adoption.BASIS_SPEC, dossier_basis_amendment(root)),
                         (adoption.SUBEXP_SPEC, dossier_subexp_amendment(root)),
+                        (adoption.MODEL_LABEL_SPEC, dossier_model_label_amendment(root)),
                         (adoption.HSTY_SPEC, dossier_hsty_amendment(root))):
         if text is not None:
             sources.append((label, text))
@@ -1791,6 +1813,7 @@ def composition_inputs(root: Path) -> list[Path]:
     dossier_flamegraph_amendment(root)
     dossier_basis_amendment(root)
     dossier_subexp_amendment(root)
+    dossier_model_label_amendment(root)
     dossier_hsty_amendment(root)
     paths = adoption.declared_source_inputs(root) | {
         *adoption.FIGURE_A11Y_SUBJECTS,
@@ -1814,6 +1837,7 @@ def composition_inputs(root: Path) -> list[Path]:
         *adoption.FLAMEGRAPH_SUBJECTS,
         *adoption.BASIS_SUBJECTS,
         *adoption.SUBEXP_SUBJECTS,
+        *adoption.MODEL_LABEL_SUBJECTS,
         *adoption.HSTY_SUBJECTS,
         *(path for path, _digest, _ids in adoption.LEAN_DOSSIER_PREDECESSORS),
     }
@@ -1825,11 +1849,34 @@ def composition_inputs(root: Path) -> list[Path]:
 CHOICE_COUNT = re.compile(r"(\d+) requirements and (\d+) scenarios\.")
 
 
+def _read_model_label_status(root: Path, *, screening_state: str,
+                             source_example_state: str) -> tuple[int, int]:
+    import check_spec_reconciliation as adoption
+
+    before = _read_subexp_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    path = root / STATUS_PAGE_REL
+    lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.MODEL_LABEL_COUNT_SCOPE,))
+    if dossier_model_label_amendment(root) is None:
+        if lines:
+            raise ScenarioCountError(f"{path} declares a dossier session-usage model label count while it is not in force")
+        return before
+    match = (CHOICE_COUNT.fullmatch(lines[0].removeprefix(adoption.MODEL_LABEL_COUNT_PREFIX))
+             if len(lines) == 1 else None)
+    findings = []
+    delta = adoption.model_label_delta(root, findings)
+    if match is None:
+        raise ScenarioCountError(f"{path} needs one complete dossier session-usage model label count")
+    figure = int(match[1]), int(match[2])
+    if findings or figure != (before[0], before[1] + delta):
+        raise ScenarioCountError(f"{path} dossier session-usage model label count differs from its source members")
+    return figure
+
+
 def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_subexp_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    before = _read_model_label_status(root, screening_state=screening_state, source_example_state=source_example_state)
     path = root / STATUS_PAGE_REL
     lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.HSTY_COUNT_SCOPE,))
     if dossier_hsty_amendment(root) is None:
@@ -3436,6 +3483,7 @@ AMENDMENT_LABELS = (
     ("dossier_flamegraph", "flamegraph", "dossier profile flamegraphs"),
     ("dossier_basis", "basis", "dossier computed-count basis"),
     ("dossier_subexp", "subexp", "dossier subsystem exploration"),
+    ("dossier_model_label", "model_label", "dossier session-usage model label"),
     ("dossier_hsty", "hsty", "dossier house style"),
     ("covhold", "covhold", "coverage hold"),
     ("term_brief", "term_brief", "terminology brief"),
