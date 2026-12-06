@@ -4729,4 +4729,12 @@ describe('the operator pillar map (v28)', () => {
       ({ origin, commit, fixturePolicy } = saved);
     }
   });
+
+  it('refuses to render a run carrying a figure-ablation marker and writes no new site (R1 S7)', async () => {
+    const run = await prepared();
+    fs.writeFileSync(path.join(run, 'figure-ablation-variant.json'), '{"format":"polaris-dossier-figure-ablation-variant/1"}\n');
+    const refused = await renderRun(run, renderDeps());
+    expect(refused).toMatchObject({ ok: false, refusal: { command: 'render', outcome: 'refused', stage: 'ablation-variant' } });
+    expect(fs.existsSync(path.join(run, 'site'))).toBe(false);
+  });
 });

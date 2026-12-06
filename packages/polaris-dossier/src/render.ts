@@ -74,6 +74,7 @@ import { citationReach } from './review-reach.js';
 import { packetSpanStanding } from './review-verdict.js';
 import { citationIdsOf, isWithheldItem, type SpanStanding } from './withheld-items.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
+import { checkFigureAblationCloseGuard } from './benchmark-figure-ablation.js';
 
 /** `syzygy dossier render <run>` (REQ-polaris-generation-033, 034, 036; design "Command surface", `render`; syzygy-qkea.10).
  *
@@ -126,7 +127,7 @@ export interface RenderDeps extends ReviewDeps {
   readonly renderer?: DossierRenderer;
 }
 
-export type RenderStage = 'renderer' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'draft' | 'screen' | 'object-read' | 'rederive' | 'sources' | 'render' | 'write';
+export type RenderStage = 'renderer' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'ablation-variant' | 'draft' | 'screen' | 'object-read' | 'rederive' | 'sources' | 'render' | 'write';
 
 export interface RenderRefusal {
   readonly command: 'render';
@@ -193,6 +194,8 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   if (!opened.ok) return refuse(opened.stage, opened.reason, { ...(opened.reasons ? { reasons: opened.reasons } : {}), ...(opened.refusals ? { refusals: opened.refusals } : {}) });
   const { run, runId, subject, declared } = opened;
   logRun = run;
+  const ablationGuard = checkFigureAblationCloseGuard(run);
+  if (!ablationGuard.allowed) return refuse('ablation-variant', ablationGuard.reason);
   const pinned = subject.pinnedRevision.commit;
 
   const credential = await credentialStepCheck(run, 'render', deps.probe, now);
