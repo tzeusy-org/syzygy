@@ -82,7 +82,7 @@ export function readLatestSite(run: string): SiteRead {
       // regular file when opened, or one past what remains, is refused before or as it is read, never read whole. So the running total
       // never passes the bound, and no check after the read is needed.
       let bytes: Buffer;
-      try { bytes = readBoundedFile(full, SITE_MAX_BYTES - total, { followLink: false }); } catch (cause) {
+      try { bytes = readBoundedFile(full, SITE_MAX_BYTES - total); } catch (cause) {
         if (cause instanceof NotARegularFileError) return `${relative} in site ${number} is not a regular file`;
         if (cause instanceof BoundedJsonError && cause.code === 'byte-limit') return `site ${number} is larger than ${SITE_MAX_BYTES} bytes`;
         throw cause;
