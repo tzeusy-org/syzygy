@@ -38,7 +38,7 @@ secret screening.
 **Package:** module 2 of 3 of the RFC 0005 contract package. Index, clause map,
 lookup rule, package-spanning integration and the package question list:
 `README.md`. Rationale, amendment history, alternatives, and answered §8
-questions: `../../history/RFC-0005-history.md`.
+questions: `.syzygy/governance/contracts/candidates/history/RFC-0005-history.md`.
 
 **Serves:** SEC-2 (egress consent per provider and content class), SEC-5 (secret
 handling), VIS-1 (no over-degrading of usable partial evidence),
@@ -423,7 +423,7 @@ q1, q2, q5 and q6 live in `admission-and-boundary.md`, q3 and q4 in
 Owner decision **B8** (egress consent: one record per *(project, provider)*,
 the per-repository alternative declined) was the resolution of RFC 0003's §8
 q3, not a question of this RFC; it is binding in RFC5-12 and recorded at
-`../../history/RFC-0005-history.md` §RFC5-12.
+`.syzygy/governance/contracts/candidates/history/RFC-0005-history.md` §RFC5-12.
 
 ---
 

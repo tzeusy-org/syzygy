@@ -8,7 +8,7 @@ clauses: RFC8-1..RFC8-32 (no gaps, no retired numbers, no merges; no lettered su
 implementation_boundary:
   kind: requires-openspec
   clause: RFC8-32
-governs: [work, work-states, dispatch, execution-records, trajectory-surface, materialization-records, change-accounting-chain, reconciliation-chain-state, cost-measures, provenance, non-visual-parity]
+governs: [work, work-states, dispatch, execution-records, trajectory-surface, commission-records, change-accounting-chain, reconciliation-chain-state, cost-measures, provenance, non-visual-parity]
 applies_to: [trajectory]
 depends_on: [RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007]
 tags: [work-state-vocabulary, reconciliation-chain, cost, provenance, compaction, phase-boundary, anti-thesis, closure-fallacy, substrate, non-visual, accessibility]
@@ -26,7 +26,7 @@ contract binds nothing.
 **Date:** 2026-07-30 (amended through 2026-08-02; compacted and split into a
 package at rev10). **Rationale, amendment history, rejected alternatives, the
 resolved foundation-defect trail, and answered §8 questions:**
-`../../history/RFC-0008-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` (non-normative).
 
 **Serves:** vision.md Thesis (three states; work is never proof), VIS-1, VIS-2,
 VIS-5, VIS-6, VIS-7; architecture.md (typed authority; `work/`); SEC-2, SEC-3,
@@ -48,7 +48,7 @@ namespace, no duplicated normative clauses, no renumbering.
 
 | Module | File | Clauses |
 |---|---|---|
-| 1 — identity, authority, materialization | `identity-authority-materialization.md` | RFC8-1..RFC8-11 |
+| 1 — identity, authority, commission | `identity-authority-materialization.md` | RFC8-1..RFC8-11 |
 | 2 — state vocabulary, liveness, cost | `state-vocabulary-and-cost.md` | RFC8-12..RFC8-20 |
 | 3 — accounting, reconciliation, release | `accounting-reconciliation-and-release.md` | RFC8-21..RFC8-32 |
 
@@ -83,7 +83,7 @@ resolve to their parent clause's module.
 
 - Adapter and endpoint authors read module 2.
 - Board, queue, and aggregate implementers read module 3.
-- Mission Control and dispatch read module 1 for the materialization join,
+- Mission Control and dispatch read module 1 for the commission join,
   then module 2 for the state vocabulary.
 
 ## Package reader map (non-normative)
@@ -96,7 +96,7 @@ UI design**. Four rules carry most of the weight; two invariants span the
 package.
 
 - **What the account covers:** what remains, what is approved but
-  unmaterialized, planned, ready, active, blocked, under review, merged, what
+  uncommissioned, planned, ready, active, blocked, under review, merged, what
   it cost, why each piece was authorized — and the distinction no tracker
   carries, **what merged without yet being reconciled against the intent that
   warranted it** [Observed: SDR §2 charter].
@@ -106,7 +106,7 @@ package.
     - a view in which closure renders as done;
     - a board that cannot answer "what did the fleet change, at what cost,
       under whose authority" for a past window.
-  - **A Syzygy-created scheduler work item with no materialization record
+  - **A Syzygy-created scheduler work item with no commission record
     is a Contradiction, not a badge**, whose only lawful exit is
     adjudication (module 1, RFC8-8/8-10).
   - **Work renders through a closed thirteen-value normalized state
@@ -139,7 +139,7 @@ module 1.
 
 ```mermaid
 flowchart LR
-  M1["Module 1 — identity, authority, materialization<br/>RFC8-1..RFC8-11"]
+  M1["Module 1 — identity, authority, commission<br/>RFC8-1..RFC8-11"]
   M2["Module 2 — state vocabulary, liveness, cost<br/>RFC8-12..RFC8-20"]
   M3["Module 3 — accounting, reconciliation, release<br/>RFC8-21..RFC8-32"]
   M1 -- "reading order" --> M2
@@ -164,7 +164,7 @@ proof intent is satisfied [Observed: vision.md, Thesis].
 - **The owner's staging.**
   - Post-hoc telemetry at V1 (SDR-5).
   - Unknown-never-zero (SDR-6).
-  - Pre-materialization authority (SDR-7).
+  - Pre-commission authority (SDR-7).
   - Reconciliation absence rendered at V0 and computed at V1 (SDR-12).
 - [Inferred] **Three failure modes are guarded against**, each individually
   attractive to an implementer and each manufacturing exactly the
@@ -235,11 +235,13 @@ flowchart LR
   C --> O
 ```
 
-**One foundation defect is outstanding** — RFC1-28/31 omit the
-queued-for-materialization stage; it is held in module 1 §5 with §8 q2.
+**No foundation defect is outstanding.** The queued-for-commission stage is a
+work-plane fact, not a kernel state (module 1 §5, §8 q2). RFC 0001 and RFC
+0003's manifests module still call Syzygy's act *materialization*; read it as
+commission, the word this package uses.
 
 - Four further defects reported against RFC 0001/0002 are **closed** and the
-  trail is preserved in `../../history/RFC-0008-history.md` §5.
+  trail is preserved in `.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §5.
 - **No RFC 0001 or RFC 0002 change is outstanding on any of the four, and
   none blocks acceptance.**
 
@@ -252,7 +254,7 @@ queued-for-materialization stage; it is held in module 1 §5 with §8 q2.
   mapping (RFC8-18).
 - **RFC 0010** —
   - the work-state vocabulary a Mission lifecycle must interoperate with;
-  - the materialization join and orphaned-work Contradiction a Mission must
+  - the commission join and orphaned-work Contradiction a Mission must
     respect before treating work as authorized;
   - the cost measures a Mission budget is accounted in;
   - RFC8-30's prohibition on rendering closed work as done absent
@@ -270,7 +272,7 @@ queued-for-materialization stage; it is held in module 1 §5 with §8 q2.
 ## 6. Alternatives considered
 
 Seven rejected alternatives are recorded in
-`../../history/RFC-0008-history.md` §6. Two stay load-bearing for reading a
+`.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §6. Two stay load-bearing for reading a
 live clause.
 
 - **Leaving the closure-without-merge state unnamed** was rejected because a
@@ -284,10 +286,22 @@ live clause.
 
 ## 7. Deliberately deferred — package-level
 
-Per-module deferrals are in each module's §7. Two are stated here.
+Per-module deferrals are in each module's §7. Four are stated here.
 
-- Physical schemas for plan items, queue records, materialization records,
-  and compaction records → RFC 0003.
+- Physical schemas for plan items, queue records, commission records and
+  compaction records → the OpenSpec specification of record for Trajectory,
+  within RFC 0003's namespace rules and its schema versioning and migration
+  rule (RFC3-22). RFC 0003 sends the internal schemas of `work/` to this
+  package (`manifests-and-namespace.md` §6), and this package sends them to
+  that specification; no contract fixes them.
+- The substrate statuses each adapter must map, and the mapping the
+  specification ships as each project's starting declaration → the same
+  specification. The mapping itself stays what RFC3-16(a) makes it: a policy
+  declaration under `policies/`, amended only under RFC3-16(a) (RFC8-14),
+  which a project extends with its own custom statuses.
+- A default selection that an answer's machine form must equal (RFC6-13) →
+  the same specification: it is not presentation, and the deferral below
+  does not reach it.
 - Queue and board presentation, filters, and saved views → craft and personal
   presentation state (VIS-6, exception (a)) — **with one obligation that does
   not defer**:
@@ -296,20 +310,23 @@ Per-module deferrals are in each module's §7. Two are stated here.
     (the terminal state is not the last rung, the four absence values are
     not rungs);
   - so any such layout **must place the terminal and absence values off the
-    ladder, not at the end of it**.
+    ladder, not at the end of it**;
+  - a board whose columns follow raw substrate status (RFC8-14) carries the
+    same obligation, keeps the normalized state queryable beside each item,
+    and never renders closure as done (RFC2-20).
 
 ## 8. Owner questions — package index
 
 Numbering is stable across the package and never shifts; each question's full
 text lives in the module owning its clause, and answered items' full text and
-reasoning are in `../../history/RFC-0008-history.md` §8.
+reasoning are in `.syzygy/governance/contracts/candidates/history/RFC-0008-history.md` §8.
 
 | # | Subject | State | Lives in |
 |---|---|---|---|
 | q1 | Vocabulary closure (RFC8-12/13) | **answered — owner decision A8** | `state-vocabulary-and-cost.md` §8 |
-| q2 | Queue realization (RFC8-7) | **open** | `identity-authority-materialization.md` §8 |
+| q2 | Queue realization (RFC8-7) | **answered — agent adoption A-394** | `identity-authority-materialization.md` §8 |
 | q3 | Blocked-time cause split (RFC8-18) | **open** | `state-vocabulary-and-cost.md` §8 |
-| q4 | Unknown-provenance visibility default (RFC8-23) | **open** | `accounting-reconciliation-and-release.md` §8 |
+| q4 | Unknown-provenance visibility default (RFC8-23) | **answered — agent adoption A-395** | `accounting-reconciliation-and-release.md` §8 |
 | q5 | Epistemic class of the normalized state (RFC8-12) | **answered — owner decision B14** | `state-vocabulary-and-cost.md` §8 |
 | q6 | The "small" threshold on inherited mutations (RFC8-25) | **answered — owner decision B13** | `accounting-reconciliation-and-release.md` §8 |
 | q7 | Unmapped-substrate-value rendering (RFC8-14) | **answered — owner decisions A5 / B15** | `state-vocabulary-and-cost.md` §8 |

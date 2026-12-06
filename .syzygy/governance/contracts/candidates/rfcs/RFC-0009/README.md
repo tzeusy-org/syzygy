@@ -27,7 +27,7 @@ contract binds nothing.
 package at rev10 under **owner direction OD-R10-6**, which reversed the rev9
 "do not split" recommendation). **Rationale, amendment history, alternatives,
 the foundation-defect trail, and answered §8 questions:**
-`../../history/RFC-0009-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0009-history.md` (non-normative).
 
 **Serves:** VIS-1, VIS-2, VIS-3, VIS-7 (trust floor: legend fidelity, link
 rule); SEC-2, SEC-3, SEC-5; architecture.md (constitutional spatial requirement;

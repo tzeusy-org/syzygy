@@ -710,6 +710,12 @@ Expanded local briefs issued under this version select a combined report. An ear
 keeps its report layout. See the [review disposition](docs/reviews/syzygy-ea4w-6/DISPOSITION.md).
 With the dossier review report version effective, Polaris has 41 requirements and 931 scenarios.
 
+[Dossier newcomer probe amendment 2.82](openspec/changes/dossier-newcomer-probe) is agent-adopted in A-399.
+A newcomer reader session reads the reading pages alone and answers the seven questions with page
+locations; the answers are advice, never graded and never a readiness condition. See the
+[review disposition](docs/reviews/syzygy-fnry-7/DISPOSITION.md).
+With the dossier newcomer probe version effective, Polaris has 41 requirements and 937 scenarios.
+
 
 **Implementation is in progress.**
 
@@ -863,6 +869,10 @@ What those acts do, and what followed:
 
 The launch target is **Capability 1 — Project registration and honest shape
 visibility**. Its contract prerequisite is **Waves A + B only**.
+*(Marked 2026-12-06: Capability 1 was the project's first launch target and
+is implemented groundwork. A surface's first specification of record now runs
+its own launch gate; Trajectory's records live under
+`docs/launch-gate/trajectory/`.)*
 
 | Step | State | Owning record |
 |---|---|---|
@@ -986,6 +996,20 @@ amendment. Later that day the owner withdrew D3; its row reads so. Every other r
 | PWB behaviour-contract re-pin to the tree-framing sign-off, registry entry and secret policy (`syzygy-2g0d`, P-95) | Candidate, drafted 2026-10-03; binds nothing. Review round 1 was `REVISE`; repaired once, no round 2 dispatched, so unconfirmed. It offers two separate superseding acts (`approve-policy`, `adopt-registry-entry`) re-pinning `governingBehaviorContract` to the `spec.md` signed as `pwb-tree-framing-amendment-v1.0`, superseding the 2026-10-02 re-pin acts, plus one plain continuation direction. [stale 2026-10-14: the PWB anchor-resolution sign-off moved `spec.md` past that row, so this package must be redrafted over it before its acts can be offered (`syzygy-fxro`)] Either act makes the body-read gate refuse every Butlers read until that direction re-points it | `contracts/candidates/pwb-behavior-contract-repin-tree-framing/OWNER-DECISION-PACKET.md` |
 
 ## Next lawful step
+
+Since D10 there is no single next lawful step: agents choose the next work
+within VIS-4 and record each adoption. Two lines of work are open on the
+surfaces:
+
+- **Trajectory's first specification of record.** RFC8-32 forbids scheduling
+  Trajectory behaviour from RFC-0008 alone. Its launch gate returned NOT READY
+  on 2026-11-29; the record, charter and remediation brief are under
+  `docs/launch-gate/trajectory/`, and the remediation is epic `syzygy-oj20`.
+- **The Polaris lean re-scope** (epic `syzygy-jcgd`): a thin trusted core
+  with skill-authored pages.
+
+*(Marked 2026-12-06: the PWB order below is how project-wide Polaris work
+started; it is kept as written.)*
 
 Project-wide Polaris implementation is now the lawful next work, because the
 PWB behavioral amendment, the three effect-specific acts and the

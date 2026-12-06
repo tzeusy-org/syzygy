@@ -14,5 +14,9 @@ write no file yourself. Otherwise:
   (`sha256sum -c packet.sha256`) before reading it; read only this packet
   directory; write `verdict.json` here with the packet digest and your
   session identifier; run
-  `syzygy dossier review-check <run> --kind fidelity|design --verdict verdict.json`
+  `syzygy dossier review-check <run> --kind fidelity|design|newcomer --verdict verdict.json`
   from here, with the kind your prompt names, until it validates.
+- newcomer reader (a review kind): the same, but answer the packet's
+  questions from its pages alone, citing each page section you used, and
+  never from anything you already know about the project. Your answers
+  are advice and never decide readiness.

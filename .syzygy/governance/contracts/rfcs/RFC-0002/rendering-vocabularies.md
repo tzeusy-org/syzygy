@@ -20,7 +20,7 @@ nothing.
 **Package:** module 4 of 4 of the RFC 0002 contract package. Index, clause map,
 lookup rule, package-level scope, integration, deferrals and alternatives:
 `README.md`. Rationale, amendment history, and answered §8 questions:
-`../../history/RFC-0002-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` (non-normative).
 
 **Serves:** architecture.md (the closed snapshot rule behind the degradation states);
 trust-and-evidence.md (the three-label rule; staleness; gap exits); VIS-1,
@@ -307,7 +307,7 @@ Case 5 spans this module and module 3 and is held at the package level
 - **q1 — Reason granularity (RFC2-24).** Answered at acceptance — **owner
   decision A5**: the list grows to twelve, #12 `execution-blocked` added, #11
   retained, #10 not split; settles RFC 0005 §8 q3 and RFC 0008 §8 q7 together.
-  See `../../history/RFC-0002-history.md` §8, including the compaction note on
+  See `.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` §8, including the compaction note on
   q1(b).
 
 Question numbers are RFC-level and immutable; the package index is in

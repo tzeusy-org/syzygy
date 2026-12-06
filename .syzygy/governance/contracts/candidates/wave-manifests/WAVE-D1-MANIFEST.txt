@@ -2,8 +2,8 @@
 # 5 module(s); subset of ACTIVE-CONTRACT-MANIFEST.txt; rows sorted by codepoint order of the path.
 # Generated while this wave is unperformed; after a recorded owner act, these exact bytes become immutable history.
 # While unperformed, this file's current sha256 is the offered argument of `ACCEPT FOUNDATIONAL WAVE D1: <sha256>`.
-66f91ed0ed3201bcd51d451b7318404d820f07a4d52de4fedc9784b4b5644b1d  rfcs/RFC-0010/README.md
-c6de80fd8aff7e36c1aa6fa00413084b3285b8accb1dbffefe96f1203eb89a8d  rfcs/RFC-0010/budget-reservation.md
-8bf975a1648dae7c6527c499554a01e180ffb9b82f603f0551c14685d4cf083d  rfcs/RFC-0010/mission-identity-approval-and-lifecycle.md
-6c30a7a29df54eb682819ddd601304808d79356ca5160424c176e453c49b9fde  rfcs/RFC-0010/portfolio-and-cross-project-consent.md
-14b2af63a3b73a5afcc77ec7e4ee23e23a7e50f593aa5d73e713202e9eeddaf0  rfcs/RFC-0010/prevention-envelope-and-attention.md
+bee7f9b52999d025b765ae9cae1622d199483d6d98dc935214fa33ef38d4217a  rfcs/RFC-0010/README.md
+a5fdc10688ba8c2c96d34be43f29b0b23a58d372c53b32f00c52aa3de63902a2  rfcs/RFC-0010/budget-reservation.md
+b76e93a0ceba4e5215d740dd9f2d7447fe768bacc995de65c04cca5d14b49087  rfcs/RFC-0010/mission-identity-approval-and-lifecycle.md
+7a81ea5390e1cb0c3184abd23f57a0676497545fbabc6cca00b959f21a8f653d  rfcs/RFC-0010/portfolio-and-cross-project-consent.md
+71367547f6be46f8069d263266e2531cd38f8875fa527ee8ab73916b93e3f4e6  rfcs/RFC-0010/prevention-envelope-and-attention.md

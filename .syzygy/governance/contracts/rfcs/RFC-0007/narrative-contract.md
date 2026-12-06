@@ -22,7 +22,7 @@ nothing.
 **Package:** module 1 of 2 of the RFC 0007 contract package. Index, clause map,
 lookup rule, package-level summary, doctrine grounding, integration,
 alternatives and deferrals: `README.md`. Rationale, amendment history,
-alternatives, and answered §8 questions: `../../history/RFC-0007-history.md`.
+alternatives, and answered §8 questions: `.syzygy/governance/contracts/candidates/history/RFC-0007-history.md`.
 
 **Serves:** VIS-1, VIS-3, VIS-4, VIS-6; SEC-2, SEC-3, SEC-4. Implements **owner
 rulings** SDR-13, SDR-14, SDR-15, SDR-16, SDR-17, SDR-18.
@@ -572,7 +572,7 @@ span both modules and are held in `README.md` §4.*
 6. *(RFC7-20/21)* Generated prose in curated style with a hover tooltip as its
    only marking; or a draft paragraph quoted into a review as project intent
    before any adoption act.
-7. *(RFC7-23/24)* A drafting queue materializes under `.syzygy/intent/**`; or
+7. *(RFC7-23/24)* A drafting queue is stored under `.syzygy/intent/**`; or
    an "adopt" affordance adopts a doctrine draft without the owner's VIS-4 act.
 12. *(RFC7-10/11(a)/25)* A block anchored to `SEC-2` keeps rendering as a live
     citation after SEC-2 is amended in place, and an agent reading at the
@@ -650,7 +650,7 @@ records share their home and their RFC3-16(a) gate with RFC7-31's verdicts.
 
 *Package numbering; both open questions in the package own clauses in this
 module. Answered items keep their number and their reasoning is in
-`../../history/RFC-0007-history.md` §8. Full package index: `README.md` §8.*
+`.syzygy/governance/contracts/candidates/history/RFC-0007-history.md` §8. Full package index: `README.md` §8.*
 
 2. **Primary-narrative cardinality (RFC7-6) — OPEN.** Proposed: one primary
    plus optional named narratives. The stricter alternative — exactly one,
