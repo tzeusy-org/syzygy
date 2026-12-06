@@ -57,7 +57,7 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
 import { subsystemCoverage, type SubsystemCoverage } from './subsystem-coverage.js';
-import { deriveSubsystemPartition, type SubsystemPartition } from './subsystem-partition.js';
+import { deriveSubsystemPartition, subsystemPartitionUnknown, type SubsystemPartition } from './subsystem-partition.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
 import { chartProofFindings, evaluateChartEvidence } from './chart-evidence.js';
 import { glossaryAdvice, glossaryTermFindings } from './glossary-terms.js';
@@ -502,7 +502,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   let subsystemPartition: SubsystemPartition | undefined, subsystemReceipt: SubsystemCoverage | null | undefined;
   if (plan.command === 'check' && parseFault === null && isRecord(doc) && hasSubsystemForm(doc['schemaVersion'])) {
     const edges = importFacts?.state === 'derived' ? { state: 'derived' as const, edges: importFacts.edges.map(({ from, to }) => ({ from, to })), scanned: importFacts.scanned } : { state: 'unknown' as const };
-    subsystemPartition = deriveSubsystemPartition(listedEntries ?? null, secretPathOf(screen), edges);
+    subsystemPartition = deriveSubsystemPartition(listedEntries ?? null, { isSecretPath: secretPathOf(screen), screenPath: screen.screenPath }, edges);
     const covered = subsystemCoverage(doc, subsystemPartition);
     for (const finding of covered.findings) findings.push(finding);
     subsystemReceipt = covered.coverage;
@@ -610,6 +610,9 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // bounded form was written, the report carries no `figureFit` and lists the full record's findings as `findingsLeftOut`.
   const reportFit = fit === undefined || !full ? {} : { figureFit: { ...fit, entries: fit.entries.filter((entry) => figureFitClass(entry) === 'author') } };
   const leftOut = full ? {} : { findingsLeftOut: findings };
+  // Version 2.99: a bounded record carries neither subsystem member, so the report states the partition Unknown and the receipt null.
+  const boundedSubsystems = full || subsystemPartition === undefined ? {}
+    : { subsystemPartition: subsystemPartitionUnknown('the check record was written in its bounded form'), subsystemCoverage: null };
   const disclosures = credential.required ? [...plan.disclosures, CREDENTIAL_CHECK_DISCLOSURE] : plan.disclosures;
   const visibility = reviewVisibility(citedBlobs, screen.contentClass, checked.contentClasses);
   // The difference from the previous run of this repository: computed now from the state root, never written to any file. A bounded form
@@ -682,7 +685,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     try { coverageOfWalks = computeWalkCoverage(walked, findings, checkBaseMaps(treeFacts, manifestFacts)); } catch { coverageOfWalks = undefined; }
   }
   return { ok: true, report: withoutWithheldIdentities({
-    command: plan.command, run, checkFile, ...written, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
+    command: plan.command, run, checkFile, ...written, ...boundedSubsystems, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
     ...(structureRecord === undefined ? {} : { structureRecord }), ...(referenceTables === undefined ? {} : { referenceTables }),
     ...(harvests === undefined ? {} : { harvests }),
     ...(advice === undefined ? {} : { readerAdvice: advice }), ...(depthAdvice === undefined ? {} : { pillarDepthAdvice: depthAdvice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),

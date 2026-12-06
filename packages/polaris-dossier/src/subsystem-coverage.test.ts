@@ -17,8 +17,9 @@ const GRAPH: SubsystemImports = {
     { from: 'libs/web/package.json', to: 'libs/cli/package.json' },
   ],
 };
-const ranked = deriveSubsystemPartition(MONOREPO, () => false, GRAPH);
-const unranked = deriveSubsystemPartition(MONOREPO, () => false, { state: 'unknown' });
+const ADMIT = { isSecretPath: () => false, screenPath: () => undefined };
+const ranked = deriveSubsystemPartition(MONOREPO, ADMIT, GRAPH);
+const unranked = deriveSubsystemPartition(MONOREPO, ADMIT, { state: 'unknown' });
 
 const block = (id: string, path: string) => ({ id, label: 'inferred', basis: 'source', text: 'Text.', citations: [{ path, startLine: 1, endLine: 1 }] });
 const card = (subsystem: string, path: string) => ({ subsystem, summary: block(`${subsystem}-s`, path), responsibilities: [block(`${subsystem}-r1`, path)] });
@@ -56,6 +57,21 @@ describe('the subsystem coverage rule (version 2.99)', () => {
     expect(subsystemCoverage(doc, unranked).findings).toEqual([]);
   });
 
+  it('reads cards before deferrals: a carded subsystem\'s deferral is a duplicate, raises no order finding and is not counted', () => {
+    // core (centrality 2) carded first, then deferred too: one duplicate, no deferral-order finding, receipt summing to 4.
+    const doc = draft([card('subsystem-3', 'libs/core/src/index.ts'), card('subsystem-1', 'README.md'), card('subsystem-2', 'libs/cli/src/main.ts')],
+      [defer('subsystem-3'), defer('subsystem-4')]);
+    expect(subsystemCoverage(doc, ranked)).toEqual({
+      findings: [{ kind: 'subsystem-duplicate', at: '$.subsystems.deferred[0].subsystem', detail: 'subsystem-3 ("libs/core") is already named; give each subsystem one card or one deferral' }],
+      coverage: { subsystems: 4, carded: 3, deferred: 1, uncovered: 0 },
+    });
+  });
+
+  it('checks the scope of the first card alone: a duplicate card\'s citations take part in no subsystem rule', () => {
+    const doc = draft([card('subsystem-2', 'libs/cli/src/main.ts'), card('subsystem-2', 'libs/core/src/index.ts'), card('subsystem-1', 'README.md'), card('subsystem-3', 'libs/core/src/index.ts')], [defer('subsystem-4')]);
+    expect(subsystemCoverage(doc, unranked).findings.map((f) => [f.kind, f.at])).toEqual([['subsystem-duplicate', '$.subsystems.cards[1].subsystem']]);
+  });
+
   it('allows a deferral exactly as central as the least central card', () => {
     // `.` and libs/web both have centrality 0.
     const doc = draft([card('subsystem-3', 'libs/core/src/index.ts'), card('subsystem-2', 'libs/cli/src/main.ts'), card('subsystem-1', 'README.md')], [defer('subsystem-4')]);
@@ -76,7 +92,7 @@ describe('the subsystem coverage rule (version 2.99)', () => {
   });
 
   it('decides nothing where the partition is Unknown', () => {
-    const unknown = deriveSubsystemPartition(null, () => false, GRAPH);
+    const unknown = deriveSubsystemPartition(null, ADMIT, GRAPH);
     expect(subsystemCoverage(draft([], []), unknown)).toEqual({ findings: [], coverage: null });
   });
 });

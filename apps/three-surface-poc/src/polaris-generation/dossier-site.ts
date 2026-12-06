@@ -1466,9 +1466,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const atlas = sizeCoverage !== undefined && local?.atlas !== undefined ? local.atlas : undefined;
   const atlasPages = atlas?.state === 'derived' ? atlas : undefined;
   // Version 2.99: a v31 draft's subsystems page, immediately after the atlas index where the atlas pages are published, else after the size
-  // and coverage page, where the partition this render derived is derived.
+  // and coverage page, for every v31 render: in its Unknown form where check's partition could not be read back, so no card is dropped.
   const subsystemPartition = sizeCoverage !== undefined && local?.subsystemCards !== undefined ? local.subsystemPartition : undefined;
-  const subsystemPages = subsystemPartition?.state === 'derived' ? { partition: subsystemPartition, cards: local!.subsystemCards! } : undefined;
+  const subsystemPages = subsystemPartition !== undefined ? { partition: subsystemPartition, cards: local!.subsystemCards! } : undefined;
   const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE]), ...(subsystemPages === undefined ? [] : [SUBSYSTEMS_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [

@@ -4570,7 +4570,7 @@ SUBEXP_INDEX_PREFIX = f"| [`{SUBEXP_CHANGE}`]("
 SUBEXP_COUNT_SCOPE = "With the dossier subsystem exploration version"
 SUBEXP_COUNT_PREFIX = f"{SUBEXP_COUNT_SCOPE} effective, Polaris has "
 SUBEXP_REPLACES = (POLARIS_ID + "034",)
-SUBEXP_SUBJECTS = {SUBEXP_SPEC: "4249e43fcd71cbbccf0da389920b094ba49d477e89ec22e65a782cc666566fc8"}
+SUBEXP_SUBJECTS = {SUBEXP_SPEC: "6c0a292955160e30702fc0294f9bcfb6bdcbe0e7f4d7aacc5ed16cb1d663201a"}
 
 
 def is_vbase_screening_row(row):

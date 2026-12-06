@@ -3,11 +3,14 @@
 | Behavior | Verification |
 | --- | --- |
 | A workspace monorepo partitions into its packages, a flat repository into one subsystem | `subsystem-partition.test.ts`, literal bases, identities, paths and rules over controlled tree listings |
-| Thresholds and the large-tree and Unknown cases | `subsystem-partition.test.ts`: a tree of more than 2000 blobs with no unit directory, 501 outer unit directories, a secret-matched unit directory, an unlistable tree |
+| Thresholds and the large-tree and Unknown cases | `subsystem-partition.test.ts`: 1, 2, 500 and 501 outer unit directories; 2000 and 2001 blobs; 1, 2, 500 and 501 top-level directories; an unlistable tree |
+| Directory names the screen withholds | `subsystem-partition.test.ts`: a directory matched as a path, as text, under a denied path and holding no admitted file is left out, counted and named nowhere, at both bases |
 | Centrality ranks a fixture graph | `subsystem-partition.test.ts`, literal centralities and ranks; null without import facts or with `scanned` 0 |
-| Every subsystem has a card or a deferral; deferral order; card scope | `check.test.ts` and `subsystem-coverage.test.ts`: each finding kind, the subsystems it names and the coverage receipt as literals |
-| Schema v31 and earlier schemas | `draft-schema.test.ts`: the `subsystems` member's bounds; field-version in a v30 draft |
-| Card claims are claim blocks | `subsystem-coverage.test.ts`: a card claim's citation and label findings, and its presence among the fidelity claim blocks |
-| The subsystems page | `dossier-subsystems.test.ts`: items in rank order, card or deferral text, coverage line, link order, no script |
-| Brief v39 and scouts | `brief.test.ts`: v39 equals v38 but for the version and schema lines and the fixed paragraph; `session-handover.test.ts`: no scout role; the skill text pinned |
+| Every subsystem has a card or a deferral; deferral order; card scope | `subsystem-coverage.test.ts` and `render.test.ts`: each finding kind, the subsystems it names, the reading order (cards, then deferrals), duplicates taking part in no other rule, and a receipt summing to the subsystems |
+| Bounded record and Unknown partition | `render.test.ts` and `subsystem-coverage.test.ts`: the Unknown form and null receipt |
+| Schema v31 and earlier schemas | `subsystem-schema.test.ts` and `render.test.ts`: the `subsystems` member's bounds; field-version in a v30 draft |
+| Card claims are claim blocks | `subsystem-schema.test.ts`: card blocks among the claim blocks and the citations, and none in a v30 draft |
+| The subsystems page | `dossier-subsystems.test.ts`: items in rank order, card or deferral text, coverage line, link order, no script, and the Unknown form listing every card |
+| The render reads check's partition | `subsystem-record.test.ts`: the closed form, re-screening, a missing, Unknown, malformed or withheld member, and a draft mismatch, each Unknown |
+| Brief v39 and scouts | `brief.test.ts`: v39 equals v38 but for the version and schema lines and the fixed paragraph; `session-handover.ts` unchanged: no scout role; `agent-texts.test.ts`: the skill text |
 | Earlier runs and provider output unchanged | existing golden digests; `dossier-render-provider-golden.test.ts` unchanged |

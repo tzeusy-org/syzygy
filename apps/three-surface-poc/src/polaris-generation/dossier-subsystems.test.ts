@@ -65,7 +65,7 @@ describe('the subsystems page (version 2.99)', () => {
   });
 
   it('writes the note, the partition words, the coverage line, and no ranking line where the ranking is derived', () => {
-    expect(page).toContain('<p class="map-note">Computed by Syzygy at this render from the tree at revision cccccccccccccccccccccccccccccccccccccccc, by rules subsystem-partition version 1 and subsystem-centrality version 1, on the manifest basis, with no model and nothing fetched. The partition rests on paths and import facts alone. Each card is the authoring session&#39;s cited account of its subsystem, rendered as its claims are. A subsystem deferred by budget is one no reading in this run covered.</p>');
+    expect(page).toContain('<p class="map-note">Derived by syzygy dossier check from the tree at revision cccccccccccccccccccccccccccccccccccccccc, by rules subsystem-partition version 1 and subsystem-centrality version 1, on the manifest basis, with no model and nothing fetched, and read back from its check record. The partition rests on paths and import facts alone. Each card is the authoring session&#39;s cited account of its subsystem, rendered as its claims are. A subsystem deferred by budget is one no reading in this run covered.</p>');
     expect(page).toContain(`<p class="subsystem-partition">Partition: <code>${WORDS}</code></p>`);
     expect(page).toContain('<p class="subsystem-coverage" data-epistemic="inferred">Subsystems: 4. Carded: 2. Deferred by budget: 2.</p>');
     expect(page).not.toContain('Ranking: Unknown');
@@ -101,11 +101,20 @@ describe('the subsystems page (version 2.99)', () => {
     expect(JSON.stringify(machine['pages'])).toContain('atlas/subsystems.html');
   });
 
-  it('publishes no page, and holds the Unknown member, where the render\'s partition is Unknown', () => {
-    const unknown: LocalSubsystemPartition = { format: 'polaris-dossier-subsystem-partition/1', state: 'unknown', rules: RULES, why: 'the pinned tree could not be listed at this render' };
+  it('still publishes the page where the render\'s partition is Unknown, every card under its identity with its path Unknown', () => {
+    const unknown: LocalSubsystemPartition = { format: 'polaris-dossier-subsystem-partition/1', state: 'unknown', rules: RULES, why: 'the check record holds no subsystem partition' };
     const held = site(unknown);
-    expect(held.has('atlas/subsystems.html')).toBe(false);
-    expect(held.get('contents.html')).not.toContain('Subsystems');
+    const section = main(held.get('atlas/subsystems.html')!);
+    expect(section).toContain('<p class="map-note">Derived by syzygy dossier check from the tree at revision cccccccccccccccccccccccccccccccccccccccc, by rules subsystem-partition version 1 and subsystem-centrality version 1, with no model and nothing fetched, and read back from its check record. ');
+    expect(section).toContain('<p class="subsystem-partition" data-epistemic="unknown" data-unknown-reason="missing-evidence">Partition: Unknown, since the check record holds no subsystem partition.</p>');
+    expect(section).toContain('<p class="subsystem-coverage" data-epistemic="unknown" data-unknown-reason="missing-evidence">Coverage: Unknown. Cards: 2. Deferred by budget: 2.</p>');
+    expect(section).not.toContain('Subsystems: ');
+    expect(section).not.toContain('class="subsystem-path" data-provenance');
+    // Cards first, then deferrals, each in the draft's order.
+    expect([...section.matchAll(/<li class="subsystem" id="([^"]+)">/gu)].map((m) => m[1])).toEqual(['subsystem-3', 'subsystem-2', 'subsystem-1', 'subsystem-4']);
+    expect(section).toContain('<li class="subsystem" id="subsystem-1"><span class="subsystem-path" data-epistemic="unknown" data-unknown-reason="missing-evidence">Path: Unknown.</span><p class="subsystem-deferred">Deferred by budget: no reading in this run covered this subsystem.</p></li>');
+    for (const text of Object.values(CARD_TEXT)) expect(section).toContain(text);
+    expect(held.get('contents.html')).toContain('<li><a href="atlas/subsystems.html">Subsystems</a></li>');
     expect(JSON.parse(held.get('machine.json')!)['subsystemPartition']).toEqual(unknown);
   });
 

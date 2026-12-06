@@ -9,7 +9,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { evaluateDossier, excludedSourceId, parseDossierManifest, scanDossierPage } from '@syzygy/polaris-generation-core';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core/live';
 import { issueBrief, READABILITY_GUIDANCE, READABILITY_GUIDANCE_V5, READABILITY_GUIDANCE_VERSION, READABILITY_GUIDANCE_VERSION_V5 } from './brief.js';
-import { checkDraft, deriveFindings, draftRules, type CheckDeps } from './check.js';
+import { checkDraft, deriveFindings, draftRules, measureCheckRecord, type CheckDeps } from './check.js';
 import { runDossierCli } from './cli.js';
 import { createCredentialProbe } from './credential-probe.js';
 import { derivedRecordFile } from './derived-record.js';
@@ -3628,7 +3628,7 @@ describe('the operator pillar map (v28)', () => {
   });
 
   // syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.99): brief v39 issues schema v31; check writes the subsystem
-  // partition into the record and decides coverage over it; the render derives its own and publishes the subsystems page. The fixture tree
+  // partition into the record and decides coverage over it; the render reads it back and publishes the subsystems page. The fixture tree
   // holds no manifest and no TypeScript, so the partition is the whole tree and the ranking is Unknown; every expected value is a literal.
   const v31 = (subsystems: Doc | undefined): Doc => {
     const doc = draftWithOmittedArchitecture();
@@ -3644,7 +3644,7 @@ describe('the operator pillar map (v28)', () => {
   };
   const DEFERRED = { cards: [], deferred: [{ subsystem: 'subsystem-1', reason: 'deferred-by-budget' }] };
 
-  it('checks a v31 draft against the partition check writes into its record, and renders the subsystems page from its own', async () => {
+  it('checks a v31 draft against the partition check writes into its record, and renders the subsystems page from that record', async () => {
     const { run, checked } = await started(v31(DEFERRED));
     if (!checked.ok) throw new Error(checked.refusal.reason);
     expect(checked.report.outcome).toBe('passed');
@@ -3661,6 +3661,44 @@ describe('the operator pillar map (v28)', () => {
     expect(page).toContain('<p class="subsystem-coverage" data-epistemic="inferred">Subsystems: 1. Carded: 0. Deferred by budget: 1.</p>');
     expect(page).toContain('<li class="subsystem" id="subsystem-1" data-provenance="derived"><code class="subsystem-path" data-provenance="derived">.</code> <span class="subsystem-centrality" data-provenance="derived" data-epistemic="unknown" data-unknown-reason="missing-evidence">Dependents: Unknown.</span><p class="subsystem-deferred">Deferred by budget: no reading in this run covered this subsystem.</p></li>');
     expect(rendered.files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
+  });
+
+  it('discloses in the appendix of a v31 render that scouts may have been used, unobserved, and on no v30 render', async () => {
+    const SCOUTS = 'The authoring session may have used subagents as scouts; Syzygy did not observe them, and their model and tool are Inferred from the brief&#39;s instruction alone.';
+    const v31Files = (await renderedPillars(await prepared(v31(DEFERRED), false))).files;
+    expect([...v31Files.entries()].filter(([, html]) => html.includes(SCOUTS)).map(([name]) => name)).toEqual(['appendix.html']);
+    const early = draftWithOmittedArchitecture();
+    early.schemaVersion = 'polaris-dossier-local-draft-v30';
+    const v30Files = (await renderedPillars(await prepared(early, false))).files;
+    expect([...v30Files.values()].some((html) => html.includes('scouts'))).toBe(false);
+  });
+
+  it('renders the subsystems page in its Unknown form, the deferral kept, where the check record holds no partition', async () => {
+    const run = await prepared(v31(DEFERRED), false);
+    const file = path.join(run, 'checks', 'rev-0.json');
+    const record = JSON.parse(fs.readFileSync(file, 'utf8')) as Doc;
+    delete record.subsystemPartition;
+    fs.writeFileSync(file, JSON.stringify(record));
+    const rendered = await renderedPillars(run);
+    expect(rendered.machine.subsystemPartition).toEqual({ format: 'polaris-dossier-subsystem-partition/1', state: 'unknown',
+      rules: [{ rule: 'subsystem-partition', ruleVersion: 1 }, { rule: 'subsystem-centrality', ruleVersion: 1 }], why: 'the check record holds no subsystem partition' });
+    const page = rendered.files.get('atlas/subsystems.html')!;
+    expect(page).toContain('<p class="subsystem-partition" data-epistemic="unknown" data-unknown-reason="missing-evidence">Partition: Unknown, since the check record holds no subsystem partition.</p>');
+    expect(page).toContain('<p class="subsystem-coverage" data-epistemic="unknown" data-unknown-reason="missing-evidence">Coverage: Unknown. Cards: 0. Deferred by budget: 1.</p>');
+    expect(page).toContain('<li class="subsystem" id="subsystem-1"><span class="subsystem-path" data-epistemic="unknown" data-unknown-reason="missing-evidence">Path: Unknown.</span><p class="subsystem-deferred">');
+  });
+
+  it('states the partition Unknown and the receipt null where the check record is written in its bounded form', async () => {
+    const { run, checked } = await started(v31(DEFERRED), undefined, { measureRecord: (text) => ({ ...measureCheckRecord(text), bytes: 1_000_000_000 }) });
+    if (!checked.ok) throw new Error(checked.refusal.reason);
+    const report = checked.report as Doc;
+    expect(report.subsystemPartition).toEqual({ format: 'polaris-dossier-subsystem-partition/1', state: 'unknown',
+      rules: [{ rule: 'subsystem-partition', ruleVersion: 1 }, { rule: 'subsystem-centrality', ruleVersion: 1 }], why: 'the check record was written in its bounded form' });
+    expect(report.subsystemCoverage).toBeNull();
+    expect(checked.report.outcome).not.toBe('passed');
+    const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(run, 'checks', 'rev-0.json'), 'utf8')) as Doc);
+    expect(keys).not.toContain('subsystemPartition');
+    expect(keys).not.toContain('subsystemCoverage');
   });
 
   it('reports an uncovered subsystem in a v31 draft, and a v30 draft\'s subsystems member as field-version', async () => {

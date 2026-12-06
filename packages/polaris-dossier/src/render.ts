@@ -64,7 +64,7 @@ import { CLASS_NOT_CONSENTED, unconsentedClass, unconsentedText } from './class-
 import { placementSubjectOf, screenLoaderOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { deriveSizeMap, sizedPaths, type SizeEntry, type SizeMap } from './size-coverage.js';
 import { deriveAtlas, type Atlas, type AtlasImports } from './atlas.js';
-import { deriveSubsystemPartition } from './subsystem-partition.js';
+import { subsystemPartitionOfRecord } from './subsystem-record.js';
 import { readBriefRecord } from './run-dir.js';
 import { COMBINED_REVIEW_REPORT_LAYOUT, RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
@@ -318,11 +318,10 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // the rendered revision's stored import edges; it reads no blob.
   const atlas: Atlas = deriveAtlas({ sizeMap, structure: derivedStructure, entries: sized.entries, screen: sized.screen, inspected: sized.inspected,
     manifest: manifestFacts, imports: importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))) });
-  // Version 2.99 (syzygy-fnry.10): a v31 draft's subsystem partition, derived here by the same two rules check uses, from the listing the size
-  // map read, the run's screen and the rendered revision's stored import edges; it reads no blob.
+  // Version 2.99 (syzygy-fnry.10, review R-SUBSYS-SPEC-1 note 5): a v31 draft's subsystem partition, check's, read back from the rendered
+  // revision's check record under its closed form and re-screened against the listing the size map read; the render derives none.
   const subsystemPartition = hasSubsystemForm(doc['schemaVersion'])
-    ? deriveSubsystemPartition(sized.entries, sized.screen.isSecretPath, importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))),
-      'the pinned tree could not be listed at this render') : undefined;
+    ? subsystemPartitionOfRecord(subsystemMemberOfRecord(run, draftRev.revision), sized.entries, sized.screen, doc['subsystems']) : undefined;
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
   const walks = walksAt(walked, bases.resolved);
   // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
@@ -474,6 +473,15 @@ export function importEdgesOfRecord(run: string, revision: number, tree: Readonl
     edges.push({ from, to });
   }
   return { state: 'derived', edges, scanned };
+}
+
+/** The `subsystemPartition` member of the rendered revision's check record (version 2.99), as read under the record read bound;
+ * undefined where the record cannot be read or holds none. Its form is checked by `subsystemPartitionOfRecord`. */
+function subsystemMemberOfRecord(run: string, revision: number): unknown {
+  let record: unknown;
+  try { record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return undefined; }
+  if (!isCheckRecordOf(record, revision) || !isRecord(record)) return undefined;
+  return record['subsystemPartition'];
 }
 
 /** An import unit as an edge names it: a `package.json` path, of the pinned tree where the tree could be listed. */
@@ -1391,7 +1399,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   };
 
   const quotationCount = showAgentAccounts ? [...blocks.values()].reduce((n, block) => n + block.segments.filter((part) => part.kind === 'quotation').length, 0) : 0;
-  const disclosure = disclosureItems({ opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts });
+  const disclosure = disclosureItems({ opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts, scouts: hasSubsystemForm(doc['schemaVersion']) });
   const reviewStatus: LocalDisclosureItem[] = [
     review.counts
       ? { id: 'review-status/fidelity', text: `Fidelity review: one counts, bound to packet ${review.packetSha256} rebuilt at this render; its verdict, ${review.verdict.readiness}, is the review session's.${fidelityContinuation!.continuing ? ' Its reviewer continued across revisions (see the review page).' : ''}`, label: 'Inferred' }
@@ -1571,13 +1579,18 @@ const UNDERSTANDING_HEADINGS:Readonly<Record<(typeof UNDERSTANDING_ITEMS)[number
 };
 
 /** The run disclosure REQ-polaris-generation-036 requires on every page and in the machine view. */
+/** Version 2.99's run disclosure for a v31 render, verbatim from the specification. */
+export const SCOUT_DISCLOSURE = 'The authoring session may have used subagents as scouts; Syzygy did not observe them, and their model and tool are Inferred from the brief\'s instruction alone.';
+
 function disclosureItems(inputs: {
   readonly opened: Extract<OpenedRun, { ok: true }>; readonly draftLayer: LocalDraftLayer; readonly executionList: readonly Readonly<Record<string, unknown>>[];
   readonly flags: ExecutionFlags; readonly quotationCount: number; readonly credential: CredentialStepResult; readonly clean: (value: string) => string;
   readonly brief: Readonly<Record<string, unknown>> | undefined;
   readonly combinedReport: boolean; readonly showAgentAccounts: boolean;
+  /** A v31 draft (version 2.99): its brief let the authoring session start scouts. */
+  readonly scouts: boolean;
 }): LocalDisclosureItem[] {
-  const { opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts } = inputs;
+  const { opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts, scouts } = inputs;
   const { subject, declared } = opened;
   const rule = isRecord(brief) && isRecord(brief['executionRule']) ? brief['executionRule'] : {};
   const commands = executionList.map((entry) => clean(text(entry['command']) ?? ''));
@@ -1588,6 +1601,7 @@ function disclosureItems(inputs: {
     { id: 'source-screening-boundary', text: 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.', label: null },
     showAgentAccounts ? { id: 'read-account', text: 'The agent\'s account of what it read is its own report (Discovery): self-reported, never complete or verified.', label: 'Inferred' }
       : { id: 'read-account', text: 'The agent’s Discovery account is unavailable with the draft.', label: 'Unknown' },
+    ...(scouts ? [{ id: 'scouts', text: SCOUT_DISCLOSURE, label: 'Inferred' as const }] : []),
     rule['arm'] === 'permitting'
       ? { id: 'execution-rule', text: `The brief permitted building and running the observed project from the authoring session, under the owner's execution choice it names (who entered the choice is the operator's declaration). What that costs, as D9 states: ${isRecord(rule['cost']) ? text(rule['cost']['text']) ?? '' : ''}`, label: 'Inferred' }
       : { id: 'execution-rule', text: 'The brief carried SEC-3\'s rule: no building or running of the observed project outside an explicit, opt-in execution profile, and it granted none.', label: 'Inferred' },

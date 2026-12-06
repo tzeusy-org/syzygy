@@ -1,4 +1,5 @@
 import { manifestUnits } from './atlas.js';
+import { secretOrUnder } from './derive.js';
 import { BLOB_MODES } from './git-object-reader.js';
 import { MANIFEST_RECOGNIZERS } from './manifest-facts.js';
 
@@ -48,6 +49,27 @@ export type SubsystemImports = { readonly state: 'derived'; readonly edges: read
 
 export interface PartitionEntry { readonly path: string; readonly mode: string }
 
+/** The run's screen as the partition reads it: `isSecretPath` reads a path as a path and as text (`secretPathOf`), and `screenPath` is
+ * the screen's path decision, `undefined` where it admits the path (no denied path, no detector match, a content class admits it). */
+export interface PartitionScreen { readonly isSecretPath: (path: string) => boolean; readonly screenPath: (path: string) => unknown }
+
+/** The regular blob modes: a file that can let a directory be named. */
+const REGULAR_MODES: ReadonlySet<string> = new Set(['100644', '100755']);
+
+/** The directories the screen admits as names (review R-SUBSYS-SPEC-1 finding 2): those no detector matches, as a path or as text, in
+ * their path or a leading directory, and that hold at least one admitted file, a regular blob the screen admits by its path and whose
+ * path and leading directories no detector matches. Never narrower than rule `size-partition` version 1's candidate test. */
+export function admittedDirectories(entries: readonly PartitionEntry[], screen: PartitionScreen): (dir: string) => boolean {
+  const holding = new Set<string>();
+  for (const entry of entries) {
+    if (!REGULAR_MODES.has(entry.mode) || screen.screenPath(entry.path) !== undefined) continue;
+    const segments = entry.path.split('/');
+    if (secretOrUnder(segments, screen.isSecretPath)) continue;
+    for (let i = 1; i < segments.length; i++) holding.add(segments.slice(0, i).join('/'));
+  }
+  return (dir) => holding.has(dir) && !secretOrUnder(dir.split('/'), screen.isSecretPath);
+}
+
 const RULES: Rules = [SUBSYSTEM_PARTITION, SUBSYSTEM_CENTRALITY].map(({ id, version }) => ({ rule: id, ruleVersion: version }));
 const RULE_ORDER: readonly string[] = MANIFEST_RECOGNIZERS.slice(0, 4).map((r) => r.rule.id);
 const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -70,44 +92,54 @@ export function subsystemOf(partition: Pick<DerivedSubsystemPartition, 'subsyste
 
 /** Rule `subsystem-partition` version 1 over `entries` (null where the tree could not be listed, with `why`), then rule
  * `subsystem-centrality` version 1 over `imports`. */
-export function deriveSubsystemPartition(entries: readonly PartitionEntry[] | null, isSecretPath: (path: string) => boolean,
+export function deriveSubsystemPartition(entries: readonly PartitionEntry[] | null, screen: PartitionScreen,
   imports: SubsystemImports, why = 'the pinned tree could not be listed'): SubsystemPartition {
   if (entries === null) return subsystemPartitionUnknown(why);
-  const units = manifestUnits(entries, isSecretPath);
-  const leftOut = units.filter((unit) => unit.leftOut).length;
-  // Each unit directory but `.`, with the rules of its units in the recognizers' order.
+  const admitted = admittedDirectories(entries, screen);
+  const units = manifestUnits(entries, screen.isSecretPath);
+  // Each candidate unit directory (the directory of a unit not set apart, other than `.`), with the rules of its units; a directory holding
+  // a unit `atlas-cards` version 1 leaves out, or that the screen does not admit, is left out.
   const rulesByDir = new Map<string, Set<string>>();
+  const unitLeftOut = new Set<string>();
   for (const unit of units) {
-    if (unit.leftOut) continue;
     const dir = dirOf(unit.path);
     if (dir === ROOT_SUBSYSTEM) continue;
+    if (unit.leftOut) unitLeftOut.add(dir);
     const held = rulesByDir.get(dir);
     if (held === undefined) rulesByDir.set(dir, new Set([unit.rule])); else held.add(unit.rule);
   }
-  const unitDirs = [...rulesByDir.keys()];
+  const unitCandidates = [...rulesByDir.keys()];
+  const unitDirs = unitCandidates.filter((dir) => !unitLeftOut.has(dir) && admitted(dir));
+  const kept = new Set(unitDirs);
+  const unitDirsLeftOut = unitCandidates.filter((dir) => !kept.has(dir));
   const outer = unitDirs.filter((dir) => !unitDirs.some((other) => other !== dir && holds(other, dir))).sort(byCodeUnit);
+  // Every blob entry counts, screened or not: a count names nothing. A gitlink is no blob.
   const blobs = entries.filter((entry) => BLOB_MODES.has(entry.mode)).map((entry) => entry.path);
   let basis: SubsystemBasis;
   let dirs: { path: string; rules: readonly string[] }[];
+  let leftOutDirs: readonly string[] = unitDirsLeftOut;
   const { minimum, maximum } = SUBSYSTEM_PARTITION;
   if (outer.length >= minimum && outer.length <= maximum) {
     basis = 'manifest';
     dirs = outer.map((path) => ({ path, rules: RULE_ORDER.filter((rule) => rulesByDir.get(path)!.has(rule)) }));
   } else {
-    const tops = [...new Set(blobs.filter((path) => path.includes('/')).map((path) => path.slice(0, path.indexOf('/'))))]
-      .filter((top) => !isSecretPath(top)).sort(byCodeUnit);
+    // Only admitted top-level directories count toward the bounds: a directory left out is no subsystem.
+    const candidates = [...new Set(blobs.filter((path) => path.includes('/')).map((path) => path.slice(0, path.indexOf('/'))))].sort(byCodeUnit);
+    const tops = candidates.filter((top) => admitted(top));
     if (blobs.length > SUBSYSTEM_PARTITION.blobs && tops.length >= minimum && tops.length <= maximum) {
       basis = 'top-level';
       dirs = tops.map((path) => ({ path, rules: [] }));
+      leftOutDirs = candidates.filter((top) => !admitted(top));
     } else {
       basis = 'whole';
       dirs = [];
     }
   }
+  const leftOut = leftOutDirs.length;
   const rooted = basis === 'whole' || blobs.some((path) => !dirs.some((dir) => holds(dir.path, path)));
   const ordered = [...(rooted ? [{ path: ROOT_SUBSYSTEM, rules: [] as readonly string[] }] : []), ...dirs];
   const shell = ordered.map((dir, i) => ({ id: `subsystem-${i + 1}`, path: dir.path, rules: dir.rules, centrality: null, rank: null }));
-  const ranked = rank(shell, imports);
+  const ranked = rank(shell, imports, leftOutDirs);
   return {
     format: SUBSYSTEM_PARTITION_FORMAT, state: 'derived', rules: RULES, label: 'inferred', basis, words: SUBSYSTEM_PARTITION_WORDS, leftOut,
     ranking: ranked === null ? 'unknown' : 'derived', subsystems: ranked ?? shell,
@@ -116,11 +148,14 @@ export function deriveSubsystemPartition(entries: readonly PartitionEntry[] | nu
 
 /** Rule `subsystem-centrality` version 1: each subsystem's count of distinct other subsystems with an import edge into it, then ranks by
  * that count, greatest first, ties in partition order; null where no import was read. */
-function rank(subsystems: readonly Subsystem[], imports: SubsystemImports): Subsystem[] | null {
+function rank(subsystems: readonly Subsystem[], imports: SubsystemImports, leftOutDirs: readonly string[]): Subsystem[] | null {
   if (imports.state !== 'derived' || imports.scanned === 0) return null;
   const partition = { subsystems };
   const into = new Map<string, Set<string>>(subsystems.map((s) => [s.id, new Set<string>()]));
+  // An edge with an end under a directory the partition left out is not counted.
+  const underLeftOut = (path: string): boolean => leftOutDirs.some((dir) => holds(dir, path));
   for (const edge of imports.edges) {
+    if (underLeftOut(edge.from) || underLeftOut(edge.to)) continue;
     const from = subsystemOf(partition, edge.from), to = subsystemOf(partition, edge.to);
     if (from === null || to === null || from.id === to.id) continue;
     into.get(to.id)!.add(from.id);
