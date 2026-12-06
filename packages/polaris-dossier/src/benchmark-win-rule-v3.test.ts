@@ -104,11 +104,12 @@ describe('benchmark win rule v3', () => {
     const lower = { ...score({ run: 'run-c', artifactAlone: { polaris: alone(4), opponent: alone() } }) } as BenchmarkVerdictV3;
     const byShare = subjectVerdict([won, lower]);
     expect(byShare.ok && byShare.weaker).toBe('run-c');
-    const moreErrors = { ...score({ run: 'run-f', claims: { polaris: tally(1), opponent: tally(1) } }) } as BenchmarkVerdictV3;
-    const lessErrors = { ...score({ run: 'run-g', claims: { polaris: tally(0), opponent: tally(1) } }) } as BenchmarkVerdictV3;
+    // The run with more errors has the later id, so only the error-rate step can choose it.
+    const lessErrors = { ...score({ run: 'run-f', claims: { polaris: tally(0), opponent: tally(1) } }) } as BenchmarkVerdictV3;
+    const moreErrors = { ...score({ run: 'run-g', claims: { polaris: tally(1), opponent: tally(1) } }) } as BenchmarkVerdictV3;
     expect(moreErrors.verdict).toBe(lessErrors.verdict);
     const byErrors = subjectVerdict([lessErrors, moreErrors]);
-    expect(byErrors.ok && byErrors.weaker).toBe('run-f');
+    expect(byErrors.ok && byErrors.weaker).toBe('run-g');
     const tie = subjectVerdict([{ ...won, run: 'run-d' }, won]);
     expect(tie.ok && tie.weaker).toBe('run-a');
     expect(tie.ok && tie.runs).toEqual(['run-a', 'run-d']);
