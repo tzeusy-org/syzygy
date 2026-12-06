@@ -28,8 +28,19 @@
 // For every turn one JSON line goes to --log: the session and turn, the template and its SHA-256, the SHA-256 of the prompt sent, the
 // tools, each model the tool reported with its four token counts, the total over every model, the tool's own duration and the wall
 // time this script measured, the turn count, the error flag, and operator minutes (0: an agent started the session and no person
-// attended it). The reply text is not logged. A turn that errs, passes its limit or leaves a credential string fails and stops the
-// session. Exit 0 when every turn ended ok, 1 otherwise, 2 on bad arguments.
+// attended it). The reply text of an ok turn is not logged. A turn that errs, passes its limit or leaves a credential string fails and
+// stops the session. Exit 0 when every turn ended ok, 1 otherwise, 2 on bad arguments.
+//
+// A failed turn (syzygy-5dhm.147) is recorded as failed and says why, as far as the output shows it:
+// - `ok: false`, the agent tool's exit code (`exit`) and signal, and its own error flag (`isError`). A non-zero exit fails the turn
+//   whatever the reply says: `claude -p --output-format json` reports a refused turn with exit 1, `is_error: true` and the subtype
+//   `success`, and writes the reason into the reply's `result` on stdout, not to stderr (which carries at most a one-line tag). The
+//   subtype is the tool's own field, copied as given; it never means the turn passed;
+// - `cause`: `timed-out`, `credential-copy-deleted`, `usage-limit` when the reply's result or stderr names a usage or rate limit,
+//   `no-reply` when stdout held no reply, else `Unknown`. An ok turn has `cause: null`;
+// - `resultTail` and `stderrTail`: the last 400 characters of each, screened: every credential string, and every unbroken run of 32 or
+//   more token characters, is replaced by a marker before anything is written, so neither reaches the log;
+// - `usage`: `counted` when the tool reported per-model usage, else `Unknown` with `usageUnknownReason`, and then `totalTokens: null`.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
@@ -43,6 +54,25 @@ const MODEL = 'claude-opus-5-5';
 const TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'Edit'];
 const SYSTEM = ['/usr', '/etc', '/opt', '/run/systemd/resolve'];
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const TAIL = 400;
+const USAGE_LIMIT = /\b(?:usage|rate|session|weekly|5-hour) limit\b|\blimit (?:reached|exceeded)\b|\bout of (?:extra )?usage\b|\bhit your limit\b/i;
+
+/** The last TAIL characters of text, with every credential string and every long token run replaced; never the bytes it replaced. */
+function screenedTail(text, strings) {
+  let out = typeof text === 'string' ? text : '';
+  for (const value of strings) out = out.split(value.toString('utf8')).join('[withheld: credential string]');
+  out = out.replace(/[A-Za-z0-9_\-+/=.]{32,}/g, '[withheld: long token]');
+  return out.slice(-TAIL);
+}
+
+/** Why a turn failed, as far as its output shows. */
+function failureCause({ timedOut, purged, reply, stderr }) {
+  if (timedOut) return 'timed-out';
+  if (purged > 0) return 'credential-copy-deleted';
+  if (USAGE_LIMIT.test(typeof reply?.result === 'string' ? reply.result : '') || USAGE_LIMIT.test(stderr ?? '')) return 'usage-limit';
+  if (reply === null) return 'no-reply';
+  return 'Unknown';
+}
 
 function usage(why) {
   process.stderr.write(`benchmark_session: ${why}\n`);
@@ -195,14 +225,17 @@ function main() {
       }
       const line = {
         session: options.name, turn: index + 1, template: prompt.template, templateSha256: prompt.templateSha256, promptSha256: prompt.promptSha256,
-        limitMinutes: prompt.minutes, ok, ...(kept === undefined ? {} : { kept }), timedOut, credentialCopiesDeleted: purged, tools: TOOLS, requestedModel: MODEL, models, perModel, totalTokens: total,
+        limitMinutes: prompt.minutes, ok, cause: ok ? null : failureCause({ timedOut, purged, reply, stderr: run.stderr }),
+        ...(kept === undefined ? {} : { kept }), timedOut, credentialCopiesDeleted: purged, tools: TOOLS, requestedModel: MODEL, models, perModel,
+        usage: total === null ? 'Unknown' : 'counted', ...(total === null ? { usageUnknownReason: 'the agent tool reported no per-model usage' } : {}), totalTokens: total,
         startedAt: new Date(started).toISOString(), endedAt: new Date(ended).toISOString(), wallSeconds: Math.round((ended - started) / 1000),
         toolDurationMs: reply?.duration_ms ?? null, modelTurns: reply?.num_turns ?? null, subtype: reply?.subtype ?? null,
         operatorMinutes: 0, operator: 'agent-started; no person attended the session',
-        exit: run.status, stderrTail: ok ? '' : (run.stderr || '').slice(-400),
+        exit: run.status, signal: run.signal ?? null, isError: typeof reply?.is_error === 'boolean' ? reply.is_error : null,
+        resultTail: ok ? '' : screenedTail(reply?.result, strings), stderrTail: ok ? '' : screenedTail(run.stderr, strings),
       };
       fs.appendFileSync(options.log, `${JSON.stringify(line)}\n`);
-      process.stdout.write(`${options.name} turn ${index + 1}: ${ok ? 'ok' : 'FAILED'}, ${total ?? 'Unknown'} tokens, ${line.wallSeconds} s${purged > 0 ? `, ${purged} credential cop(ies) deleted` : ''}\n`);
+      process.stdout.write(`${options.name} turn ${index + 1}: ${ok ? 'ok' : `FAILED (exit ${run.status ?? run.signal}, cause ${line.cause})`}, ${total ?? 'Unknown'} tokens, ${line.wallSeconds} s${purged > 0 ? `, ${purged} credential cop(ies) deleted` : ''}\n`);
       if (!ok) { allOk = false; break; }
       session = reply.session_id;
     }
