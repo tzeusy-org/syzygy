@@ -1,0 +1,76 @@
+{
+  "subject": {
+    "tree": "syzygy (this repository)",
+    "commit": "9d2577e1634cbd101ba850d046f4e80a3be0715c",
+    "policy": "polaris-butlers-project-shape-secrets dossier-declared-source/2.0.0",
+    "consented": [
+      "code-content",
+      "project-documentation"
+    ],
+    "members": [
+      "roughEdges",
+      "docsAndCode"
+    ],
+    "measuredOn": "tzeusy, the main checkout's .git as the clone, warm page cache"
+  },
+  "basis": "docs/evidence/syzygy-5dhm-138/shared_reads_measure.mts, run with npx tsx --conditions=source against the clone path and the subject commit, three runs each; the member digests are sha256 of JSON.stringify of each member",
+  "command": "npx tsx --conditions=source docs/evidence/syzygy-5dhm-138/shared_reads_measure.mts /home/orca/orca/projects/syzygy 9d2577e1634cbd101ba850d046f4e80a3be0715c <label> 3",
+  "before": {
+    "codeAt": "9d2577e1634cbd101ba850d046f4e80a3be0715c",
+    "reads": "each member opens its own reader; every body read is one readBlobs([path]) call, which opens the object store and parses every pack index",
+    "digests": {
+      "roughEdges": "b549599d89eae1d733a8f445fc5c9c140db0061856938c8bdc0fcd5aa2768fe0",
+      "docsAndCode": "fed4f009a48552c64035a5753fd4e19bf0765e4374d2b852f67beb9baa47d818"
+    },
+    "samples": [
+      {
+        "elapsedMs": 59722,
+        "readersOpened": 2,
+        "readerCalls": 3000
+      },
+      {
+        "elapsedMs": 60299,
+        "readersOpened": 2,
+        "readerCalls": 3000
+      },
+      {
+        "elapsedMs": 60954,
+        "readersOpened": 2,
+        "readerCalls": 3000
+      }
+    ],
+    "medianMs": 60299
+  },
+  "after": {
+    "codeAt": "46ed834e60179619782ad366218c0e0ba805d903",
+    "reads": "one reader and one blob session for both members; the store is opened once and every read still re-hashes from the pinned commit under its own budget",
+    "digests": {
+      "roughEdges": "b549599d89eae1d733a8f445fc5c9c140db0061856938c8bdc0fcd5aa2768fe0",
+      "docsAndCode": "fed4f009a48552c64035a5753fd4e19bf0765e4374d2b852f67beb9baa47d818"
+    },
+    "samples": [
+      {
+        "elapsedMs": 21374,
+        "readersOpened": 1,
+        "readerCalls": 1
+      },
+      {
+        "elapsedMs": 21038,
+        "readersOpened": 1,
+        "readerCalls": 1
+      },
+      {
+        "elapsedMs": 20447,
+        "readersOpened": 1,
+        "readerCalls": 1
+      }
+    ],
+    "medianMs": 21038
+  },
+  "membersIdentical": true,
+  "notes": [
+    "readerCalls counts calls on the counted readers: before, 3,000 readBlobs calls over two readers; after, one openBlobSession call on one reader (session reads are not counted there).",
+    "A 200-file probe on the same tree: about 2.6 s as single readBlobs calls, about 0.35 s through one session.",
+    "The remaining time after is derivation, not reads [Inferred: from the 200-file probe, about 1.7 ms per session read]."
+  ]
+}

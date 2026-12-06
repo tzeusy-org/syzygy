@@ -3,8 +3,9 @@ import { type CheckFinding, list } from './check-model.js';
 import { containmentName } from './containment.js';
 import { handleOr, identityWords } from './finding-names.js';
 import {
-  CONTAINMENT_BOUNDS, CONTAINMENT_KIND, ELEMENT_TYPES, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12,
-  BASE_FIELD, MODEL_FIELD, UNIT_FIELD, UNIT_KIND_TYPES, VIEW_FIELD, hasModelForm, precedesModel,
+  ARCHITECTURE_ELEMENT_TYPES, CONTAINMENT_BOUNDS, CONTAINMENT_KIND, ELEMENT_TYPES,
+  LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12,
+  BASE_FIELD, MODEL_FIELD, UNIT_FIELD, UNIT_KIND_TYPES, VIEW_FIELD, hasArchitectureMapForm, hasModelForm, heroOf, precedesModel,
 } from './draft-schema.js';
 import { BASE_BASIS, type BaseContext, type ResolvedBase, baseEndElement, baseEndFindings, baseNode, baseOf, isBaseEnd, readBases, screenedViewDetail } from './derived-base.js';
 import { DIAGRAM_KINDS, type LocalModel } from '@syzygy/polaris-generation-core/live';
@@ -198,10 +199,15 @@ function containmentShape(expanded: Doc): { readonly tops: number; readonly wide
  * parent, `element-type`, `unit-reference`, `element-parent`), the relationships' (`unresolved-reference` at an end,
  * `relationship-not-derivable`), each view's (`unresolved-reference`, `view-duplicate`, `view-relationship`, `view-shape`,
  * `containment-flat`), then `model-unviewed`. Each is computed only where the members it reads have no `schema` finding (`schemaPaths`). */
-export function modelFindings(doc: Doc, schemaPaths: ReadonlySet<string>, tree: UnitTree | undefined, baseContext?: BaseContext): CheckFinding[] {
+export function modelFindings(
+  doc: Doc, schemaPaths: ReadonlySet<string>, tree: UnitTree | undefined, baseContext?: BaseContext,
+  textView?: ReturnType<typeof viewLists>,
+): CheckFinding[] {
   if (!hasModelForm(doc['schemaVersion'])) return [];
   // A v15 draft's bases (version 2.35), read where the caller states the maps: never where it does not (a base is then left unresolved).
   const bases = baseContext === undefined ? undefined : readBases(doc, baseContext, schemaPaths);
+  const architecture = hasArchitectureMapForm(doc['schemaVersion']);
+  const hero = architecture ? heroOf(doc) : undefined;
   const index = modelIndex(doc);
   const out: CheckFinding[] = [];
   const clean = (at: string): boolean => !touchesSchema(at, schemaPaths);
@@ -221,10 +227,11 @@ export function modelFindings(doc: Doc, schemaPaths: ReadonlySet<string>, tree: 
     const unit = unitOf(element[UNIT_FIELD]);
     const type = text(element['type']);
     if (clean(`${at}.type`) && (!Object.hasOwn(element, UNIT_FIELD) || clean(`${at}.${UNIT_FIELD}`)) && unit !== undefined && type !== undefined
-      && (ELEMENT_TYPES as readonly string[]).includes(type)) {
+      && ((ELEMENT_TYPES as readonly string[]).includes(type) || (architecture && (ARCHITECTURE_ELEMENT_TYPES as readonly string[]).includes(type)))) {
       const standsFor = UNIT_KIND_TYPES[unit.kind];
+      const compatibleType = architecture && (type === 'daemon' || type === 'worker') ? 'service' : type;
       if (type === 'module' || type === 'store' || type === 'person') out.push({ kind: 'element-type', at: `${at}.type`, detail: `${id}: an element of type ${type} carries no unit` });
-      else if (standsFor !== type) out.push({ kind: 'element-type', at: `${at}.type`, detail: `${id}: an element with a ${unit.kind} unit is of type ${standsFor}` });
+      else if (standsFor !== compatibleType) out.push({ kind: 'element-type', at: `${at}.type`, detail: `${id}: an element with a ${unit.kind} unit is of type ${standsFor}` });
     }
     if (unit !== undefined && clean(`${at}.${UNIT_FIELD}`)) {
       const fault: UnitFault | undefined = unitFault(unit, tree);
@@ -278,6 +285,10 @@ export function modelFindings(doc: Doc, schemaPaths: ReadonlySet<string>, tree: 
     const base = baseOf(doc, diagram);
     const baseFindings = bases?.findings.get(i) ?? [];
     if (!listsClean) { out.push(...baseFindings); return; }
+    if (architecture && diagram['kind'] === 'placement' && base === undefined && list(view['relationships']).length === 0
+      && (hero?.form !== 'figure' || hero.value !== diagram['id'])) {
+      out.push({ kind: 'view-shape', at: `${at}.relationships`, detail: `${name}: an empty placement view's relationship list belongs to the architecture hero` });
+    }
     for (const member of ['elements', 'relationships'] as const) {
       const seen = new Set<string>();
       for (const { value, at: entryAt } of entries(member)) {
@@ -319,7 +330,7 @@ export function modelFindings(doc: Doc, schemaPaths: ReadonlySet<string>, tree: 
 
   // Every element and relationship some view selects, whatever its diagram's disposition.
   if (!anyViewSchema) {
-    const shown = { elements: new Set<string>(), relationships: new Set<string>() };
+    const shown = { elements: new Set(textView?.elements), relationships: new Set(textView?.relationships) };
     for (const diagram of list(doc['diagrams'])) {
       if (!isRecord(diagram) || !isViewKind(diagram)) continue;
       const lists = viewLists(diagram);

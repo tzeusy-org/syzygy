@@ -1,0 +1,6 @@
+{
+  "commit": "b768b06f3e1ee92b037966c8126638348ad0f586",
+  "file": "packages/polaris-dossier/src/close.ts",
+  "old": "    const withLedger = { ...candidate, costLedger: projectCostLedgerRow(candidate) };",
+  "new": "    const costLedger = projectCostLedgerRow(candidate);\n    const withLedger = { ...candidate, costLedger: candidate.stepMeasures === CAPACITY_UNKNOWN\n      ? { ...costLedger, tokens: { label: 'Inferred', value: 41 } } : costLedger };"
+}

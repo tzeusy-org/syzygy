@@ -54,6 +54,8 @@ export type DraftElement =
   | { kind: 'definitions'; entries: { term: string; definition: DraftParagraph }[]; repeatsDiagram?: string }
   | { kind: 'cards'; items: { label: string; body: DraftParagraph }[]; repeatsDiagram?: string }
   | { kind: 'details'; summary: string; elements: DraftBlock[] }
+  // A v22 analogy (REQ-polaris-generation-034 version 2.66): its non-normative likeness and its Inferred limit, each one claim block.
+  | { kind: 'analogy'; likeness: DraftParagraph; limit: DraftParagraph }
   /** Lines Syzygy read at the pinned revision, as quotation segments (one per source piece), or one withheld segment. */
   | { kind: 'code'; language: string; path: string; startLine: number; endLine: number; parts: LocalSegment[] };
 export type DiagramKind = typeof DIAGRAM_KINDS[number];
@@ -78,7 +80,7 @@ export interface DossierDraft {
 /** A subsection (version 2.16): its title, its one-sentence answer and its paragraphs, rendered after its section's own paragraphs. */
 export interface DraftSubsection { id: string; title: string; answer: DraftParagraph; paragraphs: DraftBlock[] }
 export interface DraftDiagram {
-  id: string; title: string; sectionId: string; kind: DiagramKind | FigureKind | typeof CONTAINMENT_KIND | HtmlFigureKind; relationship: string;
+  id: string; title: string; sectionId: string; kind: DiagramKind | FigureKind | typeof CONTAINMENT_KIND | HtmlFigureKind | typeof STATE_KIND; relationship: string;
   nodes: DraftDiagramNode[]; edges: DraftDiagramEdge[]; disposition: AssetDisposition;
   /** An operator-agent v5 diagram on a page other than a section (syzygy-3efd.18): a deep dive, or the overview. Absent, the diagram's page
    * is the section `sectionId` names; present, `sectionId` names the section the deep dive belongs to, or is empty for the overview. */
@@ -87,6 +89,9 @@ export interface DraftDiagram {
    * is `sequence` or `swimlane`, or (v11, version 2.23) `containment`, whose `nodes` and `edges` are then empty. The provider pipeline
    * never sets it. */
   figure?: DraftFigure;
+  /** An operator-agent v24 diagram's question (REQ-polaris-generation-034 version 2.74, syzygy-3efd.41), screened as its title is: printed in
+   * its figure's caption and nowhere else. The provider pipeline never sets it. */
+  question?: string;
 }
 /** The figure kinds with records of their own (version 2.5), beside the six graph kinds; operator-agent drafts only. */
 export const FIGURE_KINDS = ['sequence', 'swimlane'] as const;
@@ -108,8 +113,14 @@ export type HtmlFigureKind = typeof HTML_FIGURE_KINDS[number];
 export interface DraftTimelineEvent extends DraftFigureElement { when: string }
 /** A matrix's row: a criterion, a claim as a node is, with one cell for each column in column order, each a claim too. */
 export interface DraftMatrixRow extends DraftFigureElement { cells: DraftFigureElement[] }
+/** The state kind (REQ-polaris-generation-034 version 2.67, schema v23): the states something can be in and the transitions between them;
+ * operator-agent drafts only. It is not one of `FIGURE_KINDS` and not a graph kind; `lifecycle` and `state-machine` stay graph kinds. */
+export const STATE_KIND = 'state';
+/** A transition: a claim as an edge is, leaving the state `from` names and entering the state `to` names, the same one for a self-loop. */
+export interface DraftStateTransition extends DraftFigureElement { from: string; to: string }
 export type DraftFigure =
   | { kind: 'sequence'; participants: DraftFigureElement[]; messages: DraftSequenceMessage[] }
+  | { kind: typeof STATE_KIND; states: DraftFigureElement[]; transitions: DraftStateTransition[] }
   | { kind: 'swimlane'; lanes: DraftFigureElement[]; steps: DraftSwimlaneStep[] }
   | { kind: typeof CONTAINMENT_KIND; groups: DraftContainmentGroup[] }
   | { kind: 'record'; fields: DraftFigureElement[] }
@@ -117,7 +128,7 @@ export type DraftFigure =
   | { kind: 'timeline'; events: DraftTimelineEvent[] }
   | { kind: 'matrix'; columns: DraftFigureElement[]; rows: DraftMatrixRow[] };
 /** A figure drawn as an SVG: every kind but the four HTML kinds, which have no declarative source. */
-export type DrawnFigure = Extract<DraftFigure, { kind: 'sequence' | 'swimlane' | typeof CONTAINMENT_KIND }>;
+export type DrawnFigure = Extract<DraftFigure, { kind: 'sequence' | 'swimlane' | typeof CONTAINMENT_KIND | typeof STATE_KIND }>;
 /** A figure of the four HTML kinds. */
 export type HtmlFigure = Exclude<DraftFigure, DrawnFigure>;
 export const isHtmlFigure = (figure: DraftFigure): figure is HtmlFigure => (HTML_FIGURE_KINDS as readonly string[]).includes(figure.kind);
@@ -227,6 +238,7 @@ const figureLabel = (element: DraftFigureElement): string => mermaidText(element
  */
 export function figureToMermaid(figure: DrawnFigure): string {
   if (figure.kind === CONTAINMENT_KIND) return containmentToMermaid(figure.groups);
+  if (figure.kind === STATE_KIND) return stateToMermaid(figure.states, figure.transitions);
   if (figure.kind === 'sequence') {
     const index = new Map(figure.participants.map((participant, i) => [participant.id, `p${i}`]));
     const lines = ['sequenceDiagram', ...figure.participants.map((participant, i) => `  participant p${i} as ${figureLabel(participant)}`)];
@@ -248,6 +260,28 @@ export function figureToMermaid(figure: DrawnFigure): string {
   for (let k = 0; k + 1 < figure.steps.length; k++) lines.push(`  s${k} --> s${k + 1}`);
   for (const marking of ['inferred', 'unknown'] as const) {
     const members = figure.steps.flatMap((step, k) => step.epistemic === marking ? [`s${k}`] : []);
+    if (members.length > 0) lines.push(`  class ${members.join(',')} ${marking}`);
+  }
+  lines.push('  classDef inferred stroke-dasharray:6 4', '  classDef unknown stroke-dasharray:2 4');
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * The declarative source of a state figure (REQ-polaris-generation-034 version 2.67), from its record alone, by position and never by the
+ * draft's identities, one statement to a line, each indented two spaces for each level it is nested, ending in a newline: `stateDiagram-v2`
+ * at level 0, then at level 1 `state "<label>" as s<i>` per state, `s<i> --> s<j>: <label>` per transition, one `class` line per mark that
+ * has states (inferred, then unknown) and the graph source's two `classDef` lines. Throws where a reference names nothing.
+ */
+function stateToMermaid(states: readonly DraftFigureElement[], transitions: readonly DraftStateTransition[]): string {
+  const index = new Map(states.map((state, i) => [state.id, `s${i}`]));
+  const lines = ['stateDiagram-v2', ...states.map((state, i) => `  state "${figureLabel(state)}" as s${i}`)];
+  for (const transition of transitions) {
+    const from = index.get(transition.from), to = index.get(transition.to);
+    if (from === undefined || to === undefined) throw new Error('unknown-state');
+    lines.push(`  ${from} --> ${to}: ${figureLabel(transition)}`);
+  }
+  for (const marking of ['inferred', 'unknown'] as const) {
+    const members = states.flatMap((state, i) => state.epistemic === marking ? [`s${i}`] : []);
     if (members.length > 0) lines.push(`  class ${members.join(',')} ${marking}`);
   }
   lines.push('  classDef inferred stroke-dasharray:6 4', '  classDef unknown stroke-dasharray:2 4');

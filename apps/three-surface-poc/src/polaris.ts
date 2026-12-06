@@ -3,6 +3,7 @@ import { projectReading, type ProjectReading, type ReadingFigure } from './polar
 import { escapeHtml } from '@syzygy/http-host';
 import {
   EXTRACTION_CLASSES,
+  PROJECT_ACCOUNT_KEYS,
   UNKNOWN_REASON_ROUTES,
   resolutionRoute,
   type AuthorityDisclosure,
@@ -665,15 +666,22 @@ export function renderProjectReading(reading: ProjectReading, anchorId?: string)
 }
 
 function accountStatement(statement: ProjectAccountStatement, revision: string): string {
+  const key = statement.key;
+  const copyId = `account.${key}`;
+  const knownKey = hasCopyRow(copyId);
+  const title = knownKey ? copyText(copyId) : key;
+  const titleHeading = knownKey
+    ? heading(3, `polaris-account-${key}`, copyId)
+    : `<h3 id="polaris-account-${escapeHtml(sourceSlug(key))}-${sha256(key).slice(0, 12)}"${FACT}>${escapeHtml(title)}</h3>`;
   const body = statement.claim.epistemic.label === 'Observed' && statement.statement !== undefined
     ? ((): string => {
         const block = shapeClaimBlock(statement.claim, revision);
         const reading = projectReading(statement.statement, statement.key);
         return `<div class="account-reading"${block.attrs}><div data-claim-provenance="${escapeHtml(statement.claim.claimId)}">${renderProjectReading(reading, block.anchors.length === 1 ? block.anchors[0]!.anchorId : undefined)}</div><details class="reading-citations"><summary${copyAttr('label.source-notes')}>${copy('label.source-notes')} — ${escapeHtml(statement.key)}</summary>${supportCitations(statement.claim.support, block.anchors)}</details></div>`;
       })()
-    : unknownRoutes(statement.claim, '', copyText(`account.${statement.key}`));
+    : unknownRoutes(statement.claim, '', title);
   return `<section class="claim-section" data-polaris-section="${escapeHtml(statement.claim.claimId)}">
-    ${heading(3, `polaris-account-${statement.key}`, `account.${statement.key}`)}
+    ${titleHeading}
     ${body}
     ${tupleLine(statement.claim)}
   </section>`;
@@ -777,10 +785,14 @@ function capabilityGuide(shape: Extract<ProjectShape, { kind: 'observed' }>): st
   </section>`;
 }
 
-function classBlock(shape: Extract<ProjectShape, { kind: 'observed' }>, cls: ExtractionClass, withItems: boolean, groupClass?: 'catalog'): string {
+function itemHasAccountStatement(shape: Extract<ProjectShape, { kind: 'observed' }>, item: ProjectShapeItem): boolean {
+  return item.class === 'project-account-section' && shape.projectAccount.some(entry => entry.key === item.key);
+}
+
+function classBlock(shape: Extract<ProjectShape, { kind: 'observed' }>, cls: ExtractionClass, groupClass?: 'catalog'): string {
   const aggregate = shape.classes[cls];
-  const items = shape.items.filter((item) => item.class === cls);
-  const table = !withItems
+  const items = shape.items.filter((item) => item.class === cls && !itemHasAccountStatement(shape, item));
+  const table = cls === 'project-account-section' && items.length === 0
     ? ''
     : items.length === 0
       ? `<p${copyAttr('sentence.no-items')}><small>${copy('sentence.no-items')}</small></p>`
@@ -816,15 +828,14 @@ function classBlock(shape: Extract<ProjectShape, { kind: 'observed' }>, cls: Ext
 
 function accountByKey(shape: Extract<ProjectShape, { kind: 'observed' }>, key: ProjectAccountKey): string {
   const statement = shape.projectAccount.find((entry) => entry.key === key);
-  if (statement === undefined) {
-    // The model always carries all six keys; an absent one is a defect in
-    // the model, disclosed as such rather than hidden.
-    return `<section class="claim-section" data-polaris-section="claim:project-account:${escapeHtml(key)}">
-      ${heading(3, `polaris-account-${key}`, `account.${key}`)}
-      <p class="unknown-disclosure" data-unknown-disclosure="claim:project-account:${escapeHtml(key)}"${DISCLOSURE}>${copy('label.unknown')} — ${copy('sentence.missing-statement')}</p>
-    </section>`;
-  }
-  return accountStatement(statement, shape.identity.revision);
+  return statement === undefined ? '' : accountStatement(statement, shape.identity.revision);
+}
+
+function otherAccountStatements(shape: Extract<ProjectShape, { kind: 'observed' }>): string {
+  return shape.projectAccount
+    .filter(entry => !PROJECT_ACCOUNT_KEYS.some(key => key === entry.key))
+    .map(entry => accountStatement(entry, shape.identity.revision))
+    .join('');
 }
 
 function singleChildOpening(
@@ -1060,6 +1071,7 @@ function sourceRow(source: ProjectShapeSource, index: number, revision: string):
   const outcome = source.record.outcome === 'classified'
     ? source.record.basis === 'path-only' ? 'path-only' : 'body-classified'
     : source.record.outcome;
+  const rootIndexNotRead = source.record.outcome === 'unavailable' && source.record.reason === 'root-index-not-read';
   const block = source.claim.epistemic.label === 'Observed' ? shapeClaimBlock(source.claim, revision) : undefined;
   const identityCell = block === undefined
     ? `<span>${escapeHtml(source.identity)}</span>`
@@ -1070,8 +1082,8 @@ function sourceRow(source: ProjectShapeSource, index: number, revision: string):
     : `${copyText('label.unknown')} — ${source.itemDenominator.unknown.unknownReason}${source.itemDenominator.unenumeratedHeadings === undefined ? '' : ` (unenumerated-heading: ${source.itemDenominator.unenumeratedHeadings})`}`;
   const classOutcomes = classOutcomesLine(source);
   const identityColumn = `<span class="source-record-label">${copy('label.source-record')} — ${escapeHtml(source.path)}</span><br>${identityCell}`;
-  const ruleColumn = `${escapeHtml(source.rule)} · ${source.pillar === undefined ? 'no pillar declared' : escapeHtml(source.pillar)}`;
-  const outcomeColumn = `${escapeHtml(outcome)} · ${escapeHtml(anchorText(source.anchor))} · ${digest === undefined ? `<small${copyAttr('sentence.no-body-read')}>${copy('sentence.no-body-read')}</small>` : `<code data-parity-field="shape-source-digest">${escapeHtml(shortDigest(digest))}</code>`}`;
+  const ruleColumn = `${escapeHtml(source.treePopulation?.pathPattern ?? source.rule)} · ${source.pillar === undefined ? 'no pillar declared' : escapeHtml(source.pillar)}`;
+  const outcomeColumn = `${escapeHtml(outcome)}${rootIndexNotRead ? ' (root-index-not-read)' : ''} · ${escapeHtml(anchorText(source.anchor))} · ${digest === undefined ? `<small${copyAttr('sentence.no-body-read')}>${copy('sentence.no-body-read')}</small>` : `<code data-parity-field="shape-source-digest">${escapeHtml(shortDigest(digest))}</code>`}`;
   return `<tr id="polaris-source-${escapeHtml(sourceSlug(source.path))}" data-polaris-source="${escapeHtml(source.claim.claimId)}"${block?.attrs ?? FACT}><td>${index + 1}</td><td><code data-parity-field="shape-source-path">${escapeHtml(source.path)}</code>${activeExactSources.has(source.identity) ? `<br>${exactTextLink(source.identity, source.path)}` : ''}</td><td>${identityColumn}</td><td>${ruleColumn}</td><td>${outcomeColumn}</td><td>${source.claim.epistemic.label === 'Observed' ? `<span data-claim-provenance="${escapeHtml(source.claim.claimId)}">${escapeHtml(denominator)}</span>` : unknownRoutes(source.claim, '')}${classOutcomes}<br>${claimTuple(source.claim)}</td></tr>`;
 }
 
@@ -1220,15 +1232,15 @@ function shapeClaims(shape: ProjectShape): readonly ProjectShapeClaim[] {
 
 /** The shape claims the page renders as their own tuples (syzygy-u05.4;
  * S4-F4), the rule the walkthrough preflight states: reconciled facts fold into their
- * account statements and project-account-section items into the account
- * itself; only contradictions render as fact claims. */
+ * account statements. A projected project-account item is shown as its
+ * statement; only contradictions render as fact claims. */
 function presentedClaims(shape: ProjectShape): readonly ProjectShapeClaim[] {
   if (shape.kind !== 'observed') return [shape.claim];
   return [
     shape.claim,
     ...shape.projectAccount.map((entry) => entry.claim),
     ...shape.sources.map((entry) => entry.claim),
-    ...shape.items.filter((entry) => entry.class !== 'project-account-section').map((entry) => entry.claim),
+    ...shape.items.filter((entry) => !itemHasAccountStatement(shape, entry)).map((entry) => entry.claim),
     ...EXTRACTION_CLASSES.map((cls) => shape.classes[cls].claim),
     ...shape.contradictions.map((entry) => entry.claim),
   ];
@@ -1304,7 +1316,7 @@ function shapeEvidence(shape: ProjectShape): string {
     ${tupleLine(shape.claim)}
     ${reasonCountsBlock(shape.claim.claimId, countReasonsOf(shapeClaims(shape).slice(1)))}
     ${onDemandCounts(shape.claim.claimId, escapeHtml(counts))}
-    <p${FACT}><small>Revision <code data-parity-field="shape-revision">${escapeHtml(identity.revision.slice(0, 12))}</code> (requested <code>${escapeHtml(identity.requestedRevision)}</code>), committed <code>${escapeHtml(identity.sourceClaimedInstant.instant)}</code>, captured <code>${escapeHtml(identity.capturedAt)}</code> by <code>${escapeHtml(identity.observer.observerId)}</code> ${escapeHtml(identity.observer.observerVersion)} under policy <code>${escapeHtml(identity.policy.policyId)}</code> ${escapeHtml(identity.policy.policyVersion)}; manifest <code data-parity-field="shape-manifest-digest">${escapeHtml(shortDigest(identity.manifestDigest))}</code>, observation <code data-parity-field="shape-observation-digest">${escapeHtml(shortDigest(identity.observationDigest))}</code>.</small></p>
+    <p${FACT}><small>Revision <code data-parity-field="shape-revision">${escapeHtml(identity.revision.slice(0, 12))}</code> (requested <code>${escapeHtml(identity.requestedRevision)}</code>), committed <code>${escapeHtml(identity.sourceClaimedInstant.instant)}</code>, captured <code>${escapeHtml(identity.capturedAt)}</code> by <code>${escapeHtml(identity.observer.observerId)}</code> ${escapeHtml(identity.observer.observerVersion)} under policy <code>${escapeHtml(identity.policy.policyId)}</code> ${escapeHtml(identity.policy.policyVersion)}; manifest <code data-parity-field="shape-manifest-digest">${escapeHtml(shortDigest(identity.manifestDigest))}</code>, profile <code data-parity-field="shape-profile-digest">${escapeHtml(identity.deterministicInputs.profileDigest)}</code>, observation <code data-parity-field="shape-observation-digest">${escapeHtml(shortDigest(identity.observationDigest))}</code>.</small></p>
     ${authorityLine(shape.authority)}
     ${discoveryLine(shape.discovery)}
     ${degradationLine(shape.degradation)}
@@ -1520,15 +1532,15 @@ function projectGroupBody(shape: ProjectShape, group: ProjectGroup, preface = ''
   }
   switch (group) {
     case 'overview':
-      return `${preface}${accountByKey(shape, 'purpose')}${proofStrip(shape)}${introductoryDiagram(shape)}${accountByKey(shape, 'promises')}${classBlock(shape, 'project-account-section', false)}`;
+      return `${preface}${accountByKey(shape, 'purpose')}${proofStrip(shape)}${introductoryDiagram(shape)}${accountByKey(shape, 'promises')}${otherAccountStatements(shape)}${classBlock(shape, 'project-account-section')}`;
     case 'boundaries':
-      return `${accountByKey(shape, 'refusals')}${classBlock(shape, 'principle', true)}`;
+      return `${accountByKey(shape, 'refusals')}${classBlock(shape, 'principle')}`;
     case 'architecture':
-      return `${accountByKey(shape, 'architecture')}${classBlock(shape, 'topology-component', true)}`;
+      return `${accountByKey(shape, 'architecture')}${classBlock(shape, 'topology-component')}`;
     case 'v1':
-      return `${capabilityGuide(shape)}${accountByKey(shape, 'v1-scope')}${accountByKey(shape, 'v1-success')}${classBlock(shape, 'success-criterion', true)}`;
+      return `${capabilityGuide(shape)}${accountByKey(shape, 'v1-scope')}${accountByKey(shape, 'v1-success')}${classBlock(shape, 'success-criterion')}`;
     case 'catalog':
-      return preface + CATALOG_CLASSES.map((cls) => classBlock(shape, cls, true, 'catalog')).join('');
+      return preface + CATALOG_CLASSES.map((cls) => classBlock(shape, cls, 'catalog')).join('');
   }
 }
 

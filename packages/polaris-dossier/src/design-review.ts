@@ -140,7 +140,7 @@ export function recomposedStandards(standards: BriefStandards | undefined): { re
 }
 
 /** The criteria the design packet carries: Syzygy's own text, with the reader standards the brief carried (version 1's by default). */
-export function designCriteria(runDir: string, audience: string, standards: ComposedStandards = { text: READER_STANDARDS, sha256: READER_STANDARDS_SHA256, packs: null }): readonly string[] {
+export function designCriteria(runDir: string, audience: string, standards: ComposedStandards = { text: READER_STANDARDS, sha256: READER_STANDARDS_SHA256, packs: null }, hasReport = false): readonly string[] {
   const named = standards.packs === null ? `${READER_STANDARDS_VERSION}, sha256 ${READER_STANDARDS_SHA256}`
     : `${READER_STANDARDS_VERSION}, technology dimensions from shape packs ${standards.packs.join(', ')}, sha256 ${standards.sha256}`;
   return [
@@ -151,6 +151,7 @@ export function designCriteria(runDir: string, audience: string, standards: Comp
     'A narrative page (index.html and the pages under poles/ and deep-dives/) has two views, and its HTML holds both: the reading view it opens to, whose labels, reason codes and evidence notes are visually hidden, and the evidence view, the same page at its #evidence-view target, where they show. Judge both. Ask of each such page: whether its opening states why the project exists; whether its lead uses the category term a software engineer knows; whether warnings sit in the one sentence and the appendix rather than in the reading text; whether the page is too long to read at one sitting; whether a list repeats a diagram instead of folding beneath it; and whether the page reads as a person explaining the project. Each failure is a finding against that page, advisory unless the page cannot be followed.',
     `Judge every page against the reader standards that follow too (${named}). For each standard a page fails, give a finding against that page whose message begins with the standard's identifier (RS-1 to RS-25), advisory unless the page cannot be followed; judge the technology-choices standards (RS-11, RS-12) on the page that holds, or should hold, that table. Where a standard and a criterion above differ, the criterion governs.`,
     standards.text,
+    ...(hasReport ? ['Run reports: the About this run navigation reaches How this dossier was made, Review, Size report and the final Appendix. Check that every available account is reachable by a stable section link; the report and each part begin with their answer and population counts; agent-reported and observed records stay distinct; comparison rows use labelled tables and long lists use counted disclosure; record identifiers stay reachable behind disclosure. Check keyboard access without script. An absent draft or review keeps its Unknown and reason.'] : []),
     'Pages: for every HTML page of the packet, give one pageReview row saying whether its rendering is acceptable, deficient or unresolved, with your reason.',
     `Findings: give every finding its severity (blocking or advisory), its deficient subject (${DEFICIENT_SUBJECTS.join(', ')}), the packet page it concerns as \`page\`, and a message. Declare \`readiness\` ready only when no finding is blocking and every page is acceptable.`,
     'Quote nothing in a reason or message: name the page and describe what you see. No span of this packet verifies a quotation, so Syzygy refuses a design verdict that carries one in the lead-in form.',
@@ -208,7 +209,7 @@ export function buildDesignPacket(input: { readonly run: string; readonly runId:
       excluded: `the element of every HTML page marked data-review-status-region="${REVIEW_STATUS_REGION}", and the ${MACHINE_VIEW_REGION_MEMBER} member of ${MACHINE_VIEW_FILE}: the only part a later render may change without retiring this review`,
     },
     files: [...outside.files].map(([file, content]) => ({ path: file, sha256: sha256(content), content })),
-    criteria: designCriteria(input.run, input.audience, standards.standards),
+    criteria: designCriteria(input.run, input.audience, standards.standards, outside.files.has('how-this-dossier-was-made.html')),
     verdictSchema: designVerdictSchemaDocument({ pinnedRevision: input.pinnedRevision }),
   };
   const bytes = `${JSON.stringify(packet, null, 2)}\n`;

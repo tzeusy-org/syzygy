@@ -598,7 +598,7 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
         .toEqual([{ kind: 'walk', at: '$.sections[0].walk', detail: 'a walk is {"figure", "steps"}, its steps a list of 2 to 12 {"element", "block"}' }]);
     }
     // An unknown schema version keeps its own findings: a schema finding at the walk, never a field-version one.
-    const unknown = walking({ ...plain, schemaVersion: 'polaris-dossier-local-draft-v22' }, { figure: 'f', steps: STEPS() });
+    const unknown = walking({ ...plain, schemaVersion: 'polaris-dossier-local-draft-v99' }, { figure: 'f', steps: STEPS() });
     expect((await findingsOf(A, unknown)).findings.filter((finding) => finding.at.startsWith('$.sections[0].walk')))
       .toEqual([{ kind: 'schema', at: '$.sections[0].walk', detail: 'is not a field of this form' }]);
   });
@@ -674,8 +674,9 @@ describe('walk advice on check\'s report (version 2.51, syzygy-3efd.35)', () => 
     const stored = fs.readFileSync(path.join(run, 'checks', 'rev-0.json'), 'utf8');
     expect([stored.includes('walkAdvice'), stored.includes('walk-step-restates-label')]).toEqual([false, false]);
     expect(fs.readFileSync(path.join(run, 'run-advice.json'), 'utf8').includes('walk-step-restates-label')).toBe(false);
-    // Version 2.58's walk coverage follows walk advice, the report's last member.
-    expect(Object.keys(report).slice(-3)).toEqual(['figureAdvice', 'walkAdvice', 'walkCoverage']);
+    // Version 2.58's walk coverage follows walk advice; version 2.76's glossary advice follows it, and version 2.78's term-order advice
+    // follows that, the report's last member.
+    expect(Object.keys(report).slice(-5)).toEqual(['figureAdvice', 'walkAdvice', 'walkCoverage', 'glossaryAdvice', 'termOrderAdvice']);
   });
 
   it('gives an explaining walk the member with no advisory, and a walk with a finding below it no step read', async () => {

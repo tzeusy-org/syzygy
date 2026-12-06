@@ -1,0 +1,37 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.44",
+  "date": "2026-11-29",
+  "ranAt": "fbedea2cff8a043ed12c0447a80a1252ab46678c",
+  "subject": {
+    "packages/polaris-dossier/src/brief.test.ts": "980d466131fd0d8fef751fc76812a375a3a5a8cbdcce551e91308a8043e5f851",
+    "packages/polaris-dossier/src/derive.test.ts": "a6cffed7829e1fc66185e27c04b89ee0e2c1c1b09366e164abcaa5b5e28691ef",
+    "packages/polaris-dossier/src/derive.ts": "5110edd32a196a3670b7fdd81947f36ca973c444f6882c5bd3f02fc7d4649735",
+    "packages/polaris-dossier/src/reader-standards.test.ts": "5e5fdc8ec7f418f24b9c609e7ef9d858559045e2236d5f335977fd140e6917f1",
+    "packages/polaris-dossier/src/shape-packs.test.ts": "933316b35212cc84951f128eb5895be4a5d34e7e6f981db5dc55edf69706b15f",
+    "packages/polaris-dossier/src/synthetic-shapes.test.ts": "abbf5b686a04c1e96a5dbf002f108d018e6e209fa254b4cf60e177937faa8cb7"
+  },
+  "command": "npx vitest run packages/polaris-dossier/src/shape-packs.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/derive.test.ts packages/polaris-dossier/src/synthetic-shapes.test.ts packages/polaris-dossier/src/reader-standards.test.ts --reporter=json",
+  "round": 4,
+  "method": "Round 4: each mutant replaces old with new once in the named file at ranAt, runs the five test files, and restores the file",
+  "mutants": [
+    {
+      "id": "dr-cli-bin-direct-main",
+      "file": "packages/polaris-dossier/src/derive.ts",
+      "old": "(parent === 'bin' && grandparent === 'src') || (grandparent",
+      "new": "(grandparent",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "matches exactly the stated forms, every name compared exactly, and lists them in code-unit order",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        }
+      ]
+    }
+  ],
+  "killed": 1,
+  "killedByAssertion": 1,
+  "total": 1,
+  "equivalent": 0,
+  "survivedNotEquivalent": []
+}

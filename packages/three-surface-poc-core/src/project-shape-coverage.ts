@@ -31,21 +31,20 @@ import {
   parseFailureExclusion,
   resourceLimitExclusion,
 } from './content-classification.js';
-import { EXTRACTION_CLASSES, SOURCE_RULE_NEEDS_ROOT_INDEX, type ExtractionClass, type ManifestSource } from './project-shape-manifest.js';
+import { EXTRACTION_CLASSES, sourceNeedsRootIndex, type ExtractionClass, type ManifestSource } from './project-shape-manifest.js';
 import {
-  CATALOG_HEADINGS,
   type ExtractedItem,
   type ExtractionFailure,
   type ExtractionFailureRecord,
   INERT_HOME,
   type LayerOrdinal,
   type LayerRow,
-  PROJECT_ACCOUNT_KEYS,
   ROSTER_HOME_TEMPLATE,
   type SourceExtraction,
   type StatedCount,
   type UnenumeratedHeading,
 } from './project-shape-extraction.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
 
 // ---------------------------------------------------------------------
 // Vocabulary.
@@ -106,19 +105,21 @@ const FACT_FAMILY_ROWS: Readonly<Record<string, LayerOrdinal>> = {
   'project-account': 1,
 };
 
-function factFamilyOf(fact: string): FactFamily | undefined {
+type ProjectionKeys = Pick<ProjectShapeProfile, 'catalogKeys' | 'projectAccountKeys'>;
+
+function factFamilyOf(fact: string, keys: ProjectionKeys): FactFamily | undefined {
   const [kind, second] = fact.split(':');
   if ((kind === 'item' || kind === 'count') && (EXTRACTION_CLASSES as readonly string[]).includes(second ?? '')) {
     return { kind, class: second as ExtractionClass };
   }
-  if (kind === 'catalog-count' && (CATALOG_HEADINGS as readonly string[]).includes(fact.slice('catalog-count:'.length))) return { kind };
-  if (kind === 'project-account' && (PROJECT_ACCOUNT_KEYS as readonly string[]).includes(fact.slice('project-account:'.length))) return { kind };
+  if (kind === 'catalog-count' && keys.catalogKeys.includes(fact.slice('catalog-count:'.length))) return { kind };
+  if (kind === 'project-account' && keys.projectAccountKeys.includes(fact.slice('project-account:'.length))) return { kind };
   return undefined;
 }
 
 // The layer row that owns a fact, or undefined for a fact outside the grammar.
-function factFamilyRow(fact: string): LayerOrdinal | undefined {
-  const family = factFamilyOf(fact);
+function factFamilyRow(fact: string, keys: ProjectionKeys): LayerOrdinal | undefined {
+  const family = factFamilyOf(fact, keys);
   if (family === undefined) return undefined;
   return FACT_FAMILY_ROWS[family.kind === 'item' || family.kind === 'count' ? `${family.kind}:${family.class}` : family.kind];
 }
@@ -349,6 +350,7 @@ interface ReconcileInput {
   readonly population: ReadonlySet<string>;
   // Declared keys of admitted roster identities: row 6 expands only to these.
   readonly rosterKeys: ReadonlySet<string>;
+  readonly projectionKeys?: ProjectionKeys;
 }
 
 function considerRule(
@@ -359,12 +361,14 @@ function considerRule(
 ): { readonly outcome: 'applied'; readonly winner: Declaration } | { readonly outcome: RuleRejection } {
   const { population } = input;
   if (!population.has(rule.anchor.path)) return { outcome: 'anchor-not-in-population' };
-  if (factFamilyRow(fact) !== rule.ordinal) return { outcome: 'fact-out-of-scope' };
+  if (factFamilyRow(fact, input.projectionKeys ?? BUILT_IN_PROJECT_SHAPE_PROFILE) !== rule.ordinal) return { outcome: 'fact-out-of-scope' };
   const homes = expandedHomes(rule, input.rosterKeys);
   if (homes.length === 0) return { outcome: 'home-inert' };
   const applied = homes.filter((home) => [...population].some((path) => underHome(path, home)));
   if (applied.length === 0) return { outcome: 'home-not-applied' };
-  const under = declarations.filter((d) => d.anchors.length > 0 && d.anchors.every((a) => applied.some((home) => underHome(a.path, home))));
+  // Root-summary counts are stated declarations without owning-layer authority.
+  const under = declarations.filter((d) => d.basis !== 'stated-summary' && d.anchors.length > 0
+    && d.anchors.every((a) => applied.some((home) => underHome(a.path, home))));
   if (under.length === 0) return { outcome: 'no-declaration-under-home' };
   if (under.length > 1) return { outcome: 'more-than-one-declaration-under-home' };
   return { outcome: 'applied', winner: under[0] as Declaration };
@@ -421,6 +425,8 @@ interface CoverageInput {
   // there is no seam for injected facts or rules.
   readonly sources: readonly CoverageSourceInput[];
   readonly policy?: SecretClassificationPolicy;
+  readonly projectionKeys?: ProjectionKeys;
+  readonly unreadableClasses?: readonly ExtractionClass[];
   readonly discoveryUncertainties?: readonly {
     readonly classes: readonly ExtractionClass[];
     readonly unknown: FixedUnknown;
@@ -570,6 +576,12 @@ function rootDisclosures(
   return { precedence, rootSummary };
 }
 
+// A root whose grammar fails was still read if its body was admitted and
+// classification and extraction stayed within limits.
+export function rootIndexBodyRead(entry: CoverageSourceInput | undefined): boolean {
+  return entry !== undefined && entry.record.outcome === 'classified' && entry.record.basis === 'body' && entry.value?.kind !== 'over-limit';
+}
+
 export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCoverage {
   const policy = input.policy ?? PWB_SECRET_POLICY;
   const sources = input.sources.map((entry) => sourceCoverage(entry, policy));
@@ -587,14 +599,12 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
     population.add(entry.source.path);
     for (const item of entry.value.items) admitted.push({ item, anchor: anchorOf(item, entry.record.contentDigest) });
   }
-  // The root index is read when its body is: admitted and within limits. A
-  // root whose grammar fails is still read.
-  const rootEntry = input.sources.find((entry) => entry.source.rule === 'root-index');
-  const rootIndexRead = rootEntry !== undefined && rootEntry.record.outcome === 'classified' && rootEntry.record.basis === 'body' && rootEntry.value?.kind !== 'over-limit';
-  const independentOfRoot = (path: string): boolean => input.sources.some((entry) => entry.source.path === path && !SOURCE_RULE_NEEDS_ROOT_INDEX[entry.source.rule]);
-  const populationWithoutReadRootIndex = !rootIndexRead && input.sources.some((entry) => !SOURCE_RULE_NEEDS_ROOT_INDEX[entry.source.rule]);
+  const rootIndexRead = rootIndexBodyRead(input.sources.find((entry) => entry.source.rule === 'root-index'));
+  const independentPaths = new Set(input.sources.filter(({ source }) => !sourceNeedsRootIndex(source)).map(({ source }) => source.path));
+  const populationWithoutReadRootIndex = !rootIndexRead && independentPaths.size > 0;
   const rosterKeys = new Set(admitted.filter((a) => a.item.class === 'roster-identity').map((a) => a.item.key));
-  const reconcile: ReconcileInput = { rules, population, rosterKeys };
+  const projectionKeys = input.projectionKeys ?? BUILT_IN_PROJECT_SHAPE_PROFILE;
+  const reconcile: ReconcileInput = { rules, population, rosterKeys, projectionKeys };
 
   // Item identities: one fact per (class, key); a duplicate declaration of
   // an identity is a conflict whatever its statement says.
@@ -644,6 +654,7 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
     const reasons = [...new Set([
       ...unknownSources.map((s) => (outcomeOf(s) as Extract<ClassDenominator, { kind: 'unknown' }>).unknownReason),
       ...discoveryUnknowns.map((entry) => entry.unknown.unknownReason),
+      ...(unknownSources.length === 0 && input.unreadableClasses?.includes(cls) ? ['mapping-coverage-absent' as const] : []),
     ])];
     const unenumeratedCount = sources.reduce((sum, s) => sum + s.unenumeratedHeadings.filter((heading) => heading.class === cls).length, 0);
     const declared = ofClass.length;
@@ -655,7 +666,7 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
       unknown: count('unknown'),
       contradicted: count('contradicted'),
       sourcesWithUnknownDenominator: unknownSources.length,
-      withoutReadRootIndex: !rootIndexRead && sources.some((s) => s.extractionClasses.includes(cls) && independentOfRoot(s.path)),
+      withoutReadRootIndex: !rootIndexRead && sources.some((s) => s.extractionClasses.includes(cls) && independentPaths.has(s.path)),
       discoveryUnknown: discoveryUnknowns.length,
       denominator: reasons.length === 0 ? { kind: 'known', value: declared } : { kind: 'unknown', reasons, ...(unenumeratedCount === 0 ? {} : { unenumerated: { reason: 'unenumerated-heading' as const, headings: unenumeratedCount } }) },
     };
@@ -679,12 +690,10 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
     facts.push(reconcileFact(fact, declarations, reconcile, false));
   }
 
-  // The nine derived catalog counts (`catalog-count:<catalog-key>`): one per
-  // literal V1 catalog heading, anchored at that heading, counting the
-  // catalog entries declared under it. The root summary's stated Staffers
-  // and Butlers counts join their facts as further declarations.
+  // One derived count per selected catalog key, anchored at its heading.
+  // Any admitted root summary count for the same key joins its declarations.
   const catalogReasons = classes['catalog-entry'].denominator.kind === 'unknown' ? classes['catalog-entry'].denominator.reasons : [];
-  for (const key of CATALOG_HEADINGS) {
+  for (const key of projectionKeys.catalogKeys) {
     const fact = catalogCountFact(key);
     const derived: Declaration[] = [];
     for (const entry of input.sources) {
@@ -709,9 +718,8 @@ export function buildProjectShapeCoverage(input: CoverageInput): ProjectShapeCov
     facts.push(reconcileFact(fact, declarations, reconcile, false));
   }
 
-  // The six project-account facts: each admitted `project-account-section`
-  // item's statement, under the registry's `project-account:<key>` family.
-  for (const key of PROJECT_ACCOUNT_KEYS) {
+  // Each selected project-account fact retains the matching admitted declarations.
+  for (const key of projectionKeys.projectAccountKeys) {
     const fact = projectAccountFact(key);
     const declarations: Declaration[] = admitted
       .filter((a) => a.item.class === 'project-account-section' && a.item.key === key)

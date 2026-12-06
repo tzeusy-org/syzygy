@@ -13,9 +13,11 @@
 //   node scripts/dossier_corpus.mjs --survey <owner/name> <40-hex commit>
 //       read the pinned commit's tree listing with `gh api repos/<owner/name>/git/trees/<commit>?recursive=1` (read only: paths,
 //       modes and sizes, never a blob body) and print the entry's survey object: blob count, summed size, and the server-entry,
-//       docs-tree, root-README and package-manifest traits as the structure record's own rules (derive.ts) give them over the
-//       listing. A truncated listing is refused: the survey would undercount. Paths are never printed
+//       cli-entry, library-entry (corpus format 2, syzygy-3efd.99), docs-tree, root-README and package-manifest traits as the
+//       structure record's own rules (derive.ts) give them over the listing. A truncated listing is refused: the
+//       survey would undercount. Paths are never printed
 //
+// --file defaults to the latest corpus version, dossier-corpus-v2.json; pass --file for version 1.
 // Run `npm run build` first: the corpus module and the structure rules are loaded from this checkout's dist. The mechanism version is
 // taken over the working tree: record it from a clean checkout at a named commit.
 import { execFileSync } from 'node:child_process';
@@ -24,7 +26,7 @@ import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_FILE = 'docs/polaris-generation/dossier-corpus-v1.json';
+const DEFAULT_FILE = 'docs/polaris-generation/dossier-corpus-v2.json';
 const DIST = path.join(ROOT, 'packages/polaris-dossier/dist');
 const load = async (name) => import(pathToFileURL(path.join(DIST, name)).href);
 
@@ -100,6 +102,8 @@ async function survey(argv) {
     files: blobs.length,
     bytes,
     serverEntry: record.traits.serverEntry.holds,
+    cliEntry: record.traits.cliEntry.holds,
+    libraryEntry: record.traits.libraryEntry.holds,
     docsTree: record.traits.docsTree.matched,
     rootReadme: blobs.some((blob) => !blob.path.includes('/') && ROOT_README.test(blob.path)),
     packages: record.traits.packages.shape,

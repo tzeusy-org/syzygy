@@ -1,0 +1,59 @@
+{
+  "source": "2a3a3af6b52204594acbf0540570c80eecc2d273",
+  "tree": "788d61ff63e776d76cd34d45aa5e1dc8474a6259",
+  "controlTests": 36,
+  "controlBeforeSha256": "72638ce1be9877de0575582f676c014e312bd449554346c52bf0b92d431ce340",
+  "controlAfterSha256": "7b060b0e6809fdc87dbbc03c0462a8a689dc4352dc6c4099f652790dae20906a",
+  "mutants": [
+    {
+      "id": "exact-stem",
+      "path": "packages/polaris-dossier/src/test-names-recognize.ts",
+      "old": "return JS_TEST_CALL.stems.some((s) => s === stem)\n    || JS_TEST_CALL.stemSuffixes",
+      "new": "return JS_TEST_CALL.stemSuffixes",
+      "commit": "2a3a3af6b52204594acbf0540570c80eecc2d273",
+      "expectedAssertion": "test.js: expected false to be true",
+      "exitCode": 1,
+      "logSha256": "3b5143e49f64701b550f104249fd39a2a082560cec9990c1d43eecdc225c07c6"
+    },
+    {
+      "id": "top-level-test",
+      "path": "packages/polaris-dossier/src/test-names-recognize.ts",
+      "old": "    || JS_TEST_CALL.topLevelDirectories.some((s) => s === directories[0])\n",
+      "new": "",
+      "commit": "2a3a3af6b52204594acbf0540570c80eecc2d273",
+      "expectedAssertion": "test/foo.js: expected false to be true",
+      "exitCode": 1,
+      "logSha256": "45aa55146d6248b283c5d9de9aafadb58bdcd3f3a86525825f2dc158f821e95d"
+    },
+    {
+      "id": "recorded-version",
+      "path": "packages/polaris-dossier/src/derive-rules.ts",
+      "old": "id: 'js-test-call', version: 2,",
+      "new": "id: 'js-test-call', version: 1,",
+      "commit": "2a3a3af6b52204594acbf0540570c80eecc2d273",
+      "expectedAssertion": "AssertionError: expected",
+      "exitCode": 1,
+      "logSha256": "2f75cb661cc4a5109d2b522b8a2bbb8b2e19bd85d08d6014ce8b2cc3bfbe25c3"
+    },
+    {
+      "id": "closed-appendix",
+      "path": "apps/three-surface-poc/src/polaris-generation/dossier-test-names.ts",
+      "old": "<details class=\"details test-names-appendix\">",
+      "new": "<details class=\"details test-names-appendix\" open>",
+      "commit": "2a3a3af6b52204594acbf0540570c80eecc2d273",
+      "expectedAssertion": "\"open\": true",
+      "exitCode": 1,
+      "logSha256": "abdc85f7668e90fbf2fe2594c7f313f67e7532039b6852937866e44f126ce707"
+    },
+    {
+      "id": "omitted-primary-reason",
+      "path": "packages/polaris-dossier/src/test-names.ts",
+      "old": "for (const [index, file] of files.entries())",
+      "new": "for (const [index, file] of files.slice(0, TEST_NAMES_READ_LIMIT).entries())",
+      "commit": "2a3a3af6b52204594acbf0540570c80eecc2d273",
+      "expectedAssertion": "counts each primary Unknown reason before capping the file list",
+      "exitCode": 1,
+      "logSha256": "b6cd87e052b9a565f26e03a0be001ac25d6a753271f8e9ace7f1759f97bc82b7"
+    }
+  ]
+}

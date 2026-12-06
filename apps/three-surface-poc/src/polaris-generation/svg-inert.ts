@@ -10,11 +10,14 @@
  * `escape` emits. It is not a general SVG or XML parser.
  */
 
-const ELEMENTS = new Set(['svg', 'defs', 'marker', 'g', 'rect', 'path', 'text', 'tspan', 'title']);
+// A state figure's numbered badge (version 2.67) is a `circle`: a static shape with a centre and a radius, as inert as a `rect`.
+const ELEMENTS = new Set(['svg', 'defs', 'marker', 'g', 'rect', 'path', 'text', 'tspan', 'title', 'circle']);
 /** Exactly the attributes `renderDiagramSvg` emits (diagram-layout.ts). */
 const ATTRIBUTES = new Set([
   'xmlns', 'viewBox', 'role', 'aria-labelledby', 'aria-describedby', 'id', 'class',
   'x', 'y', 'dy', 'width', 'height', 'rx', 'd',
+  // A state figure's badge (version 2.67): its centre and radius, numbers the layout computes.
+  'cx', 'cy', 'r',
   'refX', 'refY', 'markerWidth', 'markerHeight', 'orient', 'marker-end', 'text-anchor',
   // The derived figure's element identities (version 2.3): inert data, an identity Syzygy wrote (`_tree-root`, `_tree-unit-<k>`, ...).
   'data-derived-id',
@@ -32,6 +35,13 @@ const ATTRIBUTES = new Set([
   // A v15 view's base element and its display-name line (version 2.35): the provenance word (`computed` or `curated`), and the name's
   // claim identity `<diagram>:name:<k>`, built from an identity the value pattern below checks again, never a draft's free text.
   'data-visual-provenance', 'data-name',
+  // Quantitative figures use the closed metadata of their screened projection.
+  'data-chart-slot', 'data-chart-segment', 'data-chart-from', 'data-chart-to',
+  'data-chart-freshness', 'data-challenge-pending', 'data-evidence-tier', 'data-evidence-sibling', 'data-document-role',
+  'data-chart-basis', 'data-chart-amount', 'data-chart-anchor', 'data-chart-tiny', 'data-chart-endpoint',
+  'data-chart-members', 'data-chart-member-count', 'data-chart-composition', 'data-chart-stack',
+  'data-chart-expected-slots', 'data-chart-aggregate-unavailable', 'data-chart-first-unavailable',
+  'data-chart-provenance', 'data-citation-state', 'data-surface-state',
 ]);
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 /** Attribute values the renderer emits: numbers, path commands, ids, class names. */
@@ -43,6 +53,9 @@ const LOCAL_URL = /url\(#([A-Za-z0-9_-]+)\)/gu;
 const TOKEN = /<(\/?)([A-Za-z][A-Za-z0-9:-]*)((?:\s+[^\s=/>"']+="[^"]*")*)\s*(\/?)>|[^<>]+/uy;
 const ATTRIBUTE = /\s+([^\s=/>"']+)="([^"]*)"/gu;
 const TEXT_ENTITY = /&(?!(?:amp|lt|gt|quot|#39);)/u;
+const CHART_SLOT = 'chart-[1-9][0-9]*-sample-[1-9][0-9]*-series-[1-9][0-9]*';
+const CHART_SLOT_VALUE = new RegExp('^' + CHART_SLOT + '$', 'u');
+const CHART_DATA_VALUE = /^%7B(?:[A-Za-z0-9_.-]|%[0-9A-F]{2})+%7D$/u;
 
 /** The one form each witness attribute's value takes: a fact identity Syzygy wrote (`_tree-contains-1`, `_manifest-2`, `_import-3`), a rule
  * identity, a version, and the one state `corroborated` (version 2.49). */
@@ -51,6 +64,28 @@ const WITNESS_VALUES: Readonly<Record<string, RegExp>> = {
   'data-witness-rule': /^[a-z]+(?:-[a-z]+)*$/u,
   'data-witness-rule-version': /^[1-9][0-9]*$/u,
   'data-witness-state': /^corroborated$/u,
+  'data-chart-slot': CHART_SLOT_VALUE,
+  'data-chart-segment': /^chart-[1-9][0-9]*-segment-[1-9][0-9]*-[1-9][0-9]*$/u,
+  'data-chart-from': CHART_SLOT_VALUE,
+  'data-chart-to': CHART_SLOT_VALUE,
+  'data-chart-first-unavailable': CHART_SLOT_VALUE,
+  'data-chart-freshness': /^(?:current-pinned-evaluation|as-of-evaluation|stale|unknown)$/u,
+  'data-challenge-pending': /^(?:true|false)$/u,
+  'data-evidence-tier': /^(?:gate-backed|report-fact|reduced-fidelity|asserted-by-worker|declared-only|suspended)$/u,
+  'data-evidence-sibling': /^(?:dismissed-by-decision|unadopted-draft|editorial-draft)$/u,
+  'data-document-role': /^presentation-artifact$/u,
+  'data-chart-provenance': /^chart-curated$/u,
+  'data-citation-state': /^non-citable$/u,
+  'data-surface-state': /^editorial-draft$/u,
+  'data-chart-basis': /^(?:computed|authored)$/u,
+  'data-chart-amount': /^(?:0|-?(?:(?:[1-9][0-9]{0,11})(?:\.[0-9]{0,17}[1-9])?|0\.[0-9]{0,17}[1-9]))$/u,
+  'data-chart-tiny': /^true$/u,
+  'data-chart-endpoint': /^chart-[1-9][0-9]*-sample-[1-9][0-9]*-(?:positive|negative)$/u,
+  'data-chart-members': new RegExp('^' + CHART_SLOT + '(?: ' + CHART_SLOT + '){0,3}$', 'u'),
+  'data-chart-member-count': /^[1-4]$/u,
+  'data-chart-stack': /^chart-[1-9][0-9]*-sample-[1-9][0-9]*$/u,
+  'data-chart-expected-slots': /^[2-4]$/u,
+  'data-chart-aggregate-unavailable': /^(?:member|overlap|bounds)$/u,
 };
 
 function unsafe(): never {
@@ -66,7 +101,8 @@ function assertAttribute(element: string, name: string, value: string, isRoot: b
     return;
   }
   if (/javascript:|vbscript:|data:|https?:/iu.test(value) || value.includes('&')) unsafe();
-  if (!(name === 'data-name' ? NAME_VALUE : VALUE).test(value)) unsafe();
+  const grammar = name === 'data-chart-anchor' || name === 'data-chart-composition' ? CHART_DATA_VALUE : name === 'data-name' ? NAME_VALUE : VALUE;
+  if (!grammar.test(value)) unsafe();
   // A witness attribute holds one closed form whatever else `VALUE` admits: words in it would be text no screen read (syzygy-3efd.89).
   const closed = WITNESS_VALUES[name];
   if (closed !== undefined && !closed.test(value)) unsafe();

@@ -1,0 +1,44 @@
+{
+  "basis": "Numeric projection of the supplied closed Execution Records. Stored values are Inferred.",
+  "runs": [
+    {
+      "runId": "run-0123456789abcdef0123456789abcdef",
+      "closedAt": "2026-12-03T00:00:00.000Z",
+      "label": "Inferred",
+      "elapsedMs": {
+        "label": "Unknown",
+        "why": "step-measures-unavailable"
+      },
+      "tokens": {
+        "label": "Unknown",
+        "why": "session-usage-not-recorded"
+      },
+      "money": {
+        "label": "Unknown",
+        "why": "no-price-receipt"
+      },
+      "pairedReviewRounds": {
+        "fidelity": {
+          "label": "Unknown",
+          "why": "step-measures-unavailable"
+        },
+        "design": {
+          "label": "Unknown",
+          "why": "step-measures-unavailable"
+        }
+      },
+      "operatorActions": {
+        "label": "Unknown",
+        "why": "no-people-measurement-in-record"
+      },
+      "operatorMinutes": {
+        "label": "Unknown",
+        "why": "no-people-measurement-in-record"
+      },
+      "panelMinutes": {
+        "label": "Unknown",
+        "why": "no-people-measurement-in-record"
+      }
+    }
+  ]
+}

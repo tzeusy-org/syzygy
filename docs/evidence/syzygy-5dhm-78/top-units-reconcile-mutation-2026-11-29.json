@@ -1,5 +1,5 @@
 {
-  "commit": "edbcaad73fd55bf54aaac007f04b76d793c5f86e",
+  "commit": "a405a5ba6bb3d1cdb453d647045b2f5b2113b323",
   "script": "docs/evidence/syzygy-5dhm-78/top_units_reconcile_mutation.py",
   "baseline": {
     "python3 scripts/check_spec_reconciliation.py --check": {
@@ -13,8 +13,8 @@
     {
       "mutant": "status-count-off",
       "path": "PROJECT-STATUS.md",
-      "old": "Polaris has 39 requirements and 730 scenarios.",
-      "new": "Polaris has 39 requirements and 729 scenarios.",
+      "old": "Polaris has 39 requirements and 762 scenarios.",
+      "new": "Polaris has 39 requirements and 761 scenarios.",
       "command": "python3 scripts/check_spec_reconciliation.py --check",
       "expected": "does not declare the exact top-unit coverage census",
       "exit": 1,
@@ -23,8 +23,8 @@
     {
       "mutant": "status-count-off-counter",
       "path": "PROJECT-STATUS.md",
-      "old": "Polaris has 39 requirements and 730 scenarios.",
-      "new": "Polaris has 39 requirements and 729 scenarios.",
+      "old": "Polaris has 39 requirements and 762 scenarios.",
+      "new": "Polaris has 39 requirements and 761 scenarios.",
       "command": "python3 scripts/count_polaris_effective_scenarios.py",
       "expected": "top-unit coverage count differs",
       "exit": 1,
@@ -33,7 +33,7 @@
     {
       "mutant": "status-route-old-id",
       "path": "PROJECT-STATUS.md",
-      "old": "is agent-adopted in A-362.",
+      "old": "is agent-adopted in A-363.",
       "new": "is agent-adopted in A-361.",
       "command": "python3 scripts/check_spec_reconciliation.py --check",
       "expected": "does not route top-unit coverage v2.84",
@@ -103,8 +103,8 @@
     {
       "mutant": "projection-skips-tuc",
       "path": "scripts/check_spec_reconciliation.py",
-      "old": "                                                                                                        findings.append(\"POLARIS top-unit coverage: selected census projections disagree\")\n                                                                                                    selected_population = by_id\n",
-      "new": "                                                                                                        findings.append(\"POLARIS top-unit coverage: selected census projections disagree\")\n",
+      "old": "                                                                                                                    findings.append(\"POLARIS top-unit coverage: selected census projections disagree\")\n                                                                                                                selected_population = by_id\n",
+      "new": "                                                                                                                    findings.append(\"POLARIS top-unit coverage: selected census projections disagree\")\n",
       "command": "python3 scripts/check_spec_reconciliation.py --check",
       "expected": "selected census differs",
       "exit": 1,

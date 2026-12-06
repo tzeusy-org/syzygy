@@ -19,6 +19,7 @@ import { PRODUCER_UNKNOWN_REASONS, unknown as unknownEpistemic } from './epistem
 import type { ClassDenominator, ItemCoverage, ReconciledFact } from './project-shape-coverage.js';
 import { PWB_FAILURE_STATES, type ObservationDegradation } from './project-shape-observation.js';
 import { PWB_RESOURCE_LIMITS } from './project-shape-observation.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
 import type { PwbResourceLimits } from './pwb-types.js';
 import type { ProposedWorkCurrentAuthority } from './proposed-work.js';
 import {
@@ -194,14 +195,17 @@ interface Fixture {
   readonly failRevParse?: boolean;
   readonly failLsTree?: boolean;
   readonly dropFromTree?: readonly string[];
+  readonly failFirstBlobFor?: string;
+  readonly modes?: Readonly<Record<string, string>>;
 }
 
 function fixture(input: Fixture) {
   const bytes = new Map(Object.entries(input.texts).map(([path, text]) => [path, encoder.encode(text)]));
   const entries: GitTreeEntry[] = [...bytes.entries()]
     .filter(([path]) => !(input.dropFromTree ?? []).includes(path))
-    .map(([path, body]) => ({ mode: '100644', type: 'blob', objectId: sha1Blob(body), sizeBytes: body.byteLength, path }));
+    .map(([path, body]) => ({ mode: input.modes?.[path] ?? '100644', type: 'blob', objectId: sha1Blob(body), sizeBytes: body.byteLength, path }));
   const byOid = new Map(entries.map((entry) => [entry.objectId, bytes.get(entry.path) as Uint8Array]));
+  let firstFailure = entries.find((entry) => entry.path === input.failFirstBlobFor)?.objectId;
   const listing = entries.map((e) => `${e.mode} ${e.type} ${e.objectId} ${String(e.sizeBytes).padStart(7)}\t${e.path}\x00`).join('');
   const calls: string[][] = [];
   const runGit = (args: readonly string[]): Uint8Array => {
@@ -217,6 +221,10 @@ function fixture(input: Fixture) {
         if (input.failLsTree === true) throw new Error('fatal: not a tree object');
         return encoder.encode(listing);
       case 'cat-file': {
+        if (firstFailure !== undefined && args[2] === firstFailure) {
+          firstFailure = undefined;
+          throw new Error('fixture: first blob read failed');
+        }
         const body = byOid.get(args[2] ?? '');
         if (body === undefined) throw new Error(`fixture has no object ${args[2] ?? ''}`);
         return body;
@@ -250,13 +258,19 @@ const REJECTING: BodyReadAuthorityEvaluation = {
   contradiction: { clause: 'RFC3-16(a)', definedTerm: 'authorization-bearing governance artifact', statement: 'No effective act.', failing: [] },
 };
 
-function build(input: Fixture & { authority?: BodyReadAuthorityEvaluation; revision?: string; limits?: Partial<PwbResourceLimits> }) {
+function build(input: Fixture & {
+  authority?: BodyReadAuthorityEvaluation;
+  revision?: string;
+  limits?: Partial<PwbResourceLimits>;
+  profile?: ProjectShapeProfile;
+}) {
   const git = fixture(input);
   const shape = buildProjectShape({
     authority: input.authority ?? ADMITTING,
     revision: input.revision ?? 'main',
     capturedAt: CAPTURED_AT,
     runGit: git.runGit,
+    ...(input.profile === undefined ? {} : { profile: input.profile }),
     ...(input.limits === undefined ? {} : { resourceLimits: { ...PWB_RESOURCE_LIMITS, ...input.limits } }),
   });
   return { shape, calls: git.calls, entries: git.entries };
@@ -462,6 +476,170 @@ describe('observation failures stay Unknown with the registry reason', () => {
     if (shape.kind !== 'observation-failed') return;
     expect(shape.failure.failureState).toBeUndefined();
     expect(shape.failure.reason).toBe('source-uncaptured-or-unreachable');
+  });
+});
+
+describe('the selected Phase-B root dependency', () => {
+  const root = 'workspace/ROOT.md';
+  const dependent = 'retained/delta/settings.toml';
+  const independent = 'roster/atlas/butler.toml';
+  const baseline = 'openspec/specs/alpha/spec.md';
+  const profile: ProjectShapeProfile = {
+    ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+    rootIndex: root,
+    treePopulations: [
+      { rule: 'roster-tree', pathPattern: 'retained/<key>/settings.toml' },
+      { rule: 'roster-tree', pathPattern: 'roster/<key>/butler.toml', rootIndexRequired: false },
+      { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md', rootIndexRequired: true },
+    ],
+  };
+  const texts = {
+    'about/README.md': '# The old root is a decoy',
+    [root]: '# The selected root',
+    [dependent]: '[butler]\nname = "Delta"\n',
+    [independent]: '[butler]\nname = "Atlas"\n',
+    [baseline]: '# Alpha',
+  };
+  const refusedRoot = '# Root with an invalid Markdown context\n```\n';
+  const unavailable = {
+    outcome: 'unavailable',
+    reason: 'root-index-not-read',
+    unknown: { unknownReason: 'source-uncaptured-or-unreachable' },
+  };
+
+  it.each(['missing', 'refused'] as const)('keeps the full population when the selected root is %s', (rootState) => {
+    const { shape, calls } = build({
+      profile,
+      texts: rootState === 'refused' ? { ...texts, [root]: refusedRoot } : texts,
+      dropFromTree: rootState === 'missing' ? [root] : [],
+    });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.sources.map((source) => source.path)).toEqual([baseline, dependent, independent, root]);
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['roster-identity', 'atlas']]);
+    const byPath = new Map(shape.sources.map((source) => [source.path, source]));
+    expect(byPath.get(dependent)).toMatchObject({
+      treePopulation: { pathPattern: 'retained/<key>/settings.toml', key: 'delta', rootIndexRequired: true },
+      record: unavailable,
+      itemDenominator: { kind: 'unknown' },
+      classOutcomes: [{ class: 'roster-identity', denominator: { kind: 'unknown' } }],
+    });
+    expect(byPath.get(baseline)).toMatchObject({
+      treePopulation: { pathPattern: 'openspec/specs/<key>/spec.md', key: 'alpha', rootIndexRequired: true },
+      record: unavailable,
+      itemDenominator: { kind: 'unknown' },
+      classOutcomes: [{ class: 'baseline-spec', denominator: { kind: 'unknown' } }],
+    });
+    expect(byPath.get(independent)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.classes['roster-identity']).toMatchObject({ declared: 1, sourcesWithUnknownDenominator: 1, withoutReadRootIndex: true });
+    expect(shape.classes['baseline-spec']).toMatchObject({ declared: 0, sourcesWithUnknownDenominator: 1, withoutReadRootIndex: false });
+    const readBodies = rootState === 'refused' ? [refusedRoot, texts[independent], refusedRoot] : [texts[independent]];
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      readBodies.map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('admits the dependent body and path-only identity once the selected root body was read', () => {
+    const { shape, calls } = build({ profile, texts, limits: { maxParsePassesPerSource: 14 } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(true);
+    expect(shape.limitBreaches).toEqual([]);
+    expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([
+      ['baseline-spec', 'alpha'], ['roster-identity', 'delta'], ['roster-identity', 'atlas'],
+    ]);
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent], texts[dependent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('keeps the earlier independent read within a one-source Phase-B budget', () => {
+    const { shape, calls } = build({ profile, texts, limits: { maxSources: 1 } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.limitBreaches).toContainEqual({ limit: 'maxSources', declared: 1, observed: 2, path: root });
+    const byPath = new Map(shape.sources.map((source) => [source.path, source]));
+    expect(byPath.get(dependent)?.record).toMatchObject(unavailable);
+    expect(byPath.get(baseline)?.record).toMatchObject(unavailable);
+    expect(byPath.get(independent)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['roster-identity', 'atlas']]);
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('admits selected dependent items if the exact root is recovered in Phase B', () => {
+    const { shape, calls } = build({ profile, texts, failFirstBlobFor: root });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(true);
+    expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject({ outcome: 'classified', basis: 'path-only' });
+    expect(shape.sources.find((source) => source.path === dependent)).toMatchObject({
+      record: { outcome: 'classified', basis: 'body' },
+      itemDenominator: { kind: 'known', value: 1 },
+    });
+    expect(shape.items.find((item) => item.key === 'delta')).toMatchObject({
+      class: 'roster-identity', state: 'modeled', anchors: [{ path: dependent, line: 2 }],
+    });
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent], texts[root], texts[dependent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('preserves named-source admission when an additional tree rule needs a late root', () => {
+    const namedSource = 'workspace/lay-and-land/components.md';
+    const corpus = {
+      ...texts,
+      [root]: '[Lay and Land](lay-and-land/)\n',
+      'workspace/lay-and-land/README.md': '[Components](components.md)\n',
+      [namedSource]: COMPONENTS,
+    };
+    const shape = observed({ profile, texts: corpus, limits: { maxParsePassesPerSource: 13 } });
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.sources.find((source) => source.path === baseline)?.record).toMatchObject(unavailable);
+    expect(shape.sources.find((source) => source.path === namedSource)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.find((item) => item.class === 'topology-component')).toMatchObject({ key: '1:Daemon' });
+  });
+
+  it.each([9, 13])('withholds both dependent sources when the Phase-B root exceeds %i parse passes', (cap) => {
+    const { shape, calls } = build({ profile, texts, limits: { maxParsePassesPerSource: cap } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.rootIndexRead).toBe(false);
+    expect(shape.limitBreaches).toEqual([{ limit: 'maxParsePassesPerSource', declared: cap, observed: cap + 1, path: root }]);
+    const byPath = new Map(shape.sources.map((source) => [source.path, source]));
+    for (const path of [dependent, baseline]) {
+      expect(byPath.get(path)).toMatchObject({ record: unavailable, itemDenominator: { kind: 'unknown' } });
+    }
+    expect(byPath.get(independent)?.record).toMatchObject({ outcome: 'classified', basis: 'body' });
+    expect(shape.items.map(({ class: cls, key }) => [cls, key])).toEqual([['roster-identity', 'atlas']]);
+    expect(calls.filter((args) => args[0] === 'cat-file').map((args) => args[2])).toEqual(
+      [texts[root], texts[independent]].map((text) => sha1Blob(encoder.encode(text))),
+    );
+  });
+
+  it('honors the compact tree populations even when the broad rule would require a root', () => {
+    const input = { texts: BASE_TEXTS, dropFromTree: ['about/README.md'] };
+    const withBroadRootGate: ProjectShapeProfile = {
+      ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+      sourceRules: { ...BUILT_IN_PROJECT_SHAPE_PROFILE.sourceRules, 'roster-tree': true, 'baseline-spec-tree': true },
+    };
+    const first = build(input);
+    const second = build({ ...input, profile: withBroadRootGate });
+    if (first.shape.kind !== 'observed' || second.shape.kind !== 'observed') throw new Error('expected observed fixtures');
+    const { identity: firstIdentity, ...firstShape } = first.shape;
+    const { identity: secondIdentity, ...secondShape } = second.shape;
+    const { observationDigest: firstDigest, deterministicInputs: { profileDigest: firstProfile, ...firstInputs }, ...firstOtherIdentity } = firstIdentity;
+    const { observationDigest: secondDigest, deterministicInputs: { profileDigest: secondProfile, ...secondInputs }, ...secondOtherIdentity } = secondIdentity;
+    expect(secondShape).toEqual(firstShape);
+    expect(second.calls).toEqual(first.calls);
+    expect(secondOtherIdentity).toEqual(firstOtherIdentity);
+    expect(secondInputs).toEqual(firstInputs);
+    expect(secondDigest).not.toBe(firstDigest);
+    expect(secondProfile).not.toBe(firstProfile);
+  });
+
+  it('preserves built-in bytes across explicit and omitted profile selection', () => {
+    const input = { texts: BASE_TEXTS, dropFromTree: ['about/README.md'] };
+    expect(build({ ...input, profile: BUILT_IN_PROJECT_SHAPE_PROFILE })).toEqual(build(input));
   });
 });
 
@@ -844,6 +1022,274 @@ describe('contradictions are disclosed, resolved only by a root-declared layer r
   });
 });
 
+describe('precedence from the selected project-shape profile', () => {
+  const profile: ProjectShapeProfile = {
+    ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+    precedence: {
+      heading: { text: 'Resolving disagreements', level: 2 },
+      columns: ['Rank', 'Authority', 'Scope', 'Directory'],
+      rows: BUILT_IN_PROJECT_SHAPE_PROFILE.precedence.rows.map((row) =>
+        row.ordinal === 1 ? { ...row, layer: 'Project intent', owns: 'Published project decisions' } : row,
+      ),
+    },
+  };
+  const alternateTable = ROOT_TABLE
+    .replace('### Precedence Order When Layers Disagree', '## Resolving disagreements')
+    .replace('| # | Layer | Owns | Home |', '| Rank | Authority | Scope | Directory |')
+    .replace('**Heart and Soul**', '**Project intent**')
+    .replace('Principles, scope boundaries, the 7 non-negotiable rules', 'Published project decisions');
+  const textsWithTable = (table: string) => ({ ...BASE_TEXTS, 'about/README.md': `${ROOT_LINKS}\n${table}\n${ROOT_SUMMARY}` });
+  const withRow = (ordinal: number, change: { readonly layer?: string; readonly owns?: string; readonly home?: string }): ProjectShapeProfile => ({
+    ...profile,
+    precedence: {
+      ...profile.precedence,
+      rows: profile.precedence.rows.map((row) => row.ordinal === ordinal ? { ...row, ...change } : row),
+    },
+  });
+
+  it('uses the declared vocabulary and decides a disagreement from the screened root row', () => {
+    const shape = observed({ texts: textsWithTable(alternateTable), profile });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1, contradictedFacts: 0 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'modeled',
+      value: '2',
+      disagreement: {
+        precedence: {
+          ruleId: 'layer:1',
+          layer: 'Project intent',
+          statement: '| 1 | Project intent | Published project decisions | about/heart-and-soul/ |',
+          anchor: { path: 'about/README.md', line: 10 },
+        },
+      },
+    });
+    expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+
+  it('applies the owning layer to a selected catalog key with two independent declarations', () => {
+    const main = 'about/heart-and-soul/v1.md';
+    const other = 'about/lay-and-land/field-stations.md';
+    const catalogKey = 'Cafe\u0301s';
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      catalogKeys: [catalogKey],
+      grammarRows: [
+        ...profile.grammarRows.map(row => row.class === 'catalog-entry' && row.container.kind === 'top-level-bulleted-list'
+          ? { ...row, container: { ...row.container, headings: [{ level: 3 as const, text: catalogKey }] as const } }
+          : row),
+        {
+          class: 'catalog-entry',
+          source: { rule: 'pillar-named-file', pillar: 'lay-and-land', relativePath: 'field-stations.md' },
+          container: { kind: 'top-level-bulleted-list', headings: [{ level: 3, text: catalogKey }] },
+          itemKey: { kind: 'leading-bold-or-code' },
+        },
+      ],
+    };
+    const texts = {
+      ...textsWithTable(alternateTable),
+      [main]: V1.replace('### Butlers', '### Caf\u00e9s'),
+      'about/lay-and-land/README.md': `${BASE_TEXTS['about/lay-and-land/README.md']}\n[Stations](field-stations.md)\n`,
+      [other]: '### Caf\u00e9s\n\n- **Cedar** - watches\n',
+    };
+    const shape = observed({ texts, profile: selected });
+    const catalogFacts = shape.facts.filter(({ fact }) => fact.fact.startsWith('catalog-count:'));
+    expect(catalogFacts.map(({ fact }) => fact.fact)).toEqual(['catalog-count:Caf\u00e9s']);
+    expect(catalogFacts[0]?.fact).toMatchObject({
+      state: 'modeled',
+      value: '2',
+      declarations: [
+        { basis: 'derived-count', value: '2', anchors: [{ path: main }] },
+        { basis: 'derived-count', value: '1', anchors: [{ path: other }] },
+      ],
+      disagreement: { effective: { value: '2' }, precedence: { ruleId: 'layer:1' } },
+    });
+  });
+
+  it('keeps a disagreement when the selected home contains no admitted declaration', () => {
+    const home = 'about/heart-and-soul/archive/';
+    const relocated: ProjectShapeProfile = {
+      ...profile,
+      precedence: {
+        ...profile.precedence,
+        rows: profile.precedence.rows.map((row) => row.ordinal === 1 ? { ...row, home } : row),
+      },
+    };
+    const texts = textsWithTable(alternateTable.replace('about/heart-and-soul/', home));
+    const shape = observed({ texts, profile: relocated });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 0, contradictedFacts: 2 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'contradicted',
+      rulesConsidered: [{ outcome: 'home-not-applied' }, ...Array.from({ length: 6 }, () => ({ outcome: 'fact-out-of-scope' }))],
+    });
+  });
+
+  it.each([
+    ['## Resolving disagreements', '### Resolving disagreements', 'missing-heading', 'Resolving disagreements'],
+    ['| Rank | Authority | Scope | Directory |', '| # | Layer | Owns | Home |', 'malformed-row', 'columns'],
+    ['**Project intent**', '**Heart and Soul**', 'malformed-row', 'Layer'],
+    ['Published project decisions', 'Nominated project decisions', 'malformed-row', 'Owns'],
+    ['about/heart-and-soul/', 'about/heart-and-soul/archive/', 'malformed-row', 'Home'],
+  ])('refuses a root table that replaces %s with %s', (original, replacement, reason, detail) => {
+    const shape = observed({ texts: textsWithTable(alternateTable.replace(original, replacement)), profile });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason, detail });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('does not fall back to the built-in table when the selected heading is missing', () => {
+    const shape = observed({ texts: ROOT_GRAMMAR_TEXTS, profile });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'missing-heading', detail: 'Resolving disagreements' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('refuses an incomplete selected row set even when the root holds a full table', () => {
+    const incomplete: ProjectShapeProfile = {
+      ...profile,
+      precedence: { ...profile.precedence, rows: profile.precedence.rows.slice(0, 6) },
+    };
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: incomplete });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'row count' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('refuses a selected row set that repeats an ordinal and omits another', () => {
+    const duplicated: ProjectShapeProfile = {
+      ...profile,
+      precedence: {
+        ...profile.precedence,
+        rows: profile.precedence.rows.map((row) => row.ordinal === 7 ? { ...row, ordinal: 6 } : row),
+      },
+    };
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: duplicated });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: '#', line: 16 });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
+    ['layer', 'Legends and Lore', 'Project intent'],
+    ['home', 'about/legends-and-lore/rfcs/', 'about/heart-and-soul/'],
+  ] as const)('refuses a repeated %s shared by the selected vocabulary and root table', (field, original, duplicate) => {
+    const selected = withRow(2, { [field]: duplicate });
+    const shape = observed({ texts: textsWithTable(alternateTable.replace(original, duplicate)), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'duplicate-key', detail: field, line: 11 });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
+    ['layer', '**Project intent**', '** **', 'Layer'],
+    ['owns', 'Published project decisions', '', 'Owns'],
+  ] as const)('refuses a blank %s shared by the selected vocabulary and root table', (field, original, blank, detail) => {
+    const shape = observed({
+      texts: textsWithTable(alternateTable.replace(original, blank)),
+      profile: withRow(1, { [field]: '' }),
+    });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('refuses a blank column shared by the selected vocabulary and root table', () => {
+    const selected = { ...profile, precedence: { ...profile.precedence, columns: ['Rank', '', 'Scope', 'Directory'] } };
+    const shape = observed({ texts: textsWithTable(alternateTable.replace('| Authority |', '|  |')), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'columns' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it.each([
+    [1, 'about/heart-and-soul/', 'about/heart'],
+    [1, 'about/heart-and-soul/', 'about//heart-and-soul/'],
+    [1, 'about/heart-and-soul/', 'about/heart-and-soul/./'],
+    [1, 'about/heart-and-soul/', '/about/heart-and-soul/'],
+    [1, 'about/heart-and-soul/', 'about/heart-and-soul/../heart-and-soul/'],
+    [6, 'roster/{butler}/', 'roster/'],
+    [7, '`src/`, `alembic/`, `tests/`', 'about/other/'],
+  ] as const)('refuses an invalid home on row %s when both sources use %s → %s', (ordinal, original, home) => {
+    const selected = withRow(ordinal, { home });
+    const shape = observed({ texts: textsWithTable(alternateTable.replace(original, home)), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'Home' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('keeps the root summary non-owning even when it sits under the selected home', () => {
+    const rootIndex = 'about/project-meta/README.md';
+    const home = 'about/project-meta/';
+    const selected = { ...withRow(1, { home }), rootIndex };
+    const texts = {
+      ...BASE_TEXTS,
+      [rootIndex]: `${ROOT_LINKS.replaceAll('](', '](../')}\n${alternateTable.replace('about/heart-and-soul/', home)}\n${ROOT_SUMMARY}`,
+    };
+    const shape = observed({ texts, profile: selected });
+    expect(shape.rootSummary).toMatchObject({ kind: 'emitted' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 0, contradictedFacts: 2 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'contradicted',
+      declarations: [
+        { value: '2', basis: 'derived-count', anchors: [{ path: 'about/heart-and-soul/v1.md' }] },
+        { value: '3', basis: 'stated-summary', anchors: [{ path: rootIndex }] },
+      ],
+      rulesConsidered: [{ outcome: 'no-declaration-under-home' }, ...Array.from({ length: 6 }, () => ({ outcome: 'fact-out-of-scope' }))],
+    });
+  });
+
+  it('selects the derived count when the selected home contains it and the root summary', () => {
+    const home = 'about/';
+    const texts = textsWithTable(alternateTable.replace('about/heart-and-soul/', home));
+    const shape = observed({ texts, profile: withRow(1, { home }) });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1, contradictedFacts: 0 });
+    expect(shape.facts.find(({ fact }) => fact.fact === 'catalog-count:Butlers')?.fact).toMatchObject({
+      state: 'modeled',
+      value: '2',
+      disagreement: {
+        effective: { basis: 'derived-count' },
+        superseded: [{ value: '3', basis: 'stated-summary' }],
+      },
+    });
+  });
+
+  it.each([
+    ['heading', null],
+    ['heading', { text: '' }],
+    ['heading', { text: 'Resolving disagreements', level: '2' }],
+    ['columns', undefined],
+    ['rows', undefined],
+  ])('retains the root summary when the selected profile malforms precedence %s', (field, value) => {
+    const selected = { ...profile, precedence: { ...profile.precedence, [field as string]: value } } as ProjectShapeProfile;
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: selected });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'invalid profile precedence' });
+    expect(shape.rootSummary).toMatchObject({ kind: 'emitted' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('retains the root summary when the selected profile omits precedence', () => {
+    const incomplete = { ...profile, precedence: undefined } as unknown as ProjectShapeProfile;
+    const shape = observed({ texts: ROOT_GRAMMAR_TEXTS, profile: incomplete });
+    expect(shape.precedence).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'missing profile precedence' });
+    expect(shape.rootSummary).toMatchObject({ kind: 'emitted' });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 0, rulesApplied: 0, contradictedFacts: 2 });
+  });
+
+  it('emits only declared cell values when a selected row has extra properties', () => {
+    const extended: ProjectShapeProfile = {
+      ...profile,
+      precedence: {
+        ...profile.precedence,
+        rows: profile.precedence.rows.map((row) => ({ ...row, internal: 'EXTRA-PROFILE-ROW-FIXTURE' })),
+      },
+    };
+    const shape = observed({ texts: textsWithTable(alternateTable), profile: extended });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1 });
+    expect(JSON.stringify(shape.precedence)).not.toContain('EXTRA-PROFILE-ROW-FIXTURE');
+  });
+
+  it('matches the selected text at another heading level when the profile leaves the level open', () => {
+    const anyLevel: ProjectShapeProfile = {
+      ...profile,
+      precedence: { ...profile.precedence, heading: { text: 'Resolving disagreements' } },
+    };
+    const texts = textsWithTable(alternateTable.replace('## Resolving disagreements', '#### Resolving disagreements'));
+    const shape = observed({ texts, profile: anyLevel });
+    expect(shape.counts).toMatchObject({ rulesDeclared: 7, rulesApplied: 1, contradictedFacts: 0 });
+    expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+});
+
 describe('claim helpers at the seam the coverage types define', () => {
   const identities = new Map([['a.md', 'repository:x@1:a.md#0']]);
   const anchors = [{ path: 'a.md', line: 4 }];
@@ -1085,4 +1531,267 @@ describe('a very long fence or list does not abort the observation', () => {
     expect(shape.items.filter((item) => item.class === 'success-criterion' && item.anchors.some((anchor) => anchor.path === VISION_PATH))).toHaveLength(130_000);
     expect(vision(shape)?.record.outcome).toBe('classified');
   }, 30_000);
+});
+
+describe('selected reader follow-on compatibility', () => {
+  const baselinePath = 'facts/contracts/key-from-tree/contract.md';
+  const rosterPath = 'members/atlas-member/profile.toml';
+  const companionPath = 'members/atlas-member/details.md';
+  const profile: ProjectShapeProfile = {
+    ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+    treePopulations: [
+      { rule: 'baseline-spec-tree', pathPattern: 'facts/contracts/<key>/contract.md', rootIndexRequired: false },
+      { rule: 'roster-tree', pathPattern: 'members/<key>/profile.toml', companion: 'details.md', rootIndexRequired: false },
+    ],
+    grammarRows: BUILT_IN_PROJECT_SHAPE_PROFILE.grammarRows.map((row) =>
+      row.class === 'roster-identity'
+        ? { ...row, container: { kind: 'toml-table-field', table: 'profile', field: 'title' } }
+        : row,
+    ),
+    rootSummary: {
+      heading: { text: 'Declared staffing counts', level: 3 },
+      statedCountFacts: ['catalog-count:Staffers', 'catalog-count:Butlers'],
+    },
+  };
+  const texts: Readonly<Record<string, string>> = {
+    ...ROOT_GRAMMAR_TEXTS,
+    'about/README.md': `${ROOT_LINKS}\n${ROOT_TABLE}\n${ROOT_SUMMARY.replace('## Key Architectural Facts', '### Declared staffing counts')}`,
+    [baselinePath]: '# Selected Contract',
+    [rosterPath]: '[profile]\ntitle = "Atlas chosen"\n',
+    [companionPath]: '# Details',
+  };
+
+  it('uses the admitted path-only primary key and does not read the source body', () => {
+    const { shape, calls, entries } = build({ texts, profile });
+    expect(shape.kind).toBe('observed');
+    if (shape.kind !== 'observed') throw new Error('expected observed project shape');
+    expect(shape.sources).toContainEqual(expect.objectContaining({
+      path: baselinePath,
+      rule: 'baseline-spec-tree',
+    }));
+    expect(calls).not.toContainEqual(['cat-file', 'blob', entries.find(({ path }) => path === baselinePath)!.objectId]);
+    expect(shape.items.filter((item) => item.class === 'baseline-spec')).toEqual([
+      expect.objectContaining({ key: 'key-from-tree', state: 'modeled', anchors: [expect.objectContaining({ path: baselinePath, line: 1 })] }),
+    ]);
+  });
+
+  it.each([
+    {
+      filename: '.env',
+      mode: '100644',
+      record: { outcome: 'excluded', exclusion: { exclusionReason: 'denied-path' } },
+    },
+    {
+      filename: 'contract.md',
+      mode: '120000',
+      record: { outcome: 'unavailable', reason: 'not-a-regular-blob' },
+    },
+  ])('withholds a path-only primary for $filename at mode $mode before any blob command', ({ filename, mode, record }) => {
+    const path = `facts/contracts/key-from-tree/${filename}`;
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      treePopulations: profile.treePopulations.map(row => row.rule === 'baseline-spec-tree'
+        ? { ...row, pathPattern: `facts/contracts/<key>/${filename}` }
+        : row),
+    };
+    const { shape, calls, entries } = build({ profile: selected, texts: { ...texts, [path]: '# Refused' }, modes: { [path]: mode } });
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    expect(shape.sources.find(source => source.path === path)).toMatchObject({
+      record,
+      itemDenominator: { kind: 'unknown' },
+    });
+    expect(shape.items.filter(item => item.class === 'baseline-spec')).toEqual([]);
+    expect(shape.classes['baseline-spec'].denominator.kind).toBe('unknown');
+    expect(calls).not.toContainEqual(['cat-file', 'blob', entries.find(entry => entry.path === path)!.objectId]);
+  });
+
+  it('reads the declared roster table and field and does not assign the companion an item', () => {
+    const { shape, calls, entries } = build({ texts, profile });
+    expect(shape.kind).toBe('observed');
+    if (shape.kind !== 'observed') throw new Error('expected observed project shape');
+    expect(calls).toContainEqual(['cat-file', 'blob', entries.find(({ path }) => path === rosterPath)!.objectId]);
+    expect(shape.sources).toContainEqual(expect.objectContaining({ path: companionPath, rule: 'roster-tree' }));
+    expect(shape.items.filter((item) => item.class === 'roster-identity')).toEqual([
+      expect.objectContaining({ key: 'atlas-member', state: 'modeled', anchors: [expect.objectContaining({ path: rosterPath, line: 2 })] }),
+    ]);
+  });
+
+  it('keeps the primary inventory and makes the unregistered class denominator Unknown', () => {
+    const withoutRosterRow = { ...profile, grammarRows: profile.grammarRows.filter((row) => row.class !== 'roster-identity') };
+    const shape = observed({ texts, profile: withoutRosterRow });
+    expect(shape.sources).toContainEqual(expect.objectContaining({ path: rosterPath, rule: 'roster-tree' }));
+    expect(shape.classes['roster-identity'].denominator).toMatchObject({ kind: 'unknown' });
+    expect(shape.items.filter((item) => item.class === 'roster-identity')).toEqual([]);
+  });
+
+  it('uses the selected nested path and exact heading without reading a matching basename as grammar', () => {
+    const nested = 'about/heart-and-soul/structure/first.md';
+    const decoy = 'about/heart-and-soul/elsewhere/first.md';
+    const index = 'about/heart-and-soul/README.md';
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      grammarRows: profile.grammarRows.map(row => row.class !== 'principle' ? row : {
+        ...row,
+        source: { rule: 'pillar-named-file', pillar: 'heart-and-soul', relativePath: 'structure/first.md' },
+        container: { kind: 'top-level-decimal-list', headings: [{ text: 'Binding choices', level: 3 }] },
+      }),
+    };
+    const shape = observed({ profile: selected, texts: {
+      ...texts,
+      [index]: `${texts[index]}- [Selected](structure/first.md)\n- [Decoy](elsewhere/first.md)\n`,
+      [nested]: '# Norms\n## Binding choices\n1. **Wrong level**\n### Binding choices\n1. **Closed corpus**\n',
+      [decoy]: '### Binding choices\n1. **Wrong path**\n',
+    } });
+    expect(shape.sources.find(source => source.path === decoy)).toMatchObject({ extractionClasses: [] });
+    expect(shape.classes.principle).toMatchObject({ declared: 1, denominator: { kind: 'known', value: 1 } });
+    expect(shape.items.filter(item => item.class === 'principle')).toEqual([
+      expect.objectContaining({ key: 'Closed corpus', anchors: [expect.objectContaining({ path: nested, line: 5 })] }),
+    ]);
+    expect(shape.classes['project-account-section'].denominator).toEqual({ kind: 'known', value: 6 });
+  });
+
+  it('accounts for each class independently when a retained pillar index cannot reveal its child', () => {
+    const root = 'about/README.md';
+    const index = 'about/heart-and-soul/README.md';
+    const child = 'about/heart-and-soul/criteria/targets.md';
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      grammarRows: profile.grammarRows.map(row => {
+        if (row.class === 'principle') {
+          return { ...row, source: { rule: 'pillar-index', pillar: 'heart-and-soul' } };
+        }
+        if (row.class !== 'success-criterion') return row;
+        if (row.source.rule !== 'pillar-named-file' || row.source.relativePath !== 'vision.md') return row;
+        return {
+          ...row,
+          source: { ...row.source, relativePath: 'criteria/targets.md' },
+          container: { kind: 'top-level-list', headings: [{ text: 'Delivery outcomes', level: 2 }] },
+          itemKey: { kind: 'prefixed-ordinal', prefix: 'delivery' },
+        };
+      }),
+    };
+    const corpus = {
+      [root]: '[Heart and Soul](heart-and-soul/)\n',
+      [index]: '# Index\n\n[Targets](criteria/targets.md)\n\n## Non-Negotiable Rules\n1. **Explicit evidence**\n',
+      [child]: '# Criteria\n\n## Delivery outcomes\n- Retain the source\n- Count the child\n',
+    };
+    const readable = build({ profile: selected, texts: corpus });
+    const denied = build({ profile: selected, texts: corpus, modes: { [index]: '120000' } });
+    if (readable.shape.kind !== 'observed' || denied.shape.kind !== 'observed') throw new Error('expected observed fixtures');
+
+    expect(readable.calls.filter(([command]) => command === 'cat-file')).toEqual(
+      [corpus[root], corpus[index], corpus[child]].map(text => ['cat-file', 'blob', sha1Blob(encoder.encode(text))]),
+    );
+    expect(readable.shape.classes.principle.denominator).toEqual({ kind: 'known', value: 1 });
+    expect(readable.shape.classes['success-criterion'].denominator).toEqual({ kind: 'known', value: 2 });
+    expect(readable.shape.items.filter(item => item.class === 'success-criterion').map(item => item.key)).toEqual(['delivery:1', 'delivery:2']);
+
+    expect(denied.calls.filter(([command]) => command === 'cat-file')).toEqual([
+      ['cat-file', 'blob', sha1Blob(encoder.encode(corpus[root]))],
+    ]);
+    expect(denied.shape.sources.find(source => source.path === index)).toMatchObject({
+      record: { outcome: 'unavailable', reason: 'not-a-regular-blob' },
+      extractionClasses: ['principle'],
+      itemDenominator: { kind: 'unknown' },
+    });
+    expect(denied.shape.sources.find(source => source.path === child)).toBeUndefined();
+    expect(denied.shape.classes.principle).toMatchObject({
+      discoveryUnknown: 0,
+      sourcesWithUnknownDenominator: 1,
+      denominator: { kind: 'unknown', reasons: ['source-uncaptured-or-unreachable'] },
+    });
+    expect(denied.shape.classes['success-criterion']).toMatchObject({
+      discoveryUnknown: 1,
+      sourcesWithUnknownDenominator: 0,
+      denominator: { kind: 'unknown', reasons: ['source-uncaptured-or-unreachable'] },
+    });
+    expect(denied.shape.classes['baseline-spec'].denominator).toEqual({ kind: 'known', value: 0 });
+  });
+
+  it('fails only the class assigned an invalid key form in a readable multi-class source', () => {
+    const selected: ProjectShapeProfile = {
+      ...profile,
+      grammarRows: profile.grammarRows.map(row => row.class === 'principle'
+        ? { ...row, itemKey: { kind: 'tree-key' } }
+        : row),
+    };
+    const shape = observed({ texts, profile: selected });
+    const visionPath = 'about/heart-and-soul/vision.md';
+    expect(shape.sources.find(source => source.path === visionPath)).toMatchObject({
+      record: { outcome: 'classified', basis: 'body' },
+      itemDenominator: { kind: 'unknown' },
+      classOutcomes: [
+        { class: 'project-account-section', denominator: { kind: 'known', value: 3 } },
+        { class: 'principle', denominator: { kind: 'unknown', reason: 'unsupported-source' } },
+        { class: 'success-criterion', denominator: { kind: 'known', value: 2 } },
+      ],
+    });
+    expect(shape.items.filter(item => item.class === 'principle')).toEqual([]);
+    expect(shape.classes.principle).toMatchObject({ declared: 0, sourcesWithUnknownDenominator: 1, denominator: { kind: 'unknown' } });
+    expect(shape.classes['baseline-spec'].denominator).toEqual({ kind: 'known', value: 1 });
+  });
+
+  it('keeps a missing operative class Unknown even when that profile admits no candidate source', () => {
+    const selected = {
+      ...profile,
+      treePopulations: profile.treePopulations.filter(row => row.rule !== 'roster-tree'),
+      grammarRows: profile.grammarRows.filter(row => row.class !== 'roster-identity'),
+    };
+    const shape = observed({ texts, profile: selected });
+    expect(shape.sources.filter(source => source.rule === 'roster-tree')).toEqual([]);
+    expect(shape.classes['roster-identity']).toMatchObject({
+      declared: 0,
+      sourcesWithUnknownDenominator: 0,
+      denominator: { kind: 'unknown', reasons: ['mapping-coverage-absent'] },
+      claim: { epistemic: { label: 'Unknown', reasons: { primary: 'mapping-coverage-absent' } } },
+    });
+  });
+
+  it('refuses a summary with a foreign fact while the independently admitted precedence stays available', () => {
+    const selected = {
+      ...profile,
+      rootSummary: { ...profile.rootSummary, statedCountFacts: ['catalog-count:Staffers', 'catalog-count:Modules'] },
+    };
+    const shape = observed({ texts, profile: selected });
+    expect(shape.rootSummary).toMatchObject({ kind: 'absent', reason: 'malformed-row', detail: 'invalid profile summary' });
+    expect(shape.precedence).toMatchObject({ kind: 'admitted' });
+    expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+
+  it('reads the selected summary heading and retains one combined parse pass', () => {
+    const shape = observed({ texts, profile });
+    expect(shape.rootSummary).toMatchObject({
+      kind: 'emitted',
+      declarations: [{ fact: 'catalog-count:Staffers', value: '1' }, { fact: 'catalog-count:Butlers', value: '3' }],
+    });
+    expect(shape.resourceUse.passesByIdentity['fact-and-precedence-extraction']).toBe(1);
+  });
+});
+
+// Computed on protected 50b375c3, over exact fixture output and Git calls.
+it('emits the full built-in synthetic model and object-read fingerprint', () => {
+  const fixtures = [ROOT_GRAMMAR_TEXTS, { ...ROOT_GRAMMAR_TEXTS, 'about/craft-and-care/README.md': CRAFT_SECRET }];
+  const fingerprints = [
+    'sha256:abd66a3c90311b379bd1a65bd9826e08192144405aa995f20d658da5de261533',
+    'sha256:fb9247e2d397d8fd218231e01d5b41f644c628c36fff91c091ffbe626601bf25',
+  ];
+  // Recorded against exact protected 0151395a before binding the profile.
+  const priorObservationDigests = [
+    'sha256:f1ff1884e7c76cba8965fc4b9fd56a2ad737d98e548e6ea348ef7dbdaf140557',
+    'sha256:2c05bf74ad12b8d371ff71adadfccae9e83b7017957d403d621baa9228b46ee1',
+  ];
+  for (const [index, texts] of fixtures.entries()) {
+    const { shape, calls } = build({ texts });
+    const explicit = build({ texts, profile: BUILT_IN_PROJECT_SHAPE_PROFILE });
+    expect(shape.kind).toBe('observed');
+    expect(explicit.shape).toEqual(shape);
+    expect(explicit.calls).toEqual(calls);
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    const { profileDigest: _profileDigest, ...priorInputs } = shape.identity.deterministicInputs;
+    const priorShape = {
+      ...shape,
+      identity: { ...shape.identity, observationDigest: priorObservationDigests[index], deterministicInputs: priorInputs },
+    };
+    expect(sha256(JSON.stringify({ shape: priorShape, calls }))).toBe(fingerprints[index]);
+  }
 });

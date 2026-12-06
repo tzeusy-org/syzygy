@@ -511,11 +511,99 @@ declined, and each operator-agent render states the top-ten coverage as a count 
 
 With the top-unit coverage version effective, Polaris has 39 requirements and 762 scenarios.
 
-[Shape vocabulary amendment 2.86](openspec/changes/dossier-shape-vocabulary) is agent-adopted in A-365.
-It replaces REQ-polaris-generation-034 from version 2.84, the top-unit coverage (432 to 436 scenarios): every figure kind
-draws a model element in its type's one shape, and each figure legends exactly the shapes it draws.
+[State figure errata amendment 2.68](openspec/changes/dossier-state-figures-errata) is agent-adopted in A-364.
+It replaces REQ-polaris-generation-034 from version 2.84, the top-unit coverage (432 scenarios, unchanged):
+errata over state figures 2.67 and running example 2.66, naming the graph record as a `view` where a draft takes the 2.24 model, the three files in
+which a v23 copy of a v20 draft differs by reading depth, and the analogy's halves in a v22 draft's packet.
 
-With the shape vocabulary version effective, Polaris has 39 requirements and 766 scenarios.
+With the state figure errata version effective, Polaris has 39 requirements and 762 scenarios.
+
+[CLI and library packs amendment 2.69](openspec/changes/dossier-cli-library-packs) is agent-adopted in A-365.
+It replaces REQ-polaris-generation-034 from version 2.68, the state figure errata (432 to 438 scenarios):
+two more shape packs, `cli@1` and `library@1`, of a second pack format with a page plan, selected by the exact path traits `cli-entry` and
+`library-entry`; a composed plan reaches the brief at the end of the reader standards' Structure section, and the brief stays v29.
+
+With the CLI and library packs version effective, Polaris has 39 requirements and 768 scenarios.
+
+[Size and coverage amendment 2.70](openspec/changes/dossier-size-coverage) is agent-adopted in A-366.
+It replaces REQ-polaris-generation-034 from version 2.69, CLI and library packs (438 to 448 scenarios): each
+operator-agent render measures the pinned tree in first-party bytes, vendored and generated code set apart, picks a
+size tier, partitions the files and maps their coverage as deep-read, derived-only and withheld, Unknown never 0;
+a private repository reads no size, so its bands count files and its tier is Unknown.
+
+With the size and coverage version effective, Polaris has 39 requirements and 778 scenarios.
+
+[Example premise amendment 2.71](openspec/changes/dossier-example-premise) is agent-adopted in A-369.
+It replaces REQ-polaris-generation-034 from version 2.70, the size and coverage (448 to 451 scenarios):
+check reports a finding where the running example's first step cites no test, example or documentation file that the structure record holds
+and classes by its rules, so a path the record leaves out never counts; the render's re-check does not, so a stored draft that passed check
+still renders.
+
+With the example premise version effective, Polaris has 39 requirements and 781 scenarios.
+
+[Declarative recognizers amendment 2.72](openspec/changes/dossier-declarative-recognizers) is agent-adopted in A-370.
+It replaces REQ-polaris-generation-034 from version 2.71, the example premise (451 to 457 scenarios):
+a third shape-pack format may declare, as data, the files and field whose entries are a reference table's rows, and check's report
+carries those tables, a file that fails to parse Unknown and its table incomplete; no shipped pack declares one, so no page byte moves.
+
+With the declarative recognizers version effective, Polaris has 39 requirements and 787 scenarios.
+
+[Atlas pages amendment 2.73](openspec/changes/dossier-atlas-pages) is agent-adopted in A-371.
+It replaces REQ-polaris-generation-034 from version 2.72, the declarative recognizers (457 to 469 scenarios): an
+operator-agent render of a tree past the ranked tier (size tier `atlas`, more than 300 top-level units or more than
+300 manifest units) publishes atlas pages, one derived card per manifest unit no session read in depth, holding its
+path, rule, declared name or Unknown and a dependents floor or Unknown, and no size.
+
+With the atlas pages version effective, Polaris has 39 requirements and 799 scenarios.
+
+[Page views amendment 2.74](openspec/changes/dossier-page-views) is agent-adopted in A-372.
+It replaces REQ-polaris-generation-034 from version 2.73, the atlas pages (469 to 480 scenarios): draft schema v24
+gives every diagram a `question`, printed in its figure's caption under its title, and every figure Syzygy draws itself
+a fixed one; every section and deep dive takes a `pageType` from page-view table `polaris-dossier-page-views-v1`, and
+a page that owes a view and draws none fails check unless `viewOmitted` says why; neither member is ever published.
+
+With the page views version effective, Polaris has 39 requirements and 810 scenarios.
+
+[Decision-record harvest amendment 2.75](openspec/changes/dossier-decision-harvest) is agent-adopted in A-373.
+It replaces REQ-polaris-generation-034 from version 2.74, the page views (480 to 486 scenarios): a fourth shape-pack
+format declares harvesters as data, and check carries one harvest per harvester on its report as `harvests`, cited
+decision-record cards (title and status, governance-text) and docs-navigation Pole name seeds, all quoted data.
+
+With the decision-record harvest version effective, Polaris has 39 requirements and 816 scenarios.
+
+[Glossary terms amendment 2.76](openspec/changes/dossier-glossary-terms) is agent-adopted in A-374.
+It replaces REQ-polaris-generation-034 from version 2.75, the decision-record harvest (486 to 499 scenarios): draft
+schema v25 gives each terminology item `term`, the term as a reader writes it, and optional `aliases`; a v25 render
+titles and links each glossary entry by them, never by its id; check refuses a second declared term or a repeated
+one, and its report carries `glossaryAdvice`. Brief v33 issues schema v25. Earlier drafts render as before.
+
+With the glossary terms version effective, Polaris has 39 requirements and 829 scenarios.
+
+[Deployment view amendment 2.77](openspec/changes/dossier-deployment-view) is agent-adopted in A-375.
+It replaces REQ-polaris-generation-034 from version 2.76, the glossary terms (499 to 510 scenarios): for a draft of
+schema v26, rule `deployment-view` version 1 draws one figure from what the repository's Compose files, Kubernetes
+manifests and Terraform configurations declare, on the infrastructure map and on each deployment page that draws no
+placement of its own, which page-view table v2 counts as that page's view; where nothing is declared the map says
+so, and where what is declared cannot be established the view is Unknown with its reason. Brief v34 issues schema
+v26. Earlier drafts render as before.
+
+With the deployment view version effective, Polaris has 39 requirements and 840 scenarios.
+
+[Term order amendment 2.78](openspec/changes/dossier-term-order) is agent-adopted in A-376.
+It replaces REQ-polaris-generation-034 from version 2.77, the deployment view (510 to 522 scenarios): in draft
+schema v27 each terminology item may name, in `introducedIn`, the block that introduces its term; the member is
+read by check alone and never published. Check's report carries `termOrderAdvice`, which lists each block that uses
+a term before that block in the reading order or at a shallower depth; it is advice, never a finding. Brief v35
+issues schema v27. Earlier drafts check and render as before.
+
+With the term order version effective, Polaris has 39 requirements and 852 scenarios.
+
+[Figure accessibility amendment 2.86](openspec/changes/dossier-figure-accessibility) is agent-adopted in A-379.
+It replaces REQ-polaris-generation-034 after term order 2.78. Provider drawings name their captions and describe their lists.
+Draft-preview drawings describe their lists with the summary and Mermaid source outside the description target.
+The provider golden covers the changed HTML and recomputed size counts.
+
+With figure accessibility effective, Polaris has 39 requirements and 818 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
@@ -533,6 +621,95 @@ With the shape vocabulary version effective, Polaris has 39 requirements and 766
     adds no adoption or permission; run the checker in the battery below.
     The checker reads CC-SPEC and its own bytes as history, bound by a
     retained history review ([how](docs/evidence/polaris-understanding-reconciliation-2026-09-28/HISTORY-READING.md)).
+
+[Attended URL supervisor amendment 2.85](openspec/changes/dossier-url-supervisor-alignment) is agent-adopted in A-378.
+It replaces REQ-polaris-generation-033, 035 and 048 with the attended local CLI,
+ordinary review packets, author-only D11 raw-read disclosure and screened
+inventory inputs. The [review disposition](docs/reviews/syzygy-k54o-3-4/R-K54O34-URL-SUPERVISOR-1-DISPOSITION.md)
+records the unmet inventory handoff (`syzygy-fclj`) and missing model-selection
+and termination evidence (`syzygy-54m3`).
+
+With the attended URL supervisor version effective, Polaris has 39 requirements and 815 scenarios.
+
+[Attended operator view amendment 2.87](openspec/changes/polaris-dossier-p111-supervisor-composition) is agent-adopted in A-380.
+Its same-attempt terminal cues retain separate implementation and integration gates.
+
+With the attended operator view version effective, Polaris has 39 requirements and 824 scenarios.
+
+[Pillar accounting amendment 2.88](openspec/changes/dossier-pillar-accounting) is agent-adopted in A-381.
+It extends effective REQ-polaris-generation-034 with the operator-agent pillar
+registry and checked overview, the run's exact question-file binding, and the
+new implicit Pole limit. Real dossier source depth remains Unknown pending
+`syzygy-3efd.1`. [Review disposition](docs/reviews/syzygy-ea4w-1/R-EA4W-1-SPEC-1-DISPOSITION.md)
+
+With the pillar accounting version effective, Polaris has 39 requirements and 833 scenarios.
+
+[Overview architecture amendment 2.89](openspec/changes/dossier-overview-architecture) is agent-adopted in A-382.
+The operator-agent overview maps checked architecture claims and accounts for
+the current admitted deployment declarations. The implementation and product
+verification are tracked by `syzygy-ea4w.3`.
+
+With the overview architecture version effective, Polaris has 39 requirements and 848 scenarios.
+
+[System map candidate inventory amendment 2.90](openspec/changes/dossier-system-map-inventory) is agent-adopted in A-383.
+The check advice names scoped screened candidates and records the state of its
+input population. Implementation and product verification are tracked by
+`syzygy-ea4w.3`.
+
+With the system map candidate inventory version effective, Polaris has 39 requirements and 857 scenarios.
+
+[Test-name layouts amendment 2.91](openspec/changes/dossier-test-name-layouts) is agent-adopted in A-385.
+The operator-agent dossier finds conventional JavaScript and TypeScript
+test layouts and leads with the names per unit. Its keyboard appendix
+holds primary Unknown reasons, including counts beyond the displayed
+file list. [Review disposition](docs/reviews/syzygy-jcgd-2/R-JCGD-2-SPEC-1-DISPOSITION.md)
+
+With the test-name layouts version effective, Polaris has 39 requirements and 862 scenarios.
+
+[Quantitative figures amendment 2.92](openspec/changes/dossier-quantitative-figures) is agent-adopted in A-386.
+The complete requirement specifies evidence-bound bar, stacked bar and line figures
+for the operator-agent dossier. It defines the existing source evidence paths,
+scoped Unknown and the matching responsive text and machine views.
+[Review disposition](docs/reviews/syzygy-ea4w-5/R-EA4W-5-CHARTS-DISPOSITION.md)
+Chart implementation and product verification are tracked by `syzygy-ea4w.5`.
+
+With the quantitative figures version effective, Polaris has 39 requirements and 879 scenarios.
+
+[Lean dossier amendment 2.93](openspec/changes/polaris-lean-dossier-successor) is agent-adopted in A-387.
+[Observed] A-387 specifies a separately selected local operator-agent form.
+It follows declared reading questions, links screened evidence and binds design
+and fidelity verdicts to distinct subjects. Archived and in-flight runs retain
+their versioned artifacts and renderer. See the
+[review disposition](docs/reviews/syzygy-jcgd-7/R-JCGD-7-LEAN-DISPOSITION.md)
+and [page scope](openspec/README.md#lean-local-dossier-scope).
+
+Lean activation is pending. The [dossier core and skill placement](.syzygy/map/topology-candidates/03-kernel-and-surfaces.md#polaris-dossier-placement)
+follows A-384. The installed skill handoff, core implementation and real reader
+verification are tracked by `syzygy-jcgd.6`, `syzygy-jcgd.8` and `syzygy-jcgd.9`.
+
+With the Lean dossier form version effective, Polaris has 39 requirements and 888 scenarios.
+
+[Tech Standards Critique amendment 2.94](openspec/changes/polaris-tech-standards-critique) is agent-adopted in A-389.
+With the Tech Standards Critique version effective, Polaris has 40 requirements and 903 scenarios.
+
+[Ordinary-close cost ledger amendment 2.95](openspec/changes/dossier-close-cost-ledger) is agent-adopted in A-390.
+Ordinary close stores the bounded cost row in the Execution Record. The offline ledger
+verifies that row and accepts earlier records. Stage budgets, attributed live spend,
+and stop-and-ask remain open in `syzygy-5dhm.27`.
+
+With the ordinary-close cost ledger version effective, Polaris has 40 requirements and 906 scenarios.
+
+[Checked dossier ask amendment 2.96](openspec/changes/dossier-checked-ask) is agent-adopted in A-391.
+The requirement specifies a checked local answer and preserves the ordinary dossier workflows.
+Runtime and independent acceptance remain open in `syzygy-5dhm.72`.
+See the [review disposition](docs/reviews/syzygy-5dhm-72/DISPOSITION.md).
+With checked dossier ask effective, Polaris has 41 requirements and 925 scenarios.
+
+[Dossier review report amendment 2.97](openspec/changes/dossier-review-reports) is agent-adopted in A-392.
+Expanded local briefs issued under this version select a combined report. An earlier saved run
+keeps its report layout. See the [review disposition](docs/reviews/syzygy-ea4w-6/DISPOSITION.md).
+With the dossier review report version effective, Polaris has 41 requirements and 931 scenarios.
+
 
 **Implementation is in progress.**
 

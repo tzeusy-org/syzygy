@@ -1,4 +1,5 @@
 import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
+import { ACCOUNT_REPORT, reportIdentifiers, reportList } from './dossier-report.js';
 import { COST_STATUS_ID, REVIEW_STATUS_REGION, REVIEW_STATUS_REGION_OPEN, type EvidenceAnchor, type LocalDisclosureItem } from '@syzygy/polaris-generation-core/live';
 
 /**
@@ -24,25 +25,30 @@ const labelled = (item: LocalDisclosureItem, escape: Escape): string =>
   `<li data-disclosure-id="${escape(item.id)}"${item.label === null ? '' : ` data-label="${escape(item.label)}"`}>${escape(item.text)}${item.label === null ? '' : ` <span class="marking ${escape(item.label.toLowerCase())}">[${escape(item.label)}]</span>`}</li>`;
 
 /** The run disclosure as a list, for the appendix (dossier spec v1.5). */
-export function disclosureList(items: readonly LocalDisclosureItem[], escape: Escape): string {
-  return `<ul>${items.map(item => labelled(item, escape)).join('')}</ul>`;
+export function disclosureList(items: readonly LocalDisclosureItem[], escape: Escape, report = false): string {
+  if (!report) return `<ul>${items.map(item => labelled(item, escape)).join('')}</ul>`;
+  const identifiers = reportIdentifiers(escape);
+  const rows = items.map(item => labelled({ ...item, text: identifiers.text(item.text) }, escape));
+  return `${reportList(rows, 'Run disclosure', escape)}${identifiers.details()}`;
 }
 
 /** The named review-status region. The review page shows packet identities in readable groups, and it alone shows the cost line
  * (REQ-polaris-generation-033 version 2.45). */
-export function regionMarkup(items: readonly LocalDisclosureItem[], escape: Escape): (path: string) => string {
-  const markup = (showDigests: boolean): string => {
+export function regionMarkup(items: readonly LocalDisclosureItem[], escape: Escape, report = false): (path: string) => string {
+  const markup = (showDigests: boolean, hideIdentifiers = false): string => {
+    const identifiers = reportIdentifiers(escape);
     const lines = items.filter(item => showDigests || item.id !== COST_STATUS_ID).map(item => {
       const text = showDigests || item.label === 'Unknown' ? item.text
         : item.text.replace(/bound to packet [0-9a-f]{64}(?![0-9a-f])/gi, 'bound to the packet shown on the review page');
       // Other status text can contain a long identifier, such as a path in a refusal. Keep its visible digits in order.
-      return labelled({ ...item, text: text.replace(/[0-9a-f]{64,}/gi, digits => digits.replace(/.{8}(?=.)/g, '$& ')) }, escape);
+      return labelled({ ...item, text: hideIdentifiers ? identifiers.text(text) : text.replace(/[0-9a-f]{64,}/gi, digits => digits.replace(/.{8}(?=.)/g, '$& ')) }, escape);
     }).join('');
-    return `${REVIEW_STATUS_REGION_OPEN}<h2>Review status</h2><ul style="overflow-wrap:anywhere">${lines}</ul></aside>`;
+    return `${REVIEW_STATUS_REGION_OPEN}<h2>Review status</h2><ul style="overflow-wrap:anywhere">${lines}</ul>${identifiers.details()}</aside>`;
   };
-  const review = markup(true);
+  const review = markup(true, report);
   const other = markup(false);
-  return path => path === 'review.html' ? review : other;
+  const otherReport = report ? markup(false, true) : other;
+  return path => path === 'review.html' ? review : path === ACCOUNT_REPORT.path || path === 'appendix.html' || path === 'size-report.html' ? otherReport : other;
 }
 
 /** The anchor as data attributes, for the inline link beside a quotation. */

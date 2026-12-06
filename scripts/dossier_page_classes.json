@@ -10,6 +10,6 @@
  "classes": [
   {"class": "reader", "paths": ["index.html", "glossary.html", "find-by-task.html"], "prefixes": ["poles/", "deep-dives/", "maps/"]},
   {"class": "navigation", "paths": ["contents.html", "sources/index.html", "name-index.html"], "prefixes": []},
-  {"class": "run", "paths": ["understanding.html", "discovery.html", "clarifications.html", "executions.html", "review.html", "size-report.html", "appendix.html"], "prefixes": []}
+  {"class": "run", "paths": ["how-this-dossier-was-made.html", "understanding.html", "discovery.html", "clarifications.html", "executions.html", "review.html", "size-report.html", "appendix.html"], "prefixes": []}
  ]
 }

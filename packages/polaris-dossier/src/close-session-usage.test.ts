@@ -75,7 +75,10 @@ describe('close session usage and the cost line (REQ-polaris-generation-033 v2.4
     expect(open.ok && open.report.cost).toBe(`${LAUNCHED} (read now, before close; the run total may still grow)`);
     const closed = await closeRun(run, {}, deps());
     expect(closed.ok && closed.report.cost).toBe(LAUNCHED);
-    const usage = readJson(record()).sessionUsage;
+    const doc = readJson(record());
+    const usage = doc.sessionUsage;
+    expect(doc.costLedger.tokens).toEqual({ label: 'Inferred', value: 1_110 });
+    expect(doc.costLedger.money).toEqual({ label: 'Unknown', why: 'no-price-receipt' });
     expect(usage.sessions.map((s: Doc) => [s.role, s.label, s.responses, s.tokens.total])).toEqual([
       ['author', 'Inferred', 1, { state: 'counted', value: 10 }], ['inventory', 'Inferred', 1, { state: 'counted', value: 100 }],
       ['fidelity', 'Inferred', 1, { state: 'counted', value: 1000 }], ['design', 'Inferred', 1, { state: 'counted', value: 0 }],
@@ -89,7 +92,7 @@ describe('close session usage and the cost line (REQ-polaris-generation-033 v2.4
 
   it('says a record closed before version 2.45 carries no session usage, and a malformed one is Unknown', () => {
     const doc = readJson(record());
-    const { sessionUsage: _omitted, ...older } = doc;
+    const { sessionUsage: _omitted, costLedger: _ledger, ...older } = doc;
     fs.writeFileSync(record(), JSON.stringify(older));
     const status = runStatus(run, () => LATER);
     expect(status.ok && status.report.cost).toBe(COST_NOT_IN_RECORD);

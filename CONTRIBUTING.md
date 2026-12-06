@@ -233,15 +233,13 @@ The clock is the slowest job of a workflow, not the sum of its steps.
   through the merge queue, which already tested the exact tree that lands.
 - **How each workflow stays inside it.** `node-ci.yml` runs its integration
   and e2e tiers in parallel after the unit job. `governance-docs.yml` runs
-  the governance battery in one job and three slow selftests
-  (`check_spec_reconciliation --selftest`,
-  `prepare_three_surface_poc_governedby_reference_recording --selftest`,
-  `build_three_surface_poc_readability_successor --selftest`) in a job
-  each; the aggregate job
-  `checks` is the required check. The first two selftests run their
-  independent cases in forked workers and report in case order
-  (`SELFTEST_WORKERS` overrides the worker count; `1` runs
-  them serially).
+  governance steps in seven duration-balanced jobs. The reconciliation
+  selftest runs its historical fixtures and eight case-and-family shards
+  across separate runners. The P115 recording and readability selftests
+  have their own jobs. The required `checks` aggregate requires every job
+  to succeed. The local reconciliation command runs the full population
+  in case order. `SELFTEST_WORKERS` overrides the forked worker count,
+  and `1` runs those cases serially.
 - **A check that would break the budget** gets its own job, or its cases run
   in parallel, before it lands. It is never dropped from the pull-request run
   or moved to a schedule without an owner decision, and a selftest that

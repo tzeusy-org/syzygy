@@ -527,6 +527,48 @@ function edgeLabelPlacement(
   return { edgeLines, wanted, placed, runs };
 }
 
+/** Outline of an architecture node. The sides bow by at most 1.5 units, inside the original layout box. */
+function sketchOutline(left: number, top: number, width: number, height: number): string {
+  const right = left + width, bottom = top + height;
+  const middleX = left + width / 2, middleY = top + height / 2;
+  const path = [
+    `M ${num(left + 7)} ${num(top + 1)}`,
+    `Q ${num(middleX)} ${num(top - 1)} ${num(right - 7)} ${num(top + 1)}`,
+    `Q ${num(right - 1)} ${num(top + 1)} ${num(right - 1)} ${num(top + 7)}`,
+    `Q ${num(right + 1)} ${num(middleY)} ${num(right - 1)} ${num(bottom - 7)}`,
+    `Q ${num(right - 1)} ${num(bottom - 1)} ${num(right - 7)} ${num(bottom - 1)}`,
+    `Q ${num(middleX)} ${num(bottom + 1)} ${num(left + 7)} ${num(bottom - 1)}`,
+    `Q ${num(left + 1)} ${num(bottom - 1)} ${num(left + 1)} ${num(bottom - 7)}`,
+    `Q ${num(left - 1)} ${num(middleY)} ${num(left + 1)} ${num(top + 7)}`,
+    `Q ${num(left + 1)} ${num(top + 1)} ${num(left + 7)} ${num(top + 1)} Z`,
+  ];
+  return `<path class="sketch-outline" d="${path.join(' ')}"/>`;
+}
+
+// Draw each operating type on a 10-by-10 grid using relative commands. The
+// caption beside the symbol also names the type.
+const ARCHITECTURE_GLYPHS: ReadonlyMap<string, string> = new Map([
+  ['service', 'v 9 h 10 v -9 z m 0 3 h 10'],
+  ['daemon', 'v 9 h 10 v -9 z m 2 2 l 2 2 -2 2 m 4 0 h 2'],
+  ['job', 'v 9 h 10 v -9 z m 0 3 h 10 m -7 -4 v 3 m 4 -3 v 3'],
+  ['worker', 'l 5 -2 5 2 v 6 l -5 2 -5 -2 z m 0 0 l 5 2 5 -2 m -5 2 v 6'],
+  ['cache', 'h 6 l -3 4 h 5 l -7 5 2 -4 h -4 z'],
+  ['database', 'q 5 -4 10 0 v 7 q -5 4 -10 0 z m 0 0 q 5 4 10 0 m -10 4 q 5 4 10 0'],
+  ['store', 'h 10 v 8 h -10 z m 2 3 h 6 m -6 2 h 6'],
+  ['queue', 'h 10 m -10 4 h 10 m -10 4 h 10'],
+  ['bus', 'm 0 4 h 10 m -7 -4 v 8 m 4 -8 v 8'],
+  ['external', 'h 5 m -5 0 v 9 h 10 v -4 m -5 0 l 5 -5 m -3 0 h 3 v 3'],
+  ['ingress', 'm 8 0 h 2 v 9 h -2 m -8 -4 h 7 m -2 -2 l 2 2 -2 2'],
+  ['egress', 'h 2 m -2 0 v 9 h 2 m 1 -4 h 7 m -2 -2 l 2 2 -2 2'],
+]);
+
+function architectureTypeLine(type: string, center: number, top: number, escape: (text: string) => string): string {
+  const left = center - (type.length * 7 + 15) / 2;
+  const shape = ARCHITECTURE_GLYPHS.get(type) ?? 'l 5 -2 5 2 -5 7 z';
+  return `<path class="architecture-glyph" d="M ${num(left)} ${num(top + 6)} ${shape}"/>`
+    + `<text class="architecture-type" x="${num(left + 15)}" y="${num(top + 15)}" text-anchor="start">${escape(type)}</text>`;
+}
+
 /**
  * Renders a laid-out diagram as static SVG. Every piece of text passes through
  * `escape`; every attribute value is a number, a path, or an id/class built here.
@@ -541,6 +583,8 @@ export function renderDiagramSvg(
   elementAttributes: (id: string) => string = () => '',
   /** A base element's double border and its display-name line (version 2.35), by node id; none for every other node. */
   decorate: (id: string) => BoxDecoration | undefined = () => undefined,
+  /** The v29 overview architecture hero writes the type on each box and uses the sketch outline. */
+  architectureTypes?: ReadonlyMap<string, string>,
 ): string {
   const layout = layoutDiagram(diagram.nodes.map(node => ({ ...node, below: decorate(node.id)?.called === undefined ? 0 : CALLED_HEIGHT })), diagram.edges, spacing);
   const markerId = `arrow-${index}`;
@@ -553,7 +597,8 @@ export function renderDiagramSvg(
   const nodes = diagram.nodes.map((node, i) => {
     const at = layout.nodes[i]!;
     const lines = shown(node.label, node.epistemic, nodeChars, 2);
-    const baseline = at.y + NODE_HEIGHT / 2 + 5 - (lines.length - 1) * 8;
+    const type = architectureTypes?.get(node.id);
+    const baseline = at.y + NODE_HEIGHT / 2 + (type === undefined ? 5 : 10) - (lines.length - 1) * 8;
     const noteX = num(at.x + nodeWidth / 2);
     const decoration = decorate(node.id);
     // A display name's line sits directly under the box, above any note, which moves down by its height (version 2.35).
@@ -563,7 +608,12 @@ export function renderDiagramSvg(
       ? `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle"><tspan x="${noteX}" dy="0">No relationship</tspan><tspan x="${noteX}" dy="16">supplied</tspan></text>`
       : `<text class="note" x="${noteX}" y="${num(noteTop + 18)}" text-anchor="middle">No relationship supplied</text>`;
     const inner = decoration?.double === true ? doubleRect(at.x, at.y, nodeWidth, NODE_HEIGHT) : '';
-    return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title>${shapeOutline(decoration?.shape, at.x, at.y, nodeWidth, NODE_HEIGHT)}${inner}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
+    // The v29 overview architecture hero keeps its sketch outline and type glyph (version 2.89); every other box takes the shape its element type names.
+    const outline = architectureTypes === undefined
+      ? shapeOutline(decoration?.shape, at.x, at.y, nodeWidth, NODE_HEIGHT)
+      : sketchOutline(at.x, at.y, nodeWidth, NODE_HEIGHT);
+    const typeLine = type === undefined ? '' : architectureTypeLine(type, at.x + nodeWidth / 2, at.y, escape);
+    return `<g class="node ${node.epistemic}"${elementAttributes(node.id)}><title>${escape(node.label)} (${node.epistemic})</title>${outline}${inner}${typeLine}${textLines(lines, at.x + nodeWidth / 2, baseline, 16)}${called}${note}</g>`;
   }).join('');
   const { edgeLines, wanted, placed, runs } = edgeLabelPlacement(diagram, layout, spacing, decorate);
   const edges = diagram.edges.map((edge, i) => {
@@ -803,6 +853,98 @@ export function renderSwimlaneSvg(figure: { readonly lanes: readonly FigureClaim
   return figureSvg(index, layout.width, layout.height, `${bands}${order}${heads}${steps}`, true);
 }
 
+
+/**
+ * A state figure (REQ-polaris-generation-034 version 2.67, schema v23), read from identities, references and counts alone, never from a
+ * label's width. State i is a 176 x 56 box at x = 24 and y = 24 + 104 i. A transition whose `to` is the state after its `from`, with no
+ * earlier transition the step between the same two, is a step: a straight arrow at x = 112 from y = 80 + 104 i to y = 128 + 104 i, its
+ * badge at (112, 104 + 104 i). Every other transition takes the next lane, j, at x = 224 + 20 j: it leaves its `from` box's right side at
+ * y = 44 + 104 a, runs to its lane, along it to y = 60 + 104 b and back to the `to` box, its badge midway on the lane. The key starts at
+ * K = 224 + 20 L, row k's badge at (K + 9, 34 + 40 k) and its label from x = K + 26. W = 464 + 20 L, H = max(104 n, 40 t + 40). The layout
+ * throws where a count is outside its bounds (2 to 12 states, 1 to 30 transitions), an identity repeats, a reference names no state or a
+ * state is met by no transition: the figure is then not drawn, and its fit is Unknown.
+ */
+const STATE_PITCH = 104;
+const STATE_LANE_X = 224;
+const STATE_LANE_PITCH = 20;
+const STATE_STEP_X = MARGIN + FIGURE_COLUMN / 2;
+const STATE_BOX_RIGHT = MARGIN + FIGURE_COLUMN;
+const STATE_KEY_PITCH = 40;
+const STATE_KEY_LABEL = 26;
+/** The room a key line has after K + 26: 24 characters of the 13 px figure text at 7.9 px each, 190 px, with 24 px to spare. */
+const STATE_KEY_ROOM = 214;
+const STATE_BADGE = 9;
+
+interface StateEnd { readonly id: string; readonly from: string; readonly to: string }
+export interface StateLayout {
+  readonly width: number; readonly height: number; readonly lanes: number;
+  readonly states: readonly FigureBox[];
+  /** Each transition in draft order: a step or the lane it takes, its path, ending at the box it enters, and its badge's centre. */
+  readonly transitions: readonly { readonly id: string; readonly lane: number | null; readonly d: string; readonly badge: { readonly x: number; readonly y: number } }[];
+  /** The key's left edge K, and each row's badge centre and label start, in draft order. */
+  readonly key: { readonly x: number; readonly rows: readonly { readonly id: string; readonly badge: { readonly x: number; readonly y: number }; readonly labelX: number; readonly top: number }[] };
+}
+
+// Test seam: exported for the tests; production code reaches it only inside this file and `dossier-site.ts`.
+export function layoutState(states: readonly { readonly id: string }[], transitions: readonly StateEnd[]): StateLayout {
+  const index = new Map<string, number>();
+  if (states.length < 2 || states.length > 12 || transitions.length < 1 || transitions.length > 30) throw new Error('figure-count');
+  states.forEach((state, i) => {
+    if (index.has(state.id)) throw new Error('duplicate-node');
+    index.set(state.id, i);
+  });
+  const met = new Set<number>();
+  const stepped = new Set<number>();
+  let lanes = 0;
+  const laid = transitions.map(transition => {
+    const a = index.get(transition.from), b = index.get(transition.to);
+    if (a === undefined || b === undefined) throw new Error('unknown-node');
+    met.add(a).add(b);
+    if (b === a + 1 && !stepped.has(a)) {
+      stepped.add(a);
+      const top = MARGIN + FIGURE_BOX + STATE_PITCH * a;
+      return { id: transition.id, lane: null, d: `M ${num(STATE_STEP_X)} ${num(top)} L ${num(STATE_STEP_X)} ${num(top + 48)}`, badge: { x: STATE_STEP_X, y: top + 24 } };
+    }
+    const lane = lanes++;
+    const x = STATE_LANE_X + STATE_LANE_PITCH * lane, leave = 44 + STATE_PITCH * a, enter = 60 + STATE_PITCH * b;
+    return { id: transition.id, lane, d: `M ${num(STATE_BOX_RIGHT)} ${num(leave)} L ${num(x)} ${num(leave)} L ${num(x)} ${num(enter)} L ${num(STATE_BOX_RIGHT)} ${num(enter)}`,
+      badge: { x, y: (leave + enter) / 2 } };
+  });
+  if (states.some((_, i) => !met.has(i))) throw new Error('figure-unused');
+  const keyX = STATE_LANE_X + STATE_LANE_PITCH * lanes;
+  return {
+    width: keyX + STATE_KEY_LABEL + STATE_KEY_ROOM, height: Math.max(STATE_PITCH * states.length, STATE_KEY_PITCH * transitions.length + 40), lanes,
+    states: states.map((state, i) => ({ id: state.id, x: MARGIN, y: MARGIN + STATE_PITCH * i })),
+    transitions: laid,
+    key: { x: keyX, rows: transitions.map((transition, k) => ({ id: transition.id, badge: { x: keyX + STATE_BADGE, y: 34 + STATE_KEY_PITCH * k }, labelX: keyX + STATE_KEY_LABEL, top: MARGIN + STATE_KEY_PITCH * k })) },
+  };
+}
+
+const stateBadge = (at: { readonly x: number; readonly y: number }, n: number): string =>
+  `<circle class="badge" cx="${num(at.x)}" cy="${num(at.y)}" r="${STATE_BADGE}"/><text class="badge-number" x="${num(at.x)}" y="${num(at.y + 4)}" text-anchor="middle">${n}</text>`;
+
+/** A state figure as static SVG: the transitions' lines, each in its own marking's group with its badge, then the state boxes, then the
+ * key, a row per transition with its badge and its label's lines (wrapped at 22 characters, an Unknown one's last line ending ` ?`). Each
+ * box, transition and key row carries a `<title>` of its whole label and marking. Every text passes through `escape`; the caller must still
+ * pass the result through `assertInertSvg`. */
+export function renderStateSvg(figure: { readonly states: readonly FigureClaim[]; readonly transitions: readonly (FigureClaim & { readonly from: string; readonly to: string })[] },
+  index: number | string, escape: (value: string) => string): string {
+  const layout = layoutState(figure.states, figure.transitions);
+  const title = (element: FigureClaim): string => `<title>${escape(element.label)} (${element.epistemic})</title>`;
+  const lines = figure.transitions.map((transition, k) => {
+    const at = layout.transitions[k]!;
+    return `<g class="edge ${transition.epistemic}">${title(transition)}<path d="${at.d}" marker-end="url(#arrow-${index})"/>${stateBadge(at.badge, k + 1)}</g>`;
+  }).join('');
+  const boxes = figure.states.map((state, i) => figureBox(state, layout.states[i]!, escape)).join('');
+  const key = figure.transitions.map((transition, k) => {
+    const row = layout.key.rows[k]!;
+    const text = figureLines(transition, MESSAGE_CHARS);
+    const baseline = row.badge.y + 5 - (text.length - 1) * 8;
+    return `<g class="key-row ${transition.epistemic}">${title(transition)}${stateBadge(row.badge, k + 1)}<text x="${num(row.labelX)}" y="${num(baseline)}">`
+      + `${text.map((line, i) => `<tspan x="${num(row.labelX)}" dy="${i === 0 ? 0 : 16}">${escape(line)}</tspan>`).join('')}</text></g>`;
+  }).join('');
+  return figureSvg(index, layout.width, layout.height, `${lines}${boxes}${key}`);
+}
 /**
  * A containment (REQ-polaris-generation-034 version 2.23, schema v11): groups drawn as boxes within boxes, read from the tree and its counts
  * alone, never from a label's width. With n top-level groups, column i is 176 px wide at x = 24 + 184 i and W = 40 + 184 n. A group at level

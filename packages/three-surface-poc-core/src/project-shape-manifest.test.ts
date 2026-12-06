@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { GitTreeEntry } from './git-tree.js';
 import { maskMarkdownCodeContexts } from './markdown-code-context.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
 import {
   PILLAR_KEYS,
   PWB_DISCOVERY_VERSION,
@@ -130,6 +131,100 @@ function derive(options: { tree?: readonly GitTreeEntry[]; overrides?: Readonly<
   if (result.kind !== 'manifest') throw new Error(`unexpected ${result.kind}: ${result.reason}`);
   return { manifest: result.manifest, asked: reader.asked };
 }
+
+describe('profile-selected source populations and class bindings', () => {
+  it('matches exact tree paths, applies the first matching rule, and binds the declared sources', () => {
+    const profile = {
+      ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+      treePopulations: [
+        { rule: 'baseline-spec-tree', pathPattern: 'fixture/rules.v2/<key>/record.md' },
+        { rule: 'roster-tree', pathPattern: 'fixture/rules.v2/<key>/record.md', companion: 'detail/panel.md' },
+        { rule: 'roster-tree', pathPattern: 'loose/<key>/identity.toml' },
+      ],
+      grammarRows: BUILT_IN_PROJECT_SHAPE_PROFILE.grammarRows.map(row => {
+        if (row.class === 'principle') {
+          return { ...row, source: { rule: 'pillar-named-file', pillar: 'craft-and-care', relativePath: 'notes/first.md' } } as const;
+        }
+        if (row.class === 'craft-policy') {
+          return { ...row, source: { rule: 'pillar-index', pillar: 'heart-and-soul' } } as const;
+        }
+        return row;
+      }),
+    } satisfies ProjectShapeProfile;
+    const tree = [
+      blob('about/README.md', 101),
+      blob('fixture/README.md', 102),
+      blob('fixture/notes/first.md', 103),
+      blob('fixture/other/first.md', 104),
+      blob('fixture/rules.v2/alpha/record.md', 105),
+      blob('fixture/rules.v2/alpha/detail/panel.md', 106),
+      { mode: '160000', type: 'commit', objectId: oid(107), path: 'fixture/rules.v2/vendor/record.md' } as const,
+      blob('fixture/rulesXv2/decoy/record.md', 108),
+      blob('fixture/rules.v2/nested/deep/record.md', 109),
+      blob('about/heart-and-soul/README.md', 110),
+      blob('about/heart-and-soul/vision.md', 111),
+      blob('loose/beta/identity.toml', 112),
+      blob('openspec/specs/legacy/spec.md', 113),
+      blob('roster/legacy/butler.toml', 114),
+    ];
+    const reader = seedReader({
+      'about/README.md': { kind: 'text', text: [
+        '| Pillar | Directory |', '| --- | --- |', '| Craft and Care | `fixture/` |',
+        '', '[Heart](heart-and-soul/README.md)',
+      ].join('\n') },
+      'fixture/README.md': { kind: 'text', text: [
+        '[Named](notes/first.md) [Decoy](other/first.md)',
+        '[Primary](rules.v2/alpha/record.md) [Missing](rules.v2/gone/record.md) [Commit](rules.v2/vendor/record.md)',
+      ].join('\n') },
+      'about/heart-and-soul/README.md': { kind: 'text', text: '[Vision](vision.md)' },
+    });
+    const result = deriveProjectShapeManifest({
+      repositoryId: 'fixture', revision: REVISION, tree, readSeed: reader.read, profile,
+    });
+    if (result.kind !== 'manifest') throw new Error(result.reason);
+
+    expect(reader.asked).toEqual([
+      { path: 'about/README.md', objectId: oid(101) },
+      { path: 'about/heart-and-soul/README.md', objectId: oid(110) },
+      { path: 'fixture/README.md', objectId: oid(102) },
+    ]);
+    expect(result.manifest.sources.map(({ path, rule, extractionClasses, anchor }) => [path, rule, extractionClasses, anchor.kind])).toEqual([
+      ['about/README.md', 'root-index', [], 'blob'],
+      ['about/heart-and-soul/README.md', 'pillar-index', ['craft-policy'], 'blob'],
+      ['about/heart-and-soul/vision.md', 'pillar-named-file', ['project-account-section', 'success-criterion'], 'blob'],
+      ['fixture/README.md', 'pillar-index', [], 'blob'],
+      ['fixture/notes/first.md', 'pillar-named-file', ['principle'], 'blob'],
+      ['fixture/other/first.md', 'pillar-named-file', [], 'blob'],
+      ['fixture/rules.v2/alpha/detail/panel.md', 'roster-tree', [], 'blob'],
+      ['fixture/rules.v2/alpha/record.md', 'baseline-spec-tree', ['baseline-spec'], 'blob'],
+      ['fixture/rules.v2/gone/record.md', 'pillar-named-file', [], 'missing-at-revision'],
+      ['fixture/rules.v2/vendor/record.md', 'pillar-named-file', [], 'not-a-blob'],
+      ['loose/beta/identity.toml', 'roster-tree', ['roster-identity'], 'blob'],
+    ]);
+  });
+
+  it('keeps a declared root and pillar seed ahead of an overlapping tree pattern', () => {
+    const profile = {
+      ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+      treePopulations: [{ rule: 'baseline-spec-tree', pathPattern: '<key>/README.md' }],
+    } satisfies ProjectShapeProfile;
+    const reader = seedReader({
+      'about/README.md': { kind: 'text', text: '[Craft](../craft-and-care/README.md)' },
+      'craft-and-care/README.md': { kind: 'text', text: '# Craft' },
+    });
+    const result = deriveProjectShapeManifest({
+      repositoryId: 'fixture', revision: REVISION, readSeed: reader.read, profile,
+      tree: [blob('about/README.md', 115), blob('craft-and-care/README.md', 116), blob('other/README.md', 117)],
+    });
+    if (result.kind !== 'manifest') throw new Error(result.reason);
+    expect(result.manifest.sources.map(({ path, rule, extractionClasses }) => [path, rule, extractionClasses])).toEqual([
+      ['about/README.md', 'root-index', []],
+      ['craft-and-care/README.md', 'pillar-index', ['craft-policy']],
+      ['other/README.md', 'baseline-spec-tree', ['baseline-spec']],
+    ]);
+    expect(result.manifest.phaseAReads).toEqual(['about/README.md', 'craft-and-care/README.md']);
+  });
+});
 
 const ROOT = 'about/README.md';
 const HS = 'about/heart-and-soul';
@@ -547,6 +642,15 @@ describe('deriveProjectShapeManifest — determinism and identity', () => {
     expect(Object.isFrozen(manifest.sources)).toBe(true);
     expect(Object.isFrozen(manifest.sources[0])).toBe(true);
     expect(Object.isFrozen(manifest.pillars[0])).toBe(true);
+  });
+
+  it('rejects an unsupported profile depth before opening any seed', () => {
+    const invalidDepth = deriveProjectShapeManifest({
+      repositoryId: 'r', revision: REVISION, tree: TREE,
+      profile: { ...BUILT_IN_PROJECT_SHAPE_PROFILE, indexDepth: 1 },
+      readSeed: () => { throw new Error('invalid depth must be refused before seed reads'); },
+    });
+    expect(invalidDepth).toEqual({ kind: 'invalid-input', reason: 'profile index depth must be 3 for this discovery traversal' });
   });
 
   it('a missing deterministic input identity is rejected, never defaulted', () => {

@@ -271,6 +271,7 @@ export function buildProjectSlice(input: BuildPocModelInput, seed: SeedObservati
           capturedAt: input.evaluation.asOf,
           runGit: shapeInput.runGit ?? gitRunnerFor(seed.repoRoot),
           ...(shapeInput.repositoryId === undefined ? {} : { repositoryId: shapeInput.repositoryId }),
+          ...(shapeInput.profile === undefined ? {} : { profile: shapeInput.profile }),
           ...(shapeInput.resourceLimits === undefined ? {} : { resourceLimits: shapeInput.resourceLimits }),
         });
   const capabilityId = capabilityIdFromSeeds(input.seeds);

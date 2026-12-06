@@ -24,6 +24,7 @@ import {
   type RenderingTier,
   type UnknownReason,
 } from '@syzygy/cap1-core';
+import { isRecord } from '@syzygy/support';
 
 import { discloseAuthority, type AuthorityDisclosure } from './authority-disclosure.js';
 import {
@@ -43,9 +44,10 @@ import {
   type FixedUnknown,
   type SecretClassificationPolicy,
 } from './content-classification.js';
-import { createExactObjectReader } from './git-object-reader.js';
+import { admitExactObjectRead, createExactObjectReader } from './git-object-reader.js';
 import {
   buildProjectShapeCoverage,
+  rootIndexBodyRead,
   type ClassCoverage,
   type DeclarationAnchor,
   type ItemCoverage,
@@ -55,8 +57,14 @@ import {
   type SourceCoverage,
   type SurfacedUnenumeratedHeading,
 } from './project-shape-coverage.js';
-import { PROJECT_ACCOUNT_KEYS, extractBaselineSpec, extractSource, type ProjectAccountKey, type SourceExtraction } from './project-shape-extraction.js';
-import type { ExtractionClass, ManifestSource, PillarDiscovery, PillarKey, SourceRule } from './project-shape-manifest.js';
+import { extractSource, unreadableProfileClasses, type SourceExtraction } from './project-shape-extraction.js';
+import {
+  type ExtractionClass,
+  type ManifestSource,
+  type PillarDiscovery,
+  type PillarKey,
+  type SourceRule,
+} from './project-shape-manifest.js';
 import {
   PWB_FAILURE_STATES,
   PWB_RESOURCE_LIMITS,
@@ -68,6 +76,8 @@ import {
   type PWB_OBSERVER_IDENTITY,
 } from './project-shape-observation.js';
 import { observeProjectShape, type AdmissionFailureReason } from './project-shape-observer.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
+import { normalizeGrammarLiteral } from './project-shape-profile-vocabulary.js';
 import type { GitRunner, PwbResourceLimits, ResourceLimitBreach } from './pwb-types.js';
 import { createResourceLedger, type ResourceLedgerSummary } from './resource-ledger.js';
 import { createTransientBodies } from './transient-bodies.js';
@@ -247,6 +257,7 @@ export interface ProjectShapeSource extends SourceCoverage {
   readonly identity: string;
   readonly stamp: EmissionStamp;
   readonly rule: SourceRule;
+  readonly treePopulation?: NonNullable<ManifestSource['treePopulation']>;
   readonly pillar?: PillarKey;
   readonly declaredBy?: string;
   readonly anchor: ManifestSource['anchor'];
@@ -273,7 +284,7 @@ export interface ProjectShapeClassAggregate extends ClassCoverage {
 }
 
 export interface ProjectAccountStatement {
-  readonly key: ProjectAccountKey;
+  readonly key: string;
   readonly statement?: string;
   readonly context?: string;
   readonly anchors: readonly DeclarationAnchor[];
@@ -373,6 +384,7 @@ interface ProjectShapeBuildInput {
   readonly runGit: GitRunner;
   readonly repositoryId?: string;
   readonly policy?: SecretClassificationPolicy;
+  readonly profile?: ProjectShapeProfile;
   // The registry envelope by default; tests narrow it to reach a breach.
   readonly resourceLimits?: PwbResourceLimits;
   // Precedence rules and stated summary counts come only from the admitted
@@ -471,9 +483,9 @@ function classAggregate(coverage: ClassCoverage, members: readonly ProjectShapeI
   return { ...coverage, claim: aggregate, reasonCounts: countReasons([...members.map((entry) => entry.claim), ...sourceClaims, ...discoveryClaims]) };
 }
 
-function projectAccountOf(items: readonly ProjectShapeItem[], sources: readonly ProjectShapeSource[], classes: Readonly<Record<ExtractionClass, ProjectShapeClassAggregate>>, evaluationId: string): readonly ProjectAccountStatement[] {
+function projectAccountOf(keys: readonly string[], items: readonly ProjectShapeItem[], sources: readonly ProjectShapeSource[], classes: Readonly<Record<ExtractionClass, ProjectShapeClassAggregate>>, evaluationId: string): readonly ProjectAccountStatement[] {
   const accountSources = sources.filter((source) => source.extractionClasses.includes('project-account-section'));
-  return PROJECT_ACCOUNT_KEYS.map((key) => {
+  return keys.map((key) => {
     const item = items.find((candidate) => candidate.class === 'project-account-section' && candidate.key === key);
     if (item !== undefined) {
       return {
@@ -526,6 +538,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       // phase B share the byte counter, the parse-pass counters and the
       // breach list; nothing resets between phases.
       const ledger = createResourceLedger(input.resourceLimits ?? PWB_RESOURCE_LIMITS);
+      const profile = input.profile ?? BUILT_IN_PROJECT_SHAPE_PROFILE;
       // The validated phase-A seed bodies phase B reuses instead of reading.
       const bodies = createTransientBodies();
       // Phase A: revision, tree, source population, seeds (P2.1/P2.2).
@@ -535,6 +548,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         capturedAt: input.capturedAt,
         runGit: input.runGit,
         authority,
+        profile,
         classifyPhaseA: (text, charge) => classifyPhaseASeed(phaseADetectors, text, charge),
         ledger,
         bodies,
@@ -559,21 +573,31 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       // every read; it is listed once per evaluation (syzygy-bpyt.6.5).
       if (tree === undefined) throw new Error('an observed phase A always carries the tree it listed');
       const reader = createExactObjectReader({ runGit: input.runGit, tree, ledger, bodies });
+      const qualifyRoot = observation.manifest.sources.some((source) => source.treePopulation?.rootIndexRequired === true)
+        ? rootIndexBodyRead
+        : undefined;
       // Policy before admission (P2.4), literal grammar (P2.5) on the transient body.
+      const unreadableClasses = unreadableProfileClasses(profile);
       const population = classifyManifestSources<SourceExtraction>(
         observation.manifest,
         reader,
-        (source, text) => extractSource(source, text, ledger.chargeFor(source.path)),
+        (source, text) => extractSource(source, text, ledger.chargeFor(source.path), profile, unreadableClasses),
         policy,
-        (source) => {
+        (source, rootQualified) => {
+          if (source.treePopulation?.rootIndexRequired === true && rootQualified !== true) {
+            return { kind: 'root-index-not-read' };
+          }
           if (source.rule !== 'baseline-spec-tree') return { kind: 'body' };
-          const extracted = extractBaselineSpec(source.path);
-          const value: SourceExtraction = extracted.kind === 'items'
-            ? { kind: 'extracted', path: source.path, classes: source.extractionClasses, items: extracted.items, denominators: { 'baseline-spec': extracted.items.length } }
-            : { kind: 'unknown', path: source.path, classes: source.extractionClasses, failure: extracted.failure, failures: [extracted.failure] };
-          return { kind: 'derived', value };
+          // Refused metadata takes the existing exact-reader refusal path.
+          // Those paths cannot reach a Git blob command.
+          if (source.anchor.kind !== 'blob'
+              || admitExactObjectRead(tree, source.path, source.anchor.objectId).kind === 'refused') {
+            return { kind: 'body' };
+          }
+          return { kind: 'derived', value: extractSource(source, '', undefined, profile, unreadableClasses) };
         },
         ledger,
+        qualifyRoot,
       );
       // Phase B has read: the phase-A bodies the ledger held are dropped.
       bodies.release();
@@ -582,26 +606,29 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
         degradationState: PWB_FAILURE_STATES.sourceMissingOrUnreadable.degradationState,
         unknownReason: PWB_FAILURE_STATES.sourceMissingOrUnreadable.unknownReason,
       };
-      const classesForPillar: Readonly<Record<PillarKey, readonly ExtractionClass[]>> = {
-        'heart-and-soul': ['project-account-section', 'principle', 'success-criterion', 'catalog-entry'],
-        'legends-and-lore': ['design-contract'],
-        // Baseline-spec identity is owned by the independent exact-tree rule,
-        // not by an optional openspec/README.md body.
-        'spec-and-spine': [],
-        'lay-and-land': ['topology-component'],
-        'craft-and-care': ['craft-policy'],
+      const discoveryUncertainties = observation.manifest.pillars.flatMap(pillar => {
+        if (pillar.state !== 'unknown') return [];
+        const classes = profile.extractionClasses.filter(cls => profile.grammarRows.some(row =>
+          row.class === cls && isRecord(row.source) && 'pillar' in row.source && row.source.pillar === pillar.key));
+        const recorded = new Set(observation.manifest.sources
+          .filter(source => source.pillar === pillar.key)
+          .flatMap(source => source.extractionClasses));
+        const unrecorded = classes.filter(cls => !recorded.has(cls));
+        // A classless pillar still contributes uncertainty to the project as a whole.
+        return classes.length > 0 && unrecorded.length === 0 ? [] : [{ classes: unrecorded, unknown: discoveryUnknown }];
+      });
+      // Coverage and precedence (P2.6). Extraction already uses NFC for
+      // item keys and catalog headings. Preserve the profile used for hashing.
+      const projectionKeys = {
+        catalogKeys: profile.catalogKeys.map(normalizeGrammarLiteral),
+        projectAccountKeys: profile.projectAccountKeys.map(normalizeGrammarLiteral),
       };
-      const uncoveredDiscovery = observation.manifest.pillars.filter(
-        (pillar) => pillar.state === 'unknown' && !observation.manifest.sources.some(
-          (source) => source.pillar === pillar.key && source.extractionClasses.some((cls) => classesForPillar[pillar.key].includes(cls)),
-        ),
-      );
-      // Coverage and precedence (P2.6).
       const coverage = buildProjectShapeCoverage({
         sources: population.results,
         policy,
-        discoveryUncertainties: uncoveredDiscovery
-          .map((pillar) => ({ classes: classesForPillar[pillar.key], unknown: discoveryUnknown })),
+        unreadableClasses,
+        discoveryUncertainties,
+        projectionKeys,
       });
 
       const evaluationId = authority.evaluationId;
@@ -615,6 +642,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
           identity: origin.identity,
           stamp: origin.stamp,
           rule: origin.rule,
+          ...(origin.treePopulation === undefined ? {} : { treePopulation: origin.treePopulation }),
           ...(origin.pillar === undefined ? {} : { pillar: origin.pillar }),
           ...(origin.declaredBy === undefined ? {} : { declaredBy: origin.declaredBy }),
           anchor: origin.anchor,
@@ -641,7 +669,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       });
       const facts: ProjectShapeFact[] = coverage.facts.map((fact) => ({ fact, claim: factClaim(fact, identities, evaluationId) }));
       const contradictions = facts.filter((entry) => entry.fact.state === 'contradicted');
-      const projectAccount = projectAccountOf(items, sources, classes, evaluationId);
+      const projectAccount = projectAccountOf(projectionKeys.projectAccountKeys, items, sources, classes, evaluationId);
       const finalRecords = coverage.sources.map((source) => source.record);
       const finalExclusions = finalRecords.flatMap((record) => record.outcome === 'excluded' ? [record.exclusion] : []);
       const finalClassification = classificationCounts(finalRecords);
@@ -653,7 +681,7 @@ export function buildProjectShape(input: ProjectShapeBuildInput): ProjectShape {
       // reason is secondary (PWB-REQ-007: exactly one primary). Observer
       // degradation is disclosed as data beside it; the population never
       // shrinks, so every degraded source is itself an Unknown member.
-      const discoveryReasons = uncoveredDiscovery.length > 0
+      const discoveryReasons = discoveryUncertainties.length > 0
         ? [PWB_FAILURE_STATES.sourceMissingOrUnreadable.unknownReason]
         : [];
       const memberReasons = [

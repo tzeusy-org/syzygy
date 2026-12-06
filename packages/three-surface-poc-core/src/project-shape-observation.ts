@@ -5,7 +5,7 @@
 // resolves the requested revision to an exact commit, takes the tree
 // listing, derives the revision-bound source manifest (`project-shape-
 // manifest.ts`) and reads ONLY the phase A seeds that manifest asks for —
-// the fixed root index and the declared pillar README indexes — each one
+// the profile's root index and its declared pillar README indexes — each one
 // admitted by `admitPhaseARead` against the tree before any byte moves.
 // Every read is ledgered; nothing else is opened. The observer stamps the
 // result with the adopted registry entry's observer identity and versions,
@@ -34,16 +34,17 @@ import type { GitRunner, PwbResourceLimits, ResourceLimitBreach } from './pwb-ty
 import type { TransientBodies } from './transient-bodies.js';
 import {
   PWB_DISCOVERY_VERSION,
-  PWB_INDEX_DEPTH,
   PWB_ROOT_INDEX_PATH,
   canonicalJson,
   declaredPillarRoots,
   deriveProjectShapeManifest,
   manifestIdentity,
+  manifestProfileError,
   type ManifestSource,
   type ProjectShapeSourceManifest,
   type SeedRead,
 } from './project-shape-manifest.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
 
 // ---------------------------------------------------------------------
 // Registry-bound identities and limits (copies; proven byte-equal in test).
@@ -104,13 +105,13 @@ type PhaseAAdmission =
   | { readonly kind: 'admitted'; readonly entry: GitTreeEntry }
   | { readonly kind: 'refused'; readonly reason: PhaseARefusalReason };
 
-function isPhaseASeedPath(path: string, declaredRoots: ReadonlySet<string>): boolean {
-  if (path === PWB_ROOT_INDEX_PATH) return true;
+function isPhaseASeedPath(path: string, declaredRoots: ReadonlySet<string>, rootIndexPath: string): boolean {
+  if (path === rootIndexPath) return true;
   if (posixBasename(path) !== 'README.md') return false;
   return declaredRoots.has(posixDirname(path));
 }
 
-// A seed may be read only when it is the fixed root index or a declared
+// A seed may be read only when it is the profile's root index or a declared
 // pillar index — the `README.md` at a home the already-read root index
 // declares for exactly one pillar (the registry's "its declared pillar
 // README indexes"; `declaredPillarRoots` is the one derivation, shared with
@@ -124,8 +125,9 @@ export function admitPhaseARead(
   tree: GitTreeIndex,
   seed: { readonly path: string; readonly objectId: string },
   declaredRoots: ReadonlySet<string>,
+  rootIndexPath: string = PWB_ROOT_INDEX_PATH,
 ): PhaseAAdmission {
-  if (!isPhaseASeedPath(seed.path, declaredRoots)) return { kind: 'refused', reason: 'not-a-phase-a-seed-path' };
+  if (!isPhaseASeedPath(seed.path, declaredRoots, rootIndexPath)) return { kind: 'refused', reason: 'not-a-phase-a-seed-path' };
   const entry = tree.entryAt(seed.path);
   if (entry === undefined) return { kind: 'refused', reason: 'not-in-tree' };
   if (entry.objectId !== seed.objectId) return { kind: 'refused', reason: 'object-id-differs-from-tree' };
@@ -195,6 +197,7 @@ export interface DeterministicInputs {
   readonly implementationId: string;
   readonly implementationVersion: string;
   readonly manifestDigest: string;
+  readonly profileDigest: string;
   readonly resourceLimitsDigest: string;
   readonly authority:
     | { readonly kind: 'not-evaluated' }
@@ -277,6 +280,7 @@ interface ObserveProjectShapeSourcesInput {
   readonly bodies?: TransientBodies;
   readonly discoveryVersion?: string;
   readonly resourceLimits?: PwbResourceLimits;
+  readonly profile?: ProjectShapeProfile;
 }
 
 // ---------------------------------------------------------------------
@@ -330,6 +334,7 @@ function gitText(runGit: GitRunner, args: readonly string[]): { readonly kind: '
 // function so the ordering guarantee can be tested directly, seed by seed.
 interface PhaseASeedReaderDeps {
   readonly tree: GitTreeIndex;
+  readonly profile?: ProjectShapeProfile;
   // The observer's own envelope: the per-source byte limit a seed is held
   // to. It is the ledger's envelope only when the caller built the ledger
   // over the same limits.
@@ -344,14 +349,14 @@ interface PhaseASeedReaderDeps {
 }
 
 export function createPhaseASeedReader(deps: PhaseASeedReaderDeps): (seed: { readonly path: string; readonly objectId: string }) => SeedRead {
-  const { tree, limits, ledger, reads, objectFormat } = deps;
+  const { tree, limits, ledger, reads, objectFormat, profile = BUILT_IN_PROJECT_SHAPE_PROFILE } = deps;
   const policy = phaseAReadPolicy(deps.classifyPhaseA);
   // The pillar homes the root index declares, filled once its body has
   // passed validation; until then only the root index itself is admissible.
   const declaredRoots = new Set<string>();
   const readSeed = (seed: { readonly path: string; readonly objectId: string }): SeedRead => {
     const { path, objectId } = seed;
-    const admission = admitPhaseARead(tree, seed, declaredRoots);
+    const admission = admitPhaseARead(tree, seed, declaredRoots, profile.rootIndex);
     if (admission.kind === 'refused') {
       reads.push({ path, objectId, outcome: 'refused', bytes: 0, detail: admission.reason });
       return { kind: 'unavailable', reason: `phase A read refused: ${admission.reason}` };
@@ -385,7 +390,7 @@ export function createPhaseASeedReader(deps: PhaseASeedReaderDeps): (seed: { rea
     // next. This derivation belongs to the link-discovery pass the policy
     // charged; return its result so Rule 1 does not traverse the body again.
     // Only an unambiguous home admits its index.
-    const pillarRoots = path === PWB_ROOT_INDEX_PATH ? declaredPillarRoots(text) : undefined;
+    const pillarRoots = path === profile.rootIndex ? declaredPillarRoots(text, profile) : undefined;
     if (pillarRoots !== undefined) {
       for (const declared of pillarRoots.values()) {
         if (!declared.ambiguous) declaredRoots.add(declared.root);
@@ -426,6 +431,9 @@ function observeListed(input: ObserveProjectShapeSourcesInput, listed: { tree?: 
   }
   if (!isIsoInstant(input.capturedAt)) return { kind: 'invalid-input', reason: 'capturedAt is not an ISO-8601 instant' };
   const limits = input.resourceLimits ?? PWB_RESOURCE_LIMITS;
+  const profile = input.profile ?? BUILT_IN_PROJECT_SHAPE_PROFILE;
+  const invalidProfile = manifestProfileError(profile);
+  if (invalidProfile !== undefined) return invalidProfile;
   const base = { observer: PWB_OBSERVER_IDENTITY, repositoryId: input.repositoryId, requestedRevision: input.revision, capturedAt: input.capturedAt };
   const captureFailed = (detail: string): ProjectShapeObservationUnknown => ({
     kind: 'unknown',
@@ -462,6 +470,7 @@ function observeListed(input: ObserveProjectShapeSourcesInput, listed: { tree?: 
   const ledger = input.ledger ?? createResourceLedger(limits);
   const readSeed = createPhaseASeedReader({
     tree,
+    profile,
     limits,
     ledger,
     reads,
@@ -471,6 +480,7 @@ function observeListed(input: ObserveProjectShapeSourcesInput, listed: { tree?: 
     ...(input.bodies === undefined ? {} : { bodies: input.bodies }),
   });
   const derived = deriveProjectShapeManifest({
+    profile,
     repositoryId: input.repositoryId,
     revision,
     ...(input.discoveryVersion === undefined ? {} : { discoveryVersion: input.discoveryVersion }),
@@ -488,8 +498,8 @@ function observeListed(input: ObserveProjectShapeSourcesInput, listed: { tree?: 
   // never traversed).
   ledger.declareSourcePopulation(manifest.sources.length);
 
-  if (PWB_INDEX_DEPTH > limits.maxIndexDepth) {
-    ledger.recordBreach({ limit: 'maxIndexDepth', declared: limits.maxIndexDepth, observed: PWB_INDEX_DEPTH });
+  if (manifest.indexDepth > limits.maxIndexDepth) {
+    ledger.recordBreach({ limit: 'maxIndexDepth', declared: limits.maxIndexDepth, observed: manifest.indexDepth });
   }
   if (manifest.sources.length > limits.maxSources) {
     ledger.recordBreach({ limit: 'maxSources', declared: limits.maxSources, observed: manifest.sources.length });
@@ -558,6 +568,7 @@ function observeListed(input: ObserveProjectShapeSourcesInput, listed: { tree?: 
     implementationId: PWB_OBSERVER_IDENTITY.implementationId,
     implementationVersion: PWB_OBSERVER_IDENTITY.implementationVersion,
     manifestDigest: manifest.digest,
+    profileDigest: `sha256:${sha256(canonicalJson(profile))}`,
     resourceLimitsDigest: resourceLimitsDigest(limits),
     authority: authorityInputs(input.authority),
   };

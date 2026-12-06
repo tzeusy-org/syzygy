@@ -1,0 +1,247 @@
+{
+ "format": "polaris-figure-render-input/1",
+ "input": {
+  "sources": [
+   {
+    "repositoryId": "synthetic:rust-cli",
+    "revision": "dddddddddddddddddddddddddddddddddddddddd",
+    "path": "README.md",
+    "objectId": "5ed1fdad84533a78140d9820251145d42a359162",
+    "sourceId": "src-rustclixxxxx0123456789ab",
+    "evaluationId": "synthetic-evaluation:rust-cli",
+    "classificationBasis": "body",
+    "exclusion": {
+     "excluded": false
+    },
+    "body": "seek searches a directory tree for lines that match a pattern.\n",
+    "spans": [
+     {
+      "anchorId": "synthetic:rust-cli@dddddddddddddddddddddddddddddddddddddddd:README.md#5ed1fdad84533a78140d9820251145d42a359162:0-63",
+      "start": 0,
+      "end": 63,
+      "text": "seek searches a directory tree for lines that match a pattern.\n"
+     }
+    ]
+   }
+  ],
+  "local": {
+   "citationLines": {
+    "$map": [
+     [
+      "introduction",
+      {
+       "$map": [
+        [
+         "src-rustclixxxxx0123456789ab",
+         [
+          {
+           "start": 1,
+           "end": 1
+          }
+         ]
+        ]
+       ]
+      }
+     ]
+    ]
+   },
+   "draft": {
+    "title": "The rust-cli dossier",
+    "introduction": {
+     "id": "introduction",
+     "text": "intro",
+     "sourceIds": [
+      "src-rustclixxxxx0123456789ab"
+     ]
+    },
+    "sections": [
+     {
+      "id": "what",
+      "title": "What it does",
+      "disposition": {
+       "kind": "produced",
+       "assetIds": []
+      },
+      "paragraphs": [
+       {
+        "id": "what-it-does",
+        "text": "x",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ],
+        "children": []
+       }
+      ]
+     }
+    ],
+    "diagrams": [
+     {
+      "id": "main",
+      "sectionId": "what",
+      "kind": "flow",
+      "title": "A search",
+      "relationship": "how a pattern becomes matching lines",
+      "disposition": {
+       "kind": "produced",
+       "assetIds": []
+      },
+      "nodes": [
+       {
+        "id": "node-0",
+        "label": "Arguments",
+        "epistemic": "inferred",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ]
+       },
+       {
+        "id": "node-1",
+        "label": "Directory walk",
+        "epistemic": "inferred",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ]
+       },
+       {
+        "id": "node-2",
+        "label": "Matcher",
+        "epistemic": "inferred",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ]
+       },
+       {
+        "id": "node-3",
+        "label": "Printer",
+        "epistemic": "inferred",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ]
+       }
+      ],
+      "edges": [
+       {
+        "id": "edge-0",
+        "from": "node-0",
+        "to": "node-1",
+        "label": "hands the pattern to",
+        "epistemic": "inferred",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ]
+       },
+       {
+        "id": "edge-1",
+        "from": "node-1",
+        "to": "node-2",
+        "label": "feeds each file to",
+        "epistemic": "inferred",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ]
+       },
+       {
+        "id": "edge-2",
+        "from": "node-2",
+        "to": "node-3",
+        "label": "sends matches to",
+        "epistemic": "inferred",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ]
+       },
+       {
+        "id": "edge-skip",
+        "from": "node-0",
+        "to": "node-2",
+        "label": "skips ignored paths for",
+        "epistemic": "inferred",
+        "sourceIds": [
+         "src-rustclixxxxx0123456789ab"
+        ]
+       }
+      ]
+     }
+    ],
+    "deepDives": [],
+    "unresolved": []
+   },
+   "withheldTitle": "The rust-cli dossier, withheld",
+   "draftLayer": {
+    "state": "editorial-draft",
+    "ruling": "fixture-ruling",
+    "inferenceProvenance": {
+     "modelIdentity": "fixture-model",
+     "modelVersion": null,
+     "declaredBy": "operator",
+     "label": "Inferred"
+    }
+   },
+   "blocks": {
+    "$map": [
+     [
+      "introduction",
+      {
+       "marking": "inferred",
+       "unknownReason": null,
+       "basis": "fixture",
+       "executions": [],
+       "segments": [
+        {
+         "kind": "prose",
+         "text": "What rust-cli is for."
+        }
+       ]
+      }
+     ],
+     [
+      "what-it-does",
+      {
+       "marking": "inferred",
+       "unknownReason": null,
+       "basis": "fixture",
+       "executions": [],
+       "segments": [
+        {
+         "kind": "prose",
+         "text": "What it does, in one sentence."
+        }
+       ]
+      }
+     ]
+    ]
+   },
+   "glossary": [],
+   "disclosure": [
+    {
+     "id": "disclosure/fixture",
+     "text": "How it was made.",
+     "label": null
+    }
+   ],
+   "sourceAnchors": {
+    "$map": [
+     [
+      "src-rustclixxxxx0123456789ab",
+      {
+       "targetClass": "evidence-artifact-identifier-with-integrity-digest",
+       "identifier": "5ed1fdad84533a78140d9820251145d42a359162",
+       "algorithm": "sha1",
+       "fragment": null,
+       "targetState": "dddddddddddddddddddddddddddddddddddddddd",
+       "pathLabel": "README.md"
+      }
+     ]
+    ]
+   },
+   "pages": [],
+   "reviewStatus": [
+    {
+     "id": "review-status/fixture",
+     "text": "Unreviewed.",
+     "label": "Unknown"
+    }
+   ]
+  }
+ }
+}

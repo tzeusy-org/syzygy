@@ -1,0 +1,750 @@
+{
+  "commit": "7f2c40c936c1799736bfd518d0e66dc763c3974b",
+  "variants": [
+    {
+      "predicate": "screen-agent-text",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "&& screen.screenBody(path) === undefined;",
+      "new": ";",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "4ec0fdaaa78a7d14c2b856db04d3792623b8e8d08160031c1f6f3102485765b4",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "86bacac0a772732b8419b69add52a142300f92d9a165d803e35165c00566cc54",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "741157e628960cd204870dd0e92c07ae55eed888c46ff8beed29fe20b5c6122e",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "e6cbd36f42f920a377e339f74ed5370f898239ddb1a89013b8c2e3e075c5e8ec",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "workflow-event",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": " && fact['event'] === 'schedule'",
+      "new": "",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "55c965fcde340f1a92359c8f55d9d67fa40f671f231c0be647a650f91127d0fb",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "integration",
+        "packages/polaris-dossier/src/render.test.ts",
+        "-t",
+        "advises from the screened source candidates"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "21ba678042191158ac000daf1d2a264cca84568d3f5146c54739d6325637d052",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 176 skipped (177)"
+        ],
+        "log_sha256": "7c2b0d8d95b87b5e8a4f957489e0a539573bbe874a3818dde611335a26a75eb2",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "47cd7514a6f400b709a7d6056a6ee06483c6d081ce51cbf0a5e0f09b9a0bdbbb",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "whole-manifest-start",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "range[0] <= signal.lines[0] && ",
+      "new": "",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "924a64b8852909763fd4bb54b00b8117611cdd684e5801cc3949e0f24162bc84",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "integration",
+        "packages/polaris-dossier/src/render.test.ts",
+        "-t",
+        "advises from the screened source candidates"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "0cbe4f3e0e8398165f03eb0c12c968a6d854f9420b008e6141113dd4f65635d5",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 176 skipped (177)"
+        ],
+        "log_sha256": "dc24fc13b06f7fcc64e210724374dfb08693f21a87fb5e9ee6c7d382a6d34c3d",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "862f6ee8c7702efbc59eb5c09b92e1dea25897fd351de8e1e75bf0c633c70d4f",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "compatible-element",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "(signal.kind === 'redis-client' ? REDIS_MODEL_TYPES.has(type) : type === 'job') && ",
+      "new": "",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "1a47d1e34a50edc36727193f37627af8b9be0bdc4e1c357044cc90f078c1a1f1",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "integration",
+        "packages/polaris-dossier/src/render.test.ts",
+        "-t",
+        "advises from the screened source candidates"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "4c28f077f2cc96370c7a9b21825cc96b798753139960449c665cf13b935fa4e1",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 176 skipped (177)"
+        ],
+        "log_sha256": "7bfd4fc93e7c3f99cae8fde3295139b6cfda184be7cbb4cfc6fdc6d1c874d78f",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "05f48669cc0c6c94ed584c438a8a3304a65a778717098e60c8702056cb0a816b",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "screen-class",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": " && screen.contentClass(path) === 'code-content'",
+      "new": "",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "d9c9a1d2b0c6bfec22385593ed3f4d24893301b5f6bf18ff9853e4b42905d57d",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "3a2a0243492b01e19700a3ce1078013cf4a9ccf9e81983c1623e401586209d62",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "63055d93e7db808af2b347501ff966c1b7633a662916d74d75eb6211cde74600",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "a020173bff4c1ecec45662113ecc6224a7f88949ffa1cb334f32f3a40e47f5d3",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "screen-consent",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "&& unconsentedClass('code-content', consented) === undefined",
+      "new": "",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "e410f1c34f7436fb3559cd5e5316e936731b055156ce1b29a21c380d34d3bf0c",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "ceb3fb17ffd7512cb144f42f90b19a81105e6ca36af1d95eed7124ff5b083560",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "0cfd29deecb220ecfb87715a3956e727bcba18f423c473532a04f85d3ab51ec7",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "72812041777ed056f831bdfb76f0e0bc833c0d4049b67a6cbe458a87c468bf24",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "screen-prefix",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "!secretOrUnder(path.split('/'), isSecretPath)",
+      "new": "!isSecretPath(path)",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "96f23faffb3f8dd7758f27b3cc2576bcf470d9b2a66b6229d1e46b07f81bc50a",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "34a5a096bd01e8363ac08ada4935db54816f56d4e03698656aef719c8ff35b7b",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "829ab4200e81adb093af727dd86474d8e04d23fda5c01ba43849f60640cc5b76",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "aa6b765ed381cbbd0b75b25cd2a9c1786dcf846c8a4a15ffaf29a119b28d7382",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "regular-mode",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "mode !== '100644' && mode !== '100755'",
+      "new": "mode !== '100644' && mode !== '100755' && mode !== '120000'",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "7fbb60b998fdb50c1bde75e16c306b3a21d2745bc5b6d798f52ea1379bd12b90",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "integration",
+        "packages/polaris-dossier/src/render.test.ts",
+        "-t",
+        "advises from the screened source candidates"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "b27cb5b286cea7d3a8114e62f42b341089b7ab783307fe9d24c4a610db6911a6",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 176 skipped (177)"
+        ],
+        "log_sha256": "b42e451089c3b6cf728922d82fdf0986f9f61fc56c88eb2b5269ce0a9e705295",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "a40b89800bfec5522c57568ed36077192b8b67941ca221cd75384d0aea76503b",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "runtime-redis",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "&& fact['section'] === 'dependencies';",
+      "new": ";",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "52c61735f285676b075864ce0aae3525c0345dc9b583a8a3de2e413ec084adc0",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "integration",
+        "packages/polaris-dossier/src/render.test.ts",
+        "-t",
+        "advises from the screened source candidates"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "d53f47a1e2036f10b47d8159b1e6cca2ba587500a37fd06cb7a430139e6c657a",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 176 skipped (177)"
+        ],
+        "log_sha256": "b3ef1573bec439f503db0f8bebb08b0c94a3b6e56ee1d4e2c1c1ae066dbdf929",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "be320980ce3a1b622cf1c923ed0933706a66f6b946d129f698c3a54e7e18c9d9",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "dedup-key",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "candidates.set(JSON.stringify(key), { key, signal });",
+      "new": "candidates.set(String(candidates.size), { key, signal });",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "70558af7a854c83b49e6b26f06006cdd0898a035bcd39d93bc0a5a51146f93b9",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "c18df58622d246b66b78c2f5fd5e30bf124c45ac52e99db9e2505dfb0696c75b",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "8827e25f356b28c4e05ef0bff0050f564eaec896ee2f9b30d309f54385f546c8",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "439662c2cf17273acdd4edfbad3b17cd69e2298c26c416193f53916b95895325",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "canonical-order",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "byKey(left.key, right.key)).slice",
+      "new": "byKey(right.key, left.key)).slice",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "c368b4de5f0f8e3289b1e59fb0598d66d74e5b049221d8b5ba8a15300f09c0f8",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "44c1735f15cbc63ad39fe2c28f4ea718156e5a7d253af912f3fd9e0dd32eef05",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "d28862858d2699e63307bf1ddd0042ca7aaa58b735ab45f844df1c0e5edc583c",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "bcf0a9f2a80e843a454940eba3f97b8c529fa16cd2ef9c395165ba8e3268d1b2",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "display-cap",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": ".slice(0, CENSUS_LISTED_LIMIT);",
+      "new": ";",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "7c423445e44ee3bd5c9724651e314c9c9324b01903d8ca911406aee25961faeb",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "12287d53a49784c46e76cfb5cd8cff60c8542ff267b76e57698ec09ae41d5bf9",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "470854c8d7a65969b8658bd7d52d3d6f9e9f7558df514888150aa64ebe79bf57",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "bb15b938c0da71c816ced6e91c969b0afcde4062499439b2323a9a5aa29bf7f5",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "whole-manifest-range",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": " && range[1] >= signal.lines[1]",
+      "new": "",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "a064030455838f31c71ee93a4cbd945fc76e31a88fce3e44f4763f369d6c4d7d",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "integration",
+        "packages/polaris-dossier/src/render.test.ts",
+        "-t",
+        "advises from the screened source candidates"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "eb77a98b801fdd263c5d2a018812e9c248042374f350ee45731e10b0c067940d",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 176 skipped (177)"
+        ],
+        "log_sha256": "98d8f1ae69a203f11a408c92f399996497a631c3342cd6f2b9cd71cff026dffc",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "8719bff481b59b6bfaa6b2eb431c8106c9935e0587ee8358e8605252e7afb22a",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "scoped-source-unknown",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "state: 'unknown', reason: 'source-uncaptured-or-unreachable', measured: null, omitted: null, rows: [] };",
+      "new": "state: 'available', scopeReasons: [], measured: 0, omitted: 0, rows: [] };",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "0a344b7ee683b1a1fcbdb7adf166fef24d3bb752baf3906ebcdbaa824281aa4b",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "886ffd936672602c8b421c38a0ed72a70503690951fc41d20b668d82f9ab091b",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "1083364ee14cb7313ca752c54462782fa1ac49bfe39f999a053969f87b14bc69",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "c695e6c6177da380a19752af8b1c6f19a8ef1baf67ea2ff7a2ece840d8f3855a",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "scoped-manifest-partial",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "scopeReasons.push('manifest-facts-unavailable');",
+      "new": "void 0;",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "a399f39b4b0d98f7d7cb522aef1f91833ef793dcbdcdb0aa58d327dcadb1e7da",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "09d8a869cd55f4399da6232598d4f855ba3477b60b03ac5a92f323179f64e5d2",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "6ff76cbbb3ed94c3d6f3f26ad9d617c4dfcf67a3832b2dcc76519332305bbbdf",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "a96a0e082ec18c246e445d37e3b52f6c3145611b46b69956046ecb5d6aef240b",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "only-v29",
+      "source": "packages/polaris-dossier/src/check.ts",
+      "old": "shapeValid && isRecord(doc) && hasArchitectureMapForm(doc['schemaVersion'])",
+      "new": "shapeValid && isRecord(doc) && hasPillarForm(doc['schemaVersion'])",
+      "original_sha256": "8d20a0f9691d7b142b6eebb0ae3fd08798c6407e55d5b9572e763c0478a9f134",
+      "mutant_sha256": "78d468b8a86f68b814abcb0e16688ad57d5a05c0fb5aefeb1960f4f6daf83b49",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "integration",
+        "packages/polaris-dossier/src/render.test.ts",
+        "-t",
+        "advises from the screened source candidates"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "5f4242b42c2104cd7de3b2332bc6b2e234207de6a2fd875bb1d1ea5d661799a7",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 176 skipped (177)"
+        ],
+        "log_sha256": "f22aec68fb960847d91a0fe6303f9c76a2ed075a23ce3c1923c4b792c8a8aa0d",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "1 passed | 176 skipped (177)"
+        ],
+        "log_sha256": "bbbdf3f7a18c88ac6d2278c10d61483021f574e61ba3798da036f3caca332c65",
+        "assertion_failed": false
+      },
+      "killed": true
+    },
+    {
+      "predicate": "failed-citation-screen",
+      "source": "packages/polaris-dossier/src/architecture-inventory.ts",
+      "old": "    } catch {\n      return;\n    }",
+      "new": "    } catch {\n      return { path, range: [start, end] };\n    }",
+      "original_sha256": "242676f36f0416eb631629e46e4e6e9f3099cf50b8c6a2200464ba9571f72a76",
+      "mutant_sha256": "ed7ac00d8d8c2f7b3db40c77eac7e74494abafac44dfb1316089fc5059ed99c0",
+      "test": [
+        "npm",
+        "exec",
+        "--",
+        "vitest",
+        "run",
+        "--project",
+        "unit",
+        "packages/polaris-dossier/src/architecture-inventory.test.ts"
+      ],
+      "before": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "0a2eb4059517ae3f0e9fad707149ca332cd1dbfadeba568bd6c651b7bc50b431",
+        "assertion_failed": false
+      },
+      "mutation": {
+        "status": 1,
+        "counts": [
+          "1 failed | 2 passed (3)"
+        ],
+        "log_sha256": "079624d5c7e46021703f96ce895595026228f7a3bfdbf0ae710cabcb16fc004f",
+        "assertion_failed": true
+      },
+      "after": {
+        "status": 0,
+        "counts": [
+          "3 passed (3)"
+        ],
+        "log_sha256": "593ac8fa8fd50b48d789659e1357c39b5e8041451eeed52c95a459c58f964a3c",
+        "assertion_failed": false
+      },
+      "killed": true
+    }
+  ]
+}

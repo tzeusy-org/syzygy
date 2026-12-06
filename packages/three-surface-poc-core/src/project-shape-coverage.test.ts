@@ -579,8 +579,8 @@ describe('PWB-REQ-004 — a layer rule decides only under the registry condition
     // still refuse a split decision) with different homes.
     const a = layerRule(1);
     const b: LayerRule = { ...a, id: 'layer:1b', home: 'roster/{butler}/' };
-    const stated6: Declaration = { ...SUMMARY_EIGHT, anchors: [{ path: 'roster/b1/butler.toml' }] };
-    const f = reconcileFact(BUTLERS, [DERIVED_NINE, stated6], input([a, b]), false);
+    const otherDerived: Declaration = { ...DERIVED_NINE, value: '8', anchors: [{ path: 'roster/b1/butler.toml' }] };
+    const f = reconcileFact(BUTLERS, [DERIVED_NINE, otherDerived], input([a, b]), false);
     expect(f.state).toBe('contradicted');
     expect(f.rulesConsidered).toEqual([
       { ruleId: 'layer:1', outcome: 'applied' },

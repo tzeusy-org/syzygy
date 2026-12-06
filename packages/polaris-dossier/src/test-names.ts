@@ -1,3 +1,4 @@
+import { testNamesPrimaryReason, type LocalTestNamesUnknownCount, type TestNamesPrimaryReason, type TestNamesUnknownReason } from '@syzygy/polaris-generation-core/live';
 import { unconsentedClass } from './class-gate.js';
 import { CENSUS_LISTED_LIMIT, shownPath } from './census.js';
 import { secretOrUnder, vendoredOrGeneratedPath } from './derive.js';
@@ -30,9 +31,7 @@ export const TEST_NAMES_READ_LIMIT = 250;
 /** How many names the member lists, over all recognizers. */
 export const TEST_NAMES_LISTED = 2_000;
 
-export type TestNamesUnknownReason =
-  | 'path-not-citable' | 'symbolic-link' | 'denied-path' | 'unknown-extraction-class' | 'class-not-consented' | 'over-read-limit'
-  | 'object-read-refused' | 'not-utf8-text' | 'too-large' | 'secret-detector-match' | 'active-content' | 'redacted-body' | 'unparsed';
+export type { TestNamesUnknownReason };
 
 export interface TestNamesFileEntry {
   readonly path: string;
@@ -55,6 +54,7 @@ export interface TestNamesRecognizerEntry {
   readonly names: number;
   readonly files: readonly TestNamesFileEntry[];
   readonly filesNotListed: number;
+  readonly unknownByReason?: readonly LocalTestNamesUnknownCount[];
 }
 export interface TestName {
   readonly id: string;
@@ -151,10 +151,20 @@ export async function deriveTestNames(inputs: ManifestInputs): Promise<TestNames
       names += outcome.names.length;
       for (const name of outcome.names) pending.push(name);
     }
+    const unknownByReason = new Map<TestNamesPrimaryReason, { reason: TestNamesPrimaryReason; files: number; filesNotListed: number }>();
+    for (const [index, file] of files.entries()) {
+      if (file.epistemic !== 'unknown') continue;
+      const reason = testNamesPrimaryReason(file.unknownReason);
+      const count = unknownByReason.get(reason) ?? { reason, files: 0, filesNotListed: 0 };
+      count.files++;
+      if (index >= TEST_NAMES_READ_LIMIT) count.filesNotListed++;
+      unknownByReason.set(reason, count);
+    }
     recognizers.push({
       rule: recognizer.rule.id, ruleVersion: recognizer.rule.version, label: 'inferred',
       candidates: candidates.length, secretPathsLeftOut, setApart, inferred, unknown, valuesLeftOut, names,
       files: files.slice(0, TEST_NAMES_READ_LIMIT), filesNotListed: Math.max(0, files.length - TEST_NAMES_READ_LIMIT),
+      ...(unknownByReason.size === 0 ? {} : { unknownByReason: [...unknownByReason.values()].sort((a, b) => byCodeUnit(a.reason, b.reason)) }),
     });
   }
 

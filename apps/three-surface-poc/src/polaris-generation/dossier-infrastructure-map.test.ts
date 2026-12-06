@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LocalDerivedStructure, LocalManifestFact, LocalManifestFacts, LocalManifestRecognizerEntry, LocalManifestRemainder } from '@syzygy/polaris-generation-core/live';
+import type { LocalDeploymentView, LocalDerivedStructure, LocalManifestFact, LocalManifestFacts, LocalManifestRecognizerEntry, LocalManifestRemainder } from '@syzygy/polaris-generation-core/live';
 import { readingInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
 
@@ -179,5 +179,64 @@ describe('the coverage remainder on the directory map\'s page (infrastructure re
     expect(sectionAt(unknown, '<section id="coverage-remainder"')).toBe(`${OPEN}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> Which files at revision ${REV} no rule read for facts is Unknown at this render: the pinned tree could not be listed.</p></section>`);
     const odd = site(derived(0, []), member([], {}, { ...NO_REMAINDER, places: [{ place: null, files: 0, notCandidates: 0 }, { place: 'a<b&"c', files: 1, notCandidates: 1 }] })).get('maps/directories.html')!;
     expect(odd).toContain('<li data-remainder-place="a&lt;b&amp;&quot;c">a&lt;b&amp;&quot;c/: files 1; candidates of no rule 1.</li>');
+  });
+});
+
+// syzygy-3efd.42 (version 2.77): the deployment view as the renderer receives it from a v26 render. Literals from the requirement's words.
+describe('the infrastructure map: the deployment view (version 2.77)', () => {
+  const viewSite = (manifestFacts: LocalManifestFacts, deploymentView: LocalDeploymentView) => {
+    const input = readingInput();
+    return renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived(1, []), manifestFacts, deploymentView, deploymentPages: [] } }).files;
+  };
+  it('states the view Unknown after the map\'s own Not established sentence where the member is not established', () => {
+    const page = viewSite({ format: 'polaris-dossier-manifest-facts/2', state: 'unknown', why: 'x' }, { state: 'unknown', reason: 'manifests', boxes: [], arrows: [] }).get('maps/infrastructure.html')!;
+    expect(page).toContain('the pinned tree could not be listed.</p><p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown: the infrastructure files of the tree are not established at this render.</p></section>');
+  });
+  it('states the not-listed reason in its words', () => {
+    const page = viewSite(member([], {}), { state: 'unknown', reason: 'not-listed', boxes: [], arrows: [] }).get('maps/infrastructure.html')!;
+    expect(page).toContain('The deployment view is Unknown: facts of the manifest files are counted and not listed, and no fact recorded declares a service, an object, a resource or a module.</p><h2>Every declared fact</h2>');
+  });
+  it('lists, and does not draw, more than 25 boxes, and says where that list is partial', () => {
+    const boxes = Array.from({ length: 26 }, (_, i) => ({ id: `_manifest-${i + 1}`, label: `null_resource r${i}` }));
+    const files = viewSite(member([], {}), { state: 'too-many', reason: null, boxes, arrows: [] });
+    const page = files.get('maps/infrastructure.html')!;
+    expect(page).toContain('<p class="map-note">26 deployment boxes are declared: too many to draw in one figure, so they are listed below.</p><h2>Every declared fact</h2>');
+    expect(page).not.toContain('diagram-title-map-infrastructure-1');
+    const partial = viewSite(member([], {}), { state: 'too-many', reason: 'withheld', boxes, arrows: [] }).get('maps/infrastructure.html')!;
+    expect(partial).toContain('so they are listed below.</p><p class="deployment-partial" data-epistemic="unknown">This view may be incomplete: a candidate file of these rules is left out because its path matches a secret detector.</p><h2>Every declared fact</h2>');
+  });
+  it('states each reason with no box in the requirement\'s words', () => {
+    const words = (reason: LocalDeploymentView['reason']): string => {
+      const page = viewSite(member([], {}), { state: 'unknown', reason, boxes: [], arrows: [] }).get('maps/infrastructure.html')!;
+      const at = page.indexOf('The deployment view is Unknown: ');
+      return page.slice(at, page.indexOf('</p>', at));
+    };
+    const tail = ', and no fact recorded declares a service, an object, a resource or a module.';
+    expect(words('withheld')).toBe(`The deployment view is Unknown: a candidate file of these rules is left out because its path matches a secret detector${tail}`);
+    expect(words('set-apart')).toBe(`The deployment view is Unknown: a candidate file of these rules is set apart as vendored, generated or test content${tail}`);
+    expect(words('unread')).toBe(`The deployment view is Unknown: a candidate file of these rules is Unknown, or is read and counted and not listed${tail}`);
+    expect(words('values-left-out')).toBe(`The deployment view is Unknown: a value in a file of these rules was left out by the value check, so its fact is not recorded${tail}`);
+  });
+  it('draws the figure with the map forms\' style rules on the map page, and in one form with none on a deployment page', () => {
+    const view: LocalDeploymentView = { state: 'drawn', reason: null, boxes: [{ id: '_manifest-1', label: 'service web' }], arrows: [] };
+    const input = readingInput();
+    const section = input.local!.draft.sections[0]!.id;
+    const files = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived(1, []), manifestFacts: member([], {}), deploymentView: view, deploymentPages: [{ kind: 'section', id: section }] } }).files;
+    const map = files.get('maps/infrastructure.html')!;
+    expect(map).toContain('<figcaption id="diagram-title-map-infrastructure-1">Deployment view: what the Compose, Kubernetes and Terraform files declare<span class="figure-question">What does the repository declare it deploys, and what depends on what?</span></figcaption>');
+    expect(map).toContain('.map-forms{container-type:inline-size}');
+    const holder = [...files.entries()].find(([, body]) => body.includes(`diagram-title-_deployment-section-${section}`));
+    expect(holder).toBeDefined();
+    expect(holder![1]).not.toContain('.map-forms{container-type:inline-size}');
+    expect(holder![1]).toContain(`<ol class="deployment-list" id="diagram-text-_deployment-section-${section}">`);
+    const others = [...files.entries()].filter(([name, body]) => name !== holder![0] && name.endsWith('.html') && body.includes('diagram-title-_deployment-'));
+    expect(others.map(([name]) => name)).toEqual([]);
+  });
+  it('draws on a section only for a section entry: a deep-dive entry of the same id draws nothing there', () => {
+    const view: LocalDeploymentView = { state: 'drawn', reason: null, boxes: [{ id: '_manifest-1', label: 'service web' }], arrows: [] };
+    const input = readingInput();
+    const section = input.local!.draft.sections[0]!.id;
+    const files = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived(1, []), manifestFacts: member([], {}), deploymentView: view, deploymentPages: [{ kind: 'deep-dive', id: section }] } }).files;
+    expect([...files.values()].some((body) => body.includes('diagram-title-_deployment-'))).toBe(false);
   });
 });

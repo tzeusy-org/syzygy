@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkDraftShape, draftSchemaDocument, localDraftSchema, localInventorySchema } from './draft-schema.js';
+import { checkDraftShape, draftSchemaDocument, LOCAL_DRAFT_SCHEMA_VERSION_V29, localDraftSchema, localInventorySchema, termDraftSchema, introductionDraftSchema } from './draft-schema.js';
 
 // syzygy-qkea.6 (S5): the local-agent draft schema (design "The local-agent draft schema"). A hand-built valid draft passes; each
 // mutation below breaks one labelling, citation, revision or limit rule and must be refused at the path named. Expected paths and
@@ -72,7 +72,7 @@ describe('local-agent draft schema', () => {
     ['a non-normative block carries a citation', (d) => { d.sections[0].paragraphs[0].children[1].citations = [cite('x')]; }, { path: '$.sections[0].paragraphs[0].children[1].citations', detail: 'is not a field of this form' }],
     ['an execution-based claim names no execution', (d) => { d.sections[0].paragraphs[0].children[2].executionIds = []; }, { path: '$.sections[0].paragraphs[0].children[2].executionIds', detail: 'must hold 1 to 20 items; holds 0' }],
     ['the draft names another revision', (d) => { d.pinnedRevision = 'a'.repeat(40); }, { path: '$.pinnedRevision', detail: `must be one of ${REV}` }],
-    ['the draft names another schema version', (d) => { d.schemaVersion = 'polaris-dossier-local-draft-v0'; }, { path: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21' }],
+    ['the draft names another schema version', (d) => { d.schemaVersion = 'polaris-dossier-local-draft-v0'; }, { path: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21, polaris-dossier-local-draft-v22, polaris-dossier-local-draft-v23, polaris-dossier-local-draft-v24, polaris-dossier-local-draft-v25, polaris-dossier-local-draft-v26, polaris-dossier-local-draft-v27, polaris-dossier-local-draft-v28, polaris-dossier-local-draft-v29' }],
     ['the understanding record omits an item', (d) => { delete d.understanding.tradeOffs; }, { path: '$.understanding.tradeOffs', detail: 'is required' }],
     ['an understanding item is left empty rather than Unknown', (d) => { d.understanding.limits = []; }, { path: '$.understanding.limits', detail: 'must hold 1 to 100 items; holds 0' }],
     ['the draft has no understanding record', (d) => { delete d.understanding; }, { path: '$.understanding', detail: 'is required' }],
@@ -172,13 +172,13 @@ describe('local-agent draft schema: the thesis basis (v6)', () => {
 });
 
 describe('draft.schema.json', () => {
-  const document = draftSchemaDocument({ pinnedRevision: REV, maxQuestions: 1 });
+  const document = draftSchemaDocument({ pinnedRevision: REV, maxQuestions: 1 }, LOCAL_DRAFT_SCHEMA_VERSION_V29);
   const refs = (value: unknown): string[] => (value !== null && typeof value === 'object'
     ? Object.entries(value).flatMap(([key, child]) => (key === '$ref' ? [child as string] : refs(child))) : []);
 
   it('is a JSON Schema 2020-12 document carrying the version, the revision and closed objects', () => {
     expect(document['$schema']).toBe('https://json-schema.org/draft/2020-12/schema');
-    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v21');
+    expect(document['$id']).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v29');
     // Version 2.54: the code element admits `highlights` and `notes`, optional, each a list of 1 to 12 closed entries.
     const code = (document as any).$defs.code; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(code.required).toEqual(['kind', 'id', 'citation']);
@@ -217,7 +217,7 @@ describe('draft.schema.json', () => {
     const defs = Object.keys(document['$defs'] as object).sort();
     const used = [...new Set(refs(document).map((ref) => ref.replace('#/$defs/', '')))].sort();
     expect(used).toEqual(defs);
-    expect(defs).toEqual(['block', 'callout', 'cards', 'citation', 'code', 'content', 'definitions', 'detailContent', 'details', 'disposition', 'paragraph', 'pathReason', 'routeStep', 'steps', 'subsection', 'table', 'taskRoute', 'understandingItem', 'unit', 'unknownReason']);
+    expect(defs).toEqual(['analogy', 'block', 'callout', 'cards', 'citation', 'code', 'content', 'definitions', 'detailContent', 'details', 'disposition', 'paragraph', 'pathReason', 'routeStep', 'steps', 'subsection', 'table', 'taskRoute', 'terminologyItem', 'understandingItem', 'unit', 'unknownReason']);
   });
 
   it('requires exactly one of a graph reference and a reason paragraph for the published hero, the reference admitting any value at `regions` (version 2.59)', () => {
@@ -272,7 +272,7 @@ describe('local-agent draft schema: the worth-knowing mark (v13)', () => {
     for (const version of ['polaris-dossier-local-draft-v11', 'polaris-dossier-local-draft-v12']) {
       const errors = checkDraftShape(SCHEMA, mutate((d) => { d.schemaVersion = version; }));
       expect(errors.map(({ path }) => path), version).toEqual(['$.schemaVersion']);
-      expect(errors[0]!.detail).toBe('must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21');
+      expect(errors[0]!.detail).toBe('must be one of polaris-dossier-local-draft-v2, polaris-dossier-local-draft-v3, polaris-dossier-local-draft-v4, polaris-dossier-local-draft-v5, polaris-dossier-local-draft-v6, polaris-dossier-local-draft-v7, polaris-dossier-local-draft-v8, polaris-dossier-local-draft-v9, polaris-dossier-local-draft-v10, polaris-dossier-local-draft-v13, polaris-dossier-local-draft-v14, polaris-dossier-local-draft-v15, polaris-dossier-local-draft-v16, polaris-dossier-local-draft-v17, polaris-dossier-local-draft-v18, polaris-dossier-local-draft-v19, polaris-dossier-local-draft-v20, polaris-dossier-local-draft-v21, polaris-dossier-local-draft-v22, polaris-dossier-local-draft-v23, polaris-dossier-local-draft-v24, polaris-dossier-local-draft-v25, polaris-dossier-local-draft-v26, polaris-dossier-local-draft-v27, polaris-dossier-local-draft-v28, polaris-dossier-local-draft-v29');
     }
   });
 
@@ -310,5 +310,78 @@ describe('local-agent inventory schema: version 2 (version 2.26)', () => {
       { path: '$.schemaVersion', detail: 'must be one of polaris-dossier-local-inventory-v1, polaris-dossier-local-inventory-v2' }]);
     expect(checkDraftShape(INVENTORY, inventoryOf('polaris-dossier-local-inventory-v2', 'surprise'))).toEqual([
       { path: '$.entries[0].kind', detail: 'must be one of purpose, beneficiary, thesis, capability, choice, term, qualification, conflict, worth-knowing, other' }]);
+  });
+});
+
+// Version 2.76 (syzygy-ea4w.8): schema v25's terminology item, its `term` and `aliases`. Only the terminology paths are read: the fixture
+// is a v2-shaped draft, so the v25 schema reports other members it lacks.
+describe('local-agent draft schema: the glossary term (v25)', () => {
+  const TERMS = termDraftSchema({ pinnedRevision: REV, maxQuestions: 1 });
+  const at = (over: Record<string, unknown>, label: 'inferred' | 'unknown' = 'inferred') => {
+    const d = valid() as { understanding: Record<string, unknown[]> };
+    const base = label === 'inferred' ? item('t') : { id: 't', label: 'unknown', reason: 'missing-evidence', statement: 'A statement.', scope: 'The whole tool.', citations: [] };
+    d.understanding['terminology'] = [{ ...base, ...over }];
+    return checkDraftShape(TERMS, d).filter(({ path }) => path.startsWith('$.understanding.terminology')).map(({ path, detail }) => `${path} ${detail}`);
+  };
+
+  it('requires `term` on an Inferred and an Unknown item, at its own path', () => {
+    expect(at({})).toEqual(['$.understanding.terminology[0].term is required']);
+    expect(at({}, 'unknown')).toEqual(['$.understanding.terminology[0].term is required']);
+    expect(at({ term: 'append-only file' }, 'unknown')).toEqual([]);
+  });
+
+  it('admits a term of 1 to 80 code points with its punctuation, and refuses a backtick, an asterisk, a control or format character, a line or paragraph separator, or white space at either end', () => {
+    for (const term of ['I/O', 'R&D', 'snake_case', 'append-only file', 'C++', 'x', '\u{1F600}'.repeat(80), 'a\u00a0b']) expect(at({ term }), term).toEqual([]);
+    for (const term of ['', 'a'.repeat(81), '\u{1F600}'.repeat(81), 'a`b', '**a**', 'a\u0007b', 'a\u202eb', 'a\u200bb', 'a\u2028b', 'a\u2029b', ' a', 'a ', '\u00a0a', 'a\n']) {
+      expect(at({ term }).map((line) => line.split(' ')[0]), JSON.stringify(term)).toEqual(['$.understanding.terminology[0].term']);
+    }
+  });
+
+  it('admits 1 to 5 aliases of the same grammar, and no `aliases` at all', () => {
+    expect(at({ term: 'AOF', aliases: ['append-only file', 'a', 'b', 'c', 'd'] })).toEqual([]);
+    expect(at({ term: 'AOF', aliases: [] }).map((line) => line.split(' ')[0])).toEqual(['$.understanding.terminology[0].aliases']);
+    expect(at({ term: 'AOF', aliases: ['a', 'b', 'c', 'd', 'e', 'f'] }).map((line) => line.split(' ')[0])).toEqual(['$.understanding.terminology[0].aliases']);
+    expect(at({ term: 'AOF', aliases: ['a`b'] }).map((line) => line.split(' ')[0])).toEqual(['$.understanding.terminology[0].aliases[0]']);
+  });
+
+  it('describes both members to the authoring session in draft.schema.json, and only on a terminology item', () => {
+    const document = draftSchemaDocument({ pinnedRevision: REV, maxQuestions: 1 }) as { $defs: Record<string, { oneOf: { properties: Record<string, { description?: string }>; required: string[] }[] }> };
+    const arms = document.$defs['terminologyItem']!.oneOf;
+    expect(arms.map((arm) => [arm.required.includes('term'), arm.required.includes('aliases')])).toEqual([[true, false], [true, false]]);
+    expect(arms[0]!.properties['term']!.description).toBe('The term as a reader writes it, with its capitalization, spaces, hyphens and punctuation: Syzygy titles the entry by it and links it where the prose uses it. 1 to 80 characters; no backtick, asterisk or control character. The `id` stays a handle, never shown.');
+    expect(arms[0]!.properties['aliases']!.description).toBe('Optional. 1 to 5 other spellings of the same term a reader meets, such as its abbreviation or expansion.');
+    expect(JSON.stringify(document.$defs['understandingItem'])).not.toContain('"term"');
+  });
+});
+
+// Version 2.78 (syzygy-3efd.52): schema v27's terminology item may carry `introducedIn`, any string, on either arm; the v25 schema has
+// no such member.
+describe('local-agent draft schema: the introduction (v27)', () => {
+  const INTRODUCTIONS = introductionDraftSchema({ pinnedRevision: REV, maxQuestions: 1 });
+  const TERMS = termDraftSchema({ pinnedRevision: REV, maxQuestions: 1 });
+  const at = (schema: typeof TERMS, over: Record<string, unknown>, label: 'inferred' | 'unknown' = 'inferred') => {
+    const d = valid() as { understanding: Record<string, unknown[]> };
+    const base = label === 'inferred' ? item('t') : { id: 't', label: 'unknown', reason: 'missing-evidence', statement: 'A statement.', scope: 'The whole tool.', citations: [] };
+    d.understanding['terminology'] = [{ ...base, term: 'AOF', ...over }];
+    return checkDraftShape(schema, d).filter(({ path }) => path.startsWith('$.understanding.terminology')).map(({ path }) => path);
+  };
+
+  it('admits any string on an Inferred and an Unknown item, none at all, and refuses another type at its own path', () => {
+    for (const introducedIn of ['p-store', '', 'no such block, with spaces', 'x'.repeat(500)]) {
+      expect(at(INTRODUCTIONS, { introducedIn }), introducedIn).toEqual([]);
+      expect(at(INTRODUCTIONS, { introducedIn }, 'unknown'), introducedIn).toEqual([]);
+    }
+    expect(at(INTRODUCTIONS, {})).toEqual([]);
+    for (const introducedIn of [7, null, ['p'], { id: 'p' }]) expect(at(INTRODUCTIONS, { introducedIn }), JSON.stringify(introducedIn)).toEqual(['$.understanding.terminology[0].introducedIn']);
+    // The v25 schema has no such member.
+    expect(at(TERMS, { introducedIn: 'p-store' })).toEqual(['$.understanding.terminology[0].introducedIn']);
+  });
+
+  it('describes the member to the authoring session in draft.schema.json, optional on both arms', () => {
+    const document = draftSchemaDocument({ pinnedRevision: REV, maxQuestions: 1 }, LOCAL_DRAFT_SCHEMA_VERSION_V29) as { $id: string; $defs: Record<string, { oneOf: { properties: Record<string, { type?: string; description?: string }>; required: string[] }[] }> };
+    expect(document.$id).toBe('urn:syzygy:polaris-dossier:polaris-dossier-local-draft-v29');
+    const arms = document.$defs['terminologyItem']!.oneOf;
+    expect(arms.map((arm) => [arm.required.includes('introducedIn'), arm.properties['introducedIn']!.type])).toEqual([[false, 'string'], [false, 'string']]);
+    expect(arms[0]!.properties['introducedIn']!.description).toBe('Optional. The `id` of the block whose text first explains the term to a reader: the introduction, a subsection\'s answer, or a block of a section\'s, subsection\'s or deep dive\'s `paragraphs`. Read by check alone, never published.');
   });
 });

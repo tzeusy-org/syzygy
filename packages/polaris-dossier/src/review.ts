@@ -5,7 +5,7 @@ import { coverageRefusal, type CoverageRevisionPair } from './coverage-hold.js';
 import { isoOf } from './iso-of.js';
 import { expectedLaunch, launchFormRefusal, launchedMarkerState } from './launched.js';
 import { declaredSessionId } from './check.js';
-import { LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION } from './draft-schema.js';
+import { hasPillarForm, LOCAL_FIDELITY_VERDICT_SCHEMA_VERSION } from './draft-schema.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
 import { INVENTORY_INFERRED, authoringSessionIds, errno, logStep, openRun, readRecord, type OpenedRun } from './inventory.js';
 import { designBlocking, validateDesignVerdict, type DesignPacketBuild } from './design-review.js';
@@ -15,6 +15,7 @@ import { recheckSessionStatement, type SessionStatementOfRecord } from './sessio
 import { RUN_LAYOUT } from './state-directory.js';
 import { REVIEW_CHECKS, REVIEW_CHECK_FORMAT, type ReviewCheckRecord, type ReviewCheckResult, type ReviewDeps, type ReviewInferred, type ReviewKind, type ReviewObserved, type ReviewProblem, VERDICT_FILE, VERDICT_MAX_BYTES, isReviewKind, latestReviewSession, list, reviewLaunchRecordName, reviewPromptRecordName, reviewSessionDirectory, verdictFileName } from './review-model.js';
 import { DESIGN_PACKET_DISCLOSURES, PACKET_DISCLOSURES, buildFidelityPacket, buildStoredDesignPacket, parseSubject, writePacket } from './review-packet.js';
+import { pillarSupportOf, type PillarSupport } from './pillar-review.js';
 import { derivedBlocking, nextVerdictNumber, standingBySubject, validateVerdict } from './review-verdict.js';
 import { placementSubjectOf, screenLoaderOf } from './screen.js';
 import { withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
@@ -245,19 +246,21 @@ export type ReviewOfRecord =
     /** The verdict's content: its readiness, whether it blocks, and its support judgement of each claim block, by block id. */
     readonly verdict: {
       readonly readiness: 'ready' | 'not-ready'; readonly blocking: boolean;
+      readonly findingCount: number;
       readonly blockSupport: Readonly<Record<string, 'supported' | 'anchor-does-not-support' | 'unresolved' | 'withheld' | 'advisory'>>;
       readonly declaredBy: 'the review session'; readonly label: 'Inferred';
     };
     /** Inventory entries that cite at least one span, every one withheld (dossier spec v1.5), counted from the packet rebuilt now and never
      * from the verdict. They render nowhere; the appendix and the machine form count them. */
     readonly withheldInventoryEntries: number;
+    readonly pillarSupport?: PillarSupport;
     readonly sessionId: { readonly value: string; readonly declaredBy: 'the review session'; readonly label: 'Inferred' };
     readonly launchForm: { readonly value: 'terminal' | 'bang' | 'syzygy-launched'; readonly declaredBy: 'operator' | 'syzygy'; readonly label: 'Inferred' | 'Observed' };
     /** The per-project statement the review session's work stands on now; null when the run relies on none. */
     readonly providerStatement: SessionStatementOfRecord | null;
     readonly observed: ReviewObserved; readonly inferred: ReviewInferred; readonly label: 'Inferred';
   }
-  | { readonly counts: false; readonly why: string };
+  | { readonly counts: false; readonly why: string; readonly retainedChartClaims?: ReadonlySet<string> };
 
 type CheckedVerdict =
   | {
@@ -318,21 +321,40 @@ export async function reviewOfRecord(opened: Extract<OpenedRun, { ok: true }>, d
   const { run } = opened;
   if (nextVerdictNumber(path.join(run, RUN_LAYOUT.reviews), 'fidelity') === 0) return { counts: false, why: 'no fidelity verdict has been checked' };
   const built = await buildFidelityPacket(opened, deps);
+  let retiredForCounts: string | undefined;
   const checked = await latestCheckedVerdict(run, 'fidelity', (verdict, number) => {
     if (!built.ok) return `the packet cannot be rebuilt now: ${built.reason}`;
     const problems = validateVerdict(verdict, built, authoringSessionIds(run).ids);
-    return problems.length === 0 ? undefined : `fidelity verdict ${number} no longer validates against the packet rebuilt now (${problems.map((problem) => problem.kind).join(', ')}); a revision of the draft or the inventory retires it`;
+    if (problems.length === 0) return undefined;
+    const why = `fidelity verdict ${number} no longer validates against the packet rebuilt now (${problems.map((problem) => problem.kind).join(', ')}); a revision of the draft or the inventory retires it`;
+    // The alternative digest must reproduce the old review subject exactly. Continue checking the same
+    // launch and statement gates, then retain only independent claim standing with the whole verdict retired.
+    if (problems.length === 1 && problems[0]!.kind === 'stale-packet'
+      && built.beforeCountLossSha256 !== undefined && built.beforeCountLossSha256 === verdict['packetSha256']) {
+      retiredForCounts = why;
+      return undefined;
+    }
+    return why;
   }, deps);
   if (!checked.ok || !built.ok) return { counts: false, why: checked.ok ? 'the packet cannot be rebuilt now' : checked.why };
   const { number, session, verdict, form, providerStatement } = checked;
+  if (retiredForCounts !== undefined) {
+    const retainedChartClaims = new Set(list(verdict['blockSupport']).filter(isRecord).flatMap((row) =>
+      typeof row['blockId'] === 'string' && (row['verdict'] === 'supported' || row['verdict'] === 'advisory') ? [row['blockId']] : []));
+    return { counts: false, why: retiredForCounts, retainedChartClaims };
+  }
   return {
     counts: true, kind: 'fidelity', number, session, packetSha256: built.sha256,
     verdict: {
       readiness: verdict['readiness'] as 'ready' | 'not-ready', blocking: derivedBlocking(verdict),
+      findingCount: list(verdict['findings']).length,
       blockSupport: Object.fromEntries(list(verdict['blockSupport']).filter(isRecord).map((row) => [row['blockId'] as string, row['verdict'] as 'supported' | 'anchor-does-not-support' | 'unresolved' | 'withheld' | 'advisory'])),
       declaredBy: 'the review session', label: 'Inferred',
     },
     withheldInventoryEntries: withheldInventoryEntries(built),
+    ...(hasPillarForm(built.draft.doc['schemaVersion']) ? {
+      pillarSupport: pillarSupportOf(built.draft.doc, built.spans, verdict, opened.subject.pinnedRevision.commit),
+    } : {}),
     sessionId: { value: declaredSessionId(verdict)!, declaredBy: 'the review session', label: 'Inferred' },
     launchForm: form === 'syzygy-launched' ? { value: form, declaredBy: 'syzygy', label: 'Observed' } : { value: form, declaredBy: 'operator', label: 'Inferred' },
     providerStatement,

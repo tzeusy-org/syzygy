@@ -1,0 +1,30 @@
+{
+  "generated": "Union of proposed/polaris-generation/spec.md per-requirement warrants",
+  "warrants": {
+    "doctrine": [
+      "SEC-2",
+      "SEC-3",
+      "SEC-5",
+      "VIS-2"
+    ],
+    "contracts": [
+      "RFC2-24",
+      "RFC7-10",
+      "RFC7-11",
+      "RFC7-25",
+      "RFC7-33",
+      "RFC7-9"
+    ],
+    "policies": [],
+    "decisions": [],
+    "topology": [],
+    "parent_requirements": [
+      "REQ-polaris-generation-004",
+      "REQ-polaris-generation-006",
+      "REQ-polaris-generation-019",
+      "REQ-polaris-generation-033",
+      "REQ-polaris-generation-034",
+      "REQ-polaris-generation-035"
+    ]
+  }
+}
