@@ -1017,18 +1017,23 @@ surfaces:
   at the repaired protected commit is needed before `syzygy-oj20.4` can
   author the specification. [Assessment trend](docs/launch-gate/trajectory/TREND.md)
   [Remediation](docs/launch-gate/trajectory/REMEDIATION-2026-12-06.md).
-  [Observed] The adopted Three-Surface POC specifies the selected tracker's
-  day window, an ordinary filterable board, the absent-bound activity case,
-  and Unknown cost. The Trajectory successor in `syzygy-oj20.4` carries the
-  bounded RFC8-23-pinned account, the V0 derivation and normalized liveness
-  cases, the status-mapping handoff and the older POC scheduler label.
-  [Unknown] The POC does not establish those successor behaviours.
-  The Polaris generator's REQ-polaris-generation-028 consumes the
-  installed liveness derivation. Its selected live profile still requires
-  effective mapping and implemented support. [Unknown] This change
-  establishes no runtime support. The adopted generator retains the older
-  commission wording, and its accounting reconciliation, including fleet-day
-  applicability, follows `syzygy-oj20.6`.
+  [Observed] The adopted Three-Surface POC covers the selected tracker's
+  day window, an ordinary filterable board, absent-bound activity and
+  tracker-measured lead time, age, arrivals and closures with machine parity.
+  Other cost dimensions remain Unknown. The successor requirements and
+  mapping in `syzygy-oj20.4` carry the bounded RFC8-23-pinned account,
+  joined V0 capture and display, normalized liveness, the status-mapping
+  handoff and the older POC scheduler wording. The [POC walkthrough](docs/THREE-SURFACE-POC.md#first-slice-walkthrough)
+  identifies the predecessor coverage map's superseded liveness authority.
+  [Unknown] The successor still needs its own evidence.
+  [Observed] REQ-polaris-generation-028 consumes the installed no-signal
+  predicate. A selected live profile still requires effective mapping
+  and implemented support. [Unknown] Selected-profile support and fleet-day
+  applicability require evidence. `syzygy-oj20.6` carries the frozen
+  work-state and coverage companion reconciliation, fleet-day applicability
+  and the older generator commission wording. The POC and Polaris gaps
+  remain visible under CC-IMPACT-6.
+  [Polaris generator reading route](openspec/README.md)
   [Readiness repair impact](docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md).
   [Requirement-level impact record](.syzygy/governance/contracts/candidates/trajectory-prerequisites-amendment/SPEC-IMPACT-CORRECTION.md).
 - **The Polaris lean re-scope** (epic `syzygy-jcgd`): a thin trusted core

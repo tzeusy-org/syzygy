@@ -4,6 +4,7 @@
 
 - `trajectory-launch-gate/LG-[0-9-]+-[0-9a-f]+-RAW\.md`
 - `trajectory-launch-gate/LG-[0-9-]+-[0-9a-f]+-CORRECTION-RAW\.md`
+- `trajectory-launch-gate/R-OJ20-7-READINESS-DELTA-RAW\.md`
 
 ## What was under review
 
@@ -20,3 +21,11 @@ commit. The trend links the assessment records and their dispositions.
 remediation brief leads to the revisions and the next full administration
 at a repaired protected commit.
 [Remediation after administration 2](../launch-gate/trajectory/REMEDIATION-2026-12-06.md)
+
+[Observed] The separate normative review returned `REVISE` for proposed
+readiness delta `6bc520320d6fd4eb5319147100c714e9e3beec58`. Its two
+findings and their dispositions are recorded alongside the repair's
+specification impact. Administration 2 retains its verdict on its own
+assessed subject.
+[Raw normative review](../reviews/trajectory-launch-gate/R-OJ20-7-READINESS-DELTA-RAW.md)
+[Readiness repair impact](../launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#independent-review-disposition).

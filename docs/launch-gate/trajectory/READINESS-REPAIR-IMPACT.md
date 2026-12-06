@@ -55,21 +55,64 @@ two composition parsers over current adoptions, including overlays.
 [Observed] The author swept requirement warrants and inline text for
 RFC4-23 and RFC8-2/13/16/20/32, then searched the requirement bodies for
 liveness, past-window accounting, retained execution evidence and
-coverage-judgment vocabulary. Thirty-nine physical requirement passages
-matched the first lexical sweep. The adopted POC coverage and the
-existing A-401–A-406 impact record supply additional indirect routes
+coverage-judgment vocabulary. Thirty-nine physical requirement blocks
+matched one or more of the broader lexical patterns. The independent
+reviewer's narrower exact-clause sweep found six blocks across the POC
+and Polaris base specifications. These sweeps use the physical
+population above. The adopted POC coverage and the existing A-401–A-406
+impact record supply additional indirect routes
 for governing intent, parity, POC predecessor scope and the RFC8-23 pin.
 Opening the actual requirement text and governing delta classified each
 candidate by the behavior it consumes. Evidence documents, historical
 duplicates and candidate overlays supplied discovery routes.
 
+Run the following recipe from the repository root. It lists the lexical
+matches and marks the exact-clause subset from the protected parent.
+
+```python
+import re
+import subprocess
+
+base = "7ad2b3e2ec0461bcdf2bcc256cbcdbccde0047a7"
+exact = r"\b(?:RFC4-23|RFC8-(?:2|13|16|20|32))\b"
+terms = (
+    exact,
+    r"worker liveness|staleness bound|activity-undetermined|stale-or-dead|qualifying (?:branch-tip|worker signal)|no[- ]signal|progress signal",
+    r"fleet[- ]day|fleet account|past window|unknown.provenance|tracker.{0,45}(?:day|window)|retention.{0,20}(?:window|horizon)",
+    r"execution records?|post-hoc.{0,25}telemetry|\btelemetry\b|active compute time|\blead time\b|structured post-hoc",
+    r"reviewed N/A|unmapped.{0,25}(?:consequence|unknown)|no.{0,15}requirement.{0,20}mapped",
+)
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+paths = [path.decode() for path in
+         git("ls-tree", "-r", "-z", "--name-only", base, "--", "openspec").split(b"\0")
+         if path.endswith(b"/spec.md")]
+total = broad_count = exact_count = 0
+for path in paths:
+    source = git("show", f"{base}:{path}").decode()
+    blocks = re.split(r"^### Requirement:\s*", source, flags=re.M)[1:]
+    total += len(blocks)
+    for block in blocks:
+        if any(re.search(term, block, re.I) for term in terms):
+            broad_count += 1
+            narrow_match = bool(re.search(exact, block, re.I))
+            exact_count += narrow_match
+            print("exact" if narrow_match else "broader only", path, block.splitlines()[0])
+print(len(paths), "files,", total, "blocks,", broad_count, "broader matches,", exact_count, "exact matches")
+```
+
 ### Affected or previously lagging
 
 | Requirement or route | Reliance and disposition |
 |---|---|
-| POC-REQ-044 | The five-answer behavior consumes RFC8-2 and RFC8-16. Its present runtime contract is the named selected-tracker history answer, the absent-bound claim rendering, and Unknown cost and warrant evidence. The proposal expands the successor to the bounded account, captured-fact display and additional liveness cases. Carry that coverage gap on the adoption row under CC-IMPACT-6 to `syzygy-oj20.4` and render it in Project Status. The bounded POC’s existing results stay valid within their stated population. |
+| POC-REQ-044 | The five-answer behavior consumes RFC8-2 and RFC8-16. The bounded contract includes selected-tracker history, absent-bound claim rendering, separately qualified warrant evidence and an Unknown cost answer for dimensions outside POC-REQ-045. The successor adds the bounded joined account, captured-fact display and additional liveness cases. The existing answers remain valid over their served population. `syzygy-oj20.4` carries the successor requirements and mapping under CC-IMPACT-6. |
+| POC-REQ-045 | The elapsed-time region consumes tracker instants and observation capture from POC-REQ-041/044. It reports independent lead time, age, arrivals and closures with source, coverage and parity in `trajectory.timeMeasures` under RFC8-18/19. Other cost dimensions stay Unknown. The supported independent measures carry forward under RFC8-20 and G4. The successor still needs evidence of reproducible capture, wider joins and independent display at the selected account window’s actual coverage. `syzygy-oj20.4` carries this requirement and mapping gap under CC-IMPACT-6. |
+| Three-Surface POC contract coverage | The frozen map's line 245 absent-bound result remains applicable. The “effective owner act” wording at line 246 and “effective state-(1) or state-(2) owner act” at line 461 are superseded for this predicate by RFC4-23(2) and RFC8-16, which consume RFC3-16(a)/(c). The map records predecessor coverage and preserves those bytes and their provenance. The [current POC walkthrough](../../THREE-SURFACE-POC.md#first-slice-walkthrough) marks the two authority statements. `syzygy-oj20.4` carries the successor requirement and coverage-map gap under CC-IMPACT-6. [Frozen map, lines 245–246](../../../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L245-L246) [Frozen map, line 461](../../../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L461). |
 | POC-REQ-014, POC-REQ-042 | Their ordinary board and served-set governing-intent disclosures consume RFC8-23. The POC count and filter remain valid for that board. The bounded fleet-day account needs a separately pinned provenance population and its own parity proof. This is the previously recorded CC-IMPACT-6 route to `syzygy-oj20.4`. |
-| REQ-polaris-generation-028 | The effective requirement expressly depends on RFC4-23 and RFC8-13/16 predicates and says its future live work projection shall use them. Its old refusal scenario says “with no accepted predicate” for the bound-with-no-signal case. That condition ceases to hold once this contract change takes effect. Its general live-profile refusal still applies when the selected profile lacks an effective mapping or implemented support. The default OpenSpec entry route now names the existing predicate and the separate runtime support check. The adopted requirement, original candidate-era wording and historical companions retain their exact bytes. This change establishes no effect authorization or runtime support. |
+| REQ-polaris-generation-028 | The effective requirement expressly depends on RFC4-23 and RFC8-13/16 for its live work projection. Its refusal scenario is conditional on “no accepted predicate.” That condition ceases to apply for an effective bound with no admissible timed signal, for which the installed predicate preserves the tracker claim and derives `activity-undetermined` with its missing-signal reason and route. The general refusal before commission, scheduler or provider effects still applies when the selected profile lacks an effective mapping or implemented support. Phase A stays fixture-backed and carries no live work-state consumer or effect. Implementation support remains Unknown. [Requirement and conditional scenario](../../../openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md#L1596-L1615). |
+| Polaris generator frozen companions | `WORK-STATE-CONTRACT.md` lines 71–78 assert no accepted fallback and refusal on that basis. `CAPABILITY-COVERAGE.md` lines 48–52 assert the case is explicitly unresolved. Both statements are superseded for the newly covered RFC8-13/16 case. `APPLICABILITY-DECISIONS.md` lines 34–40 still record a separate unperformed draft and supply no reviewed N/A. `EXECUTION-PHASES.md` lines 41–56 still govern the conditional failure to admit an unsupported selected live profile. All four exact files remain frozen under the readability successor act. The current route marks these dispositions and `syzygy-oj20.6` carries the companion reconciliation under CC-IMPACT-6. [Current OpenSpec reading route](../../../openspec/README.md) [Readability successor act](../../../.syzygy/governance/decisions/POLARIS-GENERATOR-BASE-READABILITY-SUCCESSOR-ACT.md#L36-L53). |
 | REQ-polaris-generation-029 | RFC8-20 continues to govern its V1 telemetry staging. Its prohibition on V0 simulation, optional enrichment rule, reported measures and retention handling remain compatible. The existing older commission term and RFC8-23 fleet-day pin application still follow `syzygy-oj20.6`; the Trajectory charter does not settle a Polaris account’s applicability. |
 
 ### Explicitly unaffected after comparison
@@ -78,8 +121,10 @@ duplicates and candidate overlays supplied discovery routes.
   only adds staged past-window obligations to limb (c). POC-REQ-062 uses
   RFC8-13 for snapshot eligibility and blockers. Its in-progress cases
   have no eligibility projection, and the liveness change creates none.
-  POC-REQ-045’s staged file evidence and POC-REQ-051’s media structure
-  consume neither fleet accounting nor consequence N/A authority.
+  POC-REQ-051 governs Orrery's visible Unknown regions for unmapped
+  observed code and the mapped/unmapped denominator. That observed-code
+  mapping consumes neither RFC8 fleet accounting nor the reviewed N/A
+  rule for Trajectory consequences.
 - [Observed] REQ-polaris-generation-013 consumes RFC8-2(a) and (b) for
   scheduler and work truth. The selected tracker history and cost
   coverage are outside its effect and master-copy assertions. Generator
@@ -111,6 +156,19 @@ duplicates and candidate overlays supplied discovery routes.
   a governing dependency for RFC4-23 and RFC8-32. This change follows
   that rule without changing it.
 
+## Independent review disposition
+
+[Observed] The independent review returned **REVISE** on proposed source
+`6bc520320d6fd4eb5319147100c714e9e3beec58`, tree
+`a53860870c1198aa83d42e17b650e5a8f0dabc89`. The verbatim review has SHA-256
+`c3407a5da4311fa280ba47900cd41218ab9122ec096f3175cdd804dd414c59e4`.
+[Raw normative review](../../reviews/trajectory-launch-gate/R-OJ20-7-READINESS-DELTA-RAW.md).
+
+| Finding | Disposition in the revised proposal |
+|---|---|
+| 1, Polaris frozen companion statements | The current OpenSpec entrance marks the two stale statements at their exact locations and preserves the independent draft history, conditional admission guard and Unknown implementation support. The affected rows above name the same clauses and the visible CC-IMPACT-6 gap in `syzygy-oj20.6`. [Current OpenSpec reading route](../../../openspec/README.md). |
+| 2, POC cost reliance and authority gap | The POC walkthrough and project status distinguish supported elapsed-time measures from unavailable costs and successor evidence. The walkthrough cites the two superseded authority statements in the frozen map. The affected rows above record POC-REQ-045's carried-forward behavior and route the successor requirement and map to `syzygy-oj20.4` under CC-IMPACT-6. The unaffected census corrects POC-REQ-051's unmapped-code reliance. [Current POC walkthrough](../../THREE-SURFACE-POC.md#first-slice-walkthrough) [Project status](../../../PROJECT-STATUS.md#next-lawful-step). |
+
 ### Undecidable or later evidence
 
 - [Unknown] Whether any selected Polaris live profile currently implements
@@ -132,6 +190,9 @@ duplicates and candidate overlays supplied discovery routes.
   envelope, comparable finding/severity evidence, a corpus inventory with
   ownership and retirement, and firsthand bounded-packet comprehension
   for an applicable owner decision. Preserve the actual result for each.
+- [Unknown] Fresh independent confirmation of the revised source and the
+  later full launch-gate outcome on its repaired protected subject remain
+  separate evidence.
 
 [Observed] The author of this readiness repair owns this sweep. CC-IMPACT-5
 calls for an independent confirmer. The coordinator owns the normative

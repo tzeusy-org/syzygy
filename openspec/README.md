@@ -32,15 +32,34 @@ addition, followed by the declared-source five-requirement replacement recorded 
 [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), A-4.
 These are separate from the five.
 
-For Polaris generator work activity (REQ-polaris-generation-028), read the
-retained base and its work-state and applicability companions with RFC8-13
-and RFC8-16. With an effective bound and no admissible timed worker signal,
-the installed contract governs the `activity-undetermined` result and
-its state-local reason. The predecessor's refusal branch for a case with
-no accepted predicate is historical for that input. Live profile admission
-still requires an effective mapping and implemented support for the case.
-[Current clause](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
-[Impact record](../docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md).
+[Observed] For Polaris generator work activity (REQ-polaris-generation-028),
+RFC8-13 and RFC8-16 now supply the predicate for an effective bound with
+no admissible timed worker signal. Preserve the tracker claim and report
+`activity-undetermined` with the missing-signal reason and observation
+route. The frozen `WORK-STATE-CONTRACT.md` lines 71–78 say the case still
+has no accepted fallback and refuse on that basis. The frozen
+`CAPABILITY-COVERAGE.md` lines 48–52 call the case explicitly unresolved.
+Both statements are superseded for this input by the installed predicate.
+[Current clauses](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
+[Work-state contract, lines 71–78](changes/polaris-manifesto-generation/WORK-STATE-CONTRACT.md#L71-L78)
+[Capability coverage, lines 48–52](changes/polaris-manifesto-generation/CAPABILITY-COVERAGE.md#L48-L52).
+
+[Observed] `APPLICABILITY-DECISIONS.md` lines 34–40 record a separate
+unperformed draft and supply no reviewed N/A. The conditional refusal in
+`EXECUTION-PHASES.md` lines 41–56 and REQ-polaris-generation-028 still
+applies when the selected profile cannot derive its required live work
+view. Live profile admission still requires an effective mapping and
+implemented support for the case. Without either, refuse before
+commission, scheduler or provider effects. Phase A remains mechanics
+exercised with fixtures, without a live work-state consumer or effect.
+[Unknown] Implementation support in a selected live profile requires
+profile-specific evidence. `syzygy-oj20.6` carries reconciliation of the
+frozen companion statements and the existing accounting and commission
+wording under CC-IMPACT-6.
+[Applicability decisions, lines 34–40](changes/polaris-manifesto-generation/APPLICABILITY-DECISIONS.md#L34-L40)
+[Execution phases, lines 41–56](changes/polaris-manifesto-generation/EXECUTION-PHASES.md#L41-L56)
+[REQ-polaris-generation-028](changes/polaris-manifesto-generation/specs/polaris-generation/spec.md#L1596-L1615)
+[Impact record](../docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#affected-or-previously-lagging).
 
 | Directory | What it specifies | State | First act · latest binding outcome |
 |---|---|---|---|

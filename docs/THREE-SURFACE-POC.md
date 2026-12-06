@@ -332,13 +332,36 @@ eligibility reason remains visible when a separate edge is unresolved.
      commit that old, a failed read, or a merge or out-of-order dates
      between the start and the observed revision) is Unknown with its
      reason, never zero;
-   - what it cost: Unknown, with reason and route;
+   - what it cost covers tracker-recorded lead time for closed items, age
+     at capture for open items, and weekly arrivals and closures
+     (POC-REQ-045). Each measure shows its covered share and uses the same
+     values in `trajectory.timeMeasures`. An unavailable measure and
+     other cost dimensions, including active compute time and billed cost,
+     show Unknown with a reason and route.
+     [Elapsed-time requirement](../openspec/changes/three-surface-poc-experience/specs/three-surface-poc-experience/spec.md#L1460).
    - verified against intent: three separate counts, never added together.
      They are the items with no traceable warrant; work observed on
      the default branch, each with reconciliation evidence absent; and
      orphaned work, which is not checked, so its count is Unknown.
 
    When work items are not observed, all five still render, each Unknown.
+
+   [Observed] This POC preserves the absent-bound rendering documented in
+   the frozen contract coverage map. The map's “effective owner act”
+   wording at line 246 and “effective state-(1) or state-(2) owner act”
+   wording at line 461 are superseded by the effective-adoption rule in
+   RFC4-23(2) and RFC8-16, which use RFC3-16(a) for applicability and
+   RFC3-16(c) for provenance. Line 245 still describes the absent-bound
+   case. `syzygy-oj20.4` carries the successor requirements and mappings
+   under CC-IMPACT-6, including normalized liveness, the pinned fleet-day
+   account, and V0 capture and display from joined execution facts.
+   The POC measures cover the served tracker population. [Unknown] The
+   successor joins, retained-input coverage and displayed answers require
+   their own evidence.
+   [Frozen coverage map, lines 245–246](../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L245-L246)
+   [Frozen coverage map, line 461](../openspec/changes/three-surface-poc-experience/CONTRACT-COVERAGE.md#L461)
+   [Effective liveness rule](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
+   [Readiness repair impact](launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#affected-or-previously-lagging).
 
    The machine answer also joins each served work item to the observed
    repository's commits that name it (`commitJoins`, POC-REQ-064,
