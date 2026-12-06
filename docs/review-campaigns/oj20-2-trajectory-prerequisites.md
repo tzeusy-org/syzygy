@@ -27,3 +27,13 @@ review completed with corrections outstanding. The raw SHA-256 is
 records which amendments remain due. The ledger split and migration wording
 are dispositioned in the companion change at its own subject.
 [Requirement-level impact record](../../.syzygy/governance/contracts/candidates/trajectory-prerequisites-amendment/SPEC-IMPACT-CORRECTION.md).
+
+[Observed] The corrective subject
+`13a464ff244f6307f2d7da03606769461ca51c47` received
+`REVISE` (`R-OJ20-2-PREREQUISITES-3-RAW.md:7`). The CAP1 checker
+accepted an intervening heading within its fixed marker interval, and
+the impact packet left both amendment actors unnamed. The next correction
+checks governing heading, clause, and visibility scope and records both
+named amendment responsibilities. The raw SHA-256 is
+`5381d9199183eb30d98afb5618522887c46d1b2fee57748bf2c3fa6d866200fa`.
+[Corrective subject review](../reviews/R-OJ20-2-PREREQUISITES-3-RAW.md).
