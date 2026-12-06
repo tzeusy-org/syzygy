@@ -710,6 +710,12 @@ Expanded local briefs issued under this version select a combined report. An ear
 keeps its report layout. See the [review disposition](docs/reviews/syzygy-ea4w-6/DISPOSITION.md).
 With the dossier review report version effective, Polaris has 41 requirements and 931 scenarios.
 
+[Dossier newcomer probe amendment 2.82](openspec/changes/dossier-newcomer-probe) is agent-adopted in A-399.
+A newcomer reader session reads the reading pages alone and answers the seven questions with page
+locations; the answers are advice, never graded and never a readiness condition. See the
+[review disposition](docs/reviews/syzygy-fnry-7/DISPOSITION.md).
+With the dossier newcomer probe version effective, Polaris has 41 requirements and 937 scenarios.
+
 
 **Implementation is in progress.**
 
