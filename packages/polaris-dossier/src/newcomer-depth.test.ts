@@ -1,10 +1,15 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { tempDir } from '@syzygy/test-kit';
+import { sha256 } from '@syzygy/support';
 import { NEWCOMER_STATUS_ID } from '@syzygy/polaris-generation-core/live';
 import { NEWCOMER_QUESTION_DEPTH, depthView, marksDepth, newcomerReadResults, readResultWords } from './newcomer-depth.js';
 import {
   NEWCOMER_ANSWERS_SCHEMA, answersOfRecord, buildNewcomerPacket, newcomerAnswerItems, newcomerQuestions, newcomerStatusItem, validateNewcomerAnswers,
   type NewcomerProbeState,
 } from './newcomer-probe.js';
+import { newcomerProbeLine } from './status.js';
 
 // syzygy-3efd.53, REQ-polaris-generation-035 version 2.98: newcomer questions by reading depth. Every expected value is a literal written
 // here; pages are controlled literals carrying the depth wrappers of REQ-polaris-generation-034 version 2.65.
@@ -14,7 +19,7 @@ const REGION = `${OPEN}<ul><li>Fidelity review: none counts.</li></ul></aside>`;
 const page = (body: string): string => `<!doctype html><html><body><main>${body}${REGION}</main></body></html>`;
 const wrap = (depth: number, inner: string): string => `<div class="depth" data-depth="${depth}">${inner}</div>`;
 const INDEX_BODY = `<section id="overview">${wrap(1, '<p>Kestrel moves files.</p>')}${wrap(2, '<p>It copies, then deletes.</p>')}`
-  + `<section class="subsection" id="subsection-why"><h3>Why</h3><div class="subsection-answer"><p>Safety.</p></div>${wrap(3, '<p>Copy first keeps a file if the move fails.</p>')}</section></section>`
+  + `<section class="subsection" id="subsection-why"><h3>Why</h3><div class="subsection-answer"><p>Safety.</p></div>${wrap(3, '<p>Copy first keeps a file if the move fails.</p><section id="deep-choice"><p>Copy, then delete.</p></section>')}</section></section>`
   + `<section id="limits">${wrap(1, '<p>No Windows.</p>')}${wrap(2, '<section id="deep-limits"><p>Large trees are slow.</p></section>')}</section>`;
 const SHORT_BODY = `<section id="source-a">${wrap(1, '<p>A.</p>')}</section>`;
 const site = (index = INDEX_BODY, source = SHORT_BODY): Map<string, string> => new Map([
@@ -78,8 +83,42 @@ describe('depthView', () => {
   });
 
   it('reads the depth from any quoting, and is not fooled by a quoted >, a comment or a style block', () => {
-    const html = '<div title="a > b" data-depth=\'2\'>x</div><!-- <div data-depth="3"> --><style>div>p{}</style><div data-depth=3>y</div>!';
-    expect(depthView(html, 1)).toEqual({ ok: true, content: '<!-- <div data-depth="3"> --><style>div>p{}</style>!', removed: 2 });
+    const html = '<div title="a > b" data-depth=\'2\'>x</div><!-- a comment --><style>div>p{}</style><div data-depth=3>y</div>!';
+    expect(depthView(html, 1)).toEqual({ ok: true, content: '<!-- a comment --><style>div>p{}</style>!', removed: 2 });
+  });
+
+  it('skips a comment whole, even one holding > and a div end tag', () => {
+    expect(depthView('<!-- a > </div> -->x', 1)).toEqual({ ok: true, content: '<!-- a > </div> -->x', removed: 0 });
+  });
+
+  it('reads tag and attribute names without regard to case, and attributes separated by / or by nothing after a quote', () => {
+    expect(depthView('a<DIV DATA-DEPTH="2">DEEP</DIV>z', 1)).toEqual({ ok: true, content: 'az', removed: 1 });
+    expect(depthView('a<div/data-depth="2">DEEP</div>z', 1)).toEqual({ ok: true, content: 'az', removed: 1 });
+    expect(depthView('a<div class="x"data-depth="2">DEEP</div>z', 1)).toEqual({ ok: true, content: 'az', removed: 1 });
+    expect(depthView('a<div CLASS="depth">DEEP</div>z', 1)).toEqual({ ok: false, reason: 'the depth wrapper at offset 1 has no data-depth' });
+    // A name inside another attribute's value is never read, and the first of a repeated attribute counts, as in HTML.
+    expect(depthView('a<div title="a data-depth=1 " data-depth="3">DEEP</div>z', 2)).toEqual({ ok: true, content: 'az', removed: 1 });
+    expect(depthView('a<div data-depth="3" data-depth="1">DEEP</div>z', 2)).toEqual({ ok: true, content: 'az', removed: 1 });
+    // A character reference is not decoded into a depth: refused.
+    expect(depthView('<div data-depth="&#50;">x</div>', 1)).toEqual({ ok: false, reason: 'the depth wrapper at offset 0 has data-depth "&#50;", not 1, 2 or 3' });
+  });
+
+  it('refuses, by the backstop, a div start tag that looks like a wrapper but is not read as one', () => {
+    expect(depthView('a<div class="DEPTH">DEEP</div>z', 1)).toEqual({ ok: false, reason: 'the div start tag at offset 1 looks like a depth wrapper but is not read as one' });
+    expect(depthView('<!-- <div data-depth="3"> -->x', 1)).toEqual({ ok: false, reason: 'the div start tag at offset 5 looks like a depth wrapper but is not read as one' });
+    expect(depthView('<script>let s = "<div data-depth=2>";</script>x', 1)).toEqual({ ok: false, reason: 'the div start tag at offset 17 looks like a depth wrapper but is not read as one' });
+  });
+
+  it('refuses a </div inside a raw-text element or an attribute value, and a start tag or quoted value that does not end', () => {
+    for (const name of ['script', 'style', 'textarea', 'title', 'xmp', 'noscript', 'iframe', 'noembed', 'noframes']) {
+      expect(depthView(`<div><div data-depth="2"><${name}></div></${name}>DEEP</div></div>`, 1)).toEqual({ ok: false, reason: `the <${name}> element at offset 25 holds </div` });
+    }
+    expect(depthView('<div><div data-depth="2"><plaintext></div>DEEP', 1)).toEqual({ ok: false, reason: 'the <plaintext> element at offset 25 holds </div' });
+    expect(depthView('<div><div><div data-depth="2"><span title="</div>">DEEP</span></div></div></div>', 1)).toEqual({ ok: false, reason: 'an attribute value of the <span> start tag at offset 30 holds </div' });
+    expect(depthView('<div data-depth="2" title="open', 1)).toEqual({ ok: false, reason: 'a quoted value in the <div> start tag at offset 0 does not end' });
+    expect(depthView('<div data-depth="2"', 1)).toEqual({ ok: false, reason: 'the <div> start tag at offset 0 does not end' });
+    // Raw text without a </div is skipped whole, so a div tag in it is never read.
+    expect(depthView('<textarea><div>t</textarea><xmp></xmp>x', 1)).toEqual({ ok: true, content: '<textarea><div>t</textarea><xmp></xmp>x', removed: 0 });
   });
 
   it('leaves a page with no deeper part as it is, and counts nothing removed', () => {
@@ -110,7 +149,9 @@ describe('depthView', () => {
     expect(marksDepth(page(SHORT_BODY))).toBe(true);
     expect(marksDepth(page('<section id="s"><p>plain</p></section>'))).toBe(false);
     expect(marksDepth('<p data-depth="1">not a div</p><li data-depth-level="1"></li><div class="depth-switch"></div>')).toBe(false);
-    expect(marksDepth('<div class="depth">x</div>')).toBe(true);
+    expect(marksDepth('<div data-depth="2">x</div>')).toBe(true);
+    // A wrapper with no depth is refused, so it marks nothing; its packet is refused.
+    expect(marksDepth('<div class="depth">x</div>')).toBe(false);
     // An attribute that only begins with data-depth, or a class token that only begins with depth, marks no wrapper.
     expect(marksDepth('<div class="depth-state" data-depth-state="1">x</div>')).toBe(false);
     expect(depthView('<div class="depth-state" data-depth-state="1">x</div>', 1)).toEqual({ ok: true, content: '<div class="depth-state" data-depth-state="1">x</div>', removed: 0 });
@@ -191,6 +232,16 @@ describe('a citation outside its question\'s read', () => {
     }]);
   });
 
+  it('refuses a 5-minute question citing a section only everything shows, and admits it for the everything question', () => {
+    expect(validateNewcomerAnswers(withCitation('limit', 'deep-choice'), one, SEEN)).toEqual([{
+      kind: 'unresolved-reference', at: '$.answers[5].citations[0].sectionId',
+      detail: 'the question limit is read for 5 minutes, and that read of the page "index.html" does not show the section "deep-choice"',
+    }]);
+    expect(kinds(withCitation('important-capabilities', 'deep-choice'))).toEqual(['unresolved-reference $.answers[3].citations[0].sectionId']);
+    expect(kinds(withCitation('purpose', 'deep-choice'))).toEqual(['unresolved-reference $.answers[0].citations[0].sectionId']);
+    expect(kinds(withCitation('architectural-choice', 'deep-choice'))).toEqual([]);
+  });
+
   it('admits the same section for a 5-minute question and an everything question', () => {
     expect(kinds(withCitation('limit', 'deep-limits'))).toEqual([]);
     expect(kinds(withCitation('architectural-choice', 'deep-limits'))).toEqual([]);
@@ -253,5 +304,28 @@ describe('a fixture graded per depth', () => {
     expect(newcomerStatusItem({ counts: false, why: 'no newcomer answers have been checked' }).text).toBe('Newcomer reader probe: none counts (no newcomer answers have been checked); advice only: it never blocks the run and never makes it ready.');
     expect(newcomerAnswerItems(undefined, (text) => text)[0]!.text).toBe('Newcomer answer, purpose: Unknown, not yet decided at this render; grade Unknown (not-graded).');
     expect(newcomerAnswerItems({ counts: false, why: 'x' }, (text) => text)[6]!.text).toBe('Newcomer answer, an uncertainty: Unknown, no newcomer answers count; grade Unknown (not-graded).');
+  });
+});
+
+describe('the status line by read, from frozen answers', () => {
+  const frozen = (list: Doc[]): string => {
+    const run = tempDir('dossier-newcomer-depth-status-');
+    fs.mkdirSync(path.join(run, 'reviews', 'checks'), { recursive: true });
+    const bytes = JSON.stringify(answers('a'.repeat(64), list));
+    fs.writeFileSync(path.join(run, 'reviews', 'newcomer-verdict-0.json'), bytes);
+    fs.writeFileSync(path.join(run, 'reviews', 'checks', 'newcomer-verdict-0.json'), JSON.stringify({ outcome: 'validated', verdict: { sha256: sha256(bytes) } }));
+    return newcomerProbeLine(run);
+  };
+
+  it('states the figures by read when the answers hold each question once', () => {
+    expect(frozen(IDS.map((id) => (id === 'limit' ? cannot(id) : answered(id))))).toContain('the reader answered 6 of 7 questions (by read: 30 seconds 4 of 4, 5 minutes 1 of 2, everything 1 of 1), the rest Unknown');
+  });
+
+  it('states the probe Unknown, never a figure, when an answer names an unknown question or a question twice, or one is missing', () => {
+    const unknown = 'Newcomer reader probe: Unknown; the frozen newcomer answers 0 do not hold exactly one answer for each question (advice only, never a readiness condition; whether these answers count is decided at render, from the pages it renders).';
+    expect(frozen(IDS.map((id) => answered(id === 'limit' ? 'not-a-question' : id)))).toBe(unknown);
+    expect(frozen(IDS.map((id) => answered(id === 'limit' ? 'purpose' : id)))).toBe(unknown);
+    expect(frozen(IDS.slice(1).map((id) => answered(id)))).toBe(unknown);
+    expect(frozen([...IDS.map((id) => answered(id)), answered('purpose')])).toBe(unknown);
   });
 });

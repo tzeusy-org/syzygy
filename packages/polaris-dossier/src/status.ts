@@ -140,12 +140,17 @@ export function newcomerProbeLine(run: string): string {
   try { answers = parseBoundedJson(bytes, CLOSE_RECORD_JSON_LIMITS); } catch { answers = undefined; }
   const list = isRecord(answers) && Array.isArray(answers['answers']) ? answers['answers'] : undefined;
   if (list === undefined) return `Newcomer reader probe: Unknown; the frozen newcomer answers ${number} cannot be read (${NEWCOMER_ADVICE}).`;
+  // Version 2.98: the figures by read need exactly one answer for each question; anything else is Unknown, so the by-read figures and the
+  // headline count can never disagree.
+  const ids = list.map((answer) => (isRecord(answer) && typeof answer['questionId'] === 'string' ? answer['questionId'] : null));
+  const known = Object.keys(NEWCOMER_QUESTION_DEPTH);
+  if (ids.length !== known.length || known.some((id) => ids.filter((seen) => seen === id).length !== 1)) {
+    return `Newcomer reader probe: Unknown; the frozen newcomer answers ${number} do not hold exactly one answer for each question (${NEWCOMER_ADVICE}).`;
+  }
   const answered = list.filter((answer) => isRecord(answer) && answer['kind'] === 'answered').length;
-  // Version 2.98: the same answers by read, each question's depth the probe's own.
-  const byRead = readResultWords(newcomerReadResults(list.flatMap((answer) => {
-    const depth = isRecord(answer) && typeof answer['questionId'] === 'string' && Object.hasOwn(NEWCOMER_QUESTION_DEPTH, answer['questionId']) ? NEWCOMER_QUESTION_DEPTH[answer['questionId']]! : undefined;
-    return depth === undefined ? [] : [{ depth, answered: (answer as Record<string, unknown>)['kind'] === 'answered' }];
-  })));
+  const byRead = readResultWords(newcomerReadResults((list as Record<string, unknown>[]).map((answer) => ({
+    depth: NEWCOMER_QUESTION_DEPTH[answer['questionId'] as string]!, answered: answer['kind'] === 'answered',
+  }))));
   return `Newcomer reader probe: newcomer answers ${number} validated when checked; by its own answers the reader answered ${answered} of ${list.length} questions (by read: ${byRead}), the rest Unknown, every answer ungraded (Inferred: the reader's own, and retired at the next render if the pages outside the region change; ${NEWCOMER_ADVICE}).`;
 }
 
