@@ -2,11 +2,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { READABILITY_GUIDANCE, VOICE_RULES } from './brief.js';
+import { READABILITY_GUIDANCE, READABILITY_GUIDANCE_V6, VOICE_RULES } from './brief.js';
 import { encodeHouseStyle, HOUSE_STYLE, type HouseStyle, houseStyleSha256, renderHouseStyle } from './house-style.js';
 
-/** The house style (REQ-polaris-generation-034 version 2.85, syzygy-5dhm.36): twelve weak-and-strong pairs over a made-up project,
- * the versioned data brief v32 carries in place of the voice rules and the readability rules they overlap. */
+/** The house style (REQ-polaris-generation-034 version 2.102, syzygy-5dhm.36): twelve weak-and-strong pairs over a made-up project,
+ * the versioned data brief v39 carries in place of the voice rules and the readability rules they overlap. */
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const FILE = fs.readFileSync(new URL('./house-style/v1.json', import.meta.url), 'utf8');
@@ -94,24 +94,27 @@ describe('the house style', () => {
     expect(named.filter((rule) => !replaced.includes(rule) && !illustrated.includes(rule))).toEqual([]);
   });
 
-  it('is shorter than the rules brief v32 drops for it, with the words its folded list rule and audience sentence add', () => {
+  it('is shorter than the rules brief v39 drops for it, with the words its folded list rule and audience sentence add', () => {
     const voice = VOICE_RULES.split('\n');
-    const readability = READABILITY_GUIDANCE.split('\n');
+    const readabilityV6 = READABILITY_GUIDANCE_V6.split('\n');
     expect(voice).toHaveLength(5);
     const intro = 'These rules shape how the dossier sounds. No check enforces them; the rendered-design review asks whether each page reads as a person explaining the project.';
-    expect(fs.readFileSync(new URL('./brief.ts', import.meta.url), 'utf8')).toContain(`'## Voice',\n    '',\n    '${intro}'`);
+    expect(fs.readFileSync(new URL('./brief.ts', import.meta.url), 'utf8')).toContain(`'${intro}'`);
     const titles = 'Title a section entry or a deep dive by what it explains to the reader (How a write reaches the replicas), never by a function, type or file name (Inside handleRequest); the identifiers belong in the text, in backticks.';
-    expect(readability[6]).toContain(titles);
-    expect(readability[0]).toMatch(/^1\. Reader\. /u);
-    expect(readability[2]).toMatch(/^3\. Lists\. /u);
-    expect(readability[3]).toMatch(/^4\. Code\. /u);
-    const dropped = words(['## Voice', intro, ...voice, readability[0], readability[2], readability[3], titles].join('\n'));
-    // Readability rule 6 takes the list rule's remedy: "steps or a diagram" becomes "steps, a diagram or a short lead block with one
-    // child block per item (at most twelve; group more under several lead blocks)", eighteen words more. The audience sentence's
-    // "its readability and voice rules" becomes "its readability guidance and house style", one word more.
-    const added = words(renderHouseStyle(HOUSE_STYLE)) + 18 + 1;
+    expect(readabilityV6[6]).toContain(titles);
+    expect(readabilityV6[0]).toMatch(/^1\. Reader\. /u);
+    expect(readabilityV6[2]).toMatch(/^3\. Lists\. /u);
+    expect(readabilityV6[3]).toMatch(/^4\. Code\. /u);
+    const dropped = words(['## Voice', intro, ...voice, readabilityV6[0], readabilityV6[2], readabilityV6[3], titles].join('\n'));
+    // Readability rule 6 takes the list rule's remedy ("steps or a diagram" -> "steps, a diagram or a short lead block with one
+    // child block per item (at most twelve; group more under several lead blocks)", 19 words more). The audience sentence's
+    // "its readability and voice rules" becomes "its readability guidance and house style", 1 word more.
+    const listFoldDelta = words(READABILITY_GUIDANCE) - (words(READABILITY_GUIDANCE_V6) - words([readabilityV6[0], readabilityV6[2], readabilityV6[3], titles].join('\n')));
+    expect(listFoldDelta).toBe(19);
+    const added = words(renderHouseStyle(HOUSE_STYLE)) + listFoldDelta + 1;
     expect(dropped).toBe(358);
+    expect(added).toBe(327);
     expect(added).toBeLessThan(dropped);
-    expect(dropped - added).toBe(32);
+    expect(dropped - added).toBe(31);
   });
 });

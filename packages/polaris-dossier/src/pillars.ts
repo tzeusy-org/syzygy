@@ -23,6 +23,7 @@ export const PILLARS_FIELD = 'pillars';
 export const PILLAR_BRIEF_VERSION = 'polaris-dossier-brief-v36';
 export const ARCHITECTURE_BRIEF_VERSION = 'polaris-dossier-brief-v37';
 export const QUANTITATIVE_BRIEF_VERSION = 'polaris-dossier-brief-v38';
+export const HOUSE_STYLE_BRIEF_VERSION = 'polaris-dossier-brief-v39';
 
 /** Version 2 changes the operator's public brief questions. The provider and evaluator keep version 1's inputs. */
 export const PILLAR_QUESTION_FILE: QuestionFile = deepFreeze({

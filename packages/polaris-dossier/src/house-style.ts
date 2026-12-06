@@ -1,13 +1,9 @@
 import { sha256 } from '@syzygy/support';
 
-/** House style (REQ-polaris-generation-034 version 2.85, syzygy-5dhm.36, pursuit 2026-11-21b R6 slice 3): how a dossier should read,
- * taught by twelve pairs of a weak paragraph and a strong one over a made-up project, each tagged with the habit it fixes. Brief v32
+/** House style (REQ-polaris-generation-034 version 2.102, syzygy-5dhm.36, pursuit 2026-11-21b R6 slice 3): how a dossier should read,
+ * taught by twelve pairs of a weak paragraph and a strong one over a made-up project, each tagged with the habit it fixes. Brief v39
  * carries it in place of the voice rules and of the readability rules it overlaps; a later editor session's brief carries it too.
  * Implementation data, never authority.
- *
- * Version 2.85 adopts the house style and brief v32; no brief issues v32 yet. Brief v32 is brief v31 changed, and the brief code
- * still issues v29 until the v30 and v31 code lands, so nothing in the product imports this module yet: the follow-up that wires
- * it into `brief.ts` does.
  *
  * The house style is held here as data, so the `syzygy` binary reads no file to compose a brief, and as the JSON document
  * `house-style/v1.json`, which a test holds byte-identical to its encoding (two-space JSON, one trailing newline), the text its
@@ -15,8 +11,8 @@ import { sha256 } from '@syzygy/support';
  *
  * The pairs are written from the brief's own rules over a project that does not exist. No pair names a real project, and none is
  * taken from a stored run. Each pair's `replaces` names the brief rules it stands for: `voice-<n>` and `readability-<n>` are the
- * numbered voice and readability rules of brief v31, `readability-7-titles` is the titling sentence of readability rule 7, and the
- * rest name rules brief v32 keeps (`dossier-rule-7`, thin evidence stays Unknown, and `reading-depth`, a section's first paragraph
+ * numbered voice and readability rules of brief v38, `readability-7-titles` is the titling sentence of readability rule 7, and the
+ * rest name rules brief v39 keeps (`dossier-rule-7`, thin evidence stays Unknown, and `reading-depth`, a section's first paragraph
  * states its point), so the pair only illustrates them. Readability rule 3, on lists, is dropped too, but no pair stands for it: its
  * remedy moves into readability rule 6, which overlaps it. */
 
@@ -96,7 +92,7 @@ export const encodeHouseStyle = (style: HouseStyle): string => `${JSON.stringify
 }, null, 2)}\n`;
 export const houseStyleSha256 = (style: HouseStyle): string => sha256(encodeHouseStyle(style));
 
-/** The house style as brief v32 prints it, in place of the voice rules: its heading, its lead and one numbered line per pair. */
+/** The house style as brief v39 prints it, in place of the voice rules: its heading, its lead and one numbered line per pair. */
 export const renderHouseStyle = (style: HouseStyle): string => [
   `## House style (\`${style.version}\`)`,
   '',

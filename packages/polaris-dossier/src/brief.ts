@@ -13,7 +13,8 @@ import { launchedMarkerState } from './launched.js';
 import type { Outcome } from './outcome.js';
 import { reverifyPinnedRevision, type ReverifyOptions, type ReverifyRefusal, type ReverifyResult } from './reverify.js';
 import { CURRENT_DEFAULT_POLE_LIMIT, poleLimitOf, type RunConfig } from './run-config.js';
-import { QUANTITATIVE_BRIEF_VERSION, HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
+import { HOUSE_STYLE, renderHouseStyle } from './house-style.js';
+import { HOUSE_STYLE_BRIEF_VERSION, HISTORICAL_QUESTION_BINDING, PILLARS, PILLAR_QUESTION_BINDING, PILLAR_QUESTION_FILE, sameQuestionFile } from './pillars.js';
 import { sourceBindingSha256, type RunSubject } from './run-record.js';
 import { READER_STANDARDS_VERSION, composeReaderStandards, readerStandardsSection, V1_SELECTION, type ComposedStandards } from './reader-standards.js';
 import { CLI_ENTRY, LIBRARY_ENTRY, SERVER_ENTRY } from './derive-rules.js';
@@ -86,7 +87,7 @@ import { issuedBriefStatement } from './launch-statements.js';
  * v35 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): brief v34 issuing draft schema v27, its version line, draft-schema line
  * and one paragraph (`INTRODUCED_IN_PARAGRAPH`) immediately after the terminology paragraph, and nothing else. */
 const HISTORICAL_BRIEF_VERSION = 'polaris-dossier-brief-v35';
-export const BRIEF_VERSION = QUANTITATIVE_BRIEF_VERSION;
+export const BRIEF_VERSION = HOUSE_STYLE_BRIEF_VERSION;
 /** The paragraph brief v35 places immediately after the terminology paragraph (version 2.78), the requirement's text verbatim. */
 export const INTRODUCED_IN_PARAGRAPH = 'Set `introducedIn` on each terminology item to the `id` of the block whose text first explains the term to a reader: the '
   + 'introduction, a subsection\'s answer, or a block of a section\'s, subsection\'s or deep dive\'s `paragraphs`. Introduce a term before the argument '
@@ -227,9 +228,22 @@ export const READABILITY_GUIDANCE_V5 = [
 /** The words of rule 2 (diagrams lead) that readability guidance v6 changes (version 2.67), and what they read in v6. */
 const LEAD_RULE_V5_WORDS = 'a `lifecycle` or `state-machine` for states';
 const LEAD_RULE_V6_WORDS = 'a `state` figure for states and the transitions between them';
-/** v6 (version 2.67, brief v31): v5 changed only in those words of its rule that diagrams lead. */
-export const READABILITY_GUIDANCE_VERSION = 'polaris-dossier-readability-v6';
-export const READABILITY_GUIDANCE = READABILITY_GUIDANCE_V5.split(LEAD_RULE_V5_WORDS).join(LEAD_RULE_V6_WORDS);
+/** v6 (version 2.67, brief v31): v5 changed only in those words of its rule that diagrams lead. Kept for historical brief v35. */
+export const READABILITY_GUIDANCE_VERSION_V6 = 'polaris-dossier-readability-v6';
+export const READABILITY_GUIDANCE_V6 = READABILITY_GUIDANCE_V5.split(LEAD_RULE_V5_WORDS).join(LEAD_RULE_V6_WORDS);
+const READABILITY_LIST_FOLD_FROM = 'steps or a diagram';
+const READABILITY_LIST_FOLD_TO = 'steps, a diagram or a short lead block with one child block per item (at most twelve; group more under several lead blocks)';
+const READABILITY_TITLES_SENTENCE = ' Title a section entry or a deep dive by what it explains to the reader (How a write reaches the replicas), never by a function, type or file name (Inside handleRequest); the identifiers belong in the text, in backticks.';
+const READABILITY_V6_LINES = READABILITY_GUIDANCE_V6.split('\n');
+/** v7 (version 2.102, brief v39): v6 less rules 1 (reader), 3 (lists) and 4 (code) and the titling sentence of rule 7, with rule 3's
+ * list remedy folded into rule 6, and the remaining four rules numbered 1 to 4. */
+export const READABILITY_GUIDANCE_VERSION = 'polaris-dossier-readability-v7';
+export const READABILITY_GUIDANCE = [
+  READABILITY_V6_LINES[1]!.replace(/^2\. /u, '1. '),
+  READABILITY_V6_LINES[4]!.replace(/^5\. /u, '2. '),
+  READABILITY_V6_LINES[5]!.replace(/^6\. /u, '3. ').replace(READABILITY_LIST_FOLD_FROM, READABILITY_LIST_FOLD_TO),
+  READABILITY_V6_LINES[6]!.replace(/^7\. /u, '4. ').replace(READABILITY_TITLES_SENTENCE, ''),
+].join('\n');
 
 /** What a quotation is and how Syzygy compares it, after the form; the authoring and inventory briefs state it alike. */
 export const QUOTATION_RULE = 'A quotation is one contiguous span of one cited file at the pinned revision, inside the cited line range, beginning and ending on word boundaries, without elision, joining or alteration. Syzygy compares it after this normalisation, applied to the quotation and the file alike: comment leaders at line starts and a closing comment marker at a line end are dropped; markdown links and images keep only their text; character entities are decoded; markdown backslash escapes are removed; backticks are dropped; paired emphasis marks at word edges are dropped; curly quotes are straightened; an ellipsis character becomes three full stops; and each whitespace run becomes one space. Nothing else is forgiven: an ellipsis the file does not carry at that spot is an elision and fails. A quotation from a file that classification or screening excludes is not verified or rendered, and its block renders Unknown (`excluded-content`). Syzygy renders every verified quotation from its own read of the file, never from your copy.';
@@ -290,7 +304,7 @@ export function renderBrief(input: BriefInput): string {
     '',
     '## What the dossier answers',
     '',
-    ...audienceGuidance(declared.audience),
+    ...audienceGuidance(declared.audience, !historical),
     '',
     ...(historical ? [
       'The owner set four reader topics for a dossier, in this order. A reader of the finished dossier must be able to answer each question:',
@@ -368,11 +382,15 @@ export function renderBrief(input: BriefInput): string {
     '',
     INTRODUCED_IN_PARAGRAPH,
     '',
-    '## Voice',
-    '',
-    'These rules shape how the dossier sounds. No check enforces them; the rendered-design review asks whether each page reads as a person explaining the project.',
-    '',
-    VOICE_RULES,
+    ...(historical ? [
+      '## Voice',
+      '',
+      'These rules shape how the dossier sounds. No check enforces them; the rendered-design review asks whether each page reads as a person explaining the project.',
+      '',
+      VOICE_RULES,
+    ] : [
+      renderHouseStyle(HOUSE_STYLE),
+    ]),
     '',
     '## Labelling rules',
     '',
@@ -427,11 +445,11 @@ export function renderBrief(input: BriefInput): string {
     '',
     DOSSIER_GUIDANCE,
     '',
-    `## Readability (\`${READABILITY_GUIDANCE_VERSION}\`)`,
+    `## Readability (\`${historical ? READABILITY_GUIDANCE_VERSION_V6 : READABILITY_GUIDANCE_VERSION}\`)`,
     '',
     'These rules shape how the dossier reads; every claim, citation and quotation rule above still holds.',
     '',
-    READABILITY_GUIDANCE,
+    historical ? READABILITY_GUIDANCE_V6 : READABILITY_GUIDANCE,
     '',
     'The reader standards below describe what a good dossier is, as one checklist. Read them before you outline: write every page as an abstraction tree, and give the technology choices their table. Before each check, test the draft against every standard and fix what fails; `syzygy dossier check` reports the standards it can count as advice, which sets no outcome, and the rendered-design review judges the pages against all of them. Where a standard and a rule above differ, the rule above governs. ' + (standards.packs === null ? STANDARDS_DIGEST_SENTENCE : COMPOSED_DIGEST_SENTENCE),
     '',
