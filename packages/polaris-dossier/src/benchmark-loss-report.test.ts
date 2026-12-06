@@ -3,14 +3,14 @@ import { sha256 } from '@syzygy/support';
 import { describe, expect, it } from 'vitest';
 import { fileRepairIssues, repairIssues, type RepairIssue, type RepairTracker } from './benchmark-loss-filing.js';
 import { LOSS_JSON_LIMITS, reportBenchmarkLosses } from './benchmark-loss-report.js';
-import type { BenchmarkRecord } from './benchmark-win-rule.js';
+import { scoreBenchmark, type BenchmarkRecord } from './benchmark-win-rule.js';
 import { RUNS_PER_SUBJECT, scoreBenchmarkV3, subjectVerdict, type BenchmarkRecordV3 } from './benchmark-win-rule-v3.js';
 
 // A synthetic frozen protocol. The real protocol/1 supplies no maintainer margin.
 const syntheticProtocol = '{"maintainerDepthMargin":0.2}';
 const digest = sha256(syntheticProtocol);
 const margin = JSON.parse(syntheticProtocol).maintainerDepthMargin as number;
-const protocol = { sha256: digest };
+const protocol = { version: 1, sha256: digest, score: scoreBenchmark } as const;
 const withCeiling = { ...protocol, maintainerDepthMargin: margin };
 const commit = 'a'.repeat(40);
 const share = (awarded: number) => ({ awarded, possible: 10 });
@@ -45,50 +45,87 @@ const attribute = (
 const pass = (...records: unknown[]) => ({ format: 'polaris-benchmark-loss-input/1', protocolSha256: digest, pass: 1, records });
 const maintainer = (one: BenchmarkRecord, depth: number) => ({ recordSha256: bind(one), protocolSha256: digest, depth: share(depth) });
 
+function witness(one: BenchmarkRecord | BenchmarkRecordV3, attributions: readonly ReturnType<typeof attribute>[], maintainerAward?: number) {
+  const perPageWords: Record<string, number> = {};
+  const comparisons = attributions.map(({ dimension, comparison, cause, items }) => {
+    if (dimension !== 'depth' && dimension !== 'comprehension') throw new Error('test witness needs a graded comparison');
+    const grades = items.map(({ basis, ...grade }) => {
+      for (const page of basis) perPageWords[page] = 20;
+      return grade;
+    });
+    const incumbent = comparison === 'maintainer-docs' ? one.artifactAlone.polaris.depth! : one.withAsking!.polaris[dimension]!;
+    const comparator = comparison === 'maintainer-docs' ? maintainerAward! : one.withAsking!.sourceReader[dimension]!.awarded;
+    const possible = incumbent.possible - grades.reduce((total, item) => total + item.possible, 0);
+    const polarisOther = incumbent.awarded - grades.reduce((total, item) => total + item.polaris, 0);
+    const comparatorOther = comparator - grades.reduce((total, item) => total + item.comparator, 0);
+    if ('run' in one) {
+      const point = (total: number, index: number) => Number(Math.max(0, Math.min(1, total - index)).toFixed(6));
+      for (let index = 0; index < possible; index++) {
+        grades.push({ id: `other-${index}`, possible: 1, polaris: point(polarisOther, index), comparator: point(comparatorOther, index) });
+      }
+    } else if (possible > 0) {
+      grades.push({ id: 'other-items', possible, polaris: polarisOther, comparator: comparatorOther });
+    }
+    return { dimension, comparison, grades, assessor: { cause, links: items.map(({ id, basis }) => ({ id, basis })) } };
+  });
+  return {
+    protocolSha256: one.protocolSha256, recordSha256: bind(one), pass: one.pass, subject: one.subject, opponent: one.opponent,
+    run: 'run' in one ? one.run : null, pageInventory: { pages: Object.keys(perPageWords).length, perPageWords }, comparisons,
+  };
+}
+const witnesses = (...runs: unknown[]) => ({ format: 'polaris-benchmark-loss-witnesses/1', runs });
+
 function syntheticPass() {
   const first = losing('kestrel');
-  const second = { ...record('tern'), claims: { polaris: claims(12), opponent: claims(0) } };
-  return pass(
-    { record: first, maintainerDepth: maintainer(first, 9), attributions: [
-      attribute(first, 'truth', 'coverage', 4), attribute(first, 'answer-economy', 'navigation', 3),
-      attribute(first, 'comprehension', 'prose', 5), attribute(first, 'depth', 'depth', 6),
-      attribute(first, 'cost', 'figure', 2), attribute(first, 'depth', 'depth', 1, 'maintainer-docs'),
-    ] },
-    { record: second, attributions: [attribute(second, 'truth', 'coverage', 9)] },
-  );
+  const comparisons = [attribute(first, 'comprehension', 'prose', 5), attribute(first, 'depth', 'depth', 6),
+    attribute(first, 'depth', 'depth', 1, 'maintainer-docs')];
+  const others = ([['tern', 'coverage', 8], ['crane', 'coverage', 4], ['petrel', 'navigation', 3], ['heron', 'figure', 2]] as const)
+    .map(([name, cause, points]) => {
+      const one = losing(name);
+      return { record: one, attributions: [attribute(one, 'comprehension', cause, points)] };
+    });
+  return { input: pass({ record: first, maintainerDepth: maintainer(first, 9), attributions: comparisons }, ...others),
+    evidence: witnesses(witness(first, comparisons, 9), ...others.map(({ record: one, attributions }) => witness(one, attributions))) };
+}
+
+function syntheticReport() {
+  const { input, evidence } = syntheticPass();
+  return reportBenchmarkLosses(input, withCeiling, evidence);
 }
 
 describe('R18 loss report', () => {
   it('leads with losses, merges causes across repositories and ranks the five selected packets ahead of retained overflow', () => {
-    const input = syntheticPass();
-    const report = reportBenchmarkLosses(input, withCeiling);
+    const { input, evidence } = syntheticPass();
+    const report = reportBenchmarkLosses(input, withCeiling, evidence);
     expect(Object.keys(report)[0]).toBe('losses');
-    expect(report.losses.map(({ dimension, against }) => [dimension, against])).toEqual([
+    expect(report.losses.filter(({ subject }) => subject.repository.endsWith('/kestrel')).map(({ dimension, against }) => [dimension, against])).toEqual([
       ['truth', 'full-reach'], ['answer-economy', 'source-reader'], ['comprehension', 'source-reader'],
-      ['depth', 'source-reader'], ['cost', 'full-reach'], ['depth', 'maintainer-docs'], ['truth', 'full-reach'],
+      ['depth', 'source-reader'], ['cost', 'full-reach'], ['depth', 'maintainer-docs'],
     ]);
     expect(report.selected.map(({ cause, largestLoss }) => [cause, largestLoss])).toEqual([
-      ['coverage', 9], ['depth', 6], ['prose', 5], ['navigation', 3], ['figure', 2],
+      ['coverage', 8], ['depth', 6], ['prose', 5], ['navigation', 3], ['figure', 2],
     ]);
     expect(report.selected[0]?.candidates.map(({ subject, attribution }) => [subject.repository, attribution.items[0]])).toEqual([
-      ['github.com/example/tern', { id: 'item-truth', polaris: 0, comparator: 9, possible: 9, basis: ['site/system.html'] }],
-      ['github.com/example/kestrel', { id: 'item-truth', polaris: 0, comparator: 4, possible: 4, basis: ['site/system.html'] }],
+      ['github.com/example/tern', { id: 'item-comprehension', polaris: 0, comparator: 8, possible: 8, basis: ['site/system.html'] }],
+      ['github.com/example/crane', { id: 'item-comprehension', polaris: 0, comparator: 4, possible: 4, basis: ['site/system.html'] }],
     ]);
     expect(report.overflow.map(({ cause, comparison, largestLoss }) => [cause, comparison, largestLoss])).toEqual([
       ['depth', 'maintainer-docs', 1],
     ]);
-    const reversed = reportBenchmarkLosses({ ...input, records: [...input.records].reverse() }, withCeiling);
+    const reversed = reportBenchmarkLosses({ ...input, records: [...input.records].reverse() }, withCeiling, evidence);
     expect(JSON.stringify(reversed)).toBe(JSON.stringify(report));
   });
 
   it('keeps both recorded opposite-arm losses, with only the strongest attributed repository/dimension candidate', () => {
     const full = losing('kestrel');
     const equal = { ...full, opponent: 'equal-reach' as const };
+    const first = [attribute(full, 'comprehension', 'coverage', 1)];
+    const second = [attribute(equal, 'comprehension', 'prose', 2)];
     const report = reportBenchmarkLosses(pass(
-      { record: full, attributions: [attribute(full, 'truth', 'coverage', 1)] },
-      { record: equal, attributions: [attribute(equal, 'truth', 'prose', 2)] },
-    ), protocol);
-    expect(report.losses.filter(({ dimension }) => dimension === 'truth').map(({ opponent }) => opponent)).toEqual(['equal-reach', 'full-reach']);
+      { record: full, attributions: first },
+      { record: equal, attributions: second },
+    ), protocol, witnesses(witness(full, first), witness(equal, second)));
+    expect(report.losses.filter(({ dimension }) => dimension === 'comprehension').map(({ opponent }) => opponent)).toEqual(['equal-reach', 'full-reach']);
     expect(report.selected.map(({ cause, candidates }) => [cause, candidates.map(({ opponent }) => opponent)])).toEqual([['prose', ['equal-reach']]]);
   });
 
@@ -117,9 +154,9 @@ describe('R18 loss report', () => {
       attribute(one, 'comprehension', 'depth', 9),
     ] }), protocol);
     expect(report.losses.map(({ dimension, attribution }) => [dimension, attribution])).toEqual([
-      ['truth', { state: 'Unknown', why: 'missed items need unique IDs, graded gaps and relative dossier page paths' }],
+      ['truth', { state: 'Unknown', why: 'there is no independently supported item-grade comparison for this loss' }],
       ['answer-economy', { state: 'Unknown', why: 'the attribution lacks a record binding, fixed cause or missed items' }],
-      ['comprehension', { state: 'Unknown', why: 'the attributed item scores do not fit the recorded comparison totals' }],
+      ['comprehension', { state: 'Unknown', why: 'no independently retained witness binds this exact benchmark record and run' }],
       ['depth', { state: 'Unknown', why: 'no item attribution was recorded for this comparison and dimension' }],
       ['cost', { state: 'Unknown', why: 'the attribution lacks a record binding, fixed cause or missed items' }],
     ]);
@@ -141,7 +178,9 @@ describe('R18 loss report', () => {
     const atMargin = reportBenchmarkLosses(input(maintainer(one, 8)), withCeiling);
     expect(atMargin.assessments[0]?.maintainerDepth).toMatchObject({ state: 'within-margin', gap: 0.2, margin: 0.2 });
     expect(atMargin.selected).toEqual([]);
-    const overMargin = reportBenchmarkLosses(input(maintainer(one, 9)), withCeiling);
+    const overMargin = reportBenchmarkLosses(input(maintainer(one, 9)), withCeiling, witnesses(
+      witness(one, [attribute(one, 'depth', 'depth', 1, 'maintainer-docs')], 9),
+    ));
     expect(overMargin.assessments[0]?.verdict).toBe('win');
     expect(overMargin.selected.map(({ cause, comparison }) => [cause, comparison])).toEqual([['depth', 'maintainer-docs']]);
   });
@@ -180,7 +219,7 @@ describe('R18 filing', () => {
     expect(fileRepairIssues(1, [], tracker)).toEqual({ state: 'complete', confirmed: [] });
     expect(reads).toEqual([]);
     expect(creates).toEqual([]);
-    const issues = repairIssues(reportBenchmarkLosses(syntheticPass(), withCeiling));
+    const issues = repairIssues(syntheticReport());
     expect(fileRepairIssues(1, issues, tracker)).toEqual({
       state: 'complete', confirmed: ['syzygy-r18p1s1', 'syzygy-r18p1s2', 'syzygy-r18p1s3', 'syzygy-r18p1s4', 'syzygy-r18p1s5'],
     });
@@ -194,7 +233,7 @@ describe('R18 filing', () => {
       save();
       if (issue.id === 'syzygy-r18p1s1') throw new Error('response lost');
     });
-    const issues = repairIssues(reportBenchmarkLosses(syntheticPass(), withCeiling));
+    const issues = repairIssues(syntheticReport());
     expect(fileRepairIssues(1, issues, tracker)).toMatchObject({
       state: 'incomplete', confirmed: ['syzygy-r18p1s1', 'syzygy-r18p1s2'],
     });
@@ -207,7 +246,7 @@ describe('R18 filing', () => {
 
   it('refuses a changed pass plan without writing any more packets', () => {
     const { tracker, creates, records } = memoryTracker();
-    const report = reportBenchmarkLosses(syntheticPass(), withCeiling);
+    const report = syntheticReport();
     const first = repairIssues(report)[0]!;
     records.set(first.id, first);
     const changed = repairIssues({ ...report, selected: [...report.selected].reverse() });
@@ -246,7 +285,7 @@ describe('R18 report under protocol/3', () => {
     const report = reportBenchmarkLosses(v3Pass(
       { record: weaker, attributions: [projection] },
       { record: other, attributions: [attribute(other, 'cost', 'figure', 3)] },
-    ), v3);
+    ), v3, witnesses(witness(weaker, [projection])));
     expect(report.assessments.map(({ runSelection }) => runSelection)).toEqual([
       { run: 'run-a', countsForSubject: false, subjectVerdict: 'loss' }, { run: 'run-z', countsForSubject: true, subjectVerdict: 'loss' },
     ]);

@@ -22,6 +22,9 @@ const v3FreezePath = 'docs/evidence/syzygy-5dhm-143/protocol-freeze-v3.json';
 const v3ProtocolPath = 'docs/polaris-generation/BENCHMARK-v3.md';
 const v3RulePath = 'packages/polaris-dossier/src/benchmark-win-rule-v3.ts';
 const v1RulePath = 'packages/polaris-dossier/src/benchmark-win-rule.ts';
+const supportRecordPath = 'packages/support/src/is-record.ts';
+const witnessPath = 'docs/evidence/polaris-benchmark-loss-witnesses-v1.json';
+const witnessRef = 'refs/remotes/origin/main';
 const usage = 'usage: node scripts/report_benchmark_losses.mjs <pass.json> [--file]';
 const help = `${usage}
 
@@ -38,6 +41,12 @@ canonical JSON). Cause is coverage, depth, prose, figure or navigation. Each
 missed item carries { id, polaris, comparator, possible, basis }, where scores
 are recorded grade points and basis lists relative dossier HTML page paths.
 Use item identifiers from the graded key, with no question or answer bodies.
+Filing also requires the independently retained ${witnessPath} from this
+checkout's local ${witnessRef}. The command does not fetch. The witness file
+has format polaris-benchmark-loss-witnesses/1. Each witness binds the same protocol, pass, exact record and run, recorded grade rows, page
+inventory, and the assessor's exact item-to-page links and cause. Only item-graded
+comprehension and depth are eligible. Unsupported losses stay visible
+with Unknown attribution. V1 binds its selected record with run: null.
 
 Each candidate's attributed missed points are summed. A packet ranks by its
 largest candidate, with the comparison and cause breaking ties. The report
@@ -64,15 +73,49 @@ function committed(path) {
   return file.bytes;
 }
 
-function frozenV1(freeze) {
+async function loadFrozenRule(entry, modules) {
+  const sources = new Map(modules);
+  sources.set(supportRecordPath, committed(supportRecordPath));
+  // Resolve only the rule modules admitted by the freeze and the checked-out
+  // workspace's shared object predicate. Neither dist nor mutable source is a
+  // fallback for the scorer or any dependency.
+  const built = await build({
+    entryPoints: [entry], bundle: true, write: false,
+    format: 'esm', platform: 'node', logLevel: 'silent',
+    plugins: [{
+      name: 'frozen-benchmark-rules',
+      setup(bundler) {
+        bundler.onResolve({ filter: /.*/ }, ({ path, kind }) => {
+          const admitted = kind === 'entry-point' && path === `./${entry}` ? entry
+            : path === '@syzygy/support' ? supportRecordPath
+            : path === './benchmark-win-rule.js' ? v1RulePath : path;
+          if (!sources.has(admitted)) throw new Error('an unexpected frozen rule import was resolved');
+          return { path: admitted, namespace: 'frozen-benchmark-rule' };
+        });
+        bundler.onLoad({ filter: /.*/, namespace: 'frozen-benchmark-rule' }, ({ path }) => {
+          const contents = decodeUtf8(sources.get(path));
+          if (contents === undefined) throw new Error('a frozen rule module is not UTF-8');
+          return { contents, loader: 'ts' };
+        });
+      },
+    }],
+  }).catch(() => { throw new Error('the frozen benchmark rule could not be bundled'); });
+  const [{ text }] = built.outputFiles;
+  return import(`data:text/javascript;base64,${Buffer.from(text, 'utf8').toString('base64')}`);
+}
+
+async function frozenV1(freeze) {
   const protocol = freeze?.protocol;
   if (freeze?.format !== 'polaris-benchmark-protocol-freeze/1' || protocol?.version !== 'polaris-benchmark-protocol/1'
     || protocol.path !== protocolPath || protocol.sha256 !== sha256(committed(protocolPath))) {
     throw new Error('benchmark protocol/1 does not match its frozen digest');
   }
-  // Protocol/1 supplies no maintainer-depth margin. A later loader must admit
-  // one from a successor's frozen bytes before their ceiling can be assessed.
-  return { sha256: protocol.sha256 };
+  const bytes = committed(v1RulePath);
+  if (freeze?.rule?.path !== v1RulePath || freeze.rule.sha256 !== sha256(bytes)) {
+    throw new Error('the committed v1 rule differs from its frozen digest');
+  }
+  const { scoreBenchmark } = await loadFrozenRule(v1RulePath, [[v1RulePath, bytes]]);
+  return { version: 1, sha256: protocol.sha256, score: scoreBenchmark };
 }
 
 async function frozenV3(freeze, protocol) {
@@ -91,31 +134,9 @@ async function frozenV3(freeze, protocol) {
     paths.add(part.path);
     const bytes = committed(part.path);
     if (sha256(bytes) !== part.sha256) throw new Error('a committed v3 part differs from its frozen digest');
-    if (part === rule || part === helper) {
-      const contents = decodeUtf8(bytes);
-      if (contents === undefined) throw new Error('a frozen v3 rule module is not UTF-8');
-      modules.set(join(root, part.path), contents);
-    }
+    if (part === rule || part === helper) modules.set(part.path, bytes);
   }
-  // The incumbent v3 scorer bundles with the source condition after checking
-  // the freeze. Supply its two digest-checked rule modules directly to esbuild.
-  const built = await build({
-    absWorkingDir: root, entryPoints: [v3RulePath], bundle: true, write: false,
-    format: 'esm', platform: 'node', conditions: ['source'], logLevel: 'silent',
-    plugins: [{
-      name: 'frozen-benchmark-rules',
-      setup(bundler) {
-        bundler.onLoad({ filter: /benchmark-win-rule(?:-v3)?\.ts$/ }, ({ path }) => {
-          const contents = modules.get(path);
-          if (contents === undefined) throw new Error('an unexpected v3 rule path was resolved');
-          return { contents, loader: 'ts', resolveDir: dirname(path) };
-        });
-      },
-    }],
-  }).catch(() => { throw new Error('the frozen v3 rule could not be bundled'); });
-  const [{ text }] = built.outputFiles;
-  const code = Buffer.from(text, 'utf8').toString('base64');
-  const { scoreBenchmarkV3, subjectVerdict, RUNS_PER_SUBJECT } = await import(`data:text/javascript;base64,${code}`);
+  const { scoreBenchmarkV3, subjectVerdict, RUNS_PER_SUBJECT } = await loadFrozenRule(v3RulePath, modules);
   return { version: 3, sha256: protocol.sha256, score: scoreBenchmarkV3, subject: subjectVerdict, runsPerSubject: RUNS_PER_SUBJECT };
 }
 
@@ -128,6 +149,30 @@ async function frozenProtocol(digest) {
   const protocols = parts.filter((part) => isRecord(part) && part.role === 'protocol');
   if (protocols.length === 1 && protocols[0].sha256 === digest) return frozenV3(v3, protocols[0]);
   throw new Error('the pass does not name a supported committed protocol freeze');
+}
+
+function retainedWitnesses() {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+  Object.assign(env, { GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1' });
+  const git = (...args) => {
+    const result = spawnSync('git', ['--no-replace-objects', '-C', root, ...args], {
+      env, stdio: ['ignore', 'pipe', 'pipe'], timeout: 10_000, maxBuffer: LOSS_JSON_LIMITS.maxBytes,
+    });
+    return result.status === 0 ? result.stdout : undefined;
+  };
+  const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+  const commit = git('rev-parse', '--verify', `${witnessRef}^{commit}`)?.toString('ascii').trim();
+  if (commit === undefined || !objectId.test(commit)) return undefined;
+  const item = git('ls-tree', '-z', commit, '--', witnessPath)?.toString('ascii');
+  if (item === undefined) return undefined;
+  const [mode, type, blob] = item.split(' ', 3);
+  const identifier = blob?.split('\t', 1)[0];
+  if (mode !== '100644' || type !== 'blob' || identifier === undefined || !objectId.test(identifier)
+    || item !== `${mode} ${type} ${identifier}\t${witnessPath}\0`) return undefined;
+  const bytes = git('cat-file', 'blob', identifier);
+  if (bytes === undefined) return undefined;
+  try { return readJson(bytes); }
+  catch { return undefined; }
 }
 
 function trackerRoot() {
@@ -183,7 +228,7 @@ async function main([passPath, mode, ...rest]) {
     throw new Error(usage);
   }
   const pass = readJson(readBytes(passPath));
-  const report = reportBenchmarkLosses(pass, await frozenProtocol(pass?.protocolSha256));
+  const report = reportBenchmarkLosses(pass, await frozenProtocol(pass?.protocolSha256), retainedWitnesses());
   const issues = mode === '--file' ? repairIssues(report) : [];
   const loaded = await loadDossierScreen(root, 0);
   if (!loaded.ok) throw new Error('the committed dossier screening policy is unavailable');

@@ -1,10 +1,11 @@
 import { digestCanonicalJson, isDossierPagePath } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
-import { DIMENSIONS, scoreBenchmark, type BenchmarkRecord, type BenchmarkVerdict, type Dimension, type Share, type Term } from './benchmark-win-rule.js';
+import type { scoreBenchmark, BenchmarkRecord, BenchmarkVerdict, Dimension, Share, Term } from './benchmark-win-rule.js';
 import type { BenchmarkRecordV3, BenchmarkVerdictV3, RUNS_PER_SUBJECT, scoreBenchmarkV3, subjectVerdict } from './benchmark-win-rule-v3.js';
 import { isNormalisedLocator } from './launch-identity.js';
 
 export const LOSS_INPUT_FORMAT = 'polaris-benchmark-loss-input/1';
+const LOSS_WITNESSES_FORMAT = 'polaris-benchmark-loss-witnesses/1';
 export const LOSS_JSON_LIMITS = { maxBytes: 2_097_152, maxNodes: 100_000, maxDepth: 16 };
 export const REPAIR_CAP = 5;
 const CAUSES = ['coverage', 'depth', 'prose', 'figure', 'navigation'] as const;
@@ -18,7 +19,7 @@ export type FrozenLossProtocol = {
   readonly sha256: string;
   readonly maintainerDepthMargin?: number;
 } & (
-  | { readonly version?: 1 }
+  | { readonly version: 1; readonly score: typeof scoreBenchmark }
   | {
     readonly version: 3;
     readonly score: typeof scoreBenchmarkV3;
@@ -28,11 +29,13 @@ export type FrozenLossProtocol = {
 );
 type LossRecord = BenchmarkRecord | BenchmarkRecordV3;
 type ComparedVerdict = BenchmarkVerdict | BenchmarkVerdictV3;
-interface MissedItem {
+interface GradedItem {
   readonly id: string;
   readonly polaris: number;
   readonly comparator: number;
   readonly possible: number;
+}
+interface MissedItem extends GradedItem {
   readonly basis: readonly string[];
 }
 type Attribution =
@@ -108,24 +111,91 @@ function readShare(value: unknown, scale: number): Share | undefined {
   return { awarded: value.awarded, possible: value.possible };
 }
 
-function readMiss(value: unknown, scale: number): MissedItem | undefined {
-  if (!isRecord(value) || typeof value.id !== 'string' || !itemId.test(value.id)
-    || !Array.isArray(value.basis) || value.basis.length === 0 || !value.basis.every(safePage)) return undefined;
+function readGrade(value: unknown, scale: number): GradedItem | undefined {
+  if (!isRecord(value) || typeof value.id !== 'string' || !itemId.test(value.id)) return undefined;
   const polaris = readShare({ awarded: value.polaris, possible: value.possible }, scale);
   const comparator = readShare({ awarded: value.comparator, possible: value.possible }, scale);
-  if (polaris === undefined || comparator === undefined || polaris.awarded >= comparator.awarded) return undefined;
-  return {
-    id: value.id,
-    polaris: polaris.awarded,
-    comparator: comparator.awarded,
-    possible: polaris.possible,
-    basis: [...new Set(value.basis)].sort(compare),
-  };
+  if (polaris === undefined || comparator === undefined || (scale === 1_000_000 && polaris.possible !== 1)) return undefined;
+  return { id: value.id, polaris: polaris.awarded, comparator: comparator.awarded, possible: polaris.possible };
+}
+
+function pageBasis(value: unknown): readonly string[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || !value.every(safePage)) return undefined;
+  const pages = new Set(value);
+  return pages.size === value.length ? [...pages].sort(compare) : undefined;
+}
+
+function boundWitnesses(value: unknown): ReadonlyMap<string, Readonly<Record<string, unknown>> | undefined> {
+  const runs = new Map<string, Readonly<Record<string, unknown>> | undefined>();
+  if (!isRecord(value) || value.format !== LOSS_WITNESSES_FORMAT || !Array.isArray(value.runs)) return runs;
+  for (const run of value.runs) {
+    if (!isRecord(run) || typeof run.recordSha256 !== 'string' || !hexDigest.test(run.recordSha256)) continue;
+    runs.set(run.recordSha256, runs.has(run.recordSha256) ? undefined : run);
+  }
+  return runs;
+}
+
+function bindsRecord(witness: unknown, record: LossRecord, recordSha256: string): witness is Readonly<Record<string, unknown>> {
+  return isRecord(witness) && witness.recordSha256 === recordSha256 && witness.protocolSha256 === record.protocolSha256
+    && witness.pass === record.pass && witness.opponent === record.opponent
+    && witness.run === ('run' in record ? record.run : null)
+    && isRecord(witness.subject) && witness.subject.repository === record.subject.repository && witness.subject.commit === record.subject.commit;
+}
+
+function inventoriesPages(value: unknown): value is { readonly pages: number; readonly perPageWords: Readonly<Record<string, number>> } {
+  return isRecord(value) && isRecord(value.perPageWords) && value.pages === Object.keys(value.perPageWords).length
+    && Object.entries(value.perPageWords).every(([page, words]) => safePage(page) && typeof words === 'number' && Number.isSafeInteger(words) && words >= 0);
+}
+
+function indexedGrades(rows: unknown, shares: readonly [Share | null, Share | null], scale: number): ReadonlyMap<string, GradedItem> | undefined {
+  if (!Array.isArray(rows) || rows.length === 0) return undefined;
+  const grades = new Map<string, GradedItem>();
+  let possible = 0;
+  let polaris = 0;
+  let comparator = 0;
+  for (const row of rows) {
+    const grade = readGrade(row, scale);
+    if (grade === undefined || grades.has(grade.id)) return undefined;
+    grades.set(grade.id, grade);
+    possible += grade.possible;
+    polaris += unitsOf(grade.polaris, scale);
+    comparator += unitsOf(grade.comparator, scale);
+  }
+  if (![possible * scale, polaris, comparator].every(Number.isSafeInteger)) return undefined;
+  // V3 rounds each question projection while the frozen tally rounds the sum once.
+  const rounding = scale === 2 ? 0 : Math.floor((grades.size + 1) / 2);
+  const matches = (share: Share | null, scored: number): boolean => share !== null && share.possible === possible
+    && Math.abs(unitsOf(share.awarded, scale) - scored) <= rounding;
+  return matches(shares[0], polaris) && matches(shares[1], comparator) ? grades : undefined;
+}
+
+function retainedMisses(
+  witness: Readonly<Record<string, unknown>>, dimension: Dimension, comparison: Comparison, cause: Cause,
+  shares: readonly [Share | null, Share | null], scale: number,
+): ReadonlyMap<string, MissedItem> | undefined {
+  if (!Array.isArray(witness.comparisons) || !witness.comparisons.every(isRecord) || !inventoriesPages(witness.pageInventory)) return undefined;
+  const matches = witness.comparisons.filter((entry) => entry.dimension === dimension && entry.comparison === comparison);
+  if (matches.length !== 1) return undefined;
+  const entry = matches[0]!;
+  const grades = indexedGrades(entry.grades, shares, scale);
+  if (grades === undefined || !isRecord(entry.assessor) || entry.assessor.cause !== cause
+    || !Array.isArray(entry.assessor.links) || entry.assessor.links.length === 0) return undefined;
+  const pages = witness.pageInventory.perPageWords;
+  const misses = new Map<string, MissedItem>();
+  for (const link of entry.assessor.links) {
+    if (!isRecord(link) || typeof link.id !== 'string' || misses.has(link.id)) return undefined;
+    const grade = grades.get(link.id);
+    const basis = pageBasis(link.basis);
+    if (grade === undefined || grade.polaris >= grade.comparator || basis === undefined
+      || basis.some((page) => !Object.hasOwn(pages, page))) return undefined;
+    misses.set(grade.id, { ...grade, basis });
+  }
+  return misses;
 }
 
 function attributionFor(
   value: unknown, dimension: Dimension, comparison: Comparison, recordSha256: string, scale: number,
-  shares?: readonly [polaris: Share | null, comparator: Share | null],
+  witness: Readonly<Record<string, unknown>> | undefined, shares?: readonly [Share | null, Share | null],
 ): Attribution {
   if (value === undefined || value === null) return unknown('no item attribution was recorded');
   if (!Array.isArray(value) || !value.every(isRecord)) return unknown('the item attribution list is malformed');
@@ -137,38 +207,28 @@ function attributionFor(
   if (match.recordSha256 !== recordSha256 || cause === undefined || !Array.isArray(match.items) || match.items.length === 0) {
     return unknown('the attribution lacks a record binding, fixed cause or missed items');
   }
+  if (shares === undefined) return unknown('there is no independently supported item-grade comparison for this loss');
+  if (witness === undefined) return unknown('no independently retained witness binds this exact benchmark record and run');
+  const retained = retainedMisses(witness, dimension, comparison, cause, shares, scale);
+  if (retained === undefined || retained.size !== match.items.length) {
+    return unknown('the retained grades and assessor page links do not support this attribution');
+  }
   const items: MissedItem[] = [];
   const ids = new Set<string>();
-  let possible = 0;
-  let awarded = 0;
-  let comparatorAwarded = 0;
   for (const raw of match.items) {
-    const item = readMiss(raw, scale);
-    if (item === undefined || ids.has(item.id)) return unknown('missed items need unique IDs, graded gaps and relative dossier page paths');
-    ids.add(item.id);
-    items.push(item);
-    possible += item.possible;
-    awarded += unitsOf(item.polaris, scale);
-    comparatorAwarded += unitsOf(item.comparator, scale);
-  }
-  if (![possible * scale, awarded, comparatorAwarded].every(Number.isSafeInteger)) {
-    return unknown('the attributed point totals are out of range');
-  }
-  if (shares !== undefined) {
-    const [polaris, comparator] = shares;
-    // A recorded aggregate and independently published per-item means can
-    // each round once at V3's six-decimal precision. Keep structural bounds exact.
-    const rounding = scale === 2 ? 0 : Math.floor((items.length + 1) / 2);
-    const fits = (share: Share | null, subtotal: number): boolean => {
-      if (share == null || share.possible < possible) return false;
-      const total = unitsOf(share.awarded, scale);
-      return total + rounding >= subtotal && (share.possible - possible) * scale - total + subtotal + rounding >= 0;
-    };
-    if (!fits(polaris, awarded) || !fits(comparator, comparatorAwarded)) {
-      return unknown('the attributed item scores do not fit the recorded comparison totals');
+    const item = readGrade(raw, scale);
+    const basis = isRecord(raw) ? pageBasis(raw.basis) : undefined;
+    const exact = item === undefined ? undefined : retained.get(item.id);
+    if (exact === undefined || item === undefined || ids.has(item.id) || basis === undefined
+      || exact.polaris !== item.polaris || exact.comparator !== item.comparator || exact.possible !== item.possible
+      || exact.basis.length !== basis.length || exact.basis.some((page, index) => page !== basis[index])) {
+      return unknown('a claimed item, grade or page link differs from the retained run evidence');
     }
+    ids.add(item.id);
+    items.push(exact);
   }
-  return { state: 'attributed', cause, items: items.sort((a, b) => compare(a.id, b.id)), missedPoints: (comparatorAwarded - awarded) / scale };
+  const missed = items.reduce((total, item) => total + unitsOf(item.comparator, scale) - unitsOf(item.polaris, scale), 0);
+  return { state: 'attributed', cause, items: items.sort((a, b) => compare(a.id, b.id)), missedPoints: missed / scale };
 }
 
 function maintainerDepth(value: unknown, record: LossRecord, recordSha256: string, protocol: FrozenLossProtocol): Ceiling {
@@ -194,10 +254,11 @@ function readingShares(record: LossRecord, dimension: Dimension): readonly [Shar
   return undefined;
 }
 
-function inspectRecord(entry: unknown, pass: number, protocol: FrozenLossProtocol, index: number) {
+function inspectRecord(
+  entry: unknown, pass: number, protocol: FrozenLossProtocol, index: number, witnesses: ReturnType<typeof boundWitnesses>,
+) {
   if (!isRecord(entry)) throw new Error(`records[${index}]: expected a benchmark record entry`);
-  const score = protocol.version === 3 ? protocol.score : scoreBenchmark;
-  const scored = score(entry.record, protocol.sha256);
+  const scored = protocol.score(entry.record, protocol.sha256);
   if (!scored.ok) {
     // V3 diagnostics can quote untrusted model IDs. Name the refused fields
     // without forwarding field values across the report's screening boundary.
@@ -216,18 +277,20 @@ function inspectRecord(entry: unknown, pass: number, protocol: FrozenLossProtoco
   }
   const subject = { repository: record.subject.repository, commit: record.subject.commit };
   const recordSha256 = digestCanonicalJson(record, LOSS_JSON_LIMITS).digest;
+  const retained = witnesses.get(recordSha256);
+  const witness = bindsRecord(retained, record, recordSha256) ? retained : undefined;
   const { lost, open, terms, verdict } = scored.verdict;
   const common = { subject, recordSha256, opponent: record.opponent };
   const losses: Loss[] = lost.map((dimension) => ({
     ...common, dimension, comparison: 'benchmark', against: terms[dimension].against, why: terms[dimension].why,
-    attribution: attributionFor(entry.attributions, dimension, 'benchmark', recordSha256, scale, readingShares(record, dimension)),
+    attribution: attributionFor(entry.attributions, dimension, 'benchmark', recordSha256, scale, witness, readingShares(record, dimension)),
   }));
   const ceiling = maintainerDepth(entry.maintainerDepth, record, recordSha256, protocol);
   if (ceiling.state === 'loss') {
     losses.push({
       ...common, dimension: 'depth', comparison: 'maintainer-docs', against: 'maintainer-docs',
       why: `depth gap ${ceiling.gap} exceeds frozen margin ${ceiling.margin}`,
-      attribution: attributionFor(entry.attributions, 'depth', 'maintainer-docs', recordSha256, scale, [ceiling.polaris, ceiling.maintainer]),
+      attribution: attributionFor(entry.attributions, 'depth', 'maintainer-docs', recordSha256, scale, witness, [ceiling.polaris, ceiling.maintainer]),
     });
   }
   const assessment: Assessment = {
@@ -288,10 +351,10 @@ function v3Verdict(verdict: ComparedVerdict): BenchmarkVerdictV3 {
 }
 
 /** Report only measured losses. Each frozen scorer adjudicates its terms.
- * V3 selects the weaker run with the frozen subject rule. Caller-supplied
- * attributed item scores rank repairs in missed grade points. */
-export function reportBenchmarkLosses(value: unknown, protocol: FrozenLossProtocol): LossReport {
-  if (!hexDigest.test(protocol.sha256) || (protocol.maintainerDepthMargin !== undefined
+ * V3 selects the weaker run with the frozen subject rule. The CLI supplies
+ * retained evidence from its fixed trusted Git artifact, separate from the pass. */
+export function reportBenchmarkLosses(value: unknown, protocol: FrozenLossProtocol, retainedEvidence?: unknown): LossReport {
+  if (!hexDigest.test(protocol.sha256) || typeof protocol.score !== 'function' || (protocol.maintainerDepthMargin !== undefined
     && (!Number.isFinite(protocol.maintainerDepthMargin) || protocol.maintainerDepthMargin < 0 || protocol.maintainerDepthMargin > 1))) {
     throw new Error('invalid frozen protocol binding');
   }
@@ -300,7 +363,8 @@ export function reportBenchmarkLosses(value: unknown, protocol: FrozenLossProtoc
     throw new Error('expected a positive corpus pass and benchmark records under the frozen protocol digest');
   }
   const pass = value.pass;
-  const entries = value.records.map((record, index) => inspectRecord(record, pass, protocol, index));
+  const witnesses = boundWitnesses(retainedEvidence);
+  const entries = value.records.map((record, index) => inspectRecord(record, pass, protocol, index, witnesses));
   const groups = groupRecords(entries);
   const losses: Loss[] = [];
   const assessments: Assessment[] = [];
