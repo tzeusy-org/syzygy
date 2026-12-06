@@ -12,7 +12,8 @@ import type { PublicSourceContentClass } from '@syzygy/polaris-generation-core/l
  *
  * The population, swept over every consumer of the screen's `screenPath` and `screenBody` in this package: the fidelity packet
  * (`review.ts`, `buildFidelityPacket`, gated here); the rendered site (`render.ts`, `buildLocalInput`, gated here), which the design
- * packet (`design-review.ts`) carries whole; `session-handover.ts`, which copies only those two packets into a review session; the
+ * packet (`design-review.ts`) and the newcomer packet (`newcomer-probe.ts`, version 2.98: its HTML pages only) carry whole;
+ * `session-handover.ts`, which copies only those three packets into a review session; the
  * check derivation (`check.ts`, `deriveFindings`), local quotation verification whose findings and records carry byte ranges and no
  * source text, so it sends nothing; `close.ts`, which runs the detectors over the run's own values and reads no blob; and `census.ts`,
  * whose path-only census (`screenPath`, `contentClass` and this gate's `unconsentedClass` over the pinned tree's listing) reaches the

@@ -16,6 +16,11 @@ export const REVIEW_STATUS_REGION = 'review-status';
 export const REVIEW_STATUS_REGION_OPEN = `<aside class="review-status" data-review-status-region="${REVIEW_STATUS_REGION}" aria-label="Review status">`;
 /** The region item carrying the run's one cost line (REQ-polaris-generation-033 version 2.45): the review page's region alone shows it. */
 export const COST_STATUS_ID = 'review-status/cost';
+/** The newcomer reader probe's line in the review-status region (REQ-polaris-generation-035 version 2.98); its per-question lines take
+ * this identifier and a slash as their prefix. */
+export const NEWCOMER_STATUS_ID = 'review-status/newcomer';
+/** Whether a review-status item is shown on the review page alone: the cost line, and each newcomer answer. */
+export const reviewPageOnly = (id: string): boolean => id === COST_STATUS_ID || id.startsWith(`${NEWCOMER_STATUS_ID}/`);
 
 /**
  * The page with its review-status region removed, or undefined unless the page

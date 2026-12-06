@@ -21,7 +21,7 @@ export const REVIEW_CHECK_FORMAT = 'polaris-dossier-review-check/1';
 export const PACKET_FILE = 'packet.json';
 export const PACKET_DIGEST_FILE = 'packet.sha256';
 export const VERDICT_FILE = 'verdict.json';
-export const REVIEW_KINDS = Object.freeze(['fidelity', 'design'] as const);
+export const REVIEW_KINDS = Object.freeze(['fidelity', 'design', 'newcomer'] as const);
 export type ReviewKind = (typeof REVIEW_KINDS)[number];
 export const isReviewKind = (value: unknown): value is ReviewKind => (REVIEW_KINDS as readonly unknown[]).includes(value);
 /** Within `reviews/`: the verdicts' results. */
@@ -97,7 +97,9 @@ export type ReviewProblemKind =
   | 'not-json' | 'schema' | 'stale-packet' | 'session-identity' | 'coverage-incomplete' | 'accuracy-incomplete' | 'support-incomplete'
   | 'page-review-incomplete' | 'duplicate-entry' | 'unresolved-reference' | 'quotation-count' | 'quotation-span' | 'quotation-unverified' | 'inconsistent'
   // v1.5: a `withheld` or `advisory` row on an entry it does not fit, or such an entry marked accurate or supported.
-  | 'withheld-entry' | 'advisory-entry';
+  | 'withheld-entry' | 'advisory-entry'
+  // 2.98: a newcomer question with no answer.
+  | 'answer-incomplete';
 
 /** Why a verdict does not count. It never carries quoted text or any byte of a blob. */
 export interface ReviewProblem { readonly kind: ReviewProblemKind; readonly at: string; readonly detail: string }

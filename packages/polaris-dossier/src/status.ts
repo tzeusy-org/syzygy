@@ -65,6 +65,8 @@ export interface StatusReport {
   readonly executionRecord: string;
   readonly openFindings: string;
   readonly reviewsStillRequired: readonly string[];
+  /** The newcomer reader probe (version 2.98): advice, never a review still required. */
+  readonly newcomerProbe: string;
   /** Entries in the run directory that no step writes. Listed, never read. */
   readonly unrecognizedEntries: readonly string[];
 }
@@ -112,6 +114,27 @@ export function closedCost(file: string): string {
   if (!isRecord(record)) return COST_RECORD_UNREADABLE;
   if (!Object.hasOwn(record, 'sessionUsage')) return COST_NOT_IN_RECORD;
   return isSessionUsage(record['sessionUsage']) ? costLine(record['sessionUsage']).text : COST_RECORD_UNREADABLE;
+}
+
+export const NEWCOMER_ADVICE = 'advice only, never a readiness condition; whether these answers count is decided at render, from the pages it renders';
+
+/** The newcomer probe in words, from the latest newcomer check record and its frozen answers (version 2.98). */
+export function newcomerProbeLine(run: string): string {
+  const checks = path.join(run, RUN_LAYOUT.reviews, 'checks');
+  let numbers: number[];
+  try { numbers = fs.readdirSync(checks).flatMap((name) => { const match = /^newcomer-verdict-(0|[1-9][0-9]*)\.json$/u.exec(name); return match === null ? [] : [Number(match[1])]; }); } catch { numbers = []; }
+  if (numbers.length === 0) return `Newcomer reader probe: not run (${NEWCOMER_ADVICE}).`;
+  const number = Math.max(...numbers);
+  let check: unknown;
+  try { check = parseBoundedJson(readBoundedText(path.join(checks, `newcomer-verdict-${number}.json`), RUN_TREE_BOUNDS.verdict), CLOSE_RECORD_JSON_LIMITS); } catch { check = undefined; }
+  if (!isRecord(check) || (check['outcome'] !== 'validated' && check['outcome'] !== 'refused')) return `Newcomer reader probe: Unknown; the result of newcomer answers ${number} cannot be read (${NEWCOMER_ADVICE}).`;
+  if (check['outcome'] === 'refused') return `Newcomer reader probe: newcomer answers ${number} failed validation, so none count yet (${NEWCOMER_ADVICE}).`;
+  let answers: unknown;
+  try { answers = parseBoundedJson(readBoundedText(path.join(run, RUN_LAYOUT.reviews, `newcomer-verdict-${number}.json`), RUN_TREE_BOUNDS.verdict), CLOSE_RECORD_JSON_LIMITS); } catch { answers = undefined; }
+  const list = isRecord(answers) && Array.isArray(answers['answers']) ? answers['answers'] : undefined;
+  if (list === undefined) return `Newcomer reader probe: Unknown; the frozen newcomer answers ${number} cannot be read (${NEWCOMER_ADVICE}).`;
+  const answered = list.filter((answer) => isRecord(answer) && answer['kind'] === 'answered').length;
+  return `Newcomer reader probe: newcomer answers ${number} validated; the reader answered ${answered} of ${list.length} questions, the rest Unknown, every answer ungraded (${NEWCOMER_ADVICE}).`;
 }
 
 export const NO_RECORD_DEADLINE_PASSED = 'not written, and it will not be: the deadline passed before the run was closed, and close, like every step, refuses after it; the agent usage is therefore not recorded';
@@ -208,6 +231,7 @@ export function runStatus(runDir: string, now: () => number = Date.now): StatusR
       executionRecord: steps.closed ? `written at close: ${RUN_LAYOUT.record}` : passed ? NO_RECORD_DEADLINE_PASSED : 'not written: the run is not closed',
       openFindings: NOT_RECORDED,
       reviewsStillRequired: ['inventory', 'fidelity review', 'rendered-design review'],
+      newcomerProbe: newcomerProbeLine(run),
       unrecognizedEntries: entries.filter((name) => !KNOWN_ENTRIES.has(name)),
     },
   };

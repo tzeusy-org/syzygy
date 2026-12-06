@@ -198,6 +198,9 @@ export interface FullRunOptions {
   readonly executions?: (clone: string) => readonly Doc[];
   /** Called with the run directory after the last render and before close, to alter what close reads. */
   readonly beforeClose?: (run: string) => void;
+  /** Version 2.98: after the design review's render, hand a newcomer reader its packet, write these answers from it, check them, record
+   * the session's launch form and render once more. */
+  readonly newcomer?: (packet: Doc, packetSha256: string) => Doc;
 }
 
 export interface FullRunStep { readonly argv: readonly string[]; readonly exit: number; readonly stdout: string; readonly stderr: string }
@@ -258,6 +261,14 @@ export async function fullFixtureRun(options: FullRunOptions): Promise<{ readonl
   await cli(['review-check', run, '--kind', 'design']);
   await cli(['launch-form', run, 'review', 'terminal', '--kind', 'design']);
   await cli(['render', run]);
+  if (options.newcomer !== undefined) {
+    const reader = await cli(['session-prompt', run, 'review', '--kind', 'newcomer']);
+    const packet = JSON.parse(fs.readFileSync(path.join(reader['directory'] as string, 'packet.json'), 'utf8')) as Doc;
+    write(path.join(reader['directory'] as string, 'verdict.json'), options.newcomer(packet, reader['packetSha256'] as string));
+    await cli(['review-check', run, '--kind', 'newcomer']);
+    await cli(['launch-form', run, 'review', 'terminal', '--kind', 'newcomer']);
+    await cli(['render', run]);
+  }
   options.beforeClose?.(run);
   await cli(['close', run, ...(options.closeArgs ?? [])]);
   await cli(['status', run]);

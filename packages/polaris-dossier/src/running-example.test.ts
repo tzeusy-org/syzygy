@@ -583,39 +583,41 @@ describe('the running example\'s premise: check (version 2.71)', () => {
  * (docs/evidence/syzygy-3efd-55/example-premise-pin-moves-2026-11-30.json).
  * Recaptured for syzygy-jcgd.2 as the historical draft renders with the current test-name rule, twice with matching bytes.
  * The added candidates affect only the test-name and salience data and pages and their size report.
- * See docs/evidence/syzygy-jcgd-2/test-names-composed-pin-moves.json for the compared commits and file digests. */
+ * See docs/evidence/syzygy-jcgd-2/test-names-composed-pin-moves.json for the compared commits and file digests.
+ * Moved again for syzygy-fnry.7 (REQ-035 version 2.98) by the newcomer probe's region items alone:
+ * docs/evidence/syzygy-fnry-7/newcomer-region-pin-moves.json. */
 const STORED_RENDER_DIGESTS: Record<string, string> = {
-  'appendix.html': '43e73142fbacf11a526a5f3bd2edba0448d082666a66a8174dcbfedd1a20f49c',
-  'clarifications.html': '052cc3cc0a48427caef9623f4a9c8909467610df3a24a3c9f55817b302ad2d5e',
-  'contents.html': 'e4668bac8a53537af7024e626f1fadef5d4426cf32f278f2df99cc9694f2f653',
+  'appendix.html': '6e01148650bc000976539e4bc8a95cd72ff2b4deab234fa6ba999e3f52a175d2',
+  'clarifications.html': 'cffb19c30bdbf23415f735721be8de5b34cea3d046c32d6c666d22e62b4b8af3',
+  'contents.html': 'a060e39bbf6389811b019de29d082397dada9d8c5f39ef7bb323e66e4e19f3dc',
   'derived-structure.json': '575df5cd27800f0c7913fc171284e15481c96a22ff64aa3e7f60229a7e7234a7',
-  'discovery.html': 'd3def79316bd4bba49639823edd789c69152f0c907797e261eba8b2f6a577571',
+  'discovery.html': '36a1205aca07e09bdb1b13a8b7d9019346d1b7655d4b82d092d18efce2d82dbc',
   'dossier.json': '28b65792b574ea34214d877eed03b74adcba89012f84a90c45d947099b5b69c9',
-  'executions.html': 'ec27f422fcce1ce1ce2b74f0df9f1434057a4467ef66ee85d21be4bc163b517c',
-  'find-by-task.html': '221324c0044839317ffeb7d3334b549f7823bee3d1c25872246b1699e8bc235c',
-  'glossary.html': 'a5d997c9123965340ceaece34f7f5772513f23f8f708c328b398c67672e64b5b',
-  'index.html': '172ebf0c0149b99163bedcf8d513d89e8c43944d22266c451fce929010b30a19',
-  'machine.json': '4893591888886222e34a71f481963a43fcc8f1a681692329249b70f2c7d6d664',
-  'maps/ci.html': '7b526d8570c0b7c2490e5cbee70b65078a2033038fa931597c4673b85da1e50f',
-  'maps/directories.html': '7d314a2b91b8c8a1c210ef611bb5213bdc3db637a98ab402abed58ada3f54ba8',
-  'maps/infrastructure.html': '66159edfaa8382d357bb4e17d29bc427aa67c502a7d025260ecf9d59072a99b6',
-  'maps/units.html': 'dcf74bd37396757d7da5ce978e72e75563dbd51f040f2a0094b046b3894c0211',
-  'name-index.html': 'ee0dc6e69baa934357e9b37c68227897ab418775a0350e5c424a65e6bfd79300',
-  'poles/1.html': '4cb924d2d0edc7acedbe9067a4a6a066881037ca663c3d46c0b580c332a9ca2f',
-  'reference/cliffs.html': 'bb82bff220b65659716a1110f6b83d860fdac597481facac56c1d2449a2f56c1',
-  'reference/coverage.html': '0a169221fe65b3218931576416a20c0a921940a95fe3554b6937121576aa0c26',
-  'reference/docs-and-code.html': '092aee133ef6d92eed28adc16c5d0aac59d1daed716ca065274c3c4fc738755e',
-  'reference/rough-edges.html': 'd0ee54c1d260edb389e9c7877d73e1d6cc4c79520af6911d03097fa31841938d',
-  'reference/salience.html': '2c236a29015002867237d52dbabdd9b4de10bcf537a07bc40599422c49b941ac',
-  'reference/test-names.html': 'ed81656e81a50f9b913045c2666b016360efb0dcd23cece5c8f3eabbcf3d8853',
-  'reference/timeline.html': 'da81edfb94955b684c3b564c2fb8402602ba8838f766add54b800bf201a7bde8',
-  'review.html': '977b3d6b46bbffef7f2fea57a08b71629337df2f989d4251f8f0c6db8850c138',
+  'executions.html': '493ec6989d3b2a383872e0ed5d401dbefc396dbaf6a3d047fa15660c63ecb104',
+  'find-by-task.html': '619891c11743702e4a5026fc1fa62d093d0f88f2e28e039c89af83cd922b9708',
+  'glossary.html': '2e76da2065ae8707cc7cd37ab3f1a45c1f97761a5802afe52c2acf0fa83386c0',
+  'index.html': 'b7f412b1e1ff529ba039757b13da3c185305044503a78dc8a887dc34e0e3223b',
+  'machine.json': 'fcb6d60ee26d7f4f0dbb394198c1ae426a570a9a0caf81da1abeac02441f95c4',
+  'maps/ci.html': '595a0f2e0b463da7608a1accb3e5199c0eaaccd527fff8d4475100d9adbd608c',
+  'maps/directories.html': '3c4fd75434bfd8d698cde3ae8ab84eb58dac938dd0c042451f6518fbf72581ba',
+  'maps/infrastructure.html': 'b5cee1cfa19426b1d0ef0b0e34e74d36c55df68d245f15ab6f37c590e6da682e',
+  'maps/units.html': '1a83c25276cc2e12f5adf336ce127872f69f8bd941585170f9fc2ea3f1c455c2',
+  'name-index.html': '179e0f9af555aab5b61b02aa861b4a2748bb8d61c511dd8b532739c0629f936a',
+  'poles/1.html': 'd3e10e36c99400d0ee0fbe0664348b40933be71a352d9ee8ac01a96ce8867076',
+  'reference/cliffs.html': '93c23b1821e08b35eeacab10b5852e561313a0cee32dd6dac1bf1da628014e1a',
+  'reference/coverage.html': '640c7c32e3abd6a7bd4698ae6471051380348e2fe9285b242d7bbfa9dc2a9ba3',
+  'reference/docs-and-code.html': 'a7fd82042e0cae138d15367b8a8f6d848193ed3d7e72dc79a9d899a050edcb24',
+  'reference/rough-edges.html': 'f42ad77eaa7174723fdba0b81742f92e87cb9f5da9af0edb94c277c788ce0dd7',
+  'reference/salience.html': '9644a330116a4289acceefdebd249ea9f5ce9d7ec557cb7837ddb65393ca2aca',
+  'reference/test-names.html': 'ba85435e1f34090520126e534f90240acb4228102f823a966df83904448bdf6f',
+  'reference/timeline.html': 'de1c667474e82d2ea753f573322d88a358d9463883b4f7be96e4375bfa31e8dd',
+  'review.html': '3837c8cb710db663ecf85cbdf524f67bbc4f4717515b6ea16e54fadc81b1ac41',
   'size-report.html': '462b5373c6384bcc2295867cf1fb247bce31363aedcd0619cbfa773e28ef6b82',
   'size-report.json': '621dbdf44227154c1edd697e80e192e0e4b9ff556db06bbc26c194ccddcf98b9',
-  'sources/47ccc4f358cf6c8cd3456048.html': '0affe2eaf1000535a813b783adced13d7cc1cbbb42dfaa62bb549f1e7f67dbda',
-  'sources/ede433473f8a3ff95b5ab686.html': 'efe4c14aee2686fc71026cbf2553f0bef3db98251eed283d56abff890d920224',
-  'sources/index.html': 'd2c9e5725e14e4e4df8d082d563f18c0c847a342755f946813cfcc42f8b7e9bf',
-  'understanding.html': '9182259dfc491997704581348201bcbdc272448634b02759668bce55786c4575',
+  'sources/47ccc4f358cf6c8cd3456048.html': '03f73034d7534ac0ef7d0a1c285163a324059807f466e354e90570a99219e423',
+  'sources/ede433473f8a3ff95b5ab686.html': 'b1c56491c51dd155be16dc92ce1c29bed07ba462e212ebe6b8c904786cea4282',
+  'sources/index.html': '42bd0b9d63883c88c06836fb4012c3fe0f1b9a6d7a515b348b37b48066a613a5',
+  'understanding.html': '012fe7783ca6b0d8236723c90bdbc3cea670942f7f15a0f23cf76bbeda001007',
 };
 
 describe('the running example\'s premise: the render (version 2.71)', () => {
@@ -656,8 +658,8 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     expect(createHash('sha256').update(index.replace(legacyNotice, '')).digest('hex')).toBe(STORED_RENDER_DIGESTS['index.html']);
     expect(digests).toEqual({
       ...STORED_RENDER_DIGESTS,
-      'index.html': '54819fdd9509b86f154b7f67146cbe9df2002441acb37278a64e10f0687c4c0f',
-      'size-report.html': '77902a1d8de1dbd6f940e4d437cde0c591924edd2bda98666b507335b17e1492',
+      'index.html': '62e17b7b8bc410ca064788444848da1669ea698c953e704b0fc74fed4c6d9c28',
+      'size-report.html': '07ae803c5411fa678f94da6d0c346947be43998e4485f77e7ba8af9e4ec44efc',
       'size-report.json': '85ef8fe6b16ae13e59896b213111681a4cbeac4e2659512802ec7f35f93e2987',
     });
     // A new check of the same draft reports the premise.

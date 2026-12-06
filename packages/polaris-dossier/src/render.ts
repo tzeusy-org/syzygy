@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
-  backtickSpans, COST_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
+  backtickSpans, COST_STATUS_ID, NEWCOMER_STATUS_ID, excludedSourceId, spanTouchesWithheld, generationSourcesForBody, generationSourcesForRedactedBody, generationSpanRange, generationSourceTextAt, isDossierPagePath, leadInQuotationSpans, PAGE_SINK_CONTRACT, PAGE_SINK_SCRIPT_CONTRACT, pageSinkCspFinding, pageSinkScriptFinding,
   type EpistemicMarking, type EvidenceAnchor, type GenerationExclusionReason, type GenerationSource, type LocalBlock,
   type LocalBase, type LocalDerivedStructure, type LocalDisclosureItem, type LocalDraftLayer, type LocalPage, type LocalPageItem, type LocalPillar, type LocalRenderInput, type LocalSegment, type WithheldNote,
   type DossierDraft, type DraftBlock, type DraftDiagramHome, type DraftContainmentGroup, type DraftFigure, type DraftFigureElement, type DraftTimelineEvent, type HtmlFigureKind, type DraftParagraph,
@@ -53,7 +53,8 @@ import { projectQuantitativeCharts } from './chart-projection.js';
 import { deriveTreeFacts } from './derive.js';
 import { derivedStructureAt, readCurrencyPolicy, secretPathOf } from './derived-record.js';
 import type { Outcome } from './outcome.js';
-import { designReviewOfRecord, latestPassedDraft, reviewOfRecord, type DesignReviewOfRecord, type ReviewDeps, type ReviewOfRecord } from './review.js';
+import { designReviewOfRecord, latestPassedDraft, newcomerProbeOfRecord, reviewOfRecord, type DesignReviewOfRecord, type ReviewDeps, type ReviewOfRecord } from './review.js';
+import { buildNewcomerPacket, newcomerAnswerItems, newcomerStatusItem, type NewcomerProbeState } from './newcomer-probe.js';
 import type { ReverifyRefusal } from './reverify.js';
 import { readRunRecord } from './run-record.js';
 import { NO_WORK_ITEM_REASON } from './run-record.js';
@@ -366,7 +367,12 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const reviewed = buildDesignPacket({ run, runId, pinnedRevision: pinned, audience: declared.audience, files: pending, ...standardsInput(standards) });
   if (!reviewed.ok) return refuse('render', reviewed.stage === 'standards' ? `the design packet is not built: ${reviewed.reason}` : `the rendered pages cannot be compared outside the review-status region: ${reviewed.reason}`);
   const design = await designReviewOfRecord(opened, reviewed, { sources: deps.sources, now: () => now });
-  const local: LocalRenderInput = { ...built.local, reviewStatus: built.local.reviewStatus.map((item) => (item.id === 'review-status/design' ? designStatusItem(design, run) : item)) };
+  // Version 2.98: the newcomer probe of record is decided the same way, from these pages outside the region, and stated in the region.
+  const probed = buildNewcomerPacket({ run, runId, pinnedRevision: pinned, files: pending });
+  const newcomer: NewcomerProbeState = probed.ok ? await newcomerProbeOfRecord(opened, probed, { sources: deps.sources, now: () => now })
+    : { counts: false, why: `the newcomer packet is not built: ${probed.reason}` };
+  const local: LocalRenderInput = { ...built.local, reviewStatus: built.local.reviewStatus.flatMap((item) => (item.id === 'review-status/design' ? [designStatusItem(design, run)]
+    : item.id === NEWCOMER_STATUS_ID ? [newcomerStatusItem(newcomer), ...newcomerAnswerItems(newcomer, (text) => (screen.screenBody(text) === undefined ? text : WITHHELD_TEXT))] : [item])) };
   const files = draw(local);
   if (typeof files === 'string') return refuse('render', files);
   const published = buildDesignPacket({ run, runId, pinnedRevision: pinned, audience: declared.audience, files, ...standardsInput(standards) });
@@ -1367,6 +1373,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       ? { id: 'review-status/fidelity', text: `Fidelity review: one counts, bound to packet ${review.packetSha256} rebuilt at this render; its verdict, ${review.verdict.readiness}, is the review session's.${fidelityContinuation!.continuing ? ' Its reviewer continued across revisions (see the review page).' : ''}`, label: 'Inferred' }
       : { id: 'review-status/fidelity', text: `Fidelity review: none counts (${review.why}).`, label: 'Unknown' },
     designStatusItem(design, run),
+    newcomerStatusItem(undefined),
     costStatusItem(run),
   ];
 

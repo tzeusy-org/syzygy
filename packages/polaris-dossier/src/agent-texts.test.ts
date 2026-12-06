@@ -282,7 +282,7 @@ describe('agent texts (S11)', () => {
     expect(SYNOPSES.get('init')).toEqual({ positional: ['<clone>'], required: new Set(['--config']), options: new Map([['--url', null], ['--config', null], ['--state-root', null], ['--revision', null], ['--identity', null], ['--upstream', null], ['--visibility', ['public', 'private']]]) });
     expect(SYNOPSES.get('launch-form')!.positional).toEqual(['<run>', 'inventory|review', 'terminal|bang']);
     expect(SYNOPSES.get('allow-execution')!.required).toEqual(new Set(['--revision', '--declare']));
-    expect(SYNOPSES.get('review-check')!.options.get('--kind')).toEqual(['fidelity', 'design']);
+    expect(SYNOPSES.get('review-check')!.options.get('--kind')).toEqual(['fidelity', 'design', 'newcomer']);
   });
 
   it('quotes D9-N5 and the never-run sentence from the v1.6 spec bytes', () => {
