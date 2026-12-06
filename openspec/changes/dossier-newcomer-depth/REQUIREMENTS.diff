@@ -1,0 +1,29 @@
+--- protected REQ-polaris-generation-035
++++ candidate REQ-polaris-generation-035
+@@ -28,0 +29,2 @@
++
++Since version 2.98 each question of the newcomer reader probe SHALL carry a reading depth, one of the three reads of REQ-polaris-generation-034 version 2.65, and the probe SHALL report its answers by read, so that it can ask whether the 30-second read answers the 30-second questions. The depths are frozen with the whole questions this requirement asks: the 30-second read for purpose, beneficiary, central thesis and an uncertainty (version 2.65 shows every Unknown at the 30-second read); the 5-minute read for important capabilities and a limit; and everything for one architectural choice. The question file of REQ-polaris-generation-033 and its digest are read, never changed. The packet's format SHALL be `polaris-dossier-newcomer-packet/2`. Each of its questions SHALL carry its depth and the name of its read. For the 30-second and the 5-minute read the packet SHALL also carry a copy of every packet page that holds a part of a deeper read: the page with each depth wrapper of a deeper depth removed, the wrapper and everything inside it; a page that holds no such part has no copy and reads at that depth as its packet page does, and everything reads the packet pages. A page whose deeper depth wrapper does not close, or that closes an element it never opened, SHALL leave the packet unbuilt, with why, at `review-packet`, `review-check` and render alike; a page that marks no reading depth is not an error. The packet SHALL say whether any page marks a reading depth. The criteria SHALL also tell the reader to answer each question from its own read alone, the copies for the two shorter reads and the packet pages for everything, to cite only sections that read shows, and that a short read which does not answer its questions is a result to report, never a reason to read deeper. The answer schema is unchanged. Syzygy SHALL refuse, as an unresolved reference, a citation of a question set at the 30-second or the 5-minute read whose section is not a section of that read's copy of the page, where the page has one. Where newcomer answers count, the region's probe line SHALL also state, for each of the three reads in the order 30-second, 5-minute, everything, how many of the questions set at that read the reader answered out of how many are set at it, and SHALL say, where no page of the packet marks a reading depth, that every read was the whole page; each per-question item on the review page and in the machine view SHALL name its question's read. `syzygy dossier status` SHALL state the same figures by read, Inferred, from the frozen answers under the rule of version 2.82. While no newcomer answers count, the region, review-page and machine-view lines SHALL be those of version 2.82, unchanged. Grading is unchanged: every grade stays Unknown with the reason `not-graded`, a figure by read is a count of the reader's own answers and never a grade or a pass, and the probe stays advice that never blocks or readies a run. That each citation of a shorter-read question names a section on that read's copy is Observed; that the reader answered each question from its own read and nothing deeper is Inferred, and the review-check report SHALL say so.
+@@ -300,0 +303,19 @@
++
++#### Scenario: Each newcomer question carries its read
++
++- **WHEN** Syzygy builds the newcomer packet of a site whose pages mark reading depths
++- **THEN** each of the seven questions carries its depth and read: purpose, beneficiary, central thesis and uncertainty the 30-second read, important capabilities and a limit the 5-minute read, and one architectural choice everything
++- **AND** the 30-second copy of a page holds no part of the 5-minute or everything read, the 5-minute copy holds no part of everything, and a page with no deeper part has no copy at that read
++- **AND** a page whose deeper depth wrapper does not close leaves the packet unbuilt, with why
++
++#### Scenario: A citation outside its question's read
++
++- **WHEN** a newcomer answer to a question set at the 30-second read cites a section that the page's 30-second copy does not hold
++- **THEN** `review-check --kind newcomer` records an unresolved reference naming the read, reports `citationsResolve` false, and does not count the answers
++
++#### Scenario: Newcomer answers reported by read
++
++- **WHEN** newcomer answers count, with one question set at the 30-second read that the reader could not answer
++- **THEN** the region's probe line states, in order, the 30-second read 3 of 4, the 5-minute read 2 of 2 and everything 1 of 1, and each per-question item names its read
++- **AND** every grade is Unknown (`not-graded`), and the run's readiness, its reviews still required and its blocking findings are those it has without the probe
++- **AND** where no page of the packet marks a reading depth, the line says that every read was the whole page
+@@ -312 +333,2 @@
+-
++- **Case, oracle and falsifier (newcomer questions by reading depth, version 2.98):** Controlled render files whose pages hold depth wrappers of each depth, nested wrappers, a section inside a deeper wrapper, an unclosed wrapper and no wrapper at all; answer documents citing, for a shorter-read question, a section only a deeper read shows; and answer documents of record graded per depth with one 30-second question not answered. The oracle is each question's depth and the copies' page lists and bytes written as literals in the tests, the problem kinds and paths written in the test, and the region, review-page and status lines read back as written literals. A question without its depth or with another; a shorter-read copy holding a deeper part, or a copy for a page with no deeper part; a citation outside its question's read that counts; a figure by read that disagrees with the answers; a region line changed while no answers count; or any grade other than Unknown falsifies it.
++
