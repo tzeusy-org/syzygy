@@ -4598,7 +4598,7 @@ BASIS_INDEX_PREFIX = f"| [`{BASIS_CHANGE}`]("
 BASIS_COUNT_SCOPE = "With the dossier computed-count basis version"
 BASIS_COUNT_PREFIX = f"{BASIS_COUNT_SCOPE} effective, Polaris has "
 BASIS_REPLACES = (POLARIS_ID + "034",)
-BASIS_SUBJECTS = {BASIS_SPEC: "8a4758fc7b0c79a9f975cf6c7a6f1bf17cd3559dbd9f5b1da0f8292ed37fd862"}
+BASIS_SUBJECTS = {BASIS_SPEC: "24217462b13002a466f086b320016e231c739cae1dd0c61e90c68e312c266bc5"}
 
 
 def is_vbase_screening_row(row):
