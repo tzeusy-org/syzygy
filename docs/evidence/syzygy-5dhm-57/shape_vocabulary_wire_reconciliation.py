@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""syzygy-5dhm.57: wire REQ-polaris-generation-034 VERSION (shape vocabulary) into the reconciliation scripts after the v2.105 dossier
-prose measures (A-422), the newest link of the chain and the effective REQ-034.
+"""syzygy-5dhm.57: wire REQ-polaris-generation-034 VERSION (shape vocabulary) into the reconciliation scripts after the v2.106 dossier
+benchmark scorecard (A-423), the newest link of the chain and the effective REQ-034.
 
 Usage: shape_vocabulary_wire_reconciliation.py <worktree> <subject sha256>
 Edits scripts/check_spec_reconciliation.py and scripts/count_polaris_effective_scenarios.py in place. Each place the chain's newest link
-(PROSE_*, the prose measures) is wired gains the same wiring for this version (SHPV_*), with the prose measures as its binding
+(SCORECARD_*, the benchmark scorecard) is wired gains the same wiring for this version (SHPV_*), with the benchmark scorecard as its binding
 predecessor and its 034 delta baseline:
 constants, row/binding/delta functions, R1/R2 accounting, the census composition and its selected projection, the scenario arithmetic,
 tracked files and the dependency union, the status and index routes, the status census (this version's sentence states the current
@@ -24,7 +24,7 @@ recon = root / 'scripts/check_spec_reconciliation.py'
 count = root / 'scripts/count_polaris_effective_scenarios.py'
 s = recon.read_text(encoding='utf-8')
 assert 'SHPV_' not in s, 'already wired'
-assert 'PROSE_TAG = "polaris-dossier-prose-measures-v2.105"' in s, 'predecessor is not the expected version'
+assert 'SCORECARD_TAG = "polaris-dossier-benchmark-scorecard-v2.106"' in s, 'predecessor is not the expected version'
 
 
 def after(text: str, anchor: str, add: str) -> str:
@@ -38,9 +38,9 @@ def before(text: str, anchor: str, add: str) -> str:
 
 
 # 1. Constants.
-s = after(s, 'PROSE_SUBJECTS = {PROSE_SPEC: "dfd7c335fbadb957ea18e0231f4d2d1ccdf9e9a050ed6228fa250bf78e516213"}\n', f'''
+s = after(s, 'SCORECARD_SUBJECTS = {SCORECARD_SPEC: "7e9202ee2ddbe7916b6930fd421a9debfc6ea7d8bfba755c3e4dafe2f8e5ddfc"}\n', f'''
 
-# The v{VERSION} shape vocabulary (syzygy-5dhm.57): REQ-polaris-generation-034 alone, over the v2.105 prose measures.
+# The v{VERSION} shape vocabulary (syzygy-5dhm.57): REQ-polaris-generation-034 alone, over the v2.106 benchmark scorecard.
 SHPV_CHANGE = "dossier-shape-vocabulary"
 SHPV_HOME = f"{{CHANGES}}/{{SHPV_CHANGE}}"
 SHPV_SPEC = f"{{SHPV_HOME}}/proposed/polaris-generation/spec.md"
@@ -56,28 +56,28 @@ SHPV_SUBJECTS = {{SHPV_SPEC: "{subject}"}}
 ''')
 
 # 2. Row, rows, disposition, binding and delta, cloned from the predecessor's.
-start = s.index('def is_prose_row(line):\n')
-end = s.index('    return added\n', s.index('def prose_delta(root, findings):\n')) + len('    return added\n')
+start = s.index('def is_scorecard_row(line):\n')
+end = s.index('    return added\n', s.index('def scorecard_delta(root, findings):\n')) + len('    return added\n')
 funcs = s[start:end]
 mine = funcs
-for old, new in (('is_prose_row', 'is_shpv_row'), ('prose_rows', 'shpv_rows'), ('prose_disposition', 'shpv_disposition'),
-                 ('prose_binding', 'shpv_binding'), ('prose_delta', 'shpv_delta'), ('PROSE_', 'SHPV_'),
-                 ('dossier prose measures', 'shape vocabulary')):
+for old, new in (('is_scorecard_row', 'is_shpv_row'), ('scorecard_rows', 'shpv_rows'), ('scorecard_disposition', 'shpv_disposition'),
+                 ('scorecard_binding', 'shpv_binding'), ('scorecard_delta', 'shpv_delta'), ('SCORECARD_', 'SHPV_'),
+                 ('dossier benchmark scorecard', 'shape vocabulary')):
     mine = mine.replace(old, new)
-for old, new in (('predecessor=hsty_binding, predecessor_label="v2.104 dossier house style"',
-                  'predecessor=prose_binding, predecessor_label="v2.105 dossier prose measures"'),
-                 ('"""Select the reviewed prose measures version after dossier house style."""',
-                  '"""Select the reviewed shape vocabulary after the prose measures."""'),
-                 ('"""Count new scenarios against the exact v2.104 REQ-034 member."""',
-                  '"""Count new scenarios against the exact v2.105 REQ-034 member."""'),
-                 ('baseline = read_text(root, HSTY_SPEC) or ""', 'baseline = read_text(root, PROSE_SPEC) or ""')):
+for old, new in (('predecessor=prose_binding, predecessor_label="v2.105 dossier prose measures"',
+                  'predecessor=scorecard_binding, predecessor_label="v2.106 dossier benchmark scorecard"'),
+                 ('"""Select the reviewed benchmark scorecard version after dossier prose measures."""',
+                  '"""Select the reviewed shape vocabulary after the benchmark scorecard."""'),
+                 ('"""Count new scenarios against the exact v2.105 REQ-034 member."""',
+                  '"""Count new scenarios against the exact v2.106 REQ-034 member."""'),
+                 ('baseline = read_text(root, PROSE_SPEC) or ""', 'baseline = read_text(root, SCORECARD_SPEC) or ""')):
     assert mine.count(old) == 1, old
     mine = mine.replace(old, new)
 s = s[:end] + '\n\n\n' + mine + s[end:]
 
 # 3. R1/R2 accounting.
-s = after(s, '''    r1 += prose_records
-    r2 += prose_subjects
+s = after(s, '''    r1 += scorecard_records
+    r2 += scorecard_subjects
 ''', '''    shpv_spec, shpv_records, shpv_subjects = shpv_binding(root)
     if shpv_disposition(root, shpv_rows(root)):
         records += 2
@@ -89,9 +89,9 @@ s = after(s, '''    r1 += prose_records
 ''')
 
 # 4. The census composition.
-s = after(s, '''        if prose_spec is not None:
-            a, extra_a = compose_figure_by_id(a, prose_spec, PROSE_REPLACES)
-            b, extra_b = compose_figure_by_name(b, prose_spec, PROSE_REPLACES)
+s = after(s, '''        if scorecard_spec is not None:
+            a, extra_a = compose_figure_by_id(a, scorecard_spec, SCORECARD_REPLACES)
+            b, extra_b = compose_figure_by_name(b, scorecard_spec, SCORECARD_REPLACES)
             pa += extra_a
             pb += extra_b
 ''', '''        shpv_spec, shpv_records, shpv_subjects = shpv_binding(root)
@@ -104,7 +104,7 @@ s = after(s, '''        if prose_spec is not None:
 ''')
 
 # 5. The selected census projection.
-s = after(s, '''            findings.append("POLARIS dossier prose measures: selected census projections disagree")
+s = after(s, '''            findings.append("POLARIS dossier benchmark scorecard: selected census projections disagree")
         selected_population = by_id
 ''', '''    shpv_spec, _records, _subjects = shpv_binding(root)
     if shpv_spec is not None:
@@ -116,23 +116,23 @@ s = after(s, '''            findings.append("POLARIS dossier prose measures: sel
 ''')
 
 # 6. The scenario arithmetic.
-s = after(s, '''    if prose_binding(root)[0] is not None:
-        n_scen += prose_delta(root, findings)
+s = after(s, '''    if scorecard_binding(root)[0] is not None:
+        n_scen += scorecard_delta(root, findings)
 ''', '''    if shpv_binding(root)[0] is not None:
         n_scen += shpv_delta(root, findings)
 ''')
 
 # 7. Tracked files and the dependency union.
-s = after(s, '''    if prose_spec is not None:
-        files += tracked(root, PROSE_HOME)
+s = after(s, '''    if scorecard_spec is not None:
+        files += tracked(root, SCORECARD_HOME)
 ''', '''    shpv_spec, _records, _subjects = shpv_binding(root)
     if shpv_spec is not None:
         files += tracked(root, SHPV_HOME)
 ''')
-s = after(s, '                        (prose_spec, PROSE_UNION)', ', (shpv_spec, SHPV_UNION)')
+s = after(s, '                        (scorecard_spec, SCORECARD_UNION)', ', (shpv_spec, SHPV_UNION)')
 
 # 8. The status and index routes.
-s = after(s, '''            findings.append("The dossier prose measures are described as adopted while they are not in force")
+s = after(s, '''            findings.append("The dossier benchmark scorecard is described as adopted while it is not in force")
 ''', '''    shpv_spec, _records, _subjects = shpv_binding(root)
     shpv_fields = scoped_route_lines(status, (SHPV_STATUS_PREFIX,))
     shpv_index_rows = rows.get(SHPV_CHANGE, [])
@@ -154,8 +154,8 @@ s = after(s, '''            findings.append("The dossier prose measures are desc
 ''')
 
 # 9. The status census: this version's sentence states the current total, then the predecessor's states its own.
-s = before(s, '''        if prose_spec is not None:
-            if scoped_route_lines(status, (PROSE_COUNT_SCOPE,)) != [''', '''        if shpv_spec is not None:
+s = before(s, '''        if scorecard_spec is not None:
+            if scoped_route_lines(status, (SCORECARD_COUNT_SCOPE,)) != [''', '''        if shpv_spec is not None:
             if scoped_route_lines(status, (SHPV_COUNT_SCOPE,)) != [
                     f"{SHPV_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
                 findings.append(f"`{STATUS}` does not declare the exact shape vocabulary census")
@@ -165,7 +165,7 @@ s = before(s, '''        if prose_spec is not None:
 ''')
 
 # 10. The tag pin.
-s = after(s, '''            if failure := reviewed_tag_pin_failure(root, oid, PROSE_TAG, "dossier prose measures"):
+s = after(s, '''            if failure := reviewed_tag_pin_failure(root, oid, SCORECARD_TAG, "dossier benchmark scorecard"):
                 findings.append(failure)
 ''', '''        if SHPV_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, SHPV_TAG, "shape vocabulary"):
@@ -173,16 +173,16 @@ s = after(s, '''            if failure := reviewed_tag_pin_failure(root, oid, PR
 ''')
 
 # 11. Inputs.
-s = after(s, '              PROSE_UNION, *PROSE_SUBJECTS', ', SHPV_UNION, *SHPV_SUBJECTS')
+s = after(s, '              SCORECARD_UNION, *SCORECARD_SUBJECTS', ', SHPV_UNION, *SHPV_SUBJECTS')
 
 # 12. The earlier-history projection: this version stands on the review reports, so its row and routes leave with them.
-s = after(s, '                              and not is_prose_row(line.rstrip("\\n"))',
+s = after(s, '                              and not is_scorecard_row(line.rstrip("\\n"))',
           '\n                              and not is_shpv_row(line.rstrip("\\n"))')
-s = after(s, '                PROSE_STATUS_PREFIX, PROSE_COUNT_SCOPE', ', SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE')
-s = after(s, 'HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX', ', SHPV_INDEX_PREFIX')
+s = after(s, '                SCORECARD_STATUS_PREFIX, SCORECARD_COUNT_SCOPE', ', SHPV_STATUS_PREFIX, SHPV_COUNT_SCOPE')
+s = after(s, 'PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX', ', SHPV_INDEX_PREFIX')
 
 # 13. The selftest case.
-s = after(s, '''        new="Every phrase list of the rule is published as a named constant in the module.", member_count=1,
+s = after(s, '''        new="Every value read from a stored benchmark record is labelled `Inferred`.", member_count=1,
     )
 ''', '''
 
@@ -191,43 +191,43 @@ def shpv_cases(tmp, witnesses, failures):
         tmp, witnesses, failures, name="shape-vocabulary", member=SHPV_SPEC,
         tag=SHPV_TAG, is_row=is_shpv_row, binding=shpv_binding,
         count_delta=shpv_delta, disposition=shpv_disposition,
-        prior_version="v2.105", is_prior_row=is_prose_row, prior_binding=prose_binding,
+        prior_version="v2.106", is_prior_row=is_scorecard_row, prior_binding=scorecard_binding,
         added=5, old="the rounded box inside it, 5 px within each edge",
         new="the rounded box inside it, 6 px within each edge",
     )
 ''')
-s = after(s, '        lambda w, f: prose_cases(tmp, w, f),\n', '        lambda w, f: shpv_cases(tmp, w, f),\n')
+s = after(s, '        lambda w, f: scorecard_cases(tmp, w, f),\n', '        lambda w, f: shpv_cases(tmp, w, f),\n')
 recon.write_text(s, encoding='utf-8')
 
 # 14. The scenario counter.
 c = count.read_text(encoding='utf-8')
-fn_start = c.index('def dossier_prose_amendment(root: Path) -> str | None:\n')
+fn_start = c.index('def dossier_scorecard_amendment(root: Path) -> str | None:\n')
 fn_end = c.index('    return text\n', fn_start) + len('    return text\n')
 fn = c[fn_start:fn_end]
 mine = fn
-for old, new in (('dossier_prose_amendment', 'shape_vocabulary_amendment'), ('prose_binding', 'shpv_binding'),
-                 ('prose_rows', 'shpv_rows'), ('PROSE_', 'SHPV_'), ('dossier prose measures', 'shape vocabulary'),
-                 ('Require the reviewed prose measures version', 'Require the reviewed shape vocabulary version')):
+for old, new in (('dossier_scorecard_amendment', 'shape_vocabulary_amendment'), ('scorecard_binding', 'shpv_binding'),
+                 ('scorecard_rows', 'shpv_rows'), ('SCORECARD_', 'SHPV_'), ('dossier benchmark scorecard', 'shape vocabulary'),
+                 ('Verified shape vocabulary text', 'Verified shape vocabulary text')):
     assert old in mine, old
     mine = mine.replace(old, new)
 c = c[:fn_end] + '\n\n' + mine + c[fn_end:]
-c = after(c, '                        (adoption.PROSE_SPEC, dossier_prose_amendment(root))',
+c = after(c, '                        (adoption.SCORECARD_SPEC, dossier_scorecard_amendment(root))',
           ',\n                        (adoption.SHPV_SPEC, shape_vocabulary_amendment(root))')
-c = after(c, '    dossier_prose_amendment(root)\n    paths', '')  # anchor check only
-c = c.replace('    dossier_prose_amendment(root)\n    paths', '    dossier_prose_amendment(root)\n    shape_vocabulary_amendment(root)\n    paths', 1)
-c = after(c, '        *adoption.PROSE_SUBJECTS,\n', '        *adoption.SHPV_SUBJECTS,\n')
+c = after(c, '    dossier_scorecard_amendment(root)\n    paths', '')  # anchor check only
+c = c.replace('    dossier_scorecard_amendment(root)\n    paths', '    dossier_scorecard_amendment(root)\n    shape_vocabulary_amendment(root)\n    paths', 1)
+c = after(c, '        *adoption.SCORECARD_SUBJECTS,\n', '        *adoption.SHPV_SUBJECTS,\n')
 # The status reader: this version's count follows the review reports' count.
 old = '''def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_hsty_status('''
+    before = _read_prose_status('''
 assert c.count(old) == 1
 c = c.replace(old, '''def read_status_assertion(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_prose_status(root, screening_state=screening_state, source_example_state=source_example_state)
+    before = _read_scorecard_status(root, screening_state=screening_state, source_example_state=source_example_state)
     path = root / STATUS_PAGE_REL
     lines = adoption.scoped_route_lines(path.read_text(encoding="utf-8"), (adoption.SHPV_COUNT_SCOPE,))
     if shape_vocabulary_amendment(root) is None:
@@ -246,11 +246,11 @@ c = c.replace(old, '''def read_status_assertion(root: Path, *, screening_state: 
     return figure
 
 
-def _read_prose_status(root: Path, *, screening_state: str,
+def _read_scorecard_status(root: Path, *, screening_state: str,
                           source_example_state: str) -> tuple[int, int]:
     import check_spec_reconciliation as adoption
 
-    before = _read_hsty_status(''', 1)
-c = after(c, '    ("dossier_prose", "prose", "dossier prose measures"),\n', '    ("shape_vocabulary", "shpv", "shape vocabulary"),\n')
+    before = _read_prose_status(''', 1)
+c = after(c, '    ("dossier_scorecard", "scorecard", "dossier benchmark scorecard"),\n', '    ("shape_vocabulary", "shpv", "shape vocabulary"),\n')
 count.write_text(c, encoding='utf-8')
 print('wired')
