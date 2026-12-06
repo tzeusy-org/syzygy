@@ -34,8 +34,8 @@ MUTANTS = [
      CHECK_RUN, 'differs from the reviewed v2.108 subject'),
     ('row-old-tag', LEDGER, '| `polaris-dossier-shape-vocabulary-v2.108` |', '| `polaris-dossier-shape-vocabulary-v2.40` |',
      CHECK_RUN, 'Shape vocabulary v2.108 is described as adopted while it is not in force'),
-    ('row-test-is-hsty', CHECK, 'for line in adoption_table_rows(root) if is_shpv_row(line)]',
-     'for line in adoption_table_rows(root) if is_hsty_row(line)]', CHECK_RUN, 'FAIL  R'),
+    ('row-test-is-prose', CHECK, 'for line in adoption_table_rows(root) if is_shpv_row(line)]',
+     'for line in adoption_table_rows(root) if is_prose_row(line)]', CHECK_RUN, 'FAIL  R'),
     ('census-skips-shpv', CHECK, '            a, extra_a = compose_figure_by_id(a, shpv_spec, SHPV_REPLACES)\n'
      '            b, extra_b = compose_figure_by_name(b, shpv_spec, SHPV_REPLACES)\n',
      '            extra_a = extra_b = []\n', CHECK_RUN, 'FAIL  R3'),
@@ -46,7 +46,7 @@ MUTANTS = [
      CHECK_RUN, 'selected census differs'),
     ('status-want-unadjusted', CHECK, "            want = (want[0], str(int(want[1]) - shpv_delta(root, findings)))\n", '',
      CHECK_RUN, 'FAIL  R5'),
-    ('delta-baseline-subexp', CHECK, '    baseline = read_text(root, HSTY_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
+    ('delta-baseline-subexp', CHECK, '    baseline = read_text(root, PROSE_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
      '    baseline = read_text(root, SUBEXP_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
      CHECK_RUN, 'FAIL  R'),
 ]
