@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Rule-6 mutation run for syzygy-5dhm.57 (REQ-polaris-generation-034 version 2.105, the shape vocabulary; first run at 2.64, second at 2.81).
+// Rule-6 mutation run for syzygy-5dhm.57 (REQ-polaris-generation-034 version 2.108, the shape vocabulary; first run at 2.64, second at 2.81).
 // Usage: node docs/evidence/syzygy-5dhm-57/shape_vocabulary_mutation.mjs <out.json>
 // Applies each mutant (an exact, unique old -> new fragment) to a clean tree, runs the shape tests (the unit file and the system-model
 // render tests named by -t), records the failed-test count read from vitest's output, and restores the file byte for byte. Refuses to
@@ -78,7 +78,7 @@ for (const [id, layer, file, oldText, newText, tier] of MUTANTS) {
 }
 const after = { unit: run(UNIT) };
 const record = {
-  subject: 'REQ-polaris-generation-034 version 2.105 shape vocabulary (syzygy-5dhm.57)',
+  subject: 'REQ-polaris-generation-034 version 2.108 shape vocabulary (syzygy-5dhm.57)',
   rule: 'AGENTS.md verification rule 6',
   commit,
   files,
