@@ -1,0 +1,88 @@
+{
+  "format": "polaris-benchmark-protocol-freeze/2",
+  "frozenOn": "2026-12-06",
+  "version": "polaris-benchmark-protocol/2",
+  "parts": [
+    {
+      "role": "protocol",
+      "path": "docs/polaris-generation/BENCHMARK-v2.md",
+      "sha256": "440a4ddc8c223e4d7f9304646a7eaf5db7be83099506a84edcd5389b49ac2073"
+    },
+    {
+      "role": "rule",
+      "path": "packages/polaris-dossier/src/benchmark-win-rule-v2.ts",
+      "sha256": "a6462f7e99c2f9858f884674c868e21413b5bd4f29f55c4f85d1d432214cc0f7"
+    },
+    {
+      "role": "rule-v1-helpers",
+      "path": "packages/polaris-dossier/src/benchmark-win-rule.ts",
+      "sha256": "7be227b79d9120eb273b05550877c8c79e63288edcc23367c623008f876e1b08"
+    },
+    {
+      "role": "sampler",
+      "path": "scripts/benchmark_claim_sample_v2.py",
+      "sha256": "b93c8a872e0bfd170b329f63240896b665dd0268cfb63b174cf4ebc4a7943592"
+    },
+    {
+      "role": "tally",
+      "path": "scripts/benchmark_v2_tally.py",
+      "sha256": "3140a8f547ee0d43752016695c7b9ffb0ca39de33cfde5e4781f603e6d47b65a"
+    },
+    {
+      "role": "session-runner",
+      "path": "scripts/benchmark_session.mjs",
+      "sha256": "2da620d58da81dd1830ab527e5e9cc3528cf5b4003bd00b2d10896f1e32ebb95"
+    },
+    {
+      "role": "scorer-command",
+      "path": "scripts/score_benchmark_v2.mjs",
+      "sha256": "7d3720380e5da1fc35311c40d0a5b6f92be8e8db802af8584fdef63f68af2d40"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/claim-checker.txt",
+      "sha256": "35a4227f4a573b2aae8c9e00f2edec5485e6d49874ca35f9a2618d9c2611b9ad"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/grader.txt",
+      "sha256": "2be6d110cf4b88c9e7eba5b1fa2e75dbfe74b5b88eba4fdbc5c190349bd99b94"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/key.txt",
+      "sha256": "443dc264c5bc1cfee2665adec9705ac62a02d9714cf4acf0753aa557e68608a8"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/plain-author.txt",
+      "sha256": "a46ffbd4cc79975697011482ee599ed0ef9c2271782c86621720ee683c8ad8de"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/plain-revise.txt",
+      "sha256": "1c00b344f95744825ee5bdcb0e88ee7a44ea95323403003b00d51ce218c78e6b"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/public-questions.txt",
+      "sha256": "67884e13416189dcbf5c63169658a883a29b640f112119107a379845031bd404"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/reader-alone.txt",
+      "sha256": "e7ef08d169707cebe8470655287c81528010c60942328262891665d3368873d0"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/reader-may-ask.txt",
+      "sha256": "9c7c1309e62b07554b991ed4891c9a77bff44cf5850baf06769c13a22cb97e11"
+    },
+    {
+      "role": "prompt",
+      "path": "docs/polaris-generation/benchmark-v2/source-reader.txt",
+      "sha256": "89aaf46bddf914df7230f7dd5de641ee9bc053fc3a35f88a0e9a2af9a1fffc2a"
+    }
+  ],
+  "statement": "[Observed] Written and committed before any key, arm, answer, grade or claim check of protocol version 2 existed, and before any dossier run or plain session of its calibration started. The commit that adds this record is the freeze; every later score names it, and the scorer refuses to score when any part listed here has moved."
+}
