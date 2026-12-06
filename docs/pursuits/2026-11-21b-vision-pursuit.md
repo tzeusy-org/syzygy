@@ -955,6 +955,19 @@ fixture tests that include published losses. The command is
   - The plain session lost nothing on reader tasks, where the dossier
     answered two of five wrong or not at all.
   - Both arms are weak on depth (0.15 and 0.075).
+- [Observed] The plain arm's three follow-ups were sent verbatim as the
+  frozen protocol fixed them. They were committed at `4f4752822`, before the
+  key was written. No prompt gave the plain session a question, the key, an
+  answer or the dossier.
+- [Inferred] The follow-ups still favour the plain arm:
+  - Two of them track the move's question kinds by design: the maintainers'
+    reasons, and where a change is made. The plain arm's 5 of 5 reader tasks
+    plausibly owe to the third.
+  - The dossier gets no follow-up turns, so the two arms are not revised
+    alike.
+  - The base-prompt-only text is stored (`plain-synthesis-0.txt`) and was not
+    graded.
+  - The plain session was kept away from the key by instruction only.
 - [Observed] R2's deterministic check on each arm's text: the plain synthesis
   had 11 missing paths and 6 quotations not found; the dossier had 1 missing
   path and quoted nothing checkable.
