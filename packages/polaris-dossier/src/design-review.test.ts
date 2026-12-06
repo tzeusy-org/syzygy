@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core';
 import { buildDesignPacket, designCriteria, outsideRegion, readLatestSite } from './design-review.js';
+import { FIGURE_ABLATION_MARKER_FILE, buildNoFiguresVariant } from './benchmark-figure-ablation.js';
 import { tempDir } from '@syzygy/test-kit';
 
 // syzygy-qkea.10 (S9b): the design packet's pure parts. Pages are literals written here; the end-to-end scenario runs in render.test.ts.
@@ -101,6 +102,39 @@ describe('readLatestSite', () => {
     expect(readLatestSite(dir)).toEqual({ ok: false, reason: 'index.html in site 0 is not UTF-8 text' });
     write(path.join(dir, 'site', '1', 'a\\b.html'), 'x');
     expect(readLatestSite(dir)).toMatchObject({ ok: false, reason: 'a\\b.html in site 1 is not a path the renderer writes' });
+  });
+
+  it('refuses symlinked site directories, figure-ablation markers, and stripped-marker no-figures HTML pages', () => {
+    const ext = tempDir('dossier-design-ext-');
+    write(path.join(ext, 'index.html'), '<html><body>ok</body></html>');
+
+    const symRoot = run();
+    fs.symlinkSync(ext, path.join(symRoot, 'site'));
+    expect(readLatestSite(symRoot)).toMatchObject({ ok: false });
+
+    const symChild = run();
+    fs.mkdirSync(path.join(symChild, 'site'), { recursive: true });
+    fs.symlinkSync(ext, path.join(symChild, 'site', '0'));
+    expect(readLatestSite(symChild)).toMatchObject({ ok: false, reason: 'site 0 is not a real directory' });
+
+    const built = buildNoFiguresVariant({
+      subject: { corpusId: 'C01', repository: 'https://github.com/redis/redis', commit: '498ecd0d6d007db11ddb3aea9428552598a78622' },
+      pages: { 'index.html': '<!doctype html><html><head></head><body><main><figure><figcaption>x</figcaption></figure></main></body></html>' },
+    });
+    if (!built.ok) throw new Error(built.refusals.join('; '));
+
+    const markerSite = run();
+    write(path.join(markerSite, 'site', '0', 'index.html'), '<html><body>clean</body></html>');
+    write(path.join(markerSite, 'site', '0', FIGURE_ABLATION_MARKER_FILE), built.markerJson);
+    const markerRead = readLatestSite(markerSite);
+    expect(markerRead.ok).toBe(false);
+    if (!markerRead.ok) expect(markerRead.reason).toContain('figure-ablation');
+
+    const htmlOnlySite = run();
+    write(path.join(htmlOnlySite, 'site', '0', 'index.html'), built.files.get('index.html')!);
+    const htmlOnlyRead = readLatestSite(htmlOnlySite);
+    expect(htmlOnlyRead.ok).toBe(false);
+    if (!htmlOnlyRead.ok) expect(htmlOnlyRead.reason).toContain('HTML marker');
   });
 });
 

@@ -1,0 +1,8 @@
+## Delivery
+
+- [x] Read REQ-034 on the brief, its voice rules and its readability guidance, the R6 section of the pursuit, and beads syzygy-5dhm.6 and syzygy-5dhm.36; check that slice 2 (syzygy-5dhm.87) is not a prerequisite.
+- [x] Write the twelve pairs from the brief's rules over a made-up project, as `packages/polaris-dossier/src/house-style.ts` and `house-style/v1.json`, with tests (`house-style.test.ts`): the file and its digest, twelve distinct pairs, the printed form, no registered repository named, every replaced rule stood for, and the word count against the rules it replaces.
+- [x] Issue brief v40 (`polaris-dossier-brief-v40`, schema v31) and readability guidance v7 (`polaris-dossier-readability-v7`) from `packages/polaris-dossier/src/brief.ts`, keeping historical brief v35 and retained brief v39/v38 reverification intact, and record the issued brief's exact word count before (10,156) and after (10,125: 31 words shorter).
+- [x] Re-compose the complete MODIFIED REQ-polaris-generation-034 as version 2.104 over subsystem exploration 2.102 by an anchored script (`docs/evidence/syzygy-5dhm-36/house_style_build_spec.py`), and generate its semantic delta from the bytes (`house_style_delta.py`).
+- [x] One independent fresh-context review (CC-REV-4); raw retained (`docs/reviews/syzygy-5dhm-36/R-HSTY-SPEC-1-RAW.md`), findings dispositioned in `design.md` ("Review") and repaired.
+- [x] Wire the overlay into `scripts/check_spec_reconciliation.py` and `scripts/count_polaris_effective_scenarios.py`, with selftest cases and its own counter label, append adoption row A-421 naming the installing spec commit with its revert command, and tag the spec commit `polaris-dossier-house-style-v2.104`.
