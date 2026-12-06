@@ -15,13 +15,14 @@ import { tempDir } from '@syzygy/test-kit';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const SCRIPT = path.join(ROOT, 'scripts/benchmark_session_v4.mjs');
 const SECRET = 'synthetic-credential-value-0123456789abcdef';
+const REFRESH = 'refresh/value+with/escapes=0123456789';
 
 const FAKE_BWRAP = `#!/usr/bin/env node
 const fs = require('node:fs'); const path = require('node:path');
 const argv = process.argv.slice(2);
 const binds = []; for (let i = 0; i < argv.length; i += 1) if (argv[i] === '--bind') binds.push(argv[i + 1]);
 const [, home] = binds;
-const value = JSON.parse(fs.readFileSync(path.join(home, '.claude', '.credentials.json'), 'utf8')).token;
+const stored = JSON.parse(fs.readFileSync(path.join(home, '.claude', '.credentials.json'), 'utf8')); const value = stored.token;
 const usage = { 'claude-opus-5-5': { inputTokens: 1, outputTokens: 2, cacheCreationInputTokens: 3, cacheReadInputTokens: 4 } };
 const reply = (fields) => process.stdout.write(JSON.stringify({ type: 'result', session_id: 'fake-session', num_turns: 1, duration_ms: 5, ...fields }));
 switch (process.env.FAKE_MODE) {
@@ -39,6 +40,8 @@ switch (process.env.FAKE_MODE) {
   case 'context': reply({ is_error: true, subtype: 'success', result: 'Context limit reached; output token limit exceeded; see the session limit of 30 minutes', modelUsage: {} }); process.exit(1); break;
   case 'answer-mentions-limits': reply({ is_error: false, subtype: 'success', result: 'requests retries on a usage limit or rate limit exceeded response', modelUsage: usage }); process.exit(1); break;
   case 'plain-text': process.stdout.write('Error: plain text failure'); process.exit(1); break;
+  case 'encoded': reply({ is_error: true, subtype: 'success', result: 'url ' + encodeURIComponent(stored.refresh), modelUsage: {} }); process.exit(1); break;
+  case 'sigterm': process.kill(process.pid, 'SIGTERM'); setTimeout(() => {}, 5000); break;
   case 'long': reply({ is_error: true, subtype: 'success', result: 'head ' + 'ab '.repeat(300) + 'END', modelUsage: {} }); process.exit(1); break;
 }
 `;
@@ -51,7 +54,7 @@ beforeEach(() => {
   base = tempDir('benchmark-session-v4-');
   fakeHome = path.join(base, 'operator');
   fs.mkdirSync(path.join(fakeHome, '.claude'), { recursive: true });
-  fs.writeFileSync(path.join(fakeHome, '.claude', '.credentials.json'), JSON.stringify({ token: SECRET }), { mode: 0o600 });
+  fs.writeFileSync(path.join(fakeHome, '.claude', '.credentials.json'), JSON.stringify({ token: SECRET, refresh: REFRESH }), { mode: 0o600 });
   bin = path.join(base, 'bin');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'bwrap'), FAKE_BWRAP, { mode: 0o755 });
@@ -139,6 +142,17 @@ describe('benchmark_session_v4.mjs failed turns', () => {
     const boundary = await session('boundary');
     expect(boundary.logText).not.toContain(SECRET.slice(-9));
     expect((boundary.line['resultTail'] as string).length).toBeLessThanOrEqual(400);
+  });
+
+  it('screens a percent-encoded credential string', async () => {
+    const out = await session('encoded');
+    const encoded = encodeURIComponent(REFRESH);
+    for (let i = 0; i + 12 <= encoded.length; i += 1) expect(out.logText).not.toContain(encoded.slice(i, i + 12));
+  });
+
+  it('does not call a SIGTERM that is not the turn limit a timeout, and keeps its signal', async () => {
+    const out = await session('sigterm');
+    expect(out.line).toMatchObject({ ok: false, cause: 'no-reply', timedOut: false, signal: 'SIGTERM', spawnError: null });
   });
 
   it('names a turn that passed its limit as timed out, and no other kill', async () => {
