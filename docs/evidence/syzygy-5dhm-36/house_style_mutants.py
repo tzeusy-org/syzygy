@@ -31,7 +31,7 @@ MUTANTS = [
     ('encoding-order', 'format: style.format, version: style.version, project: style.project, lead: style.lead,',
      'version: style.version, format: style.format, project: style.project, lead: style.lead,', FILE_T, False),
     ('encoding-trailing-newline', '}, null, 2)}\\n`;', '}, null, 2)}`;', FILE_T, False),
-    ('pair-dropped', "  ],\n};", "  ].slice(0, 11),\n};", PAIRS_T, True),
+    ('pair-dropped', "  ],\n});", "  ].slice(0, 11),\n});", PAIRS_T, True),
     ('id-duplicated', "{ id: 'facts-flatly',", "{ id: 'category-first',", PAIRS_T, True),
     ('id-not-a-tag', "{ id: 'point-first',", "{ id: 'Point first',", PAIRS_T, True),
     ('habit-too-long', "habit: 'Category first.'", "habit: 'Name the category term first.'", PAIRS_T, True),
@@ -48,7 +48,7 @@ MUTANTS = [
     ('habit-names-kestrel', "habit: 'Point first.'", "habit: 'Kestrel point first.'", NAMES_T, True),
     ('replaced-rule-unstood', "replaces: ['voice-5']", "replaces: ['reading-depth']", RULES_T, True),
     ('unknown-rule-named', "replaces: ['dossier-rule-7']", "replaces: ['dossier-rule-8']", RULES_T, True),
-    ('style-longer', "strong: 'How a worker picks a job' }", "strong: 'How a worker picks a job, the one it can claim before any other worker does, and why it must' }", WORDS_T, True),
+    ('style-longer', "strong: 'How a worker picks a job' }", "strong: 'How a worker picks a job from the queue, verifies that no other worker already holds a live lease on that job, updates its deadline before starting work, and records the outcome once the handler returns to the dispatcher loop' }", WORDS_T, True),
 ]
 
 path, data = root / SUBJECT, root / DATA

@@ -1,4 +1,4 @@
-import { sha256 } from '@syzygy/support';
+import { deepFreeze, sha256 } from '@syzygy/support';
 
 /** House style (REQ-polaris-generation-034 version 2.102, syzygy-5dhm.36, pursuit 2026-11-21b R6 slice 3): how a dossier should read,
  * taught by twelve pairs of a weak paragraph and a strong one over a made-up project, each tagged with the habit it fixes. Brief v39
@@ -40,7 +40,7 @@ export interface HouseStyle {
   readonly pairs: readonly HouseStylePair[];
 }
 
-export const HOUSE_STYLE: HouseStyle = {
+export const HOUSE_STYLE: HouseStyle = deepFreeze({
   format: HOUSE_STYLE_FORMAT,
   version: HOUSE_STYLE_VERSION,
   project: 'Brindle, a background-job runner',
@@ -83,7 +83,7 @@ export const HOUSE_STYLE: HouseStyle = {
       weak: 'Like most queues, Brindle probably scales across hosts.',
       strong: 'Whether Brindle runs on several hosts is not stated.' },
   ],
-};
+});
 
 /** The house style's encoding: its members in the order above, two-space JSON, one trailing newline. */
 export const encodeHouseStyle = (style: HouseStyle): string => `${JSON.stringify({
