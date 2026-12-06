@@ -1,0 +1,1763 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.48",
+  "date": "2026-11-30",
+  "ranAt": "6c70a84297de94c6da1112c1e9978f9c4094e42d",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/dossier-atlas.test.ts": "0ab16e5ddf770bfab155b488be158409309da4f4e3b3b7a9b85fe4e9956da58c",
+    "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts": "65bd9132ade4a4adb1e59465fed82c4350b804dbfdecdf82cd4acc34a389779b",
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts": "b366e9d219749d5ae9c64ad4c43e133e5e28afba63d235e6c6724ff70ef30709",
+    "apps/three-surface-poc/src/polaris-generation/dossier-size-coverage.test.ts": "4bba206b62e8fa880a7178c637561e5057ae79118f8dd49a3a3a0b1038ee501c",
+    "apps/three-surface-poc/src/polaris-generation/dossier-size-coverage.ts": "fd2601e74c6cb017ad863900453f7ab48f1749a441196b4872bd01a43b8038bc",
+    "packages/polaris-dossier/src/atlas.test.ts": "610ea5fe6a9490f4739a6173a47b1b60245a0f9702147ff213a9e95f75be2583",
+    "packages/polaris-dossier/src/atlas.ts": "4dde96c9c4ddc4ce0036840f47040d63e7cee62ca8865c36dcda6476212a40ef",
+    "packages/polaris-dossier/src/derive-rules.ts": "f4a5095e1ff03fb6213dbda3f0d5f50acbc42b0194e5c9cdefec89cc022d3ffb",
+    "packages/polaris-dossier/src/render.test.ts": "a8f0eacb9153f7abf990b339c6f20115567564cfee33e8385d8fb62867b55eca",
+    "packages/polaris-dossier/src/render.ts": "e3a2d4d79f239e7be17f4f10d9ee976c1fdc42696c4628bbf731e6dce152d075",
+    "packages/polaris-dossier/src/size-coverage.ts": "ff0df5500166929b587e195142d0c908faa302fa611f25869d0efd6baa37c30f"
+  },
+  "command": "npx vitest run packages/polaris-dossier/src/atlas.test.ts packages/polaris-dossier/src/render.test.ts apps/three-surface-poc/src/polaris-generation/dossier-atlas.test.ts apps/three-surface-poc/src/polaris-generation/dossier-size-coverage.test.ts --reporter=json",
+  "round": 1,
+  "only": [],
+  "method": "Each mutant replaces old with new once in the named file at ranAt, in a scratch worktree detached at ranAt, runs the four test files named in command, and restores the file",
+  "mutants": [
+    {
+      "id": "dr-bound-301",
+      "file": "packages/polaris-dossier/src/derive-rules.ts",
+      "old": "id: 'atlas-trigger', version: 1, bound: 300,",
+      "new": "id: 'atlas-trigger', version: 1, bound: 301,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "holds at 301 manifest units and is false at 300",
+          "message": "AssertionError: expected 'not-triggered' to be 'derived' // Object.is equality"
+        },
+        {
+          "test": "holds at 301 top-level units and is false at 300",
+          "message": "Error: expected a derived atlas, got unknown"
+        }
+      ]
+    },
+    {
+      "id": "at-units-inclusive",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "units = sizeMap.tier.units > ATLAS_TRIGGER.bound ? 'holds' : 'false';",
+      "new": "units = sizeMap.tier.units >= ATLAS_TRIGGER.bound ? 'holds' : 'false';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "holds at 301 top-level units and is false at 300",
+          "message": "AssertionError: expected 'derived' to be 'not-triggered' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-manifest-inclusive",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "manifestUnits > ATLAS_TRIGGER.bound ? 'holds' : 'false';",
+      "new": "manifestUnits >= ATLAS_TRIGGER.bound ? 'holds' : 'false';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "holds at 301 manifest units and is false at 300",
+          "message": "AssertionError: expected 'derived' to be 'not-triggered' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-floor-decides",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "t !== null && !floor ? 'false' : 'undecided';",
+      "new": "t !== null ? 'false' : 'undecided';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "is Unknown where a tier below atlas is a floor",
+          "message": "AssertionError: expected { …(4) } to match object { state: 'unknown', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "at-null-tier-false",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "t !== null && !floor ? 'false' : 'undecided';",
+      "new": "!floor ? 'false' : 'undecided';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "holds at 301 top-level units and is false at 300",
+          "message": "AssertionError: expected { tier: 'false', units: 'holds', …(1) } to deeply equal { tier: 'undecided', …(2) }"
+        },
+        {
+          "test": "is Unknown, never false, in a private repository below both counts (Scenario: A private repository's atlas rests on its counts)",
+          "message": "AssertionError: expected { …(4) } to match object { state: 'unknown', …(1) }"
+        },
+        {
+          "test": "carries a private repository past 300 manifest units on its count alone",
+          "message": "AssertionError: expected { tier: 'false', units: 'false', …(1) } to deeply equal { tier: 'undecided', …(2) }"
+        }
+      ]
+    },
+    {
+      "id": "at-tier-ignored",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "tier = t === 'atlas' ? 'holds' :",
+      "new": "tier = false ? 'holds' :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "holds by the tier alone (Scenario: The atlas tier alone triggers atlas pages)",
+          "message": "Error: expected a derived atlas, got not-triggered"
+        },
+        {
+          "test": "holds by an at-least-atlas floor",
+          "message": "AssertionError: expected 'unknown' to be 'derived' // Object.is equality"
+        },
+        {
+          "test": "counts no candidate that its rule sets apart, nor a non-candidate",
+          "message": "Error: expected a derived atlas, got not-triggered"
+        },
+        {
+          "test": "gives a deep-read file to the nearest unit only, and to each unit sharing its directory",
+          "message": "Error: expected a derived atlas, got not-triggered"
+        },
+        {
+          "test": "reads no withheld or vendored path as deep-read",
+          "message": "Error: expected a derived atlas, got not-triggered"
+        },
+        {
+          "test": "orders domains root, listed directories, then those not listed (Scenario: Domains follow the derived structure's listing)",
+          "message": "Error: expected a derived atlas, got not-triggered"
+        }
+      ]
+    },
+    {
+      "id": "at-unknown-map-false",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    tier = 'undecided'; units = 'undecided';\n",
+      "new": "    tier = 'false'; units = 'false';\n",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-unlisted-false",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "manifestUnits === null ? 'undecided' :",
+      "new": "manifestUnits === null ? 'false' :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "is Unknown where the size map is Unknown and the tree cannot be listed",
+          "message": "AssertionError: expected { …(5) } to match object { state: 'unknown', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "at-undecided-as-not-triggered",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "if (!holds && undecided.length === 0) return",
+      "new": "if (!holds) return",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "is Unknown, never false, in a private repository below both counts (Scenario: A private repository's atlas rests on its counts)",
+          "message": "AssertionError: expected { …(4) } to match object { state: 'unknown', …(1) }"
+        },
+        {
+          "test": "is Unknown where a tier below atlas is a floor",
+          "message": "AssertionError: expected { …(4) } to match object { state: 'unknown', …(1) }"
+        },
+        {
+          "test": "is Unknown where the size map is Unknown and the tree cannot be listed",
+          "message": "AssertionError: expected { …(4) } to match object { state: 'unknown', …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "at-manifest-ignored",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": " || manifestCondition === 'holds';",
+      "new": ";",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "(suite) packages/polaris-dossier/src/atlas.test.ts",
+          "message": "expected a derived atlas, got not-triggered"
+        }
+      ]
+    },
+    {
+      "id": "at-units-ignored",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": " || unitCondition === 'holds' ||",
+      "new": " ||",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "holds at 301 top-level units and is false at 300",
+          "message": "Error: expected a derived atlas, got unknown"
+        }
+      ]
+    },
+    {
+      "id": "at-no-listing-derived",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "if (entries === null || units === null) return atlasUnknown(",
+      "new": "if (false) return atlasUnknown(",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "dr-words",
+      "file": "packages/polaris-dossier/src/derive-rules.ts",
+      "old": "or more than 300 manifest units",
+      "new": "or more than 300 units",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "measures a public repository in first-party bytes from the object store",
+          "message": "AssertionError: expected { …(4) } to deeply equal { …(4) }"
+        },
+        {
+          "test": "holds by the manifest condition alone and counts every unit",
+          "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+        },
+        {
+          "test": "is not triggered where every condition is false (Scenario: A small tree takes no atlas)",
+          "message": "AssertionError: expected { …(4) } to deeply equal { …(4) }"
+        }
+      ]
+    },
+    {
+      "id": "at-gitlinks-counted",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "new Set(['100644', '100755', '120000'])",
+      "new": "new Set(['100644', '100755', '120000', '160000'])",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts no candidate that its rule sets apart, nor a non-candidate",
+          "message": "AssertionError: expected 2 to be 1 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-five-recognizers",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "MANIFEST_RECOGNIZERS.slice(0, 4)",
+      "new": "MANIFEST_RECOGNIZERS.slice(0, 5)",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-set-apart-counted",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    if (!leftOut && recognizer.setsApart && setApartPath(entry.path)) continue;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts no candidate that its rule sets apart, nor a non-candidate",
+          "message": "AssertionError: expected 3 to be 1 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-secret-after-set-apart",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "if (!leftOut && recognizer.setsApart",
+      "new": "if (recognizer.setsApart",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-secret-path-only",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "secretOrUnder(entry.path.split('/'), isSecretPath)",
+      "new": "isSecretPath(entry.path)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "never makes a secret-matching top-level directory a domain (Scenario: A secret-matching top-level directory is never a domain)",
+          "message": "AssertionError: expected { units: 323, leftOut: +0, …(4) } to match object { units: 323, leftOut: 3, cards: 319 }"
+        }
+      ]
+    },
+    {
+      "id": "at-secret-not-left-out",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    if (unit.leftOut) { leftOut++; continue; }\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts a unit a secret detector hides (Scenario: Units a secret detector hides still count toward the trigger)",
+          "message": "AssertionError: expected { units: 305, leftOut: +0, …(4) } to match object { units: 305, leftOut: 10, cards: 295 }"
+        },
+        {
+          "test": "never makes a secret-matching top-level directory a domain (Scenario: A secret-matching top-level directory is never a domain)",
+          "message": "AssertionError: expected { units: 323, leftOut: +0, …(4) } to match object { units: 323, leftOut: 3, cards: 319 }"
+        }
+      ]
+    },
+    {
+      "id": "at-units-unsorted",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "return units.sort((a, b) => byCodeUnit(a.path, b.path));",
+      "new": "return units;",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "sc-deep-read-unscreened",
+      "file": "packages/polaris-dossier/src/size-coverage.ts",
+      "old": " && screen.screenPath(entry.path) === undefined && read.has(entry.path)",
+      "new": " && read.has(entry.path)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads no withheld or vendored path as deep-read",
+          "message": "AssertionError: expected 1 to be +0 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "sc-deep-read-vendored",
+      "file": "packages/polaris-dossier/src/size-coverage.ts",
+      "old": "entries.filter((entry) => firstParty(entry) && screen.screenPath",
+      "new": "entries.filter((entry) => screen.screenPath",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads no withheld or vendored path as deep-read",
+          "message": "AssertionError: expected 1 to be +0 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "sc-null-inspected-empty",
+      "file": "packages/polaris-dossier/src/size-coverage.ts",
+      "old": "  if (inspected === null) return null;\n  const read = new Set(inspected);",
+      "new": "  const read = new Set(inspected ?? []);",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "cards every unit with the split Unknown and readInDepth null (Scenario: With no discovery account every unit is carded)",
+          "message": "AssertionError: expected 'derived' to be 'unknown' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-read-nearest-not-stopped",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "      for (const unit of held) unit.read = true;\n      break;",
+      "new": "      for (const unit of held) unit.read = true;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "gives a deep-read file to the nearest unit only, and to each unit sharing its directory",
+          "message": "AssertionError: expected [ 'a/package.json', …(2) ] to deeply equal [ Array(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "at-read-one-of-dir",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "for (const unit of held) unit.read = true;",
+      "new": "held[0]!.read = true;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "gives a deep-read file to the nearest unit only, and to each unit sharing its directory",
+          "message": "AssertionError: expected [ 'a/package.json' ] to deeply equal [ Array(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "at-read-root-skipped",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "byDir.get(i === 0 ? '.' : segments.slice(0, i).join('/'))",
+      "new": "byDir.get(segments.slice(0, i).join('/'))",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-split-unknown-not-carded",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "if (deepRead !== null && unit.read)",
+      "new": "if (unit.read)",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-read-count-null-zero",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "readInDepth: deepRead === null ? null : readCount,",
+      "new": "readInDepth: readCount,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "cards every unit with the split Unknown and readInDepth null (Scenario: With no discovery account every unit is carded)",
+          "message": "AssertionError: expected { units: 320, leftOut: +0, …(4) } to match object { units: 320, readInDepth: null, …(1) }"
+        }
+      ]
+    },
+    {
+      "id": "at-split-always-derived",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "split: deepRead === null ? 'unknown' : 'derived',",
+      "new": "split: 'derived',",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "cards every unit with the split Unknown and readInDepth null (Scenario: With no discovery account every unit is carded)",
+          "message": "AssertionError: expected 'derived' to be 'unknown' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-read-list-unbounded",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "readUnits.slice(0, ATLAS_CARDS.listed)",
+      "new": "readUnits",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists at most 2000 units read in depth and counts the rest",
+          "message": "AssertionError: expected [ …(2003) ] to have a length of 2000 but got 2003"
+        }
+      ]
+    },
+    {
+      "id": "at-read-not-listed-zero",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "readInDepthNotListed: readUnits.length - readInDepth.length,",
+      "new": "readInDepthNotListed: 0,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists at most 2000 units read in depth and counts the rest",
+          "message": "AssertionError: expected +0 to be 3 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-name-any-fact",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    if (fact.fact !== 'package' && fact.fact !== 'module') continue;\n",
+      "new": "",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-name-last-fact",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "if (!names.has(key) && typeof name === 'string')",
+      "new": "if (typeof name === 'string')",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-name-other-rule",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "const key = `${fact.rule}\\u0000${fact.path}`;",
+      "new": "const key = `${NPM_RULE}\\u0000${fact.path}`;",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-name-not-withheld",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "return screen.isSecretPath(name) ? { name: null, nameState: 'withheld' } : { name, nameState: 'declared' };",
+      "new": "return { name, nameState: 'declared' };",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a name a detector matches as a path (Scenario: A name a secret detector matches as a path is withheld)",
+          "message": "AssertionError: expected { id: '_atlas-1', …(7) } to match object { Object (path, name, ...) }"
+        }
+      ]
+    },
+    {
+      "id": "at-name-withheld-shown",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "{ name: null, nameState: 'withheld' }",
+      "new": "{ name, nameState: 'withheld' }",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a name a detector matches as a path (Scenario: A name a secret detector matches as a path is withheld)",
+          "message": "AssertionError: expected { id: '_atlas-1', …(7) } to match object { Object (path, name, ...) }"
+        }
+      ]
+    },
+    {
+      "id": "at-name-unknown-guessed",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "if (name === undefined) return { name: null, nameState: 'unknown' };",
+      "new": "if (name === undefined) return { name: unit.path, nameState: 'declared' };",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "holds by the manifest condition alone and counts every unit",
+          "message": "AssertionError: expected { units: 320, leftOut: +0, …(4) } to deeply equal { units: 320, leftOut: +0, …(4) }"
+        },
+        {
+          "test": "shows the names a listed fact declares and Unknown past the 250 files read",
+          "message": "AssertionError: expected { id: '_atlas-250', …(7) } to match object { Object (path, name, ...) }"
+        }
+      ]
+    },
+    {
+      "id": "at-names-unknown-uncounted",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    if (nameState === 'unknown') namesUnknown++;\n    else if",
+      "new": "    if",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "holds by the manifest condition alone and counts every unit",
+          "message": "AssertionError: expected { units: 320, leftOut: +0, …(4) } to deeply equal { units: 320, leftOut: +0, …(4) }"
+        }
+      ]
+    },
+    {
+      "id": "at-names-withheld-uncounted",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    else if (nameState === 'withheld') namesWithheld++;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a name a detector matches as a path (Scenario: A name a secret detector matches as a path is withheld)",
+          "message": "AssertionError: expected +0 to be 1 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-dependents-scanned-zero",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "if (imports.state !== 'derived' || imports.scanned === 0) return null;",
+      "new": "if (imports.state !== 'derived') return null;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "gives every dependents count as Unknown where no import was read",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-dependents-self-counted",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    if (edge.from === edge.to) continue;\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts dependents as a floor from the listed edges, Unknown for a non-npm unit (Scenario: Dependents are a floor, or Unknown, never zero)",
+          "message": "AssertionError: expected 3 to be 2 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-dependents-not-distinct",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "into.size) : null,",
+      "new": "dependents.size) : null,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts dependents as a floor from the listed edges, Unknown for a non-npm unit (Scenario: Dependents are a floor, or Unknown, never zero)",
+          "message": "AssertionError: expected 1 to be 2 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-dependents-any-rule",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "dependents: unit.rule === NPM_RULE && dependents !== null",
+      "new": "dependents: dependents !== null",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts dependents as a floor from the listed edges, Unknown for a non-npm unit (Scenario: Dependents are a floor, or Unknown, never zero)",
+          "message": "AssertionError: expected { id: '_atlas-320', …(7) } to match object { domain: 'tools/', dependents: null }"
+        }
+      ]
+    },
+    {
+      "id": "at-dependents-absent-null",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "(into === undefined ? 0 : into.size)",
+      "new": "(into === undefined ? null : into.size)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "counts dependents as a floor from the listed edges, Unknown for a non-npm unit (Scenario: Dependents are a floor, or Unknown, never zero)",
+          "message": "AssertionError: expected null to be +0 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-root-domain-unlisted",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "if (at < 0) return ATLAS_ROOT_DOMAIN;",
+      "new": "if (at < 0) return ATLAS_UNLISTED_DOMAIN;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "orders domains root, listed directories, then those not listed (Scenario: Domains follow the derived structure's listing)",
+          "message": "AssertionError: expected [ 'apps/', …(1) ] to deeply equal [ 'Repository root', 'apps/', …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "at-unlisted-dir-domain",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "return listedDirs.has(top) ? `${top}/` : ATLAS_UNLISTED_DOMAIN;",
+      "new": "return `${top}/`;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "orders domains root, listed directories, then those not listed (Scenario: Domains follow the derived structure's listing)",
+          "message": "AssertionError: expected [ 'Repository root', 'apps/', 'zz/' ] to deeply equal [ 'Repository root', 'apps/', …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "at-domain-rank-root-last",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "domain === ATLAS_ROOT_DOMAIN ? [0, ''] :",
+      "new": "domain === ATLAS_ROOT_DOMAIN ? [3, ''] :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "orders domains root, listed directories, then those not listed (Scenario: Domains follow the derived structure's listing)",
+          "message": "AssertionError: expected [ 'apps/', …(2) ] to deeply equal [ 'Repository root', 'apps/', …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "at-domain-rank-unlisted-first",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "domain === ATLAS_UNLISTED_DOMAIN ? [2, ''] :",
+      "new": "domain === ATLAS_UNLISTED_DOMAIN ? [-1, ''] :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "orders domains root, listed directories, then those not listed (Scenario: Domains follow the derived structure's listing)",
+          "message": "AssertionError: expected [ …(3) ] to deeply equal [ 'Repository root', 'apps/', …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "dr-per-page-51",
+      "file": "packages/polaris-dossier/src/derive-rules.ts",
+      "old": "perPage: 50, listed: 2_000",
+      "new": "perPage: 51, listed: 2_000",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "pages one domain 50 to a page, every card on exactly one page",
+          "message": "AssertionError: expected [ 51, 51, 51, 51, 51, 51, 13 ] to deeply equal [ 50, 50, 50, 50, 50, 50, 19 ]"
+        }
+      ]
+    },
+    {
+      "id": "dr-listed-2001",
+      "file": "packages/polaris-dossier/src/derive-rules.ts",
+      "old": "perPage: 50, listed: 2_000",
+      "new": "perPage: 50, listed: 2_001",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists 2000 cards and keeps a domain the bound empties (Scenario: Past two thousand cards the rest are counted)",
+          "message": "AssertionError: expected [ { id: '_atlas-1', …(7) }, …(2000) ] to have a length of 2000 but got 2001"
+        },
+        {
+          "test": "lists at most 2000 units read in depth and counts the rest",
+          "message": "AssertionError: expected [ …(2001) ] to have a length of 2000 but got 2001"
+        }
+      ]
+    },
+    {
+      "id": "at-room-per-domain",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "Math.max(0, ATLAS_CARDS.listed - cards.length)",
+      "new": "ATLAS_CARDS.listed",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists 2000 cards and keeps a domain the bound empties (Scenario: Past two thousand cards the rest are counted)",
+          "message": "AssertionError: expected [ { id: '_atlas-1', …(7) }, …(2004) ] to have a length of 2000 but got 2005"
+        }
+      ]
+    },
+    {
+      "id": "at-domain-dropped-when-empty",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    domains.push({ domain, cards: held.length,",
+      "new": "    if (listed.length > 0) domains.push({ domain, cards: held.length,",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists 2000 cards and keeps a domain the bound empties (Scenario: Past two thousand cards the rest are counted)",
+          "message": "AssertionError: expected [ [ 'libs/', 2100, 100, 40 ] ] to deeply equal [ [ 'libs/', 2100, 100, 40 ], …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "at-domain-not-listed-zero",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "cardsNotListed: held.length - listed.length, pages: domainPages",
+      "new": "cardsNotListed: 0, pages: domainPages",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists 2000 cards and keeps a domain the bound empties (Scenario: Past two thousand cards the rest are counted)",
+          "message": "AssertionError: expected [ [ 'libs/', 2100, +0, 40 ], …(1) ] to deeply equal [ [ 'libs/', 2100, 100, 40 ], …(1) ]"
+        }
+      ]
+    },
+    {
+      "id": "at-cards-not-listed-zero",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    cardsNotListed: carded.length - cards.length,\n",
+      "new": "    cardsNotListed: 0,\n",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists 2000 cards and keeps a domain the bound empties (Scenario: Past two thousand cards the rest are counted)",
+          "message": "AssertionError: expected +0 to be 105 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-cards-count-listed",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "cards: carded.length, namesUnknown",
+      "new": "cards: cards.length, namesUnknown",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "lists 2000 cards and keeps a domain the bound empties (Scenario: Past two thousand cards the rest are counted)",
+          "message": "AssertionError: expected 2000 to be 2105 // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "at-ids-per-domain",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "id: `_atlas-${cards.length + 1}`",
+      "new": "id: `_atlas-${i + 1}`",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "at-index-not-a-page",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "const pages: string[] = [ATLAS_INDEX_PATH];",
+      "new": "const pages: string[] = [];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "pages one domain 50 to a page, every card on exactly one page",
+          "message": "AssertionError: expected [ 'atlas/1-1.html', …(6) ] to deeply equal [ 'atlas/index.html', …(7) ]"
+        },
+        {
+          "test": "lists 2000 cards and keeps a domain the bound empties (Scenario: Past two thousand cards the rest are counted)",
+          "message": "AssertionError: expected [ 'atlas/1-1.html', …(39) ] to have a length of 41 but got 40"
+        }
+      ]
+    },
+    {
+      "id": "at-throw-escapes",
+      "file": "packages/polaris-dossier/src/atlas.ts",
+      "old": "    return derive(inputs);\n  } catch (cause) {",
+      "new": "    return derive(inputs);\n  } catch (cause) { throw cause;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "returns the Unknown form, never throws, where the computation fails",
+          "message": "RangeError: x"
+        }
+      ]
+    },
+    {
+      "id": "rd-edges-scanned-unchecked",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": " || typeof scanned !== 'number' || !Number.isSafeInteger(scanned) || scanned < 0) return { state: 'unknown' };",
+      "new": ") return { state: 'unknown' };",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads the listed edges and scanned of the revision's record, and Unknown from anything else",
+          "message": "AssertionError: {\"scanned\":-1}: expected { state: 'derived', …(2) } to deeply equal { state: 'unknown' }"
+        }
+      ]
+    },
+    {
+      "id": "rd-edges-unvalidated",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "    if (!isRecord(edge) || typeof edge['from'] !== 'string' || typeof edge['to'] !== 'string') return { state: 'unknown' };\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads the listed edges and scanned of the revision's record, and Unknown from anything else",
+          "message": "AssertionError: {\"edges\":[{\"from\":\"a\",\"to\":4}]}: expected { state: 'derived', …(2) } to deeply equal { state: 'unknown' }"
+        }
+      ]
+    },
+    {
+      "id": "rd-edges-state-unchecked",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "if (member['state'] !== 'derived' || !Array.isArray(member['edges'])",
+      "new": "if (!Array.isArray(member['edges'])",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "reads the listed edges and scanned of the revision's record, and Unknown from anything else",
+          "message": "AssertionError: {\"state\":\"unknown\"}: expected { state: 'derived', …(2) } to deeply equal { state: 'unknown' }"
+        }
+      ]
+    },
+    {
+      "id": "rd-atlas-not-built",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": " salience, sizeMap, atlas, ...(edgeRelations",
+      "new": " salience, sizeMap, ...(edgeRelations",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "measures a public repository in first-party bytes from the object store",
+          "message": "AssertionError: expected undefined to deeply equal { …(4) }"
+        }
+      ]
+    },
+    {
+      "id": "ap-held-all-conditions",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": ".filter((c) => trigger.conditions[c] === 'holds')",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the index: its note, trigger, coverage line and domains table",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-trigger\">Trigger: <co…'"
+        },
+        {
+          "test": "links the index after the size and coverage page on contents.html, and states the atlas on that page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\">Atlas: publish…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-unknown-unmarked",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "<p class=\"atlas-state\" data-epistemic=\"unknown\" data-unknown-reason=\"${UNKNOWN_REASON}\">",
+      "new": "<p class=\"atlas-state\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "states an Unknown atlas, marked, on the coverage page (Scenario: A private repository's atlas rests on its counts)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\" data-epistemic…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-split-sentence-index-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "const split = member.split === 'unknown' ? SPLIT_SENTENCE : '';",
+      "new": "const split = '';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the split sentence on the index and every domain page, with no read-in-depth list (Scenario: With no discovery account)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-split\" data-epistemic…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-split-sentence-domain-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "<p class=\"atlas-pager\">${links}</p>${member.split === 'unknown' ? SPLIT_SENTENCE : ''}",
+      "new": "<p class=\"atlas-pager\">${links}</p>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the split sentence on the index and every domain page, with no read-in-depth list (Scenario: With no discovery account)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-split\" data-epistemic…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-read-count-shown-when-null",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "const read = c.readInDepth === null ? '' :",
+      "new": "const read = false ? '' :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the split sentence on the index and every domain page, with no read-in-depth list (Scenario: With no discovery account)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'Read in depth, as the authoring sessi…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-card-provenance-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "data-atlas-id=\"${escape(c.id)}\" data-provenance=\"derived\"",
+      "new": "data-atlas-id=\"${escape(c.id)}\"",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "marks every card and each of its elements derived",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<li class=\"atlas-card\" data-atlas-id=…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-path-provenance-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "<code class=\"atlas-path\" data-provenance=\"derived\">",
+      "new": "<code class=\"atlas-path\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "marks every card and each of its elements derived",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<li class=\"atlas-card\" data-atlas-id=…'"
+        },
+        {
+          "test": "shows a name past the files read as Unknown, never a guess",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<code class=\"atlas-path\" data-provena…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-rule-provenance-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "<span class=\"atlas-rule\" data-provenance=\"derived\">",
+      "new": "<span class=\"atlas-rule\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "marks every card and each of its elements derived",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<li class=\"atlas-card\" data-atlas-id=…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-name-unknown-unmarked",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "    : `<span class=\"atlas-name\" data-provenance=\"derived\" data-epistemic=\"unknown\" data-unknown-reason=\"${UNKNOWN_REASON}\">",
+      "new": "    : `<span class=\"atlas-name\" data-provenance=\"derived\" data-epistemic=\"inferred\">",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "shows a name past the files read as Unknown, never a guess",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<code class=\"atlas-path\" data-provena…'"
+        },
+        {
+          "test": "keeps a domain the bound empties, with None for its pages, and shows a withheld name (Scenario: Past two thousand cards)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span class=\"atlas-name\" data-provena…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-withheld-as-unknown",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "c.nameState === 'withheld' ? 'Name: withheld.' : 'Name: Unknown.'",
+      "new": "'Name: Unknown.'",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "keeps a domain the bound empties, with None for its pages, and shows a withheld name (Scenario: Past two thousand cards)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span class=\"atlas-name\" data-provena…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-dependents-unknown-zero",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": ">Dependents: Unknown.</span>",
+      "new": ">Dependents: at least 0.</span>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "marks every card and each of its elements derived",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<li class=\"atlas-card\" data-atlas-id=…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-dependents-not-floor",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": ">Dependents: at least ${c.dependents}.</span>",
+      "new": ">Dependents: ${c.dependents}.</span>",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "marks every card and each of its elements derived",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<span class=\"atlas-dependents\" data-p…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-cards-of-every-page",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "member.cards.filter((c) => c.page === path)",
+      "new": "member.cards",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "puts every card on exactly one domain page, 50 to a page (Scenario: Three hundred and twenty packages take atlas pages)",
+          "message": "AssertionError: expected true to be false // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "ap-prev-on-first",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "...(i === 0 ? [] :",
+      "new": "...(false ? [] :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "(suite) apps/three-surface-poc/src/polaris-generation/dossier-atlas.test.ts",
+          "message": "Cannot read properties of undefined (reading 'slice')"
+        }
+      ]
+    },
+    {
+      "id": "ap-next-on-last",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "...(i === domain.pages.length - 1 ? [] :",
+      "new": "...(false ? [] :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "(suite) apps/three-surface-poc/src/polaris-generation/dossier-atlas.test.ts",
+          "message": "Cannot read properties of undefined (reading 'slice')"
+        }
+      ]
+    },
+    {
+      "id": "ap-none-empty",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "d.pages.length === 0 ? 'None' :",
+      "new": "d.pages.length === 0 ? '' :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "keeps a domain the bound empties, with None for its pages, and shows a withheld name (Scenario: Past two thousand cards)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<tr><th scope=\"row\">tools/</th><td>5<…'"
+        }
+      ]
+    },
+    {
+      "id": "ap-read-list-on-unknown",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "const readList = member.split === 'unknown' ? '' :",
+      "new": "const readList = false ? '' :",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the split sentence on the index and every domain page, with no read-in-depth list (Scenario: With no discovery account)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' not to contain '<h2>Read in depth</h2>'"
+        }
+      ]
+    },
+    {
+      "id": "ap-read-not-listed-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-atlas.ts",
+      "old": "${member.readInDepthNotListed === 0 ? '' :",
+      "new": "${true ? '' :",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "pg-note-unchanged",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-size-coverage.ts",
+      "old": "'The tier chooses nothing but whether atlas pages are published: no session, scout or brief depends on it.'",
+      "new": "'The tier chooses nothing yet: no session, scout, brief or page depends on it.'",
+      "killed": false,
+      "failedTests": []
+    },
+    {
+      "id": "pg-line-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-size-coverage.ts",
+      "old": "const atlasState = atlas === undefined ? '' : atlasLine(atlas);",
+      "new": "const atlasState = '';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "links the index after the size and coverage page on contents.html, and states the atlas on that page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\">Atlas: publish…'"
+        },
+        {
+          "test": "states a not-triggered atlas on the coverage page and publishes nothing else (Scenario: A small tree takes no atlas)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\">Atlas: not pub…'"
+        },
+        {
+          "test": "states an Unknown atlas, marked, on the coverage page (Scenario: A private repository's atlas rests on its counts)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\" data-epistemic…'"
+        }
+      ]
+    },
+    {
+      "id": "pg-line-dropped-unknown-form",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-size-coverage.ts",
+      "old": "return `${open}${atlasState}<p class",
+      "new": "return `${open}<p class",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "links the index after the size and coverage page on contents.html, and states the atlas on that page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\">Atlas: publish…'"
+        },
+        {
+          "test": "states a not-triggered atlas on the coverage page and publishes nothing else (Scenario: A small tree takes no atlas)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\">Atlas: not pub…'"
+        },
+        {
+          "test": "states an Unknown atlas, marked, on the coverage page (Scenario: A private repository's atlas rests on its counts)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\" data-epistemic…'"
+        }
+      ]
+    },
+    {
+      "id": "site-index-not-in-contents",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "...(atlasPages === undefined ? [] : [ATLAS_PAGE])];",
+      "new": "];",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "links the index after the size and coverage page on contents.html, and states the atlas on that page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<li><a href=\"reference/coverage.html\"…'"
+        }
+      ]
+    },
+    {
+      "id": "site-pages-on-not-triggered",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "const atlasPages = atlas?.state === 'derived' ? atlas : undefined;",
+      "new": "const atlasPages = atlas as never;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "renders a declaration refusal as Unknown and an independent readable observation as Observed",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a source refusal as Unknown and an independent readable observation as Observed",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a undetermined refusal as Unknown and an independent readable observation as Observed",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders every quotation as the bytes Syzygy located in the blob it read now, with an RFC7-10 anchor",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "lands every ranged reading citation on its first kept line and keeps the unranged fallback",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "labels blocks by the agent's label, the counted review and screening, and keeps the pages and machine view in parity per tuple",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "shows no label token in the block text of a narrative page, and keeps every one for the evidence view",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "carries the legend and the evidence-view target once per narrative page and map page, and the redaction legend elsewhere",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "gives each block an evidence note whose values equal its machine attributes",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "says in each citation pop which lines of which file the mark cites",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "puts the evidence view in the rendered-design packet: each narrative page holds both views",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a checked v4 draft's Poles: the why section on the landing page, the other Pole on its own page, in the design packet too",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "counts in the appendix what the machine view counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "discloses declaration and screening evidence without treating historical launch records as authority",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keeps actual agent transmissions unobserved in the disclosure",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "carries the one sentence and the machine disclosure on every page, the human disclosure in the appendix, and one review-status region per page holding no claim",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "says on the sources list why the agent reports choosing each source, Inferred, never a secret-named path (syzygy-pdja.15)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "names a path both denied and matched by a secret detector on no page, counting it as not named (syzygy-8hm6)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "says on the sources list which pages cite each source and how often (syzygy-pdja.15)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "folds how the dossier was made under one About this run entry, the last of the navigation, apart from the subject, open on the pages it holds (syzygy-pdja.13, syzygy-5dhm.136)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "folds exactly the pages the one page-class definition classes as run pages (scripts/dossier_page_classes.json, syzygy-5dhm.136)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders an attributed editorial draft without an RFC7-20 reading act",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "withholds a quotation from a file screening excludes and renders its block Unknown, with no source page for that file",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders screened documentation without a legacy class grant null",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders screened documentation without a legacy class grant \"code-content\"",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "suppresses a private unknown-class blob identifier on every page and in the source population",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keeps policy classification independent of a stale provider statement",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders an exempt body only through a renderer that declares the page-sink contract and pages that carry the CSP",
+          "message": "AssertionError: expected { ok: false, refusal: { …(5) } } to match object { ok: false, refusal: { …(2) } }"
+        },
+        {
+          "test": "rescans a cited body with its path, so a detector of agent text alone asks nothing of a Stage-1 body",
+          "message": "AssertionError: expected { ok: false, refusal: { …(5) } } to match object { ok: true }"
+        },
+        {
+          "test": "draws retained spans with original coordinates and markers while withholding only the removed line",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "rescans a redacted exempt body over its complete body where the page sink is unconfirmed, and states no withheld text",
+          "message": "AssertionError: expected { ok: false, refusal: { …(5) } } to match object { ok: false, refusal: { …(2) } }"
+        },
+        {
+          "test": "loads the screen for the run's repository and pinned commit",
+          "message": "AssertionError: expected { ok: false, refusal: { …(5) } } to match object { ok: true }"
+        },
+        {
+          "test": "writes each render into a new numbered site directory and never over an earlier one",
+          "message": "Error: render refused"
+        },
+        {
+          "test": "labels selection history Inferred and the current pin and policy check Observed",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "is the `render` command of the CLI, which refuses when the composition root injects no renderer",
+          "message": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "test": "shows, names and sends nothing the predecessor withheld, for every kind of path and both bodies",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws each figure once, on its home page: the overview after its introduction, a deep dive and a section ahead of their prose",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws a figure homed on a deep dive with no page of its own in that deep dive's section",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws a v5 figure homed on a section exactly as a v4 draft's `sectionId` draws it",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders each withheld item Unknown in Syzygy's words with its count, and none of the agent's text for it",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keeps a block citing a withheld span beside an admitted one, counting the withheld span",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "withholds an item whose span touches a redacted line, and keeps one over surviving lines of the same file",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a list repeating a diagram collapsed, with Syzygy's summary and its Unknown count",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders an uncited judgement Inferred with its mark where the counted review finds it advisory",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keeps an uncited judgement Unknown while no counted review finds it advisory",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "builds the design packet from the latest site, outside the review-status region, byte for byte, and names its digest at render",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "hands a design review session the packet under the sessions root with its own prompt",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keeps a counted design review through a render that changes only the review-status region",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "retires a counted design review when a render changes anything outside the region",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "refuses the render where the brief record names a pack this Syzygy does not ship, or its standards cannot be read, and writes no site",
+          "message": "AssertionError: expected { ok: false, refusal: { …(5) } } to match object { ok: false, refusal: { …(2) } }"
+        },
+        {
+          "test": "refuses a render whose statement of the design review leaks outside the region, and writes no site",
+          "message": "AssertionError: expected { ok: false, refusal: { …(5) } } to match object { ok: false, refusal: { …(2) } }"
+        },
+        {
+          "test": "counts a validated design verdict only once its launch form is recorded",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "states a counted review that declares the pages not ready beside its blocking finding",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with a page without a row, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with a row for a page the packet does not hold, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with two rows for one page, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with a finding on a file the packet does not hold, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with a stale packet digest, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with the authoring session's identifier, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with a quotation in a reason, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with readiness beside a blocking finding, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with readiness beside a deficient page, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records and refuses a design verdict with a fidelity verdict's shape, which never counts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "refuses a design verdict whose names are secret-shaped, with a schema problem at each naming no value, and no output carries any",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "refuses to check a design verdict, and writes nothing, when the screen its names are screened with cannot be loaded (syzygy-3efd.96)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "refuses a design verdict whose prose alone is secret-shaped, and neither its frozen bytes nor its record carries it (syzygy-3efd.96)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "records a validated design verdict, with what it observed and what stays Inferred, and a stored site altered since is a stale packet",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "refuses a design packet from a site holding anything but the renderer's files, and an unknown kind",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "names an excluded cited file alike in two renders of the same subject",
+          "message": "Error: render refused"
+        },
+        {
+          "test": "version 8, public: an excluded cited blob's object id is on the pages and in the source population: true",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "version 8, private: an excluded cited blob's object id is on the pages and in the source population: false",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keys an excluded cited file by the run, the pinned revision and its path alone, never its body or object",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "drives the design review through the CLI",
+          "message": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "test": "numbers each page's sources [1], [2] in first-cited order, keeping the identifier in data-source-id only",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws complete backtick pairs in agent prose as inline code and leaves an unpaired backtick literal",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "carries the soft dark theme with a light variant and tinted callouts",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws a section's diagrams before its blocks on an operator-agent page",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keeps the record at check and draws the figure Observed with rule and version, publishing the record unchanged",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders every derived element Unknown (no-currency-bound-declared) where no adopted policy applies",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders every derived element Unknown (stale-beyond-currency-bound) for a record of another revision or with facts not re-derived",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "states Not established with no figure, list or published record where no record was kept, the record is Unknown, or the render cannot list the tree",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "derives no size or object id for a private repository, and names no secret-matching path",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "measures a public repository in first-party bytes from the object store",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders every size Unknown, never 0, where the size read refuses (mutation round 1)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "counts the directory map from the tree, never the record, and marks its line Unknown where the record's files alone was edited",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "never takes a manifest fact from the stored check record: a planted manifestFacts member reaches no map or machine view",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "tells an entry that is no readable record, or a path that cannot be examined, apart from no entry, in both pages and both states (version 2.10)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keeps an authored figure matching a derived fact dashed and curated, and a draft cannot set Observed",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "publishes and draws nothing of a kept record edited after check: an added member, a secret-matching path or a foreign repository",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "publishes and draws nothing of a record naming a directory the tree does not hold, or a rule other than top-level-unit version 1 (versions 2.8, 2.10)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws twelve, lists 250 and counts the rest end to end for a tree of more than 250 top-level directories",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "is stable across renders of one draft revision, and two checks of the same bytes differ only in capturedAt",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "builds the fidelity packet and renders the whole site on that revision, where version 2.7 refused both",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a code-read thesis under Syzygy's line, immediately before the introduction's block and outside it, and says so in machine.json",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders no line for a stated thesis, and machine.json says so",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders no line for a none thesis, and machine.json says so",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders no line beside a withheld introduction, and machine.json says the line did not render",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "a v5 or earlier draft has no thesisBasis member in machine.json and no line",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a graph diagram of a v7 draft byte for byte as the same diagram of a v6 draft, on every page, with no figure-kind style",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a sequence and a swimlane in their two forms, with figureStructures in machine.json and the style on their page alone",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders each subsection after its section's paragraphs under an h3, its answer first, and the contents list before the first section of index.html",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "puts the contents list on a Pole page after its heading, with no item for the why back-link, no list in a section that renders no content, and subsections before deep-dive links",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "reads a section's title over its subsections' claims too, and a subsection's title over its paragraphs as well as its answer",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws a v8 draft's sequence figure as a v7 draft's, in its two forms",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders no subsection, contents list or their style on any page while the draft layer is withheld",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "escapes a section title in the contents list as its heading does",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders no subsection, list or style for a section that is not produced",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a v8 draft without subsections byte for byte as the same v7 draft, on every page, with no subsection style or contents list",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "displays the written glossary terms as definitions, with one first-use link and one index entry per term",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "still links the earlier hyphenated glossary term from its space-separated form",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws the routes after the overview, each step with its label, its source, its file and lines, and indexes what they name",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "sends a step that names a deep dive to that deep dive's page",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "keeps a backticked span the path detector matches out of the index, pairing backticks inside each prose segment",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "a draft with no routes renders, and its find-by-task page says so",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "withholds a step whose cited file is withheld, and never names a path a secret detector matches on either page",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "places the named graph first after the header, including with open questions (false)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "places the named graph first after the header, including with open questions (true)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders the reasoned omission as its own overview claim and requires its own fidelity entry",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "marks a legitimate figure notice first and withholds the hero and its identity with the draft layer",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "does not add a hero member or marker to an earlier stored draft",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a v13 draft carrying questionKinds as the same draft without it, but for the draft's digests",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws a Pole's marked block once, in a callout before its sections, linked to its section, and says none was found on a Pole that says why",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws the callout on the landing page, before the sections, for a draft with no Poles",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "lifts only a supported Inferred block: an Unknown, a withheld or a detector-matched marked block stays in its section",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "draws a v14 draft's marked block in the same callout as the same draft at v13 (version 2.33, R84 finding 4)",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "renders a v13 draft without marks as the same v10 draft, page for page",
+          "message": "Error: the renderer refused the run: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "states a not-triggered atlas on the coverage page and publishes nothing else (Scenario: A small tree takes no atlas)",
+          "message": "TypeError: Cannot read properties of undefined (reading 'readInDepth')"
+        },
+        {
+          "test": "states an Unknown atlas, marked, on the coverage page (Scenario: A private repository's atlas rests on its counts)",
+          "message": "TypeError: Cannot read properties of undefined (reading 'readInDepth')"
+        }
+      ]
+    },
+    {
+      "id": "site-domain-pages-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "    for (const page of atlasDomainPages(atlasPages)) add(page.path, 1, page.title, page.main);\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "puts every card on exactly one domain page, 50 to a page (Scenario: Three hundred and twenty packages take atlas pages)",
+          "message": "AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+        },
+        {
+          "test": "marks every card and each of its elements derived",
+          "message": "AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+        },
+        {
+          "test": "shows a name past the files read as Unknown, never a guess",
+          "message": "AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+        },
+        {
+          "test": "links pages to their neighbours and the index",
+          "message": "AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+        },
+        {
+          "test": "carries the member exactly in machine.json and the pages in its pages list",
+          "message": "AssertionError: expected '[\"index.html\",\"find-by-task.html\",\"na…' to contain 'atlas/1-1.html'"
+        },
+        {
+          "test": "carries the split sentence on the index and every domain page, with no read-in-depth list (Scenario: With no discovery account)",
+          "message": "AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+        },
+        {
+          "test": "keeps a domain the bound empties, with None for its pages, and shows a withheld name (Scenario: Past two thousand cards)",
+          "message": "AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+        }
+      ]
+    },
+    {
+      "id": "site-machine-dropped",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "      ...(atlas === undefined ? {} : { atlas: atlasMachine(atlas) }),\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "measures a public repository in first-party bytes from the object store",
+          "message": "AssertionError: expected undefined to deeply equal { …(4) }"
+        },
+        {
+          "test": "carries the member exactly in machine.json and the pages in its pages list",
+          "message": "AssertionError: expected undefined to deeply equal { …(13) }"
+        },
+        {
+          "test": "states a not-triggered atlas on the coverage page and publishes nothing else (Scenario: A small tree takes no atlas)",
+          "message": "AssertionError: expected undefined to deeply equal { …(4) }"
+        }
+      ]
+    },
+    {
+      "id": "site-coverage-no-atlas",
+      "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+      "old": "sizeCoverage.derived.revision, atlas));",
+      "new": "sizeCoverage.derived.revision));",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "links the index after the size and coverage page on contents.html, and states the atlas on that page",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\">Atlas: publish…'"
+        },
+        {
+          "test": "states a not-triggered atlas on the coverage page and publishes nothing else (Scenario: A small tree takes no atlas)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\">Atlas: not pub…'"
+        },
+        {
+          "test": "states an Unknown atlas, marked, on the coverage page (Scenario: A private repository's atlas rests on its counts)",
+          "message": "AssertionError: expected '<!doctype html><html lang=\"en\"><head>…' to contain '<p class=\"atlas-state\" data-epistemic…'"
+        }
+      ]
+    }
+  ],
+  "killed": 75,
+  "killedByAssertion": 70,
+  "total": 88,
+  "equivalent": 0,
+  "survivedNotEquivalent": [
+    "at-unknown-map-false",
+    "at-no-listing-derived",
+    "at-five-recognizers",
+    "at-secret-after-set-apart",
+    "at-units-unsorted",
+    "at-read-root-skipped",
+    "at-split-unknown-not-carded",
+    "at-name-any-fact",
+    "at-name-last-fact",
+    "at-name-other-rule",
+    "at-ids-per-domain",
+    "ap-read-not-listed-dropped",
+    "pg-note-unchanged"
+  ]
+}

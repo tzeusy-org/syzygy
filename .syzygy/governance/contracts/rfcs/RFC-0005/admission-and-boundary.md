@@ -22,7 +22,7 @@ nothing.
 **Package:** module 1 of 3 of the RFC 0005 contract package. Index, clause map,
 lookup rule, package-spanning integration and the package question list:
 `README.md`. Rationale, amendment history, alternatives, and answered §8
-questions: `../../history/RFC-0005-history.md`.
+questions: `.syzygy/governance/contracts/candidates/history/RFC-0005-history.md`.
 
 **Serves:** SEC-1, SEC-4, SEC-5; VIS-5 (adapter authorization); VIS-7/trust
 floor. Implements SDR §5 q8's machine-client half and owner decisions **B9**
@@ -580,7 +580,7 @@ credential and nothing else, with no device or network-layer binding. The
 consequence is binding in RFC5-4 (declared maximum lifetime; undeclared = no
 persistence beyond the process; immediate owner-initiated revocation) and is
 the **entire** remaining mitigation. Question as posed and answer verbatim:
-`../../history/RFC-0005-history.md` §q2.
+`.syzygy/governance/contracts/candidates/history/RFC-0005-history.md` §q2.
 
 **q5. Rotation overlap default — OPEN.** RFC5-6 lets the owner declare an
 overlap window per rotation. Should the default be zero (strict) or a bounded
@@ -591,7 +591,7 @@ decision B4).** The **stronger form** is taken: revocation forces a new
 identified evaluation rather than waiting for the next human-triggered one;
 RFC2-4 is unweakened because the security act *schedules* an evaluation
 rather than mutating a claim. Binding in RFC5-11. Question as posed and answer
-verbatim: `../../history/RFC-0005-history.md` §q6.
+verbatim: `.syzygy/governance/contracts/candidates/history/RFC-0005-history.md` §q6.
 
 ---
 

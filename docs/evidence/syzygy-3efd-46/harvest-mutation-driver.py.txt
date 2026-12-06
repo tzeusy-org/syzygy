@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""syzygy-3efd.46 mutation run: each mutant replaces `old` with `new` once in its file, runs the tests, records kills, restores."""
+import json, pathlib, subprocess, sys, os
+
+W = pathlib.Path(sys.argv[1]); OUT = pathlib.Path(sys.argv[2])
+HV = 'packages/polaris-dossier/src/harvests.ts'
+SP = 'packages/polaris-dossier/src/shape-packs.ts'
+RT = 'packages/polaris-dossier/src/reference-tables.ts'
+MF = 'packages/polaris-dossier/src/manifest-facts.ts'
+CK = 'packages/polaris-dossier/src/check.ts'
+UNIT = ['packages/polaris-dossier/src/harvests.test.ts', 'packages/polaris-dossier/src/shape-packs.test.ts',
+        'packages/polaris-dossier/src/reference-tables.test.ts', 'packages/polaris-dossier/src/manifest-facts.test.ts']
+CHECK = ['packages/polaris-dossier/src/check.test.ts', '-t', 'harvest|reference tables|injected pack']
+M = [
+ # The decision-record gate.
+ ('gate-denied-not-withheld', HV, "if (excluded === 'denied-path' || excluded === 'unknown-extraction-class') return 'withheld';", "if (excluded === 'denied-path') return 'withheld';"),
+ ('gate-any-extension', HV, "const MARKDOWN = /\\.mdx?$/u;", "const MARKDOWN = /\\.(?:mdx?|rst)$/u;"),
+ ('gate-any-class', HV, "&& screen.contentClass(path) === 'governance-text' ? undefined", "? undefined"),
+ ('gate-dropped', HV, "...(records ? { gate: decisionGate } : {})", "...({})"),
+ ('gate-after-set-apart-moved', MF, "    if (rule.setsApart && setApartPath(path)) { setApart++; continue; }\n    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n",
+  "    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n    if (rule.setsApart && setApartPath(path)) { setApart++; continue; }\n"),
+ ('complete-ignores-withheld', HV, "complete: clean && disposed.withheld === 0", "complete: clean"),
+ ('complete-ignores-unknown', HV, "const clean = disposed.secretPathsLeftOut === 0 && unknown === 0 && valuesLeftOut === 0;", "const clean = disposed.secretPathsLeftOut === 0 && valuesLeftOut === 0;"),
+ ('complete-ignores-values', HV, "&& unknown === 0 && valuesLeftOut === 0;", "&& unknown === 0;"),
+ # Bounds.
+ ('reads-not-shared', HV, "REFERENCE_READ_LIMIT - reads)", "REFERENCE_READ_LIMIT - 0)"),
+ ('reads-not-accumulated', HV, "    reads += disposed.toRead.length;\n", ""),
+ ('harvests-listed-9', HV, "export const HARVESTS_LISTED = 8;", "export const HARVESTS_LISTED = 9;"),
+ ('seeds-listed-65', HV, "export const SEEDS_LISTED = 64;", "export const SEEDS_LISTED = 65;"),
+ ('files-listed-all', HV, "files: files.slice(0, INFRA_READ_LIMIT)", "files"),
+ ('check-reads-dropped', CK, "harvests = await deriveHarvests(selected, packInputs, derivedTables.reads);", "harvests = await deriveHarvests(selected, packInputs, 0);"),
+ ('check-unknown-dropped', CK, "      if (packSet.some(declaresHarvester)) harvests = harvestsUnknown(cause.reason);\n", ""),
+ ('check-member-dropped', CK, "    ...(harvests === undefined ? {} : { harvests }),\n", ""),
+ ('empty-member-not-absent', HV, "  if (declared.length === 0) return undefined;\n", ""),
+ # Markdown reading.
+ ('front-matter-read', HV, "    for (let i = 0; i <= end; i++) hidden[i] = true;\n", ""),
+ ('front-matter-dots-ignored', HV, "(line.text === '---' || line.text === '...')", "(line.text === '---')"),
+ ('comment-read', HV, "    if (open >= 0) { hidden[i] = true; inComment = !line.text.includes('-->', open + 4); }", "    if (open >= 0) { inComment = !line.text.includes('-->', open + 4); }"),
+ ('comment-one-line-runs-on', HV, "inComment = !line.text.includes('-->', open + 4);", "inComment = true;"),
+ ('fence-read', HV, "    if (isFencedAt(recognition, line.start)) { hidden[i] = true; continue; }\n", ""),
+ ('closing-hashes-any', HV, "text = trimSpaceTab(text.replace(/[ \\t]#+$/u, ''));", "text = trimSpaceTab(text.replace(/#+$/u, ''));"),
+ ('closing-hashes-kept', HV, "  if (/^#+$/u.test(text)) text = '';\n  else text = trimSpaceTab(text.replace(/[ \\t]#+$/u, ''));\n", ""),
+ ('atx-no-space-needed', HV, "const ATX = /^ {0,3}(#{1,6})(?:[ \\t]|$)/u;", "const ATX = /^ {0,3}(#{1,6})/u;"),
+ ('atx-any-indent', HV, "const ATX = /^ {0,3}(#{1,6})(?:[ \\t]|$)/u;", "const ATX = /^ *(#{1,6})(?:[ \\t]|$)/u;"),
+ ('title-any-level', HV, "if (!titleSeen && heading.level === 1)", "if (!titleSeen)"),
+ ('title-skips-empty', HV, "if (!titleSeen && heading.level === 1) { titleSeen = true; if (heading.text !== '') title", "if (!titleSeen && heading.level === 1 && heading.text !== '') { titleSeen = true; title"),
+ ('status-case-kept', HV, "text.replace(/[A-Z]/gu, (c) => c.toLowerCase()) === 'status'", "text === 'Status'"),
+ ('status-last-heading', HV, "if (statusAt < 0 && isStatus(heading.text)) statusAt = i;", "if (isStatus(heading.text)) statusAt = i;"),
+ ('status-heading-allowed', HV, "!hidden[next] && atxHeading(lines[next]!.text) === undefined", "!hidden[next]"),
+ ('status-fence-allowed', HV, "if (next >= 0 && !hidden[next] && atxHeading", "if (next >= 0 && atxHeading"),
+ ('status-untrimmed', HV, "status = { text: trimSpaceTab(lines[next]!.text), line: next + 1 }", "status = { text: lines[next]!.text, line: next + 1 }"),
+ ('lines-lf-only', HV, "    if (c !== 0x0d && c !== 0x0a) continue;", "    if (c !== 0x0a) continue;"),
+ ('title-unchecked', HV, "const titleRefused = refusedValue(record.title.text);", "const titleRefused = false;"),
+ ('status-unchecked', HV, "const statusRefused = record.status !== null && refusedValue(record.status.text);", "const statusRefused = false;"),
+ ('cards-unsorted', HV, "const cards = outcomes.flatMap((o) => o.cards).sort((a, b) => byCodeUnit(a.path, b.path));", "const cards = outcomes.flatMap((o) => o.cards);"),
+ # Navigation.
+ ('nav-dup-anywhere', HV, "path.length < route.length && path.every", "path.length <= route.length + 1 && path.every"),
+ ('nav-dup-none', HV, "  if (parsed.duplicates.some(onTheWay)) return { ok: false, parseFault: 'duplicate-key' };\n", ""),
+ ('nav-two-members', HV, "if (item.entries.length !== 1) { walk.fieldType = true; continue; }", "if (item.entries.length === 0) { walk.fieldType = true; continue; }"),
+ ('nav-any-value', HV, "if (value.kind !== 'string' && value.kind !== 'array') { walk.is(value, 'string'); continue; }", ""),
+ ('nav-not-list-ok', HV, "if (node !== undefined && walk.is(node, 'array')) {", "if (node !== undefined && node.kind === 'array') {"),
+ ('nav-depth-unbounded', HV, "if (parsed.beyond || walk.beyond || deep) return", "if (parsed.beyond || walk.beyond) return"),
+ ('nav-beyond-first', HV, "  if (walk.fieldType) return { ok: false, parseFault: 'field-type' };\n  if (parsed.beyond || walk.beyond || deep) return { ok: false, parseFault: 'beyond-reader' };\n  return { ok: true, entries };",
+  "  if (parsed.beyond || walk.beyond || deep) return { ok: false, parseFault: 'beyond-reader' };\n  if (walk.fieldType) return { ok: false, parseFault: 'field-type' };\n  return { ok: true, entries };"),
+ ('nav-untitled-uncounted', HV, "if (item === 'untitled') untitled++;", "if (item === 'untitled') leftOut += 0;"),
+ ('nav-name-unchecked', HV, "else if (refusedValue(item.name)) leftOut++;", "else if (false) leftOut++;"),
+ ('nav-class-fixed', HV, "path: entry.path, class: contentClass });", "path: entry.path, class: 'governance-text' });"),
+ ('nav-unparsed-fault-dropped', HV, "unknownReason: 'unparsed', parseFault, facts: null", "unknownReason: 'unparsed', parseFault: null, facts: null"),
+ # The fourth format.
+ ('v4-recognizers-least-one', SP, "const least = format === SHAPE_PACK_FORMAT_V4 ? 0 : 1;", "const least = 1;"),
+ ('v4-recognizers-not-checked', SP, "    ?? (keys === PACK_KEYS_V3 || keys === PACK_KEYS_V4 ? recognizersRefusal(value['recognizers'], format, ids) : undefined)\n", "    ?? (keys === PACK_KEYS_V3 ? recognizersRefusal(value['recognizers'], format, ids) : undefined)\n"),
+ ('harvesters-not-checked', SP, "    ?? (keys === PACK_KEYS_V4 ? harvestersRefusal(value['harvesters'], ids) : undefined);", ";"),
+ ('harvesters-five', SP, "const HARVESTER_LIMIT = 4;", "const HARVESTER_LIMIT = 5;"),
+ ('harvesters-empty', SP, "if (!Array.isArray(list) || list.length === 0 || list.length > HARVESTER_LIMIT) return `a shape pack of format ${SHAPE_PACK_FORMAT_V4}", "if (!Array.isArray(list) || list.length > HARVESTER_LIMIT) return `a shape pack of format ${SHAPE_PACK_FORMAT_V4}"),
+ ('harvester-ids-separate', SP, "?? (keys === PACK_KEYS_V4 ? harvestersRefusal(value['harvesters'], ids) : undefined);", "?? (keys === PACK_KEYS_V4 ? harvestersRefusal(value['harvesters'], new Set()) : undefined);"),
+ ('harvester-keys-loose', SP, "if (Object.keys(harvester).join(',') !== keys.join(','))", "if (false)"),
+ ('harvester-rows-hash', SP, "rows.every((name) => memberName(name) && name !== '#')", "rows.every((name) => memberName(name))"),
+ ('harvester-format-any', SP, "if (typeof harvester['format'] !== 'string' || !RECOGNIZER_FORMATS.includes(harvester['format']))", "if (typeof harvester['format'] !== 'string')"),
+ ('harvester-path-any', SP, "if (!isPathPattern(harvester['path'])) return `harvester", "if (typeof harvester['path'] !== 'string') return `harvester"),
+ ('encode-drops-harvesters', SP, "...(pack.format === SHAPE_PACK_FORMAT_V4 ? { harvesters:", "...(false ? { harvesters:"),
+ # R46-CODE finding 1 (round 3): the gate moved after the dispositions that name a path; the first is the reviewer's mutant A.
+ ('gate-after-symlink', MF, "    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    if (candidate.mode === '120000') { unread.push(unknownFile(path, 'symbolic-link', false).entry); continue; }\n",
+  "    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    if (candidate.mode === '120000') { unread.push(unknownFile(path, 'symbolic-link', false).entry); continue; }\n    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n"),
+ ('gate-after-path-not-citable', MF, "    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n",
+  "    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }\n    const gated = rule.gate?.(path);\n    if (gated === 'withheld') { withheld++; continue; }\n    if (gated === 'otherClass') { otherClass++; continue; }\n"),
+ ('v4-tables-not-derived', RT, "(pack.format === SHAPE_PACK_FORMAT_V3 || pack.format === SHAPE_PACK_FORMAT_V4) && (pack.recognizers", "pack.format === SHAPE_PACK_FORMAT_V3 && (pack.recognizers"),
+]
+
+def vitest(args, out):
+    env = {**os.environ, 'TMPDIR': os.environ.get('TMPDIR', '/home/orca/.tmp/c46')}
+    subprocess.run(['npx', 'vitest', 'run', *args, '--reporter=json', f'--outputFile={out}'], cwd=W, env=env, capture_output=True, text=True)
+    data = json.loads(out.read_text()); out.unlink()
+    failed = [{'test': a['title'], 'message': (a.get('failureMessages') or [''])[0].split('\n')[0][:240]}
+              for f in data['testResults'] for a in f['assertionResults'] if a['status'] == 'failed']
+    files_failed = [f['name'] for f in data['testResults'] if f['status'] == 'failed' and not f['assertionResults']]
+    passed = sum(1 for f in data['testResults'] for a in f['assertionResults'] if a['status'] == 'passed')
+    return failed, files_failed, passed
+
+def run():
+    a = vitest(UNIT, W / '.mut46-unit.json')
+    b = vitest(CHECK, W / '.mut46-check.json')
+    return a[0] + b[0], a[1] + b[1], a[2] + b[2]
+
+base_failed, base_files, total = run()
+assert not base_failed and not base_files and total > 0, (base_failed, base_files, total)
+ONLY = set(sys.argv[3].split(',')) if len(sys.argv) > 3 and sys.argv[3] else None
+ROUND = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+results = []
+for mid, rel, old, new in M:
+    if ONLY is not None and mid not in ONLY:
+        continue
+    p = W / rel; orig = p.read_text()
+    assert orig.count(old) == 1, (mid, orig.count(old))
+    p.write_text(orig.replace(old, new, 1))
+    try:
+        failed, files_failed, n = run()
+    finally:
+        p.write_text(orig)
+    killed = bool(failed) or bool(files_failed)
+    results.append({'id': mid, 'file': rel, 'old': old, 'new': new, 'killed': killed, 'failedTests': failed[:4], 'filesFailedToLoad': files_failed})
+    print(mid, 'killed' if killed else 'SURVIVED', len(failed), flush=True)
+head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=W, capture_output=True, text=True).stdout.strip()
+OUT.write_text(json.dumps({'format': 'mutation-run/1', 'bead': 'syzygy-3efd.46', 'date': '2026-11-30', 'ranAt': head,
+  'command': 'npx vitest run ' + ' '.join(UNIT) + ' --reporter=json; npx vitest run ' + ' '.join(CHECK) + ' --reporter=json', 'round': ROUND,
+  'method': 'Each mutant replaces old with new once in the named file, runs the four unit test files and the filtered check tests, and restores the file; the unmutated tree passed first (' + str(total) + ' tests)',
+  'mutants': results, 'killed': sum(r['killed'] for r in results), 'total': len(results),
+  'survived': [r['id'] for r in results if not r['killed']]}, indent=1) + '\n')

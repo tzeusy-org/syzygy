@@ -712,6 +712,8 @@ describe('await', () => {
     ['outside a sessions root', (h) => `${path.dirname(h.run)}/fidelity-1/`, false],
     ['under a sessions root named for no run', (h) => `${path.dirname(h.run)}/not-a-run.sessions/fidelity-1/`, false],
     ['naming no session', (h) => `${h.sessions}/notes/`, false],
+    // Version 2.82: a newcomer reader is never started to wait, so its directory is no waiting session's.
+    ['naming a newcomer reader session', (h) => `${h.sessions}/newcomer-1/`, false],
   ])('refuses a session directory given %s (mutant: drop that directory check)', async (_name, dir, fromStateRoot) => {
     const h = await harness();
     await h.cli(['session-prompt', h.run, 'all']);

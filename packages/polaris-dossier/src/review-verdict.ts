@@ -57,9 +57,12 @@ export function validateVerdict(verdict: Readonly<Record<string, unknown>>, buil
   if (sessionId !== null && sessionId === built.inventory.sessionId) add('session-identity', '$.sessionId', 'the verdict declares the inventory session\'s identifier: the review session must differ from the session whose inventory it reviews');
 
   const entryIds = list(built.inventory.doc['entries']).flatMap((entry) => (isRecord(entry) && text(entry['id']) !== undefined ? [text(entry['id'])!] : []));
-  const claimBlocks = collectBlocks(built.draft.doc).filter((block) => block.textKey === 'text');
-  const blockIds = claimBlocks.flatMap((block) => (text(block.value['id']) === undefined ? [] : [text(block.value['id'])!]));
-  const inferredBlocks = new Set(claimBlocks.filter((block) => block.value['label'] === 'inferred').map((block) => text(block.value['id'])));
+  const claimBlocks = [
+    ...collectBlocks(built.draft.doc).filter(block => block.textKey === 'text').map(block => block.value),
+    ...(built.modelClaims ?? []),
+  ];
+  const blockIds = claimBlocks.flatMap(block => text(block['id']) === undefined ? [] : [text(block['id'])!]);
+  const inferredBlocks = new Set(claimBlocks.filter(block => block['label'] === 'inferred' || block['epistemic'] === 'inferred').map(block => text(block['id'])));
   const spans = new Map(built.spans.map((span) => [span.id, span]));
   const complete = (key: string, idKey: string, expected: readonly string[], kind: ReviewProblemKind, noun: string): void => {
     const seen = new Set<string>();
@@ -91,8 +94,10 @@ export function validateVerdict(verdict: Readonly<Record<string, unknown>>, buil
   // v1.5: `withheld` fits a withheld item and an inventory entry whose every cited span is withheld; `advisory` fits an uncited judgement
   // block. Either entry marked accurate or supported is refused, and so is either value on an entry it does not fit.
   const standing = standingBySubject(built.spans);
-  const withheldBlocks = new Set(claimBlocks.filter((block) => isWithheldItem(block.value, standing.draft)).map((block) => text(block.value['id'])));
-  const judgements = new Set(claimBlocks.filter((block) => isUncitedJudgement(block.value)).map((block) => text(block.value['id'])));
+  const withheldBlocks = new Set(claimBlocks.filter(block => isWithheldItem(block, standing.draft)).map(block => text(block['id'])));
+  for (const id of built.withheldPillarBlocks ?? []) withheldBlocks.add(id);
+  for (const id of built.withheldModelLabels ?? []) withheldBlocks.add(id);
+  const judgements = new Set(claimBlocks.filter(isUncitedJudgement).map(block => text(block['id'])));
   const withheldEntries = new Set(list(built.inventory.doc['entries']).filter(isRecord).filter((entry) => isWithheldItem(entry, standing.inventory)).map((entry) => text(entry['id'])));
   const fit = (key: string, idKey: string, valueKey: string, held: ReadonlySet<string | undefined>, judged: ReadonlySet<string | undefined>, judgedAs: string | null): void => {
     list(verdict[key]).forEach((row, i) => {

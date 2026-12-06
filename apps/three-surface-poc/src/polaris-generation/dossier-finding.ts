@@ -56,7 +56,8 @@ export interface IndexEntry {
 
 export interface NameIndexInput {
   readonly blocks: readonly IndexedBlock[];
-  readonly terms: readonly { readonly id: string; readonly name: string }[];
+  /** Each glossary entry: its title, made a display spelling from a handle, or, where `verbatim` (a v25 entry's term, version 2.76), as written. */
+  readonly terms: readonly { readonly id: string; readonly name: string; readonly verbatim?: boolean; readonly aliases?: readonly string[] }[];
   /** Top-level directories of the derived structure, without a trailing slash. */
   readonly units: readonly string[];
   /** Each quotable file once: its path, its source ids and the page its text is on. */
@@ -131,9 +132,11 @@ export function buildNameIndex(input: NameIndexInput): IndexEntry[] {
   const shown = (block: IndexedBlock): string => `${block.prose}\n${block.quoted}`;
   const entries: IndexEntry[] = [];
 
-  const glossary = input.terms.map((term) => ({ id: term.id, name: glossaryDisplayName(term.name) }));
+  // A v25 entry (version 2.76) is found in a block by its term or an alias, never a hyphen-as-space spelling; an earlier entry as before.
+  const glossary = input.terms.map((term) => (term.verbatim === true ? { id: term.id, name: term.name, forms: [...new Set([term.name, ...(term.aliases ?? [])])] }
+    : { id: term.id, name: glossaryDisplayName(term.name), forms: [] as string[] }));
   for (const term of glossary.sort(byName)) {
-    const pattern = wordPattern([...new Set([term.name, term.name.replace(/-/gu, ' ')])]);
+    const pattern = wordPattern(term.forms.length > 0 ? term.forms : [...new Set([term.name, term.name.replace(/-/gu, ' ')])]);
     entries.push({ kind: 'term', name: term.name, home: { page: 'glossary.html', fragment: `term-${term.id}`, label: 'Glossary entry' }, blocks: naming(input.blocks, (block) => pattern.test(shown(block))) });
   }
 

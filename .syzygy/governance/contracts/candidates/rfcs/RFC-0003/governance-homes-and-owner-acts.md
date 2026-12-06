@@ -37,7 +37,7 @@ namespace classes, migration rules and nesting resolution are in
 (the `governance/` constitutional minimums, schema ownership split); SDR-4.
 Builds on RFC 0001 (RFC1-5, RFC1-27) and RFC 0002 (RFC2-1 snapshot inputs,
 RFC2-6, RFC2-13, RFC2-25). Rationale, amendment history and answered
-questions: `../../history/RFC-0003-history.md`.
+questions: `.syzygy/governance/contracts/candidates/history/RFC-0003-history.md`.
 
 ---
 
@@ -487,7 +487,7 @@ package-wide; this module carries 7, 13, 14 and the challenge-record limb of
 
 ## 3. Integration
 
-**Relies on RFC 0001:** the challenge entity and materialization-record rows
+**Relies on RFC 0001:** the challenge entity and commission-record rows
 (RFC1-5); the Proposal gate this module's failure posture mirrors (RFC1-27).
 **Relies on RFC 0002:** snapshot inputs (RFC2-1 items 2, 7 and 9) that make
 adoption stamps, policy versions and open challenges identity-bearing;

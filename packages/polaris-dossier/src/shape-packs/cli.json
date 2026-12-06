@@ -1,0 +1,53 @@
+{
+  "format": "polaris-dossier-shape-pack/2",
+  "id": "cli",
+  "version": 1,
+  "selectedBy": {
+    "trait": "cli-entry"
+  },
+  "dimensions": [
+    {
+      "id": "command-line",
+      "order": 61,
+      "lines": [
+        "  - The command line: the commands and subcommands, their flags and",
+        "    arguments, what each reads and writes (files, standard input and",
+        "    output), its exit codes, and which of these are stable."
+      ]
+    },
+    {
+      "id": "configuration",
+      "order": 65,
+      "lines": [
+        "  - Configuration: configuration files, environment variables and their",
+        "    defaults, and which one overrides which."
+      ]
+    }
+  ],
+  "pagePlan": [
+    {
+      "id": "first-run",
+      "order": 10,
+      "lines": [
+        "  - A first run: installing the tool, then one command from start to",
+        "    finish, with what it prints."
+      ]
+    },
+    {
+      "id": "commands",
+      "order": 20,
+      "lines": [
+        "  - The commands, grouped by the task each serves, never one section per",
+        "    flag."
+      ]
+    },
+    {
+      "id": "arguments-to-output",
+      "order": 30,
+      "lines": [
+        "  - From arguments to output: how one command's arguments travel through",
+        "    the code to what it writes."
+      ]
+    }
+  ]
+}

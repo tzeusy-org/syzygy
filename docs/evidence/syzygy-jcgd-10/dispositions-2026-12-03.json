@@ -1,0 +1,3638 @@
+{
+  "subject": {
+    "trackerAnchor": "syzygy-jcgd.10",
+    "protectedMain": "9d8a6f4761df9f13c7b7de31c051dfb7e9e2a595",
+    "adoption": "A-384",
+    "directionCommit": "112d23d9fc8947011f240eeb7ff825faa29ef8ff",
+    "protectedDelivery": "4ce149ee9f6ac609ffdbc867f46a03ab32e16a5d",
+    "pursuit": "syzygy-5dhm.99"
+  },
+  "baseline": {
+    "exportSha256": "13a26156f7216929d7238873cfa1ae89edc536d02c80bb764f27cd5a105bcd16",
+    "independentListSha256": "cda952ccefe7703f24d0fa9569c647f97ecba6619878bac929ef2a66db742545",
+    "trackerRows": 1771,
+    "states": {
+      "blocked": 121,
+      "deferred": 3,
+      "in_progress": 10,
+      "open": 355
+    },
+    "nonclosed": 489,
+    "inNamedFamilies": 219,
+    "outsideNamedFamilies": 270,
+    "outsideTitleOrDetailedKeywordHits": 92,
+    "outsideIncluded": 46,
+    "outsideExcluded": 224,
+    "independentPerimeterSha256": "b078613ea573c4694d123b4b1edee0b0704ee384a31c872b2a5ee15a3e3ce94a",
+    "scopeMethod": [
+      "Hold the eight named families in the census, including preservation of distinct PWB and other duties.",
+      "Read outside titles and inspect implicated fields, relationships and protected delivery even when the name is absent.",
+      "Include a local dossier deliverable, its independently retained duty, or its active exact review. Exclude independent governed, security, shared tooling or PWB work when a citation or component mention supplies the only link."
+    ]
+  },
+  "basis": {
+    "direction": "openspec/changes/polaris-lean-rescope/design.md#page-families-and-component-disposition",
+    "semantics": "openspec/changes/polaris-lean-rescope/SEMANTIC-DELTA.md",
+    "oneFileCensus": "docs/evidence/syzygy-jcgd-4/one-file-baseline.json",
+    "redisRetainedCensus": "docs/evidence/pursuit-2026-11-21b/pilot/runs-page-words.json",
+    "storedRunMeasures": "docs/evidence/pursuit-2026-11-21b/measure-now.json",
+    "measurements": [
+      "The controlled synthetic one-file route census is 19 HTML files and 602034 bytes at its bound subject.",
+      "The retained Redis route census is 15 pages and 14227 words after excluding 30 exact-source files. These are historical scope measurements, not results on the successor.",
+      "The original is-plain-obj site bytes and the cold-read outcome on A-384's successor are Unknown."
+    ]
+  },
+  "r22": {
+    "tracker": "syzygy-5dhm.105",
+    "trackerStatus": "open with hard dependencies still open",
+    "scorecard": "syzygy-5dhm.91",
+    "lossReport": "syzygy-5dhm.95",
+    "measuredRescore": "syzygy-5dhm.104",
+    "observedPath": [
+      "syzygy-5dhm.91",
+      "syzygy-5dhm.104",
+      "syzygy-5dhm.105"
+    ],
+    "parallelDependency": [
+      "syzygy-5dhm.83",
+      "syzygy-5dhm.95",
+      "syzygy-5dhm.105"
+    ],
+    "status": "Unknown on the missing first corpus, loss and rescore evidence. The A-384 route census cannot supply R22 results."
+  },
+  "administrativeClosures": {
+    "syzygy-5dhm.140": {
+      "successorIssue": "syzygy-5dhm.36",
+      "reopen": "bd reopen syzygy-5dhm.140",
+      "pageViewsAdoption": "A-372 at 8cc3dad9d3e396cad2200138414873d7699a642d",
+      "supervisorAdoption": "A-378",
+      "runtimeVersionAtProtectedSubject": "polaris-dossier-brief-v37",
+      "basis": "packages/polaris-dossier/src/pillars.ts",
+      "preserved": "The twelve fictional exemplar pairs, replacement of overlapping guidance, word-count comparison, immutable historical versions and unchanged provider golden remain on .36."
+    },
+    "syzygy-y3uc": {
+      "successorIssue": "syzygy-bpyt.4.40",
+      "reopen": "bd reopen syzygy-y3uc",
+      "originalRegistrationSha256": "ee54071cff228168f6d67a06b1e9d825d9b170dbe84bd58de1a1b65ceb250958",
+      "oldSubjects": [
+        "29e036f4:packages/polaris-dossier/src/start-gates.test.ts:185",
+        "f5487c186:packages/polaris-dossier/src/start-gates.test.ts:182"
+      ],
+      "versionTransitions": [
+        "d19a11b added launch disclosure",
+        "22259c8 rewrote the same registration under D10"
+      ],
+      "currentRegistration": "packages/polaris-dossier/src/start-gates.test.ts:188 at the protected subject",
+      "originalAttempt": "2026-10-21 17:12 +08:00, load about 35. One timed-out test at the 5000 ms default, 1159 passed, one skipped across 1161 tests. The later rerun passed.",
+      "interpretation": "Historical result. Current case, policy and fixtures changed. A fresh run and its measured distribution remain required by .4.40."
+    }
+  },
+  "dispositionTotals": {
+    "close": 2,
+    "keep": 231,
+    "re-scope": 32
+  },
+  "dispositions": [
+    {
+      "id": "syzygy-1eza",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the named dossier test or fixture reliability outcome and its denominator. Existing behavior, Refused states and exact provider/retained rendering witnesses stay under their corresponding checks.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "289a0b948103061b663c6d66823d756f749d53b4fb70a2695a9b0664dfbaf04a",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-1z8m",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e6b4eefcf618050539794371abed3c86c45a99c4a4b9b1f4a9760550de61a6d5",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-3efd",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the distinct pursuit, calibration, replay or comprehension evidence. Any public corpus or provider run retains its current authorization and recorded measurement gate.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "94865be314b088415b3c6b3aa8461b49baf4bdf635b6a1d4eb9eded333a3b400",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.1",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve screened source admission, classification and cited-source reach. The scope and exact owner gate behind the owner-started comparison stay in force where applicable.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "158e8b1c9eb20d66fcc144a3a5bb17edf7172a8522b30bda59da75ac7370c456",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.10",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve scale, bounded coverage and admissible evidence work. Use the collected facts only as needed by the selected reading questions, with the existing bounds.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "25c2d96a6663950bfc5fe6a40e1466cd3eb50a93a267f061781efb5702f7a5b3",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.102",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve screened source admission, classification and cited-source reach. The scope and exact owner gate behind the owner-started comparison stay in force where applicable.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "cfdae6d58d559cf1d68e0f4d8227b717113546b187b1fe50488988e339967314",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.11",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the layout and reading instrument, including independently repeatable evidence. Apply it to selected pages and retain its archived comparison subjects.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ee83340370c9df847122468a901d1ba08c02b932b96728d1199ca656ac8db33f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.13",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the distinct pursuit, calibration, replay or comprehension evidence. Any public corpus or provider run retains its current authorization and recorded measurement gate.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "484f7bb277033521755cd575866e673c140bfab22b62b40b536deae29e74dcde",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.22",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the distinct pursuit, calibration, replay or comprehension evidence. Any public corpus or provider run retains its current authorization and recorded measurement gate.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "4fbee45ca0d8e8342e13f67365ec6925fa35f76bc782d4801a76c68cde9f8945",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.49",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve scale, bounded coverage and admissible evidence work. Use the collected facts only as needed by the selected reading questions, with the existing bounds.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "94294a366cd7e8ddc2554ad9677bb7681faf62acd13e7c0c10e6899862eac26c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.53",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the distinct pursuit, calibration, replay or comprehension evidence. Any public corpus or provider run retains its current authorization and recorded measurement gate.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "375c91d00f7b8eb08143575fecd82e4469e93a05f52be9633447ea65e01a85fa",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.57",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the distinct pursuit, calibration, replay or comprehension evidence. Any public corpus or provider run retains its current authorization and recorded measurement gate.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "68263f0eddfb301ceab8130d135309e84985853cabc04cbaf5fe6cf949e764ed",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.59",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve screened source admission, classification and cited-source reach. The scope and exact owner gate behind the owner-started comparison stay in force where applicable.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "6b03419b9e1084e8113a3341313cda28051fc00150f94739dfd863161d011537",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-3efd.8",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Keep definition before use and the staged reading questions in the skill. Avoid a fixed automatic outline for every dossier.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8f60a9caaf89299706dc4f0d1071e9432f15d60a544ae36bc34bd3fab40c3474",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-4nvv",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "3a05b391c84525225a1fe2b6d9a848775e91a1e6f0a14ac6a8082412b3523b50",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-54m3",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "74b2ac066b9068baae248609b4543331b1131c0cac1290388162b622e6756d05",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-5dhm",
+      "disposition": "keep",
+      "basis": "R22",
+      "reason": "Preserve the parent pursuit and measured rescore, per-move decisions and their critical path. The A-384 page census is a separate measurement from the unmet first-pass and loss-report inputs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "31959e16955b6eec3d6a5875501786f6bdbd85646ed283acd3beebdcd10070bd",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.1",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "45eedd9e1bd430ad6c99c7891598679b19a6f268818b2ddb60b6fd1f751344ac",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.10",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the separately scoped, admitted source and metadata work as a prerequisite for evidenced reader content. Preserve source policy, exclusion and acquisition gates.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1e667ea5cc697803eb17cdca1f2b26c49c3b49410f1a9938aed0f636e2c3623c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.100",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Preserve the separate run, corpus or comparison gate. The archived measurements and the lean backlog audit supply neither new run authority nor the missing outcomes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "b945f0d8566672dc348f9c4525b75ec9359949d677a0fef5296d6455c3e9924f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.101",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Retain the per-reader and per-arm benchmark record and the separately bounded answer port. The skill owns only presentation on a suitable page, with storage and exposure remaining at the existing boundary.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e0e555f6d47e1bc730b5a67bab1f5f9fd541e16e0774534b53229ac132c248f7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.102",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e9f6283e70002e51bada9998dc3ebfd9e01f717eb692ce862ea116ee36a4ac7a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.103",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "fcd38ceeb9a12f793a6c94c1c6b8bb6060637c12c400f67668070e03cff6344f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.104",
+      "disposition": "keep",
+      "basis": "R22",
+      "reason": "Preserve the parent pursuit and measured rescore, per-move decisions and their critical path. The A-384 page census is a separate measurement from the unmet first-pass and loss-report inputs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1792d2a53bc15c5a906660bbccf0d8c4dcb0b2f34ed47656caf28a3608311135",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.105",
+      "disposition": "keep",
+      "basis": "R22",
+      "reason": "Preserve the parent pursuit and measured rescore, per-move decisions and their critical path. The A-384 page census is a separate measurement from the unmet first-pass and loss-report inputs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "a4cc0c0d7553682a4c6f9c97a0b3a008caf47180229a7b619eb4619665d88ec3",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.106",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "afbaf902eedb3d7a83a1a8cabf7898bd529968337791df47b483dd55b4f655a0",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.107",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "6d22205292493c608a1cc9cb3233d41c380d32e989d244911c3c10a275658c2d",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.108",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "bef50442aa3019d75bd9d128883b22bc263e16ffaecd1ec62e0f238f0c86f856",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.109",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "bb8711ca4821ffcfd3607b5c062ab264bb3c33687f2e8cdfea4a147ded115a6e",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.11",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Use the reader question, first-screen behavior and accessibility in the authored page system. Treat the old fixed presentation or specimen as comparative evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "80ffed7220b36a4441e9d61fa0de841ec6d8b7e1a25ec2db79d49c3e49d58399",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.110",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "a154e182dc6da67a04bbdf6220184171313e2763e9793428c2a3cddecc17390c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.111",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "4fa566652f23f264e69965de0aaba25e10436b6be50915cc03c3a76a11687e4c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.112",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "99b062aeb7192476983dfe2421399377aaf7db08d9aa33678c277185a80ede8c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.113",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "c2ba72cf94a09b6210ec41fc7a9c53fc1f856341d754ec53c2db8cdaf484f2e9",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.114",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the separate quotation, epistemic, accessibility or read-budget acceptance. Keep the existing exact witness and protection where a page family changes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "4e7cb17e0c92084107fbbc7eebeb2fdcce8f39aee949e50859823ff88c00e8ee",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.115",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "501eb1d9f53fbcfe652700229be96f346eb4d61384faae8bdef6afc1bebd9ef5",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.117",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the evidence inventory or bounded recognition independently reachable. A rendered fixed report is optional in the successor and does not discharge the supporting measurement.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "15aee841bed0fd54ca986f985277d68e9a62b8f903925586e7077e3ce82a3ce4",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.118",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8dea7d42545b29d666296c530e81ad28021fe5a4d87fc09ee9b31f1166b70aec",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.12",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Use the reader question, first-screen behavior and accessibility in the authored page system. Treat the old fixed presentation or specimen as comparative evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "2912adf150b65487ad442557fb27e3c0be0d4d9d961b6c2234cb94333f2c8a1a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.120",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the evidence inventory or bounded recognition independently reachable. A rendered fixed report is optional in the successor and does not discharge the supporting measurement.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "0c8a24f2713448a5ea6420f364cc2d88657ab20badb20ad0bf3a77a772671678",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.121",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the evidence inventory or bounded recognition independently reachable. A rendered fixed report is optional in the successor and does not discharge the supporting measurement.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "632d557e2e028c70c705df160cd0e33684d05aba68c566ca9743ee5220d596f7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.122",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "106cf81a5938fee84b586bba0d0a291aee095a3b274be4c627bb46f87056b0a9",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.123",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "f8b3d5262aa921fdc41abcb0a23d74ca9fea8ed6faaa5473fcf60fd86142101b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.124",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e01914ed5dc88a83b7bf2bbf193789be3c4580a3f6849755ee972f63dd558d03",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.125",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "5e71e7ed3e38a4340e607350ff0f08d10fb4c9e4928d3fd30dc4198cbb138112",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.126",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "2cea4fc48c5885f94792a57896da89d24c804672871c41edc35782a6d83136f1",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.128",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "87fef79e7fdce37b5a16701cbc4967f6b3fdf954ba98475627dccbf3ad9a205e",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.129",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ba42057db0c21a454fdef72bf993106b4939ac5c987a683314f949291ec2b770",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.13",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Keep the distinct print or portable artifact outcome, checkable provenance and run binding. Default reading-route retirement does not replace those acceptance checks or authorize distribution.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "4dc8d642c6ac73e5344dadea374afdd01b02be6c237e25c976990c051c48f99c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.130",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "0e5a8655c017b119c3a848bb80bc39e24b8b908ad86b6caf7774bcd5ebec9fc2",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.131",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Preserve the separate run, corpus or comparison gate. The archived measurements and the lean backlog audit supply neither new run authority nor the missing outcomes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "9a1ac0fab32ce1d620b5fcb7e931cbfa7f3f5d24f9d652b567e010f1df822577",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.132",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "725abd34e9da98dafb3c0c24ef7da20b7c86f5742815c191446161746a842b94",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.14",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve source and report drift detection, retained artifact identity and claim-level staleness or refresh evidence. Keep exact prior-run bindings through any successor.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "750f486646240218ffb2d6dff8090f3b6efc98e046abb55bd3fd909c42056e0b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.140",
+      "disposition": "close",
+      "basis": "superseded-version",
+      "reason": "Retire the obsolete instruction to issue exemplar pairs as brief v32. Protected A-372 bound v32/schema24 to page views, A-378 allocated spec v2.85, and the protected runtime issues v37. Keep the complete exemplar outcome on syzygy-5dhm.36 for the A-384 skill route.",
+      "successor": "syzygy-5dhm.36",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "c7ea8c9354c0754d8ae0a7b138921c4407ea765a068dc6f2dbe0ba3af6a5ae20",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.141",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the separate quotation, epistemic, accessibility or read-budget acceptance. Keep the existing exact witness and protection where a page family changes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "df1960acb01705691c01fa5141ddcf5afb3eb8987df019959554df6333192904",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.15",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "89155e3ba5f409549410846d07c058fa8fe92e21fef79e842a54c286b246f4a8",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.16",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Preserve the separate run, corpus or comparison gate. The archived measurements and the lean backlog audit supply neither new run authority nor the missing outcomes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "834c63d1b311066a03cab7423a2b99414ff2afd63c34fa3f367a8dd3edb453a3",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.17",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "9c3e74c78be926f4958a9303086fbfa20adff23153915bd701b82294ee508596",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.18",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "10dfa5d4133968077cdf0bacf932f5527a84a617ad5c539a36a2029a0fc92230",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.19",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the evidence inventory or bounded recognition independently reachable. A rendered fixed report is optional in the successor and does not discharge the supporting measurement.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8d5ad4c45df634cd779c809aff49659ba175f6ffd7e2e4633f34a4f1cdf953fb",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.20",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve source and report drift detection, retained artifact identity and claim-level staleness or refresh evidence. Keep exact prior-run bindings through any successor.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8c1fed9fe507990779b18f37841946178cfc73de4fba3d93b3ee19dd4d160ab8",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.27",
+      "disposition": "keep",
+      "basis": "execution-records",
+      "reason": "Preserve bounded run costs, real usage and stop receipts as independently available run data. The successor can link relevant details from the appendix.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "a9533250af253513eaf1ba46f130f80338089acdb5fee71c4e378b84a42c2195",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.3",
+      "disposition": "keep",
+      "basis": "execution-records",
+      "reason": "Preserve bounded run costs, real usage and stop receipts as independently available run data. The successor can link relevant details from the appendix.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8a2acaf87793e9e227b40c57a0c6e0f8e5c2b9912fc4356a0e34f7645d3b4c24",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.30",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve check and fidelity lifecycle evidence, scope, refusals and review provenance. Any faster path must preserve the existing obligations for independently verified delivery.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1152c4acf4227fba4fc5b670c16045091571b48bedc3f9a93f4b6ccc85bc7db6",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.31",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve check and fidelity lifecycle evidence, scope, refusals and review provenance. Any faster path must preserve the existing obligations for independently verified delivery.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "7e6acc67828c6fb531f1e53c4fef5d9cda14d43c59a1bad18b00f7bdf9f3c19c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.32",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve check and fidelity lifecycle evidence, scope, refusals and review provenance. Any faster path must preserve the existing obligations for independently verified delivery.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "62b4bf99abcc4b5b17bb8c534055af0497f2d05e2b857b5313c5942c514fd7ba",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.33",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Retain the exact changed-page digest packet, scoped review and independently bound design evidence. The skill page list can influence targeted display while the core owns packet identity and verdict attachment.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "cf86d80d09cdd6ba7ff2b28acb4ab7ce19f874a87aece2a9c7c06c425680e165",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.34",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve check and fidelity lifecycle evidence, scope, refusals and review provenance. Any faster path must preserve the existing obligations for independently verified delivery.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1a6b3d1e81864ad5fc23bf6d02eeb27048ed0956b1888ba0129fc79229f2d528",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.36",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Preserve the twelve fictional exemplar pairs, replacement of overlapping voice and readability instructions, and measured before/after word counts. Use no real project names, preserve provider golden bytes and run the recorded verification. Route the authored guidance through the skill.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "2fa497da43a36ff068aeaf90a53d41909c6cc0452ae15f663afe1cd0d15d549c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.37",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the separate quotation, epistemic, accessibility or read-budget acceptance. Keep the existing exact witness and protection where a page family changes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "77932630d4cd8d8e49716dbe73e326cbbb9787ae456f89e935cb018867f82410",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.38",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve check and fidelity lifecycle evidence, scope, refusals and review provenance. Any faster path must preserve the existing obligations for independently verified delivery.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8cc61af3d4081745f4c5554c2aafc221a8d0e2be1a3272dc3d83f833167d14b7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.39",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "14485a1bcd9a2b8adae81d0dbc28ffd1468e8de4ddbbc9cc76d31493c7a22ddf",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.4",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve check and fidelity lifecycle evidence, scope, refusals and review provenance. Any faster path must preserve the existing obligations for independently verified delivery.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ba6fab56ae98112b85d7108d2ebe03d4569ae5eeff682dbc9d3c187f81cc281f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.40",
+      "disposition": "re-scope",
+      "basis": "review-appendix",
+      "reason": "Carry only reader-facing display and navigation to a deliberate linked evidence destination. The originating issue retains the independently usable measures, actual scorecard or comparison, runtime binding and acceptance.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "a4d9f92ec629912654623a3a5656430d171e0e3651b30f08d0bfee8d90475c82",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.42",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the separate quotation, epistemic, accessibility or read-budget acceptance. Keep the existing exact witness and protection where a page family changes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "9c1995ebbaf5c8e8c645876c434a95d297870bf9813883157df0abcd3a90cc05",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.44",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "53d7b7bf1c7f0c292da60ce264134130a9a4b84e15356ec1382af018bcb56417",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.48",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve mechanical verification of the cited derived rationale row. The authored skill may choose where to place an evidenced card or Pole strip while the check remains in its original scope.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "5a42d3954bafb756133db204291b2d4556417d281edb96bb8ddf55e7c40bf1ad",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.49",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the separately scoped, admitted source and metadata work as a prerequisite for evidenced reader content. Preserve source policy, exclusion and acquisition gates.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "68a4ef35e041d87353523c63ba2b98167246f45cd07f54c020bf311c1b7dcef4",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.5",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve check and fidelity lifecycle evidence, scope, refusals and review provenance. Any faster path must preserve the existing obligations for independently verified delivery.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "90e67b83f1b8e61db3e9ea6854c1154e041516a9dec52c3faa8f248eebdb33fe",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.50",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the separately scoped, admitted source and metadata work as a prerequisite for evidenced reader content. Preserve source policy, exclusion and acquisition gates.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "12acff22ddbd91e31af43800556366d3ea18872ef834ffb53b60df32dc828bab",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.51",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ae40e051ff54a36e3f9484efd3f34272dafd32ca4bbd167a2b1aea6df5e5ab42",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.52",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry the useful prose, figure, walkthrough or relative placement into the skill's evidence-led page choices. Preserve underlying admitted facts, anchors and existing version obligations.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "bcf15b030ffaf05d2788e1f5ad72fbde376da29a735ea34633d501b82abdf648",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.53",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the separately scoped, admitted source and metadata work as a prerequisite for evidenced reader content. Preserve source policy, exclusion and acquisition gates.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "50bf840d00be40367f7450d7de153347d33462e7103e857d1fe964370a2fbb12",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.55",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Use the reader question, first-screen behavior and accessibility in the authored page system. Treat the old fixed presentation or specimen as comparative evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "9bd79584fc2d796b974585c059eb005d99fd12032f82e2f59bca86135eb6bb2d",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.57",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Use the reader question, first-screen behavior and accessibility in the authored page system. Treat the old fixed presentation or specimen as comparative evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "db1a4cb4ef37d4df8452b2f38355f6d888b90431f896db29ce92b9ff357539e1",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.58",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Retain the separately specified trial or decision: the three specimens and owner pick, the equal-ledger editing trial under its admitted provider, or the measured owner-started comparison as applicable. Each keeps its exact evidence and existing authority gate.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "7feff243d63ccc37a8c0a239b51ca58b11c31cea952b5545400fc01fb710a7d3",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.59",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Use the reader question, first-screen behavior and accessibility in the authored page system. Treat the old fixed presentation or specimen as comparative evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "5b403f1d0324cf095da32e34b8d8892baea3688d580283b359e59140798ffdd7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.6",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "851ef68c27cd8a99780cc8db2c5ba874fc2530729fa40533841a7b947c84384a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.60",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Use the reader question, first-screen behavior and accessibility in the authored page system. Treat the old fixed presentation or specimen as comparative evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "d4243b45f851ade0ade5041bae6ad05a0a86f9cf763e2610b2f57cf046dc857b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.61",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Use the reader question, first-screen behavior and accessibility in the authored page system. Treat the old fixed presentation or specimen as comparative evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1eafe7cdc265a8b71e936a3e58be288d451b6328bcdfe182bb5c4a5d0e2a9e8c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.62",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Use the reader question, first-screen behavior and accessibility in the authored page system. Treat the old fixed presentation or specimen as comparative evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "f6dfd18709b0a41116507d4a1241dc58985a971b1dfeb69fb3efd9921c4716df",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.63",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Keep the distinct print or portable artifact outcome, checkable provenance and run binding. Default reading-route retirement does not replace those acceptance checks or authorize distribution.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "cd9eb0d727d662162cde34adde8dbf546b8842adc18a92d25867486bd9a7f617",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.64",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Keep the distinct print or portable artifact outcome, checkable provenance and run binding. Default reading-route retirement does not replace those acceptance checks or authorize distribution.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "3214675dd3918e76bfa058602f7c288d84021436d6d74f94ee0f90b529f56245",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.65",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Keep the distinct print or portable artifact outcome, checkable provenance and run binding. Default reading-route retirement does not replace those acceptance checks or authorize distribution.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e21d28d77376399269a567a3b95ab067100c448090aa0ecdad61a9f368836649",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.66",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve source and report drift detection, retained artifact identity and claim-level staleness or refresh evidence. Keep exact prior-run bindings through any successor.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8ea5c644aef4e08a1c769b375757416c9ac3136fbcd39fd3422a8c381ec73dff",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.67",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve source and report drift detection, retained artifact identity and claim-level staleness or refresh evidence. Keep exact prior-run bindings through any successor.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "89168b3e13c93da4b82ba1fd76371055d3cde795863168a98c28386f2afba10e",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.68",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry forward the qualifying questions or exact source/version history through relevant authored reading and evidence links. Let the page list determine whether a standalone route is useful.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "48a63ee9b327834118d10e49ae0a6faae4ed130d7e93b9c073d6c84949cc62e0",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.69",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve source and report drift detection, retained artifact identity and claim-level staleness or refresh evidence. Keep exact prior-run bindings through any successor.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "d8d7c6fc8743eebffc732808be9b9ee8038f77a120e28de6483d42d09b1f07e4",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.7",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "246a88ead2289214e390cdfe883e53eb583464f20deaaddc260cd3a20fde0b2b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.72",
+      "disposition": "keep",
+      "basis": "checked-workflow",
+      "reason": "Keep the distinct bounded checked workflow, with each stored answer or change still bound to its supporting history and governed review.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ead57975da5e9a1acc4c251fb184b27fe75d82ef48caeff2af2b8a7bfd3956db",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.73",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve source and report drift detection, retained artifact identity and claim-level staleness or refresh evidence. Keep exact prior-run bindings through any successor.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "61f28a93197381ff1bbfc7c06f976f22fe19c0b8bb07fd9acc2c4155d8d44f77",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.75",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Preserve the separate run, corpus or comparison gate. The archived measurements and the lean backlog audit supply neither new run authority nor the missing outcomes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "48f7dcd6aa02d8f7b25a568ae8e05c398a8e4fec7704efe4c123a3b3ae6554d4",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.76",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "e5ec84c1096e77ec6836bccd6ad1b2f15605042483b19cd6970108ed9315b02a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.79",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Keep the separately scoped, admitted source and metadata work as a prerequisite for evidenced reader content. Preserve source policy, exclusion and acquisition gates.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "13600fe7a5c580d17de94d950b5d68ab3abcb8b178287006dda18d347a454ced",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.8",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "7eb9288efe0840754719ff1086f9f1944cd14c46069f25c84d1fa4e0a344df64",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.80",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve source and report drift detection, retained artifact identity and claim-level staleness or refresh evidence. Keep exact prior-run bindings through any successor.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "4f3b002e82ecd31b9f53b03f942b5902f6a45e93158ee4ffaaaa60526f35377a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.81",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve source and report drift detection, retained artifact identity and claim-level staleness or refresh evidence. Keep exact prior-run bindings through any successor.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "0d89b913c2e7a81ff0608e4e96bba633adb0dc4415653075540d8670a7df721a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.82",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry forward the qualifying questions or exact source/version history through relevant authored reading and evidence links. Let the page list determine whether a standalone route is useful.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "2afefc6e71a8e2be6f6d546131b3d85cecc8786b86817bfe08559beff7e6ab5b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.83",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "c8a6da357bfef1957f3434e3d16eb1250f5aaa375cc607008ceed151eda47ca9",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.84",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "3dd49bd815f61a3d06db74da9a54ec65806c8b6a1b3ee33f610784701be885c7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.85",
+      "disposition": "re-scope",
+      "basis": "review-appendix",
+      "reason": "Carry only reader-facing display and navigation to a deliberate linked evidence destination. The originating issue retains the independently usable measures, actual scorecard or comparison, runtime binding and acceptance.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "70fce8ace8e740e55349bd76c24587e08451fd972b448c6fbb40286ef21ae7a9",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.86",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve check and fidelity lifecycle evidence, scope, refusals and review provenance. Any faster path must preserve the existing obligations for independently verified delivery.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "c1d3060b4587c057fb50f92bc9ea119787a0fa070129917289c58c3d61ea3abb",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.87",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Retain the separately specified trial or decision: the three specimens and owner pick, the equal-ledger editing trial under its admitted provider, or the measured owner-started comparison as applicable. Each keeps its exact evidence and existing authority gate.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "78a814e4593d26eb7aa678036b4d031f3f350564cfe359d34f2ff23b9ff17649",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.88",
+      "disposition": "keep",
+      "basis": "checked-workflow",
+      "reason": "Keep the distinct bounded checked workflow, with each stored answer or change still bound to its supporting history and governed review.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e65f0ecae5199a8eefd86103c2a2c22de87a90ede6575457eb79dedc1b9b76df",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.89",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Retain the separately specified trial or decision: the three specimens and owner pick, the equal-ledger editing trial under its admitted provider, or the measured owner-started comparison as applicable. Each keeps its exact evidence and existing authority gate.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "983aff5717b0ff10bab56683c2dd9aedff3441fae3a1947908092cd8e8319e7d",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.9",
+      "disposition": "keep",
+      "basis": "mixed-scope",
+      "reason": "Preserve the parent outcome and its separate source, question, record or measurement work. Its local reading-page presentation follows the targeted child dispositions and the successor's explicit page choice.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "be71a93b54c8cc78b93d491099fcb259a1d4172a2a4a134ee1a898a10cef4273",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.90",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Preserve the separate run, corpus or comparison gate. The archived measurements and the lean backlog audit supply neither new run authority nor the missing outcomes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "230729e202d2d29fab9639ce92e931b2eca1ff290eea30e915d329bb172de1f7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.91",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Preserve the separate run, corpus or comparison gate. The archived measurements and the lean backlog audit supply neither new run authority nor the missing outcomes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "143893444b342700b36674eca27008b4935412197e74ff18ff5e25a32b3aeb3b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.92",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Preserve the separate run, corpus or comparison gate. The archived measurements and the lean backlog audit supply neither new run authority nor the missing outcomes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "7e9694ae35c9dc61ac2f86162df7421e772f2b10398e0a314da57f6c7b1c8c90",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.93",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "2389d58dcfed7772a2cc4c1687d79d21c0524ec0cb67a2c2bbc16fad7c022355",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.94",
+      "disposition": "re-scope",
+      "basis": "review-appendix",
+      "reason": "Carry only reader-facing display and navigation to a deliberate linked evidence destination. The originating issue retains the independently usable measures, actual scorecard or comparison, runtime binding and acceptance.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "311831c877e33f5371f02e06d2a8e321d328a3996022e4cb54a3496fa235a31a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.95",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "48671513a3ebe6ab5daa30b751b828e2d8c4c321fd6cd62b8775d0b968920ecd",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.96",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1c022bfde888c77d8a36274119e997944f71197d48710f25eec414621813a6f6",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.97",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Preserve the reader, loss or replay measurement that can justify later work. A conditional experiment remains conditional on its evidence, with the existing run boundaries.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "910c1dede84d0380e035698fe83b90c2e137441e7a4a05a84c9037a2053eda90",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.98",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent benchmark or reader/reviewer measures that test the case for a change. Results or permission for additional corpus work require their own evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "738ce2091bef96a10e53ef6d6b3319d782796aa51269077c4b6eb6da989d01be",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-5dhm.99",
+      "disposition": "keep",
+      "basis": "R22",
+      "reason": "Preserve the parent pursuit and measured rescore, per-move decisions and their critical path. The A-384 page census is a separate measurement from the unmet first-pass and loss-report inputs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "aa68c5be405ab16a9f1d34a8ce9466b66c47cf7064c0a03f54b7e110362db72b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-670p",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve the accepted machine and accessible renderer behavior and its independent witness. A retirement of a default page does not answer an existing evidence or version obligation.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "723692d3694a11ab4e2b1ef08c0867765346d3db88560e4fffd3913630234b81",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-7yad",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Display the release context only where an authored reader question needs it and where it is supported by pinned source evidence.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e74bf0aaa91b1215fb03a9f759a71d056937e9c3b406c3092e182f69355b0255",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-9xvm",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "5204d712ed315bcd4c60602baa0fedb336476de17bb40f58fcf839ce9c8c25b0",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-bc0g",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate local runner, launch authority and accepted version verification. A-384 does not resolve the form, evidence or authority questions named by this issue.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "ad1049993715ffe06b72018b9c1832f13ffabd8c2f8399fcbe7e449d86b8c13b",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-bpyt.4.24",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the named dossier test or fixture reliability outcome and its denominator. Existing behavior, Refused states and exact provider/retained rendering witnesses stay under their corresponding checks.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "7c4dfb8e2516bb00a4e9568f99a4ce20abbe030c46586275937b106702b761ed",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-bpyt.4.33",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the named dossier test or fixture reliability outcome and its denominator. Existing behavior, Refused states and exact provider/retained rendering witnesses stay under their corresponding checks.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "d5559ca1f5baacd42e2c16751d4f22a92756863fb7dff4770b63622a4fad8628",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-bpyt.4.40",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the named dossier test or fixture reliability outcome and its denominator. Existing behavior, Refused states and exact provider/retained rendering witnesses stay under their corresponding checks.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "c6163b23627dd884b81c0ca772b8e69114e2caae1bee017cda192192a9003391",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-bpyt.4.43",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the named dossier test or fixture reliability outcome and its denominator. Existing behavior, Refused states and exact provider/retained rendering witnesses stay under their corresponding checks.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "ebbdf164b038a99f3427e28f80700022f780c680d1895349d34f0685ed412efc",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-bpyt.50",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "f2d2a794e7382ed27c6640d6c4a2834cb773ce0d61aff4cedc03680203289cec",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-bpyt.8",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Keep specific source-of-truth, generator and versioned check accounting. Edit only the independently governed scope after verifying its current subject and exact retained evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "2e1db71ac0cab7588a27d34cbd5bfb7cd0c619f7209b6f6c8d451cf1a369437e",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-bpyt.8.13",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "89a9f5ccfde9c6ffc4c444cdaca6f2cb6f5e097927aee7663c55cc1efd111619",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-die7",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Keep specific source-of-truth, generator and versioned check accounting. Edit only the independently governed scope after verifying its current subject and exact retained evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "78f856cdffef804c9b57eba14c46bf2d157b221fa54e455812bfaa48f3b22423",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-dov",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e96e743be07dd2d2181147436e14adc7d4eae3c6b5475b713c65a723bd4e0ee9",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.10",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "d31f3e4405f64e00cce1dfd40ce7b0e6b3dbf36c89cbffd6b5e3cf066128de74",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.10.3",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1fd8b2b69042237c7ce05a56252d748739bd39526435f091a733fdecdd6f083b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.10.4",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "cdaa2449e23f82c0c9c63dda8eb7e9198413a7f95de0ad33496018bb62145114",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.10.5",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1638f79acd2b07a2054a678cf82da03e59f6c40b3596e85bdd787348af3579bc",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.11",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "cdb0ed1186238864c283b8697dfe77bff3b15a56af02bb7a02674972fede0b9f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.11.2",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "89601dc7c9a2528eb9e98207ba9a002d0af20719a29dd9c6104c6fda1c4a6f25",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.12",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8084460446724e4b47badac82e5facff6bc704cc543aa1c37174d83e2cedf2e1",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.12.1",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "5ca4e734b07ec18e86b1d85fab6194754e2ae7e0c42f6806c228c9cac056c5d2",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.12.2",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "3c5fc8156cb23d439d6a8fb7e99d3d69b4bfe7eb6c4df11a79705c7a686a05e2",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.12.3",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "b2771ecdbee5b0b595fd4d1ec993f3cfcf38251767d9a6f1621e87b6bc948344",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.13",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "93c20ca617bc5f483a834aaaa142ca8a15de5542de1eec6c98f9d0c01a234aa6",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.13.2",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "5400cfd817d1919293ec3fed2d0f37d767e322b67e267e7322d4f95c3ff7ce09",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.14",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "977042bf4dbc17e72264e900b2560c465bd7007019a1d94c066c9381bb9737a3",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.14.3",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "837d136a2c709f964cfac2f846a9cac16e465cd746e4b9ac3e2a45ec20e66ab5",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.14.4",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "0852ce2e319d487f80a10b9e825f64e666263ae10ddd1cc34a36a08227d88018",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.15",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "00f1d9f3e3770f9343f138436b018ceec04fd4f04539eb9ba69b38ac1acbaf28",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.16",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "87c364acf5434d0528ae69e60e15030456da5d423d7f5b4a9285849ec004f2bd",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.16.1",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "5654ca17eb53a090bb1e835524e5b6a18437a6d21e690ea2360f06b13e15b6f1",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.16.2",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "caa1d90dcc4a951a5ac1247a663200ff2ab1d6d1fffde949bc3e9d8bf0f78ccf",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.16.3",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "f4cbdf3c7e7f8bc548e31cad5423aa428ead2037c370982b344f60d63a3868cc",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.16.4",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e16063433909594560f57ef6a42655532f87817a42fb56999c3808ab5d8d6e8a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.16.6",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "03d8c09b536684eae4ed6aae65d43d71bb5927fd6b07708d0f3173b8930305ee",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.2",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "72184e033973ca343908a80036af3dbf4ef05bbf7b151913008cfad94e7a51aa",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.2.2",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "467504bec0a9d737d4ea0a6c788e66af29f0bdc6f6f6d02f4d8b86ebc32d1633",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.25",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "22df155cec6da5b1d0be10117048657c2eeae78d2c49881c8a9a6a359d96f7d4",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.25.1",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "26fea231691fdf8af8306e0ae183959e24549c2ebff08a1a8d98a038dfe430fe",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.3",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "c5e3d521abff4fa6bd0a54c4a979575a0b10fcf8e88efa21f695a73e73a38330",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.32",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "71c440fddd7c570fb3725040af8345428d061df0f577bd558da41f018ef2aade",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.33",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "0296dda0184e68e535ebc3a95414b81e5b46a1567c99e1132906619a665d93b5",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.4",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "70372867cdd64b36a2415cbf30bc2107cd725942368abfcaa20c1737384390a5",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.4.2",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e9c31a60816672e280f42488cfbc26bc12f5fae2eff2115eab9c27afa03a4a2b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.5",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "70444c54ad38044e3f5bc144604881d62a018da36b3d958bd4dc46d05c770b95",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.6",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate generator/provider evidence, protected output contract and allowed launch form. A-384 changes the direction of the local operator dossier only.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "805ef38ba79816baf32d4d62520a35b793f1cf5ff020e178d7626c5d11dea88f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.7",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate generator/provider evidence, protected output contract and allowed launch form. A-384 changes the direction of the local operator dossier only.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ac371787c546cb88799bfc3051562f2e34c5af4ec7b8b25da66eac015bbfee6e",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.7.2",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate generator/provider evidence, protected output contract and allowed launch form. A-384 changes the direction of the local operator dossier only.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "9d6196243fab3f8c9c2f6173f8a61392f162e5664d6957c3e09367f864cc29f9",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.8",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "25be857cb09ad5f57c7ff2c57bd0470086d13a8dc5d4977182027cce2d058822",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.8.3",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "ca044b397699705edac97da298b65e3bf76fd95525094218b28abe7d7f6efc33",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.8.4",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "07079c871fc56eaeb8f88d9d7c5f92da605e5f2dcb8d4b3eea691eb8bd890fd7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.8.5",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "f90e98ebaed5dec538735d1728b73e365cd72fdb6fc0020397b0d4c5310f6865",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.8.6",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "0141076736f843f744bc642b1ebe2fedf23fc93545b86fcf71c500055db1519e",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.9",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "07c872139afe2f7b9223a8b4708279c8287e741e3a34674340f41cbeafdc1b89",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.9.2",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ec7a9cb245ba2d05bd6bf9ff3c677ad006ebdf109c76e4fdbdd8d431168cea8f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.9.3",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "cddd1ef18779dd19009f9818ea3020be02fef7663054fe2f3dfdbbe207ca9561",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dov.9.4",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the distinct POC/PWB runtime, evidence, reader or acceptance work and its signed scope. A-384 addresses the local operator dossier, leaving these separately governed duties in place.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "ba76011ef69df63c9d4d9f696a5fee7e4584a33d6ad1dae0906447d7eb870d32",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-dx7y",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Keep specific source-of-truth, generator and versioned check accounting. Edit only the independently governed scope after verifying its current subject and exact retained evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "7a8856ec59756ba269e3b93c45b445baef44f30c36f5bfedb1b800f016b974aa",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-ea4w",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve the owner's separate supported reading or source outcome and its own test, adoption or approval gate. The lean page list may select a relevant authored view under its own declared authority.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1969d5c30b980509c396041bdee9cefdc9d0a1ee91fa621efb3a4b7533fd799f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.10",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve the owner's separate supported reading or source outcome and its own test, adoption or approval gate. The lean page list may select a relevant authored view under its own declared authority.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e2bd24bb598a48678ba73b3c5ff26ad8119749cbade049792ec1f86b62ad7166",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.2",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Keep the separately reviewed, bounded vertical and original-pin sub-run outcomes. Suitability of any extra reading page depends on the skill's question and actual evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "6e70e49d2c1f873db807ed73c7211ac9456f29f0b9149a78eb621c51eb3fd493",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.2.1",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Keep the separately reviewed, bounded vertical and original-pin sub-run outcomes. Suitability of any extra reading page depends on the skill's question and actual evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "4c85acb099f87b0af7de9f1a7332ab883a0a2eb194d14b56aff961390ccfad9f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.2.2",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Keep the separately reviewed, bounded vertical and original-pin sub-run outcomes. Suitability of any extra reading page depends on the skill's question and actual evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "d1c5163f882f4401a787f21df0497cd4775cb100a6ed766cf84c40bab17995df",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.2.3",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Keep the separately reviewed, bounded vertical and original-pin sub-run outcomes. Suitability of any extra reading page depends on the skill's question and actual evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "a05cff61f94eef785a2d01e3fd31f960766436fd33568953e27563a81d93cc2d",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.3",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve the owner's separate supported reading or source outcome and its own test, adoption or approval gate. The lean page list may select a relevant authored view under its own declared authority.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "49ebbc7a94358b4fa5e09436e0814b216c95dc4c59dd0dbc2a05c1b701b804fe",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.4",
+      "disposition": "keep",
+      "basis": "independent-review",
+      "reason": "Preserve the isolated pre-source greenfield sketch and its digest sequencing, schema and independent fidelity admission. A skill may render its supported conclusion on a useful authored page.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e82bb546ed21b5540c046175bc98675175b88d70a68e6a07eefd2c8d5b79931b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.5",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve the owner's separate supported reading or source outcome and its own test, adoption or approval gate. The lean page list may select a relevant authored view under its own declared authority.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "84f0e979ee7034048b09772a72ef76bcf8ba8b578828b31e9a6a431f636b52c0",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.6",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry reader-facing review answers to a useful skill-selected page or linked appendix. Preserve independent review records and authored provenance.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1e37281f4ff589fd52bf39c90262f68b9ac75286d3e7c1e39030380925d02dc4",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.7",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve the owner's separate supported reading or source outcome and its own test, adoption or approval gate. The lean page list may select a relevant authored view under its own declared authority.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "262704a4be698b9b8c3fa73c3aaf56cb47227e8798d93897a1e1a4290be6a7cc",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ea4w.9",
+      "disposition": "re-scope",
+      "basis": "absorbed-but-unlanded",
+      "reason": "syzygy-jcgd.1 explicitly absorbs the original acceptance and owns its closure. Preserve the computed map placement, renderer/navigation checks, provider golden and the exact specification handling through the accepted versions and .7.",
+      "successor": "syzygy-jcgd.1",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "4bc3f4b8e438866f0877298f43fe294fb35245938b730c90ea5e5e6aa9516b06",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fclj",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "6368ee301cd99443c3a7dfd712194b1465d749affc1ceec7388dc56fbaea3a9f",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-fnry",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent rendered, reader or stored-finding evidence that supports a later decision. Existing owner, archived-input and corpus gates remain explicit.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "480ed51bc68b5c51310fa7fc7cdb18b9d714b1c3d82b9b33e0ad189a196965cf",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.1",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve truthful close, attribution, protected quotation, local boundaries and version identity. The original requirement and its existing gates govern implementation.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "808de54d9d3bfdfba9a6e9fd29f5cbaf7e4ede41eed456454b920034b2138708",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.10",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the bounded archetype inference, admitted subsystem exploration and coverage receipt on the originating issue. A skill may use supported results when selecting authored pages.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e80b290ca5472b6166b11abf26bf63ff49ed1992b12f3d62063938c7fb8999c7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.11",
+      "disposition": "keep",
+      "basis": "run-boundary",
+      "reason": "Preserve the separately recorded owner input and re-render lifecycle. Existing receipts and review binding carry each actual steering decision.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "4bf7703d7cc25f4a3e0bbb953a100ed4794745c0f0d4bc76ccb522153384723c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.12",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry only the reader orientation, authored figure, routing or page-fit presentation into the skill. The originating issue retains its blocked dependencies and applicable CC-REV work, source screening, check and refusal behavior, provenance and adoption gates.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "d13a802d8e1c2d99d0fab77220dde8f9828d2ad23d3dbdfc04c6abf9c4dfb3e9",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.13",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve truthful close, attribution, protected quotation, local boundaries and version identity. The original requirement and its existing gates govern implementation.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "60aba1d9e63bf91d9a63da810c8ecc06d9306ad4b4aaeb8332b47700416285d5",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.14",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve truthful close, attribution, protected quotation, local boundaries and version identity. The original requirement and its existing gates govern implementation.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "30f72ef84e8b57b3157f9fdb0af84ca80e5354ea66ab6989fad3ce750ca02310",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.15",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve truthful close, attribution, protected quotation, local boundaries and version identity. The original requirement and its existing gates govern implementation.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "755ef8eac3594591523e9b062dfe8ac92ffd6292aaf4a524c61e772fd9499be1",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.16",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve truthful close, attribution, protected quotation, local boundaries and version identity. The original requirement and its existing gates govern implementation.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "d0cc87d62e82fe791d9a05a859c60455a92b950cc06b52df4deb0e54e8275b09",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.2",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve truthful close, attribution, protected quotation, local boundaries and version identity. The original requirement and its existing gates govern implementation.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "3fb9981564853a3f0c559e5a03046722d0091ab71dc82b5ce907c3536c4a8b29",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.21",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent rendered, reader or stored-finding evidence that supports a later decision. Existing owner, archived-input and corpus gates remain explicit.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "a1bf0326ae96e634bf78a29f390256b263c0fe7a6fa8402e817ae0687a341088",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.22",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent rendered, reader or stored-finding evidence that supports a later decision. Existing owner, archived-input and corpus gates remain explicit.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "bf982d5c187689dc2ffa82c02b782b3a483aecdcf0f9ca101b9f75bf3d65b356",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.3",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry only the reader orientation, authored figure, routing or page-fit presentation into the skill. The originating issue retains its blocked dependencies and applicable CC-REV work, source screening, check and refusal behavior, provenance and adoption gates.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "e85bd5cc5ab8488a923a148faeaeedc1131276073284ccca2f05734dd2b9a803",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.4",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry only the reader orientation, authored figure, routing or page-fit presentation into the skill. The originating issue retains its blocked dependencies and applicable CC-REV work, source screening, check and refusal behavior, provenance and adoption gates.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "cdcd619311cf49824962eccefd662a8c5320f8db543163618261b130f2293568",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.5",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry only the reader orientation, authored figure, routing or page-fit presentation into the skill. The originating issue retains its blocked dependencies and applicable CC-REV work, source screening, check and refusal behavior, provenance and adoption gates.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "5bc3c6a58efe17351e3fded6304431749a29dc29a71ead51085a1c4bf70419e8",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.6",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent rendered, reader or stored-finding evidence that supports a later decision. Existing owner, archived-input and corpus gates remain explicit.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "dbc333b915771443661eb907cf36bad9cbc623ca82240cc3b05fa873f9db2f51",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.7",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the independent rendered, reader or stored-finding evidence that supports a later decision. Existing owner, archived-input and corpus gates remain explicit.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "876e2cbb7a56107034f6948a69241370b2e25bdb289a59c1c2315fcfc5c3cc92",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.8",
+      "disposition": "re-scope",
+      "basis": "reader-page-fit",
+      "reason": "Carry only the reader orientation, authored figure, routing or page-fit presentation into the skill. The originating issue retains its blocked dependencies and applicable CC-REV work, source screening, check and refusal behavior, provenance and adoption gates.",
+      "successor": "syzygy-jcgd.6",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "bbc82b16c27905901f9aa96c5b7efbd88f5d1a0fa8ba7995300c3877da529714",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fnry.9",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the bounded archetype inference, admitted subsystem exploration and coverage receipt on the originating issue. A skill may use supported results when selecting authored pages.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "4934dd4b87047197f90789be309752639735645d99ee9359c4ced08738df352f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-fvua",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve historical screening and parked-provider simulator semantics. Treat the relationship as trusted support without changing its run or scope.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "23606b604cfbccb73be46c141bd367526872fd9cbce83e838563c1d637a89a38",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-gwxh",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ca857bb7aa91a4a17b0d964ac65ffcd5e539a2f9369c9794f07f86a273c25dfd",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-iozb",
+      "disposition": "keep",
+      "basis": "active-delivery",
+      "reason": "Independent chart #1123 receipt on its exact reviewed head. Leave the reviewer-owned claim with its native merge-group terminal event.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "b001211b13287a8d3d9664c4c86c2a5efc1d9670cdcec2535fa653d10ee3d1bf",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-iq01",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate local runner, launch authority and accepted version verification. A-384 does not resolve the form, evidence or authority questions named by this issue.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "1b4e2ebd395001532f0212626233555c9b98b45ecee0ca4fc5a7f7135668c767",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-jcgd",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Keep the dedicated A-384 delivery owner and gate for this part of the re-scope. Actual version, implementation and pilot states require the corresponding protected evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "98c0d5c9edb64b5c68b622262b47e68fe97d149f11ba7a311279d9cbe776f130",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-jcgd.1",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Keep the dedicated A-384 delivery owner and gate for this part of the re-scope. Actual version, implementation and pilot states require the corresponding protected evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "d86245c5d2640f1fa2245bc525130762858d07092013d7980d8a426766094808",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-jcgd.10",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Keep the dedicated A-384 delivery owner and gate for this part of the re-scope. Actual version, implementation and pilot states require the corresponding protected evidence.",
+      "snapshotStatus": "in_progress",
+      "trackerSubjectSha256": "2de223eb0614295f8eda5486d99fd5a052c83ad90fff44acf372a32daaac74c7",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-jcgd.5",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Keep the dedicated A-384 delivery owner and gate for this part of the re-scope. Actual version, implementation and pilot states require the corresponding protected evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "91389a09aa0a73b3ae11281e3a03147d0ff8b6a06b8841acb6aa972e55b5bae8",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-jcgd.6",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Keep the dedicated A-384 delivery owner and gate for this part of the re-scope. Actual version, implementation and pilot states require the corresponding protected evidence.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "2acabcb6046fc0dde9db6c8c4eb43541ba4c2002ab995f71377f7ad8cc723b00",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-jcgd.7",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Keep the dedicated A-384 delivery owner and gate for this part of the re-scope. Actual version, implementation and pilot states require the corresponding protected evidence.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "c8f9e8869122b088c17dddf02a86a71372c4663dd3aaa9e05074ccca0143070f",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-jcgd.8",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Keep the dedicated A-384 delivery owner and gate for this part of the re-scope. Actual version, implementation and pilot states require the corresponding protected evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "22c1501ac2328c349d566f6358d19daa14450b30a426bae845dc2d90e145009c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-jcgd.9",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Keep the dedicated A-384 delivery owner and gate for this part of the re-scope. Actual version, implementation and pilot states require the corresponding protected evidence.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "a5c6b701dcc366aa5c02b370dbf32b7c59475bc1ecfd9ef938aaa1a3dc209822",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-ljj8",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Preserve an independently reproducible scenario and governing-source census for the successor. Retire the defect only after a protected exact subject satisfies it.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "74ae38ece9c58ddfe027b4dc642bea995e9b245deb24d38dd4b9dc0d2508a85a",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-mea",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the source/review and existing mode acceptance, including exact PR and independent review custody when present. Apply any local presentation restatement under the successor alone.",
+      "snapshotStatus": "in_progress",
+      "trackerSubjectSha256": "d28cd242d4532fe395119fb3f752c33fa856ebd61de096bf5a90d196b1413e49",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-mea.10",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the source/review and existing mode acceptance, including exact PR and independent review custody when present. Apply any local presentation restatement under the successor alone.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "26639fd538b08d0d9607e7a74d77b3843e3d0c5c750e7b2e484a235f006c21e5",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-mea.10.8",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the source/review and existing mode acceptance, including exact PR and independent review custody when present. Apply any local presentation restatement under the successor alone.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "c3764129930cfafd3f7513f4b5178905d953e166165d2fe605e2640e09853ceb",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-mea.6",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the source/review and existing mode acceptance, including exact PR and independent review custody when present. Apply any local presentation restatement under the successor alone.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "d8e38752cffc6346303083197930523ec609c190314c35bd1520e240a334a4c7",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-mea.7",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the source/review and existing mode acceptance, including exact PR and independent review custody when present. Apply any local presentation restatement under the successor alone.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "de86e31ceadbb50179443abc9dc9fc6bbab0d6f763322596585c8da103c65ced",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-mea.8",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the source/review and existing mode acceptance, including exact PR and independent review custody when present. Apply any local presentation restatement under the successor alone.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "41dd82e60d2f9f5a537e1d5b635c44cdb5322f796d4232ec6ba55cde2ac81a5c",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-mhgw",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the named dossier test or fixture reliability outcome and its denominator. Existing behavior, Refused states and exact provider/retained rendering witnesses stay under their corresponding checks.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "89cb22bdabd93267b74cfa72870db3c4198a0473313908468829f2d68710a756",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-mzge",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Keep the explicit public-repository specification candidate and its separate admission, evidence and review decisions.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "53eaf88ea25591ddb585702ede18419af347d6224c2e4dda2a7d5d2afa7861f6",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-nffo",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "b7966d666ca062e35d6bd8ceab298475a2ccbe100fc8268055b30e3b7d2cb03d",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-nm7i",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the named dossier test or fixture reliability outcome and its denominator. Existing behavior, Refused states and exact provider/retained rendering witnesses stay under their corresponding checks.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "0b151f93d47ef812c1882ae3c07fd130d5e421dd7244d676ba7cc1924b44434c",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-pcdt",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the narrow closed schema or shared reader outcome. Any consolidation must preserve all existing effects, checked source boundaries and relevant regression controls.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "d0a0f0ad8e5aa939ad06fd0a1e388d57fdcebbc972088770e244a8b49d7ae6a2",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-pdja.27",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate local runner, launch authority and accepted version verification. A-384 does not resolve the form, evidence or authority questions named by this issue.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "2a644e273537eb26eb7adfcf397661af258adbdd111722c4c3c3c15be9183314",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-pdja.31",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate local runner, launch authority and accepted version verification. A-384 does not resolve the form, evidence or authority questions named by this issue.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "f34b00008d5ba76d9a8817b77144259579187f6e1db0b3c5fde233601ca4bf3a",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-pdja.32",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate local runner, launch authority and accepted version verification. A-384 does not resolve the form, evidence or authority questions named by this issue.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "99a7c112cf3b689592f71fa5e6af3288bfd0786c0235e8e002bf13f0693dd4df",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-pdja.35",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the separate local runner, launch authority and accepted version verification. A-384 does not resolve the form, evidence or authority questions named by this issue.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "42781f58de36d87c386c299301ff3cfd16b75283c84235af9ad3a5e3601d0675",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-qkea",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve signed local mode acceptance, exact fixture verification and fail-closed source or reader boundaries until the governing authority changes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "8533d14781f43f87a05b9dc4bf81cd2a2644139232e2d36605fe816d5c4ea610",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-qkea.13",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve signed local mode acceptance, exact fixture verification and fail-closed source or reader boundaries until the governing authority changes.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "eb20e299f2189079676fd8c364d5ddd53a523b10a32125c491b5ef894da60a99",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-qkea.15",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve signed local mode acceptance, exact fixture verification and fail-closed source or reader boundaries until the governing authority changes.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "84c6f429006d5923526896e141db618a1376355c1e6d9c52be58e8f0d4788a3a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-qkea.17",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve signed local mode acceptance, exact fixture verification and fail-closed source or reader boundaries until the governing authority changes.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "0ffdc581d4e259a61347a527561514e7a506e909406b5a2f6ebd7393b8971432",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-qkea.19",
+      "disposition": "keep",
+      "basis": "lean-delivery",
+      "reason": "Preserve the architectural dependency boundary and exact provider and retained artifact acceptance. Coordinate overlap with .8's separate trim while keeping the recoverable draft and its own proof with the original issue.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "9a96a45f5b7c7b504c5e6066234cd7f46c7750966abbf33111c6bc4f22d70c5a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-qkea.22",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve signed local mode acceptance, exact fixture verification and fail-closed source or reader boundaries until the governing authority changes.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "3e6890a20139f2158d0653430debdbf647eee62339a969532a71d24f69682239",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-rful",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve the source/review and existing mode acceptance, including exact PR and independent review custody when present. Apply any local presentation restatement under the successor alone.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "c688299cad0b597be9d9534057e6e0f47a5a921a1ad9e9f4f2a2c2eb7f1064f4",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-s1sj",
+      "disposition": "keep",
+      "basis": "measurement",
+      "reason": "Keep the text measurement honest about hidden evidence notes. The resulting benchmark remains separately reproducible even where the site uses fewer default routes.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "807b906d459c8b61fb1e1ed0a9632089ed78d0bea5cbade2bcf1b9d0f0a3e3a3",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-u05",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the separately governed PWB and generator evidence, surface and review duties. A local dossier reading-page change does not affect their authority or active PRs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "5c9edd7dba248057fba81becd847786f8424e5ac18feb78f585aa9905601c30b",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-u05.11",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the separately governed PWB and generator evidence, surface and review duties. A local dossier reading-page change does not affect their authority or active PRs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "827b9473b1ed6311b015ddc77a8c749fcd7dd4c02b088fcde281225b3eb5569a",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-u05.13",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the separately governed PWB and generator evidence, surface and review duties. A local dossier reading-page change does not affect their authority or active PRs.",
+      "snapshotStatus": "blocked",
+      "trackerSubjectSha256": "e4076c10f213a6f4319ef81775c9db629116acceed4bab15037adfa3c57b2877",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-u05.24",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the separately governed PWB and generator evidence, surface and review duties. A local dossier reading-page change does not affect their authority or active PRs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "37e0ce0d7c05bf7f7de8e69edf7f8e320bdc46e4d652606959e32e267482367c",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-u05.25",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the separately governed PWB and generator evidence, surface and review duties. A local dossier reading-page change does not affect their authority or active PRs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "f8fc04670f4122400c5ab5720d5ecc0a3d253fc5630fc6a46c3ffdce05f11fd0",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-u05.5",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the separately governed PWB and generator evidence, surface and review duties. A local dossier reading-page change does not affect their authority or active PRs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e85e206b92c2cf3fc220b3f0ce4d0fc17d75e9a1880d9cb68a71998f1d8f3a4e",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-u05.7",
+      "disposition": "keep",
+      "basis": "pwb-boundary",
+      "reason": "Retain the separately governed PWB and generator evidence, surface and review duties. A local dossier reading-page change does not affect their authority or active PRs.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "03494a210f490bb4e214735af23de5da3dbc229577d84c34e06c73b77850bb78",
+      "inclusion": "named-pursuit-or-lean-delivery-family"
+    },
+    {
+      "id": "syzygy-uklq",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve the accepted machine and accessible renderer behavior and its independent witness. A retirement of a default page does not answer an existing evidence or version obligation.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "922ba3ffbe583f7f0711a7d83d06269e4a475098e27135956212faa04aaf7801",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-vfu2",
+      "disposition": "keep",
+      "basis": "versioned-artifacts",
+      "reason": "Preserve the accepted machine and accessible renderer behavior and its independent witness. A retirement of a default page does not answer an existing evidence or version obligation.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "c05c9c67001bbfd9dd7a9eb0c091448d6ad9429c9d44205ceafcd204097e2a19",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-vicp",
+      "disposition": "keep",
+      "basis": "retained-modes",
+      "reason": "Preserve historical screening and parked-provider simulator semantics. Treat the relationship as trusted support without changing its run or scope.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "e51bc9a73a1cc834380b1b17bd2bb43fa8f512b66fc3a135991a8ca7c34eb924",
+      "inclusion": "direct-or-preserved-duty-in-independent-perimeter"
+    },
+    {
+      "id": "syzygy-wrih",
+      "disposition": "keep",
+      "basis": "test-integrity",
+      "reason": "Preserve the narrow closed schema or shared reader outcome. Any consolidation must preserve all existing effects, checked source boundaries and relevant regression controls.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "1aa10fc2455950020a50535564bc898bba53b62f20759aefca67a1ec6ae2b061",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-y3uc",
+      "disposition": "close",
+      "basis": "superseded-tracker",
+      "reason": "Consolidate the duplicate historical initial start-gate timeout case into syzygy-bpyt.4.40. The same registration was rewritten under D10, and the current test needs its own before/after load evidence. Preserve the original failed attempt and passing rerun as historical evidence.",
+      "successor": "syzygy-bpyt.4.40",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "ae3a6777e6238d2b8b46523effb183b28ed4f8ecd403bacbef0df84a43f8ba86",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    },
+    {
+      "id": "syzygy-zzt5",
+      "disposition": "keep",
+      "basis": "screened-source",
+      "reason": "Preserve the exact local launch, screened inventory, bounded reader or refusal boundary. A-384 keeps these trusted duties, including durable receipts when launch or rendering fails.",
+      "snapshotStatus": "open",
+      "trackerSubjectSha256": "0161111ade366756478ef1a3f54f15b039ec9cea3443049a20f74f4221481667",
+      "inclusion": "direct-dossier-or-delivery-subject"
+    }
+  ],
+  "outsideExcluded": [
+    {
+      "id": "syzygy-01va",
+      "snapshotStatus": "open",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-0kq",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-0lof",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-0otp",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-0v4l",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-1poh",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-1z3",
+      "snapshotStatus": "in_progress",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-1z3.22",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-1z3.25",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-1z3.28",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-1z3.33",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-1z97",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-238u",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-262m",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-29xo",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-2cna",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-2dz5",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-2idh",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-2ilw",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-3f2g",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-3p62",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-3qgp",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-43l7",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-45i4",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-4flc",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-4wde",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-4x77",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-5fj",
+      "snapshotStatus": "deferred",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.1",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.10",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.11",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.12",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.13",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-659o.2",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.3",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.4",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.5",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.6",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.7",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.8",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-659o.9",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-6f1r",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-6pwc",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-6z5x",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-73e.20",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-8de",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-8lrr",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-9xyx",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-a4ry",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-aa49",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-av0u",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-aydd",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-azlf",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt",
+      "snapshotStatus": "open",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.1",
+      "snapshotStatus": "open",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.1.13",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.1.25",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.1.28",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.1.7",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.10",
+      "snapshotStatus": "open",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.11",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.11.1",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.2",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.2.1",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.2.2",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.2.3",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.2.4",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.2.5",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.25",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.27",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.28",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.29",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.3",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.3.1",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.3.2",
+      "snapshotStatus": "open",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.3.3",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.3.4",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.3.5",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.35",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.37",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.38",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.4",
+      "snapshotStatus": "open",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.4.20",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.4.23",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.4.27",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.4.29",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.4.32",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.4.35",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.4.37",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.4.38",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.4.39",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.4.44",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.4.6",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.4.7",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.41",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.5",
+      "snapshotStatus": "open",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.5.1",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.5.2",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.5.3",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.5.6",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.5.7",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.53",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.57",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.6",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.6.16",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.6.18",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.6.19",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.6.21",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.67",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.7",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.7.11",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.7.13",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.7.4",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.7.5",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.77",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.8.25",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.8.28",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.8.29",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.8.31",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-bpyt.9",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.9.2",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.9.3",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-bpyt.9.4",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-bpyt.9.5",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-cqbl",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-dkef",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-eh5m",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-enll",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-enxk",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-ete4",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-etez",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-f1on",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-f74b",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-f74w",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-fxro",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-gmk0",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-gttl",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-h9mz",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-hfp7",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-i5qt",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-ibs2",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-ilar",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-julz",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-k0np",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-k54o",
+      "snapshotStatus": "in_progress",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-k54o.12",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-k54o.13",
+      "snapshotStatus": "in_progress",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-k54o.2",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-k54o.4",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-k54o.5",
+      "snapshotStatus": "in_progress",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-k54o.6",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-k54o.8",
+      "snapshotStatus": "in_progress",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-k54o.9",
+      "snapshotStatus": "in_progress",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-kei1",
+      "snapshotStatus": "blocked",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-kitq",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-kv4p",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-kyt",
+      "snapshotStatus": "deferred",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-lel3",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-ls34",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-ltkn",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-lx69",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-m5vt",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-mea.10.9",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-mxas",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-n13m",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-nosn",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-nw3o",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-oepa",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-oglq",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-oj20",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-oj20.1",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-oj20.2",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-oj20.3",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-oj20.4",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-om1q",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-oq3x",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-pdja-answers-2",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-pdja.23",
+      "snapshotStatus": "in_progress",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-phy7",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-q1rh",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-q9rq",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-qd2t",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-r9x9",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-resq",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-rftr",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-rrrd",
+      "snapshotStatus": "in_progress",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-ryxx",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-s6cp",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-snlr",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t38e",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.10",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.11",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.12",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.13",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.4",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.5",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.6",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.7",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t3jk.8",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t6hu",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-t90d",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-thvk",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-tuai",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u0lz",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a.13",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a.14",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a.15",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a.16",
+      "snapshotStatus": "blocked",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-u2a.17",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a.18",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a.7",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a.8",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-u2a.9",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-vgzf",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-vsqr",
+      "snapshotStatus": "open",
+      "reason": "keyword-without-direct-dossier-outcome"
+    },
+    {
+      "id": "syzygy-w0z6",
+      "snapshotStatus": "blocked",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-xd7g",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-yjoq",
+      "snapshotStatus": "open",
+      "reason": "distinct-authority-or-delivery"
+    },
+    {
+      "id": "syzygy-ynpa",
+      "snapshotStatus": "deferred",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-z5ls",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    },
+    {
+      "id": "syzygy-z8uf",
+      "snapshotStatus": "open",
+      "reason": "outside-named-families-and-direct-dossier-perimeter"
+    }
+  ]
+}

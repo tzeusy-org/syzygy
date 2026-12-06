@@ -20,7 +20,7 @@ nothing.
 **Package:** module 1 of 4 of the RFC 0004 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
 amendment history, alternatives, and answered §8 questions:
-`../../history/RFC-0004-history.md`.
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md`.
 
 **Serves:** VIS-1, VIS-5, VIS-7; SEC-5; architecture.md (typed authority;
 adapter-mediated externals; the closed snapshot rule); trust-and-evidence.md

@@ -511,13 +511,99 @@ declined, and each operator-agent render states the top-ten coverage as a count 
 
 With the top-unit coverage version effective, Polaris has 39 requirements and 762 scenarios.
 
-[House style amendment 2.85](openspec/changes/dossier-house-style) is agent-adopted in A-365.
-It replaces REQ-polaris-generation-034 from version 2.84, the top-unit coverage (432 to 435 scenarios): brief v32
-carries a versioned house style, twelve weak-and-strong pairs over a made-up project, in place of the voice rules and
-the readability rules they overlap, and is shorter than brief v31. Brief v32 is specified and not yet issued: the
-brief code issues v29 until the v30 and v31 code lands, and nothing imports the house style record yet.
+[State figure errata amendment 2.68](openspec/changes/dossier-state-figures-errata) is agent-adopted in A-364.
+It replaces REQ-polaris-generation-034 from version 2.84, the top-unit coverage (432 scenarios, unchanged):
+errata over state figures 2.67 and running example 2.66, naming the graph record as a `view` where a draft takes the 2.24 model, the three files in
+which a v23 copy of a v20 draft differs by reading depth, and the analogy's halves in a v22 draft's packet.
 
-With the house style version effective, Polaris has 39 requirements and 765 scenarios.
+With the state figure errata version effective, Polaris has 39 requirements and 762 scenarios.
+
+[CLI and library packs amendment 2.69](openspec/changes/dossier-cli-library-packs) is agent-adopted in A-365.
+It replaces REQ-polaris-generation-034 from version 2.68, the state figure errata (432 to 438 scenarios):
+two more shape packs, `cli@1` and `library@1`, of a second pack format with a page plan, selected by the exact path traits `cli-entry` and
+`library-entry`; a composed plan reaches the brief at the end of the reader standards' Structure section, and the brief stays v29.
+
+With the CLI and library packs version effective, Polaris has 39 requirements and 768 scenarios.
+
+[Size and coverage amendment 2.70](openspec/changes/dossier-size-coverage) is agent-adopted in A-366.
+It replaces REQ-polaris-generation-034 from version 2.69, CLI and library packs (438 to 448 scenarios): each
+operator-agent render measures the pinned tree in first-party bytes, vendored and generated code set apart, picks a
+size tier, partitions the files and maps their coverage as deep-read, derived-only and withheld, Unknown never 0;
+a private repository reads no size, so its bands count files and its tier is Unknown.
+
+With the size and coverage version effective, Polaris has 39 requirements and 778 scenarios.
+
+[Example premise amendment 2.71](openspec/changes/dossier-example-premise) is agent-adopted in A-369.
+It replaces REQ-polaris-generation-034 from version 2.70, the size and coverage (448 to 451 scenarios):
+check reports a finding where the running example's first step cites no test, example or documentation file that the structure record holds
+and classes by its rules, so a path the record leaves out never counts; the render's re-check does not, so a stored draft that passed check
+still renders.
+
+With the example premise version effective, Polaris has 39 requirements and 781 scenarios.
+
+[Declarative recognizers amendment 2.72](openspec/changes/dossier-declarative-recognizers) is agent-adopted in A-370.
+It replaces REQ-polaris-generation-034 from version 2.71, the example premise (451 to 457 scenarios):
+a third shape-pack format may declare, as data, the files and field whose entries are a reference table's rows, and check's report
+carries those tables, a file that fails to parse Unknown and its table incomplete; no shipped pack declares one, so no page byte moves.
+
+With the declarative recognizers version effective, Polaris has 39 requirements and 787 scenarios.
+
+[Atlas pages amendment 2.73](openspec/changes/dossier-atlas-pages) is agent-adopted in A-371.
+It replaces REQ-polaris-generation-034 from version 2.72, the declarative recognizers (457 to 469 scenarios): an
+operator-agent render of a tree past the ranked tier (size tier `atlas`, more than 300 top-level units or more than
+300 manifest units) publishes atlas pages, one derived card per manifest unit no session read in depth, holding its
+path, rule, declared name or Unknown and a dependents floor or Unknown, and no size.
+
+With the atlas pages version effective, Polaris has 39 requirements and 799 scenarios.
+
+[Page views amendment 2.74](openspec/changes/dossier-page-views) is agent-adopted in A-372.
+It replaces REQ-polaris-generation-034 from version 2.73, the atlas pages (469 to 480 scenarios): draft schema v24
+gives every diagram a `question`, printed in its figure's caption under its title, and every figure Syzygy draws itself
+a fixed one; every section and deep dive takes a `pageType` from page-view table `polaris-dossier-page-views-v1`, and
+a page that owes a view and draws none fails check unless `viewOmitted` says why; neither member is ever published.
+
+With the page views version effective, Polaris has 39 requirements and 810 scenarios.
+
+[Decision-record harvest amendment 2.75](openspec/changes/dossier-decision-harvest) is agent-adopted in A-373.
+It replaces REQ-polaris-generation-034 from version 2.74, the page views (480 to 486 scenarios): a fourth shape-pack
+format declares harvesters as data, and check carries one harvest per harvester on its report as `harvests`, cited
+decision-record cards (title and status, governance-text) and docs-navigation Pole name seeds, all quoted data.
+
+With the decision-record harvest version effective, Polaris has 39 requirements and 816 scenarios.
+
+[Glossary terms amendment 2.76](openspec/changes/dossier-glossary-terms) is agent-adopted in A-374.
+It replaces REQ-polaris-generation-034 from version 2.75, the decision-record harvest (486 to 499 scenarios): draft
+schema v25 gives each terminology item `term`, the term as a reader writes it, and optional `aliases`; a v25 render
+titles and links each glossary entry by them, never by its id; check refuses a second declared term or a repeated
+one, and its report carries `glossaryAdvice`. Brief v33 issues schema v25. Earlier drafts render as before.
+
+With the glossary terms version effective, Polaris has 39 requirements and 829 scenarios.
+
+[Deployment view amendment 2.77](openspec/changes/dossier-deployment-view) is agent-adopted in A-375.
+It replaces REQ-polaris-generation-034 from version 2.76, the glossary terms (499 to 510 scenarios): for a draft of
+schema v26, rule `deployment-view` version 1 draws one figure from what the repository's Compose files, Kubernetes
+manifests and Terraform configurations declare, on the infrastructure map and on each deployment page that draws no
+placement of its own, which page-view table v2 counts as that page's view; where nothing is declared the map says
+so, and where what is declared cannot be established the view is Unknown with its reason. Brief v34 issues schema
+v26. Earlier drafts render as before.
+
+With the deployment view version effective, Polaris has 39 requirements and 840 scenarios.
+
+[Term order amendment 2.78](openspec/changes/dossier-term-order) is agent-adopted in A-376.
+It replaces REQ-polaris-generation-034 from version 2.77, the deployment view (510 to 522 scenarios): in draft
+schema v27 each terminology item may name, in `introducedIn`, the block that introduces its term; the member is
+read by check alone and never published. Check's report carries `termOrderAdvice`, which lists each block that uses
+a term before that block in the reading order or at a shallower depth; it is advice, never a finding. Brief v35
+issues schema v27. Earlier drafts check and render as before.
+
+With the term order version effective, Polaris has 39 requirements and 852 scenarios.
+
+[Figure accessibility amendment 2.86](openspec/changes/dossier-figure-accessibility) is agent-adopted in A-379.
+It replaces REQ-polaris-generation-034 after term order 2.78. Provider drawings name their captions and describe their lists.
+Draft-preview drawings describe their lists with the summary and Mermaid source outside the description target.
+The provider golden covers the changed HTML and recomputed size counts.
+
+With figure accessibility effective, Polaris has 39 requirements and 818 scenarios.
     *(2026-11-18: the predecessor figure "329 scenarios" is superseded by that
     overlay; all38 identities remain, and046 is now Declared local-source admission.)*
   - Its `spec.md` keeps its reviewed candidate-era banner; its proposal and
@@ -535,6 +621,130 @@ With the house style version effective, Polaris has 39 requirements and 765 scen
     adds no adoption or permission; run the checker in the battery below.
     The checker reads CC-SPEC and its own bytes as history, bound by a
     retained history review ([how](docs/evidence/polaris-understanding-reconciliation-2026-09-28/HISTORY-READING.md)).
+
+[Attended URL supervisor amendment 2.85](openspec/changes/dossier-url-supervisor-alignment) is agent-adopted in A-378.
+It replaces REQ-polaris-generation-033, 035 and 048 with the attended local CLI,
+ordinary review packets, author-only D11 raw-read disclosure and screened
+inventory inputs. The [review disposition](docs/reviews/syzygy-k54o-3-4/R-K54O34-URL-SUPERVISOR-1-DISPOSITION.md)
+records the unmet inventory handoff (`syzygy-fclj`) and missing model-selection
+and termination evidence (`syzygy-54m3`).
+
+With the attended URL supervisor version effective, Polaris has 39 requirements and 815 scenarios.
+
+[Attended operator view amendment 2.87](openspec/changes/polaris-dossier-p111-supervisor-composition) is agent-adopted in A-380.
+Its same-attempt terminal cues retain separate implementation and integration gates.
+
+With the attended operator view version effective, Polaris has 39 requirements and 824 scenarios.
+
+[Pillar accounting amendment 2.88](openspec/changes/dossier-pillar-accounting) is agent-adopted in A-381.
+It extends effective REQ-polaris-generation-034 with the operator-agent pillar
+registry and checked overview, the run's exact question-file binding, and the
+new implicit Pole limit. Real dossier source depth remains Unknown pending
+`syzygy-3efd.1`. [Review disposition](docs/reviews/syzygy-ea4w-1/R-EA4W-1-SPEC-1-DISPOSITION.md)
+
+With the pillar accounting version effective, Polaris has 39 requirements and 833 scenarios.
+
+[Overview architecture amendment 2.89](openspec/changes/dossier-overview-architecture) is agent-adopted in A-382.
+The operator-agent overview maps checked architecture claims and accounts for
+the current admitted deployment declarations. The implementation and product
+verification are tracked by `syzygy-ea4w.3`.
+
+With the overview architecture version effective, Polaris has 39 requirements and 848 scenarios.
+
+[System map candidate inventory amendment 2.90](openspec/changes/dossier-system-map-inventory) is agent-adopted in A-383.
+The check advice names scoped screened candidates and records the state of its
+input population. Implementation and product verification are tracked by
+`syzygy-ea4w.3`.
+
+With the system map candidate inventory version effective, Polaris has 39 requirements and 857 scenarios.
+
+[Test-name layouts amendment 2.91](openspec/changes/dossier-test-name-layouts) is agent-adopted in A-385.
+The operator-agent dossier finds conventional JavaScript and TypeScript
+test layouts and leads with the names per unit. Its keyboard appendix
+holds primary Unknown reasons, including counts beyond the displayed
+file list. [Review disposition](docs/reviews/syzygy-jcgd-2/R-JCGD-2-SPEC-1-DISPOSITION.md)
+
+With the test-name layouts version effective, Polaris has 39 requirements and 862 scenarios.
+
+[Quantitative figures amendment 2.92](openspec/changes/dossier-quantitative-figures) is agent-adopted in A-386.
+The complete requirement specifies evidence-bound bar, stacked bar and line figures
+for the operator-agent dossier. It defines the existing source evidence paths,
+scoped Unknown and the matching responsive text and machine views.
+[Review disposition](docs/reviews/syzygy-ea4w-5/R-EA4W-5-CHARTS-DISPOSITION.md)
+Chart implementation and product verification are tracked by `syzygy-ea4w.5`.
+
+With the quantitative figures version effective, Polaris has 39 requirements and 879 scenarios.
+
+[Lean dossier amendment 2.93](openspec/changes/polaris-lean-dossier-successor) is agent-adopted in A-387.
+[Observed] A-387 specifies a separately selected local operator-agent form.
+It follows declared reading questions, links screened evidence and binds design
+and fidelity verdicts to distinct subjects. Archived and in-flight runs retain
+their versioned artifacts and renderer. See the
+[review disposition](docs/reviews/syzygy-jcgd-7/R-JCGD-7-LEAN-DISPOSITION.md)
+and [page scope](openspec/README.md#lean-local-dossier-scope).
+
+Lean activation is pending. The [dossier core and skill placement](.syzygy/map/topology-candidates/03-kernel-and-surfaces.md#polaris-dossier-placement)
+follows A-384. The installed skill handoff, core implementation and real reader
+verification are tracked by `syzygy-jcgd.6`, `syzygy-jcgd.8` and `syzygy-jcgd.9`.
+
+With the Lean dossier form version effective, Polaris has 39 requirements and 888 scenarios.
+
+[Tech Standards Critique amendment 2.94](openspec/changes/polaris-tech-standards-critique) is agent-adopted in A-389.
+With the Tech Standards Critique version effective, Polaris has 40 requirements and 903 scenarios.
+
+[Ordinary-close cost ledger amendment 2.95](openspec/changes/dossier-close-cost-ledger) is agent-adopted in A-390.
+Ordinary close stores the bounded cost row in the Execution Record. The offline ledger
+verifies that row and accepts earlier records. Stage budgets, attributed live spend,
+and stop-and-ask remain open in `syzygy-5dhm.27`.
+
+With the ordinary-close cost ledger version effective, Polaris has 40 requirements and 906 scenarios.
+
+[Checked dossier ask amendment 2.96](openspec/changes/dossier-checked-ask) is agent-adopted in A-391.
+The requirement specifies a checked local answer and preserves the ordinary dossier workflows.
+Runtime and independent acceptance remain open in `syzygy-5dhm.72`.
+See the [review disposition](docs/reviews/syzygy-5dhm-72/DISPOSITION.md).
+With checked dossier ask effective, Polaris has 41 requirements and 925 scenarios.
+
+[Dossier review report amendment 2.97](openspec/changes/dossier-review-reports) is agent-adopted in A-392.
+Expanded local briefs issued under this version select a combined report. An earlier saved run
+keeps its report layout. See the [review disposition](docs/reviews/syzygy-ea4w-6/DISPOSITION.md).
+With the dossier review report version effective, Polaris has 41 requirements and 931 scenarios.
+
+[Dossier newcomer probe amendment 2.82](openspec/changes/dossier-newcomer-probe) is agent-adopted in A-399.
+A newcomer reader session reads the reading pages alone and answers the seven questions with page
+locations; the answers are advice, never graded and never a readiness condition. See the
+[review disposition](docs/reviews/syzygy-fnry-7/DISPOSITION.md).
+With the dossier newcomer probe version effective, Polaris has 41 requirements and 937 scenarios.
+
+[Dossier newcomer depth amendment 2.98](openspec/changes/dossier-newcomer-depth) is agent-adopted in A-409.
+Each newcomer question carries its read (30 seconds, 5 minutes or everything); a citation its read
+does not show is refused, and counted answers are reported by read, still ungraded. See the
+[review disposition](docs/reviews/syzygy-3efd-53/DISPOSITION.md).
+With the dossier newcomer depth version effective, Polaris has 41 requirements and 940 scenarios.
+
+[Dossier page chrome amendment 2.99](openspec/changes/dossier-page-chrome) is agent-adopted in A-413.
+Operator-agent mode omits `contents.html`, links computed maps on the overview below the system map,
+removes status-like `data-hue` dots from navigation items, sets `.review-status` top margin to the
+section-break token (`1.5rem`, `h2` `margin-top: 0`), and updates design review criteria to flag
+status-like colour on navigation; provider mode is unchanged.
+With the dossier page chrome version effective, Polaris has 41 requirements and 945 scenarios.
+
+[Dossier profile flamegraphs amendment 2.100](openspec/changes/dossier-profile-flamegraphs) is agent-adopted in A-414.
+Committed repository profile data (collapsed stacks, pprof text, or speedscope JSON) renders on the
+performance-and-cost pillar as a static inert SVG icicle flamegraph under bounded parsing and
+unchanged SEC-5 screening, captioned `profile as committed in <path>` and labelled Inferred for
+current behaviour, or is omitted with an explicit reason; earlier schemas before v28 and provider
+mode keep their bytes.
+With the dossier profile flamegraphs version effective, Polaris has 41 requirements and 950 scenarios.
+
+[Dossier computed-count basis amendment 2.101](openspec/changes/dossier-computed-count-basis) is agent-adopted in A-415.
+Every computed count table or list on Syzygy-generated reference pages and the overview carries one
+basis note naming its rules and versions, the full pinned revision, and a fixed population sentence
+that states plainly whether files the run's screen withholds are counted, and every row or item ends
+with a compact marker linking to it; earlier schemas keep their bytes once notes and markers are
+removed, and provider mode is unchanged.
+With the dossier computed-count basis version effective, Polaris has 41 requirements and 953 scenarios.
+
 
 **Implementation is in progress.**
 
@@ -582,14 +792,14 @@ runtime are implemented trusted groundwork.
   - activity or merge state is never intent satisfaction;
   - human and machine views consume one shared fact model;
   - every positive claim has resolvable provenance.
-- **What runs today:** the runnable POC now includes
-  - an explicit human-triggered action that creates or reuses one bounded
-    Bead;
-  - Git-based worker-change observation for that item;
+- **What runs today:** the runnable POC includes
+  - a read-only preview of the bounded Bead the scheduler action would
+    create or reuse. The write is foreclosed under P-71-Q5;
+  - Git-based worker-change observation for the work item;
   - a separately invoked file-backed JUnit capture, ingestion and
     verification path.
 - **What that does not prove:** these mechanisms being implemented is not
-  evidence that a work item was materialized, a worker changed code, or a
+  evidence that the scheduler created a work item, a worker changed code, or a
   matching test artifact is current in any particular run.
   - The shared model renders the records it actually has and fails closed on
     absent or mismatched evidence.
@@ -688,14 +898,18 @@ What those acts do, and what followed:
 
 The launch target is **Capability 1 — Project registration and honest shape
 visibility**. Its contract prerequisite is **Waves A + B only**.
+*(Marked 2026-12-06: Capability 1 was the project's first launch target and
+is implemented groundwork. A surface's first specification of record now runs
+its own launch gate; Trajectory's records live under
+`docs/launch-gate/trajectory/`.)*
 
 | Step | State | Owning record |
 |---|---|---|
-| Wave A (RFC 0001–0006, 19 modules) | **ACCEPTED — original act performed 2026-08-17.** The owner wrote the exact phrase over the RD-31b-confirmed argument `8972d963…`; the 19 modules were installed at `contracts/rfcs/` under shape (M). That act-time manifest remains immutable history. The installed modules remain accepted and their current bytes are now bound by the 2026-09-01 30-module contract-amendment manifest. | `decisions/ACCEPTANCE-ACT-RECORD.md`; historical tag `wave-a-accepted-2026-08-17`; `contracts/candidates/general-trusted-bootstrap-authorization/CONTRACT-AMENDMENT-MANIFEST.txt` |
-| Wave B (RFC 0007–0009 + the three surfaces, 11 modules) | **ACCEPTED — original act performed 2026-08-17, after Wave A.** The owner wrote the exact phrase over the RD-32c-confirmed argument `193e3c1e…`; the 11 modules were installed under shape (M). That act-time manifest remains immutable history. The installed modules remain accepted and their current bytes are now bound by the same 2026-09-01 30-module contract-amendment manifest. | `decisions/ACCEPTANCE-ACT-RECORD.md`; historical tag `wave-b-accepted-2026-08-17`; `contracts/candidates/general-trusted-bootstrap-authorization/CONTRACT-AMENDMENT-MANIFEST.txt` |
+| Wave A (RFC 0001–0006, 19 modules) | **ACCEPTED — original act performed 2026-08-17.** The owner wrote the exact phrase over the RD-31b-confirmed argument `8972d963…`; the 19 modules were installed at `contracts/rfcs/` under shape (M). That act-time manifest remains immutable history. The installed modules remain accepted. The 2026-09-01 30-module contract-amendment manifest records that historical amendment and the adoption log records later agent successors. | `decisions/ACCEPTANCE-ACT-RECORD.md`; historical tag `wave-a-accepted-2026-08-17`; `contracts/candidates/general-trusted-bootstrap-authorization/CONTRACT-AMENDMENT-MANIFEST.txt` |
+| Wave B (RFC 0007–0009 + the three surfaces, 11 modules) | **ACCEPTED — original act performed 2026-08-17, after Wave A.** The owner wrote the exact phrase over the RD-32c-confirmed argument `193e3c1e…`; the 11 modules were installed under shape (M). That act-time manifest remains immutable history. The installed modules remain accepted. The same 2026-09-01 manifest records that historical amendment and the adoption log records later agent successors. | `decisions/ACCEPTANCE-ACT-RECORD.md`; historical tag `wave-b-accepted-2026-08-17`; `contracts/candidates/general-trusted-bootstrap-authorization/CONTRACT-AMENDMENT-MANIFEST.txt` |
 | Waves C1/C2/D1/D2 | **Deferred** — candidate, not accepted, not used by the launch target, not offered. Not retired. | `contracts/candidates/DEFERRED-WAVE-POSTURE.md` |
 | Owner rulings, 2026-08-16 | **P-31, P-33, P-35, P-36, P-37, P-38, P-39, P-40 ruled** in one adversarially-reviewed sitting, plus P-34 below. Zero contract bytes moved; both wave confirmations survive. | `decisions/DECISION-HISTORY.md` §"Resolved on 2026-08-16 (owner ruling via adversarially-reviewed questionnaire packet)"; each row names its owning record |
-| Launch-gate policy | [Observed] **Owner-approved v2.5 / schema 2.1**, 2026-09-15: RD-56 f11 and P-53 corrected. RD-67 f1 and RD-68 f1 remain disclosed; F5 remains unpromoted. Historical review verdicts and P-34 approval remain unchanged. | `decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md`; predecessor `decisions/LAUNCH-GATE-AUTHORITY-DECISION.md` |
+| Capability 1 launch-gate policy | [Observed] **Owner-approved v2.5 / schema 2.1**, 2026-09-15: RD-56 f11 and P-53 corrected. RD-67 f1 and RD-68 f1 remain disclosed; F5 remains unpromoted. Historical review verdicts and P-34 approval remain unchanged. | `decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md`; predecessor `decisions/LAUNCH-GATE-AUTHORITY-DECISION.md` |
 | P-41 + P-42, offered jointly | **PERFORMED — original acts 6 and 7, 2026-08-17, one sitting** (the joint-sitting requirement satisfied). CC-SPEC-1…11 and CC-IMPACT-1…7 remain **in force as owner-confirmed craft**. The original act-time statements and digests remain immutable history. The 2026-09-01 transaction separately amended CC-SPEC-8 at the current policy digest; CC-IMPACT was not amended. | `decisions/ACCEPTANCE-ACT-RECORD.md`; `.syzygy/governance/policies/craft-and-care/INSTALL-RECORD.md`; historical tag `craft-acts-6-7-confirmed-2026-08-17` |
 | General trusted-bootstrap authorization transaction | **PERFORMED 2026-09-01 — one indivisible five-row transaction.** RFC 0001–0009 remain accepted at the amended 30-module manifest; the Capability 1 and Three-Surface coverage files plus five PWB coverage artifacts are amended; CC-SPEC-8 is amended. State (1) and state (2) may each carry an effective valid human act, but only state (2) is independently verified. At this act PWB-REQ-005/022 remained state-(2)-only; the separate 2026-09-02 act below superseded that behavior. RFC 0010/0011 remain candidate. | `decisions/GENERAL-TRUSTED-BOOTSTRAP-AUTHORIZATION-ACT.md`; `decisions/ACCEPTANCE-ACT-RECORD.md`; `contracts/candidates/general-trusted-bootstrap-authorization/TRANSACTION-MANIFEST.txt` |
 | Contract readability restyle (RFC 0001–0009) | **PERFORMED 2026-09-28 — link 2 of the contract successor chain.** 29 of the 30 accepted modules take their CC-REV-8 restyled bytes on both mirrors; clause leads, front matter and headings are unchanged, and `RFC-0007/rendering-and-surface.md` stays bound where it was. Grants no implementation or other permission. | `decisions/CONTRACT-READABILITY-RESTYLE-ADOPTION-ACT.md`; `decisions/ACCEPTANCE-ACT-RECORD.md`; `contracts/candidates/contract-readability-restyle/CONTRACT-AMENDMENT-MANIFEST.txt` |
@@ -738,7 +952,7 @@ visibility**. Its contract prerequisite is **Waves A + B only**.
 | Owner launch decision | **Made 2026-08-20** — Capability 1 specification authoring authorized, with the `NOT READY` verdict in hand and accepted as diagnostic evidence; the P-48 stop-condition cycle ends early by the owner deciding directly. Specification definition only — no implementation, no implementation planning. | `decisions/CAPABILITY-1-SPECIFICATION-AUTHORING-DECISION.md` |
 | OpenSpec (`openspec/`) | **Capability 1 remains ADOPTED: `project-registration-and-honest-shape-visibility`** (schema `spec-driven`, OpenSpec pinned 1.9.0). The owner adopted seven artifacts on 2026-08-20; the 2026-09-01 transaction superseded `CONTRACT-COVERAGE.md`'s digest and the 2026-09-29 readability successor superseded `proposal.md`'s and `design.md`'s, leaving `spec.md`, the other three artifacts and all required behavior unchanged. *(Marked 2026-10-15: "all required behavior unchanged" no longer holds for CAP1-REQ-011 and CAP1-REQ-046, which the adopted overlay `cap1-trusted-bootstrap-consent` v1.0 fully replaces; the bound bytes stay unedited and the effective specification is the composition in that change's `ADOPTION.md`, row above.)* The accepted specification supersedes the Capability 1 charter for required behaviour. Four further changes are in force (POC, PWB, Polaris generator base and understanding amendment); `openspec/README.md` names each one's acts. *(Marked 2026-10-15: a fifth, the CAP1 consent overlay `cap1-trusted-bootstrap-consent`, is in force since its v1.0 adoption.)* | `decisions/CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md` (original act); `decisions/CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md` (current bytes); `decisions/ACCEPTANCE-ACT-RECORD.md`; `openspec/README.md` |
 | Implementation | **AUTHORIZED for Capability 1 — act dated 2026-08-21.** Plan first (stack, layout, slices→CAP1-REQ mapping, testing/evidence, review classes), then a bounded Beads backlog and code in ordinary root paths (`apps/**`, `packages/**`, tooling) — never in the governed plane. Capability 1 only; production deployment, onboarding, and release stay separate future decisions. *(Marked 2026-10-15: that act escalates specification amendments, so it does not cover the amended CAP1-REQ-011/046; their bounded implementation is authorized separately by `decisions/OWNER-DIRECTION-CAP1-CONSENT-IMPLEMENTATION-2026-10-15.md`.)* | `decisions/CAPABILITY-1-IMPLEMENTATION-AUTHORIZATION-ACT.md` |
-| Three-Surface POC | **AUTHORIZED 2026-08-29, non-release and bounded.** One live Butlers proving project; WIP one for shared-model changes. The runnable implementation exposes human-triggered Bead materialization, worker-change observation, and separate file-backed test-artifact capture/ingestion/verification; availability of those paths is not a positive evidence claim for the current run. The original eight items completed 2026-08-30: all three product assumptions NOT FALSIFIED (`docs/reviews/R-POC-PRODUCT-REVIEW.md`), PRF-1 repair CONFIRMED. The owner's 2026-08-30 direction extends the experiment with **improvement cycles** (review → finding-derived repairs → confirmation, owner-reported per cycle), lifting the eight-item cap and one-review budget; every other bound stands. | `decisions/THREE-SURFACE-POC-MODE-DIRECTION.md`; `decisions/THREE-SURFACE-POC-IMPROVEMENT-CYCLES-DIRECTION.md`; `docs/THREE-SURFACE-POC.md` |
+| Three-Surface POC | **AUTHORIZED 2026-08-29, non-release and bounded.** One live Butlers proving project; WIP one for shared-model changes. The runnable implementation exposes the bounded scheduler-action preview (write foreclosed under P-71-Q5), worker-change observation and separate file-backed test-artifact capture, ingestion and verification. The current run reports the evidence it actually holds. The original eight items completed 2026-08-30: all three product assumptions NOT FALSIFIED (`docs/reviews/R-POC-PRODUCT-REVIEW.md`), PRF-1 repair CONFIRMED. The owner's 2026-08-30 direction extends the experiment with **improvement cycles** (review → finding-derived repairs → confirmation, owner-reported per cycle), lifting the eight-item cap and one-review budget; every other bound stands. | `decisions/THREE-SURFACE-POC-MODE-DIRECTION.md`; `decisions/THREE-SURFACE-POC-IMPROVEMENT-CYCLES-DIRECTION.md`; `docs/THREE-SURFACE-POC.md` |
 
 [CAP1 root adjudication 1.0](openspec/changes/cap1-root-adjudication) has conditional activation under the [agent adoption ledger](.syzygy/governance/decisions/AGENT-ADOPTIONS.md). `cap1-root-adjudication-v1.0` must annotate the exact protected source before the checker selects its CAP1-REQ-006 text and coverage. The signed P-109 consent overlay remains part of both compositions. Served multiple-root conformance remains Unknown.
 
@@ -803,14 +1017,54 @@ amendment. Later that day the owner withdrew D3; its row reads so. Every other r
 | Shared mutation test runner (`syzygy-bpyt.4.6`) | [Observed 2026-10-29] Owner selected A for the reviewed R2 direction plus corrected consumer addendum, including recording and handoff. The bounded evidence, replay, baseline and failure/exit changes are authorized; current ownership, complete migration mapping and required review/verification remain gates. Historical tools and evidence stay preserved. Implementation, migration parity and run results remain Unknown. This is distinct from P111. | `decisions/OWNER-DIRECTION-SHARED-MUTATION-RUNNER-2026-10-29.md` |
 | Craft amendment CC-TEST-2 | Awaiting confirmation at the current digest | `INSTALL-RECORD.md` **2026-08-06** correction block |
 | Topology bundle | Candidate — no act performed | `.syzygy/map/topology-candidates/BUNDLE-MANIFEST.md` |
-| Project overview | Draft — awaiting adoption | `.syzygy/intent/OVERVIEW.md` |
 | Governing-intent value once per observation (P-115, `syzygy-318o`) | [Observed 2026-10-27] Owner selected A for `three-surface-poc-governedby-reference-amendment-v1.0`. The canonical recorder wrote the dedicated and aggregate sign-off records and verified the exact six-file applied result. Semantic round 4 remains `CONFIRM WITH EXCEPTIONS`; its coordinator-preparation note was closed before the owner offer. The signed specification serves one complete governing-intent Unknown per observation with local item references; it preserves distinct claims and complete served/rendered counts. This is a machine compatibility change. [Observed 2026-10-28] The owner separately selected A to authorize the reviewed implementation and owned-consumer migration packet, including recording and handoff, under `decisions/OWNER-DIRECTION-P115-IMPLEMENTATION-AND-CONSUMER-MIGRATION-2026-10-28.md`. Implementation may start only after that direction is on main and fresh ownership/dependency/overlap checks pass. Runtime conformance and actual payload savings remain Unknown. The sign-off record owns the version binding and scope. | `decisions/THREE-SURFACE-POC-GOVERNEDBY-REFERENCE-AMENDMENT-SIGNOFF-v1.0.md`; `decisions/ACCEPTANCE-ACT-RECORD.md` |
 | Doctrine amendment D3 (bounded missions) | **Withdrawn 2026-11-21** by the owner, as superseded by D10 (`decisions/OWNER-DIRECTION-QUESTIONNAIRE-ANSWERS-2026-11-21.md`; P-5 in `decisions/DECISION-HISTORY.md`). Before: proposed — adopt, amend, or decline. **D4 was ruled 2026-08-18** (inside VIS-4's bounds; reviewer's §1.2 wording designated) — a D3 rev2 and its VIS-3 fresh-reader review precede act 5 | `contracts/candidates/DOCTRINE-AMENDMENT-BOUNDED-MISSION-D3.md` (rev1); `decisions/D4-RULING-DECISION.md` |
 | Knowledge-hygiene craft policy | Candidate — own craft act (P-12) | `policy-candidates/CRAFT-KNOWLEDGE-HYGIENE-POLICY.md` |
 | Decision-record convention (P-43) | Open — not launch-gating; earliest gate is a deferral-bearing administration | `decisions/PENDING-OWNER-DECISIONS.md` row P-43 |
 | PWB behaviour-contract re-pin to the tree-framing sign-off, registry entry and secret policy (`syzygy-2g0d`, P-95) | Candidate, drafted 2026-10-03; binds nothing. Review round 1 was `REVISE`; repaired once, no round 2 dispatched, so unconfirmed. It offers two separate superseding acts (`approve-policy`, `adopt-registry-entry`) re-pinning `governingBehaviorContract` to the `spec.md` signed as `pwb-tree-framing-amendment-v1.0`, superseding the 2026-10-02 re-pin acts, plus one plain continuation direction. [stale 2026-10-14: the PWB anchor-resolution sign-off moved `spec.md` past that row, so this package must be redrafted over it before its acts can be offered (`syzygy-fxro`)] Either act makes the body-read gate refuse every Butlers read until that direction re-points it | `contracts/candidates/pwb-behavior-contract-repin-tree-framing/OWNER-DECISION-PACKET.md` |
 
+[Observed] The prepared act for the project overview was withdrawn under D10.
+The [Overview](.syzygy/intent/OVERVIEW.md) is a presentation route and
+has no pending adoption.
+
 ## Next lawful step
+
+Since D10 there is no single next lawful step: agents choose the next work
+within VIS-4 and record each adoption. Two lines of work are open on the
+surfaces:
+
+- **Trajectory's first specification of record.** RFC8-32 forbids scheduling
+  Trajectory behaviour from RFC-0008 alone. [Observed] The independent
+  administration on protected `95c09387` returned **NOT READY**. RFC8-13
+  allows both the `active` and `merged` predicates to hold for a single
+  item without selecting its normalized state. Authority and reading-path
+  findings also remain. `syzygy-oj20.4` awaits a passing administration.
+  [Assessment trend](docs/launch-gate/trajectory/TREND.md)
+  [Remediation](docs/launch-gate/trajectory/REMEDIATION-2026-12-06-95c09387.md).
+  [Observed] The adopted Three-Surface POC covers the selected tracker's
+  day window, an ordinary filterable board, absent-bound activity and
+  tracker-measured lead time, age, arrivals and closures with machine parity.
+  Other cost dimensions remain Unknown. The successor requirements and
+  mapping in `syzygy-oj20.4` carry the bounded RFC8-23-pinned account,
+  joined V0 capture and display, normalized liveness, the status-mapping
+  handoff and the older POC scheduler wording. The [POC walkthrough](docs/THREE-SURFACE-POC.md#first-slice-walkthrough)
+  identifies the predecessor coverage map's superseded liveness authority.
+  [Unknown] The successor still needs its own evidence.
+  [Observed] REQ-polaris-generation-028 consumes the installed no-signal
+  predicate. A selected live profile still requires effective mapping
+  and implemented support. [Unknown] Selected-profile support and fleet-day
+  applicability require evidence. `syzygy-oj20.6` carries the frozen
+  work-state and coverage companion reconciliation, fleet-day applicability
+  and the older generator commission wording. The POC and Polaris gaps
+  remain visible under CC-IMPACT-6.
+  [Polaris generator reading route](openspec/README.md)
+  [Readiness repair impact](docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md).
+  [Requirement-level impact record](.syzygy/governance/contracts/candidates/trajectory-prerequisites-amendment/SPEC-IMPACT-CORRECTION.md).
+- **The Polaris lean re-scope** (epic `syzygy-jcgd`): a thin trusted core
+  with skill-authored pages.
+
+*(Marked 2026-12-06: the PWB order below is how project-wide Polaris work
+started; it is kept as written.)*
 
 Project-wide Polaris implementation is now the lawful next work, because the
 PWB behavioral amendment, the three effect-specific acts and the

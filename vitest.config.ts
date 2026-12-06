@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { E2E_TESTS, INTEGRATION_TESTS, LIVE_TESTS, SYSTEM_TEST_SUFFIX, partitionProblems, testFiles, workspaceDirectories } from './vitest.tiers.ts';
+import { enterRunRoot } from './vitest.run-tmpdir.ts';
+
+// Before any project or worker exists: every temp directory of this run goes under one root, removed when the run exits
+// (syzygy-3efd.98).
+enterRunRoot();
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url));
 // Each workspace's tests are in exactly one tier (vitest.tiers.ts); a list that disagrees with the tree fails every vitest run.
@@ -15,7 +20,11 @@ const tier = (name: string, test: Record<string, unknown>) => ({
     name,
     ...test,
     // Once per run: removes the fixture directories of killed runs (syzygy-bpyt.4.10).
-    globalSetup: [fileURLToPath(new URL('./apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts', import.meta.url))],
+    globalSetup: [
+      fileURLToPath(new URL('./apps/three-surface-poc/src/test-fixture-sweep.global-setup.testkit.ts', import.meta.url)),
+      // Fails the run when its tests leave an entry in the run's temp root (syzygy-3efd.98).
+      fileURLToPath(new URL('./vitest.run-tmpdir.global-setup.ts', import.meta.url)),
+    ],
   },
 });
 

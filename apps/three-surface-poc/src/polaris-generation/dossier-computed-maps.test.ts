@@ -7,6 +7,9 @@ import { mapFigure, renderDossierSite, renderLocalDossier, type MapBox } from '.
 // manifest files; every expected string, count, caption, identity and mark is a literal written from the requirement's words.
 
 const REV = 'c'.repeat(40);
+// Version 2.101 (syzygy-5dhm.146): the derived facts' basis note, and the marker ending each entry.
+const FACTS_NOTE = `<p class="basis-note" id="basis-derived-facts" data-basis-population="tree">Basis of each count below: computed by Syzygy by rule top-level-unit version 1, at revision ${REV}, over every file the pinned tree lists, read from its paths and modes alone; files the run&#39;s screen withholds are counted, so a copy of the tree without them holds fewer, and a path a secret detector matches is counted apart and named nowhere.</p>`;
+const FACTS_MARK = ' <a class="row-basis" href="#basis-derived-facts">(basis: top-level-unit 1 · ccccccc · every file listed)</a>';
 const SHA = 'd'.repeat(64);
 const AT = '2026-11-22T09:30:00.000Z';
 const OBSERVED = { epistemic: 'observed', unknownReason: null } as const;
@@ -109,11 +112,15 @@ describe('the directory map', () => {
     // The list: each entry exactly the region's entry for that fact.
     const index = files.get('index.html')!;
     const regionList = /<ul class="derived-facts" id="diagram-text-derived">([^]*?)<\/ul>/u.exec(index)![1];
-    expect(main).toContain(`<h2>Every derived fact</h2><ul class="derived-facts">${regionList}</ul></section>`);
+    expect(main).toContain(`<h2>Every derived fact</h2>${FACTS_NOTE}<ul class="derived-facts">${regionList}</ul></section>`);
+    expect(index).toContain(`${FACTS_NOTE}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived">`);
+    expect(regionList!.split(FACTS_MARK)).toHaveLength(62);
     expect(main.match(/<li data-derived-id=/gu)).toHaveLength(61);
-    // The region ends with the line linking the three maps, and the contents page lists them after Sources.
+    // The overview links the computed maps below the system map, the derived region keeps its closing line, and the persistent nav lists them after Sources.
+    expect(index).toContain('<nav class="overview-computed-maps" aria-label="Computed maps"><h2>Computed maps</h2><ol><li><a href="maps/directories.html">Directory map</a></li><li><a href="maps/units.html">Unit map</a></li><li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol></nav>');
     expect(index).toContain('</details></figure><p class="derived-maps">Computed maps: <a href="maps/directories.html">Directory map</a> · <a href="maps/units.html">Unit map</a> · <a href="maps/ci.html">CI pipeline map</a> · <a href="maps/infrastructure.html">Infrastructure map</a>.</p></section>');
-    expect(files.get('contents.html')).toContain('<li><a href="sources/index.html">Sources</a></li><li><a href="maps/directories.html">Directory map</a></li><li><a href="maps/units.html">Unit map</a></li><li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol>');
+    expect(files.has('contents.html')).toBe(false);
+    expect(index).toContain('<li><a href="sources/index.html">Sources</a></li><li><a href="maps/directories.html">Directory map</a></li><li><a href="maps/units.html">Unit map</a></li><li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol>');
     // A page of the site: the pages' navigation, the run's one sentence, the CSP, no script, at depth 1 of dossier.json.
     expect(page).toContain('<p class="run-sentence">');
     expect(page).toContain('<a href="../appendix.html">How this dossier was made');
@@ -453,7 +460,9 @@ describe('computed maps on the site', () => {
     const files = site(structure(1, []), undefined);
     expect([...files.keys()].filter((path) => path.startsWith('maps/'))).toEqual([]);
     expect(files.get('index.html')).not.toContain('derived-maps');
-    expect(files.get('contents.html')).not.toContain('maps/');
+    expect(files.get('index.html')).not.toContain('overview-computed-maps');
+    expect(files.get('index.html')).not.toContain('maps/');
+    expect(files.has('contents.html')).toBe(false);
     expect(JSON.parse(files.get('machine.json')!)).not.toHaveProperty('computedMaps');
     // A draft page may not take a map's path.
     const input = readingInput();
@@ -462,5 +471,35 @@ describe('computed maps on the site', () => {
     // The map paths are reserved even where no map renders.
     expect(() => renderLocalDossier({ ...input, local: { ...input.local, pages: [...input.local.pages, page] } })).toThrow('page-path-collision');
     expect(typeof renderDossierSite).toBe('function');
+  });
+});
+
+// REQ-polaris-generation-034 version 2.74 (syzygy-3efd.41, R-VIEWS-SPEC-1 B1): each figure Syzygy draws itself holds a fixed question in a
+// v24 draft's dossier, and none in any other.
+describe('a map figure\'s fixed question (version 2.74)', () => {
+  const asked = (figureQuestions: boolean) => {
+    const input = readingInput();
+    return renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: structure(1, [['.github', 1], ['packages', 2]]), manifestFacts: workspaceMember(),
+      ...(figureQuestions ? { figureQuestions: true as const } : {}) } }).files;
+  };
+  const RULE = '.figure-question{display:block;font-weight:normal;color:var(--muted)}';
+  it('ends each map\'s and the derived figure\'s caption with its question, the page carrying the rule once', () => {
+    const files = asked(true);
+    const cases: [string, string][] = [
+      ['maps/directories.html', 'What are the repository&#39;s top-level directories?'],
+      ['maps/units.html', 'Which packages and modules does this place declare?'],
+      ['maps/ci.html', 'Which jobs does this workflow run, and what does each need?'],
+    ];
+    for (const [page, question] of cases) {
+      const html = files.get(page)!;
+      const figures = figuresOf(html);
+      expect(figures.length, page).toBeGreaterThan(0);
+      for (const figure of figures) expect(figure, page).toMatch(new RegExp(`<figcaption id="diagram-title-[^"]+">[^<]+<span class="figure-question">${question.replace(/[?]/gu, '\\?')}</span></figcaption>`, 'u'));
+      expect(html.split(RULE).length - 1, page).toBe(1);
+    }
+    expect(files.get('index.html')!).toContain('Derived by Syzygy from the pinned tree<span class="figure-question">What does the repository hold at its top level?</span></figcaption>');
+  });
+  it('holds no question and no rule without the flag', () => {
+    for (const [page, html] of asked(false)) expect(html, page).not.toContain('figure-question');
   });
 });

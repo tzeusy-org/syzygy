@@ -16,8 +16,8 @@ Page classes, by site-relative path, are the one definition in scripts/dossier_p
 scripts/dossier_site_to_text.py's `page_class` (syzygy-5dhm.136 moved them there; the stored sites hold none of the pages it added):
   reader      index.html, glossary.html, find-by-task.html, poles/*, deep-dives/*, maps/*
   navigation  contents.html, sources/index.html, name-index.html
-  run         review.html, discovery.html, size-report.html, clarifications.html, executions.html, appendix.html,
-              understanding.html (pages about the run itself)
+  run         how-this-dossier-was-made.html, review.html, size-report.html and appendix.html,
+              plus separately rendered account pages in older sites
   other       anything else, listed by path
 Raw source pages (sources/* except its index) are left out before counting, as scripts/dossier_site_to_text.py leaves them
 out; a word is a whitespace-separated token of that script's text. A run with no rendered site has no words: its row says so,
@@ -243,7 +243,8 @@ def build(state_root, prefixes, text_dirs):
 def selftest():
     failures = []
     classes = (("index.html", "reader"), ("glossary.html", "reader"), ("poles/1.html", "reader"), ("deep-dives/aof.html", "reader"),
-               ("contents.html", "navigation"), ("sources/index.html", "navigation"), ("review.html", "run"), ("understanding.html", "run"),
+               ("contents.html", "navigation"), ("sources/index.html", "navigation"), ("review.html", "run"),
+               ("how-this-dossier-was-made.html", "run"), ("understanding.html", "run"),
                ("poles.html", "other"), ("deep-dives.html", "other"), ("extra/review.html", "other"), ("machine.html", "other"))
     for relative, want in classes:
         if page_class(relative) != want:

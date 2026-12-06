@@ -20,12 +20,12 @@ nothing.
 **Package:** module 3 of 4 of the RFC 0002 contract package. Index, clause map,
 lookup rule, package-level scope, integration, deferrals and alternatives:
 `README.md`. Rationale, amendment history, and answered §8 questions:
-`../../history/RFC-0002-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` (non-normative).
 
 **Serves:** architecture.md (Aligned/Converged; broadened contradiction; the
 human-triggered loop; idempotence); trust-and-evidence.md (the two gap exits);
 vision.md (merging proves nothing); VIS-6 exception (a). Implements **owner
-rulings** SDR-7 (the pinned materialization record) and SDR-12 (V0/V1
+rulings** SDR-7 (the pinned commission record) and SDR-12 (V0/V1
 staging), and the acceptance answers to §8 q3 and q4.
 
 ---
@@ -139,7 +139,7 @@ translated into either without the adapter naming which one it means. [Adopted
 here as binding; the substrate survey behind it is archived corpus, informative
 only — the rule stands without it.]
 
-**RFC2-18 — The chain.** Every materialized work item that reaches merge enters
+**RFC2-18 — The chain.** Every commissioned work item that reaches merge enters
 a first-class chain on its durable identity:
 `merged → reconciliation-pending → (reconciliation evaluation) → reconciled@E | unsatisfied | contradiction-raised | Unknown(reason)`.
 
@@ -165,7 +165,7 @@ different record retention compute different chain states over one snapshot
   - the post-merge revision of every affected repository;
   - the **exact intent revision** — requirement, scenario, or governance
     clause version — cited by the work item's warrant, as pinned in the
-    immutable materialization record (SDR-7);
+    immutable commission record (SDR-7);
   - and the verification evidence claimed for satisfaction.
 
   The chain's verdict binds to the warranted revision.
@@ -223,7 +223,7 @@ different record retention compute different chain states over one snapshot
     RFC2-24 reason.
 - **Record.** The verdict is a claim instance inside an ordinary observation
   record (RFC2-6); no new record type exists. Its durable identity links
-  warrant → materialization record → merge fact → reconciliation verdict,
+  warrant → commission record → merge fact → reconciliation verdict,
   making "merged-but-unreconciled" a first-class, queryable distinction:
   *reconciled at E with evidence* vs *merged, not yet evaluated* vs *evaluated
   and unsatisfied* vs *evaluated, contradiction raised*. That verdict record is
@@ -276,16 +276,9 @@ computed reconciliation verdict**, not a claim whose evidence is missing.
   warranted intent revision the verdict would bind to, so nothing about it is
   silent.
 
-> **[P-31 — drafted arm, awaiting an owner ruling.]** RD-15 finding 3 found
-> this rendering bound to no RFC2-24 reason. Two routes close it: a thirteenth
-> RFC2-24 reason, which reopens a list owner decision A5 closed at twelve and
-> is an owner act, not a drafting one; or the exemption above, modeled on
-> RFC8-12's, which stays inside this contract's own bytes. The exemption is
-> **drafted here so the owner can rule on a written arm rather than on a
-> description**; it is candidate text like every clause around it, and the
-> owner ratifies or reverts it at the act that binds this module. If the owner
-> instead directs the thirteenth reason, this paragraph is deleted and RFC2-24
-> is amended in its place.
+> **[P-31 — ruled, SDR-34.]** The owner ratified the exemption above as
+> written: this rendering carries no thirteenth RFC2-24 reason, and the list
+> stays closed at twelve.
 
 **RFC2-20 — The closure fallacy, forbidden.** Work-scheduler closure (`closed`,
 merged, abandoned, superseded) is execution state and never implies
@@ -349,7 +342,7 @@ Case 5 spans this module and module 4 and is held at the package level
     (RFC1-25) that is a Contradiction's only lawful exit;
   - the `cites` targets (RFC1-18) distinguishing pinned from current intent
     revision;
-  - the materialization record (SDR-7) the chain joins through.
+  - the commission record (SDR-7) the chain joins through.
 - **Relies on RFC 0004:** RFC4-13 route 4 and its governed-checker requirement
   (RFC4-13(b)), the `gate-backed` route by which doc-only and governance-only
   work reaches `reconciled@E`.
@@ -375,12 +368,12 @@ Case 5 spans this module and module 4 and is held at the package level
   deterministic, re-runnable diff-satisfies-clause check is a lawful
   `gate-backed` route (RFC4-13 route 4), which at the rev7 rework additionally
   requires a governed checker (RFC4-13(b)). Bears on module 4's `gate-backed`
-  tier. See `../../history/RFC-0002-history.md` §8.
+  tier. See `.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` §8.
 - **q4 — Binding to the warranted intent revision (RFC2-18).** Answered at
   acceptance: the warranted-revision binding **stands**, and the two claims
   must render as **one paired state** naming both halves and what separates
   them, **never as two independent aggregates**. See
-  `../../history/RFC-0002-history.md` §8.
+  `.syzygy/governance/contracts/candidates/history/RFC-0002-history.md` §8.
 
 Question numbers are RFC-level and immutable; the package index is in
 `README.md` §8.

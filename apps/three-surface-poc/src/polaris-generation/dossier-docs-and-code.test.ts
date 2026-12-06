@@ -7,6 +7,8 @@ import { renderLocalDossier } from './dossier-site.js';
 // every expected string and count is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
+// Version 2.101 (syzygy-5dhm.146): each row ends with its basis marker, linking to the table's basis note.
+const BASIS = '<td class="row-basis"><a href="#basis-docs-and-code">doc-reference 1 · ccccccc · admitted documents read</a></td>';
 const BLOB = 'b'.repeat(40);
 const POLICY = { policyId: 'POLARIS-DOSSIER-SCREENING-POLICY', policyVersion: '2.0.0', sha256: 'a'.repeat(64) };
 const PAGE = 'reference/docs-and-code.html';
@@ -47,8 +49,12 @@ const site = (docsAndCode: LocalDocsAndCode | undefined, structure: LocalDerived
 describe('the docs-and-code reference page (version 2.48)', () => {
   it('renders the class counts, the per-document table, each row with its evidence, and the Unknown files', () => {
     const page = site(MEMBER).get(PAGE)!;
-    expect(page).toContain('<tr data-epistemic="observed"><th scope="row">Resolves</th><td>2</td></tr><tr data-epistemic="observed"><th scope="row">Document only</th><td>1</td></tr><tr data-epistemic="unknown"><th scope="row">Unknown</th><td>1</td></tr>');
-    expect(page).toContain('<tr data-docs-document="README.md" data-epistemic="observed"><th scope="row">README.md</th><td>2</td><td>1</td><td>1</td></tr>');
+    expect(page).toContain('<p class="basis-note" id="basis-docs-and-code" data-basis-population="docs">Basis of each count below: computed by Syzygy by rule doc-reference version 1, '
+      + `at revision ${REV}, over only the documents the run&#39;s screen admits and the rule read whole; a path they name is resolved against every path the pinned tree lists, files the run&#39;s screen withholds included, and an identifier against the code files read.</p>`);
+    expect(page).toContain('<thead><tr><th scope="col">Class</th><th scope="col">Rows</th><th scope="col">Basis</th></tr></thead>');
+    expect(page).toContain('<thead><tr><th scope="col">Document</th><th scope="col">Resolves</th><th scope="col">Document only</th><th scope="col">Unknown</th><th scope="col">Basis</th></tr></thead>');
+    expect(page).toContain('<tr data-epistemic="observed"><th scope="row">Resolves</th><td>2</td>' + BASIS + '</tr><tr data-epistemic="observed"><th scope="row">Document only</th><td>1</td>' + BASIS + '</tr><tr data-epistemic="unknown"><th scope="row">Unknown</th><td>1</td>' + BASIS + '</tr>');
+    expect(page).toContain('<tr data-docs-document="README.md" data-epistemic="observed"><th scope="row">README.md</th><td>2</td><td>1</td><td>1</td>' + BASIS + '</tr>');
     expect(page).toContain('<li data-doc-row-id="_docref-2" data-epistemic="observed" data-doc-outcome="document-only" data-doc-path="README.md" data-doc-line="2">'
       + 'Path src/gone.py, a code span in README.md at line 2: <q>Use `src/gone.py` &lt;here&gt;</q> Document only. <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> '
       + `Evidence: label Observed; the pinned tree lists no file or directory at the path it names; read by Syzygy by rule doc-reference version 1 at revision ${REV}.</span></li>`);
@@ -68,12 +74,12 @@ describe('the docs-and-code reference page (version 2.48)', () => {
     expect(page).not.toContain('<a href="src/');
   });
 
-  it('links the page from the contents page after the rough-edges page, and names the member in the machine view', () => {
+  it('links the page from the persistent navigation after the rough-edges page, and names the member in the machine view', () => {
     const input = readingInput();
     const roughEdges = { format: 'polaris-dossier-rough-edges/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' } as const;
     const files = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived, roughEdges, docsAndCode: MEMBER } }).files;
-    expect(files.get('contents.html')).toContain(`<li><a href="reference/rough-edges.html">Rough edges</a></li><li><a href="${PAGE}">Docs and code</a></li>`);
-    expect(site(MEMBER).get('contents.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Docs and code</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="reference/rough-edges.html">Rough edges</a></li><li><a href="${PAGE}">Docs and code</a></li>`);
+    expect(site(MEMBER).get('index.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Docs and code</a></li>`);
     const machine = JSON.parse(files.get('machine.json')!) as { docsAndCode: { page: string; state: string; rows: unknown[] } };
     expect([machine.docsAndCode.page, machine.docsAndCode.state, machine.docsAndCode.rows.length]).toEqual([PAGE, 'derived', 4]);
   });

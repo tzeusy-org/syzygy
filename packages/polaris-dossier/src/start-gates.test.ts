@@ -7,7 +7,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DECISIONS_DIR, INSTANCES_DIR, LOCAL_AGENT_GIT_SOURCE_SIGNOFF_FORM, POLICY_PATH } from '@syzygy/polaris-generation-consent';
 import { loadRecorderForms, renderDossierLocalAgentAct, renderLocalAgentSignoff, renderPolicyAct, renderRecorderAct } from '@syzygy/polaris-generation-consent/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -20,7 +20,7 @@ import { initRun, type InitResult } from './init.js';
 import { preflight } from './preflight.js';
 import { reverifyPinnedRevision } from './reverify.js';
 import { runStatus } from './status.js';
-import { GIT_ENV_NO_MAINTENANCE as GIT_ENV, tempDir } from '@syzygy/test-kit';
+import { GIT_ENV_NO_MAINTENANCE as GIT_ENV, gitRepo, tempDir } from '@syzygy/test-kit';
 
 // The recorder forms render once, before the file collects its tests: some tables render at collection (syzygy-bpyt.4.8).
 await loadRecorderForms();
@@ -196,6 +196,19 @@ describe('init: a declared pinned source', () => {
     expect(fs.readdirSync(stateRoot)).toHaveLength(1);
     expect(JSON.parse(fs.readFileSync(path.join(result.report.run, 'run.json'), 'utf8')).format).toBe('polaris-dossier-run/2');
     expect(gitIn(clone, 'status', '--porcelain', '--ignored')).toBe('');
+  });
+
+  it('refuses a missing locator before opening the supplied clone or creating state', async () => {
+    const clone = tempDir('declared-missing-locator-');
+    const stateRoot = path.join(tempDir('declared-no-locator-state-'), 'runs');
+    const sources = createPackageGateSources({ root: records(), now: () => NOW });
+    const result = await initRun({ clone, configText: CONFIG, stateRoot }, {
+      sources,
+      now: () => NOW,
+      openReader: () => { throw new Error('object reader opened without a locator'); },
+    });
+    expect(result).toMatchObject({ ok: false, refusal: { stage: 'url', objectsRead: false } });
+    expect(fs.existsSync(stateRoot)).toBe(false);
   });
 
   it('records the clone by its real path, not the path typed: a symlink or a `..` segment is resolved (R-POLARIS-DOSSIER-S3-GATES-2 note 12)', async () => {
@@ -689,6 +702,28 @@ describe('declared-source admission and continuation boundaries', () => {
     }
     expect(readCommittedPolicy(root)).toMatchObject({ ok: false });
   });
+  it('refuses a missing committed policy blob without hydrating it from a local promisor', async () => {
+    const body = '{"policyId":"fixture","policyVersion":"v1"}';
+    const upstream = gitRepo({ files: { [DOSSIER_POLICY_PATH]: body } }).copy();
+    gitIn(upstream, 'config', 'uploadpack.allowFilter', 'true');
+    gitIn(upstream, 'config', 'uploadpack.allowAnySHA1InWant', 'true');
+    const partial = path.join(tempDir('declared-policy-promisor-'), 'partial');
+    await execFileAsync('git', ['clone', '-q', '--no-checkout', '--filter=blob:none', pathToFileURL(upstream).href, partial], { env: GIT_ENV });
+    // The only available remote is the disposable local fixture. Leave the
+    // checked-out file present so the committed read must resolve the missing Git blob.
+    gitIn(partial, 'config', 'protocol.file.allow', 'always');
+    const policy = path.join(partial, DOSSIER_POLICY_PATH);
+    fs.mkdirSync(path.dirname(policy), { recursive: true });
+    fs.writeFileSync(policy, body);
+    const blob = gitIn(upstream, 'rev-parse', `HEAD:${DOSSIER_POLICY_PATH}`);
+    const localObjects = () => gitIn(partial, 'cat-file', '--batch-all-objects', '--batch-check=%(objectname)').split('\n');
+    expect(localObjects()).not.toContain(blob);
+    expect(readCommittedPolicy(partial)).toMatchObject({ ok: false });
+    expect(localObjects()).not.toContain(blob);
+    const { stdout } = await execFileAsync('git', ['-C', partial, 'cat-file', 'blob', blob], { env: { ...GIT_ENV, GIT_NO_LAZY_FETCH: '0' } });
+    expect(stdout).toBe(body);
+    expect(localObjects()).toContain(blob);
+  });
   it('refuses a FIFO policy without waiting for a writer', async () => {
     const root = records(); const policy = path.join(root, DOSSIER_POLICY_PATH); fs.unlinkSync(policy); execFileSync('mkfifo', [policy]);
     const bundle = path.join(tempDir('declared-policy-fifo-'), 'read.mjs');
@@ -769,6 +804,13 @@ describe('preflight', () => {
     const started = await init({ clone: dir, providerStatements: statements(STATEMENT) });
     expect(started.result.ok && started.result.report.subject.pinnedRevision.commit).toBe(trunk);
   });
+  it('prints the locator as one shell word, escaping an embedded apostrophe', async () => {
+    const locator = "https://example.invalid/a/it's";
+    const result = await preflight(locator, policyOnly(records()).sources);
+    if (!result.ok) throw new Error(result.refusal.reason);
+    expect(result.report.cloneCommands[1]).toBe("git -C <dir> fetch --depth=1 'https://example.invalid/a/it'\\''s' HEAD");
+  });
+
   it('is not ready, naming why, when the committed screening policy cannot be read', async () => {
     const root = tempDir('dossier-no-policy-');
     const result = await preflight(URL_, createPackageGateSources({ root, now: () => NOW }));

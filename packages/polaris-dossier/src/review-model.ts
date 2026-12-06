@@ -1,3 +1,4 @@
+import type { ChartBinding, ChartEvaluationState } from './chart-evidence.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { sha256 } from '@syzygy/support';
@@ -5,6 +6,7 @@ import { type GateSources } from './gate-sources.js';
 import { GitObjectReadRefusal, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { sessionsRoot } from './inventory.js';
 import type { CoverageHold } from './coverage-hold.js';
+import type { CurrencyPolicy } from './derived-record.js';
 import type { Outcome } from './outcome.js';
 import type { ReverifyRefusal } from './reverify.js';
 import { CLASS_NOT_CONSENTED } from './class-gate.js';
@@ -19,7 +21,7 @@ export const REVIEW_CHECK_FORMAT = 'polaris-dossier-review-check/1';
 export const PACKET_FILE = 'packet.json';
 export const PACKET_DIGEST_FILE = 'packet.sha256';
 export const VERDICT_FILE = 'verdict.json';
-export const REVIEW_KINDS = Object.freeze(['fidelity', 'design'] as const);
+export const REVIEW_KINDS = Object.freeze(['fidelity', 'design', 'newcomer'] as const);
 export type ReviewKind = (typeof REVIEW_KINDS)[number];
 export const isReviewKind = (value: unknown): value is ReviewKind => (REVIEW_KINDS as readonly unknown[]).includes(value);
 /** Within `reviews/`: the verdicts' results. */
@@ -69,6 +71,11 @@ export type PacketBuild =
     /** The raw text of every admitted blob a span reads, by path, for verifying the verdict's quotations; for a body retained as
      * `redacted-span`, its retained text, every withheld line emptied. */
     readonly blobs: ReadonlyMap<string, string>;
+    readonly withheldPillarBlocks?: ReadonlySet<string>;
+    /** Internal comparison only. This digest represents the packet with the proved count states at check. */
+    readonly beforeCountLossSha256?: string;
+    readonly modelClaims?: readonly Readonly<Record<string, unknown>>[];
+    readonly withheldModelLabels?: ReadonlySet<string>;
     /** Why the packet may not be issued yet: inventory entries with no outcome in the draft (`coverage-hold.ts`, version 2.28). Absent
      * when it may. It never changes the packet's bytes; `review-check` and the review of record ignore it. */
     readonly coverageHold?: CoverageHold;
@@ -80,13 +87,19 @@ export interface ReviewDeps {
   readonly now: () => number;
   readonly loadScreen?: ScreenLoader;
   readonly openReader?: (options: PinnedObjectReaderOptions) => PinnedObjectReader;
+  /** By default, the derived-fact currency policy committed at the records root's HEAD. */
+  readonly currencyPolicy?: () => CurrencyPolicy | null;
+  /** Only evaluation state already admitted for this bound subject. It is never supplied by a packet or run files. */
+  readonly chartEvaluation?: (binding: ChartBinding) => readonly ChartEvaluationState[];
 }
 
 export type ReviewProblemKind =
   | 'not-json' | 'schema' | 'stale-packet' | 'session-identity' | 'coverage-incomplete' | 'accuracy-incomplete' | 'support-incomplete'
   | 'page-review-incomplete' | 'duplicate-entry' | 'unresolved-reference' | 'quotation-count' | 'quotation-span' | 'quotation-unverified' | 'inconsistent'
   // v1.5: a `withheld` or `advisory` row on an entry it does not fit, or such an entry marked accurate or supported.
-  | 'withheld-entry' | 'advisory-entry';
+  | 'withheld-entry' | 'advisory-entry'
+  // 2.82: a newcomer question with no answer.
+  | 'answer-incomplete';
 
 /** Why a verdict does not count. It never carries quoted text or any byte of a blob. */
 export interface ReviewProblem { readonly kind: ReviewProblemKind; readonly at: string; readonly detail: string }
@@ -117,6 +130,12 @@ export type ReviewCheckResult = Outcome<
 >;
 
 /** What this step observed: the packet Syzygy rebuilt, its digest and whether the verdict names it. */
-export interface ReviewObserved { readonly packetSha256: string; readonly verdictNamesPacket: boolean; readonly label: 'Observed' }
+export interface ReviewObserved {
+  readonly packetSha256: string; readonly verdictNamesPacket: boolean;
+  /** A newcomer check alone (version 2.82): true when the answers validate, every citation then naming a section of a packet page; false
+   * when a citation or attempted path names no such page or section; null (Unknown) when other problems leave that undecided. */
+  readonly citationsResolve?: boolean | null;
+  readonly label: 'Observed';
+}
 /** What stays Inferred however the verdict validates (REQ-polaris-generation-035). */
 export interface ReviewInferred { readonly basis: readonly string[]; readonly label: 'Inferred' }

@@ -41,6 +41,8 @@ const FILE_KINDS: Readonly<Record<string, 'searched' | 'test-support'>> = {
   '.ts': 'searched',
   '.json': 'searched',
   '.md': 'searched',
+  // The benchmark's frozen session prompts (docs/polaris-generation/benchmark-v3/) are handed to sessions as text.
+  '.txt': 'searched',
 };
 const kindOf = (file: string): 'searched' | 'test-support' | 'unclassified' =>
   FILE_KINDS[Object.keys(FILE_KINDS).find((suffix) => file.endsWith(suffix)) ?? ''] ?? 'unclassified';
@@ -79,9 +81,10 @@ describe('the regression key is held out of authoring text', () => {
     expect(WALKED.filter((file) => kindOf(file) === 'unclassified')).toEqual([]);
     expect(kindOf('packages/polaris-dossier/src/brief.ts')).toBe('searched');
     expect(kindOf('packages/polaris-dossier/src/brief.test.ts')).toBe('test-support');
-    expect(kindOf('packages/polaris-dossier/src/launch.testkit.ts')).toBe('test-support');
+    expect(kindOf('packages/polaris-dossier/src/full-run.testkit.ts')).toBe('test-support');
     expect(kindOf('packages/polaris-dossier/src/shape-packs/default.json')).toBe('searched');
-    expect(kindOf('packages/polaris-dossier/src/notes.txt')).toBe('unclassified');
+    expect(kindOf('packages/polaris-dossier/src/notes.txt')).toBe('searched');
+    expect(kindOf('packages/polaris-dossier/src/notes.rst')).toBe('unclassified');
     expect(kindOf('packages/polaris-dossier/src/render.css')).toBe('unclassified');
     expect(kindOf('packages/polaris-dossier/src/Makefile')).toBe('unclassified');
     // The searched files and the test support are the whole walk: nothing is dropped by a filter that names no kind.

@@ -91,6 +91,44 @@ describe('assertInertSvg allow-list boundary', () => {
     }
   });
 
+  it('admits a state figure\'s badge circle, its centre and radius numbers, and refuses one with an event handler, a style or a link (version 2.67)', () => {
+    const badge = (attrs: string): string => beforeClose(`<g class="edge inferred"><circle ${attrs}/><text class="badge-number" x="112" y="108" text-anchor="middle">1</text></g>`)(valid);
+    expect(() => assertInertSvg(badge('class="badge" cx="112" cy="104" r="9"'))).not.toThrow();
+    for (const bad of ['class="badge" cx="112" cy="104" r="9" onclick="alert(1)"', 'class="badge" cx="112" cy="104" r="9" style="fill:red"',
+      'class="badge" cx="112" cy="104" r="9" href="#arrow-0"', 'class="badge" cx="javascript:alert(1)" cy="104" r="9"', 'class="badge" cx="112" cy="104" r="9" fill="red"']) {
+      expect(() => assertInertSvg(badge(bad)), bad).toThrow('unsafe-svg');
+    }
+    expect(() => assertInertSvg(beforeClose('<circle cx="1" cy="1" r="1"><animate attributeName="r" dur="1s"/></circle>')(valid))).toThrow('unsafe-svg');
+  });
+
+  it('keeps chart quantities and evidence data inert and narrowly formed', () => {
+    const withMark = (attrs: string): string => beforeClose('<path d="M 2 5 h 24" ' + attrs + '></path>')(valid);
+    const amount = 'data-chart-amount="0.000000000000000009"';
+    const anchor = 'data-chart-anchor="%7B%22kind%22%3A%22estimate-claim%22%7D"';
+    expect(() => assertInertSvg(withMark(amount + ' ' + anchor))).not.toThrow();
+    for (const bad of ['data-chart-amount="-0"', 'data-chart-amount="1e-12"', 'data-chart-anchor="https://example.invalid"',
+      'data-chart-anchor="%7b%ZZ%7D"', 'data-chart-anchor="&#123;"', 'data-chart-expected-slots="5"']) {
+      expect(() => assertInertSvg(withMark(bad)), bad).toThrow('unsafe-svg');
+    }
+  });
+
+  it('keeps committed-profile flamegraph attributes inert and narrowly formed', () => {
+    const withFrame = (attrs: string): string => beforeClose('<g ' + attrs + '><rect x="8" y="8" width="100" height="26"></rect></g>')(valid);
+    const good = 'data-flamegraph-frame="flamegraph-1-frame-1" data-flamegraph-module-slot="2" data-flamegraph-depth="1" data-flamegraph-weight="50" data-flamegraph-share="50.0"';
+    expect(() => assertInertSvg(withFrame(good))).not.toThrow();
+    for (const bad of [
+      'data-flamegraph-frame="flamegraph-0-frame-1"',
+      'data-flamegraph-frame="free text"',
+      'data-flamegraph-module-slot="7"',
+      'data-flamegraph-depth="-1"',
+      'data-flamegraph-weight="-5"',
+      'data-flamegraph-share="1e2"',
+      'onclick="alert(1)"',
+    ]) {
+      expect(() => assertInertSvg(withFrame(bad)), bad).toThrow('unsafe-svg');
+    }
+  });
+
   it('refuses non-SVG input outright', () => {
     for (const input of ['', '<g></g>', 'text', '<svg xmlns="http://www.w3.org/2000/svg"/>']) {
       expect(() => assertInertSvg(input)).toThrow('unsafe-svg');

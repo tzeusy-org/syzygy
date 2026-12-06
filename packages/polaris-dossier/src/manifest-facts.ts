@@ -159,27 +159,13 @@ export async function deriveManifestFacts(inputs: ManifestInputs): Promise<Manif
   const blobs = [...inputs.entries].filter((entry) => BLOB_MODES.has(entry.mode)).sort((a, b) => byCodeUnit(a.path, b.path));
 
   for (const recognizer of MANIFEST_RECOGNIZERS) {
-    let secretPathsLeftOut = 0, setApart = 0, readable = 0;
     const outcomes: Outcome[] = [];
     const candidates = blobs.filter((entry) => recognizer.matches(entry.path));
-    const toRead: (typeof candidates)[number][] = [];
-    for (const candidate of candidates) {
-      const { path } = candidate;
-      if (secretOrUnder(path.split('/'), isSecretPath)) { secretPathsLeftOut++; continue; }
-      if (recognizer.setsApart && setApartPath(path)) { setApart++; continue; }
-      if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { outcomes.push(unknownFile(path, 'path-not-citable', false)); continue; }
-      if (candidate.mode === '120000') { outcomes.push(unknownFile(path, 'symbolic-link', false)); continue; }
-      const excluded = screen.screenPath(path);
-      if (excluded === 'denied-path' || excluded === 'unknown-extraction-class') { outcomes.push(unknownFile(path, excluded, false)); continue; }
-      // A secret path was counted above; a body outcome never comes from a path screen. Either here would be a screen this code does not know.
-      if (excluded !== undefined) throw new Error(`manifest facts: the path screen gave ${excluded} for a path the secret test passed`);
-      if (unconsentedClass(screen.contentClass(path), inputs.consented) !== undefined) { outcomes.push(unknownFile(path, 'class-not-consented', false)); continue; }
-      if (readable >= recognizer.readLimit) { outcomes.push(unknownFile(path, 'over-read-limit', false)); continue; }
-      readable++;
-      toRead.push(candidate);
-    }
+    const disposed = disposeCandidates(candidates, recognizer, inputs, isSecretPath);
+    const { secretPathsLeftOut, setApart, toRead } = disposed;
+    outcomes.push(...disposed.unread.map((entry) => ({ entry, read: false, facts: [] })));
     // One read per file, in path order, one after another: a refused read makes that file Unknown and no other.
-    for (const entry of toRead) outcomes.push(await readOne(entry, recognizer, inputs, screen, refusedValue));
+    for (const entry of toRead) outcomes.push(await readOne(entry, recognizer, inputs, refusedValue));
 
     const files = [...outcomes.filter((o) => o.read), ...outcomes.filter((o) => !o.read)].map((o) => o.entry);
     let inferred = 0, unknown = 0, valuesLeftOut = 0, facts = 0;
@@ -238,24 +224,69 @@ function remainderOf(blobs: readonly Pick<TreeEntry, 'path'>[], isSecretPath: (p
   };
 }
 
-async function readOne({ path, id }: Pick<TreeEntry, 'path' | 'id'>, recognizer: Recognizer, inputs: ManifestInputs, screen: ManifestInputs['screen'], refusedValue: (value: string) => boolean): Promise<Outcome> {
+/** Which candidates a recognizer reads (REQ-polaris-generation-034 versions 2.7 and 2.14), in the requirement's order: a secret path or
+ * one under a secret directory prefix is counted and never named; where `setsApart`, a vendored, generated or test path is counted; every
+ * other candidate is named, Unknown and never read for its path, mode, path outcome, class or the read limit, or read. The declarative
+ * recognizers of version 2.72 take the same dispositions (`reference-tables.ts`). A decision-record harvester of version 2.75 adds its
+ * `gate` right after the set-apart rule: a candidate it counts as `withheld` or `otherClass` is never named or read (`harvests.ts`). */
+export function disposeCandidates<E extends Pick<TreeEntry, 'path' | 'mode'>>(
+  candidates: readonly E[], rule: { readonly setsApart: boolean; readonly readLimit: number; readonly gate?: (path: string) => 'withheld' | 'otherClass' | undefined },
+  inputs: Pick<ManifestInputs, 'screen' | 'consented'>, isSecretPath: (path: string) => boolean,
+): { readonly secretPathsLeftOut: number; readonly setApart: number; readonly withheld: number; readonly otherClass: number; readonly unread: readonly ManifestFileEntry[]; readonly toRead: readonly E[] } {
+  const { screen } = inputs;
+  let secretPathsLeftOut = 0, setApart = 0, withheld = 0, otherClass = 0, readable = 0;
+  const unread: ManifestFileEntry[] = [], toRead: E[] = [];
+  for (const candidate of candidates) {
+    const { path } = candidate;
+    if (secretOrUnder(path.split('/'), isSecretPath)) { secretPathsLeftOut++; continue; }
+    if (rule.setsApart && setApartPath(path)) { setApart++; continue; }
+    const gated = rule.gate?.(path);
+    if (gated === 'withheld') { withheld++; continue; }
+    if (gated === 'otherClass') { otherClass++; continue; }
+    if (path.length > MANIFEST_PATH_LIMIT || CONTROL.test(path)) { unread.push(unknownFile(path, 'path-not-citable', false).entry); continue; }
+    if (candidate.mode === '120000') { unread.push(unknownFile(path, 'symbolic-link', false).entry); continue; }
+    const excluded = screen.screenPath(path);
+    if (excluded === 'denied-path' || excluded === 'unknown-extraction-class') { unread.push(unknownFile(path, excluded, false).entry); continue; }
+    // A secret path was counted above; a body outcome never comes from a path screen. Either here would be a screen this code does not know.
+    if (excluded !== undefined) throw new Error(`manifest facts: the path screen gave ${excluded} for a path the secret test passed`);
+    if (unconsentedClass(screen.contentClass(path), inputs.consented) !== undefined) { unread.push(unknownFile(path, 'class-not-consented', false).entry); continue; }
+    if (readable >= rule.readLimit) { unread.push(unknownFile(path, 'over-read-limit', false).entry); continue; }
+    readable++;
+    toRead.push(candidate);
+  }
+  return { secretPathsLeftOut, setApart, withheld, otherClass, unread, toRead };
+}
+
+/** One candidate read in its own call, then decoded and screened whole: its text where the screen admits the body whole, or its Unknown
+ * entry (read). */
+export async function readAdmittedText({ path, id }: Pick<TreeEntry, 'path' | 'id'>, inputs: Pick<ManifestInputs, 'read' | 'screen'>): Promise<{ readonly ok: true; readonly text: string } | { readonly ok: false; readonly entry: ManifestFileEntry }> {
+  const { screen } = inputs;
+  const unknown = (reason: ManifestUnknownReason) => ({ ok: false as const, entry: unknownFile(path, reason, true).entry });
   let blob: VerifiedBlob;
   try {
     blob = await inputs.read(path);
   } catch (cause) {
     if (!(cause instanceof GitObjectReadRefusal)) throw cause;
     // `too-large` is the listed blob's own size alone: a tree or delta base over the bound on the way is a refused read like any other.
-    return unknownFile(path, cause.overBound && cause.objectId === id ? 'too-large' : 'object-read-refused', true);
+    return unknown(cause.overBound && cause.objectId === id ? 'too-large' : 'object-read-refused');
   }
-  if (blob.bytes.byteLength > MANIFEST_BLOB_LIMIT) return unknownFile(path, 'too-large', true);
+  if (blob.bytes.byteLength > MANIFEST_BLOB_LIMIT) return unknown('too-large');
   let text: string;
-  try { text = STRICT_UTF8.decode(blob.bytes); } catch { return unknownFile(path, 'not-utf8-text', true); }
+  try { text = STRICT_UTF8.decode(blob.bytes); } catch { return unknown('not-utf8-text'); }
   const screened = screen.screenTargetBody(text, path);
   if (screened.kind === 'excluded') {
     if (screened.outcome !== 'secret-detector-match' && screened.outcome !== 'active-content') throw new Error(`manifest facts: the body screen gave ${screened.outcome}`);
-    return unknownFile(path, screened.outcome, true);
+    return unknown(screened.outcome);
   }
-  if (screened.kind === 'redacted') return unknownFile(path, 'redacted-body', true);
+  if (screened.kind === 'redacted') return unknown('redacted-body');
+  return { ok: true, text };
+}
+
+async function readOne(entry: Pick<TreeEntry, 'path' | 'id'>, recognizer: Recognizer, inputs: ManifestInputs, refusedValue: (value: string) => boolean): Promise<Outcome> {
+  const { path } = entry;
+  const admitted = await readAdmittedText(entry, inputs);
+  if (!admitted.ok) return { entry: admitted.entry, read: true, facts: [] };
+  const { text } = admitted;
   const recognized = recognizer.recognize(text);
   if (!recognized.ok) return unknownFile(path, 'unparsed', true, recognized.parseFault);
   const kept: Pending[] = [];

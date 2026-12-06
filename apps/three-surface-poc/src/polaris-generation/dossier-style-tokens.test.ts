@@ -9,6 +9,7 @@ const CONDITIONAL = /@(?:media|container)\b([^{}]*)\{/giu;
 const QUERY_CLAUSE = /\(([^)]*)\)/gu;
 const DIMENSION_PREFIX = /^\s*(?:min-|max-)?(?:width|height)\s*[:<>]=?\s*/iu;
 const CSS_VARIABLE = /var\(--[a-z0-9-]+\)/giu;
+const DRAWING_WIDTH_QUERIES = new Set(['mapWidthQuery', 'stateWidthQuery', 'architectureWidthQuery']);
 const QUOTED = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu;
 // The opaque <named-color> keywords from CSS Color 4 §6.1. Transparent is a
 // separate fixed color in §6.3. Contextual colors follow their existing CSS roles.
@@ -90,6 +91,8 @@ function sourceText(node: ts.Expression, expressions: ts.Expression[]): string {
   return slot;
 }
 
+const FORM_WIDTHS = new Set(['figureFormWidths', 'containmentFormWidths', 'quantitativeFormWidths']);
+
 function knownStylesheet(node: ts.Expression, isToken: (value: ts.Expression) => boolean): boolean {
   if (ts.isStringLiteralLike(node)) return true;
   if (ts.isTemplateExpression(node)) return node.templateSpans.every(span => isToken(span.expression) || computedFigureWidth(span.expression, isToken));
@@ -106,7 +109,7 @@ function knownStylesheet(node: ts.Expression, isToken: (value: ts.Expression) =>
       || map.expression.name.text !== 'map' || map.arguments.length !== 1) return false;
   const widths = map.expression.expression;
   const callback = map.arguments[0]!;
-  return ts.isPropertyAccessExpression(widths) && (widths.name.text === 'figureFormWidths' || widths.name.text === 'containmentFormWidths') && isToken(widths)
+  return ts.isPropertyAccessExpression(widths) && FORM_WIDTHS.has(widths.name.text) && isToken(widths)
     && ts.isArrowFunction(callback) && ts.isTemplateExpression(callback.body) && knownStylesheet(callback.body, isToken);
 }
 
@@ -236,7 +239,7 @@ function selectedStylesheet(
     return value.arguments[0]!.elements.every(row => ts.isArrayLiteralExpression(row) && row.elements.length === 2
       && ts.isStringLiteralLike(row.elements[0]!) && knownStylesheet(row.elements[1]!, isToken));
   }
-  if (name === 'mapWidthQuery') return ts.isArrowFunction(value) && ts.isTemplateExpression(value.body) && knownStylesheet(value.body, isToken);
+  if (DRAWING_WIDTH_QUERIES.has(name)) return ts.isArrowFunction(value) && ts.isTemplateExpression(value.body) && knownStylesheet(value.body, isToken);
   return !name.endsWith('_CSS') || knownStylesheet(value, isToken);
 }
 
@@ -247,10 +250,10 @@ function computedFigureWidth(expression: ts.Expression, isToken: (value: ts.Expr
   const parameter = arrow.parameters[0]?.name;
   if (arrow.parameters.length !== 1 || parameter === undefined || !ts.isIdentifier(parameter) || parameter.text !== expression.text) return false;
   const parent = arrow.parent;
-  if (ts.isVariableDeclaration(parent)) return ts.isIdentifier(parent.name) && parent.name.text === 'mapWidthQuery';
+  if (ts.isVariableDeclaration(parent)) return ts.isIdentifier(parent.name) && DRAWING_WIDTH_QUERIES.has(parent.name.text);
   if (!ts.isCallExpression(parent) || !ts.isPropertyAccessExpression(parent.expression) || parent.expression.name.text !== 'map') return false;
   const widths = parent.expression.expression;
-  return ts.isPropertyAccessExpression(widths) && (widths.name.text === 'figureFormWidths' || widths.name.text === 'containmentFormWidths') && isToken(widths);
+  return ts.isPropertyAccessExpression(widths) && FORM_WIDTHS.has(widths.name.text) && isToken(widths);
 }
 
 function tokenBinding(file: ts.SourceFile, checker: ts.TypeChecker): (expression: ts.Expression) => boolean {

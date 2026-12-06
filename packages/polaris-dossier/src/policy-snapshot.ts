@@ -51,13 +51,15 @@ export type PolicySnapshot =
 
 /** The bytes of `relativePath` committed at this Syzygy checkout's HEAD, never the observed clone's. HEAD is captured once and the file
  * read by that commit, so a concurrent ref update cannot mix subjects; bytes in the working tree that differ from the committed ones are
- * refused rather than silently adopted. Shared by the screening policy and the derived-fact currency policy (syzygy-3efd.27). */
+ * refused rather than silently adopted. Missing blobs in partial checkouts refuse without contacting a promisor. Shared by the
+ * screening policy and the derived-fact currency policy (syzygy-3efd.27). */
 export function readCommittedBytes(root: string, relativePath: string): { readonly ok: true; readonly commit: string; readonly bytes: Buffer } | { readonly ok: false; readonly fault: 'commit' | 'file' | 'differs' | 'unreadable' } {
   try {
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
     env['GIT_CONFIG_NOSYSTEM'] = '1';
     env['GIT_CONFIG_GLOBAL'] = '/dev/null';
     env['GIT_OPTIONAL_LOCKS'] = '0';
+    env['GIT_NO_LAZY_FETCH'] = '1';
     const git = (...args: string[]): Buffer => execFileSync('git', [
       '--no-replace-objects', '-C', root, ...args,
     ], { env, maxBuffer: MAX_POLICY_BYTES, timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] });

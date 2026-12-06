@@ -21,7 +21,7 @@ visible (RFC3-16). Absent such a record, this contract binds nothing.
 **Package:** module 4 of 5 of the RFC 0010 contract package. Index, clause
 map, lookup rule, package-level integration and deferrals: `README.md`.
 Rationale, amendment history, and violation cases:
-`../../history/RFC-0010-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0010-history.md` (non-normative).
 
 **Serves:** VIS-2, VIS-4; SEC-3, SEC-4.
 

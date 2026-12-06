@@ -1,0 +1,27 @@
+You are the key writer for a reading-comprehension benchmark. You are given one directory holding one repository (redis/redis) at one commit: /home/orca/.tmp/w-syzygy-5dhm.83/tree
+
+Rules:
+- Read only files under that directory. Do not open any other file or directory on this machine, do not search the web, and do not use what you already remember about the project except to know where to look: every fact you write must be supported by a file and lines in the tree, which you cite.
+- Do not run any program from the tree.
+
+Write one JSON file to /home/orca/.tmp/w-syzygy-5dhm.83/custody/key.json with this shape:
+
+{
+  "comprehension": [ { "id": "...", "part": "evaluation" | "held-out", "question": "...", "facts": [ { "id": "...", "text": "..." } ], "support": [ "path:startLine-endLine", ... ] } ],
+  "depth": [ { "id": "...", "question": "...", "facts": [ ... ], "support": [ ... ] } ],
+  "tasks": [ { "id": "...", "task": "Where would I change ...?", "paths": [ "path", ... ], "support": [ ... ] } ]
+}
+
+1. comprehension, part "evaluation": exactly these seven questions, with these ids and this wording, each with 2 to 4 required facts a good answer must contain:
+   - purpose: What is this project for: what problem does it exist to solve?
+   - beneficiary: Who is it for: who benefits from it, and how?
+   - central-thesis: What is its central thesis: the one idea the rest of the project follows from?
+   - important-capabilities: What are its most important capabilities: what can someone do with it?
+   - architectural-choice: Name one architectural choice the project makes, and what that choice buys or costs it. (Required facts: name the two or three choices a good answer could name; an answer naming any one of them, with what it buys or costs, has the facts. Write each acceptable choice as one fact and say so in the fact text.)
+   - limit: Name one limit of the project: something it does not do, or does poorly, by design or by circumstance. (As above: the acceptable limits, each one fact.)
+   - uncertainty: Name one thing about the project that its own documents state as uncertain, experimental, unknown or not guaranteed. (As above.)
+2. comprehension, part "held-out": exactly eight further questions a new engineer needs answered to understand the project, each with 2 to 4 required facts. Cover how the parts fit, how one mechanism works step by step, and why it is built this way.
+3. depth: twelve non-obvious facts or trade-offs, each drawn from what the maintainers themselves wrote (documentation, design notes, comments, configuration commentary), each phrased as a question with one or two required facts. Prefer facts a reader would not guess and that matter in practice.
+4. tasks: exactly five "Where would I change X?" tasks a new engineer plausibly faces, each with the set of file paths (relative to the tree root) where that change is made. A path is a file; list every file a correct answer could reasonably name as the main place, at most four.
+
+Each fact is one short sentence that a grader can check an answer against. Ids are short lowercase words with hyphens. Write valid JSON (UTF-8). When done, reply with the counts per part and nothing else of the content.

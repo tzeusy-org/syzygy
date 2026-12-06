@@ -1,0 +1,126 @@
+diff --git a/.syzygy/governance/contracts/candidates/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md b/.syzygy/governance/contracts/candidates/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md
+index 0ebad9ac3..3ddfc4751 100644
+--- a/.syzygy/governance/contracts/candidates/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md
++++ b/.syzygy/governance/contracts/candidates/FINAL-FOUNDATIONAL-CONTRACT-ACCEPTANCE-RECORD.md
+@@ -189,20 +189,16 @@ one reading obligation:
+    candidates-root-relative, so run from the governed home they resolve
+    against the installed `rfcs/` tree, while the manifest itself stays at
+    its tracked candidates home. Acts 2/4 bind content already
+-   committed at canonical homes; act 3 copies the nine bundle members from
+-   **`.syzygy/map/topology-candidates/`** — their tracked home, present in
+-   every clone — to `.syzygy/map/topology/`, verified by the bundle
+-   manifest's own `sha256sum -c` block run from the installed directory.
+-   (`.syzygy/map/` already exists as the candidates' parent; act 3 creates
+-   the `.syzygy/map/topology/` home inside it, and does **not** delete
+-   `topology-candidates/` — retirement of the candidate home is a separate,
+-   later cleanup, so a failed act leaves the source intact.) Installation is
+-   a copy, never an edit. **Corrected 2026-08-05:** this step previously
+-   named a source path `topology/` that exists in no clone and never
+-   existed in the tracked package; the ceremony was unexecutable as
+-   written. `check_governance.py` CG-14 now resolves every act's install
+-   source and destination so this class of defect fails a check rather than
+-   waiting for a reader.
++   committed at canonical homes.
++
++   **Act 3's installation plan is historical (2026-12-03).** The unperformed
++   offering in §1 named the nine files from the topology candidate directory
++   at the pinned restyle commit. Its proposed destination was
++   `.syzygy/map/topology/`, with exact copies checked against the manifest
++   from that commit. The 2026-08-05 correction fixed the source location in
++   that historical plan. The current working candidate manifest records later
++   candidate edits under VIS-4. The installation destination remains absent.
++
+    **Companion material — none is installed (P-33, install shape (M)).**
+    Earlier revisions of this step copied `history/`, `matrix-rows/` and two
+    generated reports beside the installed modules — the RD-7 backlink
+@@ -256,9 +252,9 @@ and other contract predicates.
+ **Retention before the act, stated honestly.** The package is **tracked**
+ and present in every clone, at `.syzygy/governance/contracts/candidates/`
+ (contracts, manifest, scripts, fixtures, reviews) and
+-`.syzygy/map/topology-candidates/` (the bundle). Nothing the ceremony needs
+-lives outside the clone: a collaborator with only `git clone` can recompute
+-every act digest and run every validation. Step 2 makes tampering
++`.syzygy/map/topology-candidates/` (the working candidate bundle). Use the
++pinned restyle commit in §1 to reproduce the historical act-3 offering.
++The clone carries the recorded bytes needed to recompute the historical digests. Step 2 makes tampering
+ detectable, not recoverable, from this repository alone. From step 5 onward
+ the accepted content additionally sits at its governed home, tagged.
+ 
+diff --git a/.syzygy/map/topology-candidates/03-kernel-and-surfaces.md b/.syzygy/map/topology-candidates/03-kernel-and-surfaces.md
+index ba6e1eba5..f0bb1f5b8 100644
+--- a/.syzygy/map/topology-candidates/03-kernel-and-surfaces.md
++++ b/.syzygy/map/topology-candidates/03-kernel-and-surfaces.md
+@@ -1,6 +1,6 @@
+ # 03 — One Kernel, Three Surfaces
+ 
+-> **Reviewed draft — grounded in proposed foundational contracts (currency note, not an ordering precondition: this bundle's own gate is §2 act 3 of the acceptance record and does not wait on the RFC act).** Reviewed fresh-context (reviews 5–7, dispositions recorded); updated at the rev7 rework for the corrected contracts (D1 historical scope, five governance categories, walkthrough three-way split, captured external confirmation, `Base` scenario context). Becomes canonical only by its **own owner act** — `ACCEPT TOPOLOGY: <bundle-manifest-digest>`, binding the exact digest of every file in the bundle — never implicitly on the RFC gate (RFC3-16: this stamp is a self-declaration; effective status lives in the owner-act record).
++> **Candidate topology — grounded in proposed foundational contracts.** Reviewed fresh-context (reviews 5–7, dispositions recorded); updated at the rev7 rework for the corrected contracts (D1 historical scope, five governance categories, walkthrough three-way split, captured external confirmation, `Base` scenario context). **Currency note, 2026-12-03.** The earlier act-3 offering is historical. VIS-4 governs current topology decisions. The full bundle remains a candidate.
+ >
+ > Rendering: Mermaid is the durable, renderable fallback chosen for this phase; an Excalidraw + SVG upgrade is a tracked follow-up.
+ 
+@@ -68,7 +68,9 @@ the same facts for the same selection at one evaluation.
+ [Observed] The [Syzygy CLI dispatcher](../../../apps/syzygy/src/main.ts)
+ routes `syzygy dossier` and `syzygy polaris` to
+ the dossier command family in [`packages/polaris-dossier`](../../../packages/polaris-dossier).
+-The checked-in operator-agent skill lives under [`.claude/skills/polaris-dossier`](../../../.claude/skills/polaris-dossier).
++The operator-agent skill has checked-in entries in the
++[Claude Code catalog](../../../.claude/skills/polaris-dossier/SKILL.md)
++and the [Codex catalog](../../../.codex/skills/polaris-dossier/SKILL.md).
+ These placements are for the dossier workflow associated with the intent and
+ comprehension surface.
+ 
+diff --git a/.syzygy/map/topology-candidates/BUNDLE-MANIFEST.md b/.syzygy/map/topology-candidates/BUNDLE-MANIFEST.md
+index 6d443f7a7..49f805677 100644
+--- a/.syzygy/map/topology-candidates/BUNDLE-MANIFEST.md
++++ b/.syzygy/map/topology-candidates/BUNDLE-MANIFEST.md
+@@ -5,20 +5,20 @@ bundle. The [historical act-3 offering](../../governance/contracts/candidates/FI
+ describes the earlier exact bundle. The current candidate checksum records
+ the scoped Polaris dossier placement under VIS-4. The full topology bundle
+ remains a candidate.
+-**Date:** 2026-08-02 (rev8 rework, directive items 1 and 9); member digests regenerated 2026-08-05 (P-6 second leg) and again 2026-08-10 after the second retired-acceptance-phrase correction in README.md (the recurred rev10-phrase defect, launch-gate pilot C1; the sentence is now phrase-free so the class cannot recur here; semantic delta on record), and again 2026-09-28 after the tree-style readability restyle (no change of meaning). The Polaris dossier placement updates view 03 on 2026-12-03. This regeneration also includes the already landed D12 adjudication correction in view 04.
++**Date:** 2026-08-02 (rev8 rework, directive items 1 and 9); member digests regenerated 2026-08-05 (P-6 second leg) and again 2026-08-10 after the second retired-acceptance-phrase correction in README.md (the recurred rev10-phrase defect, launch-gate pilot C1; the sentence is now phrase-free so the class cannot recur here; semantic delta on record), and again 2026-09-28 after the tree-style readability restyle (no change of meaning). The Polaris dossier placement updates view 03 and the bundle's currency note on 2026-12-03. This regeneration also includes the already landed D12 adjudication correction in view 04.
+ 
+ ## Member files (sha256)
+ 
+ ```
+ 80fad1dc253e68c2c1334b12a89a6d1e89cd98c00e391af0efd52f6e1b0c6970  01-system-context.md
+ 950337ece16a3ece55f5d2007c48ed1c9161f52bc06e177b1973bd4e39c7ed43  02-project-workspace-repos.md
+-6f1aeddd7622314023e62b9158759dce3ff734eff151916e50465f118b55d28c  03-kernel-and-surfaces.md
++f5776125227d8654f25bf293552a8109637ea45dd3d9e4e0d6df944584d00d61  03-kernel-and-surfaces.md
+ 314597672440ae1ab73b0795c905c40a2f35f332ddee7f95343657c4b2ee47cf  04-authority-write-boundaries.md
+ cba90be8dbbc42930431c34b34f60d03ad712adc1e8b6ef45980e854e21d95e1  05-observation-evidence-flow.md
+ 0c5777251f5c2b67c876c6b436b181118c648868a9be33742956628e4ab3e866  06-intent-to-reconciliation-flow.md
+ 43213324ef692795b64ee2df5a17d2c8654c071cf52e69596431b399790ca49c  07-client-trust-boundaries.md
+ 9068f1e353b5e1a398d74c946ddf1d2fdb0f80da784a7520b9e8af75c8576f2b  08-adapter-external-systems.md
+-d1a11ce7637ad633ac04e6f53aeece102b28e20b11bb729cf01802ed236e9449  README.md
++ed233eb6a925c8f2b5305e4bd80a2df0941b1bbc6f809eaccc5fd1e8b650225a  README.md
+ ```
+ 
+ Verify the nine candidate files with `sha256sum -c` against the block above, from this directory.
+diff --git a/.syzygy/map/topology-candidates/README.md b/.syzygy/map/topology-candidates/README.md
+index e47db22b0..f33a51066 100644
+--- a/.syzygy/map/topology-candidates/README.md
++++ b/.syzygy/map/topology-candidates/README.md
+@@ -1,6 +1,6 @@
+ # Syzygy Topology — Lay and Land (candidate bundle, draft)
+ 
+-> **Reviewed draft — grounded in candidate foundational contracts (currency note, not an ordering precondition: this bundle's own gate is §2 act 3 of the acceptance record and does not wait on the RFC act).** Reviewed fresh-context (reviews 5–7, dispositions recorded); updated at the rev7 rework for the corrected contracts (D1 historical scope, five governance categories, walkthrough three-way split, captured external confirmation, `Base` scenario context). Becomes canonical only by its **own owner act** — `ACCEPT TOPOLOGY: <bundle-manifest-digest>`, binding the exact digest of every file in the bundle — never implicitly on the RFC gate (RFC3-16: this stamp is a self-declaration; effective status lives in the owner-act record).
++> **Candidate topology — grounded in candidate foundational contracts.** Reviewed fresh-context (reviews 5–7, dispositions recorded); updated at the rev7 rework for the corrected contracts (D1 historical scope, five governance categories, walkthrough three-way split, captured external confirmation, `Base` scenario context). **Currency note, 2026-12-03.** The earlier act-3 offering is historical. Member introductions that refer to it record that earlier workflow. VIS-4 governs current topology decisions. The full bundle remains a candidate.
+ 
+ > Restyled 2026-09-28 for readability (no change of meaning); reviews 5–7 reviewed the prior bytes, and this restyle's review is recorded in [the topology restyle packet](../../governance/decisions/TOPOLOGY-TREE-RESTYLE.md).
+ 
+@@ -52,10 +52,10 @@ behavior is **[target]**; draft-RFC citations bind nothing until their acts.
+   source), **[Inferred]**, or **[target]**.
+ - **[target]** marks target-state elements: things these diagrams commit to
+   as intended shape but which do not exist.
+-  - No application code, process, or database technology exists or is
+-    selected (pre-implementation bootstrap).
+-  - Since Syzygy is unimplemented, effectively **all runtime behavior in
+-    every diagram is [target]**.
++  - The diagram baseline describes pre-implementation targets. The
++    dossier path notes in [view 03](03-kernel-and-surfaces.md#polaris-dossier-placement)
++    name observed source paths. See [PROJECT-STATUS](../../../PROJECT-STATUS.md)
++    for current implementation evidence.
+   - Each file's closing section says precisely what is target versus already
+     true: adopted doctrine, recorded decisions, the existing
+     `.syzygy/governance/` plane, and the existing substrate tools.

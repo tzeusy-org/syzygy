@@ -1,0 +1,155 @@
+{
+  "subject": {
+    "path": "openspec/changes/dossier-glossary-terms/proposed/polaris-generation/spec.md",
+    "commit": "339ee7dbf284e3e67a660ed59a4e96e058770935",
+    "sha256": "6ede60444ec4a3be45543c127beec16a493713b8875ba28a8486987c5bcf4b96"
+  },
+  "inputs": {
+    "P73": {
+      "path": "openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md",
+      "commit": "ad55d4d62a277f11b0cef77def7afd346e090710",
+      "sha256": "5fb7f92d1f78a8709ce8bbc2f3e580b3105c3337c2bc7cbfb049c230c6d5b03a"
+    },
+    "R": {
+      "path": "openspec/changes/dossier-glossary-terms/proposed/polaris-generation/spec.md",
+      "commit": "ad55d4d62a277f11b0cef77def7afd346e090710",
+      "sha256": "69f64ffdbc2a7d8df18f9349e81b519a1cdc2c97cc5f28ee914443d7871bc12b"
+    },
+    "P75": {
+      "path": "openspec/changes/dossier-decision-harvest/proposed/polaris-generation/spec.md",
+      "commit": "339ee7dbf284e3e67a660ed59a4e96e058770935",
+      "sha256": "d400fffb3c360f860338b5ddf690a7b6d5a5ac874310cc464066277174ca65a3"
+    },
+    "N": {
+      "path": "openspec/changes/dossier-glossary-terms/proposed/polaris-generation/spec.md",
+      "commit": "339ee7dbf284e3e67a660ed59a4e96e058770935",
+      "sha256": "6ede60444ec4a3be45543c127beec16a493713b8875ba28a8486987c5bcf4b96"
+    }
+  },
+  "method": "docs/evidence/syzygy-ea4w-8/glossary_terms_rebuild_proof_over_2_75.py",
+  "result": {
+    "insertedLinesR": 84,
+    "insertedLinesN": 84,
+    "blocksR": [
+      [
+        462,
+        10
+      ],
+      [
+        3244,
+        74
+      ]
+    ],
+    "blocksN": [
+      [
+        480,
+        10
+      ],
+      [
+        3364,
+        74
+      ]
+    ],
+    "substitutions": [
+      {
+        "old": "is a schema-v23 draft in every respect but one",
+        "new": "is a schema-v24 draft in every respect but one",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "after every finding version 2.71 reports and before",
+        "new": "after every finding version 2.75 reports and before",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "the `schema` finding version 2.73 reports at the same path",
+        "new": "the `schema` finding version 2.75 reports at the same path",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "every other finding version 2.73 reports for that draft",
+        "new": "every other finding version 2.75 reports for that draft",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "findings version 2.67 reports for the state kind and its members,",
+        "new": "findings version 2.74 reports for `question`, `pageType` and `viewOmitted`,",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "A draft of schema v23 or earlier SHALL be rendered exactly as version 2.73 renders it",
+        "new": "A draft of schema v24 or earlier SHALL be rendered exactly as version 2.75 renders it",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "It SHALL be checked as version 2.73 checks it",
+        "new": "It SHALL be checked as version 2.75 checks it",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "it is brief v31 changed only in its version line",
+        "new": "it is brief v32 changed only in its version line",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "statement above of what brief v31 carries",
+        "new": "statement above of what brief v32 carries",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "and brief v31 of the same run is byte for byte the brief version 2.73 writes.",
+        "new": "and brief v32 of the same run is byte for byte the brief version 2.75 writes.",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "a stored v23 draft that passed check under version 2.73,",
+        "new": "a stored v23 draft that passed check under version 2.75,",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "it takes the findings version 2.73 gives it, none, and every page and `machine.json` render as version 2.73 renders them",
+        "new": "it takes the findings version 2.75 gives it, none, and every page and `machine.json` render as version 2.75 renders them",
+        "expected": 1,
+        "found": 1
+      },
+      {
+        "old": "and equals brief v31 for the same run except",
+        "new": "and equals brief v32 for the same run except",
+        "expected": 1,
+        "found": 1
+      }
+    ],
+    "findings": []
+  },
+  "verdict": "mechanical",
+  "negativeControls": [
+    {
+      "altered": "a word of the line N carries from P75 that starts \"From version 2.83, Syzygy\"",
+      "findings": [
+        "N over P75: replace at base 483-484, new 493-494: \"From version 2.83, Syzygy's check SHALL be able to compare two revisions of one draft by their claim\"",
+        "added text differs beyond the substitutions: delete ''",
+        "added text differs beyond the substitutions: insert ''",
+        "the paragraphs are not inserted immediately after the anchor paragraph: 481 vs [479]"
+      ],
+      "verdict": "refused"
+    },
+    {
+      "altered": "a word of the added schema paragraph, outside every substitution",
+      "findings": [
+        "added text differs beyond the substitutions: replace 'A draft in schema `polaris-dossier-local-draft-v25` (version 2.76) is a schema-v24 draft in every re'"
+      ],
+      "verdict": "refused"
+    }
+  ]
+}

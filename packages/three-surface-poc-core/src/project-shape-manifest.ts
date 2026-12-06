@@ -24,7 +24,7 @@
 // the PWB-REQ-005 gate admits, and only for the paths listed in
 // `phaseAReads`. Rules 3 and 4 use tree metadata alone.
 
-import { deepFreeze, sha256 } from '@syzygy/support';
+import { deepFreeze, isRecord, sha256 } from '@syzygy/support';
 
 import {
   indexGitTree,
@@ -40,47 +40,36 @@ import {
   recognizeCodeContexts,
   spanRangesWithin,
 } from './markdown-code-context.js';
-import { PILLAR_LABELS } from './project-shape-profile-vocabulary.js';
+import { grammarRowsFor } from './project-shape-grammar-rows.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile, type TreeRule } from './project-shape-profile.js';
+import {
+  BUILT_IN_PROJECT_SHAPE_DISCOVERY,
+  PWB_INDEX_DEPTH,
+  SOURCE_RULES,
+  SOURCE_RULE_NEEDS_ROOT_INDEX,
+  normalizeGrammarLiteral,
+  type ExtractionClass,
+  type PillarKey,
+  type SourceRule,
+} from './project-shape-profile-vocabulary.js';
 
-// Byte-equal to the adopted registry entry's `discoveryVersion` and the
-// adopted policy's `sourceAdmission.phaseA.fixedSeedPaths`;
-// `project-shape-manifest.test.ts` proves both against the act-bound JSON.
+// Byte-equal to the adopted registry's discoveryVersion.
 export const PWB_DISCOVERY_VERSION = 'pwb-discovery-v2-candidate.1';
-export const PWB_ROOT_INDEX_PATH = 'about/README.md';
 
-// Root index → pillar index → named file.
-export const PWB_INDEX_DEPTH = 3;
+export {
+  BUILT_IN_PROJECT_SHAPE_DISCOVERY,
+  EXTRACTION_CLASSES,
+  PILLAR_KEYS,
+  PWB_INDEX_DEPTH,
+  PWB_ROOT_INDEX_PATH,
+  SOURCE_RULES,
+  SOURCE_RULE_NEEDS_ROOT_INDEX,
+  type ExtractionClass,
+  type PillarKey,
+  type SourceRule,
+} from './project-shape-profile-vocabulary.js';
 
-export const PILLAR_KEYS = ['heart-and-soul', 'legends-and-lore', 'spec-and-spine', 'lay-and-land', 'craft-and-care'] as const;
-export type PillarKey = (typeof PILLAR_KEYS)[number];
-
-export const EXTRACTION_CLASSES = [
-  'project-account-section',
-  'principle',
-  'success-criterion',
-  'catalog-entry',
-  'design-contract',
-  'baseline-spec',
-  'topology-component',
-  'craft-policy',
-  'roster-identity',
-] as const;
-export type ExtractionClass = (typeof EXTRACTION_CLASSES)[number];
-
-export const SOURCE_RULES = ['root-index', 'pillar-index', 'pillar-named-file', 'baseline-spec-tree', 'roster-tree'] as const;
-export type SourceRule = (typeof SOURCE_RULES)[number];
-
-// PWB-REQ-002 (class-granular extraction amendment): each rule declares
-// whether it needs the root index read. The flag belongs to the rule. Rules 1
-// and 2 are named by the root index; rules 3 and 4 write their own path
-// patterns in the reader definitions, so Git-tree metadata alone admits them.
-export const SOURCE_RULE_NEEDS_ROOT_INDEX: Readonly<Record<SourceRule, boolean>> = {
-  'root-index': true,
-  'pillar-index': true,
-  'pillar-named-file': true,
-  'baseline-spec-tree': false,
-  'roster-tree': false,
-};
+type DiscoveryProfile = Pick<ProjectShapeProfile, 'rootIndex' | 'indexDepth' | 'pillars'>;
 
 export type SourceAnchor =
   | { readonly kind: 'blob'; readonly mode: string; readonly objectId: string }
@@ -94,7 +83,20 @@ export interface ManifestSource {
   // The index whose link named this source (rules 1–2 only).
   readonly declaredBy?: string;
   readonly extractionClasses: readonly ExtractionClass[];
+  // A selected tree population carries its literal rule name and bound key.
+  // The built-in rules retain their legacy source records.
+  readonly treePopulation?: {
+    readonly pathPattern: string;
+    readonly key: string;
+    readonly rootIndexRequired: boolean;
+  };
   readonly anchor: SourceAnchor;
+}
+
+// Non-default tree populations retain their exact requirement on the source.
+// Compact built-in records still use the requirement declared by their rule.
+export function sourceNeedsRootIndex(source: ManifestSource): boolean {
+  return source.treePopulation?.rootIndexRequired ?? SOURCE_RULE_NEEDS_ROOT_INDEX[source.rule];
 }
 
 export const PILLAR_UNKNOWN_REASONS = [
@@ -164,6 +166,7 @@ interface DeriveManifestInput {
   readonly repositoryId: string;
   readonly revision: string;
   readonly discoveryVersion?: string;
+  readonly profile?: ProjectShapeProfile;
   // Exact `ls-tree -r -z` metadata of `revision`; never working-tree state.
   readonly tree: readonly GitTreeEntry[];
   // Phase A body access, invoked only for tree-present blobs among the
@@ -171,9 +174,64 @@ interface DeriveManifestInput {
   readonly readSeed: (seed: { readonly path: string; readonly objectId: string }) => SeedRead;
 }
 
+type InvalidManifestInput = { readonly kind: 'invalid-input'; readonly reason: string };
 type DeriveManifestResult =
   | { readonly kind: 'manifest'; readonly manifest: ProjectShapeSourceManifest }
-  | { readonly kind: 'invalid-input'; readonly reason: string };
+  | InvalidManifestInput;
+
+function isProfilePath(path: string): boolean {
+  return typeof path === 'string' && normalizeRepositoryPath(path) === path
+    && !path.startsWith('-') && !/[<>\\\x00-\x1f]/.test(path);
+}
+
+function isProjectionKeyList(keys: unknown): boolean {
+  if (!Array.isArray(keys)) return false;
+  const entries = Array.from(keys);
+  return entries.every(key => typeof key === 'string' && key.length > 0)
+    && new Set(entries.map(normalizeGrammarLiteral)).size === entries.length;
+}
+
+// This implementation traverses root index → pillar index → named file.
+// A different depth must have a corresponding traversal before it can be
+// admitted. Registry ceiling enforcement is separate.
+export function manifestProfileError(profile: ProjectShapeProfile): InvalidManifestInput | undefined {
+  if (profile.indexDepth !== PWB_INDEX_DEPTH) {
+    return { kind: 'invalid-input', reason: `profile index depth must be ${PWB_INDEX_DEPTH} for this discovery traversal` };
+  }
+  if (!isProfilePath(profile.rootIndex)) return { kind: 'invalid-input', reason: 'invalid profile root index path' };
+  if (!isProjectionKeyList(profile.projectAccountKeys) || !isProjectionKeyList(profile.catalogKeys)) {
+    return { kind: 'invalid-input', reason: 'invalid profile projection keys' };
+  }
+  if (!Array.isArray(profile.grammarRows) || !profile.grammarRows.every(isRecord) || !Array.isArray(profile.extractionClasses)) {
+    return { kind: 'invalid-input', reason: 'invalid profile extraction rows' };
+  }
+  for (const rule of SOURCE_RULES) {
+    const requiresRoot = profile.sourceRules[rule];
+    if (typeof requiresRoot !== 'boolean' || (!isTreeRule(rule) && !requiresRoot)) {
+      return { kind: 'invalid-input', reason: 'invalid profile source rule root requirement' };
+    }
+  }
+  for (const population of profile.treePopulations) {
+    if (!isTreeRule(population.rule) || !isTreePattern(population.pathPattern)
+        || (population.companion !== undefined && !isProfilePath(population.companion))
+        || (population.rootIndexRequired !== undefined && typeof population.rootIndexRequired !== 'boolean')) {
+      return { kind: 'invalid-input', reason: 'invalid profile tree population' };
+    }
+  }
+  return undefined;
+}
+
+function isTreeRule(rule: SourceRule): rule is TreeRule {
+  return rule === 'baseline-spec-tree' || rule === 'roster-tree';
+}
+
+function isTreePattern(pattern: string): boolean {
+  if (typeof pattern !== 'string') return false;
+  const segments = pattern.split('/');
+  const marker = segments.indexOf('<key>');
+  return marker >= 0 && marker < segments.length - 1
+    && isProfilePath(segments.map((segment, index) => index === marker ? 'key' : segment).join('/'));
+}
 
 // ---------------------------------------------------------------------
 // Closed Markdown link grammar for indexes.
@@ -261,27 +319,14 @@ function resolveLink(indexPath: string, rawTarget: string): ResolvedLink | undef
 // ---------------------------------------------------------------------
 // Extraction classes by (rule, pillar, path within the pillar root).
 
-function extractionClassesFor(rule: SourceRule, pillar: PillarKey | undefined, relativePath: string): readonly ExtractionClass[] {
-  switch (rule) {
-    case 'baseline-spec-tree':
-      return ['baseline-spec'];
-    case 'roster-tree':
-      return relativePath === 'butler.toml' ? ['roster-identity'] : [];
-    case 'root-index':
-      return [];
-    case 'pillar-index':
-      if (pillar === 'legends-and-lore') return ['design-contract'];
-      if (pillar === 'craft-and-care') return ['craft-policy'];
-      return [];
-    case 'pillar-named-file':
-      if (pillar === 'heart-and-soul') {
-        if (relativePath === 'vision.md') return ['project-account-section', 'principle', 'success-criterion'];
-        if (relativePath === 'architecture.md') return ['project-account-section'];
-        if (relativePath === 'v1.md') return ['project-account-section', 'success-criterion', 'catalog-entry'];
-      }
-      if (pillar === 'lay-and-land' && relativePath === 'components.md') return ['topology-component'];
-      return [];
-  }
+function extractionClassesFor(
+  profile: ProjectShapeProfile,
+  rule: SourceRule,
+  pillar?: PillarKey,
+  relativePath?: string,
+): readonly ExtractionClass[] {
+  const bound = new Set(grammarRowsFor(profile, { rule, pillar, relativePath }).map(row => row.class));
+  return profile.extractionClasses.filter(cls => bound.has(cls));
 }
 
 function anchorFor(tree: GitTreeIndex, path: string): SourceAnchor {
@@ -291,13 +336,9 @@ function anchorFor(tree: GitTreeIndex, path: string): SourceAnchor {
   return { kind: 'not-a-blob', mode: entry.mode, type: entry.type };
 }
 
-function isPillarKey(value: string): value is PillarKey {
-  return (PILLAR_KEYS as readonly string[]).includes(value);
-}
-
-function pillarKeyForLabel(value: string): PillarKey | undefined {
+function pillarKeyForLabel(value: string, pillars: DiscoveryProfile['pillars']): PillarKey | undefined {
   const unwrapped = value.trim().replace(/^\*\*(.*?)\*\*$/, '$1').replace(/^\[(.*?)\]\([^)]*\)$/, '$1');
-  return PILLAR_KEYS.find((key) => PILLAR_LABELS[key] === unwrapped);
+  return pillars.find(({ label }) => label === unwrapped)?.key;
 }
 
 function pipeCells(line: string): readonly string[] {
@@ -312,7 +353,10 @@ function pipeCells(line: string): readonly string[] {
 // links elsewhere in the narrative remain non-recursive. Directory values are
 // repository-relative code spans (not relative Markdown links), including the
 // real Spec and Spine mapping to `openspec/`.
-export function rootIndexPillarRoots(text: string): ReadonlyMap<PillarKey, readonly string[]> {
+export function rootIndexPillarRoots(
+  text: string,
+  { pillars }: Pick<DiscoveryProfile, 'pillars'> = BUILT_IN_PROJECT_SHAPE_DISCOVERY,
+): ReadonlyMap<PillarKey, readonly string[]> {
   const roots = new Map<PillarKey, string[]>();
   const lines = stripFences(text, false);
   for (let index = 0; index + 1 < lines.length; index += 1) {
@@ -328,7 +372,7 @@ export function rootIndexPillarRoots(text: string): ReadonlyMap<PillarKey, reado
       if (!row.trimStart().startsWith('|')) break;
       const cells = pipeCells(row);
       if (cells.length !== header.length) continue;
-      const key = pillarKeyForLabel(cells[pillarColumn] ?? '');
+      const key = pillarKeyForLabel(cells[pillarColumn] ?? '', pillars);
       const directory = /^`([^`]+\/)`$/.exec(cells[directoryColumn] ?? '')?.[1];
       const normalized = directory === undefined ? undefined : normalizeRepositoryPath(directory.slice(0, -1));
       if (key === undefined || normalized === undefined) continue;
@@ -381,8 +425,50 @@ export function manifestIdentity(manifest: ProjectShapeSourceManifest): string {
 // ---------------------------------------------------------------------
 // Derivation.
 
-const BASELINE_SPEC = /^openspec\/specs\/([^/]+)\/spec\.md$/;
-const ROSTER_BUTLER = /^roster\/([^/]+)\/butler\.toml$/;
+type TreePopulation = ProjectShapeProfile['treePopulations'][number];
+
+interface TreeMatch {
+  readonly population: TreePopulation;
+  readonly key: string;
+}
+
+interface TreeMembers {
+  readonly primaries: ReadonlyMap<string, TreeMatch>;
+  readonly companions: ReadonlyMap<string, TreeMatch>;
+}
+
+function treeMembers(tree: GitTreeIndex, profile: ProjectShapeProfile): TreeMembers {
+  const primaries = new Map<string, TreeMatch>();
+  const companions = new Map<string, TreeMatch>();
+  // Patterns have one literal <key> segment; the surrounding path is exact.
+  for (const population of profile.treePopulations) {
+    const { pathPattern, companion } = population;
+    const marker = pathPattern.indexOf('<key>');
+    const prefix = pathPattern.slice(0, marker);
+    const suffix = pathPattern.slice(marker + '<key>'.length);
+    for (const { path, type } of tree.entries) {
+      if (type !== 'blob' || !path.startsWith(prefix) || !path.endsWith(suffix)) continue;
+      const key = path.slice(prefix.length, -suffix.length);
+      if (key === '' || key.includes('/')) continue;
+      if (!primaries.has(path)) primaries.set(path, { population, key });
+      if (companion === undefined) continue;
+      const companionPath = `${prefix}${key}/${companion}`;
+      if (!companions.has(companionPath) && tree.entryAt(companionPath)?.type === 'blob') {
+        companions.set(companionPath, { population, key });
+      }
+    }
+  }
+  return { primaries, companions };
+}
+
+function usesBuiltInTreePopulations(populations: readonly TreePopulation[]): boolean {
+  const builtIn = BUILT_IN_PROJECT_SHAPE_PROFILE.treePopulations;
+  return populations.length === builtIn.length && builtIn.every((expected, index) => {
+    const candidate = populations[index];
+    return candidate?.rule === expected.rule && candidate.pathPattern === expected.pathPattern
+      && candidate.companion === expected.companion && candidate.rootIndexRequired === expected.rootIndexRequired;
+  });
+}
 
 // Rule 1's reading of the root index: the home each pillar is declared at,
 // by the `Pillar`/`Directory` table first and then by the index's own links
@@ -392,17 +478,21 @@ const ROSTER_BUTLER = /^roster\/([^/]+)\/butler\.toml$/;
 // pillar README indexes" — so the observer's allowlist and the manifest's
 // Rule 2 share one derivation (syzygy-1z3.29: a name-based allowlist
 // refused Butlers' Spec and Spine index at its declared home `openspec/`).
-export function declaredPillarRoots(rootIndexText: string): ReadonlyMap<PillarKey, { readonly root: string; readonly ambiguous: boolean }> {
+export function declaredPillarRoots(
+  rootIndexText: string,
+  profile: Pick<DiscoveryProfile, 'rootIndex' | 'pillars'> = BUILT_IN_PROJECT_SHAPE_DISCOVERY,
+): DeclaredPillarRoots {
   const rootsByKey = new Map<PillarKey, { root: string; ambiguous: boolean }>();
-  for (const [key, roots] of rootIndexPillarRoots(rootIndexText)) {
+  for (const [key, roots] of rootIndexPillarRoots(rootIndexText, profile)) {
     rootsByKey.set(key, { root: roots[0] as string, ambiguous: roots.length > 1 });
   }
   for (const target of indexLinkTargets(rootIndexText)) {
-    const resolved = resolveLink(PWB_ROOT_INDEX_PATH, target);
+    const resolved = resolveLink(profile.rootIndex, target);
     if (resolved === undefined || resolved.kind === 'ignored') continue;
     const root = posixBasename(resolved.path) === 'README.md' ? posixDirname(resolved.path) : resolved.path;
-    const key = posixBasename(root);
-    if (!isPillarKey(key)) continue; // narrative link: does not recurse
+    const basename = posixBasename(root);
+    const key = profile.pillars.find(({ key }) => key === basename)?.key;
+    if (key === undefined) continue; // narrative link: does not recurse
     const known = rootsByKey.get(key);
     if (known === undefined) rootsByKey.set(key, { root, ambiguous: false });
     else if (known.root !== root) known.ambiguous = true;
@@ -416,7 +506,12 @@ export function deriveProjectShapeManifest(input: DeriveManifestInput): DeriveMa
   const discoveryVersion = input.discoveryVersion ?? PWB_DISCOVERY_VERSION;
   if (discoveryVersion.trim() === '') return { kind: 'invalid-input', reason: 'discoveryVersion is empty' };
 
+  const profile = input.profile ?? BUILT_IN_PROJECT_SHAPE_PROFILE;
+  const invalidProfile = manifestProfileError(profile);
+  if (invalidProfile !== undefined) return invalidProfile;
+  const rootIndexPath = profile.rootIndex;
   const tree = indexGitTree(input.tree);
+  const { primaries, companions } = treeMembers(tree, profile);
   const sources = new Map<string, ManifestSource>();
   const phaseAReads: string[] = [];
   const addSource = (source: ManifestSource): void => {
@@ -431,28 +526,28 @@ export function deriveProjectShapeManifest(input: DeriveManifestInput): DeriveMa
   };
 
   // Rule 1 — the root index and the pillar roots it names.
-  const rootAnchor = anchorFor(tree, PWB_ROOT_INDEX_PATH);
-  addSource({ path: PWB_ROOT_INDEX_PATH, rule: 'root-index', extractionClasses: [], anchor: rootAnchor });
-  const rootRead = readBlob(PWB_ROOT_INDEX_PATH);
+  const rootAnchor = anchorFor(tree, rootIndexPath);
+  addSource({ path: rootIndexPath, rule: 'root-index', extractionClasses: [], anchor: rootAnchor });
+  const rootRead = readBlob(rootIndexPath);
   let rootIndex: ProjectShapeSourceManifest['rootIndex'];
-  const rootsByKey = new Map<PillarKey, { root: string; ambiguous: boolean }>();
+  let rootsByKey: DeclaredPillarRoots = new Map();
   if (rootRead.kind === 'not-in-tree') {
-    rootIndex = { path: PWB_ROOT_INDEX_PATH, state: 'missing-at-revision', anchor: rootAnchor };
+    rootIndex = { path: rootIndexPath, state: 'missing-at-revision', anchor: rootAnchor };
   } else if (rootRead.kind === 'unavailable') {
-    rootIndex = { path: PWB_ROOT_INDEX_PATH, state: 'unavailable', reason: rootRead.reason, anchor: rootAnchor };
+    rootIndex = { path: rootIndexPath, state: 'unavailable', reason: rootRead.reason, anchor: rootAnchor };
   } else {
-    rootIndex = { path: PWB_ROOT_INDEX_PATH, state: 'read', anchor: rootAnchor };
-    for (const [key, declared] of rootRead.pillarRoots ?? declaredPillarRoots(rootRead.text)) rootsByKey.set(key, { root: declared.root, ambiguous: declared.ambiguous });
+    rootIndex = { path: rootIndexPath, state: 'read', anchor: rootAnchor };
+    rootsByKey = rootRead.pillarRoots ?? declaredPillarRoots(rootRead.text, profile);
   }
 
   // The index file of every pillar that will be discovered. A pillar's index
   // file is `pillar-index` even when another pillar's index names it, which
   // happens only when one declared root lies inside another: registration
-  // runs in `PILLAR_KEYS` order, so an earlier pillar's named files must
+  // runs in profile pillar order, so an earlier pillar's named files must
   // leave these paths to the pillar whose index they are (Q8 "Drafted order").
   const pillarIndexPaths = new Set<string>();
   if (rootIndex.state === 'read') {
-    for (const key of PILLAR_KEYS) {
+    for (const { key } of profile.pillars) {
       const named = rootsByKey.get(key);
       if (named === undefined || named.ambiguous || !tree.hasDirectory(named.root)) continue;
       const indexPath = `${named.root}/README.md`;
@@ -461,7 +556,7 @@ export function deriveProjectShapeManifest(input: DeriveManifestInput): DeriveMa
   }
 
   // Rule 2 — each declared pillar's own README index, restricted to its root.
-  const pillars: PillarDiscovery[] = PILLAR_KEYS.map((key) => {
+  const pillars: PillarDiscovery[] = profile.pillars.map(({ key }) => {
     if (rootIndex.state === 'missing-at-revision') {
       return { key, state: 'unknown', reason: 'root-index-missing-at-revision', ignoredLinks: [] };
     }
@@ -480,8 +575,8 @@ export function deriveProjectShapeManifest(input: DeriveManifestInput): DeriveMa
       path: indexPath,
       rule: 'pillar-index',
       pillar: key,
-      declaredBy: PWB_ROOT_INDEX_PATH,
-      extractionClasses: extractionClassesFor('pillar-index', key, 'README.md'),
+      declaredBy: rootIndexPath,
+      extractionClasses: extractionClassesFor(profile, 'pillar-index', key),
       anchor: indexAnchor,
     });
     const read = readBlob(indexPath);
@@ -515,48 +610,46 @@ export function deriveProjectShapeManifest(input: DeriveManifestInput): DeriveMa
     for (const path of namedPaths) {
       // Another discovered pillar's own index file is that pillar's `pillar-index`.
       if (pillarIndexPaths.has(path)) continue;
-      // A baseline spec or roster file is owned by Rules 3 and 4 with their
-      // classes (the spec: `baseline-spec` uses each baseline spec directory)
-      // whoever names it; a pillar declared at `openspec/` or `roster/` would
-      // otherwise register it first as a class-less named file, and the tree
-      // rule's add would be silently discarded (review of syzygy-1z3.29).
-      // Missing and non-blob targets stay named sources: tree rules cannot
-      // restore them, and absence must not shrink the declared population.
-      if (tree.entryAt(path)?.type === 'blob' && (BASELINE_SPEC.test(path) || ROSTER_BUTLER.test(path))) continue;
+      // A primary tree match owns the path and its classes, even when a
+      // pillar names it. Missing and non-blob targets remain named sources.
+      if (primaries.has(path)) continue;
       addSource({
         path,
         rule: 'pillar-named-file',
         pillar: key,
         declaredBy: indexPath,
-        extractionClasses: extractionClassesFor('pillar-named-file', key, path.slice(root.length + 1)),
+        extractionClasses: extractionClassesFor(profile, 'pillar-named-file', key, path.slice(root.length + 1)),
         anchor: anchorFor(tree, path),
       });
     }
     return { key, state: 'discovered', root, indexPath, namedSources: namedPaths.size, ignoredLinks };
   });
 
-  // Rules 3 and 4 — tree metadata only.
-  for (const entry of input.tree) {
-    if (entry.type !== 'blob') continue;
-    if (BASELINE_SPEC.test(entry.path)) {
-      addSource({ path: entry.path, rule: 'baseline-spec-tree', extractionClasses: ['baseline-spec'], anchor: anchorFor(tree, entry.path) });
-      continue;
-    }
-    const roster = ROSTER_BUTLER.exec(entry.path);
-    if (roster !== null) {
-      addSource({ path: entry.path, rule: 'roster-tree', extractionClasses: ['roster-identity'], anchor: anchorFor(tree, entry.path) });
-      const manifesto = `roster/${roster[1] ?? ''}/MANIFESTO.md`;
-      if (tree.entryAt(manifesto)?.type === 'blob') {
-        addSource({ path: manifesto, rule: 'roster-tree', extractionClasses: [], anchor: anchorFor(tree, manifesto) });
-      }
-    }
+  // Rules 3 and 4 — tree metadata only. A companion registers when a
+  // primary tree member, the root, or a pillar has not already named it.
+  const builtInTreePopulations = usesBuiltInTreePopulations(profile.treePopulations);
+  const addTreeSource = (path: string, { population, key }: TreeMatch, extractionClasses: readonly ExtractionClass[]): void => {
+    const { rule, pathPattern, rootIndexRequired = true } = population;
+    addSource({
+      path,
+      rule,
+      extractionClasses,
+      ...(builtInTreePopulations ? {} : { treePopulation: { pathPattern, key, rootIndexRequired } }),
+      anchor: anchorFor(tree, path),
+    });
+  };
+  for (const [path, match] of primaries) {
+    addTreeSource(path, match, extractionClassesFor(profile, match.population.rule));
+  }
+  for (const [path, match] of companions) {
+    addTreeSource(path, match, []);
   }
 
   const body: Omit<ProjectShapeSourceManifest, 'digest'> = {
     repositoryId: input.repositoryId,
     revision: input.revision,
     discoveryVersion,
-    indexDepth: PWB_INDEX_DEPTH,
+    indexDepth: profile.indexDepth,
     rootIndex,
     pillars,
     sources: [...sources.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),

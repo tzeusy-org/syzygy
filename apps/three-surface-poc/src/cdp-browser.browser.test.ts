@@ -63,7 +63,14 @@ function alive(pid: number): boolean {
   try { return !/\) [ZX] /.test(readFileSync(`/proc/${pid}/stat`, 'utf8')); } catch { return false; }
 }
 
+/** The browser profile and Chrome singleton directories in the temp directory (syzygy-3efd.98). A scenario that kills the
+ * worker owning a browser kills the code that removes them, so the scenario removes the ones it made: this file runs alone in its
+ * Vitest run (`test:e2e`), so a name that appears during a scenario is that scenario's. */
+const BROWSER_TEMP = /^(?:syzygy-poc-browser-|\.?com\.google\.Chrome\.|org\.chromium\.Chromium\.)/;
+const browserTemp = (): string[] => readdirSync(tmpdir()).filter((name) => BROWSER_TEMP.test(name));
+
 async function runLifetimeScenario(mode: 'SIGTERM' | 'SIGKILL' | 'startup'): Promise<void> {
+    const before = new Set(browserTemp());
     const directory = mkdtempSync(join(tmpdir(), 'syzygy-poc-parent-death-'));
     // A privately launched sibling, outside both scanner families, reproduces
     // shared hosts where same-UID namespace links may still deny access.
@@ -150,8 +157,9 @@ async function runLifetimeScenario(mode: 'SIGTERM' | 'SIGKILL' | 'startup'): Pro
       expect(report.afterRecovery.proc).toEqual([]);
     } finally {
       deniedSibling.stdin.end();
-      expect(await siblingExit).toBe(0);
       rmSync(directory, { recursive: true, force: true });
+      for (const name of browserTemp().filter((entry) => !before.has(entry))) rmSync(join(tmpdir(), name), { recursive: true, force: true });
+      expect(await siblingExit).toBe(0);
     }
 }
 

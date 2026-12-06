@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 import { findBrowserExecutable, launchBrowser, type Browser } from '../cdp-browser.js';
 import { lineCitationInput, navigationInput, readingInput, splitLineCitationInput } from './dossier-reading.testkit.js';
 import { renderLocalDossier } from './dossier-site.js';
+import { DOSSIER_STYLE } from './dossier-style-tokens.js';
 
 const executable = findBrowserExecutable();
 /** Per figure: its drawn width, its laid-out width (the SVG's width attribute), whether its box holds it with no sideways scroll, and the
@@ -39,6 +40,20 @@ it.skipIf(executable === undefined)('folds the navigation, keeps diagram labels 
         // Every figure, the plain chain, the loop and the pair, is stacked top to bottom and drawn at its laid-out 248 px, never scaled, and
         // fits its box at both widths with no sideways scroll (syzygy-3efd.19, syzygy-3efd.66).
         expect(await page.evaluate(FIGURES), `${width} px`).toEqual([0, 1, 2].map(() => [248, 248, true, width === 390 ? 261 : 966]));
+        // The review-status region's top margin equals the section-break token at both 1440 and 390 (syzygy-ea4w.9), with no stacked h2 margin.
+        const reviewStatus = await page.evaluate<{ marginTop: string; h2MarginTop: string; expectedPx: string }>(
+          `(() => {
+            const box = document.querySelector('.review-status');
+            const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize);
+            return {
+              marginTop: getComputedStyle(box).marginTop,
+              h2MarginTop: getComputedStyle(box.querySelector('h2')).marginTop,
+              expectedPx: (rootPx * ${parseFloat(DOSSIER_STYLE.spacing.section)}) + 'px',
+            };
+          })()`,
+        );
+        expect(reviewStatus.marginTop, `${width} px review-status margin-top`).toBe(reviewStatus.expectedPx);
+        expect(reviewStatus.h2MarginTop, `${width} px review-status h2 margin-top`).toBe('0px');
       }
       await page.setViewport(1440, 900);
       await page.navigate(pathToFileURL(join(directory, 'index.html')).href);
@@ -143,7 +158,7 @@ it.skipIf(executable === undefined)('keeps every dossier reading page oriented a
   const directory = await mkdtemp(join(tmpdir(), 'polaris-wayfinding-'));
   const order = [
     'index.html', 'find-by-task.html', 'name-index.html', 'deep-dives/why-detail.html',
-    'poles/2.html', 'deep-dives/words-detail.html', 'poles/3.html', 'contents.html', 'glossary.html',
+    'poles/2.html', 'deep-dives/words-detail.html', 'poles/3.html', 'glossary.html',
     'sources/index.html', 'maps/directories.html', 'maps/units.html', 'maps/ci.html', 'maps/infrastructure.html',
     'understanding.html', 'size-report.html', 'appendix.html',
   ];
@@ -318,7 +333,7 @@ it.skipIf(executable === undefined)('fits every dossier page at 390 by 844 and s
   ] as const);
   const { files } = renderLocalDossier({ sources: [...sources, pathOnlySource, quotedSource], local: layoutFixture });
   const pages = [...files].filter(([path]) => path.endsWith('.html'));
-  expect(pages).toHaveLength(23);
+  expect(pages).toHaveLength(22);
   expect(pages.map(([path]) => path)).toEqual(expect.arrayContaining([...longText.keys()]));
   expect(JSON.parse(files.get('machine.json')!).reviewStatus).toEqual(reviewStatus);
   const directory = await mkdtemp(join(tmpdir(), 'polaris-review-reflow-'));
@@ -487,6 +502,55 @@ it.skipIf(executable === undefined)('fits every dossier page at 390 by 844 and s
     await rm(directory, { recursive: true, force: true });
   }
 }, 60_000);
+
+it.skipIf(executable === undefined)('reaches a report part and discloses its long list and exact digest with the keyboard', async () => {
+  if (!executable) throw Error('Browser required');
+  const { local, sources } = navigationInput();
+  const digest = 'ab'.repeat(32);
+  const discovery = {
+    path: 'discovery.html', title: 'Discovery', intro: 'The agent’s account.',
+    report: { answer: 'What the agent read before drafting.', counts: [{ label: 'Inspected', value: 11 }, { label: 'Selected', value: 1 }] },
+    groups: [{ id: 'discovery-inspected', heading: 'Inspected', note: 'Self-reported.', empty: 'None.', items: [{
+      id: 'discovery/inspected', marking: 'inferred' as const, unknownReason: null, title: 'Reported paths', text: 'Eleven paths inspected.',
+      details: Array.from({ length: 11 }, (_, i) => `file-${i + 1}.txt`), identifiers: [digest], sourceIds: [],
+    }] }],
+  };
+  const pages = [...local.pages, discovery];
+  const files = renderLocalDossier({ sources, local: { ...local, pages } }).files;
+  const directory = await mkdtemp(join(tmpdir(), 'polaris-reports-'));
+  let browser: Browser | undefined;
+  try {
+    const name = 'how-this-dossier-was-made.html';
+    await writeFile(join(directory, name), files.get(name)!);
+    browser = await launchBrowser(executable);
+    const page = await browser.newPage();
+    try {
+      await page.setViewport(390, 844);
+      await page.navigate(pathToFileURL(join(directory, name)).href);
+      expect(await page.evaluate('document.scripts.length')).toBe(0);
+      expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+      await page.evaluate('document.querySelector(\'a[href="#page-discovery"]\').focus()');
+      await page.press('Enter');
+      await expect.poll(() => page.evaluate('location.hash')).toBe('#page-discovery');
+      const displayed = () => page.evaluate<string>('document.querySelector("#page-discovery").innerText');
+      expect(await displayed()).toContain('Record details (11)');
+      expect(await displayed()).not.toContain('file-11.txt');
+      expect(await displayed()).not.toContain(digest);
+      await page.press('Tab');
+      expect(await page.evaluate('document.activeElement.textContent')).toBe('Record details (11)');
+      await page.press('Enter');
+      await expect.poll(displayed).toContain('file-11.txt');
+      await page.press('Tab');
+      expect(await page.evaluate('document.activeElement.textContent')).toBe('Record identifiers (1)');
+      await page.press('Enter');
+      await expect.poll(displayed).toContain(digest);
+      expect(await page.evaluate('document.documentElement.scrollWidth <= innerWidth')).toBe(true);
+    } finally { await page.close(); }
+  } finally {
+    await browser?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+}, 30_000);
 
 it.skipIf(executable === undefined)('follows a ranged source citation and highlights only its line span with scripts removed', async () => {
   if (!executable) throw Error('Browser required');

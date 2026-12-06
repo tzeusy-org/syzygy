@@ -7,6 +7,8 @@ import { renderLocalDossier } from './dossier-site.js';
 // every expected string and count is a literal written from the requirement's words before the renderer ran.
 
 const REV = 'c'.repeat(40);
+// Version 2.101 (syzygy-5dhm.146): each row ends with its basis marker, linking to the table's basis note.
+const BASIS = '<td class="row-basis"><a href="#basis-rough-edges-units">rough-edge-marker 1, top-level-unit 1 · ccccccc · admitted files read</a></td>';
 const BLOB = 'b'.repeat(40);
 const POLICY = { policyId: 'POLARIS-DOSSIER-SCREENING-POLICY', policyVersion: '2.0.0', sha256: 'a'.repeat(64) };
 const PAGE = 'reference/rough-edges.html';
@@ -49,10 +51,12 @@ const site = (roughEdges: LocalRoughEdges | undefined, structure: LocalDerivedSt
 describe('the rough-edges reference page (version 2.43)', () => {
   it('renders a per-unit table, the deprecation markers, every other marker with its quoted line and evidence, and the Unknown files', () => {
     const page = site(MEMBER).get(PAGE)!;
+    expect(page).toContain('<p class="basis-note" id="basis-rough-edges-units" data-basis-population="read">Basis of each count below: computed by Syzygy by rules rough-edge-marker version 1, top-level-unit version 1, '
+      + `at revision ${REV}, over only the files the run&#39;s screen admits and the rule read whole, within its read limit; a withheld, secret, vendored or generated file, or one past the limit, is not read and adds nothing.</p>`);
     expect(page).toContain('<caption>Markers per unit, as counts of what the rule read: 2 units with a source file read</caption>');
-    expect(page).toContain('<tr><th scope="col">Unit</th><th scope="col">Files read</th><th scope="col">TODO</th><th scope="col">FIXME</th><th scope="col">HACK</th><th scope="col">Deprecation</th><th scope="col">Issue references</th><th scope="col">All markers</th></tr>');
-    expect(page).toContain('<tr data-rough-edges-unit="." data-epistemic="observed"><th scope="row">Repository root</th><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td></tr>');
-    expect(page).toContain('<tr data-rough-edges-unit="web" data-epistemic="observed"><th scope="row">web/</th><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>3</td></tr>');
+    expect(page).toContain('<tr><th scope="col">Unit</th><th scope="col">Files read</th><th scope="col">TODO</th><th scope="col">FIXME</th><th scope="col">HACK</th><th scope="col">Deprecation</th><th scope="col">Issue references</th><th scope="col">All markers</th><th scope="col">Basis</th></tr>');
+    expect(page).toContain('<tr data-rough-edges-unit="." data-epistemic="observed"><th scope="row">Repository root</th><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td>' + BASIS + '</tr>');
+    expect(page).toContain('<tr data-rough-edges-unit="web" data-epistemic="observed"><th scope="row">web/</th><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>3</td>' + BASIS + '</tr>');
     expect(page).toContain('<li data-marker-id="_marker-1" data-epistemic="observed" data-marker-kind="todo" data-marker-path="setup.py" data-marker-line="1">'
       + 'TODO, in setup.py at line 1: <q># TODO: pin &lt;versions&gt;</q> <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> Evidence: label Observed; line 1 of setup.py, blob '
       + `${BLOB}, quoted exactly but for its leading and trailing spaces and tabs; read by Syzygy by rule rough-edge-marker version 1 at revision ${REV}.</span></li>`);
@@ -73,11 +77,11 @@ describe('the rough-edges reference page (version 2.43)', () => {
     expect(page).not.toContain('href="https://');
   });
 
-  it('links the page from the contents page and names the member in the machine view', () => {
+  it('links the page from the persistent navigation and names the member in the machine view', () => {
     const files = site(MEMBER);
-    expect(files.get('contents.html')).toContain(`<li><a href="${PAGE}">Rough edges</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="${PAGE}">Rough edges</a></li>`);
     // The last of the reference items: here, with no computed maps and no test-names page, right after Sources (R-ROUGH-EDGES-1 F7).
-    expect(files.get('contents.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Rough edges</a></li>`);
+    expect(files.get('index.html')).toContain(`<li><a href="sources/index.html">Sources</a></li><li><a href="${PAGE}">Rough edges</a></li>`);
     const machine = JSON.parse(files.get('machine.json')!) as { roughEdges: { page: string; state: string; markers: unknown[] } };
     expect([machine.roughEdges.page, machine.roughEdges.state, machine.roughEdges.markers.length]).toEqual([PAGE, 'derived', 4]);
   });
@@ -86,7 +90,7 @@ describe('the rough-edges reference page (version 2.43)', () => {
     const input = readingInput();
     const testNames = { format: 'polaris-dossier-test-names/1', state: 'unknown', why: 'the pinned tree could not be listed (corrupt-object)' } as const;
     const files = renderLocalDossier({ ...input, local: { ...input.local, derivedStructure: derived, testNames, roughEdges: MEMBER } }).files;
-    expect(files.get('contents.html')).toContain('<li><a href="reference/test-names.html">Test names</a></li><li><a href="reference/rough-edges.html">Rough edges</a></li>');
+    expect(files.get('index.html')).toContain('<li><a href="reference/test-names.html">Test names</a></li><li><a href="reference/rough-edges.html">Rough edges</a></li>');
   });
 
   it('says counts are never a total when files are left out for a secret path and none is Unknown (R-ROUGH-EDGES-1 F10)', () => {

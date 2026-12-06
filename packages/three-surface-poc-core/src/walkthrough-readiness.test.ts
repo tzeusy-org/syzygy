@@ -423,6 +423,7 @@ describe('walkthroughEvaluationIdentity', () => {
     implementationId: 'three-surface-poc-core/project-shape-observer',
     implementationVersion: '1',
     manifestDigest: `sha256:${'a'.repeat(64)}`,
+    profileDigest: `sha256:${'f'.repeat(64)}`,
     resourceLimitsDigest: `sha256:${'b'.repeat(64)}`,
     authority: {
       kind: 'evaluated',
@@ -446,10 +447,11 @@ describe('walkthroughEvaluationIdentity', () => {
     expect(walkthroughEvaluationIdentity(restarted)).toBe(base);
   });
 
-  it('changes with any deterministic input: revision, manifest, limits, versions, or the acts the authority rested on', () => {
+  it('changes with any deterministic input: revision, manifest, profile, limits, versions, or the acts the authority rested on', () => {
     const variants = [
       { ...inputs, revision: '6'.repeat(40) },
       { ...inputs, manifestDigest: `sha256:${'1'.repeat(64)}` },
+      { ...inputs, profileDigest: `sha256:${'9'.repeat(64)}` },
       { ...inputs, resourceLimitsDigest: `sha256:${'2'.repeat(64)}` },
       { ...inputs, implementationVersion: '2' },
       { ...inputs, authority: { ...inputs.authority, consent: { ...inputs.authority.consent, artifactDigest: `sha256:${'3'.repeat(64)}` } } },

@@ -372,7 +372,7 @@ describe('HTML figure kinds: check (version 2.64)', () => {
       { kind: 'field-version', at: '$.diagrams[0].events', detail: 'history: `events` needs draft schema polaris-dossier-local-draft-v20' }]);
     expect(findings.filter((f) => f.kind === 'schema' && (f.at === '$.diagrams[0].kind' || f.at === '$.diagrams[0].events'))).toEqual([]);
     // A draft of an unknown version takes no field-version finding at the kind or its member: its schema finding names the version.
-    expect((await findingsOf(A, draftOf([HISTORY()], 'polaris-dossier-local-draft-v22'))).findings.filter((f) => f.kind === 'field-version' && /^\$\.diagrams\[0\]\.(?:kind|events)$/u.test(f.at))).toEqual([]);
+    expect((await findingsOf(A, draftOf([HISTORY()], 'polaris-dossier-local-draft-v23'))).findings.filter((f) => f.kind === 'field-version' && /^\$\.diagrams\[0\]\.(?:kind|events)$/u.test(f.at))).toEqual([]);
     // A v19 matrix whose row misses the column count takes field-version, never figure-matrix: that finding is v20's alone.
     const short = kinded('stores', 'matrix', { columns: [part('k-a', 'A'), part('k-b', 'B'), part('k-c', 'C')], rows: [row('r-1', 'First', [part('x-1a', 'one'), part('x-1b', 'two')])] });
     expect((await findingsOf(A, draftOf([short], V19))).findings.filter((f) => f.kind === 'figure-matrix')).toEqual([]);
@@ -394,8 +394,9 @@ describe('HTML figure kinds: check (version 2.64)', () => {
 describe('HTML figure kinds: the published schema (version 2.64)', () => {
   it('admits each of the four kinds with its own members, and none carries nodes, edges or view', () => {
     const document = draftSchemaDocument({ pinnedRevision: 'a'.repeat(40), maxQuestions: 1 }) as Doc;
+    // Every v24 form also carries `question` (version 2.74), which this test leaves to the page-view tests.
     const arms = (document['properties']['diagrams']['items']['oneOf'] as Doc[]).filter((arm) => ['record', 'stack', 'timeline', 'matrix'].includes(arm['properties']?.['kind']?.['enum']?.[0]));
-    expect(arms.map((arm) => [arm['properties']['kind']['enum'][0], Object.keys(arm['properties']).filter((key) => !['id', 'title', 'home', 'kind', 'relationship', 'disposition'].includes(key))]))
+    expect(arms.map((arm) => [arm['properties']['kind']['enum'][0], Object.keys(arm['properties']).filter((key) => !['id', 'title', 'home', 'kind', 'relationship', 'disposition', 'question'].includes(key))]))
       .toEqual([['record', ['fields']], ['stack', ['layers']], ['timeline', ['events']], ['matrix', ['columns', 'rows']]]);
     expect(Object.keys(arms[2]!['properties']['events']['items']['properties'])).toEqual(['id', 'when', 'label', 'epistemic', 'citations']);
     expect(arms[3]!['properties']['rows']['items']['properties']['cells']).toMatchObject({ type: 'array', minItems: 2, maxItems: 5 });

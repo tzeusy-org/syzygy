@@ -1,44 +1,54 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { BoundedJsonError, parseBoundedJson } from '@syzygy/polaris-generation-core/live';
+import { BoundedJsonError, lineCount, parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialStepResult } from './credential-probe.js';
-import { SESSION_ID_PATTERN } from './draft-schema.js';
+import { hasPillarForm, SESSION_ID_PATTERN } from './draft-schema.js';
 import { executionFlags } from './execution-flags.js';
-import { GitObjectReadRefusal, openPinnedObjectReader } from './git-object-reader.js';
+import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
+import { openBoundBodyReads, withBodyReads } from './body-reads.js';
 import { isoOf } from './iso-of.js';
 import type { Outcome } from './outcome.js';
 import { readRunRecord } from './run-record.js';
 import { reverifyPinnedRevision } from './reverify.js';
 import { poleLimitOf, type RunConfig } from './run-config.js';
-import { placementSubjectOf, screenLoaderOf } from './screen.js';
+import { placementSubjectOf, screenLoaderOf, type DossierScreen } from './screen.js';
 import { REVISION_FILE, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { figureFitClass, readerAdvice, type ReaderAdvice } from './reader-advice.js';
 import { RUN_ADVICE_FILE, computeRunAdvice, mechanismEntries, writeRunAdvice } from './run-advice.js';
 import { figureFit, type FigureFit } from './figure-fit.js';
+import { admittedSectionPaths, pillarDepthAdvice, screenPillarCitationMetadata, type PillarDepthAdvice } from './pillar-check.js';
+import { architectureDeclarationFindings, architectureHeroFindings, overflowSelection, withArchitectureOverflow } from './architecture-map.js';
+import { systemMapCandidateAdvice, type SystemMapCandidateAdvice } from './architecture-inventory.js';
 import { readingDifference, readingLedger, type ReadingDifference, type ReadingLedger } from './reading-ledger.js';
-import { isWithheldElement, reviewReachAdvice, type ReviewReachAdvice } from './review-reach.js';
+import { citationReach, isWithheldElement, reviewReachAdvice, type ReviewReachAdvice } from './review-reach.js';
 import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './census.js';
-import { deriveStructure, deriveTreeFacts, secretOrUnder, structureUnknown, type StructureRecord, type TreeFacts } from './derive.js';
+import { deriveStructure, deriveTreeFacts, premiseHeldPaths, secretOrUnder, structureUnknown, type StructureRecord, type TreeFacts } from './derive.js';
 import { inventoryCoverageAdvice, type InventoryCoverageAdvice } from './inventory-coverage.js';
 import { questionKindAdvice, type QuestionKindAdvice } from './question-kinds.js';
 import { deriveSalience, salienceUnknown, type Salience, type SalienceImports } from './salience.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { topUnitAdvice, type TopUnitAdvice } from './top-unit-coverage.js';
-import { derivedRecordFile, encodeDerivedRecord, secretPathOf } from './derived-record.js';
+import { derivedRecordFile, encodeDerivedRecord, readCurrencyPolicy, secretPathOf } from './derived-record.js';
 import { CHECK_RECORD_LIMITS, NotARegularFileError, readBoundedFile } from './check-record-read.js';
 import { IMPORT_BLOB_LIMIT, deriveImportFacts, importFactsDigest, importFactsUnknown, type ImportFacts } from './import-facts.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
+import { declaresRecognizer, deriveReferenceTablesCounted, referenceTablesUnknown, type ReferenceTables } from './reference-tables.js';
+import { declaresHarvester, deriveHarvests, harvestsUnknown, type Harvests } from './harvests.js';
+import { SHIPPED_PACKS, injectedPacksRefusal, selectShapePacks } from './shape-packs.js';
 import { BRIEF_JSON_LIMITS, CHECK_RECORD_FORMAT, type BoundedCheckRecord, type RecordMeasure, type CheckCommand, type CheckDeps, type CheckFinding, type CheckRecord, type CheckRefusal, type CheckRequest, type CheckResult, type CheckStage, type CitedBlob, DEFAULT_DRAFT, DISCLOSURES, DRAFT_JSON_LIMITS, DRAFT_MAX_BYTES, type ExcludedQuotation, type MechanismAdvice, type ReviewVisibility, type SourceExampleAdvice, STEP_LOG_FORMAT, type VerifiedQuotation, errno, list, reviewVisibility, text } from './check-model.js';
-import { type Derived, type SubjectRules, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
+import { type Derived, type SubjectRules, collectCitations, applyHeroFindings, containmentRelationFindings, deriveFindings, draftRules, isChartPath, relationDecisions, relationFindings, type RelationDecisions } from './check-derive.js';
 import { applyContainmentFindings, containmentStructuralFindings, undecidedContainments } from './containment.js';
 import { BASE_BASIS, type BaseContext, type ResolvedBase, admitOf, baseNestingFindings, checkBaseMaps, readBases } from './derived-base.js';
 import { expandModel, modelDecisions, modelFindings, modelIndex, modelRelationFindings, modelUndecided, undecidedViews } from './system-model.js';
-import { hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
+import { hasArchitectureMapForm, hasChartForm, hasModelForm, hasRelationForm, hasWithheldHeroIdentity } from './draft-schema.js';
 import { levelFindings, withoutLevels } from './view-level.js';
 import { codeMarkFindings, withoutCodeMarks } from './code-marks.js';
+import { pageViewFindings, withoutPageScaffolding } from './page-views.js';
+import { deploymentView } from './deployment-view.js';
 import { heroRegionFindings, withoutHeroRegions } from './hero-regions.js';
 import { htmlFigureFindings } from './html-figures.js';
+import { analogyFindings, exampleFindings, premiseFindings } from './running-example.js';
 import { walkFindings, withoutWalks } from './walk.js';
 import { walkAdvice as computeWalkAdvice, type WalkAdvice } from './walk-advice.js';
 import { walkCoverage as computeWalkCoverage, type WalkCoverage } from './walk-coverage.js';
@@ -47,6 +57,9 @@ import { BLOB_MODES } from './git-object-reader.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
 import { screenFindingDetails } from './finding-names.js';
 import { withheldIdentityFindings, withoutWithheldIdentities, type WithheldReason } from './identity-screen.js';
+import { chartProofFindings, evaluateChartEvidence } from './chart-evidence.js';
+import { glossaryAdvice, glossaryTermFindings } from './glossary-terms.js';
+import { termOrderAdvice } from './term-order.js';
 export { CHECK_RECORD_FORMAT, STEP_LOG_FORMAT, DEFAULT_DRAFT, DRAFT_MAX_BYTES, reviewVisibility, lineRanges, blobRedaction } from './check-model.js';
 export type { BoundedCheckRecord, BoundedRecordOmits, RecordMeasure, MechanismAdvice, CheckFindingKind, CheckFinding, VerifiedQuotation, ExcludedQuotation, ReviewVisibility, CitedBlob, BlobRedaction, CheckStage, CheckCommand, CheckRefusal, CheckRecord, CheckReport, CheckResult, CheckRequest, CheckDeps } from './check-model.js';
 export { deriveFindings, draftRules, collectBlocks, collectCitations } from './check-derive.js';
@@ -112,16 +125,16 @@ export interface SubjectPlan<R extends object, G> {
   readonly checksDir: string;
   /** The file checked when none is named, or why none is. */
   readonly defaultFile: (run: string) => string;
-  readonly rules: (pinned: string, declared: RunConfig) => SubjectRules;
+  readonly rules: (pinned: string, declared: RunConfig, poleLimit: number) => SubjectRules;
   readonly gate: (run: string, doc: unknown) => SubjectGate<G>;
   readonly record: (checked: CheckedRevision, found: G, declared: RunConfig) => R;
   readonly disclosures: readonly string[];
 }
 
-/** `screenCensus` (`census.ts`), `structureRecord` (`derive.ts`), `readerAdvice` (`reader-advice.ts`), `reviewReach` (`review-reach.ts`) and `inventoryCoverageAdvice` (`inventory-coverage.ts`) and `questionKindAdvice` (`question-kinds.ts`) are on `check`'s report only: advice to the author, never written
+/** `screenCensus` (`census.ts`), `structureRecord` (`derive.ts`), `referenceTables` (`reference-tables.ts`, version 2.72), `harvests` (`harvests.ts`, version 2.75), `readerAdvice` (`reader-advice.ts`), `reviewReach` (`review-reach.ts`) and `inventoryCoverageAdvice` (`inventory-coverage.ts`) and `questionKindAdvice` (`question-kinds.ts`) are on `check`'s report only: advice to the author, never written
  * to the check record and never a finding. */
 /** The record part is the record written: the full record, or its bounded form (version 2.10), whose report adds `findingsLeftOut`. */
-export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly readerAdvice?: ReaderAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly topUnitAdvice?: TopUnitAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
+export type SubjectReport<R extends object> = (R | BoundedCheckRecord<R>) & { readonly command: CheckCommand; readonly run: string; readonly checkFile: string; readonly disclosures: readonly string[]; readonly screenCensus?: ScreenCensusReport; readonly structureRecord?: StructureRecord; readonly referenceTables?: ReferenceTables; readonly harvests?: Harvests; readonly readerAdvice?: ReaderAdvice; readonly pillarDepthAdvice?: readonly PillarDepthAdvice[]; readonly systemMapCandidateAdvice?: SystemMapCandidateAdvice; readonly figureFit?: FigureFit; readonly readingLedger?: ReadingLedger; readonly readingDifference?: ReadingDifference; readonly reviewReach?: ReviewReachAdvice; readonly reviewVisibility?: ReviewVisibility; readonly mechanismAdvice?: MechanismAdvice; readonly findingsLeftOut?: readonly CheckFinding[]; readonly inventoryCoverageAdvice?: InventoryCoverageAdvice; readonly questionKindAdvice?: QuestionKindAdvice; readonly topUnitAdvice?: TopUnitAdvice; readonly sourceExampleAdvice?: SourceExampleAdvice; readonly figureAdvice?: FigureAdvice; readonly walkAdvice?: WalkAdvice; readonly walkCoverage?: WalkCoverage };
 export type SubjectResult<R extends object> = Outcome<SubjectReport<R>, CheckRefusal>;
 
 const DRAFT_PLAN: SubjectPlan<CheckRecord, null> = {
@@ -130,7 +143,7 @@ const DRAFT_PLAN: SubjectPlan<CheckRecord, null> = {
   frozenDir: RUN_LAYOUT.drafts,
   checksDir: RUN_LAYOUT.checks,
   defaultFile: (run) => path.join(run, RUN_LAYOUT.drafts, DEFAULT_DRAFT),
-  rules: (pinned, declared) => draftRules(pinned, declared.maxQuestions, poleLimitOf(declared)),
+  rules: (pinned, declared, poleLimit) => draftRules(pinned, declared.maxQuestions, poleLimit),
   gate: () => ({ ok: true, found: null }),
   record: (checked, _found, declared) => ({
     format: CHECK_RECORD_FORMAT,
@@ -227,6 +240,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // draft without it. The frozen bytes keep it.
   const planned = plan.command === 'check' && parseFault === null && plansFigures(doc) ? doc : undefined;
   if (planned !== undefined) doc = withoutFigurePlan(planned);
+  // A v24 draft's pages' `pageType` and `viewOmitted` (version 2.74) are read by their own findings alone, below; every other reader is
+  // handed the draft without them. The frozen bytes keep them.
+  const paged = doc;
+  doc = withoutPageScaffolding(doc);
   // A v16 draft's walks (version 2.40) are read by their own findings alone; every other reader is handed the draft without them.
   // A v17 draft's view levels (version 2.50) likewise.
   const walked = doc;
@@ -236,28 +253,42 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   const gate = plan.gate(run, parseFault === null ? doc : undefined);
   if (!gate.ok) return refuse(gate.stage, gate.reason);
 
+  // Version 2.72: an injected pack set is checked here, as the shipped packs are when the module loads, so a malformed pack is refused.
+  if (deps.shapePacks !== undefined) {
+    const packRefusal = injectedPacksRefusal(deps.shapePacks);
+    if (packRefusal !== undefined) return refuse('shape-packs', packRefusal);
+  }
   const screenLoad = await screenLoaderOf(deps.loadScreen, deps.sources.recordsRoot, started)(placementSubjectOf(subject));
   if (!screenLoad.ok) return refuse('screen', screenLoad.why);
-  const screen = screenLoad.screen;
+  const scopedScreen = plan.command === 'check' && isRecord(doc) ? screenPillarCitationMetadata(doc, screenLoad.screen) : screenLoad;
+  if (!scopedScreen.ok) return refuse('screen', scopedScreen.why);
+  const { screen } = scopedScreen;
   if (isRecord(doc) && hasWithheldHeroIdentity(doc, secretPathOf(screen))) {
     return refuse('screen', 'the hero identity is withheld by screening');
   }
 
   const reader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned });
   const findings: CheckFinding[] = [];
+  const chartStructure: CheckFinding[] = [];
   let quotations: VerifiedQuotation[] = [], excludedContent: ExcludedQuotation[] = [], citedBlobs: CitedBlob[] = [];
   let admitted: Derived['admitted'] = new Map();
   let shapeValid = false;
   if (parseFault !== null) findings.push({ kind: 'not-json', at: '$', detail: parseFault });
-  else {
+  else if (plan.command === 'check' && isRecord(doc) && hasChartForm(doc['schemaVersion']) && checked.quantitativeBrief !== true) {
+    findings.push({ kind: 'field-version', at: '$.schemaVersion', detail: 'v30 requires the issued quantitative brief and its exact schema binding' });
+  } else {
     let derived: Derived;
     try {
-      derived = await deriveFindings(doc, { pinned, screen, reader }, plan.rules(pinned, declared));
+      derived = await deriveFindings(doc, { pinned, screen, reader }, plan.rules(pinned, declared, poleLimitOf(declared, checked.record.defaultPoleLimit)));
     } catch (cause) {
       if (cause instanceof GitObjectReadRefusal) return refuse('object-read', `an object at the pinned revision could not be read: ${cause.message}`, { objectRead: cause.toJSON() });
       throw cause;
     }
-    findings.push(...derived.findings);
+    for (const finding of derived.findings) {
+      if (isRecord(doc) && hasChartForm(doc['schemaVersion'])
+        && (finding.kind === 'chart-structure' || finding.kind === 'schema' && isChartPath(doc, finding.at))) chartStructure.push(finding);
+      findings.push(finding);
+    }
     ({ quotations, excludedContent, citedBlobs, admitted, shapeValid } = derived);
   }
   // The author's path-only census of what the review will not see (syzygy-mea.3, lead ruling): every blob of the pinned tree, through the
@@ -272,6 +303,11 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   let manifestFacts: ManifestFacts | undefined, importFacts: ImportFacts | undefined, treeFacts: TreeFacts | undefined;
   // The declared test names (version 2.84), read as the render reads them, for the salience ranking check advises from.
   let testNames: TestNames | undefined;
+  // Reference tables (version 2.72): only where a selected pack declares a recognizer; no shipped pack does at that version.
+  let referenceTables: ReferenceTables | undefined;
+  // Harvests (version 2.75): only where a selected pack declares a harvester; no shipped pack does at that version.
+  let harvests: Harvests | undefined;
+  const packSet = deps.shapePacks ?? [...SHIPPED_PACKS.values()];
   let listedEntries: Awaited<ReturnType<typeof reader.listTree>> | undefined;
   if (plan.command === 'check') {
     // `capturedAt` is the instant this check listed the tree: taken once the listing returns, or once it is refused.
@@ -293,25 +329,35 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       manifestFacts = manifestFactsUnknown(cause.reason);
       importFacts = importFactsUnknown(cause.reason);
       testNames = testNamesUnknown(cause.reason);
+      // No pack is selected without the structure record: where the pack set declares a recognizer, the member is Unknown, never omitted.
+      if (packSet.some(declaresRecognizer)) referenceTables = referenceTablesUnknown(cause.reason);
+      if (packSet.some(declaresHarvester)) harvests = harvestsUnknown(cause.reason);
     }
     listedEntries = entries;
     if (entries !== undefined) {
-      const manifestReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-      manifestFacts = await deriveManifestFacts({
-        entries, screen, consented: checked.contentClasses,
-        read: async (manifestPath) => (await manifestReader.readBlobs([manifestPath]))[0]!,
-      });
-      // Lexical import facts (version 2.39, syzygy-3efd.89): each admitted TypeScript file through a third reader on the same clone whose
-      // object bound is 256 KiB, one call per file, collapsed to units from the listing and the manifest facts just derived.
-      const importReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: IMPORT_BLOB_LIMIT });
-      importFacts = await deriveImportFacts({
-        entries, screen, consented: checked.contentClasses, manifestFacts,
-        read: async (filePath) => (await importReader.readBlobs([filePath]))[0]!,
-      });
-      // The test names (version 2.84, syzygy-5dhm.78): each candidate test file through a fourth reader on the same clone whose object
-      // bound is 1 MiB, one call per file, as the render derives its own; they feed the salience ranking of the top-unit advice alone.
-      const testReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });
-      testNames = await deriveTestNames({ entries, screen, consented: checked.contentClasses, read: async (testPath) => (await testReader.readBlobs([testPath]))[0]! });
+      // The check's single-blob members (syzygy-5dhm.141): every 1 MiB-bound read below, the manifests, the test names, the reference
+      // tables and the harvests, goes through one blob session of one reader bound at `MANIFEST_BLOB_LIMIT`, so the object store is opened
+      // once for all of them; the TypeScript files keep a session of their own reader bound at `IMPORT_BLOB_LIMIT` (256 KiB).
+      const bodies = openBoundBodyReads(deps.openReader, subject.clone.path, pinned, MANIFEST_BLOB_LIMIT);
+      try {
+        ({ manifestFacts, importFacts, testNames } = await deriveCheckBodyFacts({
+          clonePath: subject.clone.path, pinned, openReader: deps.openReader, entries, screen, consented: checked.contentClasses, read: bodies.read,
+        }));
+        // Reference tables (version 2.72, syzygy-3efd.45): the recognizers the packs the brief would select declare, from the structure
+        // record's traits; each admitted file through the same session, whose object bound is 1 MiB, one call per file.
+        if (structureRecord?.state === 'derived') {
+          const { traits } = structureRecord;
+          const selected = selectShapePacks({ serverEntry: traits.serverEntry.holds, cliEntry: traits.cliEntry.holds, libraryEntry: traits.libraryEntry.holds }, packSet);
+          const packInputs = { entries, screen, consented: checked.contentClasses, read: bodies.read };
+          const derivedTables = await deriveReferenceTablesCounted(selected, packInputs);
+          referenceTables = derivedTables.tables;
+          // Harvests (version 2.75, syzygy-3efd.46): after every table, from the same selection and session, on the 400-file bound the
+          // tables drew on first.
+          harvests = await deriveHarvests(selected, packInputs, derivedTables.reads);
+        }
+      } finally {
+        await bodies.close();
+      }
     }
   }
   if (credential.required && !credential.passed) {
@@ -366,14 +412,14 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     // A v15 draft's bases read against the maps this check derived (version 2.35), their details screened.
     const baseContext: BaseContext = { maps: checkBaseMaps(treeFacts, manifestFacts), admit: admitOf(screen), hidden };
     const schemaSet = new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at));
-    findings.push(...modelFindings(doc, schemaSet, tree, baseContext));
+    findings.push(...modelFindings(doc, schemaSet, tree, baseContext, overflowSelection(doc)));
     checkedBases = readBases(doc, baseContext, schemaSet).resolved;
     if (!modelUndecided(findings)) {
       const reach = { citedBlobs, admitted, screen, consented: checked.contentClasses };
       const elements = modelIndex(doc).elementById;
       const held = (element: Readonly<Record<string, unknown>>): boolean => isWithheldElement(element, reach);
       const endHeld = (id: unknown): boolean => { const entry = typeof id === 'string' ? elements.get(id) : undefined; return entry !== undefined && held(entry.element); };
-      const expanded = expandModel(doc, checkedBases).doc;
+      const expanded = expandModel(withArchitectureOverflow(doc), checkedBases).doc;
       // A relationship either of whose elements renders as a withheld item is unasserted (`edge-not-inferred`), as a withheld edge is. A base
       // element is Syzygy's (version 2.35): only its nesting inside an element of the model, which a `group` entry states, is the draft's claim.
       const decisions = relationDecisions(expanded, (edge) => (edge['basis'] === BASE_BASIS ? edge['grouped'] === true
@@ -382,9 +428,20 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
         manifest: manifestFacts === undefined || manifestFacts.state !== 'derived' ? { state: 'unknown' } : manifestFacts,
         imports: importFacts === undefined || importFacts.state !== 'derived' ? { state: 'unknown' } : importFacts,
         hidden,
-      }, held, undecidedViews(findings));
-      findings.push(...modelRelationFindings(modelDecisions(doc, decisions.edges, decisions.nestings)));
+      }, held, undecidedViews(findings), hasArchitectureMapForm(doc['schemaVersion']));
+      const modelRelations = modelDecisions(doc, decisions.edges, decisions.nestings);
+      findings.push(...modelRelationFindings(modelRelations));
       findings.push(...baseNestingFindings(doc, checkedBases, decisions.nestings, baseContext.admit));
+    }
+    if (hasArchitectureMapForm(doc['schemaVersion'])) {
+      const reach = { citedBlobs, admitted, screen, consented: checked.contentClasses };
+      findings.push(...architectureHeroFindings(doc, schemaSet, manifestFacts));
+      findings.push(...architectureDeclarationFindings(doc, manifestFacts, schemaSet, (citation) => {
+        const standing = citationReach(citation, reach);
+        if (standing === 'withheld') return 'withheld';
+        return standing === 'reaches-review' && typeof citation['path'] === 'string' && admitted.has(citation['path'])
+          ? 'admitted' : 'unavailable';
+      }));
     }
   }
 
@@ -402,6 +459,40 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // Version 2.64: after every finding version 2.59 reports but 2.57's identity screening, which stays last, a v20 draft's figure-matrix
   // findings, where its lists are schema-clean.
   if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...htmlFigureFindings(walked, new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at))));
+  // Version 2.66: after every finding version 2.80 reports but 2.57's identity screening, a v22 draft's analogy findings and then its running
+  // example's, each skipping a part a schema finding stands at or below.
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) {
+    const schemaPaths = new Set(findings.filter((finding) => finding.kind === 'schema').map((finding) => finding.at));
+    findings.push(...analogyFindings(walked, schemaPaths), ...exampleFindings(walked, schemaPaths));
+    // Version 2.71: after them, the premise finding, which is check's alone (render.ts re-checks 2.66's findings and never this one). A premise
+    // counts only where the structure record holds its path: a cited blob screening admitted, named by no secret detector (fail closed).
+    findings.push(...premiseFindings(walked, schemaPaths, premiseHeldPaths(citedBlobs, secretPathOf(screen))));
+  }
+  // Version 2.74: after every finding version 2.73 reports but 2.57's identity screening, a v24 draft's figure-question findings and then its
+  // page-view findings, read from the draft before its page scaffolding is stripped. A member that is not a string is the schema check's.
+  // Version 2.77: a v26 or v27 draft's are read against table v2 and the state of the deployment view this check derives from its own facts.
+  if (plan.command === 'check' && parseFault === null && isRecord(paged)) findings.push(...pageViewFindings(paged, findings, deploymentView(manifestFacts).state));
+  // Version 2.76: after them, a v25, v26 or v27 draft's `glossary-term` findings, before the identity screen's, which stay last.
+  if (plan.command === 'check' && parseFault === null && isRecord(walked)) findings.push(...glossaryTermFindings(walked));
+  // Page-view and figure checks above still see chart schema faults about their own inputs.
+  if (chartStructure.length > 0) {
+    const deferred = new Set(chartStructure);
+    const ordinary = findings.filter((finding) => !deferred.has(finding));
+    findings.length = 0;
+    for (const finding of ordinary) findings.push(finding);
+    for (const finding of chartStructure) findings.push(finding);
+  }
+  if (plan.command === 'check' && shapeValid && isRecord(walked) && hasChartForm(walked['schemaVersion'])) {
+    const binding = { run: runId, repositoryId: subject.repository.repositoryId, pin: pinned, draftSha256: sha256(bytes), asOf: isoOf(started) };
+    const evaluated = evaluateChartEvidence(walked, {
+      binding, screen, classes: checked.contentClasses, algorithm: reader.algorithm, admitted,
+      excluded: new Set(citedBlobs.flatMap((blob) => blob.path !== null && blob.outcome !== 'admitted' ? [blob.path] : [])),
+      counts: { stage: 'check', fresh: treeFacts, digest: derivedRecord === undefined ? undefined : sha256(derivedRecord),
+        policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))() },
+      ...(deps.chartEvaluation === undefined ? {} : { evaluations: deps.chartEvaluation(binding) }),
+    });
+    findings.push(...chartProofFindings(evaluated));
+  }
   // After every other finding (syzygy-3efd.95): every string at an identity member of the document as submitted, whatever its form, that a
   // secret detector matches or screening cannot decide, a `schema` finding at its path naming no value, so a secret-shaped identity never
   // passes check and never renders.
@@ -523,6 +614,34 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // The top units no reading content cites (version 2.84, syzygy-5dhm.78), ranked by rule `salience-rank` from the facts this check
   // derived: the tree's units, its import facts and its test names.
   const topUnits = plan.command === 'check' && parseFault === null ? topUnitAdvice(figureDoc, checkSalience(treeFacts, importFacts, testNames)) : undefined;
+  // Rule `glossary-coverage` version 1 (version 2.76): advice for every draft that parses, its names screened (fail closed).
+  const glossary = plan.command === 'check' && parseFault === null && isRecord(doc) ? glossaryAdvice(doc, admitOf(screen)) : undefined;
+  // Rule `term-order` version 1 (version 2.78): advice for every draft that parses, read from the draft before its `introducedIn` members
+  // are stripped, each term and alias screened as the render screens it (a detector match or a screen that throws holds it).
+  // A terminology item is linked only where it is not a withheld item, by the predicate the render's glossary reads (R52-CODE note 1).
+  const termOrder = plan.command === 'check' && parseFault === null ? termOrderAdvice(paged, (value) => screen.screenBody(value) === 'secret-detector-match',
+    (item) => isWithheldElement(item, { citedBlobs, admitted, screen, consented: checked.contentClasses })) : undefined;
+  let depthAdvice: readonly PillarDepthAdvice[] | undefined;
+  if (plan.command === 'check' && shapeValid && isRecord(doc) && hasPillarForm(doc['schemaVersion'])
+      && identities.findings.length === 0 && (!credential.required || credential.passed)) {
+    const lineCounts = new Map<string, number>();
+    const reachInputs = { citedBlobs, admitted, screen, consented: checked.contentClasses };
+    const support = admittedSectionPaths(collectCitations(doc), ({ value }, path, end) => {
+      const blob = admitted.get(path);
+      if (blob === undefined) return false;
+      let lines = lineCounts.get(path);
+      if (lines === undefined) {
+        lines = blob.retainedLines?.length ?? lineCount(blob.raw);
+        lineCounts.set(path, lines);
+      }
+      if (end > lines) return false;
+      try { return citationReach(value, reachInputs) === 'reaches-review'; } catch { return false; }
+    });
+    depthAdvice = pillarDepthAdvice(doc, support);
+  }
+  const candidateAdvice = plan.command === 'check' && shapeValid && isRecord(doc) && hasArchitectureMapForm(doc['schemaVersion'])
+    && identities.findings.length === 0 && (!credential.required || credential.passed)
+    ? systemMapCandidateAdvice(doc, listedEntries, manifestFacts, { citedBlobs, admitted, screen, consented: checked.contentClasses }) : undefined;
   const sourceExample = full && plan.command === 'check' && shapeValid && isRecord(doc)
     ? sourceExampleAdvice(doc) : undefined;
   // Version 2.33: a v14 draft with no schema finding has figure advice; a failure to compute it leaves the member out, never fails check.
@@ -549,8 +668,10 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   }
   return { ok: true, report: withoutWithheldIdentities({
     command: plan.command, run, checkFile, ...written, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
-    ...(structureRecord === undefined ? {} : { structureRecord }),
-    ...(advice === undefined ? {} : { readerAdvice: advice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),
+    ...(structureRecord === undefined ? {} : { structureRecord }), ...(referenceTables === undefined ? {} : { referenceTables }),
+    ...(harvests === undefined ? {} : { harvests }),
+    ...(advice === undefined ? {} : { readerAdvice: advice }), ...(depthAdvice === undefined ? {} : { pillarDepthAdvice: depthAdvice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),
+    ...(candidateAdvice === undefined ? {} : { systemMapCandidateAdvice: candidateAdvice }),
     ...(visibility === null ? {} : { reviewVisibility: visibility }),
     ...(coverage === undefined ? {} : { inventoryCoverageAdvice: coverage }),
     ...(kinds === undefined ? {} : { questionKindAdvice: kinds }),
@@ -559,6 +680,8 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     ...(figures === undefined ? {} : { figureAdvice: figures }),
     ...(walks === undefined ? {} : { walkAdvice: walks }),
     ...(coverageOfWalks === undefined ? {} : { walkCoverage: coverageOfWalks }),
+    ...(glossary === undefined ? {} : { glossaryAdvice: glossary }),
+    ...(termOrder === undefined ? {} : { termOrderAdvice: termOrder }),
   }, identities.values) };
 }
 
@@ -672,5 +795,27 @@ export function checkSalience(treeFacts: Pick<TreeFacts, 'facts' | 'unitsNotList
     imports: importFacts === undefined || importFacts.state !== 'derived' ? { state: 'unknown' }
       : { state: 'derived', facts: importFacts.facts, scanned: importFacts.scanned, sha256: importFactsDigest(importFacts) },
     testNames,
+  });
+}
+
+/** The check's single-blob members, from the tree already listed (syzygy-5dhm.141). The declared manifest facts, then the lexical import
+ * facts (version 2.39, syzygy-3efd.89: each admitted TypeScript file, collapsed to units from the listing and the manifest facts just
+ * derived), then the test names (version 2.84, syzygy-5dhm.78: each candidate test file, as the render derives its own; they feed the
+ * salience ranking of the top-unit advice alone). Each file is read alone through a blob session of a reader on the clone bound as before:
+ * the manifests and test files through one session of a reader whose object bound is `MANIFEST_BLOB_LIMIT` (1 MiB), the TypeScript files
+ * through a session of their own reader bound at `IMPORT_BLOB_LIMIT` (256 KiB), so a file over its bound is refused as it was. The 1 MiB
+ * reads go through `read` where the caller shares one (`checkSubject` always does, sharing it with the reference tables and harvests),
+ * else through a session of their own (the tests and the syzygy-5dhm.141 measurement call it without one). */
+export async function deriveCheckBodyFacts(inputs: {
+  readonly clonePath: string; readonly pinned: string; readonly openReader: CheckDeps['openReader']; readonly entries: readonly TreeEntry[];
+  readonly screen: DossierScreen; readonly consented: readonly string[] | null; readonly read?: (path: string) => Promise<VerifiedBlob>;
+}): Promise<{ readonly manifestFacts: ManifestFacts; readonly importFacts: ImportFacts; readonly testNames: TestNames }> {
+  const { clonePath, pinned, openReader, entries, screen, consented } = inputs;
+  return withBodyReads(inputs.read, () => openBoundBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT), async (read) => {
+    const manifestFacts = await deriveManifestFacts({ entries, screen, consented, read });
+    const importFacts = await withBodyReads(undefined, () => openBoundBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT),
+      (imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports }));
+    const testNames = await deriveTestNames({ entries, screen, consented, read });
+    return { manifestFacts, importFacts, testNames };
   });
 }

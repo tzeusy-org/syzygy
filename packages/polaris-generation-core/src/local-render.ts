@@ -1,3 +1,5 @@
+import type { QuantitativeCharts } from './quantitative-chart.js';
+import type { LocalProfileFlamegraphs } from './profile-flamegraph.js';
 import type { DossierDraft, DraftParagraph, EpistemicMarking } from './draft-model.js';
 
 /**
@@ -15,6 +17,11 @@ export const REVIEW_STATUS_REGION = 'review-status';
 export const REVIEW_STATUS_REGION_OPEN = `<aside class="review-status" data-review-status-region="${REVIEW_STATUS_REGION}" aria-label="Review status">`;
 /** The region item carrying the run's one cost line (REQ-polaris-generation-033 version 2.45): the review page's region alone shows it. */
 export const COST_STATUS_ID = 'review-status/cost';
+/** The newcomer reader probe's line in the review-status region (REQ-polaris-generation-035 version 2.82); its per-question lines take
+ * this identifier and a slash as their prefix. */
+export const NEWCOMER_STATUS_ID = 'review-status/newcomer';
+/** Whether a review-status item is shown on the review page alone: the cost line, and each newcomer answer. */
+export const reviewPageOnly = (id: string): boolean => id === COST_STATUS_ID || id.startsWith(`${NEWCOMER_STATUS_ID}/`);
 
 /**
  * The page with its review-status region removed, or undefined unless the page
@@ -115,8 +122,14 @@ export interface LocalPageItem {
   readonly title: string | null;
   readonly text: string;
   readonly details: readonly string[];
+  /** Screened identifiers kept with the other record details in a report. */
+  readonly identifiers?: readonly string[];
   /** Sources with a page that the item cites. */
   readonly sourceIds: readonly string[];
+  /** A v25 glossary entry's term as the draft writes it (REQ-polaris-generation-034 version 2.76): the entry is titled and linked by it and
+   * its `aliases`, never by its id. Absent for every other item, so an earlier draft renders as before. */
+  readonly term?: string;
+  readonly aliases?: readonly string[];
 }
 
 export interface LocalPageGroup {
@@ -125,6 +138,7 @@ export interface LocalPageGroup {
   /** What the group is and how it is labelled, stated above it. */
   readonly note: string;
   readonly items: readonly LocalPageItem[];
+  readonly columns?: readonly [subject: string, detail: string];
   /** Shown when the group holds no item. */
   readonly empty: string;
 }
@@ -135,6 +149,10 @@ export interface LocalPage {
   readonly title: string;
   readonly intro: string;
   readonly groups: readonly LocalPageGroup[];
+  readonly report?: {
+    readonly answer: string;
+    readonly counts: readonly { readonly label: string; readonly value: number | string }[];
+  };
 }
 
 /** RFC7-20 as the owner's reading applies it to an operator-computed draft: the editorial-draft state only while every condition holds. */
@@ -262,6 +280,54 @@ export type LocalManifestFacts =
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
 
+/** How many boxes one computed map's figure may hold (REQ-polaris-generation-034 version 2.9): the renderer's map bound, and the bound past
+ * which the deployment view (version 2.77) is `too-many`, one constant so that a `drawn` view is always renderable. */
+export const COMPUTED_MAP_MAX_BOXES = 25;
+
+/** The deployment view of rule `deployment-view` version 1 (REQ-polaris-generation-034 version 2.77): boxes and arrows projected from the
+ * Compose, Kubernetes and Terraform facts of `manifestFacts`, each keeping its fact's identity, one of four states, and the first reason
+ * that applies, or null: with no box a reason makes the state `unknown`, and with boxes it makes the view partial. `arrows` is empty unless
+ * the state is `drawn`, and `boxes` empty unless it is `drawn` or `too-many`. */
+export interface LocalDeploymentView {
+  readonly state: 'drawn' | 'too-many' | 'none-declared' | 'unknown';
+  readonly reason: 'manifests' | 'withheld' | 'set-apart' | 'unread' | 'values-left-out' | 'not-listed' | null;
+  readonly boxes: readonly { readonly id: string; readonly label: string }[];
+  readonly arrows: readonly { readonly id: string; readonly from: string; readonly to: string }[];
+}
+
+const TEST_NAMES_PRIMARY_REASONS = {
+  'path-not-citable': 'mapping-coverage-absent',
+  'symbolic-link': 'mapping-coverage-absent',
+  'denied-path': 'excluded-content',
+  'unknown-extraction-class': 'excluded-content',
+  'class-not-consented': 'unconsented-source-or-provider',
+  'over-read-limit': 'mapping-coverage-absent',
+  'object-read-refused': 'source-uncaptured-or-unreachable',
+  'not-utf8-text': 'excluded-content',
+  'too-large': 'mapping-coverage-absent',
+  'secret-detector-match': 'excluded-content',
+  'active-content': 'excluded-content',
+  'redacted-body': 'excluded-content',
+  unparsed: 'mapping-coverage-absent',
+} as const;
+
+export type TestNamesUnknownReason = keyof typeof TEST_NAMES_PRIMARY_REASONS;
+export type TestNamesPrimaryReason = typeof TEST_NAMES_PRIMARY_REASONS[TestNamesUnknownReason];
+
+/** Resolve a file's local disposition to its primary RFC2-24 reason. */
+export function testNamesPrimaryReason(reason: string | null): TestNamesPrimaryReason {
+  if (reason === null || !Object.hasOwn(TEST_NAMES_PRIMARY_REASONS, reason)) {
+    throw new Error('test names: a file reason this version does not name');
+  }
+  return TEST_NAMES_PRIMARY_REASONS[reason as TestNamesUnknownReason];
+}
+
+export interface LocalTestNamesUnknownCount {
+  readonly reason: TestNamesPrimaryReason;
+  readonly files: number;
+  readonly filesNotListed: number;
+}
+
 /** The declared test names this render derived itself (REQ-polaris-generation-034 version 2.42): four lexical recognizers' names in the
  * admitted test files of the pinned tree, each Inferred, mapped to its unit by rule `top-level-unit`. */
 export interface LocalTestNamesFile {
@@ -285,6 +351,7 @@ export interface LocalTestNamesRecognizer {
   readonly names: number;
   readonly files: readonly LocalTestNamesFile[];
   readonly filesNotListed: number;
+  readonly unknownByReason?: readonly LocalTestNamesUnknownCount[];
 }
 export interface LocalTestName {
   readonly id: string;
@@ -310,9 +377,58 @@ export type LocalTestNames =
     readonly namesNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
-/** The rough-edge markers this render derived itself (REQ-polaris-generation-034 version 2.43): recognizer `rough-edge-marker` v1's
- * TODO, FIXME, HACK, deprecation and issue-reference markers in the admitted source files of the pinned tree, each Observed with its quoted
- * line, mapped to its unit by rule `top-level-unit`. */
+/** The size and coverage this render computed itself (REQ-polaris-generation-034 version 2.70): the pinned tree in first-party bytes by
+ * rule `first-party-bytes` version 1, its three coverage bands, the size tier rule `size-tier` version 1 picks and the parts rule
+ * `size-partition` version 1 gives. A private repository's files are counted and none is sized. Inferred. */
+export type LocalSizeState = 'complete' | 'partial' | 'unknown';
+export interface LocalSizeBand { readonly files: number | null; readonly bytes: number | null; readonly state: LocalSizeState }
+export interface LocalSizePart { readonly part: string; readonly files: number; readonly bytes: number | null; readonly state: LocalSizeState; readonly over: boolean }
+export type LocalSizeMap =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[];
+    readonly label: 'inferred';
+    readonly visibility: 'public' | 'private';
+    readonly tierBounds: string;
+    readonly files: number;
+    readonly setApart: { readonly vendored: number; readonly generated: number; readonly links: number; readonly submodules: number };
+    readonly total: { readonly bytes: number | null; readonly state: LocalSizeState };
+    readonly bands: { readonly 'deep-read': LocalSizeBand; readonly 'derived-only': LocalSizeBand; readonly withheld: LocalSizeBand };
+    readonly tier: { readonly tier: 'whole' | 'partitioned' | 'ranked' | 'atlas' | null; readonly floor: boolean; readonly units: number };
+    readonly partBound: number;
+    readonly parts: readonly LocalSizePart[];
+    readonly partsNotListed: number;
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The atlas this render computed itself (REQ-polaris-generation-034 version 2.73): rule `atlas-trigger` version 1's decision and, where it
+ * holds, rule `atlas-cards` version 1's cards for the manifest units no deep-read file belongs to, grouped by domain and paged. Inferred;
+ * no card holds a size. */
+export type LocalAtlasCondition = 'holds' | 'false' | 'undecided';
+export interface LocalAtlasTrigger { readonly words: string; readonly conditions: { readonly tier: LocalAtlasCondition; readonly units: LocalAtlasCondition; readonly manifest: LocalAtlasCondition } }
+export type LocalAtlasNameState = 'declared' | 'unknown' | 'withheld';
+export interface LocalAtlasCard {
+  readonly id: string; readonly domain: string; readonly page: string; readonly path: string; readonly rule: string;
+  readonly name: string | null; readonly nameState: LocalAtlasNameState; readonly dependents: number | null;
+}
+export type LocalAtlas =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[];
+    readonly label: 'inferred';
+    readonly trigger: LocalAtlasTrigger;
+    readonly split: 'derived' | 'unknown';
+    readonly counts: { readonly units: number; readonly leftOut: number; readonly readInDepth: number | null; readonly cards: number; readonly namesUnknown: number; readonly namesWithheld: number };
+    readonly domains: readonly { readonly domain: string; readonly cards: number; readonly cardsNotListed: number; readonly pages: readonly string[] }[];
+    readonly cards: readonly LocalAtlasCard[];
+    readonly cardsNotListed: number;
+    readonly readInDepth: readonly { readonly path: string; readonly rule: string; readonly name: string | null; readonly nameState: LocalAtlasNameState }[];
+    readonly readInDepthNotListed: number;
+    readonly pages: readonly string[];
+  }
+  | { readonly format: string; readonly state: 'not-triggered'; readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[]; readonly trigger: LocalAtlasTrigger }
+  | { readonly format: string; readonly state: 'unknown'; readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[]; readonly trigger: LocalAtlasTrigger | null; readonly why: string };
 /** The salience ranking this render computed itself (REQ-polaris-generation-034 version 2.80): each top-level unit of the derived
  * structure scored by rule `salience-rank` version 1 over its inbound unit count from the check record's import facts, its file count and
  * its test-name count, with the formula's words, each term's state, and the rank the score gives. Inferred. */
@@ -378,6 +494,9 @@ export interface LocalRoughEdgeMarker {
   readonly epistemic: 'observed';
   readonly referenceContent: 'unknown' | null;
 }
+/** The rough-edge markers this render derived itself (REQ-polaris-generation-034 version 2.43): recognizer `rough-edge-marker` v1's
+ * TODO, FIXME, HACK, deprecation and issue-reference markers in the admitted source files of the pinned tree, each Observed with its quoted
+ * line, mapped to its unit by rule `top-level-unit`. */
 export type LocalRoughEdges =
   | {
     readonly format: string;
@@ -551,6 +670,25 @@ export interface LocalModel {
   }[];
 }
 
+export type LocalArchitectureDeclaration =
+  | { readonly fact: string; readonly element: string; readonly citation: string }
+  | { readonly fact: string; readonly reason: 'excluded-content' | 'source-uncaptured-or-unreachable' | 'reference-unresolvable' | 'missing-evidence' };
+
+export interface LocalArchitectureMap {
+  readonly machine: {
+    readonly state: 'drawn' | 'text-only' | 'omitted' | 'unknown';
+    readonly reason: Extract<LocalDraftLayer, { state: 'unknown' }>['reason']
+      | 'excluded-content' | 'source-uncaptured-or-unreachable' | 'reference-unresolvable' | 'mapping-coverage-absent' | 'missing-evidence' | null;
+    readonly elements: readonly string[];
+    readonly relationships: readonly string[];
+    readonly bound?: 'elements' | 'relationships' | 'both';
+    readonly declarations: readonly LocalArchitectureDeclaration[];
+    readonly declarationReason?: 'excluded-content' | 'source-uncaptured-or-unreachable' | 'reference-unresolvable' | 'mapping-coverage-absent' | null;
+  };
+  readonly diagram?: string;
+  readonly declarationLinks?: ReadonlyMap<string, { readonly sourceId: string; readonly start: number; readonly end: number }>;
+}
+
 /** One schema-v9 graph edge's relation and witness state at a render (version 2.19). `witness` is the machine form. A witnessed edge alone
  * names its fact, rule and version and carries `evidence`: Syzygy's words for the relation, the witnessing fact's kind, and the revision and
  * digest of the record it is a fact of; every other edge carries nulls there and no `evidence`. */
@@ -634,6 +772,14 @@ export interface LocalCodeMarks {
   readonly notes: readonly { readonly line: number; readonly block: string }[];
 }
 
+export type LocalPillar = { readonly id: string; readonly title: string } & (
+  | { readonly disposition: 'covered'; readonly sections: readonly string[]; readonly partial: boolean; readonly declaredBy: 'author' }
+  | { readonly disposition: 'notApplicable'; readonly reason: DraftParagraph }
+  | { readonly disposition: 'unknown'; readonly reason: string }
+);
+
+export type LocalPillars = { readonly kind: 'legacy' } | { readonly kind: 'accounted'; readonly rows: readonly LocalPillar[] };
+
 export interface LocalRenderInput {
   /** The checked draft in the renderer's shape. `sourceIds` name only sources Syzygy read and screening admitted, and may be empty. No
    * part of it renders while the draft layer is Unknown. */
@@ -641,6 +787,9 @@ export interface LocalRenderInput {
   /** The dossier's title while the draft layer is Unknown, when the draft's own title is draft content and is not shown. */
   readonly withheldTitle: string;
   readonly draftLayer: LocalDraftLayer;
+  readonly pillars?: LocalPillars;
+  readonly quantitativeCharts?: QuantitativeCharts;
+  readonly profileFlamegraphs?: LocalProfileFlamegraphs;
   /** Every claim block of the draft (introduction, section and deep-dive paragraphs and children), by id. */
   readonly blocks: ReadonlyMap<string, LocalBlock>;
   /** The glossary: the understanding record's terminology. */
@@ -690,6 +839,12 @@ export interface LocalRenderInput {
   /** The salience ranking this render computed itself (version 2.80), from which the salience reference page is drawn. The page renders
    * only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
   readonly salience?: LocalSalience;
+  /** The size and coverage this render computed itself (version 2.70), from which the size and coverage reference page is drawn. The page
+   * renders only where this and `derivedStructure` are both present, so an input without it keeps its pages and machine view. */
+  readonly sizeMap?: LocalSizeMap;
+  /** The atlas this render computed itself (version 2.73): its member, on every render holding `sizeMap`, and its pages where it is
+   * `derived`. An input without it keeps its pages and machine view. */
+  readonly atlas?: LocalAtlas;
   /** A schema-v9 draft's graph edges (REQ-polaris-generation-034 version 2.19), by edge id: each edge's relation and the witness state rule
    * `relation-witness` gives it at this render. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly edgeRelations?: ReadonlyMap<string, LocalEdgeRelation>;
@@ -697,6 +852,8 @@ export interface LocalRenderInput {
    * select it, whose figures the draft's `diagrams` carry already expanded. Absent for every earlier draft, so its pages and machine view
    * keep their bytes. */
   readonly model?: LocalModel;
+  /** One screened overview architecture projection, supplied for v29 operator drafts. */
+  readonly systemMap?: LocalArchitectureMap;
   /** A schema-v15 draft's views with a `base` (REQ-polaris-generation-034 version 2.35), by diagram identity: what the render drew each
    * from. Absent for every other draft, so its pages and machine view keep their bytes. */
   readonly bases?: ReadonlyMap<string, LocalBase>;
@@ -736,6 +893,21 @@ export interface LocalRenderInput {
   /** A schema-v21 draft's reading depth (REQ-polaris-generation-034 version 2.65): each part of a produced section renders in a depth
    * wrapper, and a page holding one carries the depth switch. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly readingDepth?: true;
+  /** A v24 draft (REQ-polaris-generation-034 version 2.74): each figure Syzygy draws itself holds a fixed question in its caption. */
+  readonly figureQuestions?: true;
+  /** A v26 draft (REQ-polaris-generation-034 version 2.77): the deployment view drawn on the infrastructure map and on each produced
+   * deployment page listed in `deploymentPages`, and published in `computedMaps.deploymentView`. Absent for every earlier draft, so its
+   * pages and machine view keep their bytes. */
+  readonly deploymentView?: LocalDeploymentView;
+  /** The ids of the produced sections and deep dives of `pageType` `deployment` that home no `placement` figure and carry no `viewOmitted`
+   * (version 2.77): each shows the deployment view where its state is `drawn`, and otherwise the sentence that this render did not derive
+   * it (R42-CODE N7). Present only with `deploymentView`; read by the renderer, never published. */
+  readonly deploymentPages?: readonly { readonly kind: 'section' | 'deep-dive'; readonly id: string }[];
+  /** A schema-v22 draft's running example (REQ-polaris-generation-034 version 2.66): its title as the render shows it (`Withheld item`
+   * where a secret detector matches it), each step's paragraph and the page the draft places it on, and the pages of the sections
+   * `passesBy` names. The ribbon renders from it alone, and only where every step's paragraph is drawn on its page. Absent for every
+   * other draft, so its pages and machine view keep their bytes. */
+  readonly runningExample?: { readonly title: string; readonly steps: readonly { readonly block: string; readonly page: string }[]; readonly passedBy: readonly string[] };
 }
 
 /** One task route: a reader's task as a short label, and the cited steps that answer it. A step may name, in `see`, the section or deep

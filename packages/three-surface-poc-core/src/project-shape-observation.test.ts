@@ -16,6 +16,7 @@ import type { BodyReadAuthorityEvaluation } from './body-read-authority.js';
 import { PWB_SECRET_POLICY, classifyPhaseASeed, compileDetectors } from './content-classification.js';
 import { indexGitTree, type GitTreeEntry } from './git-tree.js';
 import { observeProjectShape } from './project-shape-observer.js';
+import { BUILT_IN_PROJECT_SHAPE_PROFILE, type ProjectShapeProfile } from './project-shape-profile.js';
 import { createResourceLedger, type ParsePassCharge } from './resource-ledger.js';
 import { createTransientBodies } from './transient-bodies.js';
 import {
@@ -38,6 +39,20 @@ const REPOSITORY = 'repository:butlers-configured-poc';
 const COMMIT = '3'.repeat(40);
 const COMMITTED_AT = '2026-08-15T10:00:00+00:00';
 const CAPTURED_AT = '2026-09-03T12:34:56.000Z';
+// Independent JSON encoder for these fixture bytes. Object keys are collected
+// first and sorted globally for JSON's property-list replacer. Arrays keep
+// their positions and undefined members are omitted by JSON itself.
+function fixtureDigest(value: unknown): string {
+  const keys = new Set<string>();
+  JSON.stringify(value, (_key, entry: unknown) => {
+    if (entry !== null && typeof entry === 'object' && !Array.isArray(entry)) {
+      for (const key of Object.keys(entry)) keys.add(key);
+    }
+    return entry;
+  });
+  return `sha256:${createHash('sha256').update(JSON.stringify(value, [...keys].sort())).digest('hex')}`;
+}
+
 const PHASE_A_DETECTORS = compileDetectors(PWB_SECRET_POLICY);
 const classifyPhaseA = (text: string) => classifyPhaseASeed(PHASE_A_DETECTORS, text);
 
@@ -159,7 +174,7 @@ function runner(options: RunnerOptions = {}) {
   return { runGit, calls };
 }
 
-function observe(options: RunnerOptions & { capturedAt?: string; revision?: string; limits?: PwbResourceLimits; authority?: BodyReadAuthorityEvaluation } = {}) {
+function observe(options: RunnerOptions & { capturedAt?: string; revision?: string; limits?: PwbResourceLimits; authority?: BodyReadAuthorityEvaluation; profile?: ProjectShapeProfile } = {}) {
   const git = runner(options);
   const result = observeProjectShapeSources({
     repositoryId: REPOSITORY,
@@ -169,6 +184,7 @@ function observe(options: RunnerOptions & { capturedAt?: string; revision?: stri
     classifyPhaseA,
     ...(options.limits === undefined ? {} : { resourceLimits: options.limits }),
     ...(options.authority === undefined ? {} : { authority: options.authority }),
+    ...(options.profile === undefined ? {} : { profile: options.profile }),
   });
   return { result, calls: git.calls };
 }
@@ -270,6 +286,7 @@ describe('observeProjectShapeSources — identities, instants and scope', () => 
       implementationId: 'three-surface-poc-core/project-shape-observer',
       implementationVersion: '1.0.0',
       manifestDigest: observation.manifest.digest,
+      profileDigest: fixtureDigest(BUILT_IN_PROJECT_SHAPE_PROFILE),
       resourceLimitsDigest: resourceLimitsDigest(PWB_RESOURCE_LIMITS),
       authority: {
         kind: 'evaluated',
@@ -523,8 +540,76 @@ describe('observeProjectShapeSources — determinism', () => {
   // observation without `observationDigest`, its top-level `capturedAt` and each source stamp's `capturedAt`, then SHA-256
   // (docs/evidence/syzygy-bpyt-6-13/derive-literals.py). A change to the fixture, the observer identity, the limits or the
   // observation shape moves it, on purpose: the observation digest is an identity (class 3).
-  it('digests the observation without its capture instants: the fixture observation has this digest', () => {
-    expect(observed().observation.observationDigest).toBe('sha256:adeac2c5388357ea3b14ab865f65cb6864753a95f98553fe5fdce0b1f03cb428');
+  it('binds the semantic profile and preserves the pre-profile observation witness', () => {
+    const { capturedAt: _capturedAt, observationDigest, deterministicInputs, sources, ...rest } = observed().observation;
+    const { profileDigest, ...priorInputs } = deterministicInputs;
+    const stable = {
+      ...rest,
+      sources: sources.map(({ stamp: { capturedAt: _stampCapturedAt, ...stamp }, ...source }) => ({ ...source, stamp })),
+    };
+    expect(profileDigest).toBe(fixtureDigest(BUILT_IN_PROJECT_SHAPE_PROFILE));
+    expect(observationDigest).toBe(fixtureDigest({ ...stable, deterministicInputs }));
+    expect(fixtureDigest({ ...stable, deterministicInputs: priorInputs })).toBe('sha256:adeac2c5388357ea3b14ab865f65cb6864753a95f98553fe5fdce0b1f03cb428');
+  });
+
+  it('ignores profile object insertion order, while binding every semantic field and ordered rows', () => {
+    const original = BUILT_IN_PROJECT_SHAPE_PROFILE;
+    const reverseObjectKeys = (_key: string, value: unknown): unknown =>
+      value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).reverse())
+        : value;
+    const reordered = JSON.parse(JSON.stringify(original, reverseObjectKeys)) as ProjectShapeProfile;
+    const first = observed({ profile: original }).observation;
+    const later = observed({ profile: reordered, capturedAt: '2026-09-04T00:00:00Z' }).observation;
+    expect(later.deterministicInputs.profileDigest).toBe(first.deterministicInputs.profileDigest);
+    expect(later.observationDigest).toBe(first.observationDigest);
+
+    const variants: Partial<ProjectShapeProfile>[] = [
+      { rootIndex: 'guide/README.md' },
+      { pillars: original.pillars.map((pillar, index) => index === 0 ? { ...pillar, label: 'Alternate first pillar' } : pillar) },
+      { sourceRules: { ...original.sourceRules, 'roster-tree': !original.sourceRules['roster-tree'] } },
+      { treePopulations: original.treePopulations.map(rule => rule.rule === 'roster-tree' ? { ...rule, companion: 'PROFILE.md' } : rule) },
+      { extractionClasses: original.extractionClasses.slice(1) },
+      { grammarRows: original.grammarRows.slice(1) },
+      { grammarRows: [...original.grammarRows].reverse() },
+      { projectAccountKeys: [...original.projectAccountKeys].reverse() },
+      { catalogKeys: original.catalogKeys.slice(1) },
+      { rootSummary: { ...original.rootSummary, heading: { text: 'Alternate summary' } } },
+      { precedence: { ...original.precedence, columns: [...original.precedence.columns].reverse() } },
+    ];
+    for (const variant of variants) {
+      const profile = { ...original, ...variant };
+      const changed = observed({ profile }).observation;
+      expect(changed.deterministicInputs.profileDigest, Object.keys(variant).join()).toBe(fixtureDigest(profile));
+      expect(changed.deterministicInputs.profileDigest).not.toBe(first.deterministicInputs.profileDigest);
+      expect(changed.observationDigest).not.toBe(first.observationDigest);
+    }
+    // Version and the fixed discovery depth participate in the independent
+    // recomputation. The current traversal admits only one depth.
+  });
+
+  it.each([
+    ['duplicate account', { projectAccountKeys: ['purpose', 'purpose'] }],
+    ['empty catalog', { catalogKeys: [''] }],
+    ['absent catalog list', { catalogKeys: undefined }],
+    ['sparse catalog list', { catalogKeys: Array<string>(1) }],
+    ['canonically duplicate catalog', { catalogKeys: ['Cafe\u0301s', 'Caf\u00e9s'] }],
+    ['canonically duplicate account', { projectAccountKeys: ['re\u0301sume\u0301', 'r\u00e9sum\u00e9'] }],
+  ] as const)('refuses a profile with %s keys before Git or identity', (_case, variant) => {
+    const profile = { ...BUILT_IN_PROJECT_SHAPE_PROFILE, ...variant } as ProjectShapeProfile;
+    const { result, calls } = observe({ profile });
+    expect(result).toEqual({ kind: 'invalid-input', reason: 'invalid profile projection keys' });
+    expect(calls).toEqual([]);
+  });
+
+  it('hashes the exact selected profile data before NFC projection', () => {
+    const composed = { ...BUILT_IN_PROJECT_SHAPE_PROFILE, projectAccountKeys: ['r\u00e9sum\u00e9'] };
+    const decomposed = { ...composed, projectAccountKeys: ['re\u0301sume\u0301'] };
+    const first = observed({ profile: composed }).observation.deterministicInputs.profileDigest;
+    const second = observed({ profile: decomposed }).observation.deterministicInputs.profileDigest;
+    expect(first).toBe(fixtureDigest(composed));
+    expect(second).toBe(fixtureDigest(decomposed));
+    expect(second).not.toBe(first);
   });
 
   it('a changed seed body, revision or limit changes the digest', () => {
@@ -797,6 +882,224 @@ describe('composition with the PWB-REQ-005 gate', () => {
     if (result.kind !== 'admitted' || result.result.kind !== 'observed') throw new Error('expected an observation');
     expect(result.result.deterministicInputs.authority).toMatchObject({ kind: 'evaluated', evaluationId: 'evaluation:test-admitting' });
     expect(git.calls.filter((call) => call[0] === 'cat-file')).toHaveLength(PHASE_A.length);
+  });
+});
+
+describe('phase A discovery profile', () => {
+  const rootIndex = 'guide/project.md';
+  const profile = {
+    ...BUILT_IN_PROJECT_SHAPE_PROFILE,
+    rootIndex,
+    indexDepth: 3,
+    pillars: [
+      { key: 'craft-and-care', label: 'Quality Handbook' },
+      { key: 'heart-and-soul', label: 'Purpose' },
+    ],
+  } as const;
+
+  it('keeps the admitted built-in observation and Git calls identical when the profile is explicit', () => {
+    const run = (selected?: typeof BUILT_IN_PROJECT_SHAPE_PROFILE) => {
+      const git = runner();
+      const answer = observeProjectShape({
+        authority: ADMITTING_AUTHORITY,
+        read: ({ authority }) => observeProjectShapeSources({
+          repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, authority,
+          ...(selected === undefined ? {} : { profile: selected }),
+        }),
+      });
+      return { answer, calls: git.calls };
+    };
+    const builtIn = BUILT_IN_PROJECT_SHAPE_PROFILE;
+    const defaultAnswer = run();
+    expect(run(builtIn)).toEqual(defaultAnswer);
+    expect(run({ ...builtIn, treePopulations: builtIn.treePopulations.map(population => ({ ...population })) })).toEqual(defaultAnswer);
+  });
+
+  it('admits the alternate root and its profile-named pillars using the same discovery and seed reader', () => {
+    const fixtures = {
+      'guide/project.md': [
+        '| Pillar | Directory |', '| --- | --- |',
+        '| Quality Handbook | `quality/` |',
+        '', '[Purpose](heart-and-soul/README.md)',
+      ].join('\n'),
+      'quality/README.md': '[Checks](checks.md)\n',
+      'guide/heart-and-soul/README.md': '[Vision](vision.md)\n',
+    };
+    const added = Object.entries(fixtures).map(([path, text]) => {
+      const bytes = encoder.encode(text);
+      const entry: GitTreeEntry = { path, mode: '100644', type: 'blob', objectId: sha1Blob(bytes), sizeBytes: bytes.byteLength };
+      return { entry, bytes };
+    });
+    const tree = [...TREE, ...added.map(({ entry }) => entry)];
+    const git = runner({ tree, blobOverrides: Object.fromEntries(added.map(({ entry, bytes }) => [entry.objectId, bytes])) });
+    const resourceLimits = { ...PWB_RESOURCE_LIMITS, maxIndexDepth: 2 };
+    const ledger = createResourceLedger(resourceLimits);
+    const result = observeProjectShape({
+      authority: ADMITTING_AUTHORITY,
+      read: ({ authority }) => observeProjectShapeSources({
+        repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit,
+        classifyPhaseA, authority, profile, ledger, resourceLimits,
+      }),
+    });
+    if (result.kind !== 'admitted' || result.result.kind !== 'observed') throw new Error('expected an observation');
+    const { manifest, reads } = result.result;
+    expect(manifest.rootIndex).toMatchObject({ path: 'guide/project.md', state: 'read' });
+    expect(manifest.pillars.map(({ key, state, root }) => [key, state, root])).toEqual([
+      ['craft-and-care', 'discovered', 'quality'],
+      ['heart-and-soul', 'discovered', 'guide/heart-and-soul'],
+    ]);
+    expect(manifest.sources.map(({ path, rule, declaredBy }) => [path, rule, declaredBy])).toEqual([
+      ['guide/heart-and-soul/README.md', 'pillar-index', 'guide/project.md'],
+      ['guide/heart-and-soul/vision.md', 'pillar-named-file', 'guide/heart-and-soul/README.md'],
+      ['guide/project.md', 'root-index', undefined],
+      ['openspec/specs/alpha/spec.md', 'baseline-spec-tree', undefined],
+      ['quality/README.md', 'pillar-index', 'guide/project.md'],
+      ['quality/checks.md', 'pillar-named-file', 'quality/README.md'],
+      ['roster/atlas/MANIFESTO.md', 'roster-tree', undefined],
+      ['roster/atlas/butler.toml', 'roster-tree', undefined],
+    ]);
+    expect(manifest.phaseAReads).toEqual(['guide/project.md', 'quality/README.md', 'guide/heart-and-soul/README.md']);
+    expect(reads.map(({ path, outcome }) => [path, outcome])).toEqual([
+      ['guide/project.md', 'read'], ['quality/README.md', 'read'], ['guide/heart-and-soul/README.md', 'read'],
+    ]);
+    expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual(
+      added.map(({ entry }) => ['cat-file', 'blob', entry.objectId]),
+    );
+    expect(admitPhaseARead(
+      indexGitTree(tree), { path: 'about/README.md', objectId: oidOf('about/README.md') }, new Set(), rootIndex,
+    )).toEqual({ kind: 'refused', reason: 'not-a-phase-a-seed-path' });
+    expect(ledger.summary().passesByIdentity['phase-a-link-discovery']).toBe(3);
+    expect(manifest.indexDepth).toBe(3);
+    expect(ledger.breaches).toEqual([{ limit: 'maxIndexDepth', declared: 2, observed: 3 }]);
+    expect(ledger.summary().byLimit.maxIndexDepth).toEqual({
+      limit: 'maxIndexDepth', declared: 2, observed: { state: 'observed', value: 3 }, remaining: { state: 'observed', value: -1 },
+    });
+  });
+
+  it.each([1, 2, 4, 5, 2.5, NaN, Infinity])('refuses unsupported profile depth %s before any Git call', (indexDepth) => {
+    const git = runner();
+    const result = observeProjectShapeSources({
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA,
+      profile: { ...profile, indexDepth },
+    });
+    expect(result).toEqual({ kind: 'invalid-input', reason: 'profile index depth must be 3 for this discovery traversal' });
+    expect(git.calls).toEqual([]);
+  });
+
+  it.each(['missing', 'screened'] as const)('keeps alternate tree matches when the root is %s without reading those bodies', root => {
+    const selected = {
+      ...profile,
+      rootIndex: root === 'missing' ? 'guide/project.md' : 'about/README.md',
+      treePopulations: [
+        { rule: 'baseline-spec-tree', pathPattern: 'guides/<key>/declaration.md' },
+        { rule: 'roster-tree', pathPattern: 'identities/<key>/main.toml', companion: 'details.md', rootIndexRequired: false },
+      ],
+    } as const;
+    const tree = [
+      ...TREE,
+      { ...blob('openspec/specs/alpha/spec.md'), path: 'guides/delta/declaration.md' },
+      { ...blob('roster/atlas/butler.toml'), path: 'identities/orbit/main.toml' },
+      { ...blob('roster/atlas/MANIFESTO.md'), path: 'identities/orbit/details.md' },
+    ];
+    const git = runner({ tree });
+    const ledger = createResourceLedger(PWB_RESOURCE_LIMITS);
+    const result = observeProjectShapeSources({
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit,
+      classifyPhaseA: () => ({ kind: 'excluded', reason: 'secret-matched', detail: 'fixture' }),
+      profile: selected, ledger,
+    });
+    if (result.kind !== 'observed') throw new Error('expected an observation');
+    expect(result.manifest.rootIndex.state).toBe(root === 'missing' ? 'missing-at-revision' : 'unavailable');
+    expect(result.manifest.sources.map(({ path, rule, extractionClasses, treePopulation }) =>
+      [path, rule, extractionClasses, treePopulation])).toEqual([
+      [root === 'missing' ? 'guide/project.md' : 'about/README.md', 'root-index', [], undefined],
+      ['guides/delta/declaration.md', 'baseline-spec-tree', ['baseline-spec'],
+        { pathPattern: 'guides/<key>/declaration.md', key: 'delta', rootIndexRequired: true }],
+      ['identities/orbit/details.md', 'roster-tree', [],
+        { pathPattern: 'identities/<key>/main.toml', key: 'orbit', rootIndexRequired: false }],
+      ['identities/orbit/main.toml', 'roster-tree', ['roster-identity'],
+        { pathPattern: 'identities/<key>/main.toml', key: 'orbit', rootIndexRequired: false }],
+    ]);
+    expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual(
+      root === 'missing' ? [] : [['cat-file', 'blob', oidOf('about/README.md')]],
+    );
+    expect(ledger.summary().byLimit.maxSources.observed).toEqual({ state: 'observed', value: 4 });
+  });
+
+  it('keeps the first literal match and mixed root requirements for populations using the same dispatch rule', () => {
+    const dependent = { rule: 'baseline-spec-tree', pathPattern: 'archive/<key>/docs/spec.md' } as const;
+    const independent = { rule: 'baseline-spec-tree', pathPattern: 'archive/core/<key>/spec.md', rootIndexRequired: false } as const;
+    const template = blob('openspec/specs/alpha/spec.md');
+    const git = runner({ tree: [
+      { ...template, path: 'archive/core/docs/spec.md' },
+      { ...template, path: 'archive/alpha/docs/spec.md' },
+      { ...template, path: 'archive/core/beta/spec.md' },
+    ] });
+    const run = (treePopulations: readonly (typeof dependent | typeof independent)[]) => {
+      const result = observeProjectShapeSources({
+        repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA,
+        profile: { ...profile, treePopulations },
+      });
+      if (result.kind !== 'observed') throw new Error('expected an observation');
+      expect(result.manifest.rootIndex.state).toBe('missing-at-revision');
+      const { sources } = result.manifest;
+      expect(sources.map(({ path }) => path)).toEqual([
+        'archive/alpha/docs/spec.md', 'archive/core/beta/spec.md', 'archive/core/docs/spec.md', 'guide/project.md',
+      ]);
+      expect(sources.filter(({ rule }) => rule === 'baseline-spec-tree').map(({ anchor, extractionClasses }) => [anchor, extractionClasses]))
+        .toEqual(Array.from({ length: 3 }, () => [{ kind: 'blob', mode: '100644', objectId: template.objectId }, ['baseline-spec']]));
+      return sources.filter(({ treePopulation }) => treePopulation !== undefined).map(({ treePopulation }) => treePopulation);
+    };
+    const left = { pathPattern: 'archive/<key>/docs/spec.md', key: 'alpha', rootIndexRequired: true };
+    const right = { pathPattern: 'archive/core/<key>/spec.md', key: 'beta', rootIndexRequired: false };
+    expect(run([dependent, independent])).toEqual([left, right, { ...left, key: 'core' }]);
+    expect(run([independent, dependent])).toEqual([left, right, { ...right, key: 'docs' }]);
+    expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual([]);
+  });
+
+  it.each([
+    { description: 'root path escapes its directory', profile: { ...profile, rootIndex: '../project.md' }, reason: 'invalid profile root index path' },
+    {
+      description: 'tries to bypass the pillar seed requirement',
+      profile: { ...profile, sourceRules: { ...profile.sourceRules, 'pillar-index': false } },
+      reason: 'invalid profile source rule root requirement',
+    },
+    {
+      description: 'repeats the key segment',
+      profile: { ...profile, treePopulations: [{ rule: 'baseline-spec-tree', pathPattern: 'rules/<key>/<key>/record.md' }] as const },
+      reason: 'invalid profile tree population',
+    },
+    {
+      description: 'uses a companion outside the key directory',
+      profile: { ...profile, treePopulations: [{ rule: 'roster-tree', pathPattern: 'identities/<key>/main.toml', companion: '../details.md' }] as const },
+      reason: 'invalid profile tree population',
+    },
+  ])('refuses a profile that $description before touching Git', ({ profile: selected, reason }) => {
+    const git = runner();
+    const result = observeProjectShapeSources({
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, profile: selected,
+    });
+    expect(result).toEqual({ kind: 'invalid-input', reason });
+    expect(git.calls).toEqual([]);
+  });
+
+  it('counts the root-independent tree sources when the selected root is absent', () => {
+    const git = runner();
+    const result = observeProjectShapeSources({
+      repositoryId: REPOSITORY, revision: 'main', capturedAt: CAPTURED_AT, runGit: git.runGit, classifyPhaseA, profile,
+    });
+    if (result.kind !== 'observed') throw new Error('expected an observation with root failure');
+    expect(result.manifest.rootIndex).toMatchObject({ path: 'guide/project.md', state: 'missing-at-revision' });
+    expect(result.manifest.pillars.map(({ key, state }) => [key, state])).toEqual([
+      ['craft-and-care', 'unknown'], ['heart-and-soul', 'unknown'],
+    ]);
+    expect(result.manifest.sources.map(({ path, rule }) => [path, rule])).toEqual([
+      ['guide/project.md', 'root-index'],
+      ['openspec/specs/alpha/spec.md', 'baseline-spec-tree'],
+      ['roster/atlas/MANIFESTO.md', 'roster-tree'],
+      ['roster/atlas/butler.toml', 'roster-tree'],
+    ]);
+    expect(git.calls.filter(([command]) => command === 'cat-file')).toEqual([]);
   });
 });
 

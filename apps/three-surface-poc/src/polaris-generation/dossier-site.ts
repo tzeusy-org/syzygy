@@ -2,13 +2,13 @@ import { DESIGN_TOKENS_CSS } from '../design-tokens.js';
 import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 import {
-  CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
-  generationSourceIdentity, generationSpanRange, validateGenerationSources,
+  CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
+  generationSourceIdentity, generationSpanRange, quantitativeLiteralSource, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
-  type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
+  COMPUTED_MAP_MAX_BOXES, type LocalArchitectureMap, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
 import { sha256 } from '@syzygy/support';
-import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
+import { CALLED_HEIGHT, READABLE_SPACING, containmentBoxStyle, diagramEdgeLabelBoxes, diagramNodeBoxes, walkBoxStyle, walkableWidth, layoutContainment, layoutDiagram, layoutSequence, layoutState, layoutSwimlane, renderContainmentSvg, renderDiagramSvg, renderSequenceSvg, renderStateSvg, renderSwimlaneSvg, type BoxDecoration, type ContainmentClaim, type ContainmentGroupInput } from './diagram-layout.js';
 import { figureLayerCss } from './dossier-walk.js';
 import { CODE_FRAME_CSS, CODE_LINE_BREAK_UNCERTAIN } from './dossier-code-frame.js';
 import { BASE_FIGURE_CSS, baseChip, baseHiddenItems, baseLegendEntry, baseMachine, baseNotice, baseTallyClause } from './dossier-base.js';
@@ -18,11 +18,49 @@ import { CHANGELOG_TIMELINE_LEGEND, CHANGELOG_TIMELINE_PAGE, changelogTimelineMa
 import { DOCS_AND_CODE_LEGEND, DOCS_AND_CODE_PAGE, docsAndCodeMachine, docsAndCodePage } from './dossier-docs-and-code.js';
 import { CLIFFS_LEGEND, CLIFFS_PAGE, cliffsMachine, cliffsPage } from './dossier-cliffs.js';
 import { SALIENCE_LEGEND, SALIENCE_PAGE, salienceMachine, saliencePage } from './dossier-salience.js';
+import { SIZE_COVERAGE_PAGE, sizeCoverageMachine, sizeCoveragePage } from './dossier-size-coverage.js';
+import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './dossier-atlas.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
+import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
+import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
+import { basisMark, basisNote, type Basis } from './dossier-basis.js';
+import { PROFILE_FLAMEGRAPH_CSS, profileFlamegraphsMarkup } from './dossier-flamegraph.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, sourceLines, type CitationRange, type SourceHighlight } from './dossier-source-lines.js';
+
+const ARCHITECTURE_SPACING = { ...READABLE_SPACING, stackWiderThan: 2200 };
+
+const ARCHITECTURE_CSS = `.architecture-map{container-type:inline-size;min-inline-size:${tokens.length.none}}.architecture-map .architecture-drawing{overflow:auto}`
+  + '.architecture-map .architecture-drawing svg{max-width:none;height:auto}.architecture-map .architecture-scroll-cue{display:none}'
+  + `.architecture-map .architecture-drawing:focus-visible{outline:${tokens.line.focus} solid var(--focus);outline-offset:${tokens.line.focusInside}}`
+  + `.architecture-map .sketch-outline{fill:var(--accent-tint);stroke:var(--accent);stroke-width:${tokens.line.svgLabel}}.architecture-map svg .architecture-type{fill:var(--ink);font-size:${tokens.type.architectureType}}`
+  + `.architecture-map .node>.architecture-glyph{stroke:var(--ink);stroke-width:${tokens.line.svgHairline};stroke-dasharray:none}`
+  + `.architecture-map .architecture-type{font-weight:${tokens.type.strongWeight}}.architecture-map li{overflow-wrap:anywhere}`
+  + `@container (width < ${tokens.architectureDrawingWidth}px){.architecture-map .architecture-drawing,.architecture-map .architecture-scroll-cue,.architecture-map .diagram-legend,.architecture-map .figure-walk{display:none}}`;
+
+const architectureWidthQuery = (width: number): string =>
+  `@container (${tokens.architectureDrawingWidth}px <= width < ${width}px){.architecture-map:has([data-architecture-width="${width}"]) .architecture-scroll-cue{display:block}}`;
+
+const MAP_REASON_WORDS: Readonly<Record<NonNullable<LocalArchitectureMap['machine']['reason']>, string>> = {
+  'missing-declaration': 'The draft layer is unavailable because its declaration is missing.',
+  'unconsented-source-or-provider': 'The draft layer is unavailable under the source or provider permission ruling.',
+  'excluded-content': 'Screening withheld part of the evidence.',
+  'source-uncaptured-or-unreachable': 'The pinned declaration evidence is unavailable.',
+  'reference-unresolvable': 'The current declaration could not be matched to its check record and admitted citation.',
+  'mapping-coverage-absent': 'The admitted manifest derivation covers only part of this scope.',
+  'missing-evidence': 'The checked model has no admitted evidence for this association.',
+};
+
+function mapReason(reason: NonNullable<LocalArchitectureMap['machine']['reason']>): string {
+  return `<span data-epistemic="unknown" data-unknown-reason="${reason}">Unknown · ${MAP_REASON_WORDS[reason]}</span>`;
+}
+
+function inIdentityOrder<T extends { readonly id: string }>(all: readonly T[], ids: readonly string[]): T[] {
+  const byId = new Map(all.map(item => [item.id, item]));
+  return ids.flatMap(id => { const item = byId.get(id); return item === undefined ? [] : [item]; });
+}
 
 const SOURCE_LINES_CSS = `html{scroll-behavior:auto}.source-line{position:relative;display:block;min-block-size:${tokens.length.singleRow};padding-inline-start:${tokens.length.sourceLineGutter};overflow-wrap:anywhere;`
   + `scroll-margin-block-start:${tokens.spacing.standard}}`
@@ -280,8 +318,6 @@ export const DOSSIER_THEME_CSS = `:root{--void:${tokens.dark.canvas};--panel:${t
   + `border-radius:${tokens.radius.panel};padding:${tokens.spacing.cardInset} ${tokens.spacing.standard}}.pole-map>ol>li>a{font-weight:${tokens.type.strongWeight};`
   + `font-size:${tokens.type.poleHeading}}.pole-map>ol>li>ul{margin:${tokens.spacing.compact} ${tokens.spacing.none} ${tokens.spacing.none};padding-left:${tokens.spacing.listInset};`
   + `font-size:${tokens.type.poleMap}}`
-  + `.contents li[data-hue]>a::before{content:"";display:inline-block;width:${tokens.length.poleMarker};height:${tokens.length.poleMarker};border-radius:${tokens.radius.circle};`
-  + `background:var(--accent);margin-right:${tokens.spacing.markerGap};vertical-align:${tokens.type.middleMarkerAlign}}`
   + '.pole-map,.about-this-run>summary{font-family:var(--font-serif)}.legend-line{border-top-color:var(--muted)}'
   + `li.card{background:var(--accent-tint);border-top:${tokens.line.emphasis} solid var(--accent)}th{background:color-mix(in srgb,var(--accent) ${tokens.mix.tableHeading},var(--panel))}`
   + `ol.steps>li::before{border-color:var(--accent);background:var(--accent-tint)}.eyebrow{color:var(--accent)}`
@@ -428,12 +464,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // Every operator-agent figure drawn from the draft says it is curated (RFC7-28, version 2.3); the provider mode's bytes are pinned.
   const curated = local === undefined ? '' : ' data-visual-provenance="curated"';
   // The drawing is `role="img"`, named by its caption and described by its lists (`aria-labelledby="diagram-title-N"`,
-  // `aria-describedby="diagram-text-N"`): an operator-agent figure carries the caption's id, and a `<div>` with the other id wraps its
-  // two lists alone, so the description holds neither the summary nor the Mermaid source (syzygy-3efd.70). The provider mode's bytes
-  // are pinned, so its figures keep the references without the ids or the wrapper, as they always have.
-  const figureIds = (index: number): { readonly title: string; readonly textOpen: string; readonly textClose: string } => local === undefined
-    ? { title: '', textOpen: '', textClose: '' }
-    : { title: ` id="diagram-title-${index}"`, textOpen: `<div id="diagram-text-${index}">`, textClose: '</div>' };
+  // `aria-describedby="diagram-text-N"`). The description target contains only the existing lists.
+  const figureIds = (index: number): { readonly title: string; readonly textOpen: string; readonly textClose: string } => ({
+    title: ` id="diagram-title-${index}"`, textOpen: `<div id="diagram-text-${index}">`, textClose: '</div>',
+  });
   if (poleSpec !== undefined) {
     const homes = draft.sections.map(section => poles.filter(pole => pole.sections.includes(section.id)).length);
     if (poles.length === 0 || homes.some(count => count !== 1) || poles.some(pole => pole.sections.length === 0 || pole.sections.some(id => !draft.sections.some(section => section.id === id)))
@@ -567,12 +601,16 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // Agent prose links a glossary term's first use in each section to its entry, shown on hover or focus (syzygy-pdja.1). Never a quotation
   // or a source page: only agent text passes here, and source bytes never mint an element. Case follows the term, or its capitalised form.
   const glossaryByForm = new Map<string, LocalPageItem>();
+  // A glossary entry's title (version 2.76): a v25 entry's term as written, then its aliases; an earlier entry's spelling made from its id.
+  const glossaryTitle = (term: LocalPageItem): string => term.term === undefined ? `<dfn>${escape(glossaryDisplayName(term.title ?? term.id))}</dfn>`
+    : `<dfn>${escape(term.term)}</dfn>${term.aliases === undefined || term.aliases.length === 0 ? '' : ` <span class="term-aliases">(also ${term.aliases.map(escape).join(', ')})</span>`}`;
   if (local !== undefined && !withheld) {
     for (const term of local.glossary) {
-      const name = term.title ?? term.id;
       // A term the understanding record marks Unknown keeps its reason on the glossary page, its one home, and links nothing.
       if (term.marking !== 'inferred') continue;
-      for (const base of glossaryNameForms(name)) {
+      // A v25 entry (version 2.76) is linked by its term, then each alias, never by its id; an earlier entry by the spellings of its id.
+      const names = term.term !== undefined ? [...new Set([term.term, ...(term.aliases ?? [])])] : glossaryNameForms(term.title ?? term.id);
+      for (const base of names) {
         const [first = '', ...rest] = [...base];
         const capitalised = `${first.toUpperCase()}${rest.join('')}`;
         // The record's ids are often lower case where prose writes an acronym (`aof`, AOF).
@@ -638,13 +676,19 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     fold = outer ?? `element-${elementId}`;
     try { return draw(); } finally { fold = outer; }
   };
+  // The pages each block is drawn on with its fragment target, and the pages holding an analogy (version 2.66): the ribbon renders only
+  // where every step's paragraph is drawn, with its `id`, on its page alone, and the analogy rules go only to a page holding one.
+  const drawnAt = new Map<string, string[]>();
+  const analogyPages = new Set<string>();
   const blockTarget = (from: string, p: DraftParagraph, b: LocalBlock): string => {
     // A withheld item, or a block a secret detector matches, shows Syzygy's sentence, never the agent's text, so it names nothing.
     if (b.withheld === undefined && b.secretMatched !== true) {
       const texts = (kind: 'prose' | 'quotation'): string => b.segments.flatMap(part => part.kind === kind ? [part.text] : []).join('\n');
       indexed.push({ id: p.id, page: from, fragment: fold ?? `block-${p.id}`, label: place, prose: texts('prose'), quoted: texts('quotation'), sourceIds: p.sourceIds, rank });
     }
-    return fold === null ? ` id="block-${escape(p.id)}"` : '';
+    if (fold !== null) return '';
+    drawnAt.set(p.id, [...(drawnAt.get(p.id) ?? []), from]);
+    return ` id="block-${escape(p.id)}"`;
   };
   const localParagraph = (from: string, p: DraftParagraph, tag: string, after = ''): string => {
     const b = local!.blocks.get(p.id);
@@ -676,6 +720,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const item = (from: string, tag: string, entry: LocalPageItem): string => claim(tag, entry.id, entry.marking,
     `${entry.title === null ? '' : `<strong>${escape(entry.title)}</strong>: `}${(local === undefined ? escape : prose)(entry.text)} ${marking(entry.marking)}${entry.unknownReason === null ? '' : ` <span class="unknown-reason">(${escape(entry.unknownReason)})</span>`}${entry.details.length === 0 ? '' : `<ul class="item-details">${entry.details.map(detail => `<li>${escape(detail)}</li>`).join('')}</ul>`} ${refs(from, entry.sourceIds, entry.id)}`,
     entry.unknownReason === null ? '' : ` data-unknown-reason="${escape(entry.unknownReason)}"`, entry.unknownReason);
+  const reportItem = (from: string, entry: LocalPageItem, table: boolean): string => {
+    const recordDetails = new Set(entry.identifiers);
+    const identifiers = reportIdentifiers(escape, entry.identifiers);
+    const name = escape(identifiers.text(entry.title ?? ''));
+    const reason = entry.unknownReason === null ? '' : ` <span class="unknown-reason">(${escape(entry.unknownReason)})</span>`;
+    const details = reportList(entry.details.filter(detail => !recordDetails.has(detail))
+      .map(detail => `<li>${escape(identifiers.text(detail))}</li>`), 'Record details', escape);
+    const body = `${prose(identifiers.text(entry.text))} ${marking(entry.marking)}${reason}${details} ${refs(from, entry.sourceIds, entry.id)}${identifiers.details()}`;
+    const row = table ? `<th scope="row">${name}</th><td>${body}</td>` : `${name === '' ? '' : `<strong>${name}</strong>: `}${body}`;
+    return claim(table ? 'tr' : 'li', entry.id, entry.marking, row,
+      entry.unknownReason === null ? '' : ` data-unknown-reason="${escape(entry.unknownReason)}"`, entry.unknownReason);
+  };
   // A v1.3 rich element (operator-agent drafts only, syzygy-mea.10.5): semantic, inert HTML. Its labels are escaped presentation; every
   // claim inside renders through `paragraph`, so it carries its marking, reason and numbered sources as any block does.
   const TONE_NAME: Readonly<Record<string, string>> = { note: 'Note', tip: 'Tip', caution: 'Caution', important: 'Important' };
@@ -716,6 +772,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         return repeated(from, id, e.repeatsDiagram, attrs, own => `<dl class="definitions"${own}>${e.entries.map(entry => `<dt>${escape(entry.term)}</dt>${paragraph(from, entry.definition, 'dd')}`).join('')}</dl>`);
       case 'cards':
         return repeated(from, id, e.repeatsDiagram, attrs, own => `<ul class="cards"${own}>${e.items.map(item => `<li class="card"><p class="card-label">${escape(item.label)}</p>${paragraph(from, item.body, 'div')}</li>`).join('')}</ul>`);
+      case 'analogy':
+        // A v22 analogy (version 2.66): framed in Syzygy's words as a comparison, its likeness and its limit each rendered as any block is.
+        analogyPages.add(from);
+        return `<aside class="analogy"${attrs} aria-label="Analogy"><p class="analogy-frame">Analogy: a comparison to help explain, not a description of this project.</p>`
+          + `${paragraph(from, e.likeness, 'p')}<p class="analogy-limit-head">Where the comparison stops holding</p>${paragraph(from, e.limit, 'p')}</aside>`;
       case 'details': {
         // A collapsed section never hides an Unknown silently (v1.3 note 2): its summary counts the Unknown claims inside it.
         const before = pending.length;
@@ -729,11 +790,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         return `<details class="details"${attrs}><summary>${escape(e.summary)}${count}</summary>${inner}</details>`;
       }
       case 'code': {
-        const caption = `<figcaption><span class="code-language">${escape(e.language)}</span> <span class="code-path">${escape(e.path)}, lines ${e.startLine}–${e.endLine}</span></figcaption>`;
+        const caption = `<figcaption><span class="code-language">${escape(e.language)}</span> <span class="code-path">${escape(e.path)}, lines ${e.startLine}–${e.endLine}</span>${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.code) : ''}</figcaption>`;
         const located = e.parts.filter((part): part is Extract<LocalSegment, { kind: 'quotation' }> => part.kind === 'quotation');
         if (located.length !== e.parts.length) {
           // A withheld excerpt's range is the agent's, never checked against the blob, and says so (REQ-polaris-generation-034).
-          const unverified = `<figcaption><span class="code-language">${escape(e.language)}</span> <span class="code-path">${escape(e.path)}, lines ${e.startLine}–${e.endLine} as the agent gave them, unverified</span></figcaption>`;
+          const unverified = `<figcaption><span class="code-language">${escape(e.language)}</span> <span class="code-path">${escape(e.path)}, lines ${e.startLine}–${e.endLine} as the agent gave them, unverified</span>${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.code) : ''}</figcaption>`;
           return claim('figure', id, 'unknown', `${unverified}<p><span class="quote-withheld" data-unknown-reason="excluded-content">[code excerpt withheld: the file it cites is excluded by screening]</span> ${mark(from, 'unknown')}</p>`,
             ` class="code-excerpt"${attrs}${curated} data-unknown-reason="excluded-content"`, 'excluded-content');
         }
@@ -843,7 +904,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // zoom link after any badge and source link; with no walk, its wrapper is `zoom-only` and its boxes carry nothing else. Undefined where
   // neither renders, so the page's bytes are those without it.
   const walkOf = (from: string, d: DraftDiagram, index: number, isBase: (id: string) => boolean, decorate: ((id: string) => BoxDecoration | undefined) | undefined,
-    held: (id: string) => WithheldNote | undefined, asHero = false): { readonly wrapper: string; readonly layer: string; readonly list: string } | undefined => {
+    held: (id: string) => WithheldNote | undefined, asHero = false, spacing = READABLE_SPACING): { readonly wrapper: string; readonly layer: string; readonly list: string } | undefined => {
     const nodes = new Map(d.nodes.map(n => [n.id, n]));
     const given = local?.walks?.get(d.id);
     const steps = given === undefined || given.some(step => !nodes.has(step.node)) ? undefined : given;
@@ -851,7 +912,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // The hero's regions (version 2.59): each named node's Pole, its box linking to the Pole's page with its hue and name.
     const regions = new Map(d.nodes.flatMap(n => { const pole = asHero && !isBase(n.id) ? regionPole(from, n.id) : undefined; return pole === undefined ? [] : [[n.id, pole] as const]; }));
     if (steps === undefined && zooms.size === 0 && regions.size === 0) return undefined;
-    const geometry = diagramNodeBoxes(d, READABLE_SPACING, decorate);
+    const geometry = diagramNodeBoxes(d, spacing, decorate);
     if (!walkableWidth(geometry.width)) return undefined;
     const zoomAt = (id: string): string => { const zoom = zooms.get(id); return zoom === undefined ? '' : zoomLink(nodes.get(id)!.label, zoom); };
     if (zooms.size > 0) zoomPages.add(from);
@@ -879,7 +940,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     }).join('');
     // Version 2.58: after the node boxes, in the drawing's edge order, a box over each edge label whose edge is not withheld and whose first
     // citation has a source page, its link landing where that citation's link lands. An edge in Syzygy's words carries no citation here.
-    const edgeBoxes = diagramEdgeLabelBoxes(d, READABLE_SPACING, decorate).map((box, i) => {
+    const edgeBoxes = diagramEdgeLabelBoxes(d, spacing, decorate).map((box, i) => {
       const e = d.edges[i]!, first = e.sourceIds[0];
       const target = first === undefined ? undefined : sourcePaths.get(first);
       if (isBase(e.id) || held(e.id) !== undefined || first === undefined || target === undefined) return '';
@@ -907,11 +968,22 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // the first, in draft diagram order, whose view selects it and that renders as a `<figure>`; each later figure lists it `as shown in` that
   // one. A derived relationship is no claim: Observed in Syzygy's words where witnessed, Unknown in Syzygy's words otherwise.
   const model = local?.model;
+  const systemMap: LocalArchitectureMap | undefined = local?.systemMap === undefined ? undefined
+    : local.draftLayer.state === 'unknown'
+      ? { machine: { state: 'unknown', reason: local.draftLayer.reason, elements: [], relationships: [], declarations: [] } }
+      : local.systemMap;
+  const modelTypes = new Map(systemMap === undefined ? undefined : model?.elements.map(element => [element.id, element.type]));
+  const mapIdentities = new Set([...(systemMap?.machine.elements ?? []), ...(systemMap?.machine.relationships ?? [])]);
   const derivedIds = new Set(model?.relationships.flatMap(r => (r.basis === 'derived' ? [r.id] : [])) ?? []);
   const viewsOf = new Map<string, readonly string[]>([...(model?.elements ?? []), ...(model?.relationships ?? []).filter(r => r.basis === 'cited')].map(entry => [entry.id, entry.views]));
   const shared = (id: string): boolean => (viewsOf.get(id)?.length ?? 0) > 1;
   const figurePage = (d: DraftDiagram): string | undefined => {
     if (d.disposition.kind !== 'produced') return undefined;
+    if (systemMap !== undefined) {
+      if (d.id === systemMap.diagram && systemMap.machine.state !== 'drawn' && systemMap.machine.state !== 'text-only') return undefined;
+      const base = baseOf(d.id);
+      if (base !== undefined && base.state !== 'drawn') return undefined;
+    }
     if (d.home?.kind === 'overview') return view.drafted ? 'index.html' : undefined;
     if (d.home?.kind === 'deep-dive' && deepPaths.has(d.home.id)) return deepPaths.get(d.home.id);
     const section = draft.sections.find(entry => entry.id === d.sectionId);
@@ -920,7 +992,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const firstFigure = (id: string): { readonly index: number; readonly page: string } | undefined => {
     const views = viewsOf.get(id) ?? [];
     for (const [i, d] of draft.diagrams.entries()) {
-      if (!views.includes(d.id)) continue;
+      if (!views.includes(d.id) || d.id === systemMap?.diagram && !mapIdentities.has(id)) continue;
       const page = figurePage(d);
       if (page !== undefined) return { index: i, page };
     }
@@ -979,8 +1051,41 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     `<a class="zoom-link" href="${escape(zoom.href)}"><span aria-hidden="true">+</span><span class="visually-hidden">Zoom in to ${escape(label)}: ${escape(zoom.title)}</span></a>`;
   // The pages holding a `zoom-link` (version 2.50) carry the positioning, zoom and pass-through rules.
   const zoomPages = new Set<string>();
+  const architectureWidths = new Set<number>();
+  const chartView = local?.quantitativeCharts;
+  const quantitative = new Map((withheld ? [] : chartView?.figures ?? []).map((chart) => [chart.id, chart]));
+  const flamegraphView = withheld ? undefined : local?.profileFlamegraphs;
+  const flamegraphsOn = (from: string, kind: 'section' | 'pillar', target: string): string => {
+    if (flamegraphView === undefined) return '';
+    const { home } = flamegraphView;
+    if (home.kind !== kind || home.target !== target) return '';
+    if (flamegraphView.state === 'drawn') {
+      for (const figure of flamegraphView.figures) {
+        drawnFigures.add(figure.id);
+        figureHomes.push({ id: figure.id, title: figure.caption, home: { page: from, fragment: 'figure-' + figure.id, label: 'Figure' } });
+      }
+    }
+    return profileFlamegraphsMarkup(flamegraphView);
+  };
   const diagram = (from: string, asDrafted: DraftDiagram, index: number, asHero = false): string => {
     if (asDrafted.disposition.kind !== 'produced') return notice(from, asDrafted.id, asDrafted.disposition, asHero);
+    const chart = quantitative.get(asDrafted.id);
+    if (chart !== undefined && chartView !== undefined) {
+      drawnFigures.add(chart.id);
+      figureHomes.push({ id: chart.id, title: chart.title, home: { page: from, fragment: 'figure-' + chart.id, label: 'Figure' } });
+      return quantitativeChartMarkup(chart, chartView, (anchor) => {
+        if (anchor.kind === 'estimate-claim') {
+          const target = indexed.find((block) => block.id === anchor.claim);
+          return target === undefined ? href(from, from, 'block-' + anchor.claim) : href(from, target.page, target.fragment);
+        }
+        if (anchor.kind === 'derived-tree-fact') return href(from, DERIVED_SITE_FILE);
+        const source = quantitativeLiteralSource(quotable, anchor);
+        const target = source === undefined ? undefined : sourcePaths.get(source.sourceId);
+        if (source === undefined || target === undefined) return undefined;
+        noteCitation(from, source.sourceId);
+        return href(from, target, lineFragment(source.sourceId, [{ start: anchor.line, end: anchor.line }]));
+      });
+    }
     // A view whose base is not drawn at this render (version 2.35): the notice alone, and no element of the view.
     const based = baseOf(asDrafted.id);
     if (based !== undefined && based.state !== 'drawn') {
@@ -995,8 +1100,15 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // `d` is the figure as drawn: a witnessed edge in Syzygy's words and marked Observed, every other element keeping the draft's label
     // and marking.
     const words = (id: string): string | undefined => relationOf(id)?.evidence?.words;
-    const d: DraftDiagram = local?.edgeRelations === undefined ? asDrafted
-      : { ...asDrafted, edges: asDrafted.edges.map(e => { const said = words(e.id); return said !== undefined ? { ...e, label: said, epistemic: 'observed' as const, sourceIds: [] }
+    const architecture = systemMap?.diagram === asDrafted.id ? systemMap : undefined;
+    if (architecture !== undefined && architecture.machine.state !== 'drawn' && architecture.machine.state !== 'text-only') return '';
+    const projected = architecture === undefined ? asDrafted : {
+      ...asDrafted,
+      nodes: inIdentityOrder(asDrafted.nodes, architecture.machine.elements),
+      edges: inIdentityOrder(asDrafted.edges, architecture.machine.relationships),
+    };
+    const d: DraftDiagram = local?.edgeRelations === undefined ? projected
+      : { ...projected, edges: projected.edges.map(e => { const said = words(e.id); return said !== undefined ? { ...e, label: said, epistemic: 'observed' as const, sourceIds: [] }
         : derivedIds.has(e.id) ? { ...e, epistemic: 'unknown' as const, sourceIds: [] } : e; }) };
     const nodes = new Map(d.nodes.map(node => [node.id, node]));
     // A withheld node or edge (v1.5) reads `Withheld item` and says, in Syzygy's words, what is withheld, with its count.
@@ -1007,12 +1119,26 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     // A base element or a base `contains` arrow, by the fact identities the render resolved (R38 note 10).
     const isBase = (id: string): boolean => drawnBase !== undefined && baseFacts(drawnBase).has(id);
     const baseElement = (id: string) => drawnBase?.elements.find(element => element.factId === id);
+    const elementAttrs = (id: string): string => architecture === undefined ? ''
+      : ` id="map-element-${escape(id)}" data-system-map-element="${escape(id)}"`;
+    const relationshipAttrs = (id: string): string => architecture === undefined ? '' : ` data-system-map-relationship="${escape(id)}"`;
+    const typeText = (id: string): string => {
+      const type = modelTypes.get(id);
+      return architecture === undefined || type === undefined ? '' : ` <span class="architecture-type">(${escape(type)})</span>`;
+    };
+    const repeatedMark = (m: EpistemicMarking): string => architecture === undefined ? '' : ` ${marking(m)}`;
+    const textMark = (m: EpistemicMarking): string => architecture === undefined ? mark(from, m) : marking(m);
     const nodeList = d.nodes.map(n => { if (isBase(n.id)) { const element = baseElement(n.id)!; return baseItem(from, drawnBase!, n.id, element.label, n.epistemic, element.unknownReason); }
-      const shown = asShown(from, n.id, index); return shown !== undefined ? `<li>${escape(n.label)}${shown}</li>` : claim('li', n.id, n.epistemic, `${escape(n.label)}${heldText(n.id)} ${mark(from, n.epistemic)} ${refs(from, n.sourceIds, n.id)}`, heldAttrs(n.id), held(n.id) === undefined ? null : 'excluded-content', held(n.id) === undefined ? undefined : { withheldSources: held(n.id)!.sources }); })
+      const shown = asShown(from, n.id, index);
+      const label = escape(n.label) + typeText(n.id);
+      return shown !== undefined ? `<li${elementAttrs(n.id)}>${label}${repeatedMark(n.epistemic)}${shown}</li>`
+        : claim('li', n.id, n.epistemic, `${label}${heldText(n.id)} ${textMark(n.epistemic)} ${refs(from, n.sourceIds, n.id)}`,
+          `${elementAttrs(n.id)}${heldAttrs(n.id)}`, held(n.id) === undefined ? null : 'excluded-content', held(n.id) === undefined ? undefined : { withheldSources: held(n.id)!.sources });
+    })
       .map((item, k) => zoomText(item, isBase(d.nodes[k]!.id) ? undefined : zoomOf(from, d.nodes[k]!.id, index)))
       .map((item, k) => (asHero && !isBase(d.nodes[k]!.id) ? poleText(item, regionPole(from, d.nodes[k]!.id)) : item)).join('');
     const witnessItem = (e: DraftDiagram['edges'][number], relation: WitnessedRelation): string =>
-      `<li${witnessAttrs(relation)} data-epistemic="observed">${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(relation.evidence.words)} <span class="derived-mark">Witnessed by Syzygy</span>`
+      `<li${relationshipAttrs(e.id)}${witnessAttrs(relation)} data-epistemic="observed">${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(relation.evidence.words)} <span class="derived-mark">Witnessed by Syzygy</span>`
       + `<span class="visually-hidden ev"> ${escape(`Evidence: label Observed; witnessed by fact ${relation.witness.fact} (${relation.evidence.factKind}), derived by Syzygy by rule ${relation.witness.rule} version ${relation.witness.ruleVersion} at revision ${relation.evidence.revision}; record sha256:${relation.evidence.recordSha256}.`)}</span></li>`;
     const diagramRelationEdges: typeof relationEdges = [];
     const edgeList = d.edges.map(e => {
@@ -1025,11 +1151,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       // A derived relationship not witnessed (version 2.24): Syzygy's words for what it could not derive, and the state's reason.
       if (derivedIds.has(e.id)) {
         const reason = relation === undefined ? 'unknown' : relation.witness.state === 'challenged' ? 'challenged' : relation.witness.reason ?? 'unknown';
-        return `<li data-relation="${escape(relation?.relation ?? '')}" data-unknown-reason="${escape(reason)}">${ends}: Syzygy could not derive this relation (${escape(reason)})</li>`;
+        const marking = architecture === undefined ? '' : ' data-epistemic="unknown"';
+        return `<li${relationshipAttrs(e.id)}${marking} data-relation="${escape(relation?.relation ?? '')}" data-unknown-reason="${escape(reason)}">${ends}: Syzygy could not derive this relation (${escape(reason)})</li>`;
       }
       const shown = asShown(from, e.id, index);
-      if (shown !== undefined) return `<li${corroborated(relation) ? witnessAttrs(relation) : ''}>${ends}: ${escape(e.label)}${shown}</li>`;
-      return claim('li', e.id, e.epistemic, `${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(e.label)}${heldText(e.id)} ${mark(from, e.epistemic)} ${refs(from, e.sourceIds, e.id)}${corroborated(relation) ? corroborationText(relation) : ''}`, `${heldAttrs(e.id)}${relation === undefined ? '' : witnessAttrs(relation)}`, held(e.id) === undefined ? null : 'excluded-content', held(e.id) === undefined ? undefined : { withheldSources: held(e.id)!.sources });
+      if (shown !== undefined) return `<li${relationshipAttrs(e.id)}${corroborated(relation) ? witnessAttrs(relation) : ''}>${ends}: ${escape(e.label)}${repeatedMark(e.epistemic)}${shown}</li>`;
+      return claim('li', e.id, e.epistemic, `${escape(nodes.get(e.from)!.label)} → ${escape(nodes.get(e.to)!.label)}: ${escape(e.label)}${heldText(e.id)} ${textMark(e.epistemic)} ${refs(from, e.sourceIds, e.id)}${corroborated(relation) ? corroborationText(relation) : ''}`, `${relationshipAttrs(e.id)}${heldAttrs(e.id)}${relation === undefined ? '' : witnessAttrs(relation)}`, held(e.id) === undefined ? null : 'excluded-content', held(e.id) === undefined ? undefined : { withheldSources: held(e.id)!.sources });
     }).join('');
     // A witnessed arrow's group also carries `data-epistemic="observed"`; its line style is the `observed` class every arrow's marking gives.
     // Keyed by edge id: `renderDiagramSvg` asks the hook for nodes too, which get nothing here because check's `duplicate-id` keeps every
@@ -1042,6 +1169,35 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const attrs = `${sharedAttr(e.id, 'relationship')}${relation === undefined ? '' : witnessAttrs(relation)}${marking}`;
       return attrs === '' ? [] : [[e.id, attrs] as const];
     })]);
+    if (architecture !== undefined) {
+      let drawing = '';
+      let walk = '';
+      const ids = figureIds(index);
+      if (architecture.machine.state === 'drawn') {
+        const svg = renderDiagramSvg(d, index, escape, ARCHITECTURE_SPACING, id => edgeAttrs.get(id) ?? '', undefined, modelTypes);
+        assertInertSvg(svg);
+        const width = layoutDiagram(d.nodes, d.edges, ARCHITECTURE_SPACING).width;
+        const overflow = width > tokens.architectureDrawingWidth;
+        if (overflow) architectureWidths.add(width);
+        const cue = overflow ? '<p class="architecture-scroll-cue">Scroll to see the full drawing.</p>' : '';
+        const scroll = overflow ? ` role="region" tabindex="0" aria-labelledby="diagram-title-${index}"` : '';
+        const walked = walkOf(from, d, index, isBase, undefined, held, asHero, ARCHITECTURE_SPACING);
+        const visible = walked === undefined ? svg : `${walked.wrapper}${svg}${walked.layer}</div>`;
+        walk = walked?.list ?? '';
+        drawing = `${cue}<div class="diagram-scroll architecture-drawing" data-architecture-width="${width}"${scroll}>${visible}</div>`;
+      }
+      for (const entry of diagramRelationEdges) relationEdges.push(entry);
+      drawnFigures.add(d.id);
+      figureHomes.push({ id: d.id, title: d.title, home: { page: from, fragment: `figure-${d.id}`, label: 'Figure' } });
+      const bound = architecture.machine.bound === 'both' ? '40 parts and 80 relationships' : architecture.machine.bound === 'elements' ? '40 parts' : '80 relationships';
+      const description = architecture.machine.state === 'text-only' ? `<p>Text map. The checked model exceeds the drawing limit of ${bound}.</p>` : '';
+      const connections = edgeList === '' ? '<p>No relationships in this view of the checked model.</p>' : `<ol>${edgeList}</ol>`;
+      const reason = architecture.machine.reason === null ? '' : `<p>${mapReason(architecture.machine.reason)}</p>`;
+      const legend = architecture.machine.state === 'drawn'
+        ? figureLegend([...d.nodes, ...d.edges].map(item => item.epistemic), d.nodes.length, d.edges.length) : '';
+      return `<figure ${asHero ? 'data-hero="figure" ' : ''}class="architecture-map" data-system-map-state="${architecture.machine.state}"${curated}${viewAttrs(d.id)} id="figure-${escape(d.id)}"><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>`
+        + `<p class="diagram-relationship">${escape(d.relationship)}</p>${description}${reason}${drawing}${walk}${legend}${ids.textOpen}<h3>Components</h3><ul>${nodeList}</ul><h3>Relationships</h3>${connections}${ids.textClose}</figure>`;
+    }
     let svg: string;
     try {
       svg = drawnBase !== undefined ? renderDiagramSvg(d, index, escape, READABLE_SPACING, id => edgeAttrs.get(id) ?? '', id => baseDecoration(drawnBase, id))
@@ -1074,7 +1230,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const walked = local === undefined ? undefined : walkOf(from, d, index, isBase, drawnBase === undefined ? undefined : id => baseDecoration(drawnBase, id), held, asHero);
     const drawing = walked === undefined ? svg : `${walked.wrapper}${svg}${walked.layer}</div>`;
     drawnFigures.add(d.id);
-    return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
+    return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
   };
   // A v7 sequence or swimlane (REQ-polaris-generation-034 version 2.5): the figure a graph figure with its home takes, holding its drawing and
   // its phone form, of which the stylesheet displays one by the width of the `figure-forms` box. Each participant, lane and step is a claim
@@ -1082,6 +1238,22 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const figurePages = new Set<string>();
   // The pages that render a containment's two forms (version 2.23), which alone carry the outline's rules.
   const containmentPages = new Set<string>();
+  // The pages that render a state figure's two forms (version 2.67), with the laid-out widths each draws: they alone carry a width rule for
+  // each, and the badges' and the key's rules.
+  const stateWidths = new Map<string, Set<number>>();
+  // A v26 draft (version 2.77): the deployment view on a deployment page that homes no placement, in its one form, which needs no map style
+  // rule; its index begins `_`, which no draft figure's identity (a handle) can.
+  const deploymentOn = (kind: 'section' | 'deep-dive', id: string): string => {
+    const view = local?.deploymentView;
+    if (view === undefined || !(local?.deploymentPages ?? []).some(page => page.kind === kind && page.id === id)) return '';
+    const drawn = deploymentFigure(view, `_deployment-${kind}-${id}`, true);
+    // Check passed the page only where its view was drawn; a render that does not draw it says so, never nothing (R42-CODE N7).
+    return drawn === undefined ? deploymentNotDerived(view) : `${drawn.html}${deploymentPartial(view)}`;
+  };
+  // A v24 diagram's question (REQ-polaris-generation-034 version 2.74), after its title in its caption; each page holding one carries its rule.
+  const figureQuestion = (d: DraftDiagram, _from: string): string => (d.question === undefined ? '' : questionSpan(d.question));
+  // A v24 draft's figures that no diagram backs each hold a fixed question in Syzygy's words (version 2.74, R-VIEWS-SPEC-1 B1).
+  const asked = local?.figureQuestions === true;
   // The pages that render a figure of the four HTML kinds (version 2.64), with the kinds each renders, which alone carry their rules.
   const htmlFigurePages = new Map<string, Set<HtmlFigureKind>>();
   // The pages that render a subsection (version 2.16), which alone carry the subsection and contents-list style rules.
@@ -1167,7 +1339,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const drawing = !zoomed ? svg : `<div class="walk-figure zoom-only">${svg}<div class="walk-layer">${layout.boxes.map((box, k) =>
       `<span class="walk-node" style="${containmentBoxStyle(box)}">${zooms[k] === undefined ? '' : zoomLink(preorder[k]!.group.label, zooms[k]!)}</span>`).join('')}</div></div>`;
     drawnFigures.add(d.id);
-    return `<figure${curated} data-figure-kind="${CONTAINMENT_KIND}"${drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption>${drawnBase === undefined ? '' : baseChip(drawnBase, from)}<p class="diagram-relationship"><span class="eyebrow">${CONTAINMENT_KIND}</span> ${escape(d.relationship)}</p>`
+    return `<figure${curated} data-figure-kind="${CONTAINMENT_KIND}"${drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${drawnBase === undefined ? '' : baseChip(drawnBase, from)}<p class="diagram-relationship"><span class="eyebrow">${CONTAINMENT_KIND}</span> ${escape(d.relationship)}</p>`
       + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div><ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
       + `${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${listed}${witnessed}${drawnBase === undefined ? '' : baseHiddenItems(drawnBase)}</ul>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid({ kind: CONTAINMENT_KIND, groups: [...groups] }))}</pre></details></details></figure>`;
   };
@@ -1177,38 +1349,46 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const heldAttrs = (id: string): string => held(id) === undefined ? '' : ' data-unknown-reason="excluded-content"';
     const listed = (element: DraftFigureElement, words: string): string => claim('li', element.id, element.epistemic, `${words}${heldText(element.id)} ${mark(from, element.epistemic)} ${refs(from, element.sourceIds, element.id)}`,
       heldAttrs(element.id), held(element.id) === undefined ? null : 'excluded-content', held(element.id) === undefined ? undefined : { withheldSources: held(element.id)!.sources });
-    const owners = figure.kind === 'sequence' ? figure.participants : figure.lanes;
-    const uses: readonly DraftFigureElement[] = figure.kind === 'sequence' ? figure.messages : figure.steps;
+    const owners = figure.kind === 'sequence' ? figure.participants : figure.kind === STATE_KIND ? figure.states : figure.lanes;
+    const uses: readonly DraftFigureElement[] = figure.kind === 'sequence' ? figure.messages : figure.kind === STATE_KIND ? figure.transitions : figure.steps;
     const all = [...owners, ...uses];
     let svg: string, width: number;
     try {
-      svg = figure.kind === 'sequence' ? renderSequenceSvg(figure, index, escape) : renderSwimlaneSvg(figure, index, escape);
+      svg = figure.kind === 'sequence' ? renderSequenceSvg(figure, index, escape) : figure.kind === STATE_KIND ? renderStateSvg(figure, index, escape) : renderSwimlaneSvg(figure, index, escape);
       assertInertSvg(svg);
-      width = figure.kind === 'sequence' ? layoutSequence(figure.participants, figure.messages).width : layoutSwimlane(figure.lanes, figure.steps).width;
+      width = figure.kind === 'sequence' ? layoutSequence(figure.participants, figure.messages).width
+        : figure.kind === STATE_KIND ? layoutState(figure.states, figure.transitions).width : layoutSwimlane(figure.lanes, figure.steps).width;
     } catch {
       return notice(from, d.id, { kind: 'unresolved', reason: 'diagram could not be rendered inertly', references: [...new Set(all.flatMap(element => element.sourceIds))] });
     }
     const ownerLabel = new Map(owners.map(owner => [owner.id, owner.label]));
     const shownLabel = (element: DraftFigureElement): string => `${escape(element.label)}${element.epistemic === 'unknown' ? ' ?' : ''}`;
     const shownOwner = (id: string): string => shownLabel(owners.find(owner => owner.id === id)!);
-    const stepper = figure.kind === 'sequence'
-      ? figure.messages.map(message => `<li class="${message.epistemic}"><span class="stepper-head">${shownOwner(message.from)} → ${shownOwner(message.to)}</span> ${shownLabel(message)}</li>`).join('')
-      : figure.steps.map(step => `<li class="${step.epistemic}"><span class="stepper-head">${shownOwner(step.lane)}</span> ${shownLabel(step)}</li>`).join('');
+    // A state figure's phone form is a sequence's, with each transition's states in its head (version 2.67).
+    const moves: readonly (DraftFigureElement & { readonly from: string; readonly to: string })[] | undefined = figure.kind === 'sequence' ? figure.messages
+      : figure.kind === STATE_KIND ? figure.transitions : undefined;
+    const stepper = moves !== undefined
+      ? moves.map(message => `<li class="${message.epistemic}"><span class="stepper-head">${shownOwner(message.from)} → ${shownOwner(message.to)}</span> ${shownLabel(message)}</li>`).join('')
+      : figure.kind === 'swimlane' ? figure.steps.map(step => `<li class="${step.epistemic}"><span class="stepper-head">${shownOwner(step.lane)}</span> ${shownLabel(step)}</li>`).join('') : '';
     const ownerList = owners.map(owner => listed(owner, escape(owner.label))).join('');
-    const useList = figure.kind === 'sequence'
-      ? figure.messages.map(message => listed(message, `${escape(ownerLabel.get(message.from)!)} → ${escape(ownerLabel.get(message.to)!)}: ${escape(message.label)}`)).join('')
-      : figure.steps.map(step => listed(step, `${escape(ownerLabel.get(step.lane)!)}: ${escape(step.label)}`)).join('');
+    const useList = moves !== undefined
+      ? moves.map(message => listed(message, `${escape(ownerLabel.get(message.from)!)} → ${escape(ownerLabel.get(message.to)!)}: ${escape(message.label)}`)).join('')
+      : figure.kind === 'swimlane' ? figure.steps.map(step => listed(step, `${escape(ownerLabel.get(step.lane)!)}: ${escape(step.label)}`)).join('') : '';
     const tallyHead = figure.kind === 'sequence'
       ? `${counted(figure.participants.length, 'participant', 'participants')} and ${counted(figure.messages.length, 'message', 'messages')}`
+      : figure.kind === STATE_KIND ? `${counted(figure.states.length, 'state', 'states')} and ${counted(figure.transitions.length, 'transition', 'transitions')}`
       : `${counted(figure.lanes.length, 'lane', 'lanes')} and ${counted(figure.steps.length, 'step', 'steps')}`;
     figurePages.add(from);
-    figureStructures.push({ index, entry: figure.kind === 'sequence'
+    if (figure.kind === STATE_KIND) stateWidths.set(from, new Set([...(stateWidths.get(from) ?? []), width]));
+    figureStructures.push({ index, entry: figure.kind === STATE_KIND
+      ? { diagram: d.id, kind: STATE_KIND, page: from, laidOutPx: width, states: figure.states.map(st => st.id), transitions: figure.transitions.map(t => ({ id: t.id, from: t.from, to: t.to })) }
+      : figure.kind === 'sequence'
       ? { diagram: d.id, kind: 'sequence', page: from, laidOutPx: width, participants: figure.participants.map(p => p.id), messages: figure.messages.map(m => ({ id: m.id, from: m.from, to: m.to })) }
       : { diagram: d.id, kind: 'swimlane', page: from, laidOutPx: width, lanes: figure.lanes.map(l => l.id), steps: figure.steps.map(st => ({ id: st.id, lane: st.lane })) } });
     // A sequence or swimlane is a fragment target as a graph figure is (the index-and-task-routes change).
     if (local !== undefined) figureHomes.push({ id: d.id, title: d.title, home: { page: from, fragment: `figure-${d.id}`, label: 'Figure' } });
     const ids = figureIds(index);
-    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
+    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
       + `<div class="figure-forms" data-figure-width="${width}"><div class="diagram-scroll figure-drawing">${svg}</div><ol class="figure-stepper">${stepper}</ol></div>`
       + `${figureLegend(all.map(element => element.epistemic), 0, 0, 'as marked', tallyHead, figure.kind === 'swimlane')}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${ownerList}</ul><ol>${useList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid(figure))}</pre></details></details></figure>`;
   };
@@ -1256,13 +1436,17 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     figureStructures.push({ index, entry: { diagram: d.id, kind: figure.kind, page: from, ...entry } });
     if (local !== undefined) figureHomes.push({ id: d.id, title: d.title, home: { page: from, fragment: `figure-${d.id}`, label: 'Figure' } });
     const ids = figureIds(index);
-    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
+    return `<figure${curated} data-figure-kind="${figure.kind}"${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption><p class="diagram-relationship"><span class="eyebrow">${figure.kind}</span> ${escape(d.relationship)}</p>`
       + `<div class="figure-html">${form}</div>${figureLegend(all.map(element => element.epistemic), 0, 0, 'as marked', tallyHead)}`
       + `<details><summary>Read every component and relationship</summary>${ids.textOpen}${list}${ids.textClose}</details></figure>`;
   };
   const topicAttr = (id: string): string => ` data-topics="${escape((topics[id] ?? []).join(' '))}"`;
   const localPages = local?.pages ?? [];
-  const reserved = new Set(['index.html', 'contents.html', 'glossary.html', 'dossier.json', 'size-report.json', 'size-report.html', APPENDIX, LOCAL_MACHINE_VIEW, DERIVED_SITE_FILE, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, ...deepPaths.values(), ...sourcePaths.values(),
+  const accountParts = localPages.filter(localPage => localPage.report !== undefined && ACCOUNT_PART_PATHS.has(localPage.path));
+  const hasAccountReport = accountParts.length > 0;
+  const accountPaths = new Set(accountParts.map(part => part.path));
+  const standaloneLocalPages = localPages.filter(localPage => !accountPaths.has(localPage.path));
+  const reserved = new Set(['index.html', 'contents.html', 'glossary.html', 'dossier.json', 'size-report.json', 'size-report.html', APPENDIX, LOCAL_MACHINE_VIEW, DERIVED_SITE_FILE, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, ...(hasAccountReport ? [ACCOUNT_REPORT.path] : []), ...deepPaths.values(), ...sourcePaths.values(),
     ...poles.flatMap(pole => pole.path === null ? [] : [pole.path])]);
   for (const localPage of localPages) {
     if (!isDossierPagePath(localPage.path) || localPage.path.includes('/') || !localPage.path.endsWith('.html') || reserved.has(localPage.path)) throw new DossierRenderError('page-path-collision');
@@ -1288,21 +1472,25 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const cliffs = local?.derivedStructure !== undefined && local.limitsAndDefaults !== undefined ? { derived: local.derivedStructure, member: local.limitsAndDefaults } : undefined;
   // Version 2.80: the salience reference page, after the cliffs page, under the same condition on its own member.
   const salience = local?.derivedStructure !== undefined && local.salience !== undefined ? { derived: local.derivedStructure, member: local.salience } : undefined;
-  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE])];
+  // Version 2.70: the size and coverage reference page, after the salience page, under the same condition on its own member.
+  const sizeCoverage = local?.derivedStructure !== undefined && local.sizeMap !== undefined ? { derived: local.derivedStructure, member: local.sizeMap } : undefined;
+  // Version 2.73: the atlas member, on every render holding the size and coverage page, and its pages, after that page, where it is derived.
+  const atlas = sizeCoverage !== undefined && local?.atlas !== undefined ? local.atlas : undefined;
+  const atlasPages = atlas?.state === 'derived' ? atlas : undefined;
+  const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [
-    ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [], hue: null })),
+    ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [] })),
     ...poles.map(pole => ({
       title: pole.label,
       link: pole.path === null ? null : { path: pole.path, title: pole.label },
       dives: diveLinks.filter(dive => pole.sections.includes(dive.sectionId)),
-      hue: pole.hue,
     })),
-    ...[contentsLink, ...standaloneDives, glossaryLink, sourceIndexLink, ...(maps === undefined ? [] : COMPUTED_MAPS), ...referenceLinks]
-      .map(link => ({ title: link.title, link, dives: [], hue: null })),
+    ...[...(local === undefined ? [contentsLink] : []), ...standaloneDives, glossaryLink, sourceIndexLink, ...(maps === undefined ? [] : COMPUTED_MAPS), ...referenceLinks]
+      .map(link => ({ title: link.title, link, dives: [] })),
   ];
   // How the dossier was made stays apart from its subject. The appendix is the last page of the reading order.
-  const reportLinks = [...localPages, { path: 'size-report.html', title: 'Size report' }, ...(local === undefined ? [] : [{ path: APPENDIX, title: 'Appendix' }])];
+  const reportLinks = [...(hasAccountReport ? [ACCOUNT_REPORT] : []), ...standaloneLocalPages, { path: 'size-report.html', title: 'Size report' }, ...(local === undefined ? [] : [{ path: APPENDIX, title: 'Appendix' }])];
   const navigationLink = (from: string, link: DossierNavLink): string =>
     `<a href="${escape(href(from, link.path))}"${local !== undefined && from === link.path ? ' aria-current="page"' : ''}>${escape(link.title)}</a>`;
   const navigationItems = (from: string, links: readonly DossierNavLink[]): string =>
@@ -1314,7 +1502,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     if (group.link === null && group.dives.length === 0) return '';
     const label = group.link === null ? escape(group.title) : navigationLink(from, group.link);
     const dives = group.dives.length === 0 ? '' : `<ol class="pole-dive-links">${navigationItems(from, group.dives)}</ol>`;
-    return `<li${poleHueAttr(group.hue)}>${label}${dives}</li>`;
+    return `<li>${label}${dives}</li>`;
   }).join('');
   const nav = (from: string): string => `<span class="eyebrow">${escape(title)}</span><ol>${sidebarItems(from)}${reviewReport(from)}`;
   const readingOrder = [...readingGroups.flatMap(group => [...(group.link === null ? [] : [group.link]), ...group.dives]), ...reportLinks];
@@ -1334,21 +1522,33 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // The non-normative blocks a secret detector matched (version 2.65): each renders Syzygy's withheld sentence, so its part is promoted.
   const withheldFraming: ReadonlySet<string> = new Set(local === undefined ? [] : [...local.blocks].flatMap(([id, b]) => (b.marking === 'non-normative' && b.secretMatched === true ? [id] : [])));
   const holdsUnknown = (markup: string): boolean => unknownIn(markup, withheldFraming);
-  const unknownClaims = local === undefined || withheld ? 0 : [...local.blocks.values()].filter(b => b.marking === 'unknown').length
-    + draft.diagrams.filter(d => d.disposition.kind === 'produced').flatMap(d => [...d.nodes, ...d.edges, ...figureElements(d)]).filter(element => element.epistemic === 'unknown').length;
+  const diagramUnknowns = draft.diagrams.flatMap((diagram, index) => diagram.disposition.kind !== 'produced' ? []
+    : [...diagram.nodes, ...diagram.edges, ...figureElements(diagram)].filter(({ id, epistemic }) => epistemic === 'unknown'
+      && (systemMap === undefined || !viewsOf.has(id) || firstFigure(id)?.index === index)));
+  const unknownClaims = local === undefined || withheld ? 0
+    : [...local.blocks.values()].filter(b => b.marking === 'unknown').length + diagramUnknowns.length;
   const tally = [openQuestions === 0 ? '' : `${openQuestions} open question(s)`, unknownClaims === 0 ? '' : `${unknownClaims} Unknown claim(s)`].filter(part => part !== '');
   const runSentence = local === undefined ? '' : withheld
     ? 'The draft layer of this dossier is Unknown, so none of the agent\'s draft is shown; no human review is recorded.'
     : `This is a draft written by ${local.authoring?.tool ?? 'the operator\'s agent tool'} with ${local.authoring?.model ?? 'an operator-declared model'}; no human review is recorded.${tally.length === 0 ? '' : ` It has ${tally.join(' and ')}.`}`;
+  const runIdentifiers = reportIdentifiers(escape);
+  const reportRunSentence = hasAccountReport ? runIdentifiers.text(runSentence) : runSentence;
+  const reportRunRecords = runIdentifiers.details();
   const chrome: PageChrome | undefined = local === undefined ? undefined : {
     notice: withheld ? 'Operator-agent dossier — draft layer Unknown (unconsented-source-or-provider)' : 'Operator-agent editorial draft — not adopted; how it was made is stated below',
     // Dossier spec v1.5: one sentence of human text and a link to the appendix, which holds the disclosure in human form; the machine form
     // stays whole on every page, as these attributes read with the machine view.
-    disclosure: (path: string) => `<p class="run-sentence">${escape(runSentence)} <a href="${escape(href(path, APPENDIX))}">How this dossier was made, its counts and its open questions</a></p>`,
+    disclosure: (path: string) => {
+      const isCombinedReport = hasAccountReport && reportLinks.some(link => link.path === path);
+      const sentence = isCombinedReport ? reportRunSentence : runSentence;
+      const label = hasAccountReport ? 'Run disclosure and open questions' : 'How this dossier was made, its counts and its open questions';
+      return `<p class="run-sentence">${escape(sentence)} <a href="${escape(href(path, APPENDIX))}">${label}</a></p>`
+        + (isCombinedReport ? reportRunRecords : '');
+    },
     mainAttributes: `${local.draftLayer.state === 'editorial-draft'
       ? ` data-draft-state="editorial-draft" data-inference-model="${escape(local.draftLayer.inferenceProvenance.modelIdentity)}" data-inference-model-version="${escape(local.draftLayer.inferenceProvenance.modelVersion ?? 'not shown by the agent tool')}"`
       : ' data-draft-state="unknown" data-unknown-reason="unconsented-source-or-provider"'} data-disclosure-ids="${escape(local.disclosure.map(item => item.id).join(' '))}"`,
-    region: regionMarkup(local.reviewStatus, escape),
+    region: regionMarkup(local.reviewStatus, escape, hasAccountReport),
     pageTurn,
   };
 
@@ -1356,7 +1556,22 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const pages: { path: string; depth: number }[] = [];
   const claimsByPage: { page: string; id: string; epistemic: EpistemicMarking; unknownReason: string | null; v15?: ClaimMarks }[] = [];
   // A page citing a redacted file says once what the mark on its citations means (RFC7-34: a visual encoding is legended).
-  const legended = (path: string, main: string): string => narrative(path) ? `${depthLegend(depthPages.get(path))}${main}`
+  // A v22 draft's running example (version 2.66): the ribbon of a page that draws a step's paragraph or holds a section passed by, or
+  // nothing; and nothing anywhere until every narrative page is drawn, or where any step's paragraph is drawn on no page or another.
+  let ribbonsReady = false;
+  const ribbon = (path: string): string => {
+    const example = local?.runningExample;
+    if (!ribbonsReady || example === undefined || withheld) return '';
+    if (!example.steps.every(step => { const at = drawnAt.get(step.block) ?? []; return at.length > 0 && at.every(page => page === step.page); })) return '';
+    const passed = example.passedBy.includes(path);
+    if (!passed && !example.steps.some(step => step.page === path)) return '';
+    const items = example.steps.map((step, k) => step.page === path
+      ? `<li class="example-here"><a href="#block-${escape(step.block)}">Step ${k + 1}<span class="visually-hidden"> (on this page)</span></a></li>`
+      : `<li><a href="${escape(relativePath(path, step.page))}#block-${escape(step.block)}">Step ${k + 1}</a></li>`).join('');
+    return `<nav class="example-ribbon" aria-label="Running example"><p><span class="example-ribbon-label">Running example:</span> ${escape(example.title)}</p><ol>${items}</ol>`
+      + `${passed ? '<p class="example-passes-by">The running example does not pass through this page, by the authoring session\'s report.</p>' : ''}</nav>`;
+  };
+  const legended = (path: string, main: string): string => narrative(path) ? `${depthLegend(depthPages.get(path))}${ribbon(path)}${main}`
     : MAP_PATHS.has(path) ? `${MAP_READING_LEGEND}${main}`
     : testNames !== undefined && path === TEST_NAMES_PAGE.path ? `${TEST_NAMES_LEGEND}${main}`
     : roughEdges !== undefined && path === ROUGH_EDGES_PAGE.path ? `${ROUGH_EDGES_LEGEND}${main}`
@@ -1364,14 +1579,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     : releaseTimeline !== undefined && path === CHANGELOG_TIMELINE_PAGE.path ? `${CHANGELOG_TIMELINE_LEGEND}${main}`
     : cliffs !== undefined && path === CLIFFS_PAGE.path ? `${CLIFFS_LEGEND}${main}`
     : salience !== undefined && path === SALIENCE_PAGE.path ? `${SALIENCE_LEGEND}${main}`
+    : sizeCoverage !== undefined && path === SIZE_COVERAGE_PAGE.path ? `${SALIENCE_LEGEND}${main}`
     : local !== undefined && main.includes('class="redaction-mark"')
     ? `${main}<p class="redaction-legend"><span aria-hidden="true">†N</span> on a citation: N lines of that file are withheld by screening. Its source page marks where.</p>` : main;
   const deferredSourceLeaves = new Map<string, () => string>();
+  // A narrative page of a draft with a running example is drawn once every page has rendered its blocks, so its ribbon can see them all.
+  const deferredNarrative = new Map<string, () => string>();
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path))}${htmlFiguresCss(htmlFigurePages.get(path))}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}`, styles, subsectionPages.has(path));
-    if (typeof main === 'string') files.set(path, draw(main, mapCss));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+    if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
+    else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
       files.set(path, '');
       deferredSourceLeaves.set(path, () => {
@@ -1386,10 +1605,17 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // --- entry page
   const from = 'index.html';
   // The structure Syzygy derived from the pinned tree (version 2.3), in its own region at the end of the landing page's main content.
-  const derivedRegion = local?.derivedStructure === undefined ? '' : renderDerivedRegion(local.derivedStructure, maps !== undefined);
+  const derivedRegion = local?.derivedStructure === undefined ? '' : renderDerivedRegion(local.derivedStructure, maps !== undefined, asked);
   // The open questions: on the overview for a provider run; for an operator-agent run, on the appendix (v1.5), drawn there.
-  const openQuestionClaims = (at: string): string => withheld ? '' : draft.unresolved.map((item, index) => claim('aside', `unresolved/${index + 1}`, 'unknown',
-    `<strong>${escape(item.question)}</strong>: ${escape(item.reason)} ${marking('unknown')} <span class="asset-references">(${assetReferences(at, item.references)})</span>`)).join('');
+  const openQuestionClaims = (at: string): string => {
+    if (withheld) return '';
+    const identifiers = reportIdentifiers(escape);
+    const clean = at === APPENDIX && hasAccountReport ? identifiers.text : (value: string) => value;
+    const rows = draft.unresolved.map((item, index) => claim('aside', `unresolved/${index + 1}`, 'unknown',
+      `<strong>${escape(clean(item.question))}</strong>: ${escape(clean(item.reason))} ${marking('unknown')} <span class="asset-references">(${assetReferences(at, item.references)})</span>`));
+    return at === APPENDIX && hasAccountReport && rows.length > 0
+      ? `${reportList(rows.map(row => `<li>${row}</li>`), 'Open questions', escape)}${identifiers.details()}` : rows.join('');
+  };
   const unresolved = local === undefined ? openQuestionClaims(from) : '';
   const notGenerated = (id: string, kind: string): string => claim('aside', `not-generated/${id}`, 'unknown',
     `<strong>${escape(id)}</strong> (${escape(kind)}): not generated; the run stopped before it was written (${escape(stop!.shown)}). ${marking('unknown')}`,
@@ -1413,7 +1639,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       return `<div class="depth" data-depth="${depth}">${markup}</div>`;
     };
     const figures = draft.diagrams.map((d, i) => (d.home === undefined || (d.home.kind === 'deep-dive' && !deepPaths.has(d.home.id))) && d.sectionId === section.id
-      ? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('');
+      ? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('')
+      // A v26 deployment page with no placement of its own (version 2.77): the deployment view, after the figures whose home it is.
+      + deploymentOn('section', section.id)
+      + flamegraphsOn(from, 'section', section.id);
     const dives = draft.deepDives.filter(dive => dive.sectionId === section.id).map(dive => dive.disposition.kind === 'produced'
       ? `<li><a href="${escape(href(from, deepPaths.get(dive.id)!))}">Explore: ${escape(dive.title)}</a></li>` : `<li>${notice(from, dive.id, dive.disposition)}</li>`).join('');
     // An operator-agent section leads with its diagrams (syzygy-mea.10.4); the provider mode's bytes are pinned, so its figures follow.
@@ -1459,6 +1688,71 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const target = poleTarget(from, pole);
     return `<li${poleHueAttr(pole.hue)}><a href="${escape(target)}">${escape(pole.label)}</a><ul>${pole.sections.map(id => `<li><a href="${escape(sectionHref(from, id))}">${escape(draft.sections.find(section => section.id === id)!.title)}</a></li>`).join('')}</ul></li>`;
   }).join('')}</ol></nav>`;
+  const pillarRows = withheld || local?.pillars?.kind !== 'accounted' ? undefined : local.pillars.rows.map(row => {
+    if (row.disposition !== 'covered') return row;
+    const targets = row.sections.flatMap(id => {
+      const section = draft.sections.find(candidate => candidate.id === id && candidate.disposition.kind === 'produced');
+      return section === undefined || view.deferredSections.has(id) ? [] : [{ id, title: section.title, href: sectionHref(from, id) }];
+    });
+    const { sections: _sections, ...assignment } = row;
+    return targets.length === 0 ? { id: row.id, title: row.title, disposition: 'unknown' as const, reason: 'Section evidence is unresolved' }
+      : { ...assignment, targets, partial: row.partial || targets.length < row.sections.length };
+  });
+  const pillarMap = (): string => {
+    if (pillarRows === undefined) return '';
+    const rows = pillarRows.map(row => {
+      const identity = `pillar/${row.id}`;
+      let content: string;
+      if (row.disposition === 'covered') {
+        const targets = row.targets.map(({ href, title }) => `<li><a href="${escape(href)}">${escape(title)}</a></li>`).join('');
+        const qualification = row.partial ? '<p>Only sections with admitted supporting evidence are linked.</p>' : '';
+        content = claim('div', identity, 'inferred',
+          `<p>Sections assigned by the author. ${marking('inferred')}</p><ul>${targets}</ul>${qualification}`);
+      } else if (row.disposition === 'notApplicable') {
+        content = '<p>Not applicable</p>' + paragraph(from, row.reason, 'p');
+      } else {
+        content = claim('p', identity, 'unknown', `${escape(row.reason)} ${marking('unknown')}`, '',
+          row.reason === 'Reason withheld' ? 'excluded-content' : 'missing-evidence');
+      }
+      const flamegraphs = row.id === 'performance-and-cost' ? flamegraphsOn(from, 'pillar', 'performance-and-cost') : '';
+      return `<li data-pillar-id="${escape(row.id)}" data-pillar-disposition="${row.disposition}"><h3>${escape(row.title)}</h3>${content}${flamegraphs}</li>`;
+    }).join('');
+    return `<section id="pillar-map" data-reading-level="1"><h2>Pillar map</h2><ol>${rows}</ol></section>`;
+  };
+  const systemMapDeclarations = (from: string): string => {
+    if (systemMap === undefined) return '';
+    const { declarations, declarationReason } = systemMap.machine;
+    const facts = local?.manifestFacts?.state === 'derived' ? local.manifestFacts.facts : [];
+    const byId = new Map(facts.map(fact => [fact.id, fact]));
+    const rows = declarations.map(row => {
+      const fact = byId.get(row.fact);
+      const lead = `<li data-system-map-fact="${escape(row.fact)}">`;
+      if ('reason' in row) return `${lead}${escape(row.fact)} ${mapReason(row.reason)}</li>`;
+      const label = fact === undefined ? row.fact : `${fact.fact.replaceAll('-', ' ')} (${row.fact})`;
+      const link = systemMap.declarationLinks?.get(row.fact);
+      const source = link === undefined ? undefined : sourcePaths.get(link.sourceId);
+      if (link === undefined || source === undefined) throw new DossierRenderError('unquotable-source');
+      noteCitation(from, link.sourceId);
+      const path = href(from, source, lineFragment(link.sourceId, [{ start: link.start, end: link.end }]));
+      return `${lead}${escape(label)} <a href="#map-element-${escape(row.element)}" data-system-map-binding="${escape(row.element)}">Model part</a>`
+        + ` · <a href="${escape(path)}" data-system-map-citation="${escape(row.citation)}">Evidence in ${escape(fact?.path ?? '')}, ${escape(citationLabel([link]) ?? '')}</a></li>`;
+    }).join('');
+    return '<section aria-labelledby="system-map-declarations"><h3 id="system-map-declarations">Deployment declarations</h3>'
+      + '<p>The map accounts for the checked model and retained declarations from the screened revision.</p>'
+      + (declarationReason === null || declarationReason === undefined
+        ? '<p>The declaration derivation completed within its admitted sources.</p>' : `<p>${mapReason(declarationReason)}</p>`)
+      + (rows === '' ? '' : `<ol>${rows}</ol>`) + '</section>';
+  };
+  const systemMapNotice = (): string => {
+    if (systemMap === undefined) return '';
+    const { state, reason } = systemMap.machine;
+    if (state === 'drawn' || state === 'text-only') return '';
+    if (state === 'omitted') return '';
+    const disclosure = reason === null ? '' : `<p>${mapReason(reason)}</p>`;
+    return `<section aria-labelledby="system-map" data-system-map-state="${state}"><h2 id="system-map">System map</h2>${disclosure}</section>`;
+  };
+  const overviewComputedMaps = maps === undefined ? ''
+    : `<nav class="overview-computed-maps" aria-label="Computed maps"><h2>Computed maps</h2><ol>${COMPUTED_MAPS.map(m => `<li><a href="${m.path}">${m.title}</a></li>`).join('')}</ol></nav>`;
   // Claim ids are unique across the dossier, so each page's banner carries its own.
   const bannerFor = (claimId: string): string => stop === null ? '' : claim('aside', claimId, 'unknown',
     `<strong>Incomplete dossier.</strong> The run stopped (${escape(stop.shown)}) ${stop.lastStage === null ? 'before any stage completed' : `after the ${escape(stop.lastStage)} stage`}${view.drafted && view.review === null ? '; no fidelity review covers this draft, so every generated sentence is Unknown' : ''}. ${marking('unknown')}`,
@@ -1469,7 +1763,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const policy = claim('aside', 'draft-layer/policy-state', 'unknown',
       `<strong>The draft layer is Unknown (unconsented-source-or-provider).</strong> No part of the agent's draft is shown: under the owner's reading of RFC7-20 an operator-computed draft renders only while every condition holds, and ${why.length === 1 ? 'one does' : `${why.length} do`} not. ${marking('unknown')}<ul class="item-details">${why.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul> The source pages Syzygy read and screened, and how this run was made, remain readable.`,
       ' class="policy-state" data-unknown-reason="unconsented-source-or-provider"', 'unconsented-source-or-provider');
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${derivedRegion}`);
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${systemMapNotice()}${overviewComputedMaps}${derivedRegion}`);
   } else {
     termsShown.clear();
     place = 'Overview';
@@ -1486,12 +1780,17 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ? draft.diagrams.flatMap((entry, index) => entry.home?.kind === 'overview' ? [{ entry, index }] : []) : [];
     const heroDiagram = hero?.form === 'figure' ? overviewDiagrams.find(({ entry }) => entry.id === hero.diagram) : undefined;
     const lead = !view.drafted ? '' : hero?.form === 'omitted'
-      ? `<div data-hero="omitted"><p class="hero-omitted">The authoring session left out the overview figure, for the reason that follows.</p>${paragraph(from, hero.reason, 'p')}</div>`
+      ? `<div data-hero="omitted"${systemMap?.machine.state === 'omitted' ? ' id="system-map" data-system-map-state="omitted"' : ''}><p class="hero-omitted">The authoring session left out the overview figure, for the reason that follows.</p>${paragraph(from, hero.reason, 'p')}</div>`
       : heroDiagram === undefined ? '' : diagram(from, heroDiagram.entry, heroDiagram.index, true);
     heroRendered = lead !== '';
-    const overviewDrawn = lead + overviewDiagrams.filter((entry) => entry !== heroDiagram).map(({ entry, index }) => diagram(from, entry, index)).join('');
+    const textMap = systemMap?.machine.state === 'text-only' ? overviewDiagrams.find(({ entry }) => entry.id === systemMap.diagram) : undefined;
+    const architecture = (textMap === undefined ? systemMapNotice() : diagram(from, textMap.entry, textMap.index)) + systemMapDeclarations(from);
+    const overviewDrawn = lead + architecture
+      + overviewDiagrams.filter((entry) => entry !== heroDiagram && entry !== textMap).map(({ entry, index }) => diagram(from, entry, index)).join('');
+    const architectureCss = systemMap === undefined ? '' : ARCHITECTURE_CSS + [...architectureWidths].map(architectureWidthQuery).join('');
     const overviewFigures = overviewDrawn === '' ? '' : `<section id="overview-figures" data-reading-level="1" data-topics="">${overviewDrawn}</section>`;
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}</header>${overviewFigures}${poleMap}${sections}${missingList}${derivedRegion}`);
+    const legacyPillars = local?.pillars?.kind === 'legacy' ? '<p>Pillars not accounted</p>' : '';
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${overviewComputedMaps}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`, architectureCss);
   }
 
   // --- find by task (the index-and-task-routes change): the draft's task routes, right after the overview in the reading order. A step is a claim block and
@@ -1563,14 +1862,17 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     rank = 2;
     const parent = draft.sections.find(section => section.id === dive.sectionId)!;
     // A deep dive leads with the figures whose home it is, as a section does (syzygy-3efd.18).
-    const diveFigures = draft.diagrams.map((d, i) => d.home?.kind === 'deep-dive' && d.home.id === dive.id ? diagram(path, d, i) : '').join('');
+    const diveFigures = draft.diagrams.map((d, i) => d.home?.kind === 'deep-dive' && d.home.id === dive.id ? diagram(path, d, i) : '').join('')
+      + deploymentOn('deep-dive', dive.id);
     add(path, 1, dive.title, `<section id="deep-dive-${escape(dive.id)}" data-reading-level="2"${topicAttr(dive.id)}${sectionHue(dive.sectionId)}><span class="eyebrow">Deep dive · <a href="${escape(sectionHref(path, parent.id))}">${escape(parent.title)}</a></span><h1>${escape(dive.title)}</h1>${bannerFor(`run-stopped/dive/${dive.id}`)}${diveFigures}${dive.paragraphs.map(b => block(path, b)).join('')}</section>`);
   }
 
-  // --- contents
-  const contents = `<ol>${local === undefined ? '' : `<li><a href="${FIND_BY_TASK_PAGE}">Find by task</a></li><li><a href="${NAME_INDEX_PAGE}">Index</a></li>`}${(withheld ? [] : draft.sections).map(section => `<li><a href="${escape(sectionHref('contents.html', section.id))}">${escape(section.title)}</a>${draft.deepDives.some(dive => dive.sectionId === section.id && deepPaths.has(dive.id))
-    ? `<ol>${draft.deepDives.filter(dive => dive.sectionId === section.id && deepPaths.has(dive.id)).map(dive => `<li><a href="${escape(href('contents.html', deepPaths.get(dive.id)!))}">${escape(dive.title)}</a></li>`).join('')}</ol>` : ''}</li>`).join('')}<li><a href="glossary.html">Glossary</a></li><li><a href="sources/index.html">Sources</a></li>${maps === undefined ? '' : COMPUTED_MAPS.map(m => `<li><a href="${m.path}">${m.title}</a></li>`).join('')}${referenceLinks.map(link => `<li><a href="${link.path}">${link.title}</a></li>`).join('')}${local === undefined ? `${reportItems('contents.html')}</ol>` : `</ol><h2 id="about-this-run">${ABOUT_THIS_RUN}</h2><p>How this dossier was made, apart from what it says about the project.</p><ol>${reportItems('contents.html')}</ol>`}`;
-  add('contents.html', 1, 'Contents', `<section id="contents"><h1>Contents</h1>${contents}</section>`);
+  // --- contents (provider mode only; in operator-agent mode the persistent navigation provides the contents)
+  if (local === undefined) {
+    const contents = `<ol>${draft.sections.map(section => `<li><a href="${escape(sectionHref('contents.html', section.id))}">${escape(section.title)}</a>${draft.deepDives.some(dive => dive.sectionId === section.id && deepPaths.has(dive.id))
+      ? `<ol>${draft.deepDives.filter(dive => dive.sectionId === section.id && deepPaths.has(dive.id)).map(dive => `<li><a href="${escape(href('contents.html', deepPaths.get(dive.id)!))}">${escape(dive.title)}</a></li>`).join('')}</ol>` : ''}</li>`).join('')}<li><a href="glossary.html">Glossary</a></li><li><a href="sources/index.html">Sources</a></li>${reportItems('contents.html')}</ol>`;
+    add('contents.html', 1, 'Contents', `<section id="contents"><h1>Contents</h1>${contents}</section>`);
+  }
 
   // --- glossary: inventory terms, each an Inferred claim; for an operator-agent run, the understanding record's terminology
   const entries = local !== undefined ? [] : (view.inventory as { entries?: unknown } | null)?.entries;
@@ -1579,7 +1881,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const glossary = local !== undefined
     ? withheld ? '<p>The draft layer is Unknown, so the agent\'s terminology is not shown.</p>'
       : local.glossary.length === 0 ? '<p>The understanding record states no terms, so this glossary is empty.</p>'
-      : `<dl class="glossary">${local.glossary.map(term => `<dt id="term-${escape(term.id)}"><dfn>${escape(glossaryDisplayName(term.title ?? term.id))}</dfn></dt>${item('glossary.html', 'dd', { ...term, title: null })}`).join('')}</dl>`
+      : `<dl class="glossary">${local.glossary.map(term => `<dt id="term-${escape(term.id)}">${glossaryTitle(term)}</dt>${item('glossary.html', 'dd', { ...term, title: null })}`).join('')}</dl>`
     : !Array.isArray(entries)
     ? claim('p', 'glossary/not-generated', 'unknown', `No inventory was produced before the run stopped (${escape(stop!.shown)}), so this glossary is empty. ${marking('unknown')}`)
     : terms.length === 0
@@ -1592,7 +1894,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const nameIndex = local === undefined ? [] : buildNameIndex({
     // In reading order, whatever order the pages were drawn in: the introduction, the sections, the deep dives, the task routes.
     blocks: [0, 1, 2, 3].flatMap(stage => indexed.filter(block => block.rank === stage)),
-    terms: withheld ? [] : local.glossary.map(term => ({ id: term.id, name: term.title ?? term.id })),
+    // A v25 entry's term is its title as written (version 2.76); an earlier entry's handle takes its display spelling, as before.
+    terms: withheld ? [] : local.glossary.map(term => (term.term !== undefined ? { id: term.id, name: term.term, verbatim: true, ...(term.aliases === undefined ? {} : { aliases: term.aliases }) } : { id: term.id, name: term.title ?? term.id })),
     units: local.derivedStructure?.state === 'derived' ? local.derivedStructure.facts.flatMap(fact => fact.fact === 'top-level-unit' && fact.epistemic === 'observed' ? [fact.path] : []) : [],
     paths: [...new Set(quotable.map(source => source.path))].map(path => {
       const pieces = quotable.filter(source => source.path === path);
@@ -1685,8 +1988,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   let mapFigures: { readonly directories: number; readonly units: number; readonly ci: number; readonly infrastructure: number } | undefined;
   if (maps !== undefined) {
     const drawn = {
-      directories: directoryMap(maps.derived, maps.manifests), units: unitMap(maps.manifests, maps.derived), ci: ciMap(maps.manifests, maps.derived),
-      infrastructure: infrastructureMap(maps.manifests, maps.derived),
+      directories: directoryMap(maps.derived, maps.manifests, asked), units: unitMap(maps.manifests, maps.derived, asked), ci: ciMap(maps.manifests, maps.derived, asked),
+      infrastructure: infrastructureMap(maps.manifests, maps.derived, local?.deploymentView),
     };
     for (const m of COMPUTED_MAPS) {
       const map = drawn[m.map];
@@ -1707,27 +2010,55 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   if (cliffs !== undefined) add(CLIFFS_PAGE.path, 1, CLIFFS_PAGE.title, cliffsPage(cliffs.member, cliffs.derived.revision));
   // --- the salience reference page (version 2.80), after the cliffs page.
   if (salience !== undefined) add(SALIENCE_PAGE.path, 1, SALIENCE_PAGE.title, saliencePage(salience.member, salience.derived.revision));
+  // --- the size and coverage reference page (version 2.70), after the salience page.
+  if (sizeCoverage !== undefined) add(SIZE_COVERAGE_PAGE.path, 1, SIZE_COVERAGE_PAGE.title, sizeCoveragePage(sizeCoverage.member, sizeCoverage.derived.revision, atlas));
+  // --- the atlas pages (version 2.73), after the size and coverage page: the index, then each domain's pages in order.
+  if (atlasPages !== undefined && sizeCoverage !== undefined) {
+    add(ATLAS_PAGE.path, 1, ATLAS_PAGE.title, atlasIndexPage(atlasPages, sizeCoverage.derived.revision));
+    for (const page of atlasDomainPages(atlasPages)) add(page.path, 1, page.title, page.main);
+  }
 
-  // --- the operator-agent run's own pages: understanding, discovery, clarifications, executions, review
-  for (const localPage of localPages) {
+  // --- the operator-agent report and its four independently linkable accounts.
+  if (hasAccountReport) {
+    const account = accountParts.map(part => reportPart(part, 2, (entry, table) => reportItem(ACCOUNT_REPORT.path, entry, table), escape)).join('');
+    const links = accountParts.map(part => `<li><a href="#${escape(reportPartId(part.path))}">${escape(part.title)}</a></li>`).join('');
+    add(ACCOUNT_REPORT.path, 1, ACCOUNT_REPORT.title, `<div class="dossier-report"><h1>${ACCOUNT_REPORT.title}</h1>`
+      + reportLead('How the agent developed the dossier and what Syzygy checked at this render.', [
+        { label: 'Accounts available', value: accountParts.length },
+        { label: 'Open questions in the argument', value: withheld ? 'Unknown' : openQuestions },
+      ], escape)
+      + `<nav aria-label="On this page"><ul>${links}</ul></nav>${account}</div>`, REPORT_CSS);
+  }
+  for (const localPage of standaloneLocalPages) {
+    if (localPage.report !== undefined) {
+      add(localPage.path, 1, localPage.title, `<div class="dossier-report">${reportPart(localPage, 1, (entry, table) => reportItem(localPage.path, entry, table), escape)}</div>`, REPORT_CSS);
+      continue;
+    }
     const groups = localPage.groups.map(group => `<section id="${escape(group.id)}" data-reading-level="1" data-topics=""><h2>${escape(group.heading)}</h2><p class="group-note">${escape(group.note)}</p>${group.items.length === 0 ? `<p>${escape(group.empty)}</p>` : `<ul class="local-items">${group.items.map(entry => item(localPage.path, 'li', entry)).join('')}</ul>`}</section>`).join('');
     add(localPage.path, 1, localPage.title, `<section id="page-${escape(localPage.path.replace(/\.html$/u, ''))}" data-topics=""><h1>${escape(localPage.title)}</h1><p>${escape(localPage.intro)}</p>${groups}</section>`);
   }
   // --- the appendix (v1.5): the last page of the reading order, holding the run disclosure in human form, the counts and the open questions.
+  const reportDraftUnavailable = hasAccountReport && withheld;
   if (local !== undefined) {
     const counts = local.counts;
+    const draftCount = (value: number): number | string => reportDraftUnavailable ? 'Unknown' : value;
     const countRows: [string, string][] = counts === undefined ? [] : [
-      ['uncited-judgements', `Blocks the agent marks as its own judgement and that cite nothing: ${counts.uncitedJudgements}.`],
-      ['withheld-items', `Withheld items, whose every cited source screening withholds, shown Unknown in Syzygy's words: ${counts.withheldItems}.`],
-      ['withheld-excerpts', `Code excerpts withheld: ${counts.withheldExcerpts}.`],
+      ['uncited-judgements', `Blocks the agent marks as its own judgement and that cite nothing: ${draftCount(counts.uncitedJudgements)}.`],
+      ['withheld-items', `Withheld items, whose every cited source screening withholds, shown Unknown in Syzygy's words: ${draftCount(counts.withheldItems)}.`],
+      ['withheld-excerpts', `Code excerpts withheld: ${draftCount(counts.withheldExcerpts)}.`],
       ['withheld-inventory-entries', counts.withheldInventoryEntries === null ? 'Inventory entries withheld: Unknown, since no fidelity review counts at this render.' : `Inventory entries withheld, rendered nowhere: ${counts.withheldInventoryEntries}.`],
     ];
     const questions = hero === undefined ? openQuestionClaims(APPENDIX) : !withheld && draft.unresolved.length > 0
       ? `<p><a href="${href(APPENDIX, from, 'open-questions')}">Read the open questions in the overview.</a></p>` : '';
-    add(APPENDIX, 1, 'Appendix', `<section id="appendix"><h1>Appendix</h1><p>${escape(runSentence)}</p>`
-      + `<section id="appendix-disclosure" class="run-disclosure" aria-label="How this dossier was made"><h2>How this dossier was made</h2>${disclosureList(local.disclosure, escape)}<p>Syzygy can see only the marking: whether an unmarked claim rests on the agent's building or running of the project is the agent's report.</p></section>`
-      + `<section id="appendix-counts"><h2>Counts</h2><ul>${countRows.map(([id, words]) => `<li data-count="${id}">${escape(words)}</li>`).join('')}<li data-count="unknown-claims">${escape(`Unknown claims in the argument: ${unknownClaims}.`)}</li><li data-count="open-questions">${escape(`Open questions: ${openQuestions}.`)}</li></ul></section>`
-      + `<section id="appendix-questions"><h2>Open questions</h2>${questions === '' ? '<p>The draft records no open question.</p>' : questions}</section></section>`);
+    const knownQuestions = draftCount(openQuestions);
+    const knownClaims = draftCount(unknownClaims);
+    const lead = hasAccountReport ? reportLead('The run disclosure, the argument’s evidence counts and its open questions.', [
+      { label: 'Open questions', value: knownQuestions }, { label: 'Unknown claims', value: knownClaims },
+    ], escape) : '';
+    add(APPENDIX, 1, 'Appendix', `<section id="appendix"${hasAccountReport ? ' class="dossier-report"' : ''}><h1>Appendix</h1>${lead}<p>${escape(reportRunSentence)}</p>`
+      + `<section id="appendix-disclosure" class="run-disclosure" aria-label="${hasAccountReport ? 'Run disclosure' : 'How this dossier was made'}"><h2>${hasAccountReport ? 'Run disclosure' : 'How this dossier was made'}</h2>${disclosureList(local.disclosure, escape, hasAccountReport)}<p>Syzygy can see only the marking: whether an unmarked claim rests on the agent's building or running of the project is the agent's report.</p></section>`
+      + `<section id="appendix-counts"><h2>Counts</h2><ul>${countRows.map(([id, words]) => `<li data-count="${id}">${escape(words)}</li>`).join('')}<li data-count="unknown-claims">${escape(`Unknown claims in the argument: ${knownClaims}.`)}</li><li data-count="open-questions">${escape(`Open questions: ${knownQuestions}.`)}</li></ul></section>`
+      + `<section id="appendix-questions"><h2>Open questions</h2>${questions === '' ? `<p>${knownQuestions === 'Unknown' ? 'The draft is unavailable.' : 'The draft records no open question.'}</p>` : questions}</section></section>`, hasAccountReport ? REPORT_CSS : '');
   }
   if (local !== undefined) {
     const ids = claimsByPage.map(entry => entry.id);
@@ -1735,6 +2066,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   }
 
   // Late run pages can cite sources too. Keep source leaves in their original manifest order and draw their highlights after those references.
+  ribbonsReady = true;
+  for (const [path, draw] of deferredNarrative) files.set(path, draw());
   for (const [path, draw] of deferredSourceLeaves) files.set(path, draw());
   // Every zoom target was chosen as a figure this render draws (version 2.50); one the inertness guard turned into a notice would leave
   // links to a fragment no page carries, so the render is refused instead.
@@ -1757,11 +2090,25 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // An operator-agent report names a source page by its file, not its hashed route.
   const pageNames = new Map(local === undefined ? [] : quotable.map(source => [sourcePaths.get(source.sourceId)!, source.path]));
   const count = (value: number | null): string => value === null ? 'Unknown' : String(value);
-  files.set('size-report.html', page(`Size report — ${title}`, 'size-report.html', nav('size-report.html'), `<section id="size-report"><h1>Size report</h1>`
-    + `<p>What a reader loads before choosing where to go: the first reading level of <a href="index.html">the overview</a>, ${count(first.bytesThroughFirstLevel)} bytes and ${count(first.words)} words, of an entry page of ${first.entryPageBytes} bytes. All ${cost.pages.length} pages: ${cost.pages.reduce((n, p) => n + p.bytes, 0)} bytes. No budget is declared, so nothing here is within or over one.</p>`
-    + `<table><thead><tr><th>Link depth</th><th>Pages</th><th>Bytes</th><th>Words</th></tr></thead><tbody>${cost.perPageDepth.map(row => `<tr><td>${row.depth}</td><td>${row.pages}</td><td>${row.bytes}</td><td>${row.words}</td></tr>`).join('')}</tbody></table>`
-    + `<table><thead><tr><th>Page</th><th>Depth</th><th>Bytes</th><th>Words</th></tr></thead><tbody>${cost.pages.map(row => `<tr><td><a href="${escape(row.path)}"${local === undefined ? '' : ' style="overflow-wrap:anywhere"'}>${escape(pageNames.get(row.path) ?? row.path)}</a></td><td>${row.depth}</td><td>${row.bytes}</td><td>${Object.values(row.wordsByReadingLevel).reduce((n, w) => n + w, 0) + row.unlabelledWords}</td></tr>`).join('')}</tbody></table>`
-    + `<p>Measured from the rendered bytes by the evaluation harness's scanner. This page and size-report.json are not counted${local === undefined ? '' : ', and each page is measured without its review-status region and its glossary entries'}.</p></section>`, chrome));
+  const totalPageBytes = cost.pages.reduce((n, p) => n + p.bytes, 0);
+  const sizeLead = hasAccountReport ? reportLead('How much the overview asks of a reader and how large the rendered dossier is.', [
+    { label: 'Bytes through the first reading level', value: count(first.bytesThroughFirstLevel) },
+    { label: 'Words through the first reading level', value: count(first.words) },
+    { label: 'Entry page bytes', value: first.entryPageBytes },
+    { label: 'Measured pages', value: cost.pages.length },
+  ], escape) + `<p>The ${cost.pages.length} measured pages total ${totalPageBytes} bytes. No budget is declared. <a href="index.html">Open the overview</a>.</p>`
+    : `<p>What a reader loads before choosing where to go: the first reading level of <a href="index.html">the overview</a>, ${count(first.bytesThroughFirstLevel)} bytes and ${count(first.words)} words, of an entry page of ${first.entryPageBytes} bytes. All ${cost.pages.length} pages: ${totalPageBytes} bytes. No budget is declared, so nothing here is within or over one.</p>`;
+  const col = hasAccountReport ? ' scope="col"' : '';
+  const sizeRowHeader = (content: string): string => hasAccountReport ? `<th scope="row">${content}</th>` : `<td>${content}</td>`;
+  const sizeIdentifiers = reportIdentifiers(escape);
+  const sizePageName = (path: string): string => {
+    const name = pageNames.get(path) ?? path;
+    return escape(hasAccountReport ? sizeIdentifiers.text(name) : name);
+  };
+  files.set('size-report.html', page(`Size report — ${title}`, 'size-report.html', nav('size-report.html'), `<section id="size-report"${hasAccountReport ? ' class="dossier-report"' : ''}><h1>Size report</h1>${sizeLead}`
+    + `<table><thead><tr><th${col}>Link depth</th><th${col}>Pages</th><th${col}>Bytes</th><th${col}>Words</th></tr></thead><tbody>${cost.perPageDepth.map(row => `<tr>${sizeRowHeader(String(row.depth))}<td>${row.pages}</td><td>${row.bytes}</td><td>${row.words}</td></tr>`).join('')}</tbody></table>`
+    + `<table><thead><tr><th${col}>Page</th><th${col}>Depth</th><th${col}>Bytes</th><th${col}>Words</th></tr></thead><tbody>${cost.pages.map(row => `<tr>${sizeRowHeader(`<a href="${escape(row.path)}"${local === undefined ? '' : ' style="overflow-wrap:anywhere"'}>${sizePageName(row.path)}</a>`)}<td>${row.depth}</td><td>${row.bytes}</td><td>${Object.values(row.wordsByReadingLevel).reduce((n, w) => n + w, 0) + row.unlabelledWords}</td></tr>`).join('')}</tbody></table>${sizeIdentifiers.details()}`
+    + `<p>Measured from the rendered bytes by the evaluation harness's scanner. This page and size-report.json are not counted${local === undefined ? '' : ', and each page is measured without its review-status region and its glossary entries'}.</p></section>`, chrome, '', hasAccountReport ? REPORT_CSS : ''));
   // The kept record, published byte for byte; none where no derived record is in force for this render.
   if (local?.derivedStructure?.state === 'derived') files.set(DERIVED_SITE_FILE, local.derivedStructure.recordText);
   if (local !== undefined) {
@@ -1771,18 +2118,25 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       format: 'polaris-dossier-local-machine-view/1',
       title,
       draftLayer: local.draftLayer,
+      ...(chartView === undefined || withheld ? {} : { quantitativeCharts: chartView }),
+      ...(flamegraphView === undefined ? {} : { profileFlamegraphs: flamegraphView }),
+      ...(pillarRows === undefined ? {} : { pillars: pillarRows.map(row => ({
+        ...row, marking: row.disposition === 'unknown' ? 'unknown' : 'inferred',
+      })) }),
       disclosure: local.disclosure,
       reviewStatus: local.reviewStatus,
       ...(local.thesisBasis === undefined ? {} : { thesisBasis: { value: local.thesisBasis.value, declaredBy: 'the authoring session', label: 'Inferred', lineRendered: local.thesisBasis.lineRendered } }),
       ...(hero === undefined ? {} : { hero: { form: hero.form, diagram: !withheld && hero.form === 'figure' ? hero.diagram : null, rendered: heroRendered } }),
       ...(local.derivedStructure === undefined ? {} : { derivedStructure: derivedMachine(local.derivedStructure) }),
-      ...(maps === undefined || mapFigures === undefined ? {} : { computedMaps: computedMapsMachine(maps.derived, maps.manifests, mapFigures) }),
+      ...(maps === undefined || mapFigures === undefined ? {} : { computedMaps: computedMapsMachine(maps.derived, maps.manifests, mapFigures, local?.deploymentView) }),
       ...(testNames === undefined ? {} : { testNames: testNamesMachine(testNames.member) }),
       ...(roughEdges === undefined ? {} : { roughEdges: roughEdgesMachine(roughEdges.member) }),
       ...(docsAndCode === undefined ? {} : { docsAndCode: docsAndCodeMachine(docsAndCode.member) }),
       ...(releaseTimeline === undefined ? {} : { changelogTimeline: changelogTimelineMachine(releaseTimeline.member) }),
       ...(cliffs === undefined ? {} : { limitsAndDefaults: cliffsMachine(cliffs.member) }),
       ...(salience === undefined ? {} : { salience: salienceMachine(salience.member) }),
+      ...(sizeCoverage === undefined ? {} : { sizeMap: sizeCoverageMachine(sizeCoverage.member) }),
+      ...(atlas === undefined ? {} : { atlas: atlasMachine(atlas) }),
       // Present only for a render holding a sequence or swimlane figure (version 2.5), so every other machine view keeps its bytes.
       ...(figureStructures.length === 0 ? {} : { figureStructures: [...figureStructures].sort((a, b) => a.index - b.index).map(({ entry }) => entry) }),
       // Present only for a schema-v9 draft (version 2.19): each graph edge as drawn, with its relation and witness state. A witnessed edge is
@@ -1790,7 +2144,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ...(local.edgeRelations === undefined ? {} : { edges: [...relationEdges].sort((a, b) => a.index - b.index).map(({ entry }) => entry) }),
       // Present only for a schema-v12 draft (version 2.24): its model, each element and relationship once, with the views selecting it and,
       // for a relationship, the witness state a rule gave it at this render, null where no rule decides it.
-      ...(local.model === undefined ? {} : { model: {
+      ...(systemMap === undefined ? {} : { systemMap: systemMap.machine }),
+      ...(local.model === undefined || systemMap !== undefined && withheld ? {} : { model: {
         elements: local.model.elements.map(e => ({ id: e.id, type: e.type, parent: e.parent, views: e.views })),
         relationships: local.model.relationships.map(r => ({ id: r.id, from: r.from, to: r.to, relation: r.relation, basis: r.basis, views: r.views, witness: local.edgeRelations?.get(r.id)?.witness ?? null })),
       } }),
@@ -1804,8 +2159,16 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         names: nameIndex.map(entry => ({ kind: entry.kind, name: entry.name, home: entry.home === null ? null : { page: entry.home.page, fragment: entry.home.fragment }, blocks: entry.blocks.map(target => ({ page: target.page, fragment: target.fragment })), ...(entry.namedBy === undefined ? {} : { namedBy: entry.namedBy }) })) },
       quotations,
       sources: quotable.map(source => ({ sourceId: source.sourceId, page: sourcePaths.get(source.sourceId)!, anchor: local.sourceAnchors.get(source.sourceId)!, ...(source.redaction === undefined ? {} : { redaction: { redactionClass: source.redaction.redactionClass, withheldLines: source.redaction.withheldLines } }) })),
-      localPages: localPages,
-      ...(local.counts === undefined ? {} : { counts: local.counts }),
+      localPages: localPages.map(({ report: _report, groups, ...localPage }) => ({
+        ...localPage,
+        groups: groups.map(({ columns: _columns, items, ...group }) => ({
+          ...group,
+          items: items.map(({ identifiers: _identifiers, ...entry }) => entry),
+        })),
+      })),
+      ...(local.counts === undefined ? {} : { counts: reportDraftUnavailable ? {
+        ...local.counts, uncitedJudgements: null, withheldItems: null, withheldExcerpts: null,
+      } : local.counts }),
       ...(local.withheldElements === undefined || local.withheldElements.size === 0 ? {} : { withheldElements: Object.fromEntries(local.withheldElements) }),
     }, null, 2)}\n`);
   }
@@ -1816,8 +2179,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
  * check step, which measures figure fit with it (syzygy-3efd.20). The layout reads identities and edges only, never labels, so a
  * withheld element's replaced label at render changes no width, and check's width depends on the draft's bytes alone. It throws for a
  * figure the site would not draw (one that is not inert), whose fit is then Unknown. */
-export function figureLaidOutWidth(figure: Parameters<typeof renderDiagramSvg>[0]
+export function figureLaidOutWidth(figure: (Parameters<typeof renderDiagramSvg>[0] & { readonly architecture?: true })
   | ({ readonly kind: 'sequence' } & Parameters<typeof renderSequenceSvg>[0]) | ({ readonly kind: 'swimlane' } & Parameters<typeof renderSwimlaneSvg>[0])
+  | ({ readonly kind: typeof STATE_KIND } & Parameters<typeof renderStateSvg>[0])
   | { readonly kind: typeof CONTAINMENT_KIND; readonly groups: readonly ContainmentClaim[] }): number {
   if ('kind' in figure && figure.kind === CONTAINMENT_KIND) {
     assertInertSvg(renderContainmentSvg(figure.groups, 0, escape));
@@ -1828,13 +2192,19 @@ export function figureLaidOutWidth(figure: Parameters<typeof renderDiagramSvg>[0
     assertInertSvg(renderSequenceSvg(figure, 0, escape));
     return layoutSequence(figure.participants, figure.messages).width;
   }
+  // A state figure's drawing is its laid-out width, W = 464 + 20 L (version 2.67).
+  if ('kind' in figure && figure.kind === STATE_KIND) {
+    assertInertSvg(renderStateSvg(figure, 0, escape));
+    return layoutState(figure.states, figure.transitions).width;
+  }
   if ('kind' in figure && figure.kind === 'swimlane') {
     assertInertSvg(renderSwimlaneSvg(figure, 0, escape));
     return layoutSwimlane(figure.lanes, figure.steps).width;
   }
-  const graph = figure as Parameters<typeof renderDiagramSvg>[0];
-  assertInertSvg(renderDiagramSvg(graph, 0, escape, READABLE_SPACING));
-  return layoutDiagram(graph.nodes, graph.edges, READABLE_SPACING).width;
+  const graph = figure as Parameters<typeof renderDiagramSvg>[0] & { readonly architecture?: true };
+  const spacing = graph.architecture === true ? ARCHITECTURE_SPACING : READABLE_SPACING;
+  assertInertSvg(renderDiagramSvg(graph, 0, escape, spacing));
+  return layoutDiagram(graph.nodes, graph.edges, spacing).width;
 }
 
 /** An operator-agent run's site: what the `syzygy` CLI injects into the dossier render step. */
@@ -1909,7 +2279,7 @@ function baseLegend(drawn: readonly EpistemicMarking[], own: readonly EpistemicM
 const figureElements = (d: DraftDiagram): readonly DraftFigureElement[] => d.figure === undefined ? []
   : d.figure.kind === 'record' ? d.figure.fields : d.figure.kind === 'stack' ? d.figure.layers : d.figure.kind === 'timeline' ? d.figure.events
   : d.figure.kind === 'matrix' ? [...d.figure.columns, ...d.figure.rows, ...d.figure.rows.flatMap(row => row.cells)]
-  : d.figure.kind === CONTAINMENT_KIND ? containmentClaims(d.figure.groups) : d.figure.kind === 'sequence' ? [...d.figure.participants, ...d.figure.messages] : [...d.figure.lanes, ...d.figure.steps];
+  : d.figure.kind === CONTAINMENT_KIND ? containmentClaims(d.figure.groups) : d.figure.kind === 'sequence' ? [...d.figure.participants, ...d.figure.messages] : d.figure.kind === STATE_KIND ? [...d.figure.states, ...d.figure.transitions] : [...d.figure.lanes, ...d.figure.steps];
 
 /** The style rules a page carries only where a sequence or swimlane figure renders its two forms (version 2.5), so every other page keeps
  * its bytes. The `figure-forms` box is a size container; it displays its drawing while it is at least the drawing's laid-out width W wide
@@ -1942,9 +2312,38 @@ const CONTAINMENT_QUERY_CSS = tokens.containmentFormWidths.map(w => `@container 
 const FIGURE_FORMS_CSS = '.figure-forms{container-type:inline-size}';
 /** The figure-kind style rules a page carries (versions 2.5 and 2.23): the stepper's where a sequence or swimlane renders its two forms,
  * the outline's where a containment does, and neither where none does, so a page without a containment keeps its bytes. */
-export function figureKindsCss(stepper: boolean, containment: boolean): string {
-  if (!containment) return stepper ? FIGURE_KINDS_CSS : '';
-  return stepper ? `${FIGURE_KINDS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}` : `${FIGURE_FORMS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}`;
+/** The rule a page holding a v24 figure's question carries once, after its figures' kinds' rules (version 2.74). */
+export const FIGURE_QUESTION_CSS = '.figure-question{display:block;font-weight:normal;color:var(--muted)}';
+const QUESTION_SPAN_OPEN = '<span class="figure-question">';
+/** A figure's question as its caption holds it, escaped as HTML text. */
+const questionSpan = (question: string): string => `${QUESTION_SPAN_OPEN}${escape(question)}</span>`;
+/** The fixed questions of the figures Syzygy draws itself in a v24 draft's dossier (version 2.74), by kind: literals of the requirement. */
+export const FIXED_FIGURE_QUESTIONS = Object.freeze({
+  code: 'What do these lines of the file say?',
+  derived: 'What does the repository hold at its top level?',
+  directories: 'What are the repository\'s top-level directories?',
+  units: 'Which packages and modules does this place declare?',
+  ci: 'Which jobs does this workflow run, and what does each need?',
+  deployment: 'What does the repository declare it deploys, and what depends on what?',
+});
+export function figureKindsCss(stepper: boolean, containment: boolean, stateWidths: readonly number[] = []): string {
+  const kinds = !containment ? (stepper ? FIGURE_KINDS_CSS : '')
+    : stepper ? `${FIGURE_KINDS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}` : `${FIGURE_FORMS_CSS}${CONTAINMENT_OUTLINE_CSS}${CONTAINMENT_QUERY_CSS}`;
+  return stateWidths.length === 0 ? kinds : `${kinds}${stateFigureCss(stateWidths)}`;
+}
+
+/** One state figure width's rule (version 2.67): below its laid-out width W the box shows the stepper in place of the drawing. */
+const stateWidthQuery = (width: number): string => `@container (width < ${width}px){.figure-forms[data-figure-width="${width}"]>.figure-drawing{display:none}.figure-forms[data-figure-width="${width}"]>.figure-stepper{display:block}}`;
+
+/** What a page holding a state figure carries after the stepper's rules (version 2.67): one width rule for each laid-out width W a state
+ * figure on it draws, once and in increasing order, the rule the stepper's own widths take; then the badges' and the key's rules. A badge is
+ * filled, so it stands over the line it sits on, and drawn in its transition's line style, on its line and in the key alike. No other page
+ * carries any of them, so a page with no state figure keeps its bytes. */
+export function stateFigureCss(widths: readonly number[]): string {
+  return [...new Set(widths)].sort((a, b) => a - b).map(stateWidthQuery).join('')
+    + `.figure-drawing circle.badge{fill:var(--panel);stroke:var(--muted);stroke-width:${tokens.line.svgLabel}}`
+    + `.figure-drawing .inferred>circle.badge{stroke-dasharray:${tokens.dash.inferred}}.figure-drawing .unknown>circle.badge{stroke-dasharray:${tokens.dash.unknown}}`
+    + '.figure-drawing text.badge-number{fill:var(--muted)}';
 }
 
 /** The HTML figure kinds' rules (version 2.64). Every form's: the `figure-html` box is a size container whose text is the 13 px figure text,
@@ -1983,6 +2382,26 @@ export const SUBSECTION_CSS = `.subsection{margin:${tokens.spacing.section} ${to
   + `.page-contents-title{margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.tight};font-weight:${tokens.type.strongWeight}}`
   + `.page-contents ol{margin:${tokens.spacing.tight} ${tokens.spacing.none};padding-left:${tokens.spacing.legendInset}}`;
 
+/** A page's path written relative to the page `from` (version 2.66): `poles/1.html` from `index.html`, `../index.html` from a Pole's page
+ * and `1.html` from another Pole's page. */
+export const relativePath = (from: string, to: string): string => {
+  const dir = from.split('/').slice(0, -1), parts = to.split('/');
+  let shared = 0;
+  while (shared < dir.length && shared < parts.length - 1 && dir[shared] === parts[shared]) shared += 1;
+  return [...dir.slice(shared).map(() => '..'), ...parts.slice(shared)].join('/');
+};
+/** The running example's ribbon (version 2.66), carried only by a page holding one: the 13 px figure text, one line of links wrapping in
+ * the column, no underline but on the items of the steps this page draws, which are also set in weight. */
+export const RIBBON_CSS = `.example-ribbon{display:flex;flex-wrap:wrap;align-items:baseline;gap:${tokens.spacing.tight} ${tokens.spacing.small};min-width:${tokens.spacing.none};`
+  + `margin:${tokens.spacing.small} ${tokens.spacing.none};font-size:${tokens.type.figureStepper};line-height:${tokens.type.bodyLeading};overflow-wrap:anywhere}`
+  + `.example-ribbon p,.example-ribbon ol{margin:${tokens.spacing.none};padding:${tokens.spacing.none}}`
+  + `.example-ribbon ol{display:flex;flex-wrap:wrap;gap:${tokens.spacing.tight} ${tokens.spacing.small};list-style:none;min-width:${tokens.spacing.none}}`
+  + `.example-ribbon-label{font-weight:${tokens.type.strongWeight}}.example-ribbon a{text-decoration:none}`
+  + `.example-ribbon .example-here a{font-weight:${tokens.type.strongWeight};text-decoration:underline}.example-passes-by{flex-basis:${tokens.length.full};color:var(--muted)}`;
+/** An analogy (version 2.66), carried only by a page holding one: a ruled box, its frame and its limit heading in the 13 px figure text. */
+export const ANALOGY_CSS = `.analogy{border:${tokens.line.hairline} solid var(--line);padding:${tokens.spacing.medium} ${tokens.spacing.standard};margin:${tokens.spacing.standard} ${tokens.spacing.none}}`
+  + `.analogy-frame,.analogy-limit-head{font-size:${tokens.type.figureStepper};margin:${tokens.spacing.none} ${tokens.spacing.none} ${tokens.spacing.small}}`
+  + `.analogy-limit-head{font-weight:${tokens.type.strongWeight};margin-top:${tokens.spacing.small}}`;
 /** The reading-depth rules (REQ-polaris-generation-034 version 2.65), carried only by a page holding a depth wrapper: a chosen depth hides
  * the deeper wrappers and shows its state sentence, the chosen link is outlined, and print shows every depth. */
 /** Whether a part of a v21 section renders an Unknown (version 2.65), and so is promoted to depth 1: where an element of it carries
@@ -2051,7 +2470,7 @@ const unknownWords: Readonly<Record<'missing' | 'unusable' | 'unknown', string>>
 /** The derived-structure region (REQ-polaris-generation-034 version 2.3): the figure Syzygy computes from the kept record, never from the
  * draft, with its caption, note, drawing, legend and tally, and every fact in a collapsed list; or, with no record in force, the heading
  * and the Unknown sentence alone. Every value here is Syzygy's; every path is escaped text. */
-export function renderDerivedRegion(derived: LocalDerivedStructure, mapsLine = false): string {
+export function renderDerivedRegion(derived: LocalDerivedStructure, mapsLine = false, asked = false): string {
   const head = '<section id="derived-structure" data-reading-level="1" data-topics=""><h2>Derived by Syzygy: top-level directories</h2>';
   // Version 2.9: the region ends, inside it, with the line linking the computed maps wherever the render draws them.
   const end = `${mapsLine ? DERIVED_MAPS_LINE : ''}</section>`;
@@ -2071,8 +2490,8 @@ export function renderDerivedRegion(derived: LocalDerivedStructure, mapsLine = f
   const notes = `${notDrawn === 0 ? '' : `<p class="derived-more">${notDrawn === 1 ? '1 more top-level directory is' : `${notDrawn} more top-level directories are`} listed below and not drawn.</p>`}`
     + `${derived.unitsNotListed === 0 ? '' : `<p class="derived-more">${derived.unitsNotListed === 1 ? '1 more top-level directory is' : `${derived.unitsNotListed} more top-level directories are`} counted and not listed.</p>`}`;
   const legend = figureLegend([...nodes, ...edges].map(element => element.epistemic), nodes.length, edges.length, 'derived by Syzygy');
-  return `${head}<figure class="derived-figure" data-visual-provenance="computed" data-derived-record="${record}"><figcaption id="diagram-title-derived">Derived by Syzygy from the pinned tree</figcaption>`
-    + `${derivedNote(derived)}<div class="diagram-scroll">${svg}</div>${notes}${legend}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived">${derivedEntries(derived)}</ul></details></figure>${end}`;
+  return `${head}<figure class="derived-figure" data-visual-provenance="computed" data-derived-record="${record}"><figcaption id="diagram-title-derived">Derived by Syzygy from the pinned tree${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.derived) : ''}</figcaption>`
+    + `${derivedNote(derived)}<div class="diagram-scroll">${svg}</div>${notes}${legend}${basisNote(derivedBasis(derived))}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived">${derivedEntries(derived, derivedBasis(derived))}</ul></details></figure>${end}`;
 }
 
 /** The machine view's `derivedStructure` member: beside and outside `reviewStatus`. */
@@ -2115,7 +2534,7 @@ export const DERIVED_MAPS_LINE = `<p class="derived-maps">Computed maps: ${COMPU
  * and a map whose layers would lay out wider is stacked, a plain chain of three or more among them since syzygy-3efd.66. */
 export const MAP_SPACING = { ...READABLE_SPACING, stackWiderThan: 648 } as const;
 /** How many boxes a map drawing may hold, and how many directories, packages or modules one figure takes beside its place's box. */
-export const MAP_MAX_BOXES = 25;
+export const MAP_MAX_BOXES = COMPUTED_MAP_MAX_BOXES;
 const MAP_CHUNK = 12;
 const MAP_MAX_JOBS = 24;
 
@@ -2131,8 +2550,10 @@ type MapMarking = 'observed' | 'inferred' | 'unknown';
 export interface MapBox { readonly id: string; readonly label: string; readonly epistemic: MapMarking; readonly attributes: string }
 export interface MapArrow extends MapBox { readonly from: string; readonly to: string }
 
-/** One map figure: caption, the two forms, legend and tally. Throws where it would hold more than `MAP_MAX_BOXES` boxes or is not inert. */
-export function mapFigure(map: string, index: string, caption: string, boxes: readonly MapBox[], arrows: readonly MapArrow[]): { readonly html: string; readonly width: number } {
+/** One map figure: caption, the two forms, legend and tally. Throws where it would hold more than `MAP_MAX_BOXES` boxes or is not inert.
+ * `oneForm` (the deployment view on a deployment page, version 2.77): its drawing then its text form, both always shown, with no container
+ * and so no map style rule. */
+export function mapFigure(map: string, index: string, caption: string, boxes: readonly MapBox[], arrows: readonly MapArrow[], question?: string, oneForm = false): { readonly html: string; readonly width: number } {
   if (boxes.length === 0 || boxes.length > MAP_MAX_BOXES) throw new DossierRenderError('not-renderable');
   const attributes = new Map([...boxes, ...arrows].map(element => [element.id, element.attributes]));
   const diagram = { nodes: boxes, edges: arrows };
@@ -2142,13 +2563,16 @@ export function mapFigure(map: string, index: string, caption: string, boxes: re
   const shown = (element: MapBox): string => escape(`${element.label}${element.epistemic === 'unknown' ? ' ?' : ''}`);
   const byId = new Map(boxes.map(box => [box.id, box]));
   const touched = new Set(arrows.flatMap(arrow => [arrow.from, arrow.to]));
-  const items = arrows.map(arrow => `<li class="${arrow.epistemic}"><span class="map-head">${shown(byId.get(arrow.from)!)}</span> ${shown(arrow)} ${shown(byId.get(arrow.to)!)}</li>`).join('')
-    + boxes.filter(box => !touched.has(box.id)).map(box => `<li class="${box.epistemic}"><span class="map-head">${shown(box)}</span></li>`).join('');
+  // In the one form no style rule reaches `li.inferred`, so an Inferred item ends with words that say so (R42-CODE N1).
+  const marked = (element: MapBox | MapArrow): string => (oneForm && element.epistemic === 'inferred' ? ' (inferred)' : '');
+  const items = arrows.map(arrow => `<li class="${arrow.epistemic}"><span class="map-head">${shown(byId.get(arrow.from)!)}</span> ${shown(arrow)} ${shown(byId.get(arrow.to)!)}${marked(arrow)}</li>`).join('')
+    + boxes.filter(box => !touched.has(box.id)).map(box => `<li class="${box.epistemic}"><span class="map-head">${shown(box)}</span>${marked(box)}</li>`).join('');
   const legend = figureLegend([...boxes, ...arrows].map(element => element.epistemic), boxes.length, arrows.length, 'derived by Syzygy');
   return {
     width,
-    html: `<figure class="computed-map" data-visual-provenance="computed" data-map="${map}"><figcaption id="diagram-title-${index}">${escape(caption)}</figcaption>`
-      + `<div class="map-forms" data-figure-width="${width}"><div class="diagram-scroll map-drawing">${svg}</div><ol class="map-list" id="diagram-text-${index}">${items}</ol></div>${legend}</figure>`,
+    html: `<figure class="computed-map" data-visual-provenance="computed" data-map="${map}"><figcaption id="diagram-title-${index}">${escape(caption)}${question === undefined ? '' : questionSpan(question)}</figcaption>`
+      + (oneForm ? `<div class="diagram-scroll">${svg}</div><ol class="deployment-list" id="diagram-text-${index}">${items}</ol>${legend}</figure>`
+        : `<div class="map-forms" data-figure-width="${width}"><div class="diagram-scroll map-drawing">${svg}</div><ol class="map-list" id="diagram-text-${index}">${items}</ol></div>${legend}</figure>`),
   };
 }
 
@@ -2165,8 +2589,12 @@ function derivedUnknownSentence(derived: Extract<LocalDerivedStructure, { state:
 }
 const derivedNote = (derived: Extract<LocalDerivedStructure, { state: 'derived' }>): string =>
   `<p class="derived-note">Derived by Syzygy from the paths and modes of the tree at revision ${escape(derived.recordRevision)}, listed at ${escape(derived.capturedAt)}, by rule top-level-unit version 1. No file body, size or object id was read. Current for that revision only.</p>`;
-/** Each fact's entry, as the region's list and the directory map's list both hold it. */
-function derivedEntries(derived: Extract<LocalDerivedStructure, { state: 'derived' }>): string {
+/** The basis of the derived facts' counts (version 2.101, syzygy-5dhm.146): rule top-level-unit over every file the tree lists. The region
+ * (on the overview alone) and the directory map's page each carry the note once, so both lists hold the same entries. */
+const derivedBasis = (derived: Extract<LocalDerivedStructure, { state: 'derived' }>): Basis =>
+  ({ id: 'derived-facts', rules: [{ rule: 'top-level-unit', ruleVersion: 1 }], revision: derived.recordRevision, population: 'tree' });
+/** Each fact's entry, as the region's list and the directory map's list both hold it, ending with its basis marker. */
+function derivedEntries(derived: Extract<LocalDerivedStructure, { state: 'derived' }>, basis: Basis): string {
   const record = `sha256:${derived.sha256}`;
   const files = (n: number): string => counted(n, 'file', 'files');
   const said = (fact: LocalDerivedFact): string => fact.fact === 'tree-root' ? `Repository root: ${files(fact.count ?? 0)} at the root.`
@@ -2176,7 +2604,7 @@ function derivedEntries(derived: Extract<LocalDerivedStructure, { state: 'derive
     : `Evidence: label Unknown; reason ${fact.unknownReason}; derived by Syzygy by rule ${fact.rule} version ${fact.ruleVersion}; source path ${fact.path}; record ${record}.`;
   return derived.facts.map(fact => `<li data-derived-id="${escape(fact.id)}" data-derived-fact="${fact.fact}" data-epistemic="${fact.epistemic}"${fact.unknownReason === null ? '' : ` data-unknown-reason="${fact.unknownReason}"`}`
     + ` data-derived-rule="${escape(fact.rule)}" data-derived-rule-version="${fact.ruleVersion}" data-derived-path="${escape(fact.path)}" data-derived-record="${record}" data-derived-revision="${escape(derived.recordRevision)}">`
-    + `${escape(said(fact))} <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> ${escape(evidence(fact))}</span></li>`).join('');
+    + `${escape(said(fact))} <span class="derived-mark">Derived by Syzygy</span><span class="visually-hidden ev"> ${escape(evidence(fact))}</span>${basisMark(basis)}</li>`).join('');
 }
 
 const derivedIdAttributes = (fact: LocalDerivedFact): string => ` data-derived-id="${escape(fact.id)}"${fact.unknownReason === null ? '' : ` data-unknown-reason="${fact.unknownReason}"`}`;
@@ -2187,7 +2615,7 @@ const mapSection = (map: string, title: string, body: string): string => `<secti
 
 /** The directory map: the derived structure the region states, with the coverage the render re-derives from the tree, and after it the
  * render's member's coverage remainder (infrastructure recognizers), which rests on the member alone. */
-export function directoryMap(derived: LocalDerivedStructure, member: LocalManifestFacts): MapPage {
+export function directoryMap(derived: LocalDerivedStructure, member: LocalManifestFacts, asked = false): MapPage {
   const remainder = coverageRemainder(member, derived.revision);
   if (derived.state !== 'derived') return { main: `${mapSection('directories', 'Directory map', derivedUnknownSentence(derived))}${remainder}`, widths: [], figures: 0 };
   const t = derived.tree;
@@ -2211,10 +2639,10 @@ export function directoryMap(derived: LocalDerivedStructure, member: LocalManife
       const arrow = contains.get(fact.id);
       return arrow === undefined ? [] : [{ id: arrow.id, from: root.id, to: fact.id, label: 'contains', epistemic: arrow.epistemic, attributes: derivedIdAttributes(arrow) }];
     });
-    return mapFigure('directories', `map-directories-${k + 1}`, `Top-level directories ${k * MAP_CHUNK + 1} to ${k * MAP_CHUNK + chunk.length} of ${units.length}, by path`, boxes, arrows);
+    return mapFigure('directories', `map-directories-${k + 1}`, `Top-level directories ${k * MAP_CHUNK + 1} to ${k * MAP_CHUNK + chunk.length} of ${units.length}, by path`, boxes, arrows, asked ? FIXED_FIGURE_QUESTIONS.directories : undefined);
   });
   return {
-    main: `${mapSection('directories', 'Directory map', `${derivedNote(derived)}${coverage}${figures.map(f => f.html).join('')}<h2>Every derived fact</h2><ul class="derived-facts">${derivedEntries(derived)}</ul>`)}${remainder}`,
+    main: `${mapSection('directories', 'Directory map', `${derivedNote(derived)}${coverage}${figures.map(f => f.html).join('')}<h2>Every derived fact</h2>${basisNote(derivedBasis(derived))}<ul class="derived-facts">${derivedEntries(derived, derivedBasis(derived))}</ul>`)}${remainder}`,
     widths: figures.map(f => f.width), figures: figures.length,
   };
 }
@@ -2230,14 +2658,16 @@ function coverageRemainder(member: LocalManifestFacts, revision: string): string
     return `${open}<p class="derived-unknown" data-epistemic="unknown" data-unknown-reason="source-uncaptured-or-unreachable"><span class="not-established">Not established.</span> ${escape(`Which files at revision ${revision} no rule read for facts is Unknown at this render: the pinned tree could not be listed.`)}</p></section>`;
   }
   const r = member.remainder;
+  // Version 2.101 (syzygy-5dhm.146): the place counts carry their basis, the recognizers over every file the tree lists.
+  const basis: Basis = { id: 'coverage-remainder', rules: member.recognizers.map(entry => ({ rule: entry.rule, ruleVersion: entry.ruleVersion })), revision, population: 'tree', name: 'manifest and infrastructure rules' };
   const line = `Files in the tree at revision ${revision}: ${r.files}. Candidates of a manifest or infrastructure rule, counted on the unit, CI pipeline and infrastructure maps whether read or not: ${r.candidates}. `
     + `Left out and not named, because a secret detector matches their path: ${r.secretPathsLeftOut}. Candidates of no rule, from which Syzygy took no declared fact, whatever they hold: ${r.notCandidates}. `
     + `The rules are ${ruleList(member.recognizers.map(entry => entry.rule))}, each at version 1.`;
   const items = r.places.map(place => (place.place === null
-    ? `<li data-remainder-place=".">${escape(`Repository root: files ${place.files}; candidates of no rule ${place.notCandidates}.`)}</li>`
-    : `<li data-remainder-place="${escape(place.place)}">${escape(`${place.place}/: files ${place.files}; candidates of no rule ${place.notCandidates}.`)}</li>`)).join('')
-    + (r.placesNotListed === 0 ? '' : `<li>${escape(`More top-level directories, counted and not listed: ${r.placesNotListed}; their files ${r.filesInPlacesNotListed}; candidates of no rule among them ${r.notCandidatesInPlacesNotListed}.`)}</li>`);
-  return `${open}<p class="map-coverage" data-epistemic="inferred">${escape(line)}</p><ul class="map-remainder">${items}</ul></section>`;
+    ? `<li data-remainder-place=".">${escape(`Repository root: files ${place.files}; candidates of no rule ${place.notCandidates}.`)}${basisMark(basis)}</li>`
+    : `<li data-remainder-place="${escape(place.place)}">${escape(`${place.place}/: files ${place.files}; candidates of no rule ${place.notCandidates}.`)}${basisMark(basis)}</li>`)).join('')
+    + (r.placesNotListed === 0 ? '' : `<li>${escape(`More top-level directories, counted and not listed: ${r.placesNotListed}; their files ${r.filesInPlacesNotListed}; candidates of no rule among them ${r.notCandidatesInPlacesNotListed}.`)}${basisMark(basis)}</li>`);
+  return `${open}<p class="map-coverage" data-epistemic="inferred">${escape(line)}</p>${basisNote(basis)}<ul class="map-remainder">${items}</ul></section>`;
 }
 
 /** The four package recognizers the unit map reads, the one the CI pipeline map reads, and the five the infrastructure map reads. */
@@ -2337,7 +2767,7 @@ function manifestPage(map: 'units' | 'ci' | 'infrastructure', title: string, mem
 const PLACES_SENTENCE = 'Places are path-derived: each package or module sits under the top-level directory its manifest\'s path begins with, and may move on refactor. Arrows between packages are not drawn: no rule of this version states that a dependency names a package of this tree.';
 
 /** The unit map: each listed `package` and `module` fact placed in the root or the top-level directory its path begins with. */
-export function unitMap(member: LocalManifestFacts, derived: LocalDerivedStructure): MapPage {
+export function unitMap(member: LocalManifestFacts, derived: LocalDerivedStructure, asked = false): MapPage {
   const revision = derived.revision;
   if (member.state !== 'derived') return { main: mapSection('units', 'Unit map', manifestUnknown(revision)), widths: [], figures: 0 };
   const facts = member.facts.filter(fact => UNIT_MAP_RULES.includes(fact.rule));
@@ -2355,7 +2785,7 @@ export function unitMap(member: LocalManifestFacts, derived: LocalDerivedStructu
     return chunks(here, MAP_CHUNK).map((chunk, k) => mapFigure('units', `map-units-${p + 1}-${k + 1}`,
       `${name}: packages and modules ${k * MAP_CHUNK + 1} to ${k * MAP_CHUNK + chunk.length} of ${here.length}, as their manifests declare, placed by path`,
       [placeBox, ...chunk.map(fact => ({ id: fact.id, label: value(fact, 'name'), epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(fact.id)}"` }))],
-      chunk.map(fact => ({ id: `${fact.id}/declares`, from: placeBox.id, to: fact.id, label: 'declares', epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(fact.id)}"` }))));
+      chunk.map(fact => ({ id: `${fact.id}/declares`, from: placeBox.id, to: fact.id, label: 'declares', epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(fact.id)}"` })), asked ? FIXED_FIGURE_QUESTIONS.units : undefined));
   });
   const files = recognizersOf(member, UNIT_MAP_RULES).flatMap(r => r.files.filter(file => file.epistemic === 'inferred').map(file => ({ rule: r.rule, file })));
   const list = files.map(({ rule, file }) => {
@@ -2372,7 +2802,7 @@ export function unitMap(member: LocalManifestFacts, derived: LocalDerivedStructu
 }
 
 /** The CI pipeline map: for each workflow file read for facts, its name and triggers, a figure of its jobs and what each needs, and its list. */
-export function ciMap(member: LocalManifestFacts, derived: LocalDerivedStructure): MapPage {
+export function ciMap(member: LocalManifestFacts, derived: LocalDerivedStructure, asked = false): MapPage {
   const revision = derived.revision;
   if (member.state !== 'derived') return { main: mapSection('ci', 'CI pipeline map', manifestUnknown(revision)), widths: [], figures: 0 };
   const facts = member.facts.filter(fact => CI_MAP_RULES.includes(fact.rule));
@@ -2394,7 +2824,7 @@ export function ciMap(member: LocalManifestFacts, derived: LocalDerivedStructure
       const arrows: MapArrow[] = own.filter(fact => fact.fact === 'job-needs' && boxOf.has(value(fact, 'to')) && boxOf.has(value(fact, 'from')))
         .map(fact => ({ id: fact.id, from: boxOf.get(value(fact, 'from'))!, to: boxOf.get(value(fact, 'to'))!, label: 'needs', epistemic: 'inferred', attributes: ` data-manifest-id="${escape(fact.id)}"` }));
       const drawn = mapFigure('ci', `map-ci-${w + 1}`, `${file.path}: jobs and what each needs, as declared`,
-        jobs.map(job => ({ id: job.id, label: value(job, 'job'), epistemic: 'inferred', attributes: ` data-manifest-id="${escape(job.id)}"` })), arrows);
+        jobs.map(job => ({ id: job.id, label: value(job, 'job'), epistemic: 'inferred', attributes: ` data-manifest-id="${escape(job.id)}"` })), arrows, asked ? FIXED_FIGURE_QUESTIONS.ci : undefined);
       widths.push(drawn.width);
       figure = drawn.html;
     }
@@ -2404,11 +2834,53 @@ export function ciMap(member: LocalManifestFacts, derived: LocalDerivedStructure
   return { main: manifestPage('ci', 'CI pipeline map', member, revision, CI_MAP_RULES, 'github-actions-workflow', '', body), widths, figures: widths.length };
 }
 
+/** The deployment view's figure (version 2.77): drawn only where its state is `drawn`, a computed map's figure of the infrastructure map. */
+export const DEPLOYMENT_VIEW_CAPTION = 'Deployment view: what the Compose, Kubernetes and Terraform files declare';
+export function deploymentFigure(view: LocalDeploymentView, index: string, oneForm = false): { readonly html: string; readonly width: number } | undefined {
+  if (view.state !== 'drawn') return undefined;
+  return mapFigure('infrastructure', index, DEPLOYMENT_VIEW_CAPTION,
+    view.boxes.map(box => ({ id: box.id, label: box.label, epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(box.id)}"` })),
+    view.arrows.map(arrow => ({ id: arrow.id, from: arrow.from, to: arrow.to, label: 'depends on', epistemic: 'inferred' as const, attributes: ` data-manifest-id="${escape(arrow.id)}"` })),
+    FIXED_FIGURE_QUESTIONS.deployment, oneForm);
+}
+/** The words of each reason of the deployment view (version 2.77), literals of the requirement. With no box, every reason but `manifests`
+ * is followed by `DEPLOYMENT_VIEW_NOT_DECLARED`. */
+export const DEPLOYMENT_VIEW_REASONS = Object.freeze({
+  manifests: 'the infrastructure files of the tree are not established at this render',
+  withheld: 'a candidate file of these rules is left out because its path matches a secret detector',
+  'set-apart': 'a candidate file of these rules is set apart as vendored, generated or test content',
+  unread: 'a candidate file of these rules is Unknown, or is read and counted and not listed',
+  'values-left-out': 'a value in a file of these rules was left out by the value check, so its fact is not recorded',
+  'not-listed': 'facts of the manifest files are counted and not listed',
+});
+const DEPLOYMENT_VIEW_NOT_DECLARED = ', and no fact recorded declares a service, an object, a resource or a module';
+/** The sentence after a partial view's figure or note: what it rests on that was not read or recorded; '' where the view is whole. */
+function deploymentPartial(view: LocalDeploymentView): string {
+  return view.reason === null || (view.state !== 'drawn' && view.state !== 'too-many') ? ''
+    : `<p class="deployment-partial" data-epistemic="unknown">This view may be incomplete: ${DEPLOYMENT_VIEW_REASONS[view.reason]}.</p>`;
+}
+/** What a deployment page that check passed as served by the view holds where this render's view is not `drawn` (R42-CODE N7). */
+export const DEPLOYMENT_VIEW_NOT_DERIVED = 'The deployment view is Unknown at this render: check drew it from the tree, and this render did not derive it.';
+const deploymentNotDerived = (view: LocalDeploymentView): string =>
+  `<p class="deployment-omitted" data-deployment-view="${view.state}" data-epistemic="unknown">${DEPLOYMENT_VIEW_NOT_DERIVED}</p>`;
+/** What the infrastructure map says of a deployment view it does not draw, or the partial sentence where it draws one. */
+function deploymentNote(view: LocalDeploymentView): string {
+  switch (view.state) {
+    case 'drawn': return deploymentPartial(view);
+    case 'too-many': return `<p class="map-note">${view.boxes.length} deployment boxes are declared: too many to draw in one figure, so they are listed below.</p>${deploymentPartial(view)}`;
+    case 'none-declared': return '<p class="deployment-omitted" data-deployment-view="none-declared">No deployment view is drawn: no Compose file, Kubernetes manifest or Terraform configuration of the tree declares a service, an object, a resource or a module.</p>';
+    case 'unknown': {
+      const reason = view.reason ?? 'manifests';
+      return `<p class="deployment-omitted" data-deployment-view="unknown" data-epistemic="unknown">The deployment view is Unknown: ${DEPLOYMENT_VIEW_REASONS[reason]}${reason === 'manifests' ? '' : DEPLOYMENT_VIEW_NOT_DECLARED}.</p>`;
+    }
+  }
+}
+
 /** The infrastructure map (infrastructure recognizers): the facts and file entries of the five infrastructure recognizers, rested on the render's member
- * as the unit map and the CI pipeline map rest on it, with no figure. */
-export function infrastructureMap(member: LocalManifestFacts, derived: LocalDerivedStructure): MapPage {
+ * as the unit map and the CI pipeline map rest on it, with no figure; for a v26 draft (`view`, version 2.77), with the deployment view. */
+export function infrastructureMap(member: LocalManifestFacts, derived: LocalDerivedStructure, view?: LocalDeploymentView): MapPage {
   const revision = derived.revision;
-  if (member.state !== 'derived') return { main: mapSection('infrastructure', 'Infrastructure map', manifestUnknown(revision, 'infrastructure files')), widths: [], figures: 0 };
+  if (member.state !== 'derived') return { main: mapSection('infrastructure', 'Infrastructure map', `${manifestUnknown(revision, 'infrastructure files')}${view === undefined ? '' : deploymentNote(view)}`), widths: [], figures: 0 };
   const facts = member.facts.filter(fact => INFRA_MAP_RULES.includes(fact.rule));
   const files = recognizersOf(member, INFRA_MAP_RULES).flatMap(r => r.files.filter(file => file.epistemic === 'inferred').map(file => ({ rule: r.rule, file })));
   const list = files.map(({ rule, file }) => {
@@ -2417,15 +2889,18 @@ export function infrastructureMap(member: LocalManifestFacts, derived: LocalDeri
       ? `<li data-manifest-path="${escape(file.path)}" data-epistemic="inferred">${escape(`${file.path}: no fact of the fields read.`)}</li>`
       : `<li data-manifest-path="${escape(file.path)}" data-epistemic="inferred">${escape(`${file.path}: ${counted(file.facts ?? 0, 'fact', 'facts')}.`)}<ul>${own.map(fact => factEntry(fact, revision)).join('')}</ul></li>`;
   }).join('');
-  const body = `<h2>Every declared fact</h2><ul class="map-facts">${list}</ul>`;
+  const figure = view === undefined ? undefined : deploymentFigure(view, 'map-infrastructure-1');
+  const body = `${view === undefined ? '' : `${figure?.html ?? ''}${deploymentNote(view)}`}<h2>Every declared fact</h2><ul class="map-facts">${list}</ul>`;
+  const ending = view === undefined ? 'No figure is drawn: no rule of this version draws one from these facts.'
+    : 'The deployment view below is drawn by rule deployment-view version 1 from the facts of compose-file, kubernetes-manifest and terraform-configuration.';
   return {
-    main: manifestPage('infrastructure', 'Infrastructure map', member, revision, INFRA_MAP_RULES, ruleList(INFRA_MAP_RULES), 'No figure is drawn: no rule of this version draws one from these facts.', body),
-    widths: [], figures: 0,
+    main: manifestPage('infrastructure', 'Infrastructure map', member, revision, INFRA_MAP_RULES, ruleList(INFRA_MAP_RULES), ending, body),
+    widths: figure === undefined ? [] : [figure.width], figures: figure === undefined ? 0 : 1,
   };
 }
 
 /** `machine.json`'s `computedMaps` member: beside `derivedStructure` and outside `reviewStatus`. */
-export function computedMapsMachine(derived: LocalDerivedStructure, member: LocalManifestFacts, figures: { readonly directories: number; readonly units: number; readonly ci: number; readonly infrastructure: number }): unknown {
+export function computedMapsMachine(derived: LocalDerivedStructure, member: LocalManifestFacts, figures: { readonly directories: number; readonly units: number; readonly ci: number; readonly infrastructure: number }, view?: LocalDeploymentView): unknown {
   const derivedMember = member.state === 'derived' ? member : undefined;
   const of = (rules: readonly string[]): unknown => ({
     facts: derivedMember === undefined ? [] : derivedMember.facts.filter(fact => rules.includes(fact.rule)),
@@ -2444,5 +2919,7 @@ export function computedMapsMachine(derived: LocalDerivedStructure, member: Loca
     units: { figures: figures.units, ...(of(UNIT_MAP_RULES) as object) },
     ci: { figures: figures.ci, ...(of(CI_MAP_RULES) as object) },
     infrastructure: { figures: figures.infrastructure, ...(of(INFRA_MAP_RULES) as object) },
+    // A v26 draft (version 2.77): the deployment view's state and counts; which pages show it is not published.
+    ...(view === undefined ? {} : { deploymentView: { rule: 'deployment-view', ruleVersion: 1, state: view.state, reason: view.reason, boxes: view.boxes.length, arrows: view.arrows.length } }),
   };
 }

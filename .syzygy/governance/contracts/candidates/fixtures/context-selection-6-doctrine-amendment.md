@@ -149,7 +149,7 @@ the amendment clarifies. Word costs for every module are in
 ## Packet digest
 
 sha256 over the mandatory files concatenated in listed order:
-`733fd2dde0a619a9…` (recompute: `cat <mandatory files> | sha256sum`).
+`93de23b9689cf792…` (recompute: `cat <mandatory files> | sha256sum`).
 
 **Selection: hand-authored golden selection. Measurement: mechanical.
 Compiler implementation: absent.** `scripts/context_load.py` resolves a

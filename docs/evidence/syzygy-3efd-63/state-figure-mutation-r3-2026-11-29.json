@@ -1,0 +1,163 @@
+{
+  "format": "mutation-run/1",
+  "bead": "syzygy-3efd.63",
+  "date": "2026-11-29",
+  "ranAt": "c21a46286737f3d7daa06af0d0b3e62f125e5a5c",
+  "subject": {
+    "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts": "0a6691500adc26e360574b61a021b9e0f2967b991b4560c402fed7c6c090ab21",
+    "apps/three-surface-poc/src/polaris-generation/dossier-site.ts": "0ad04702b775be998f89382a6ee7382196c85dd8a8559512e17320992b540d17",
+    "apps/three-surface-poc/src/polaris-generation/state-layout.test.ts": "9bee19fbfc275c9f64a5ab29830928c00b5fcb8f942dac589343a18db560acd5",
+    "apps/three-surface-poc/src/polaris-generation/state.browser.test.ts": "7ca6fbf4d3c8a9e16dfcbfc1d54fbdddc4567a3b693b19a87cfb96820d9b61ba",
+    "apps/three-surface-poc/src/polaris-generation/svg-inert.test.ts": "cf4419fd2b077bcc525fe700ec4580e50e3f7a376539cf4ae9f041a4c1be0bd5",
+    "apps/three-surface-poc/src/polaris-generation/svg-inert.ts": "f3412755aad7dabd4b25e90595933750b3dd4c178515c4d8eecb0e28f383dcca",
+    "packages/polaris-dossier/src/brief.test.ts": "f3073cbd12b68889f6dad258f217196243774293e1ed6f6229f82fdceb513870",
+    "packages/polaris-dossier/src/brief.ts": "60f588cd430faa0b04b594fb29d3f5ede1f53f31edefd17ae14afbbe05580540",
+    "packages/polaris-dossier/src/check-derive.ts": "6eca87d1a04dbb66eb7bb23d3edf3ae6ca2d2ee3f5921b0bbfd2840c5a9b96cc",
+    "packages/polaris-dossier/src/draft-schema.test.ts": "61d6cf2a66d82c84e0c13dd82c9f48eb7733b657cf104202c2ac3e44d5666794",
+    "packages/polaris-dossier/src/draft-schema.ts": "7106070c7f79cc8118b57d641ee47f863ee05602270ab272ebd3d05f3db2011b",
+    "packages/polaris-dossier/src/figure-fit.ts": "0e6cec1ce0b9a128361846ad54a6afec4a47c155ca0fc0283d2dff91a45183c4",
+    "packages/polaris-dossier/src/figure-plan.ts": "546b005e4ca43eb8b0b06265e4444d44aed58c6c72b17c2db7ec8fc430319cdb",
+    "packages/polaris-dossier/src/render.ts": "cbd7346094a166dc7f0cd5b7d81db9d757d0cc8d065e2977312cbbd3f694b8f6",
+    "packages/polaris-dossier/src/review-packet.ts": "8cca68191dfead5412c884a9bfbb6e34a922778ccb2bb3c64df8982a0256d3b7",
+    "packages/polaris-dossier/src/review-reach.ts": "7e229748a6525691f9adf293613a448bbf2b47871d1f7192769b630dafa61f62",
+    "packages/polaris-dossier/src/state-figures.test.ts": "e7d133103c0945f86cbb1fa79f8001304ff9570ef5693c260e151f450df916db",
+    "packages/polaris-dossier/src/state-figures.ts": "bcaf493d51ae54890e0458fe3d25b2039f1f65086238c651416355f4ecf27089",
+    "packages/polaris-generation-core/src/draft-model.ts": "5df93deb5ed06248204077f02ede861d472ca7d823474a314246b4a141a4425a"
+  },
+  "command": "SYZYGY_POC_BROWSER=<chromium-1223> npx vitest run packages/polaris-dossier/src/state-figures.test.ts apps/three-surface-poc/src/polaris-generation/state-layout.test.ts apps/three-surface-poc/src/polaris-generation/state.browser.test.ts apps/three-surface-poc/src/polaris-generation/svg-inert.test.ts packages/polaris-dossier/src/brief.test.ts packages/polaris-dossier/src/draft-schema.test.ts --reporter=json",
+  "round": 3,
+  "only": [
+    "br-paragraph-dropped",
+    "br-readability-heading-v5",
+    "br-readability-v5-words",
+    "br-version-v30",
+    "dl-skip-as-step",
+    "rd-state-label-unscreened",
+    "rd-transition-label-unscreened",
+    "sf-members-state-only"
+  ],
+  "method": "Each mutant replaces old with new once in the named file at ranAt, runs the six test files (the browser test with the Chromium named in command), and restores the file",
+  "mutants": [
+    {
+      "id": "br-version-v30",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const BRIEF_VERSION = 'polaris-dossier-brief-v31';",
+      "new": "export const BRIEF_VERSION = 'polaris-dossier-brief-v30';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version",
+          "message": "AssertionError: expected { ok: true, report: { …(12) } } to match object { ok: true, report: { …(9) } }"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-paragraph-dropped",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "    STATE_PARAGRAPH,\n    '',\n",
+      "new": "",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-readability-v5-words",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const READABILITY_GUIDANCE = READABILITY_GUIDANCE_V5.split(LEAD_RULE_V5_WORDS).join(LEAD_RULE_V6_WORDS);",
+      "new": "export const READABILITY_GUIDANCE = READABILITY_GUIDANCE_V5;",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "br-readability-heading-v5",
+      "file": "packages/polaris-dossier/src/brief.ts",
+      "old": "export const READABILITY_GUIDANCE_VERSION = 'polaris-dossier-readability-v6';",
+      "new": "export const READABILITY_GUIDANCE_VERSION = 'polaris-dossier-readability-v5';",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "carries the readability rules, after the profile guidance (syzygy-mea.10.4)",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to contain '## Readability (`polaris-dossier-read…'"
+        },
+        {
+          "test": "a server entry selects default@1 then server@1, and the brief is the v10 golden but for its version line, draft-schema line, thesis paragraph, figure-kinds paragraph, subsections paragraph, relation-types paragraph, hero paragraph, containment, system-model, figure-plan, derived-base, walk, level, excerpt, regions, HTML figure kinds, reading-depth, running-example and state paragraphs, readability heading and rule 2, task-routes section, worth-knowing paragraph and question-kinds paragraph",
+          "message": "AssertionError: expected '# Polaris dossier brief\\n\\n- Brief ve…' to be '# Polaris dossier brief\\n\\n- Brief ve…' // Object.is equality"
+        }
+      ]
+    },
+    {
+      "id": "dl-skip-as-step",
+      "file": "apps/three-surface-poc/src/polaris-generation/diagram-layout.ts",
+      "old": "if (b === a + 1 && !stepped.has(a)) {",
+      "new": "if (b >= a + 1 && !stepped.has(a)) {",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "gives a skip from a state that has not yet stepped a lane, and leaves that state its step (R63 note 1)",
+          "message": "AssertionError: expected [ Array(3) ] to deeply equal [ { id: 'v1', lane: +0, …(2) }, …(2) ]"
+        }
+      ]
+    },
+    {
+      "id": "sf-members-state-only",
+      "file": "packages/polaris-dossier/src/state-figures.ts",
+      "old": "...STATE_MEMBERS.flatMap((member) => (Object.hasOwn(diagram, member)",
+      "new": "...STATE_MEMBERS.flatMap((member) => (diagram['kind'] === STATE_KIND && Object.hasOwn(diagram, member)",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "in a v22 draft, reports field-version at a graph diagram's `transitions` too, whatever its kind (R63 note 2)",
+          "message": "AssertionError: expected [ { kind: 'schema', …(2) } ] to deeply equal [ { kind: 'field-version', …(2) } ]"
+        }
+      ]
+    },
+    {
+      "id": "rd-state-label-unscreened",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "{ kind, states: records('states').map(claimOf),",
+      "new": "{ kind, states: records('states').map((s) => ({ ...claimOf(s), label: String(s['label']) })),",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a state citing a withheld file: its box and the head of its transition's item show the withheld words",
+          "message": "AssertionError: expected '<figure data-visual-provenance=\"curat…' not to contain 'Done'"
+        },
+        {
+          "test": "withholds a state's and a transition's label that a secret detector matches, keeping each one's marking (R63 note 4)",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'ghp_SENTINELstateLABEL0123456789abcde…'"
+        }
+      ]
+    },
+    {
+      "id": "rd-transition-label-unscreened",
+      "file": "packages/polaris-dossier/src/render.ts",
+      "old": "({ ...claimOf(move), from: text(move['from'])!",
+      "new": "({ ...claimOf(move), label: String(move['label']), from: text(move['from'])!",
+      "killed": true,
+      "failedTests": [
+        {
+          "test": "withholds a state's and a transition's label that a secret detector matches, keeping each one's marking (R63 note 4)",
+          "message": "AssertionError: index.html: expected '<!doctype html><html lang=\"en\"><head>…' not to contain 'ghp_SENTINELstateLABEL0123456789abcde…'"
+        }
+      ]
+    }
+  ],
+  "killed": 8,
+  "killedByAssertion": 8,
+  "total": 8,
+  "equivalent": 0,
+  "survivedNotEquivalent": []
+}

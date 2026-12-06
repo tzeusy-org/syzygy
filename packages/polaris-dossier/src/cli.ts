@@ -8,9 +8,7 @@ import { createCredentialProbe, credentialListFromEnv } from './credential-probe
 import { DECLARATIONS, RUN_DIRECTORY_CHOICES, allowExecution } from './execution-choice.js';
 import { PERMITTING_ARM_ENABLED } from './execution-rule.js';
 import { createPackageGateSources, type GateSources } from './gate-sources.js';
-import { initRun, type InitPorts } from './init.js';
-import { processLaunchPorts } from './launch-cli.js';
-import { withLaunchRecords } from './launch-sources.js';
+import { initRun } from './init.js';
 import { checkInventory, inventoryBrief, inventoryOfRecord } from './inventory.js';
 import { preflight } from './preflight.js';
 import type { ReverifyOptions } from './reverify.js';
@@ -19,7 +17,6 @@ import { renderRun, type DossierRenderer } from './render.js';
 import { reviewCheck, reviewPacket } from './review.js';
 import type { ScreenLoader } from './screen.js';
 import { handOver, launchForm } from './session-handover.js';
-import { pairVisibilityAt, type VisibilityOf } from './source-visibility-gate.js';
 import { runStatus } from './status.js';
 import { awaitSession } from './waiting-sessions.js';
 import { verifyTextInRun } from './verify-text-run.js';
@@ -88,7 +85,7 @@ Commands:
                       model default to the run's declared values; every session
                       records the run's declared provider. No provider statement
                       is required. review --kind
-                      fidelity|design builds that review's packet and copies it,
+                      fidelity|design|newcomer builds that review's packet and copies it,
                       with its digest, into the review session's directory there;
                       when a session of the kind is waiting (started by all), it delivers the
                       packet to that session as its next round instead, unless
@@ -110,7 +107,7 @@ Commands:
                       Syzygy first writes that file (inventory.json, or
                       round-N/verdict.json for a delivered round) from standard
                       input, so the session needs no write permission
-  launch-form <run> inventory|review terminal|bang [--kind fidelity|design]
+  launch-form <run> inventory|review terminal|bang [--kind fidelity|design|newcomer]
                       record, once, how the operator declares the latest inventory
                       or review session (of the kind, fidelity by default) was
                       started; any other form is refused. An inventory or verdict
@@ -123,7 +120,7 @@ Commands:
                       default) as check checks a draft, refuse one declared under the
                       authoring session's identifier, freeze it as inventory/rev-N.json
                       and write inventory/checks/rev-N.json; exit 1 on any finding
-  review-packet <run> --kind fidelity|design
+  review-packet <run> --kind fidelity|design|newcomer
                       build the fidelity packet from the latest passed draft revision
                       and the inventory of record (the draft without its discovery
                       account, the frozen inventory, every cited span as Syzygy reads
@@ -131,7 +128,7 @@ Commands:
                       packet from the latest site/<n>/ (every page without its
                       review-status region), write it under reviews/ with its digest
                       and print the digest
-  review-check <run> [--kind fidelity|design] [--verdict <file>]
+  review-check <run> [--kind fidelity|design|newcomer] [--verdict <file>]
                       rebuild the packet and validate the verdict (the latest
                       session's verdict.json of the kind, fidelity by default):
                       schema, packet digest, pinned revision, session identifiers,
@@ -190,10 +187,7 @@ export interface CliPorts {
   readonly sleep?: (ms: number) => Promise<void>;
   /** Standard input, read whole as bytes, for `await --submit --stdin`; null past `maxBytes`. The process's own by default. */
   readonly readStdin?: (maxBytes: number) => Promise<Uint8Array | null>;
-  /** The launch ports `init` asks through (REQ-polaris-generation-046). By default the process's terminal and this checkout's records,
-   * but only where the gate sources are this checkout's too; with injected sources and no launch ports, `init` takes another act's
-   * consent only. */
-  readonly launch?: InitPorts['launch'];
+
 }
 
 /** The Syzygy checkout this package belongs to: packages/polaris-dossier/{src,dist} → the repository root. */
@@ -201,10 +195,7 @@ const RECORDS_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
 /** The gate sources the commands read: the injected ones, or the records in this Syzygy checkout. */
 export const cliGateSources = (ports: CliPorts): GateSources => ports.sources
-  ?? withLaunchRecords(createPackageGateSources({ root: RECORDS_ROOT, now: ports.now ?? Date.now }), { home: RECORDS_ROOT, now: ports.now ?? Date.now });
-/** The launch ports `init` uses: the injected ones, or the process's own where the sources are this checkout's. */
-const cliLaunchPorts = (ports: CliPorts): InitPorts['launch'] =>
-  ports.launch ?? (ports.sources === undefined ? processLaunchPorts(RECORDS_ROOT, ports.now ?? Date.now) : undefined);
+  ?? createPackageGateSources({ root: RECORDS_ROOT, now: ports.now ?? Date.now });
 
 /** How a command reads its arguments. `one`: exactly one argument and no option. `options`: `--name value` options (each at most
  * once, its value never starting with `-`) among positional arguments, of which there must be exactly one when `noun` names it; a
@@ -242,7 +233,6 @@ function commandContext(json: boolean, io: CliIo, ports: CliPorts) {
   return {
     json, now, env, io, probe,
     sources: (): GateSources => cliGateSources(ports),
-    launch: (): InitPorts['launch'] => cliLaunchPorts(ports),
     /** The gate sources and the clock, then each part named that the ports hold, in one fixed order. */
     deps: <K extends keyof StepPorts>(...parts: readonly K[]): StepDeps<K> => {
       const wants = (part: keyof StepPorts): boolean => (parts as readonly (keyof StepPorts)[]).includes(part);
@@ -307,8 +297,7 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
       const configText = readBounded(configPath, RUN_CONFIG_JSON_LIMITS.maxBytes);
       if (typeof configText !== 'string') return ctx.refused({ command: 'init', outcome: 'refused', stage: 'config', reason: configText.reason, objectsRead: false });
       const optional = (name: string, key: string) => (values.get(name) === undefined ? {} : { [key]: values.get(name)! });
-      const command = ['syzygy dossier init', clone!, ...['--url', '--config', '--state-root', '--revision', '--identity', '--upstream', '--visibility'].flatMap(o => (values.get(o) === undefined ? [] : [o, values.get(o)!]))].join(' ');
-      const result = await initRun({ clone: clone!, ...(url === undefined ? {} : { url }), configText, stateRoot, command,
+      const result = await initRun({ clone: clone!, ...(url === undefined ? {} : { url }), configText, stateRoot,
         ...optional('--revision', 'revision'), ...optional('--identity', 'identity'), ...optional('--upstream', 'upstream'), ...optional('--visibility', 'visibility') },
       ctx.deps());
       return result.ok ? ctx.report(result.report, EXIT.clean) : ctx.refused(result.refusal);
@@ -384,7 +373,7 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   'launch-form': {
-    synopsis: 'launch-form <run> inventory|review terminal|bang [--kind fidelity|design]',
+    synopsis: 'launch-form <run> inventory|review terminal|bang [--kind fidelity|design|newcomer]',
     args: { kind: 'options', options: ['--kind'] },
     run: async ({ positional, values }, ctx) => {
       const [run, role, form, ...extra] = positional;
@@ -418,17 +407,17 @@ export const DOSSIER_COMMANDS: Readonly<Record<string, DossierCommand>> = Object
     },
   },
   'review-packet': {
-    synopsis: 'review-packet <run> --kind fidelity|design',
+    synopsis: 'review-packet <run> --kind fidelity|design|newcomer',
     args: { kind: 'options', options: ['--kind'], noun: RUN },
     run: async ({ positional: [run], values }, ctx) => {
       const kind = values.get('--kind');
-      if (kind === undefined) return ctx.usageError('review-packet requires --kind fidelity|design');
+      if (kind === undefined) return ctx.usageError('review-packet requires --kind fidelity|design|newcomer');
       const result = await reviewPacket(run!, { kind }, ctx.deps('openReader', 'loadScreen'));
       return result.ok ? ctx.report(result.report, EXIT.clean) : ctx.refused(result.refusal);
     },
   },
   'review-check': {
-    synopsis: 'review-check <run> [--kind fidelity|design] [--verdict <file>]',
+    synopsis: 'review-check <run> [--kind fidelity|design|newcomer] [--verdict <file>]',
     args: { kind: 'options', options: ['--verdict', '--kind'], noun: RUN },
     run: async ({ positional: [run], values }, ctx) => {
       const verdictFile = values.get('--verdict');

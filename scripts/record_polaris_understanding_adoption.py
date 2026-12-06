@@ -29,10 +29,18 @@ LABEL = "ADOPT POLARIS UNDERSTANDING AMENDMENT"
 MARKER = "POLARIS-UNDERSTANDING-SPECIFICATION-ADOPTION"
 # The readability-successor tool decides which successors count as performed,
 # so the recorder runs only the tool bytes its history review saw. A tool
-# change needs a new pin here, and so a new history review.
+# change needs a new pin here, and so a new history review. [Stale
+# 2026-11-30, syzygy-3efd.100: since D10 a tool change moves this pin in the
+# same commit, and a history review is optional; see the note below.]
+# 2026-11-30 (syzygy-3efd.100, agent adoption A-368): the pin moved from
+# f9e24b65... for a temp-cleanup change only, with no behaviour change: the
+# tool's --selftest now makes its fixture directories under one scratch parent
+# that is removed on every path. No history review was dispatched: since D10 a
+# performed act's digest no longer edit-locks a file, and a file a script
+# hard-codes changes together with that script.
 SUCCESSOR_TOOL = "scripts/readability_successor.py"
 CONTESTED = ('contested', 'contested')
-SUCCESSOR_TOOL_SHA = "f9e24b6563eca5bfc274dc19170ed7488e5f4ab4caa33558fe86cfa480e57df7"
+SUCCESSOR_TOOL_SHA = "3acbff10f4e4e466925edd1494763cc67ce08207f02623cbecfe35ee68f04de1"
 
 
 def digest(data):

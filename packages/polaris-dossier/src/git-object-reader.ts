@@ -42,8 +42,10 @@ import { constants as zlib, inflateSync } from 'node:zlib';
  *   answer is acted on, and only after `tree` re-hashes it;
  * - refuses a store that cannot be read (`store-unreadable`, a filesystem error code) and its own defects (`reader-fault`, any other
  *   error), and never throws anything else.
- * Not bounded: the bytes of `.idx` files, each read and parsed in full once per call. Classification and screening of what it returns
- * (REQ-polaris-generation-025) are the caller's. */
+ * Not bounded: the bytes of `.idx` files, each read and parsed in full once per call. A blob session (`openBlobSession`) is the one
+ * exception to opening the store per call: its reads share the store as opened (the parsed `.idx` files and the open pack files),
+ * so a pack added or removed after the session's first read is not seen until a refusal reopens it; every read is still its own call
+ * in every other respect above. Classification and screening of what it returns (REQ-polaris-generation-025) are the caller's. */
 
 export type HashAlgorithm = 'sha1' | 'sha256';
 export type GitObjectType = 'commit' | 'tree' | 'blob' | 'tag';
@@ -111,6 +113,12 @@ export interface PinnedObjectReader {
   /** Every non-tree entry under the pinned commit's tree, by path in tree order, every tree re-hashed (blobs are not read). Not
    * every entry is a readable blob: a submodule (mode `160000`) lists its commit identifier, and `readBlobs` refuses it. */
   listTree(): Promise<readonly TreeEntry[]>;
+  /** A session of single-blob reads over one opened object store (syzygy-5dhm.138). Each `readBlob` is one call as `readBlobs([path])`
+   * makes it: a fresh walk from the pinned commit re-hashes every commit, tree and blob on the way down, keeps nothing verified from an
+   * earlier read, and is bounded by its own per-call budget, reset before each read. What the session keeps between reads is the store
+   * as opened: its pack indexes, parsed once, and its open pack files. Any failed read closes the store, and the next read opens it
+   * again. Optional, so a reader double need not implement it; a caller falls back to `readBlobs([path])`. */
+  openBlobSession?(): PinnedBlobSession;
   /** What the object store holds beside the pinned revision: the pinned commit's parents, from its re-hashed body, and every
    * identifier the store names that is neither the pinned commit nor a tree or blob under its tree. */
   inventory(): Promise<StoreInventory>;
@@ -121,6 +129,20 @@ export interface PinnedObjectReader {
   /** The type the pinned identifier's stored header names, read from the header alone: no body byte is inflated or returned, and
    * nothing is re-hashed. A type test before consent (REQ-polaris-generation-046): a tag or a blob is never read past its header. */
   storedType(): Promise<GitObjectType>;
+  /** Each identifier's inflated size as the store's header for it records it (REQ-polaris-generation-034 version 2.70, rule
+   * `first-party-bytes`): a loose object's header, a whole pack entry's entry header, or a deltified entry's result-size header at the
+   * head of its delta stream. No body byte beyond the header is inflated, none is returned, and nothing is re-hashed, so a size is as
+   * the store records it. A loose object or whole pack entry that is not a blob gives null; a delta's type is not looked up. One
+   * store, opened once, serves the call under one budget; an identifier the store cannot size within it (missing, corrupt, past the
+   * budget) gives null, never 0, and the rest are still sized. Optional, so a reader double need not implement it. */
+  blobSizes?(ids: readonly string[]): Promise<readonly (number | null)[]>;
+}
+
+export interface PinnedBlobSession {
+  /** The blob at `path`, exactly as `readBlobs([path])` returns it or refuses it. */
+  readBlob(path: string): Promise<VerifiedBlob>;
+  /** Closes the store; a later `readBlob` opens it again. */
+  close(): Promise<void>;
 }
 
 export interface CommitHead {
@@ -168,19 +190,39 @@ export function openPinnedObjectReader(options: PinnedObjectReaderOptions): Pinn
     objectBytes: options.maxObjectBytes ?? 2 ** 30, chainDepth: options.maxDeltaChainDepth ?? 1_000,
     callBytes: options.maxInflatedBytesPerCall ?? 2 ** 32, callObjects: options.maxObjectsPerCall ?? 1_000_000,
   };
+  const failure = (e: unknown): never => {
+    if (e instanceof GitObjectReadRefusal) throw e;
+    const code = errorCode(e);
+    if (typeof code === 'string' && /^E[A-Z0-9]+$/.test(code)) return refuse('store-unreadable', `the object store could not be read (${code})`);
+    return refuse('reader-fault', `the reader failed (${e instanceof Error ? e.name : 'unknown error'}), a defect of the reader and not of the store`);
+  };
   const step = async <T>(body: (walk: Walk) => Promise<T>): Promise<T> => {
     let store: ObjectStore | null = null;
     try {
       store = await ObjectStore.open(options.gitDir, algorithm, limits);
       return await body(new Walk(store, revision));
     } catch (e) {
-      if (e instanceof GitObjectReadRefusal) throw e;
-      const code = errorCode(e);
-      if (typeof code === 'string' && /^E[A-Z0-9]+$/.test(code)) return refuse('store-unreadable', `the object store could not be read (${code})`);
-      return refuse('reader-fault', `the reader failed (${e instanceof Error ? e.name : 'unknown error'}), a defect of the reader and not of the store`);
+      return failure(e);
     } finally {
       await store?.close().catch(() => undefined);
     }
+  };
+  const openBlobSession = (): PinnedBlobSession => {
+    let store: ObjectStore | null = null;
+    const drop = async (): Promise<void> => { const s = store; store = null; await s?.close().catch(() => undefined); };
+    return {
+      readBlob: async target => {
+        try {
+          store ??= await ObjectStore.open(options.gitDir, algorithm, limits);
+          store.resetCall();
+          return await new Walk(store, revision).blob(target);
+        } catch (e) {
+          await drop();
+          return failure(e);
+        }
+      },
+      close: drop,
+    };
   };
   return {
     revision, algorithm,
@@ -191,6 +233,7 @@ export function openPinnedObjectReader(options: PinnedObjectReaderOptions): Pinn
       return out;
     }),
     listTree: () => step(async walk => walk.list(await walk.rootTree(), '')),
+    openBlobSession,
     inventory: () => step(async walk => {
       const parents = await walk.parents();
       const reachable = await walk.reachable();
@@ -200,6 +243,7 @@ export function openPinnedObjectReader(options: PinnedObjectReaderOptions): Pinn
     }),
     commitHead: () => step(async walk => ({ tree: await walk.rootTree(), parents: await walk.parents(), committerDate: await walk.committerDate() })),
     storedType: () => step(async walk => walk.storedType()),
+    blobSizes: ids => step(async walk => walk.sizes(ids)),
   };
 }
 
@@ -292,6 +336,16 @@ class Walk {
 
   storedType(): Promise<GitObjectType> {
     return this.store.headerType(this.revision, null);
+  }
+
+  /** Each identifier's size from its header (see `PinnedObjectReader.blobSizes`): a refusal for one gives null for that one alone. */
+  async sizes(ids: readonly string[]): Promise<(number | null)[]> {
+    const out: (number | null)[] = [];
+    for (const id of ids) {
+      try { out.push(await this.store.headerSize(id, null)); }
+      catch (e) { if (e instanceof GitObjectReadRefusal) out.push(null); else throw e; }
+    }
+    return out;
   }
 
   async blob(target: string): Promise<VerifiedBlob> {
@@ -449,6 +503,12 @@ class ObjectStore {
     return out;
   }
 
+  /** Starts a new call's budget on a store a session keeps open: as `open` leaves it. */
+  resetCall(): void {
+    this.inflatedBytes = 0;
+    this.objectsVisited = 0;
+  }
+
   /** Counts one object read or tree entry listed against the call's budget. */
   count(id: string, at: string | null): void {
     this.objectsVisited += 1;
@@ -485,6 +545,11 @@ class ObjectStore {
    * prefix holds the header's NUL; null when there is no loose object `id`. The stored bytes read, and what the last prefix inflates
    * to, are charged to the call: a header costs well under a kilobyte, however large the body. */
   private async looseHeaderType(id: string, at: string | null): Promise<GitObjectType | null> {
+    return (await this.looseHeader(id, at))?.type ?? null;
+  }
+
+  /** A loose object's header, its type and its declared size, read as `looseHeaderType` describes; null when there is none. */
+  private async looseHeader(id: string, at: string | null): Promise<{ readonly type: GitObjectType; readonly size: number } | null> {
     if (this.objects === null) return null;
     const dir = path.join(this.objects, id.slice(0, 2));
     if (!(await realDirectory(this.gitDir, dir))) return null;
@@ -507,11 +572,68 @@ class ObjectStore {
           if (nul < 0 && out.length <= HEADER_BYTES) continue;
           this.charge(out.length, id, at);
           const header = /^(commit|tree|blob|tag) (0|[1-9][0-9]*)$/.exec(nul < 0 || nul > HEADER_BYTES ? '' : out.toString('latin1', 0, nul));
-          return header === null ? refuse('corrupt-object', `loose object ${id} has a malformed header`, id, at) : header[1] as GitObjectType;
+          return header === null ? refuse('corrupt-object', `loose object ${id} has a malformed header`, id, at) : { type: header[1] as GitObjectType, size: Number(header[2]) };
         }
       }
       return refuse('corrupt-object', `loose object ${id} has no header within its first ${HEADER_STORED_BYTES} stored bytes`, id, at);
     } finally { await fh.close(); }
+  }
+
+  /** Blob `id`'s inflated size from its stored header alone (see `PinnedObjectReader.blobSizes`). Not re-hashed. */
+  async headerSize(id: string, at: string | null): Promise<number> {
+    const loose = await this.looseHeader(id, at);
+    if (loose !== null) return loose.type === 'blob' ? loose.size : refuse('type-mismatch', `${id} is a ${loose.type}, not a blob`, id, at);
+    for (const pack of this.packs) {
+      const offset = lookup(pack, id, this.algorithm);
+      if (offset !== null) return this.packedSize(pack, offset, id, at);
+    }
+    const why = this.alternatesPresent ? '; objects/info/alternates is present and is never followed' : '';
+    return refuse('object-missing', `${id} is in neither a loose object nor a pack of this clone${why}`, id, at);
+  }
+
+  /** A pack entry's inflated size: a whole entry's from its entry header; a delta's from the result size its delta stream opens with,
+   * the stream's stored bytes read 64 at a time and inflated one more byte at a time until both of its leading sizes are whole. */
+  private async packedSize(pack: PackIndex, offset: number, id: string, at: string | null): Promise<number> {
+    this.count(id, at);
+    const { fh, size: end } = await this.handle(pack);
+    if (offset < 12 || offset >= end) refuse('invalid-pack-index', `${id}: ${pack.name}.idx gives an offset outside its pack`, id, at);
+    const head = await readAt(fh, offset, 32 + HEX[this.algorithm] / 2);
+    let c = head[0]!, i = 1, size = c & 0x0f, shift = 4;
+    const kind = (c >> 4) & 7;
+    while (c & 0x80) {
+      if (i >= head.length) refuse('corrupt-object', `${id}: pack entry header too long in ${pack.name}`, id, at);
+      c = head[i++]!; size += (c & 0x7f) * 2 ** shift; shift += 7;
+    }
+    if (kind in PACK_TYPES) return PACK_TYPES[kind] === 'blob' ? size : refuse('type-mismatch', `${id} is a ${PACK_TYPES[kind]}, not a blob`, id, at);
+    if (kind === OFS_DELTA) {
+      do {
+        if (i >= head.length) refuse('corrupt-object', `${id}: delta offset too long in ${pack.name}`, id, at);
+        c = head[i++]!;
+      } while (c & 0x80);
+    } else if (kind === REF_DELTA) {
+      i += HEX[this.algorithm] / 2;
+    } else {
+      return refuse('corrupt-object', `${id}: pack entry of unknown type ${kind} in ${pack.name}`, id, at);
+    }
+    const start = offset + i;
+    let stored = Buffer.alloc(0);
+    while (stored.length < HEADER_STORED_BYTES && start + stored.length < end) {
+      const more = await readAt(fh, start + stored.length, Math.min(64, end - start - stored.length));
+      if (more.length === 0) break;
+      this.charge(more.length, id, at);
+      const from = stored.length;
+      stored = Buffer.concat([stored, more]);
+      for (let n = from + 1; n <= stored.length; n += 1) {
+        let out: Buffer;
+        try { out = inflateSync(stored.subarray(0, n), { finishFlush: zlib.Z_SYNC_FLUSH, maxOutputLength: HEADER_STEP_OUTPUT }); }
+        catch { return refuse('corrupt-object', `${id}: delta stream does not inflate in ${pack.name}`, id, at); }
+        const sizes = leadingSizes(out, 2);
+        if (sizes === null) continue;
+        this.charge(out.length, id, at);
+        return sizes[1]!;
+      }
+    }
+    return refuse('corrupt-object', `${id}: delta stream has no result size within its first ${HEADER_STORED_BYTES} stored bytes in ${pack.name}`, id, at);
   }
 
   /** A pack entry's type from its entry header alone, read a byte at a time; a delta's from its base's, down the chain. */
@@ -664,6 +786,23 @@ class ObjectStore {
     }
     return open_;
   }
+}
+
+/** The first `count` little-endian base-128 sizes at the head of a delta, or null while `bytes` does not yet hold them whole. */
+function leadingSizes(bytes: Uint8Array, count: number): number[] | null {
+  const out: number[] = [];
+  let i = 0;
+  while (out.length < count) {
+    let value = 0, shift = 0, c: number;
+    do {
+      if (i >= bytes.length || shift > 63) return null;
+      c = bytes[i++]!;
+      value += (c & 0x7f) * 2 ** shift;
+      shift += 7;
+    } while (c & 0x80);
+    out.push(value);
+  }
+  return out;
 }
 
 /** Whether `dir` is a directory, reached without following a symbolic link at its last step. Absent is false; a link, a file or a

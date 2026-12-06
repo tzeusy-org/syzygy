@@ -365,7 +365,7 @@ contracts:
   - id: RFC-0008
     title: Trajectory (Work Surface) — contract package index
     status_source: owner-act-record
-    governs: [work, work-states, dispatch, execution-records, trajectory-surface, materialization-records, change-accounting-chain, reconciliation-chain-state, cost-measures, provenance, non-visual-parity]
+    governs: [work, work-states, dispatch, execution-records, trajectory-surface, commission-records, change-accounting-chain, reconciliation-chain-state, cost-measures, provenance, non-visual-parity]
     applies_to: [trajectory]
     depends_on: [RFC-0001, RFC-0002, RFC-0003, RFC-0004, RFC-0005, RFC-0006, RFC-0007]
     tags: [work-state-vocabulary, reconciliation-chain, cost, provenance, compaction, phase-boundary, anti-thesis, closure-fallacy, substrate, non-visual, accessibility]
@@ -587,12 +587,12 @@ governance_sources:
   - {file: craft-and-care/testing-and-verification.md, role: craft-policy, words: 1529, rule_ids: [CC-BAR-1, CC-PROV-1, CC-TEST-1, CC-TEST-2, CC-TEST-3, CC-TEST-4, CC-TEST-5, CC-TEST-6, CC-TEST-7, SEC-5, VIS-2, VIS-7]}
   - {file: topology/01-system-context.md, role: topology, words: 745, rule_ids: [SEC-1, SEC-2, SEC-3, SEC-4, SEC-5, VIS-1, VIS-4, VIS-5]}
   - {file: topology/02-project-workspace-repos.md, role: topology, words: 711, rule_ids: [SEC-4, VIS-6]}
-  - {file: topology/03-kernel-and-surfaces.md, role: topology, words: 705, rule_ids: [VIS-7]}
+  - {file: topology/03-kernel-and-surfaces.md, role: topology, words: 778, rule_ids: [VIS-4, VIS-7]}
   - {file: topology/04-authority-write-boundaries.md, role: topology, words: 1219, rule_ids: [SEC-3, SEC-4, SEC-5, VIS-4, VIS-5, VIS-6]}
   - {file: topology/05-observation-evidence-flow.md, role: topology, words: 757, rule_ids: [SEC-2, SEC-4, SEC-5, VIS-6, VIS-7]}
   - {file: topology/06-intent-to-reconciliation-flow.md, role: topology, words: 995, rule_ids: [VIS-4]}
   - {file: topology/07-client-trust-boundaries.md, role: topology, words: 731, rule_ids: [SEC-1, SEC-3]}
   - {file: topology/08-adapter-external-systems.md, role: topology, words: 1113, rule_ids: [SEC-3, SEC-4, SEC-5]}
-  - {file: topology/BUNDLE-MANIFEST.md, role: topology, words: 179}
-  - {file: topology/README.md, role: topology, words: 687}
-  - {file: topology/TRACKING-NOTE.md, role: topology, words: 144}
+  - {file: topology/BUNDLE-MANIFEST.md, role: topology, words: 170, rule_ids: [VIS-4]}
+  - {file: topology/README.md, role: topology, words: 645, rule_ids: [VIS-4]}
+  - {file: topology/TRACKING-NOTE.md, role: topology, words: 129, rule_ids: [VIS-4]}

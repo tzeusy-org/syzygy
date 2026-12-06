@@ -2,7 +2,7 @@ import { GO_TEST_FUNCTION, JS_TEST_CALL, JUNIT_TEST_METHOD, PYTEST_TEST_NAME } f
 import { lineIndex } from './manifest-model.js';
 import { scanCLike, scanPython, type Scanned } from './test-names-lexer.js';
 
-/** The four test-name recognizers (REQ-polaris-generation-034 version 2.42, syzygy-5dhm.45), each version 1: a path rule saying which
+/** The four versioned test-name recognizers (REQ-polaris-generation-034): a path rule saying which
  * blobs are its candidates, and a lexical reading of one body that returns the test names it declares, each with its line. Pure.
  *
  * Every reading runs over the lexer's code text (`test-names-lexer.ts`), in which comments and string interiors are blanks, so a name
@@ -22,7 +22,7 @@ export function isPytestPath(path: string): boolean {
   return PYTEST_TEST_NAME.prefixes.some((p) => base.startsWith(p)) || PYTEST_TEST_NAME.suffixes.some((s) => base.endsWith(s));
 }
 
-/** Rule `js-test-call` v1: a listed extension, and a stem ending `.test` or `.spec` or a directory segment `__tests__`. */
+/** Rule `js-test-call` v2: a listed extension and a matching stem or directory. */
 export function isJsTestPath(path: string): boolean {
   const segments = path.split('/');
   const base = segments[segments.length - 1]!;
@@ -30,8 +30,11 @@ export function isJsTestPath(path: string): boolean {
   const extension = JS_TEST_CALL.extensions.find((e) => base.endsWith(e));
   if (extension === undefined) return false;
   const stem = base.slice(0, -extension.length);
-  return JS_TEST_CALL.stemSuffixes.some((s) => stem.endsWith(s) && stem.length > s.length)
-    || segments.slice(0, -1).some((s) => (JS_TEST_CALL.segments as readonly string[]).includes(s));
+  const directories = segments.slice(0, -1);
+  return JS_TEST_CALL.stems.some((s) => s === stem)
+    || JS_TEST_CALL.stemSuffixes.some((s) => stem.endsWith(s) && stem.length > s.length)
+    || JS_TEST_CALL.topLevelDirectories.some((s) => s === directories[0])
+    || directories.includes(JS_TEST_CALL.directory);
 }
 
 /** Rule `go-test-function` v1: a basename ending `_test.go`. */

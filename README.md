@@ -30,10 +30,10 @@ loop below is not current capability.
 - **The POC's question:** can one shared project model make one real
   capability substantially easier to understand and operate through all
   three surfaces?
-- **Three operator-facing paths, runnable against Butlers:**
-  - an explicit human-triggered action that creates or reuses one bounded
-    Bead;
-  - Git observation of worker changes associated with that item;
+- **Three operator-facing paths for the Butlers experiment:**
+  - a read-only preview of the bounded Bead the scheduler action would
+    create or reuse. The write is foreclosed under P-71-Q5;
+  - Git observation of worker changes associated with the work item;
   - a separately invoked file-backed JUnit capture, ingestion and
     verification path.
   - The implementation does not assert that any of those facts is present
@@ -41,8 +41,8 @@ loop below is not current capability.
     including absent, Unknown and not-verified outcomes.
 - **The 2026-09-01 trusted-bootstrap amendment:** the owner separately
   performed an indivisible five-row amendment transaction.
-  - RFC 0001–0009 remain accepted and are bound at the current 30-module
-    amendment manifest; seven signed contract-coverage artifacts and
+  - The historical 30-module amendment manifest records the amended RFC
+    0001–0009 set at that act; seven signed contract-coverage artifacts and
     CC-SPEC-8 are also amended.
   - Valid exact-scope human acts may be effective in state (1), owner-adopted
     but uncorrelated, or state (2), Syzygy-verified; only state (2) is
@@ -67,7 +67,7 @@ keeps three kinds of state apart and renders the difference honestly.
 - **The answer: three kinds of state stay semantically distinct,** and the
   difference between them is legible, truthful, and navigable for both the
   owner and the agents doing the work.
-  - **Desired state** — human-guided doctrine and specifications.
+  - **Desired state** — doctrine adopted by the owner and specifications adopted by agents within it (VIS-4).
   - **Observed state** — code, tests, CI, runtime evidence.
   - **Execution state** — work-scheduler records.
   - Scheduled or merged work is never treated as proof that intent was
@@ -81,7 +81,9 @@ keeps three kinds of state apart and renders the difference honestly.
 flowchart LR
     D[Desired state<br/>doctrine · specs] --> G[Difference<br/>legible · truthful · navigable]
     O[Observed state<br/>code · tests · CI · runtime] --> G
-    E[Execution state<br/>work-scheduler records<br/>never proof intent was satisfied] --> G
+    G -->|"deliberately triggered work"| A[Actuator toolchain]
+    A -->|"recorded as"| E[Execution state<br/>work-scheduler records]
+    A -->|"changes code, observed again"| O
 ```
 
 *(Terms of art — the adopted glossary is
@@ -120,7 +122,7 @@ flowchart LR
     I[Intent<br/>doctrine · specs] --> O[Observation<br/>code · tests · CI · runtime]
     O --> G[Difference<br/>gaps · contradictions · Unknowns]
     G --> W[Reviewed work<br/>scheduled via adapters]
-    W --> F[Fleet execution<br/>human-approved missions]
+    W --> F[Fleet execution<br/>deliberately triggered work]
     F --> V[Verification<br/>evidence]
     V --> O
     V -.->|evidence may indict the spec| I
@@ -173,8 +175,8 @@ npm ci && npm run poc -- --repo /home/tze/GitHub/butlers
   URL-encode the full ID. The briefing is available only with a verified
   registry ceiling and has its own 20,480-byte response limit.
 - [`docs/THREE-SURFACE-POC.md`](docs/THREE-SURFACE-POC.md) has the
-  ten-minute walkthrough, the implemented materialization/observation/evidence
-  paths, and the relationships that remain deliberately absent.
+  ten-minute walkthrough, the bounded scheduler-action preview, worker
+  observation and evidence paths, and the commission terminology route.
 
 ### Check a change
 
@@ -198,7 +200,7 @@ Pick a glossary by the kind of word, then read nine sources in order.
 Read these in order:
 
 1. [`.syzygy/intent/OVERVIEW.md`](.syzygy/intent/OVERVIEW.md) — the project
-   argument, 30 seconds to full depth (draft; adoption pending).
+   argument in presentation form. D10 withdrew the prepared overview act.
 2. [`.syzygy/governance/doctrine/vision.md`](.syzygy/governance/doctrine/vision.md)
    — the thesis and the non-negotiables.
 3. [`.syzygy/governance/doctrine/v1.md`](.syzygy/governance/doctrine/v1.md)
@@ -214,10 +216,10 @@ Read these in order:
 6. [`.syzygy/governance/policies/craft-and-care/`](.syzygy/governance/policies/craft-and-care/)
    — the engineering bar.
 7. [`.syzygy/governance/decisions/`](.syzygy/governance/decisions/README.md)
-   — what the owner has decided, what is pending, and what acts exist.
-   Start at its [`README.md`](.syzygy/governance/decisions/README.md); the
-   queue itself is
-   [`PENDING-OWNER-DECISIONS.md`](.syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md).
+   — owner decisions and the distinct record of agent adoptions under
+   VIS-4. [Decision index](.syzygy/governance/decisions/README.md)
+   [Pending owner decisions](.syzygy/governance/decisions/PENDING-OWNER-DECISIONS.md)
+   [Agent adoptions](.syzygy/governance/decisions/AGENT-ADOPTIONS.md).
 8. [`CONTRIBUTING.md`](CONTRIBUTING.md) — posture and change discipline.
 9. [`SECURITY.md`](SECURITY.md) — committed security posture and reporting.
 
@@ -226,11 +228,14 @@ content**, and are named here so they are not mistaken for either *(added
 2026-08-13, RD-50 f10 — both were unmentioned by this page)*:
 
 - [`launch-gate-pre-specifications.md`](launch-gate-pre-specifications.md)
-  — the question set used to judge whether this repository is ready for
-  anyone to author its first specification. **Owner-approved process policy
-  at v2.4** (P-34, ruled 2026-08-16 with disclosed residuals —
-  `decisions/LAUNCH-GATE-AUTHORITY-DECISION.md`), and a `READY` verdict
-  from it would authorize nothing.
+  — the Capability 1 launch-gate instrument. Its successor process policy
+  is v2.5 with schema 2.1, approved on 2026-09-15. The earlier v2.4 approval
+  is historical (P-34). The v2.5 approval record explains the retained
+  candidate-era source banner. Trajectory uses its separately pinned
+  instrument and parameter block. A verdict supplies evidence for the next
+  decision.
+  [Capability 1 policy record](.syzygy/governance/decisions/LAUNCH-GATE-V2.5-AUTHORITY-DECISION.md)
+  [Trajectory parameters](docs/launch-gate/trajectory/PARAMETERS.md)
 - [`FORMAL-CAPABILITY-1-LAUNCH-PACKET/`](FORMAL-CAPABILITY-1-LAUNCH-PACKET/)
   — **historical and retired after Administration 1 was performed under it
   on 2026-08-18.** Its purpose is discharged; the canonical structured record
@@ -250,8 +255,10 @@ evidence, the listed relationships stay Unknown (VIS-2).
   production deployment, remote or multi-user service, general Beads
   adapter, general spatial-layout engine, or broad project onboarding.
 - **Implemented, and bounded:** the POC's one human-triggered Beads
-  materialization action, a bounded worker-change observer, and file-backed
-  test-artifact capture, ingestion and verification.
+  create-or-reuse path, a bounded worker-change observer, and file-backed
+  test-artifact capture, ingestion and verification. The scheduler write is
+  currently foreclosed. The [walkthrough](docs/THREE-SURFACE-POC.md#first-slice-walkthrough)
+  identifies the predecessor label and the commission contract.
   - The running daemon never executes the test suite automatically; the
     separate operator command does.
   - Those mechanisms do not dispatch a worker, let Syzygy change

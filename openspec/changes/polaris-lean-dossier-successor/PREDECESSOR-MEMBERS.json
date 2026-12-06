@@ -1,0 +1,76 @@
+{
+  "proposed_spec_sha256": "5e941dd40282e81ac467b4552a6cab8b32ab2e0cc6df593c6d893e35b63eaa12",
+  "requirements": {
+    "REQ-polaris-generation-003": {
+      "source": "openspec/changes/polaris-manifesto-generation/specs/polaris-generation/spec.md",
+      "source_sha256": "a8199646c3b7953e8c4101d70d0307813dd1b3927d0b403f76c22d280dd6a89b",
+      "predecessor_block_sha256": "8b9ac8d23fdef34ba55b0e2fa5a5bd6801d201fefdf6d0b7488ccb809e1f61f8",
+      "successor_block_sha256": "43625e75129e4e54096c9b82d752c73a38f044e372c1f164e4a66c3cbe5ef418",
+      "predecessor_scenarios": 10,
+      "proposed_scenarios": 10,
+      "exact_source_block_sha256": "8b9ac8d23fdef34ba55b0e2fa5a5bd6801d201fefdf6d0b7488ccb809e1f61f8"
+    },
+    "REQ-polaris-generation-004": {
+      "source": "openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md",
+      "source_sha256": "6841e63cda0ccdb81966a6fabbdfaf3721910df8ea04959711eb59843859ba58",
+      "predecessor_block_sha256": "91f77301c85c76ff6bf5c9657c6c46e7722504abdbf25607f02a5978445e8a1f",
+      "successor_block_sha256": "7d0f19950bb3ed62bea35a4dfe5bff6b88882e041db9c1e32324ed221cd7fb43",
+      "predecessor_scenarios": 16,
+      "proposed_scenarios": 18,
+      "exact_source_block_sha256": "91f77301c85c76ff6bf5c9657c6c46e7722504abdbf25607f02a5978445e8a1f"
+    },
+    "REQ-polaris-generation-006": {
+      "source": "openspec/changes/polaris-edit-repair-deletion-accounting/proposed/polaris-generation/spec.md",
+      "source_sha256": "1f0ba725aea6c0660e2da7ffbe653fd0921452d0a1c4a11dcc8792aae5e9fa74",
+      "predecessor_block_sha256": "106494080ab0c4986f853ac1b576a76abcc134e6c183ad25b6bb45b73760bf24",
+      "successor_block_sha256": "fad925f271dd0df7e7d61226ea5798f88837c0ae5980d6d5d0ced175640503a7",
+      "predecessor_scenarios": 6,
+      "proposed_scenarios": 7,
+      "exact_source_block_sha256": "ba1c45da8f1f9d2ecda0b65c60ba35dceafffd15231ad2b7274444669cc824f1"
+    },
+    "REQ-polaris-generation-019": {
+      "source": "openspec/changes/polaris-manifesto-understanding-amendment/specs/polaris-generation/spec.md",
+      "source_sha256": "6841e63cda0ccdb81966a6fabbdfaf3721910df8ea04959711eb59843859ba58",
+      "predecessor_block_sha256": "f49c94d2bf629c7239fd89e7d8fb2e7367e390f7224f5c89ff5ad4697b3a111a",
+      "successor_block_sha256": "bda9e103f35bd211d9663649924b5d04ac0495e4609c7940435f4bda334dfeff",
+      "predecessor_scenarios": 8,
+      "proposed_scenarios": 10,
+      "exact_source_block_sha256": "f49c94d2bf629c7239fd89e7d8fb2e7367e390f7224f5c89ff5ad4697b3a111a"
+    },
+    "REQ-polaris-generation-034": {
+      "source": "openspec/changes/dossier-quantitative-figures/proposed/polaris-generation/spec.md",
+      "source_sha256": "56b3d20860a9674f70b0e634067a9d12626fa095eb6f9cac7634a3a7fb96bfa4",
+      "predecessor_block_sha256": "0339cc16403a3c0e177eecd479458c1d3d6daccdbc263e42d5775506b224c87a",
+      "successor_block_sha256": "bc90762d21d06ee0166411d02613174db0470cabb16bf2dc6423bb2cce76aae3",
+      "predecessor_scenarios": 580,
+      "proposed_scenarios": 582,
+      "exact_source_block_sha256": "3aaa11ea8b2100ca75d3f3c5a453c8287278d0ae7c0d5f5487322dc742b1303e"
+    },
+    "REQ-polaris-generation-035": {
+      "source": "openspec/changes/dossier-url-supervisor-alignment/proposed/polaris-generation/spec.md",
+      "source_sha256": "a0202209d46672d1b99ef91fff223d9c9a7f190b0392e700c5b587ff94d100d1",
+      "predecessor_block_sha256": "e4cb0ed0228edfa59024ab0f19195e270add3974acd62ae210ea1c7fd95cb193",
+      "successor_block_sha256": "04f7c889ba28bdef29809f836e254cad15560fbf4b548d4948067487e3ddc01b",
+      "predecessor_scenarios": 35,
+      "proposed_scenarios": 37,
+      "exact_source_block_sha256": "e4cb0ed0228edfa59024ab0f19195e270add3974acd62ae210ea1c7fd95cb193"
+    },
+    "REQ-polaris-generation-036": {
+      "source": "openspec/changes/dossier-raw-read-disclosure/proposed/polaris-generation/spec.md",
+      "source_sha256": "a53432d787d857185b76193aa614c47d42eca39b3f9c22857935b61127ff5517",
+      "predecessor_block_sha256": "e69e8a411b490c63998ce9e0400b10a91fe85f197557b855a0ee3efbcba207f8",
+      "successor_block_sha256": "9a9360f2a1c95f776d978e353bb8d82876ca83ff2b072deae60cbf64dacd076e",
+      "predecessor_scenarios": 7,
+      "proposed_scenarios": 7,
+      "exact_source_block_sha256": "4cb8db2f4100a7f36200aad3de3b6dc51ffec96d6fc2bb776056b69d8516b1c4"
+    }
+  },
+  "assembled_before_sha256": "af8e5843dcc4c687e2fb85c9058fcec2adc59e19766409e8e2904504fc78dda4",
+  "assembled_after_sha256": "40b7db60eda36e9f772b696631b4aa37998b0e2a758a095fa45b4e71fbdcdbc4",
+  "unified_delta_sha256": "23b07d8ffc3e8294db493d2a5f42dbb275987d7946319049f95732db6498c48b",
+  "protected_predecessor": "d89e2fc200ece17d65a77b14205b7596737fd40e",
+  "proposed_member": "proposed/polaris-generation/spec.md",
+  "predecessor_assembly": "Take the seven complete requirement blocks in the manifest's order from their exact source members. Start at each '### Requirement:' heading and include all continuation lines, scenarios and warrants through the end of that requirement. Separate adjacent blocks by one empty line. The replacement assembly begins at the first requirement heading in the proposed member.",
+  "retained_scenario_occurrences": 662,
+  "new_scenario_occurrences": 9
+}

@@ -21,7 +21,7 @@ nothing.
 
 **Package:** module 2 of 3 of the RFC 0009 contract package. Index and lookup
 rule: `README.md`. Rationale, amendment history, alternatives, and answered §8
-questions: `../../history/RFC-0009-history.md`.
+questions: `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-3, VIS-7 (trust floor: legend fidelity, link
 rule); SEC-2, SEC-3, SEC-5; v1.md (3D V0 mandate, predominantly-Unknown maps);
@@ -773,7 +773,7 @@ numbers never shift. **None of this module's questions is open.**
 - **q3** — historical conditionality (RFC9-41). **Answered — adopted doctrine
   amendment D1**, in part: the amendment is adopted, and the historical *design*
   is held behind its own owner approval, which RFC9-41 states as live contract
-  text rather than as an open question. See `../../history/RFC-0009-history.md`
+  text rather than as an open question. See `.syzygy/governance/contracts/candidates/history/RFC-0009-history.md`
   §8.
 - **q4** — analytical-plane governance (RFC9-10, RFC9-18)? **Answered — owner
   decisions B12(c)/B17**, the single promotion predicate stated in RFC9-35,

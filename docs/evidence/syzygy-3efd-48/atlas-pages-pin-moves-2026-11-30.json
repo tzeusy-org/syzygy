@@ -1,0 +1,152 @@
+{
+  "format": "pin-recapture-moves/1",
+  "bead": "syzygy-3efd.48",
+  "date": "2026-11-30",
+  "subject": {
+    "path": "packages/polaris-dossier/src/state-figures.test.ts",
+    "oldCommit": "8619bba5439ac02a3409dad45ca29037158d6727",
+    "newCommit": "a0340bc97259519a1297688135022c6bf52c3e48",
+    "oldSha256": "866aa63fcd575e9770511c57da5856c4af6d16f0feba1ece42e537330c2d329e",
+    "newSha256": "08efda33f4d5cdf80ae15e71c61a497247cd1243a7719499a5fb53d6d81f1a04"
+  },
+  "capture": {
+    "base": "8619bba5439ac02a3409dad45ca29037158d6727",
+    "revertedMerge": "53914010afb4b46bbaa648b2c516bc34f2a5c6d7",
+    "method": "a scratch worktree at the base with `git revert --no-commit -m 1` of the merge that landed the state figure (#1090); the test file, its sibling test files (state-layout and state.browser tests, cli.test.ts) and vitest.tiers.ts restored from the base so the harness runs; the two byte-identity tests changed to write their digest maps",
+    "runs": [
+      "2026-11-30T05:07:47Z",
+      "2026-11-30T05:07:50Z"
+    ],
+    "identical": true
+  },
+  "population": {
+    "spec": "openspec/changes/dossier-atlas-pages/proposed/polaris-generation/spec.md",
+    "at": "a0340bc97259519a1297688135022c6bf52c3e48",
+    "sentence": "The bytes that change are, on every operator-agent render, `machine.json`'s `atlas` member and `reference/coverage.html`'s note and atlas line, with the size report's measures of them and, through them, the rendered-design packet; and, where the member is `derived`, the atlas pages; one item in every page's navigation; its item on `contents.html`; their paths in `machine.json`'s `pages` list; their entries, with their paths and reading depth, in `dossier.json`'s page list; the page count and byte totals the size report states; and, through them, the rendered-design packet."
+  },
+  "maps": {
+    "V266_OLD_NAMES": {
+      "filesOld": 29,
+      "filesNew": 29,
+      "unmoved": [
+        "appendix.html",
+        "clarifications.html",
+        "contents.html",
+        "derived-structure.json",
+        "discovery.html",
+        "dossier.json",
+        "executions.html",
+        "find-by-task.html",
+        "glossary.html",
+        "index.html",
+        "maps/ci.html",
+        "maps/directories.html",
+        "maps/infrastructure.html",
+        "maps/units.html",
+        "name-index.html",
+        "reference/cliffs.html",
+        "reference/docs-and-code.html",
+        "reference/rough-edges.html",
+        "reference/salience.html",
+        "reference/test-names.html",
+        "reference/timeline.html",
+        "review.html",
+        "sources/5fca1f3b8db960c97170434f.html",
+        "sources/index.html",
+        "understanding.html"
+      ],
+      "changed": [
+        {
+          "file": "machine.json",
+          "change": "moved",
+          "inPopulation": true,
+          "as": "the `atlas` member"
+        },
+        {
+          "file": "reference/coverage.html",
+          "change": "moved",
+          "inPopulation": true,
+          "as": "its note and atlas line"
+        },
+        {
+          "file": "size-report.html",
+          "change": "moved",
+          "inPopulation": true,
+          "as": "the size report's measures"
+        },
+        {
+          "file": "size-report.json",
+          "change": "moved",
+          "inPopulation": true,
+          "as": "the size report's measures"
+        }
+      ]
+    },
+    "V266_SEQUENCE": {
+      "filesOld": 29,
+      "filesNew": 29,
+      "unmoved": [
+        "appendix.html",
+        "clarifications.html",
+        "contents.html",
+        "derived-structure.json",
+        "discovery.html",
+        "dossier.json",
+        "executions.html",
+        "find-by-task.html",
+        "glossary.html",
+        "index.html",
+        "maps/ci.html",
+        "maps/directories.html",
+        "maps/infrastructure.html",
+        "maps/units.html",
+        "name-index.html",
+        "reference/cliffs.html",
+        "reference/docs-and-code.html",
+        "reference/rough-edges.html",
+        "reference/salience.html",
+        "reference/test-names.html",
+        "reference/timeline.html",
+        "review.html",
+        "sources/5fca1f3b8db960c97170434f.html",
+        "sources/index.html",
+        "understanding.html"
+      ],
+      "changed": [
+        {
+          "file": "machine.json",
+          "change": "moved",
+          "inPopulation": true,
+          "as": "the `atlas` member"
+        },
+        {
+          "file": "reference/coverage.html",
+          "change": "moved",
+          "inPopulation": true,
+          "as": "its note and atlas line"
+        },
+        {
+          "file": "size-report.html",
+          "change": "moved",
+          "inPopulation": true,
+          "as": "the size report's measures"
+        },
+        {
+          "file": "size-report.json",
+          "change": "moved",
+          "inPopulation": true,
+          "as": "the size report's measures"
+        }
+      ]
+    }
+  },
+  "findings": [],
+  "verdict": "every moved file is in the population",
+  "command": "python3 docs/evidence/syzygy-3efd-48/atlas_pages_pin_moves.py . 8619bba54 <new-commit> HEAD <capture.json> <out.json>",
+  "negativeControl": {
+    "oldCommit": "e450cd319ecb1fb39feeb9e558b799e38ba40c78",
+    "why": "the pins as they stood before 2.70 recaptured them (28 files): the same script must refuse every move 2.73 does not name",
+    "verdict": "FINDINGS",
+    "findings": 50
+  }
+}

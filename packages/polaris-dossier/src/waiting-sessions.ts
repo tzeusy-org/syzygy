@@ -555,7 +555,7 @@ export async function awaitSession(directoryArg: string, request: AwaitRequest, 
   if (!path.basename(parent).endsWith('.sessions') || !RUN_ID.test(runId)) return refuse('directory', `${directory} is not a session directory under a run's sessions root`);
   const run = path.join(path.dirname(parent), runId);
   const name = path.basename(directory);
-  const inventoryMatch = /^session-([1-9][0-9]*)$/u.exec(name), reviewMatch = /^(fidelity|design)-([1-9][0-9]*)$/u.exec(name);
+  const inventoryMatch = /^session-([1-9][0-9]*)$/u.exec(name), reviewMatch = /^(fidelity|design)-([1-9][0-9]*)$/u.exec(name); // a newcomer reader never waits (version 2.82)
   const role: Role | null = inventoryMatch !== null ? { role: 'inventory', session: Number(inventoryMatch[1]) }
     : reviewMatch !== null && isReviewKind(reviewMatch[1]) ? { role: 'review', kind: reviewMatch[1], session: Number(reviewMatch[2]) } : null;
   if (role === null) return refuse('directory', `${directory} is not an inventory or review session directory`);
