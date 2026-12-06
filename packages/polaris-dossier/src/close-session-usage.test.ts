@@ -33,20 +33,21 @@ const record = (): string => path.join(run, 'record.json');
 const deps = (): CloseDeps => ({ sources: fixtureSources(commit), now: () => LATER, probe: { probe: async () => ({ passed: true as const, checked: 0, source: 'x' }) }, loadScreen: async () => FIXTURE_SCREEN });
 
 /** Each role's one response: cache reads 10, 100, 1,000 and 0, a minute apart from 10:00:00. */
-function launchedSessions(): void {
+function launchedSessions(models?: readonly (string | undefined)[]): void {
   fs.rmSync(path.join(run, 'launched.json'), { force: true });
   writeLaunchedMarker(run, path.basename(run), LATER);
   ['author', 'inventory', 'fidelity', 'design'].forEach((role, index) => {
     const dir = path.join(`${run}.agents`, role, '.claude', 'projects', '-session');
     fs.mkdirSync(dir, { recursive: true });
     const at = `2026-11-27T10:0${index}:00.000Z`;
-    fs.writeFileSync(path.join(dir, 't.jsonl'), `${JSON.stringify({ type: 'assistant', timestamp: at, message: { id: `m-${role}`, usage: {
+    const model = models?.[index];
+    fs.writeFileSync(path.join(dir, 't.jsonl'), `${JSON.stringify({ type: 'assistant', timestamp: at, message: { id: `m-${role}`, ...(model === undefined ? {} : { model }), usage: {
       input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: [10, 100, 1000, 0][index],
     } } })}\n`);
   });
 }
 
-describe('close session usage and the cost line (REQ-polaris-generation-033 v2.45)', () => {
+describe('close session usage and the cost line (REQ-polaris-generation-033 v2.45 and v2.103)', () => {
   it('records Unknown usage for the operator-started fixture run, and status prints its cost line from the record', () => {
     expect(readJson(record()).sessionUsage).toMatchObject({ format: 'polaris-dossier-session-usage/1', label: 'Unknown', why: 'operator-started' });
     const status = runStatus(run, () => LATER);
@@ -66,7 +67,7 @@ describe('close session usage and the cost line (REQ-polaris-generation-033 v2.4
     }
   });
 
-  it('records a launched run\'s literal per-session figures and run total at close, and status reads them back', async () => {
+  it('records a launched run\'s literal per-session figures, closed model labels and run total at close, and status reads them back', async () => {
     launchedSessions();
     const before = runStatus(run, () => LATER);
     expect(before.ok && before.report.cost).toBe(OPERATOR_STARTED); // closed: the record's, not the transcripts read now
@@ -79,25 +80,65 @@ describe('close session usage and the cost line (REQ-polaris-generation-033 v2.4
     const usage = doc.sessionUsage;
     expect(doc.costLedger.tokens).toEqual({ label: 'Inferred', value: 1_110 });
     expect(doc.costLedger.money).toEqual({ label: 'Unknown', why: 'no-price-receipt' });
-    expect(usage.sessions.map((s: Doc) => [s.role, s.label, s.responses, s.tokens.total])).toEqual([
-      ['author', 'Inferred', 1, { state: 'counted', value: 10 }], ['inventory', 'Inferred', 1, { state: 'counted', value: 100 }],
-      ['fidelity', 'Inferred', 1, { state: 'counted', value: 1000 }], ['design', 'Inferred', 1, { state: 'counted', value: 0 }],
+    expect(usage.sessions.map((s: Doc) => [s.role, s.label, s.responses, s.tokens.total, s.model])).toEqual([
+      ['author', 'Inferred', 1, { state: 'counted', value: 10 }, { state: 'unknown', why: 'response-without-model' }],
+      ['inventory', 'Inferred', 1, { state: 'counted', value: 100 }, { state: 'unknown', why: 'response-without-model' }],
+      ['fidelity', 'Inferred', 1, { state: 'counted', value: 1000 }, { state: 'unknown', why: 'response-without-model' }],
+      ['design', 'Inferred', 1, { state: 'counted', value: 0 }, { state: 'unknown', why: 'response-without-model' }],
     ]);
     expect(usage.total.spanMs).toEqual({ state: 'measured', ms: 180_000 });
+    expect(usage.total.model).toEqual({ state: 'unknown', why: 'response-without-model' });
     const status = runStatus(run, () => LATER);
     expect(status.ok && status.report.cost).toBe(LAUNCHED);
     // The step measures keep their fixed no-receipt member: a transcript is not a receipt.
     expect(readJson(record()).stepMeasures.toolOwnedUsage).toEqual({ label: 'Unknown', why: 'no-tool-owned-receipt' });
+
+    // Re-close with declared model on three roles and a differing model canary on fidelity: closed labels only, zero model string in sessionUsage or cost.
+    fs.rmSync(record());
+    const canaryModel = 'claude-haiku-canary-4e8d';
+    launchedSessions(['claude-opus-5-5', 'claude-opus-5-5', canaryModel, 'claude-opus-5-5']);
+    const closedDiffer = await closeRun(run, {}, deps());
+    expect(closedDiffer.ok && closedDiffer.report.cost).toBe(LAUNCHED);
+    const differUsage = readJson(record()).sessionUsage;
+    expect(differUsage.sessions.map((s: Doc) => [s.role, s.model])).toEqual([
+      ['author', { state: 'all-on-declared-model' }],
+      ['inventory', { state: 'all-on-declared-model' }],
+      ['fidelity', { state: 'some-differ' }],
+      ['design', { state: 'all-on-declared-model' }],
+    ]);
+    expect(differUsage.total.model).toEqual({ state: 'some-differ' });
+    expect(JSON.stringify(differUsage)).not.toContain('claude-opus-5-5');
+    expect(JSON.stringify(differUsage)).not.toContain(canaryModel);
+    const statusDiffer = runStatus(run, () => LATER);
+    expect(statusDiffer.ok && statusDiffer.report.cost).toBe(LAUNCHED);
+    expect(statusDiffer.ok && statusDiffer.report.cost).not.toContain(canaryModel);
   }, 60_000);
 
-  it('says a record closed before version 2.45 carries no session usage, and a malformed one is Unknown', () => {
+  it('reads pre-v2.103 v2.45 records cleanly, says pre-2.45 records carry no session usage, and refuses malformed records', () => {
     const doc = readJson(record());
+    // Pre-v2.103 (v2.45) record: no `model` on any session row or on `total`.
+    const v245 = structuredClone(doc);
+    for (const session of v245.sessionUsage.sessions) delete session.model;
+    delete v245.sessionUsage.total.model;
+    fs.writeFileSync(record(), JSON.stringify(v245));
+    const fromV245 = runStatus(run, () => LATER);
+    expect(fromV245.ok && fromV245.report.cost).toBe(LAUNCHED);
+
+    // Pre-v2.45 record: no `sessionUsage` member.
     const { sessionUsage: _omitted, costLedger: _ledger, ...older } = doc;
     fs.writeFileSync(record(), JSON.stringify(older));
     const status = runStatus(run, () => LATER);
     expect(status.ok && status.report.cost).toBe(COST_NOT_IN_RECORD);
+
+    // Malformed `label` and malformed free-text `model` are both refused as unreadable.
     fs.writeFileSync(record(), JSON.stringify({ ...doc, sessionUsage: { ...doc.sessionUsage, label: 'Observed' } }));
     const malformed = runStatus(run, () => LATER);
     expect(malformed.ok && malformed.report.cost).toBe(COST_RECORD_UNREADABLE);
+
+    const leakedModel = structuredClone(doc);
+    leakedModel.sessionUsage.sessions[0].model = 'claude-opus-5-5';
+    fs.writeFileSync(record(), JSON.stringify(leakedModel));
+    const badModel = runStatus(run, () => LATER);
+    expect(badModel.ok && badModel.report.cost).toBe(COST_RECORD_UNREADABLE);
   });
 });
