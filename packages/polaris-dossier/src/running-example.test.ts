@@ -672,8 +672,8 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
       'index.html': '3c36e104719f77b49863f55a5f863b4149ca5159bebd975ca98e3a3f780af122',
       'machine.json': '0442ef108fffa8fcde691c303e75e1075275e91069cf58e9fa3e15839ad44b8c',
       'review.html': '52f88acebadcfd992a34235bb4f0ef999d08eba1562fca071f722d3d60b9485c',
-      'size-report.html': '3fa6771440b2f188f3cd3f022dbeaf76c3666457858f9de747a0f93f369a1402',
-      'size-report.json': '36a387a2f47d03b84a53f6f98ab9403cd09523ae8507e33407c06727854fcaba',
+      'size-report.html': '385d08e8d09e3e5583638e5abeefad6adac037f5f84a7502e73e91938f06c437',
+      'size-report.json': '30b6cef1f5de098a741fac5f5416aca16b27af84088c5571295530f828a97618',
     });
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });

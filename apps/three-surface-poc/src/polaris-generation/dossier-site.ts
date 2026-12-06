@@ -381,7 +381,7 @@ export const PRINT_CSS = `.print-citations{display:none}`
   + `.cite-pop,.term-pop{display:none!important}`
   + `.pipeline-notice,.run-disclosure,.review-status,.callout,.deep-dive,.note,.group-note,.reading-legend,li.card,.pole-map>ol>li,details,details.details,main aside,main aside[aria-label="Analogy"],main nav,main nav[aria-label="On this page"],.unresolved-asset,blockquote.exact-source{position:static;border-radius:${tokens.radius.none};box-shadow:none;overflow:visible;max-height:none}`
   + `details::details-content{display:block;content-visibility:visible}`
-  + `figure,.diagram-scroll,.figure-html,figure.code-excerpt{break-inside:avoid;page-break-inside:avoid;overflow:visible}`
+  + `figure,.diagram-scroll,figure.code-excerpt{break-inside:avoid;page-break-inside:avoid;overflow:visible}`
   + `.table-scroll,.architecture-map .architecture-drawing,figure.code-excerpt pre{overflow:visible}`
   + `figure svg,.diagram-scroll svg,.architecture-map .architecture-drawing svg{max-width:${tokens.length.full};height:auto}`
   + `.print-citations{display:block;margin-top:${tokens.spacing.section};padding-top:${tokens.spacing.standard};border-top:${tokens.line.hairline} solid var(--line)}`

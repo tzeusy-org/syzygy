@@ -563,8 +563,8 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
       'machine.json': '25d74e657e18d6367b64119f7b9502818826a54bbf560833d6f2461c02c79367',
       'review.html': '474d339328b154b5aa6aa99969ffcccc359e55e13a24afacea0c4b14e8a87c82',
-      'size-report.html': 'b4267c4a131cd2f0c4748ef34cbfd2a6c84b4cb8889577d8b753873fe1a3e672',
-      'size-report.json': 'acf3cb7020742c3cc99c59a9074bca46518a4d2a0322f1c98507727bf0f3b17f',
+      'size-report.html': 'adeaa00c6d563f42edff52040d6587cbf7138449ef8e8f482d5082d8cff01387',
+      'size-report.json': '92b3a3e1ccf8060235302847813f183bbb4d8069e6fb5d3aa241df768ad4eeb4',
     });
   });
 
@@ -578,8 +578,8 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
       'machine.json': '0ac3e0f0bac9dbc3e330a6e8573c802e56a2fafe2db5baf42b1160493fb3a923',
       'review.html': 'da3d50a273130eb57ada92d1d63b427c70b97516a901cc035618fab32a9f10fa',
-      'size-report.html': '86ce6e90e43d19dcc51d30cc838e824f906983745e4a569053507cc2eb54a534',
-      'size-report.json': '34cbcae338bc3833efd5f8a92b029d6597ae860bddd2ae28b7039fbf4f6dcabb',
+      'size-report.html': 'c2569e6eef77d5b574ff68cb75a9b5283d4e79df1f63816d1e00a0fc1b140636',
+      'size-report.json': 'dd1107c2ae966d5b712acfa36d48fbf684da3dccead62948ca4e789df36c2c9a',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');

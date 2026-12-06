@@ -180,7 +180,7 @@ describe('print stylesheet and numbered citation notes (R13 S1)', () => {
     expect(PRINT_CSS).not.toContain('section[data-pole],section[data-hue]{break-before:page');
     expect(PRINT_CSS).toContain('details,details.details,main aside,main aside[aria-label="Analogy"],main nav,main nav[aria-label="On this page"],.unresolved-asset,blockquote.exact-source{position:static;border-radius:0;box-shadow:none;overflow:visible;max-height:none}');
     expect(PRINT_CSS).toContain('details::details-content{display:block;content-visibility:visible}');
-    expect(PRINT_CSS).toContain('figure,.diagram-scroll,.figure-html,figure.code-excerpt{break-inside:avoid;page-break-inside:avoid;overflow:visible}');
+    expect(PRINT_CSS).toContain('figure,.diagram-scroll,figure.code-excerpt{break-inside:avoid;page-break-inside:avoid;overflow:visible}');
     expect(PRINT_CSS).toContain('.print-citations{display:block;');
   });
 });
