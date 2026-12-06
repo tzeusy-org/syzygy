@@ -1,0 +1,1509 @@
+{
+  "format": "polaris-benchmark-claim-sample/3",
+  "label": "polaris-r1",
+  "textSha256": "cc49fa0deb2c07d91b4d9aaf52c132b892a4ef78788b5941dd6d30530e60b938",
+  "population": 1461,
+  "size": 300,
+  "sample": [
+    {
+      "id": "001",
+      "sentenceIndex": 1222,
+      "text": "Path src/redis-server, a code span in modules/MODULES.md at line 30: | `src/redis-server` | Redis binary — produced by `make`."
+    },
+    {
+      "id": "002",
+      "sentenceIndex": 444,
+      "text": "Figure: How one command is servedWhat happens, step by step, between a client sending SET and receiving OK?"
+    },
+    {
+      "id": "003",
+      "sentenceIndex": 659,
+      "text": "In Where to start a change and how to check it"
+    },
+    {
+      "id": "004",
+      "sentenceIndex": 1336,
+      "text": "Path modules.yaml, a code span in modules/MODULES.md at line 497: 3."
+    },
+    {
+      "id": "005",
+      "sentenceIndex": 1242,
+      "text": "Path modules/manifest.mk, a code span in modules/MODULES.md at line 21: | `modules/manifest.mk` | Thin Make-API wrapper."
+    },
+    {
+      "id": "006",
+      "sentenceIndex": 829,
+      "text": "GEO_STEP_MAX, a maximum constant, in src/geohash.h at line 46: set to 26 (integer)."
+    },
+    {
+      "id": "007",
+      "sentenceIndex": 212,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/ci.yml, lines 1 to 105; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "008",
+      "sentenceIndex": 1274,
+      "text": "Derived by Syzygy Evidence: label Observed; the identifier token occurs in the file text of scripts/bootstrap.sh at line 59, blob 68077c8c5b4985e63763b2897ccb9369d386eff0; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "009",
+      "sentenceIndex": 975,
+      "text": "MAXMEMORY_ALLKEYS_LFU, a maximum constant, in src/server.h at line 715: #define MAXMEMORY_ALLKEYS_LFU ((5<<8)|MAXMEMORY_FLAG_LFU|MAXMEMORY_FLAG_ALLKEYS) Not established."
+    },
+    {
+      "id": "010",
+      "sentenceIndex": 1121,
+      "text": "| tests/modules/ | 48 | 553897"
+    },
+    {
+      "id": "011",
+      "sentenceIndex": 966,
+      "text": "What MAXMEMORY_VOLATILE_LRU is set to is Unknown: no value form of rule limit-default version 1 reads what this line writes, and Syzygy evaluates nothing."
+    },
+    {
+      "id": "012",
+      "sentenceIndex": 551,
+      "text": "), both, or neither, and on restart it reloads from the AOF when that is enabled, otherwise from the snapshot."
+    },
+    {
+      "id": "013",
+      "sentenceIndex": 250,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 110 to 144; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "014",
+      "sentenceIndex": 620,
+      "text": "Figure: Who can reach the serverWhich parties talk to the server, and which run inside its process?"
+    },
+    {
+      "id": "015",
+      "sentenceIndex": 1003,
+      "text": "#define PENDING_COMMAND_POOL_MAX_SIZE 1024 Derived by Syzygy Evidence: label Observed; line 1363 of src/server.h, blob b4285dff4ecbfb0bfaa3525ccb68b88ad47e382b, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "016",
+      "sentenceIndex": 1060,
+      "text": "#define ZIPLIST_MAX_SAFETY_SIZE (1<<30) Derived by Syzygy Evidence: label Observed; line 271 of src/ziplist.c, blob db582b3f776f5dbcc4f0b1ea53189980ce0f11be, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "017",
+      "sentenceIndex": 165,
+      "text": "How a command travels from socket to reply"
+    },
+    {
+      "id": "018",
+      "sentenceIndex": 1232,
+      "text": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at utils/gen-test-certs.sh; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "019",
+      "sentenceIndex": 1297,
+      "text": "Path modules.yaml, a code span in modules/MODULES.md at line 176: listed in `modules.yaml`, then `make bootstrap` to install per-module Resolves."
+    },
+    {
+      "id": "020",
+      "sentenceIndex": 615,
+      "text": "The process logs that it is ready, notifies systemd if supervised, and enters aeMain."
+    },
+    {
+      "id": "021",
+      "sentenceIndex": 977,
+      "text": "MAXMEMORY_ALLKEYS_RANDOM, a maximum constant, in src/server.h at line 716: #define MAXMEMORY_ALLKEYS_RANDOM ((6<<8)|MAXMEMORY_FLAG_ALLKEYS) Not established."
+    },
+    {
+      "id": "022",
+      "sentenceIndex": 204,
+      "text": "Derived by Syzygy Evidence: label Observed; derived by Syzygy by rule top-level-unit version 1; source path tools; record sha256:9527413cdc09fb93c84a04fa1d70d97f2b42b5ef0588df52f7efa891cd93bf98; current for revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "023",
+      "sentenceIndex": 837,
+      "text": "const double MERCATOR_MAX = 20037726.37; Derived by Syzygy Evidence: label Observed; line 54 of src/geohash_helper.c, blob ba3732689214507ef25cec84690848d8e3eca70b, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "024",
+      "sentenceIndex": 960,
+      "text": "#define MAXMEMORY_FLAG_ALLKEYS (1<<2) Derived by Syzygy Evidence: label Observed; line 705 of src/server.h, blob b4285dff4ecbfb0bfaa3525ccb68b88ad47e382b, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "025",
+      "sentenceIndex": 1288,
+      "text": "Path modules.yaml, a code span in modules/MODULES.md at line 37: ### Pin manifest (`modules.yaml`) Resolves."
+    },
+    {
+      "id": "026",
+      "sentenceIndex": 406,
+      "text": "The repository has five top-level parts a newcomer works in."
+    },
+    {
+      "id": "027",
+      "sentenceIndex": 369,
+      "text": "modules/vector-sets/Makefile: Unknown, no facts taken (unparsed, syntax)."
+    },
+    {
+      "id": "028",
+      "sentenceIndex": 616,
+      "text": "Periodic work runs in serverCron, a timer called hz times per second, 10 by default: expiring keys, rehashing tables, starting saves and reaping child processes, timing out clients and reconnecting replicas."
+    },
+    {
+      "id": "029",
+      "sentenceIndex": 284,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 1417 to 1443; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "030",
+      "sentenceIndex": 1183,
+      "text": "Pass on the make line: `make PREFIX=/opt/redis-deploy`."
+    },
+    {
+      "id": "031",
+      "sentenceIndex": 72,
+      "text": "processCommand calls performEvictions before running a command when maxmemory is set."
+    },
+    {
+      "id": "032",
+      "sentenceIndex": 426,
+      "text": "Since the kvobj form, the key string, the expiry time and small string values are packed into the same allocation as the header, so a short string key costs one block of memory rather than several."
+    },
+    {
+      "id": "033",
+      "sentenceIndex": 488,
+      "text": "All run through the same command dispatch."
+    },
+    {
+      "id": "034",
+      "sentenceIndex": 32,
+      "text": "beforeSleep runs at the start of every pass."
+    },
+    {
+      "id": "035",
+      "sentenceIndex": 915,
+      "text": "CONFIG_BINDADDR_MAX, a maximum constant, in src/server.h at line 144: set to 16 (integer)."
+    },
+    {
+      "id": "036",
+      "sentenceIndex": 120,
+      "text": "Optional threads that read, parse and write client sockets while commands stay on the main thread."
+    },
+    {
+      "id": "037",
+      "sentenceIndex": 895,
+      "text": "#define MANIFEST_MAX_LINE 1024 Derived by Syzygy Evidence: label Observed; line 374 of src/redis-check-aof.c, blob f7cdbbc69aec9b3c402d5d7fa8d4e7a40a2b9a3d, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "038",
+      "sentenceIndex": 225,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/codecov.yml, lines 1 to 36; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "039",
+      "sentenceIndex": 1113,
+      "text": "| src/ (own files) | 217 | at least 8307908, over the bound"
+    },
+    {
+      "id": "040",
+      "sentenceIndex": 570,
+      "text": "Memory is capped by maxmemory, unset by default."
+    },
+    {
+      "id": "041",
+      "sentenceIndex": 116,
+      "text": "Access control lists: named users with rules for which commands and keys they may use."
+    },
+    {
+      "id": "042",
+      "sentenceIndex": 939,
+      "text": "IO_THREAD_MAX_PENDING_CLIENTS, a maximum constant, in src/server.h at line 230: set to 16 (integer)."
+    },
+    {
+      "id": "043",
+      "sentenceIndex": 566,
+      "text": "no leaves flushing to the operating system."
+    },
+    {
+      "id": "044",
+      "sentenceIndex": 73,
+      "text": "Read or change: src/server.c, lines 4649–4671In the text: How data is persisted, expired and evicted"
+    },
+    {
+      "id": "045",
+      "sentenceIndex": 1286,
+      "text": "Path src/, a code span in modules/MODULES.md at line 35: `modules/<name>/` without a `src/` subdirectory or a manifest entry."
+    },
+    {
+      "id": "046",
+      "sentenceIndex": 1186,
+      "text": "Path redis-full.conf, a code span in modules/MODULES.md at line 345: bundled modules, without pointing at `redis-full.conf`."
+    },
+    {
+      "id": "047",
+      "sentenceIndex": 1079,
+      "text": "modules/vector-sets/fastjson_test.c: which limits and defaults it sets is Unknown (secret-detector-match)."
+    },
+    {
+      "id": "048",
+      "sentenceIndex": 1233,
+      "text": "Path gen-test-certs.sh, a code span in TLS.md at line 36: To manually run a Redis server with TLS mode (assuming `gen-test-certs.sh` was Resolves."
+    },
+    {
+      "id": "049",
+      "sentenceIndex": 859,
+      "text": "#define LP_MAX_INT_ENCODING_LEN 9 Derived by Syzygy Evidence: label Observed; line 29 of src/listpack.c, blob b4e3b17cc8282f9147cff3da34f9545ea64cd713, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "050",
+      "sentenceIndex": 53,
+      "text": "Edit processCommand; checks run in order from command lookup and commandCheckArity onward."
+    },
+    {
+      "id": "051",
+      "sentenceIndex": 1120,
+      "text": "| tests/integration/ | 29 | 557493"
+    },
+    {
+      "id": "052",
+      "sentenceIndex": 608,
+      "text": "Startup happens in a fixed order before the first clientThe server's record of one connection, with its buffers, arguments, database and user."
+    },
+    {
+      "id": "053",
+      "sentenceIndex": 901,
+      "text": "#define REPL_MAX_WRITTEN_BEFORE_FSYNC (1024*1024*8) /* 8 MB */ Derived by Syzygy Evidence: label Observed; line 2318 of src/replication.c, blob 026ec2bc56779b64d1174e9a9b1e778d9d505382, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "054",
+      "sentenceIndex": 70,
+      "text": "Document the option in redis.conf, next to related settings such as appendonly."
+    },
+    {
+      "id": "055",
+      "sentenceIndex": 469,
+      "text": "and passes its checks; call runs it; and server.dirty grows, so the write is propagated."
+    },
+    {
+      "id": "056",
+      "sentenceIndex": 1322,
+      "text": "Path redis.conf, a code span in modules/MODULES.md at line 331: | `REDIS_CONF` | `redis.conf` | Source Redis-core config | Resolves."
+    },
+    {
+      "id": "057",
+      "sentenceIndex": 77,
+      "text": "Read or change: tests/test_helper.tcl, lines 30–44In the text: Where to start a change and how to check it"
+    },
+    {
+      "id": "058",
+      "sentenceIndex": 177,
+      "text": "In Why Redis exists and what it leaves out"
+    },
+    {
+      "id": "059",
+      "sentenceIndex": 1416,
+      "text": "Every candidate file not left out or set apart was read for markers."
+    },
+    {
+      "id": "060",
+      "sentenceIndex": 1434,
+      "text": "| 6 | .github/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(17) + 2 × bits(0) = 5 + 0 = 5; the inbound count is Unknown and adds nothing."
+    },
+    {
+      "id": "061",
+      "sentenceIndex": 1349,
+      "text": "Path scripts/lib/manifest.sh, a code span in modules/MODULES.md at line 584: `scripts/<name>.sh`."
+    },
+    {
+      "id": "062",
+      "sentenceIndex": 827,
+      "text": "LOAD_TIMEOUT_MS, a timeout constant, in src/functions.c at line 16: set to 500 (integer)."
+    },
+    {
+      "id": "063",
+      "sentenceIndex": 1341,
+      "text": "Path .github/, a code span in modules/MODULES.md at line 502: (Redis core's own `.github/` is preserved — it came from `git Resolves."
+    },
+    {
+      "id": "064",
+      "sentenceIndex": 998,
+      "text": "MAX_KEYSIZES_BINS, a maximum constant, in src/server.h at line 1244: set to 60 (integer)."
+    },
+    {
+      "id": "065",
+      "sentenceIndex": 1144,
+      "text": "| .github/ISSUE_TEMPLATE/other_stuff.md | 0 | 0 | 0"
+    },
+    {
+      "id": "066",
+      "sentenceIndex": 1240,
+      "text": "Identifier target_module, a code span in modules/MODULES.md at line 20: | `modules/modules.yaml` | **Single source of truth** for which upstream repo and `ref:` (tag, branch, or commit SHA) each external module is pinned to, plus the per-module build artifact path (`target_module`) and runtime load path (`loadmodule`)."
+    },
+    {
+      "id": "067",
+      "sentenceIndex": 215,
+      "text": "[figure text: test-ubuntu-latest (inferred); test-ubuntu-latest; No relationship supplied; test-sanitizer-address (inferred); test-sanitizer-address; build-debian-old (inferred); build-debian-old; build-macos-latest (inferred); build-macos-latest; build-32bit (inferred); build-32bit; build-libc-malloc (inferred); build-libc-malloc; build-centos-jemalloc (inferred); build-centos-jemalloc; build-old-chain-jemalloc (inferred); build-old-chain-jemall; oc]"
+    },
+    {
+      "id": "068",
+      "sentenceIndex": 996,
+      "text": "OBJ_TYPE_MAX, a maximum constant, in src/server.h at line 903: set to 8 (integer)."
+    },
+    {
+      "id": "069",
+      "sentenceIndex": 1333,
+      "text": "Derived by Syzygy Evidence: label Observed; the identifier token occurs in the file text of scripts/tarball.sh at line 7, blob 4aeb650ad9096563d9f8b48f12f1d53726795586; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "070",
+      "sentenceIndex": 557,
+      "text": "0 : 1, 0); } else { /* Parent */ if (childpid == -1) { server.lastbgsave_status = C_ERR; serverLog(LL_WARNING,\"Can't save in background: fork: %s\", strerror(errno)); return C_ERR; } serverLog(LL_NOTICE,\"Background saving started by pid %ld\",(long) childpid); server.rdb_save_time_start = time(NULL); server.rdb_child_type = RDB_CHILD_TYPE_DISK; return C_OK; } return C_OK; /* unreached */ }"
+    },
+    {
+      "id": "071",
+      "sentenceIndex": 641,
+      "text": "Modules are shared libraries loaded into the redis-server process itself, so loading one is a trust decision."
+    },
+    {
+      "id": "072",
+      "sentenceIndex": 1348,
+      "text": "Path redis.conf, a code span in modules/MODULES.md at line 542: The tarball's `redis.conf` already has the module config baked in (done by Resolves."
+    },
+    {
+      "id": "073",
+      "sentenceIndex": 93,
+      "text": "Read or change: src/networking.c, lines 2958–2972; src/server.c, lines 2103–2104In the text: How a command travels from socket to reply"
+    },
+    {
+      "id": "074",
+      "sentenceIndex": 559,
+      "text": "Line 2232 (shown line 10) Read note 1 on src/rdb.c, lines 2223–2257"
+    },
+    {
+      "id": "075",
+      "sentenceIndex": 499,
+      "text": "| Publishers send messages to a channel and its subscribers receive them."
+    },
+    {
+      "id": "076",
+      "sentenceIndex": 16,
+      "text": "aeMain loop → beforeSleep: run housekeeping before sleeping"
+    },
+    {
+      "id": "077",
+      "sentenceIndex": 985,
+      "text": "NOTIFY_RATE_LIMIT, a limit constant, in src/server.h at line 827: set to (1<<24) (expression)."
+    },
+    {
+      "id": "078",
+      "sentenceIndex": 1282,
+      "text": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at redis.conf; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "079",
+      "sentenceIndex": 896,
+      "text": "REDISMODULE_CTX_FLAGS_MAXMEMORY, a maximum constant, in src/redismodule.h at line 180: set to (1<<8) (expression)."
+    },
+    {
+      "id": "080",
+      "sentenceIndex": 1199,
+      "text": "Path redisearch/, a link in modules/README.md at line 17: | [redisearch](redisearch/) | Full-text search, secondary indexing, vector search | https://github.com/redisearch/redisearch | Document only."
+    },
+    {
+      "id": "081",
+      "sentenceIndex": 1092,
+      "text": "tests/assets/default.conf: which limits and defaults it sets is Unknown (unknown-extraction-class)."
+    },
+    {
+      "id": "082",
+      "sentenceIndex": 647,
+      "text": "tls-auth-clients-user CN maps a validated certificate's Common Name to an ACL user, so the certificate authenticates the client without AUTH."
+    },
+    {
+      "id": "083",
+      "sentenceIndex": 540,
+      "text": "bio threads, as shown in What runs when Redis runs"
+    },
+    {
+      "id": "084",
+      "sentenceIndex": 595,
+      "text": "[figure text: commands (inferred); replication stream (inferred); health checks (inferred); promotes (inferred); Clients and redis-cli (inferred); Clients and redis-cli; redis-server (inferred); redis-server; Replicas (inferred); Replicas; Sentinel (inferred); Sentinel; commands; replication stream; health checks; promotes]"
+    },
+    {
+      "id": "085",
+      "sentenceIndex": 1335,
+      "text": "Derived by Syzygy Evidence: label Observed; the identifier token occurs in the file text of scripts/tarball.sh at line 8, blob 4aeb650ad9096563d9f8b48f12f1d53726795586; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "086",
+      "sentenceIndex": 791,
+      "text": "#define MAX_CLUSTER_ACCEPTS_PER_CALL 1000 Derived by Syzygy Evidence: label Observed; line 1265 of src/cluster_legacy.c, blob 5e604bb2a43665517291ec7755a49f18a9f1be23, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "087",
+      "sentenceIndex": 476,
+      "text": "If maxmemory is set, eviction runs first, and memory-growing commands fail when nothing can be freed."
+    },
+    {
+      "id": "088",
+      "sentenceIndex": 604,
+      "text": "flowchart LR n0[\"Clients and redis-cli\"] n1[\"redis-server\"] n2[\"Replicas\"] n3[\"Sentinel\"] n0 -.->|\"commands\"| n1 n1 -.->|\"replication stream\"| n2 n3 -.->|\"health checks\"| n1 n3 -.->|\"promotes\"| n2 class n0,n1,n2,n3 inferred classDef inferred stroke-dasharray:6 4 classDef unknown stroke-dasharray:2 4"
+    },
+    {
+      "id": "089",
+      "sentenceIndex": 542,
+      "text": "Save child → RDB file: writes snapshot, as shown in What runs when Redis runs"
+    },
+    {
+      "id": "090",
+      "sentenceIndex": 888,
+      "text": "FILL_MAX, a maximum constant, in src/quicklist.c at line 159: #define FILL_MAX ((1 << (QL_FILL_BITS-1))-1) Not established."
+    },
+    {
+      "id": "091",
+      "sentenceIndex": 466,
+      "text": "Commands are dispatched one at a time, though vector-set searches can still be running on background threads."
+    },
+    {
+      "id": "092",
+      "sentenceIndex": 716,
+      "text": "Build: Regenerate commands.def from the JSON"
+    },
+    {
+      "id": "093",
+      "sentenceIndex": 527,
+      "text": "In How data is persisted, expired and evicted"
+    },
+    {
+      "id": "094",
+      "sentenceIndex": 1100,
+      "text": "Atlas: not published, since every condition of rule atlas-trigger version 1 is false."
+    },
+    {
+      "id": "095",
+      "sentenceIndex": 565,
+      "text": "everysec, the default, hands an fsync to a background thread at most once a second."
+    },
+    {
+      "id": "096",
+      "sentenceIndex": 276,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 1099 to 1126; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "097",
+      "sentenceIndex": 778,
+      "text": "MANIFEST_MAX_LINE, a maximum constant, in src/aof.c at line 265: set to 1024 (integer)."
+    },
+    {
+      "id": "098",
+      "sentenceIndex": 151,
+      "text": "Sentinel (daemon) Explained in Running it safely"
+    },
+    {
+      "id": "099",
+      "sentenceIndex": 1117,
+      "text": "| tests/assets/ | 16 | Unknown"
+    },
+    {
+      "id": "100",
+      "sentenceIndex": 95,
+      "text": "Read or change: src/cluster.h, lines 54–79In the text: How the major capabilities are built"
+    },
+    {
+      "id": "101",
+      "sentenceIndex": 316,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/redis_docs_sync.yaml, lines 8 to 35; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "102",
+      "sentenceIndex": 897,
+      "text": "#define REDISMODULE_CTX_FLAGS_MAXMEMORY (1<<8) Derived by Syzygy Evidence: label Observed; line 180 of src/redismodule.h, blob 8df977c4402dd679a21a3c03606a024c6821949e, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "103",
+      "sentenceIndex": 1327,
+      "text": "Path redis.conf, a code span in modules/MODULES.md at line 341: `make tarball` produces a release tarball whose `redis.conf` already contains Resolves."
+    },
+    {
+      "id": "104",
+      "sentenceIndex": 207,
+      "text": "In a figure, a solid line is Observed, a dashed line Inferred and a dotted line Unknown; a label ending in ?"
+    },
+    {
+      "id": "105",
+      "sentenceIndex": 1339,
+      "text": "Strips `.git/`, `.github/`, and `.gitmodules` from cloned modules Resolves."
+    },
+    {
+      "id": "106",
+      "sentenceIndex": 79,
+      "text": "Read or change: tests/unit/type/string.tcl, lines 1–5In the text: Where to start a change and how to check it"
+    },
+    {
+      "id": "107",
+      "sentenceIndex": 382,
+      "text": "mode or to a file checker based on the name it was started with."
+    },
+    {
+      "id": "108",
+      "sentenceIndex": 283,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 1367 to 1415; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "109",
+      "sentenceIndex": 638,
+      "text": "SentinelA mode of the same binary that monitors primaries and promotes a replica when one fails."
+    },
+    {
+      "id": "110",
+      "sentenceIndex": 1267,
+      "text": "Path scripts/lib/manifest.sh, a code span in modules/MODULES.md at line 25: | `scripts/lib/manifest.sh` | **Single source of truth for YAML parsing.** Dual-mode: sourced as a shell library by every other script (`manifest_modules`, `manifest_field`, `manifest_ref`, `resolve_modules`, …) and invoked as a CLI by `manifest.mk`."
+    },
+    {
+      "id": "111",
+      "sentenceIndex": 1239,
+      "text": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at modules/modules.yaml; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "112",
+      "sentenceIndex": 1073,
+      "text": "MAX_CLASS_MAPPINGS, a maximum constant, in tests/modules/test_keymeta.c at line 64: set to 8 (integer)."
+    },
+    {
+      "id": "113",
+      "sentenceIndex": 1360,
+      "text": "Path modules.yaml, a link in modules/README.md at line 110: [modules.yaml](modules.yaml)."
+    },
+    {
+      "id": "114",
+      "sentenceIndex": 1406,
+      "text": "| utils/ | 5 | 1 | 0 | 0 | 0 | 0 | 1"
+    },
+    {
+      "id": "115",
+      "sentenceIndex": 826,
+      "text": "#define DOUBLE_MAX_EXPONENT_ROUND_EVEN 23 Derived by Syzygy Evidence: label Observed; line 378 of src/fast_float_strtod.c, blob f1e3fba47e8ff10ef68f48ec5412e2fb4357f510, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "116",
+      "sentenceIndex": 531,
+      "text": "In Where time and memory go"
+    },
+    {
+      "id": "117",
+      "sentenceIndex": 246,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 10 to 29; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "118",
+      "sentenceIndex": 662,
+      "text": "| Dimension | Choice | Reason as stated"
+    },
+    {
+      "id": "119",
+      "sentenceIndex": 777,
+      "text": "#define MAX_EVENT_BATCHSZ 512 Derived by Syzygy Evidence: label Observed; line 65 of src/ae_evport.c, blob 2598ca068a1127c2ef26e4ba69d4fe8fd1b32ce6, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "120",
+      "sentenceIndex": 245,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 8 to 9; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "121",
+      "sentenceIndex": 581,
+      "text": "| 1, the main thread only"
+    },
+    {
+      "id": "122",
+      "sentenceIndex": 424,
+      "text": "blocked on keys and for keys watched by transactions."
+    },
+    {
+      "id": "123",
+      "sentenceIndex": 273,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 1021 to 1045; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "124",
+      "sentenceIndex": 1366,
+      "text": "Path redis.conf, a code span in modules/README.md at line 162: into `redis.conf` during packaging (see Resolves."
+    },
+    {
+      "id": "125",
+      "sentenceIndex": 711,
+      "text": "CI CI builds, tests and checks commands.def is current"
+    },
+    {
+      "id": "126",
+      "sentenceIndex": 1020,
+      "text": "ARGREP_MAX_RE_LEN, a maximum constant, in src/t_array.c at line 898: set to 2048 (integer)."
+    },
+    {
+      "id": "127",
+      "sentenceIndex": 508,
+      "text": "| Provided by external modules cloned at build time, not by core sources."
+    },
+    {
+      "id": "128",
+      "sentenceIndex": 821,
+      "text": "MAX_EXPONENT_FAST_PATH, a maximum constant, in src/fast_float_strtod.c at line 245: set to 22 (integer)."
+    },
+    {
+      "id": "129",
+      "sentenceIndex": 592,
+      "text": "In Trust boundaries and the controls around them"
+    },
+    {
+      "id": "130",
+      "sentenceIndex": 983,
+      "text": "MAXMEMORY_ALLKEYS_LRM, a maximum constant, in src/server.h at line 719: #define MAXMEMORY_ALLKEYS_LRM ((9<<8)|MAXMEMORY_FLAG_LRM|MAXMEMORY_FLAG_ALLKEYS) Not established."
+    },
+    {
+      "id": "131",
+      "sentenceIndex": 1013,
+      "text": "#define AR_SMALLSTR_MAXLEN 7 Derived by Syzygy Evidence: label Observed; line 97 of src/sparsearray.h, blob c0444ee7b2c48c153fb87129c91eca2312a5282c, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "132",
+      "sentenceIndex": 1403,
+      "text": "| Unit | Files read | TODO | FIXME | HACK | Deprecation | Issue references | All markers"
+    },
+    {
+      "id": "133",
+      "sentenceIndex": 1209,
+      "text": "Path .vscode/settings.json, a code span in modules/README.md at line 176: Add to your local `.vscode/settings.json` (do not commit this file): Document only."
+    },
+    {
+      "id": "134",
+      "sentenceIndex": 728,
+      "text": "Major features need agreement first: the contribution guide asks for an issue describing the use case before any code."
+    },
+    {
+      "id": "135",
+      "sentenceIndex": 1085,
+      "text": "src/redis-benchmark.c: which limits and defaults it sets is Unknown (secret-detector-match)."
+    },
+    {
+      "id": "136",
+      "sentenceIndex": 1132,
+      "text": "It reads the content of each inline code span and the destination of each inline link outside fenced code, nothing else."
+    },
+    {
+      "id": "137",
+      "sentenceIndex": 402,
+      "text": "Redis is one C program, redis-server, that owns all data and dispatches every command on a single main thread around an event loopA loop that waits for many sockets and timers at once and calls a handler for each one that is ready; Redis has its own in ae.c."
+    },
+    {
+      "id": "138",
+      "sentenceIndex": 1272,
+      "text": "Derived by Syzygy Evidence: label Observed; the identifier token occurs in the file text of scripts/lib/manifest.sh at line 39, blob d680d9e873e6523a0048b0620451474425e8ac1e; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "139",
+      "sentenceIndex": 1300,
+      "text": "Identifier RM_INCLUDE_DIR, a code span in modules/MODULES.md at line 214: vars (`RM_INCLUDE_DIR`, `RS_INCLUDE_DIR`) are **not** overridden — each Resolves."
+    },
+    {
+      "id": "140",
+      "sentenceIndex": 410,
+      "text": "by git ref in modules.yaml and holds the in-tree vector sets module."
+    },
+    {
+      "id": "141",
+      "sentenceIndex": 970,
+      "text": "#define MAXMEMORY_VOLATILE_TTL (2<<8) Derived by Syzygy Evidence: label Observed; line 712 of src/server.h, blob b4285dff4ecbfb0bfaa3525ccb68b88ad47e382b, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "142",
+      "sentenceIndex": 1308,
+      "text": "Path tests/, a code span in modules/MODULES.md at line 255: are preferred over debug builds; `CMakeFiles/`, `tests/`, `samples/` Resolves."
+    },
+    {
+      "id": "143",
+      "sentenceIndex": 660,
+      "text": "The codebase favours plain C, few layers and vendored dependencies, checked by a large Tcl integration suite and a CI workflow with several build and test jobs."
+    },
+    {
+      "id": "144",
+      "sentenceIndex": 349,
+      "text": "Repository root: files 22; candidates of no rule 21."
+    },
+    {
+      "id": "145",
+      "sentenceIndex": 1270,
+      "text": "Derived by Syzygy Evidence: label Observed; the identifier token occurs in the file text of scripts/deploy.sh at line 107, blob 19e7ad2b402d29e2a4483da669ef58063eeec5a9; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "146",
+      "sentenceIndex": 25,
+      "text": "aeMain calls aeProcessEvents forever; each pass sleeps in the kernel until a socket is ready or a timer is due, then runs the handlers for what fired."
+    },
+    {
+      "id": "147",
+      "sentenceIndex": 259,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 449 to 479; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "148",
+      "sentenceIndex": 1077,
+      "text": "modules/vector-sets/expr.c: which limits and defaults it sets is Unknown (secret-detector-match)."
+    },
+    {
+      "id": "149",
+      "sentenceIndex": 5,
+      "text": "Deep dive · How a command travels from socket to reply"
+    },
+    {
+      "id": "150",
+      "sentenceIndex": 1305,
+      "text": "Path redismodule.h, a code span in modules/MODULES.md at line 218: compile a module against this tree's `redismodule.h`."
+    },
+    {
+      "id": "151",
+      "sentenceIndex": 64,
+      "text": "rdbSaveBackground forks the child that saves."
+    },
+    {
+      "id": "152",
+      "sentenceIndex": 609,
+      "text": "Defaults are set, then ACLsAccess control lists: named users with rules for which commands and keys they may use."
+    },
+    {
+      "id": "153",
+      "sentenceIndex": 643,
+      "text": "Requests that look like HTTP (POST or Host:) are treated as a cross-protocol attack: the server logs a warning and drops the connection."
+    },
+    {
+      "id": "154",
+      "sentenceIndex": 1217,
+      "text": "Identifier MODULE_NAME, a code span in modules/MODULES.md at line 22: `target_module` from the manifest via `manifest.mk`'s helpers."
+    },
+    {
+      "id": "155",
+      "sentenceIndex": 296,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/modules-build-flow.yml, lines 1 to 173; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "156",
+      "sentenceIndex": 1093,
+      "text": "tests/assets/minimal.conf: which limits and defaults it sets is Unknown (unknown-extraction-class)."
+    },
+    {
+      "id": "157",
+      "sentenceIndex": 1397,
+      "text": "Each marker's line is quoted from the file."
+    },
+    {
+      "id": "158",
+      "sentenceIndex": 270,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 896 to 933; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "159",
+      "sentenceIndex": 483,
+      "text": "Inside a MULTI transaction the command is not run: it is queued and the client gets QUEUED, and EXEC later runs the queue in one go."
+    },
+    {
+      "id": "160",
+      "sentenceIndex": 386,
+      "text": "In Keys, values and how values are encoded"
+    },
+    {
+      "id": "161",
+      "sentenceIndex": 59,
+      "text": "Read or change: src/server.c, lines 3744–3759In the text: How data is persisted, expired and evicted"
+    },
+    {
+      "id": "162",
+      "sentenceIndex": 420,
+      "text": "7 fields, as marked: 0 observed, 7 inferred, 0 unknown."
+    },
+    {
+      "id": "163",
+      "sentenceIndex": 1419,
+      "text": "A rank says where this formula puts a unit, never that a unit matters or does not; files at the repository root belong to no unit and have no row."
+    },
+    {
+      "id": "164",
+      "sentenceIndex": 687,
+      "text": "8.0 Renamed Redis Open Source; AGPLv3 added as a third option"
+    },
+    {
+      "id": "165",
+      "sentenceIndex": 1150,
+      "text": "| modules/README.md | 14 | 10 | 1"
+    },
+    {
+      "id": "166",
+      "sentenceIndex": 1269,
+      "text": "Identifier manifest_field, a code span in modules/MODULES.md at line 25: | `scripts/lib/manifest.sh` | **Single source of truth for YAML parsing.** Dual-mode: sourced as a shell library by every other script (`manifest_modules`, `manifest_field`, `manifest_ref`, `resolve_modules`, …) and invoked as a CLI by `manifest.mk`."
+    },
+    {
+      "id": "167",
+      "sentenceIndex": 414,
+      "text": "Figure: The header of every stored valueWhat does Redis store in front of every value it keeps?"
+    },
+    {
+      "id": "168",
+      "sentenceIndex": 696,
+      "text": "The manifesto named I/O as the place parallelism might come later, and the I/O threadsOptional threads that read, parse and write client sockets while commands stay on the main thread."
+    },
+    {
+      "id": "169",
+      "sentenceIndex": 251,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 146 to 181; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "170",
+      "sentenceIndex": 655,
+      "text": "With 8.0 the Community Edition was also renamed Redis Open Source."
+    },
+    {
+      "id": "171",
+      "sentenceIndex": 885,
+      "text": "What QL_MAX_BM is set to is Unknown: no value form of rule limit-default version 1 reads what this line writes, and Syzygy evaluates nothing."
+    },
+    {
+      "id": "172",
+      "sentenceIndex": 1196,
+      "text": "Path redis-full.conf, a code span in modules/MODULES.md at line 545: separate file, `gmake sync-redis-conf` regenerates `redis-full.conf` and you can Document only."
+    },
+    {
+      "id": "173",
+      "sentenceIndex": 1152,
+      "text": "| src/commands/README.md | 2 | 0 | 0"
+    },
+    {
+      "id": "174",
+      "sentenceIndex": 495,
+      "text": "| Lists, sets, sorted sets, hashes and arrays; lists, sets, sorted sets and hashes have compact encodings for small sizes."
+    },
+    {
+      "id": "175",
+      "sentenceIndex": 1072,
+      "text": "#define SUBKEY_LOG_MAX 256 Derived by Syzygy Evidence: label Observed; line 33 of tests/modules/keyspace_events.c, blob 4a0397266e132836e08d007061094a56471c3edc, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "176",
+      "sentenceIndex": 1210,
+      "text": "Identifier AVAILABLE_MODULES, a code span in modules/MODULES.md at line 21: | `modules/manifest.mk` | Thin Make-API wrapper."
+    },
+    {
+      "id": "177",
+      "sentenceIndex": 543,
+      "text": "redis-server → AOF files: appends writes, as shown in What runs when Redis runs"
+    },
+    {
+      "id": "178",
+      "sentenceIndex": 1310,
+      "text": "Path redis.conf, a code span in modules/MODULES.md at line 302: 1."
+    },
+    {
+      "id": "179",
+      "sentenceIndex": 352,
+      "text": "deps/: files 712; candidates of no rule 700."
+    },
+    {
+      "id": "180",
+      "sentenceIndex": 1431,
+      "text": "| 7 | Unknown | 66 | 0"
+    },
+    {
+      "id": "181",
+      "sentenceIndex": 624,
+      "text": "Cluster peers, as shown in What runs when Redis runs"
+    },
+    {
+      "id": "182",
+      "sentenceIndex": 635,
+      "text": "ACLAccess control lists: named users with rules for which commands and keys they may use."
+    },
+    {
+      "id": "183",
+      "sentenceIndex": 1373,
+      "text": "Derived by Syzygy Evidence: label Observed; the identifier token occurs in the file text of src/server.c at line 5707, blob e8cd65f6e527d4864eb6fb7786dcbc13800e9f88; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "184",
+      "sentenceIndex": 639,
+      "text": "mode does not support the TLS module, and threaded I/O is not supported for TLS connections."
+    },
+    {
+      "id": "185",
+      "sentenceIndex": 1428,
+      "text": "| 3 | tests/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(300) + 2 × bits(0) = 9 + 0 = 9; the inbound count is Unknown and adds nothing."
+    },
+    {
+      "id": "186",
+      "sentenceIndex": 1198,
+      "text": "Path redisbloom/, a link in modules/README.md at line 16: | [redisbloom](redisbloom/) | Probabilistic data structures (Bloom, Cuckoo, Count-Min, Top-K, t-digest) | https://github.com/redisbloom/redisbloom | Document only."
+    },
+    {
+      "id": "187",
+      "sentenceIndex": 881,
+      "text": "What LRU_CLOCK_MAX is set to is Unknown: no value form of rule limit-default version 1 reads what this line writes, and Syzygy evaluates nothing."
+    },
+    {
+      "id": "188",
+      "sentenceIndex": 1331,
+      "text": "The output is \"ready to build\" — Resolves."
+    },
+    {
+      "id": "189",
+      "sentenceIndex": 396,
+      "text": "redis repository contains src: Witnessed by Syzygy Evidence: label Observed; witnessed by fact _tree-contains-7 (contains), derived by Syzygy by rule top-level-unit version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622; record sha256:9527413cdc09fb93c84a04fa1d70d97f2b42b5ef0588df52f7efa891cd93bf98."
+    },
+    {
+      "id": "190",
+      "sentenceIndex": 891,
+      "text": "What REDIS_LRAND48_MAX is set to is Unknown: no value form of rule limit-default version 1 reads what this line writes, and Syzygy evaluates nothing."
+    },
+    {
+      "id": "191",
+      "sentenceIndex": 830,
+      "text": "#define GEO_STEP_MAX 26 /* 26*2 = 52 bits."
+    },
+    {
+      "id": "192",
+      "sentenceIndex": 285,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 1445 to 1473; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "193",
+      "sentenceIndex": 1064,
+      "text": "What MAX_ENTRIES is set to is Unknown: no value form of rule limit-default version 1 reads what this line writes, and Syzygy evaluates nothing."
+    },
+    {
+      "id": "194",
+      "sentenceIndex": 175,
+      "text": "One dataset is not spread across threads; scaling uses several instances joined by Redis Cluster."
+    },
+    {
+      "id": "195",
+      "sentenceIndex": 824,
+      "text": "#define MAX_DIGITS 19 Derived by Syzygy Evidence: label Observed; line 248 of src/fast_float_strtod.c, blob f1e3fba47e8ff10ef68f48ec5412e2fb4357f510, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "196",
+      "sentenceIndex": 1041,
+      "text": "ZSL_OFFSET_MAX_ELE, a maximum constant, in src/t_zset.c at line 48: #define ZSL_OFFSET_MAX_ELE UINT16_MAX Not established."
+    },
+    {
+      "id": "197",
+      "sentenceIndex": 1116,
+      "text": "| tests/ (own files) | 3 | 57661"
+    },
+    {
+      "id": "198",
+      "sentenceIndex": 1398,
+      "text": "A marker says what a maintainer wrote, never that the code is broken."
+    },
+    {
+      "id": "199",
+      "sentenceIndex": 1283,
+      "text": "Path redis.conf, a code span in modules/MODULES.md at line 28: | `redis.conf` | Tracked, hand-edited Redis-core config (stock upstream layout — no markers)."
+    },
+    {
+      "id": "200",
+      "sentenceIndex": 1390,
+      "text": "tests/integration/redis-cli.tcl: what it holds is Unknown (secret-detector-match)."
+    },
+    {
+      "id": "201",
+      "sentenceIndex": 315,
+      "text": "[figure text: redis_docs_sync (inferred); redis_docs_sync; No relationship supplied]"
+    },
+    {
+      "id": "202",
+      "sentenceIndex": 435,
+      "text": "'s output buffer and marks the client as pending; beforeSleep writes all pending buffers once per loop pass, after flushing the AOFThe append-only file: a log of write commands replayed at startup, now split into base, incremental and manifest files."
+    },
+    {
+      "id": "203",
+      "sentenceIndex": 936,
+      "text": "/ Derived by Syzygy Evidence: label Observed; line 223 of src/server.h, blob b4285dff4ecbfb0bfaa3525ccb68b88ad47e382b, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "204",
+      "sentenceIndex": 118,
+      "text": "The timer function that runs periodic housekeeping hz times per second."
+    },
+    {
+      "id": "205",
+      "sentenceIndex": 1122,
+      "text": "| tests/sentinel/ | 24 | at least 64230"
+    },
+    {
+      "id": "206",
+      "sentenceIndex": 917,
+      "text": "INCREMENTAL_REHASHING_THRESHOLD_US, a threshold constant, in src/server.h at line 147: set to 1000 (integer)."
+    },
+    {
+      "id": "207",
+      "sentenceIndex": 62,
+      "text": "flushAppendOnlyFile writes the buffer and applies the appendfsync policy."
+    },
+    {
+      "id": "208",
+      "sentenceIndex": 1207,
+      "text": "This is the file that actually loads the Document only."
+    },
+    {
+      "id": "209",
+      "sentenceIndex": 277,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 1128 to 1154; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "210",
+      "sentenceIndex": 493,
+      "text": "| Byte strings with SET, GET and optional expiry, also used as counters."
+    },
+    {
+      "id": "211",
+      "sentenceIndex": 914,
+      "text": "#define AOF_ANNOTATION_LINE_MAX_LEN 1024 Derived by Syzygy Evidence: label Observed; line 132 of src/server.h, blob b4285dff4ecbfb0bfaa3525ccb68b88ad47e382b, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "212",
+      "sentenceIndex": 880,
+      "text": "LRU_CLOCK_MAX, a maximum constant, in src/object.h at line 93: #define LRU_CLOCK_MAX ((1<<LRU_BITS)-1) /* Max value of obj->lru */ Not established."
+    },
+    {
+      "id": "213",
+      "sentenceIndex": 563,
+      "text": "How often the AOF is forced to disk is set by appendfsync."
+    },
+    {
+      "id": "214",
+      "sentenceIndex": 1273,
+      "text": "Identifier resolve_modules, a code span in modules/MODULES.md at line 25: | `scripts/lib/manifest.sh` | **Single source of truth for YAML parsing.** Dual-mode: sourced as a shell library by every other script (`manifest_modules`, `manifest_field`, `manifest_ref`, `resolve_modules`, …) and invoked as a CLI by `manifest.mk`."
+    },
+    {
+      "id": "215",
+      "sentenceIndex": 1323,
+      "text": "Identifier REDIS_GEN_CONF, a code span in modules/MODULES.md at line 332: | `REDIS_GEN_CONF` | `redis-full.conf` | Destination | Resolves."
+    },
+    {
+      "id": "216",
+      "sentenceIndex": 589,
+      "text": "Most settings can be changed at runtime with CONFIG SET, but some are marked immutable in the config table, including databases and io-threads."
+    },
+    {
+      "id": "217",
+      "sentenceIndex": 113,
+      "text": "A server that keeps an exact copy of a primary by receiving its stream of writes."
+    },
+    {
+      "id": "218",
+      "sentenceIndex": 183,
+      "text": "The project states: Redis will continue to explore alternative options (where data can be optionally stored on disk, say) but the main goal of the project remains the development of an in-memory database."
+    },
+    {
+      "id": "219",
+      "sentenceIndex": 1460,
+      "text": "Every candidate file not left out or set apart was read for headings."
+    },
+    {
+      "id": "220",
+      "sentenceIndex": 870,
+      "text": "DICT_PREFETCH_MAX_SIZE, a maximum constant, in src/memory_prefetch.h at line 37: set to 64 (integer)."
+    },
+    {
+      "id": "221",
+      "sentenceIndex": 1280,
+      "text": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at scripts/sync-redis-conf.sh; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "222",
+      "sentenceIndex": 772,
+      "text": "HNSW_MAX_THREADS, a maximum constant, in modules/vector-sets/hnsw.h at line 23: set to 32 (integer)."
+    },
+    {
+      "id": "223",
+      "sentenceIndex": 1248,
+      "text": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at modules/common.mk; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "224",
+      "sentenceIndex": 652,
+      "text": "Tests are tagged, and the same suite can run against an external server: tests tagged external:skip are then skipped."
+    },
+    {
+      "id": "225",
+      "sentenceIndex": 1050,
+      "text": "#define MAX_LONG_DOUBLE_CHARS 5*1024 Derived by Syzygy Evidence: label Observed; line 19 of src/util.h, blob 40222ef1602d1b734f2fd00c07f7633766ad64dd, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "226",
+      "sentenceIndex": 247,
+      "text": "38 jobs are declared: too many to draw in one figure, so they are listed below."
+    },
+    {
+      "id": "227",
+      "sentenceIndex": 597,
+      "text": "Clients and redis-cli, as shown in What runs when Redis runs"
+    },
+    {
+      "id": "228",
+      "sentenceIndex": 1358,
+      "text": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at README.md; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "229",
+      "sentenceIndex": 155,
+      "text": "redis-server → bio threads: background jobs"
+    },
+    {
+      "id": "230",
+      "sentenceIndex": 366,
+      "text": "No deployment view is drawn: no Compose file, Kubernetes manifest or Terraform configuration of the tree declares a service, an object, a resource or a module."
+    },
+    {
+      "id": "231",
+      "sentenceIndex": 1187,
+      "text": "Path redis-full.conf, a code span in modules/MODULES.md at line 350: runs, use the auto-generated `redis-full.conf` Document only."
+    },
+    {
+      "id": "232",
+      "sentenceIndex": 395,
+      "text": "RDB and AOF persistence (in src)"
+    },
+    {
+      "id": "233",
+      "sentenceIndex": 368,
+      "text": "modules/Makefile: Unknown, no facts taken (active-content)."
+    },
+    {
+      "id": "234",
+      "sentenceIndex": 1000,
+      "text": "MAX_KEYSIZES_TYPES, a maximum constant, in src/server.h at line 1245: set to 5 (integer)."
+    },
+    {
+      "id": "235",
+      "sentenceIndex": 1111,
+      "text": "| modules/ | 66 | at least 626614"
+    },
+    {
+      "id": "236",
+      "sentenceIndex": 11,
+      "text": "aeMain loop → Kernel poll sleep until an event or the next timer"
+    },
+    {
+      "id": "237",
+      "sentenceIndex": 1271,
+      "text": "Identifier manifest_ref, a code span in modules/MODULES.md at line 25: | `scripts/lib/manifest.sh` | **Single source of truth for YAML parsing.** Dual-mode: sourced as a shell library by every other script (`manifest_modules`, `manifest_field`, `manifest_ref`, `resolve_modules`, …) and invoked as a CLI by `manifest.mk`."
+    },
+    {
+      "id": "238",
+      "sentenceIndex": 436,
+      "text": "In How a command travels from socket to reply"
+    },
+    {
+      "id": "239",
+      "sentenceIndex": 489,
+      "text": "The table maps the main ones to where they live."
+    },
+    {
+      "id": "240",
+      "sentenceIndex": 1063,
+      "text": "MAX_ENTRIES, a maximum constant, in src/zmalloc.c at line 103: #define MAX_ENTRIES (DEDICATED_ENTRIES + SHARED_ENTRIES) Not established."
+    },
+    {
+      "id": "241",
+      "sentenceIndex": 1012,
+      "text": "AR_SMALLSTR_MAXLEN, a maximum constant, in src/sparsearray.h at line 97: set to 7 (integer)."
+    },
+    {
+      "id": "242",
+      "sentenceIndex": 1440,
+      "text": "| 9 | docker/ Derived by Syzygy Evidence: label Inferred; computed by Syzygy by rule salience-rank version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622: 1 × bits(1) + 2 × bits(0) = 1 + 0 = 1; the inbound count is Unknown and adds nothing."
+    },
+    {
+      "id": "243",
+      "sentenceIndex": 1030,
+      "text": "#define HASH_TMPL_FIELDS_LP_CACHE_MAX_BYTES (16 * 1024 * 1024) Derived by Syzygy Evidence: label Observed; line 521 of src/t_hash.c, blob 09a4632832b13f2d52ef8a93988ce42057864cf7, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "244",
+      "sentenceIndex": 1088,
+      "text": "tests/modules/cmdintrospection.c: which limits and defaults it sets is Unknown (secret-detector-match)."
+    },
+    {
+      "id": "245",
+      "sentenceIndex": 1225,
+      "text": "Final output lists `src/redis-server` plus every `.so` produced per Not established."
+    },
+    {
+      "id": "246",
+      "sentenceIndex": 807,
+      "text": "EB_EXPIRE_TIME_MAX, a maximum constant, in src/ebuckets.h at line 149: #define EB_EXPIRE_TIME_MAX ((uint64_t)0x0000FFFFFFFFFFFF) /* Maximum expire-time."
+    },
+    {
+      "id": "247",
+      "sentenceIndex": 780,
+      "text": "AOF_REWRITE_LIMITE_THRESHOLD, a threshold constant, in src/aof.c at line 1184: set to 3 (integer)."
+    },
+    {
+      "id": "248",
+      "sentenceIndex": 1215,
+      "text": "Auto-derives `MODULE_NAME` from `$(notdir $(CURDIR))`; reads repo / ref / `target_module` from the manifest via `manifest.mk`'s helpers."
+    },
+    {
+      "id": "249",
+      "sentenceIndex": 238,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/coverity.yml, lines 4 to 6; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "250",
+      "sentenceIndex": 249,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 71 to 108; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "251",
+      "sentenceIndex": 938,
+      "text": "#define IO_THREADS_MAX_NUM 128 Derived by Syzygy Evidence: label Observed; line 226 of src/server.h, blob b4285dff4ecbfb0bfaa3525ccb68b88ad47e382b, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "252",
+      "sentenceIndex": 1251,
+      "text": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at modules/Makefile; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "253",
+      "sentenceIndex": 429,
+      "text": "A command is a named entry in the command tableThe table of all commands with their arity, flags and C functions, generated from JSON files into commands.def."
+    },
+    {
+      "id": "254",
+      "sentenceIndex": 1384,
+      "text": "src/cluster_asm.c: what it holds is Unknown (secret-detector-match)."
+    },
+    {
+      "id": "255",
+      "sentenceIndex": 56,
+      "text": "checks are the authRequired and ACLCheckAllPerm blocks."
+    },
+    {
+      "id": "256",
+      "sentenceIndex": 318,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/reply-schemas-linter.yml, lines 4 to 6; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "257",
+      "sentenceIndex": 46,
+      "text": "Read or change: src/commands/get.json, lines 1–35In the text: How clients, operators and extensions reach Redis"
+    },
+    {
+      "id": "258",
+      "sentenceIndex": 1205,
+      "text": "Path redis-full.conf, a code span in modules/README.md at line 146: ## Configuration: `redis.conf` vs."
+    },
+    {
+      "id": "259",
+      "sentenceIndex": 413,
+      "text": "Inside src, files map to subsystems: server.c starts the process and dispatches commands, networking.c reads requests and buffers replies, ae.c is the event loop, the t_*.c files implement data types, and rdb.c, aof.c and replication.c move data to disk and to replicasA server that keeps an exact copy of a primary by receiving its stream of writes."
+    },
+    {
+      "id": "260",
+      "sentenceIndex": 1090,
+      "text": "tests/modules/internalsecret.c: which limits and defaults it sets is Unknown (secret-detector-match)."
+    },
+    {
+      "id": "261",
+      "sentenceIndex": 8,
+      "text": "[figure text: run housekeeping before sleeping (inferred); run housekeeping; before sleeping; flush AOF, then write pending replies (inferred); flush AOF, then write; pending replies; sleep until an event or the next timer (inferred); sleep until an event; or the next timer; return fired sockets (inferred); return fired sockets; fire readable, then writable (inferred); fire readable, then; writable; run due timers such as serverCron (inferred); run due timers such as; serverCron; aeMain loop (inferred); aeMain loop; beforeSleep (inferred); beforeSleep; Kernel poll (inferred); Kernel poll; File event handlers (inferred); File event handlers; Time events (inferred); Time events]"
+    },
+    {
+      "id": "262",
+      "sentenceIndex": 700,
+      "text": "The 8.10.2 release made the unauthenticated cluster bus explicit: a node warns at startup, and the new cluster-bus-port-protected-mode option can refuse to start without tls-cluster."
+    },
+    {
+      "id": "263",
+      "sentenceIndex": 233,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/codeql-analysis.yml, lines 5 to 7; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "264",
+      "sentenceIndex": 1320,
+      "text": "Identifier REDIS_CONF, a code span in modules/MODULES.md at line 331: | `REDIS_CONF` | `redis.conf` | Source Redis-core config | Resolves."
+    },
+    {
+      "id": "265",
+      "sentenceIndex": 1451,
+      "text": "junit-test-method: 0 candidate files; 0 read for names, 0 Unknown with no names taken; 0 left out and not named, because a secret detector matches their path; 0 set apart as vendored or generated paths; 0 names left out by the value checks; 0 names."
+    },
+    {
+      "id": "266",
+      "sentenceIndex": 743,
+      "text": "Replication stream compression with zstd, new in 8.10, is built only with BUILD_COMPRESSION=yes."
+    },
+    {
+      "id": "267",
+      "sentenceIndex": 255,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 295 to 327; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "268",
+      "sentenceIndex": 663,
+      "text": "| Language and runtime framing [Non-normative] Evidence: claim-block kind non-normative; it claims nothing from a source."
+    },
+    {
+      "id": "269",
+      "sentenceIndex": 849,
+      "text": "#define HLL_SPARSE_XZERO_MAX_LEN 16384 Derived by Syzygy Evidence: label Observed; line 393 of src/hyperloglog.c, blob d827091bdd2508e8fccb89e420048f9dadd149c1, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "270",
+      "sentenceIndex": 951,
+      "text": "ZSKIPLIST_MAXLEVEL, a maximum constant, in src/server.h at line 656: set to 32 (integer)."
+    },
+    {
+      "id": "271",
+      "sentenceIndex": 1042,
+      "text": "What ZSL_OFFSET_MAX_ELE is set to is Unknown: no value form of rule limit-default version 1 reads what this line writes, and Syzygy evaluates nothing."
+    },
+    {
+      "id": "272",
+      "sentenceIndex": 254,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/daily.yml, lines 261 to 293; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "273",
+      "sentenceIndex": 886,
+      "text": "COMPRESS_MAX, a maximum constant, in src/quicklist.c at line 149: #define COMPRESS_MAX ((1 << QL_COMP_BITS)-1) Not established."
+    },
+    {
+      "id": "274",
+      "sentenceIndex": 857,
+      "text": "#define LAZYFREE_THRESHOLD 64 Derived by Syzygy Evidence: label Observed; line 226 of src/lazyfree.c, blob 43969e2ec69bcf66cc53db559588231e6b41b63e, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "275",
+      "sentenceIndex": 560,
+      "text": "The AOF is written in the main loop."
+    },
+    {
+      "id": "276",
+      "sentenceIndex": 568,
+      "text": "A background rewrite forks a child to produce a new base; the old base and incremental files then become history files, removed unless garbage collection is disabled."
+    },
+    {
+      "id": "277",
+      "sentenceIndex": 873,
+      "text": "#define TIMEOUT_TIME 1000 Derived by Syzygy Evidence: label Observed; line 94 of src/modules/helloacl.c, blob 82d05f780efc57fddcd138c37824a35d64cb4852, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "278",
+      "sentenceIndex": 1024,
+      "text": "/ Derived by Syzygy Evidence: label Observed; line 1266 of src/t_array.c, blob 4fb72f8da8568849e3276e997c91bb15e1f83a7e, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "279",
+      "sentenceIndex": 1353,
+      "text": "Derived by Syzygy Evidence: label Observed; the pinned tree lists a file at modules/MODULES.md; read by Syzygy by rule doc-reference version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "280",
+      "sentenceIndex": 879,
+      "text": "#define OBJ_ENCODING_EMBSTR_SIZE_LIMIT 44 Derived by Syzygy Evidence: label Observed; line 337 of src/object.c, blob 2b57ccf933de30d0660bf2355b9d66e9aee1f8d6, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "281",
+      "sentenceIndex": 1357,
+      "text": "Path ../README.md#build-redis-from-source, a link in modules/README.md at line 33: build steps, see [Build Redis from source](../README.md#build-redis-from-source)."
+    },
+    {
+      "id": "282",
+      "sentenceIndex": 1098,
+      "text": "The tier chooses nothing but whether atlas pages are published: no session, scout or brief depends on it."
+    },
+    {
+      "id": "283",
+      "sentenceIndex": 1311,
+      "text": "`redis.conf`** — emitted verbatim as the core config."
+    },
+    {
+      "id": "284",
+      "sentenceIndex": 546,
+      "text": "redis-server → AOF files: replays at start, as shown in What runs when Redis runs"
+    },
+    {
+      "id": "285",
+      "sentenceIndex": 779,
+      "text": "#define MANIFEST_MAX_LINE 1024 Derived by Syzygy Evidence: label Observed; line 265 of src/aof.c, blob dedda4afc0981ffc6ca159796b30504ed8dd2526, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "286",
+      "sentenceIndex": 804,
+      "text": "#define EB_SEG_MAX_ITEMS 16 Derived by Syzygy Evidence: label Observed; line 64 of src/ebuckets.c, blob e4900a010f0340f397b6544f6cab4b50c7e791fb, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "287",
+      "sentenceIndex": 1006,
+      "text": "LUA_CMD_OBJCACHE_MAX_LEN, a maximum constant, in src/server.h at line 4422: set to 64 (integer)."
+    },
+    {
+      "id": "288",
+      "sentenceIndex": 134,
+      "text": "Why does cluster-bus-port-protected-mode default to no?: The release notes state the option and its default but not the reason."
+    },
+    {
+      "id": "289",
+      "sentenceIndex": 863,
+      "text": "#define LISTPACK_MAX_SAFETY_SIZE (1<<30) Derived by Syzygy Evidence: label Observed; line 126 of src/listpack.c, blob b4e3b17cc8282f9147cff3da34f9545ea64cd713, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "290",
+      "sentenceIndex": 1212,
+      "text": "All actual YAML parsing is delegated to `scripts/lib/manifest.sh`."
+    },
+    {
+      "id": "291",
+      "sentenceIndex": 869,
+      "text": "#define MAX_REF ((1 << 8) + (1 << 3)) Derived by Syzygy Evidence: label Observed; line 76 of src/lzf_c.c, blob 9f858a2d3281c34c8b69e069159e14e128a1474b, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "292",
+      "sentenceIndex": 385,
+      "text": "The type says what the value is; the encoding says how it is laid out in memory, so one type can switch between a compact form for small values and a general one for large values."
+    },
+    {
+      "id": "293",
+      "sentenceIndex": 1400,
+      "text": "Each marker sits under the unit its path begins with, by rule top-level-unit version 1: a top-level directory, or the repository root."
+    },
+    {
+      "id": "294",
+      "sentenceIndex": 154,
+      "text": "I/O threads → redis-server: parsed clients"
+    },
+    {
+      "id": "295",
+      "sentenceIndex": 430,
+      "text": "with an arity, flags such as CMD_WRITE or CMD_FAST, and a C function to run."
+    },
+    {
+      "id": "296",
+      "sentenceIndex": 835,
+      "text": "#define GEO_LONG_MAX 180 Derived by Syzygy Evidence: label Observed; line 52 of src/geohash.h, blob 19fa5a1d0fdf74a911e9e179286b6a4d8d5b3c6d, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "297",
+      "sentenceIndex": 965,
+      "text": "MAXMEMORY_VOLATILE_LRU, a maximum constant, in src/server.h at line 710: #define MAXMEMORY_VOLATILE_LRU ((0<<8)|MAXMEMORY_FLAG_LRU) Not established."
+    },
+    {
+      "id": "298",
+      "sentenceIndex": 820,
+      "text": "#define MAX_MANTISSA_FAST_PATH 9007199254740992ULL /* 2^53 */ Derived by Syzygy Evidence: label Observed; line 241 of src/fast_float_strtod.c, blob f1e3fba47e8ff10ef68f48ec5412e2fb4357f510, quoted exactly but for its leading and trailing spaces and tabs; the value as written, not evaluated; read by Syzygy by rule limit-default version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "299",
+      "sentenceIndex": 325,
+      "text": "Derived by Syzygy Evidence: label Inferred; declared in .github/workflows/spell-check.yml, lines 10 to 10; read by Syzygy by rule github-actions-workflow version 1 at revision 498ecd0d6d007db11ddb3aea9428552598a78622."
+    },
+    {
+      "id": "300",
+      "sentenceIndex": 920,
+      "text": "#define CONFIG_STREAM_IDMP_MAX_DURATION 86400 /* Max IDMP duration in seconds (24 hours)."
+    }
+  ]
+}
