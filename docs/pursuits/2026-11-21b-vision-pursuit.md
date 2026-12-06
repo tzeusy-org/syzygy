@@ -872,6 +872,102 @@ every arm. `scripts/dossier_verify_text.mjs --html <file>` writes it. No spec ch
   R1's protocol slices decide that. The dossier arm's text was not drawn here, because no
   dossier text is retained in the repository.
 
+## R1 slice 3: the protocol frozen, and a Redis calibration (2026-12-06)
+
+Bead syzygy-5dhm.83. `docs/polaris-generation/BENCHMARK.md` (protocol
+`polaris-benchmark-protocol/1`) writes down:
+
+- the arms, and the plain session's fixed prompt and three follow-ups;
+- the frozen questions, the readers, the blind grader and the claim sample;
+- the cost fields;
+- the win rule, with R18's tightening schedule.
+
+The rule is `packages/polaris-dossier/src/benchmark-win-rule.ts`, with
+fixture tests that include published losses. The command is
+`scripts/score_benchmark.mjs`. The fixed-step claim draw is
+`scripts/benchmark_claim_sample.py`.
+
+- [Observed] The protocol, the rule and the sampler were frozen by digest in
+  `docs/evidence/syzygy-5dhm-83/protocol-freeze.json`.
+  - That record was committed and pushed at 12:45:54 (+08:00), as
+    `4f4752822`, before any key existed.
+  - The Redis key's digest was committed at 12:50:50, as `eb05f074b`.
+  - Only after that was the plain arm generated and any reader, grader or
+    claim checker run.
+- [Observed] Win-rule terms after the pilot:
+  - The truth term is "no more claim errors than the plain arm". A higher
+    rate counts as a loss only when a one-sided Fisher exact test resolves
+    it.
+  - The main term is answer economy: tokens and time per correct answer, for
+    a reader who starts from the dossier and may ask, against a reader who
+    may only ask.
+  - Comprehension and depth with asking are held to R18's tolerance.
+  - Cost is held to 10 times the plain arm's tokens.
+  - Shares from the artifact alone are reported, never judged.
+  - Unknown is never a pass, and a loss stands even when other terms are
+    unknown.
+- [Observed] The calibration on Redis at `498ecd0d`:
+  - The Polaris arm was the newest stored site, run `658f2f90` site 1, read
+    only.
+  - The opponent was one equal-reach plain session over the screened copy
+    (1,178 files, 0 differences from the pilot manifest).
+  - The plain session got the fixed prompt and three follow-ups.
+  - One key writer, two readers, one blind grader and one blind claim checker
+    were each a fresh session.
+  - The record is under `docs/evidence/syzygy-5dhm-83/`; the key, now spent,
+    is published there.
+- [Observed] The verdict under the frozen rule is **unresolved**. No term
+  could be judged:
+  - Truth: unresolved. The dossier text's 80 drawn sentences held only 26
+    claims; 54 were navigation and source-index lines. That is under the
+    floor of 40.
+  - Answer economy, comprehension and depth: unknown. No source reader and no
+    may-ask reader were run.
+  - Cost: unknown. The stored run recorded no usage. The plain session's
+    tokens are known for its first turn only (139,851).
+- [Inferred] Reported, not judged (model grades, one grading):
+
+| Artifact alone | Polaris (8,116 words) | Plain, equal reach (4,345 words) |
+|---|---|---|
+| Comprehension, 15 questions, 50 facts | 0.74 | 0.50 |
+| of which the seven public evaluation questions, 25 facts | 0.92 | 0.60 |
+| Depth, 12 maintainer-drawn items, 20 facts | 0.15 | 0.075 |
+| Reader tasks, 5, by path | 0.6 | 1.0 |
+| "not stated", of 27 | 11 | 13 |
+| Wrong statements | 0 | 0 |
+| Sampled claims: supported / partly / error | 26 / 0 / 0 of 26 | 37 / 3 / 0 of 40 |
+
+- [Inferred] On these questions the stored dossier gave its reader more than
+  the plain synthesis did. That reverses the pilot's order, where the
+  dossier's share was 0.34 against the synthesis's 0.47. There are several
+  reasons this cannot be read as a Polaris advantage:
+  - The seven evaluation questions are in the authoring brief, and the
+    dossier's lead is largest on exactly those (0.92 against 0.60). On the
+    held-out eight the shares are 14/25 against 10/25.
+  - There is one grading by one model family, and n is one.
+  - It is a different key from the pilot's.
+  - The plain session lost nothing on reader tasks, where the dossier
+    answered two of five wrong or not at all.
+  - Both arms are weak on depth (0.15 and 0.075).
+- [Observed] R2's deterministic check on each arm's text: the plain synthesis
+  had 11 missing paths and 6 quotations not found; the dossier had 1 missing
+  path and quoted nothing checkable.
+- Calibration findings. Each needs a protocol version 2, because the frozen
+  version is not edited:
+  - draw at least 160 sentences, or leave navigation and source-index text
+    out of the claim population;
+  - record every turn's tokens for the plain session;
+  - run a fresh dossier with recorded usage before a cost term can be judged;
+  - run the source-reader and may-ask arms, without which the main term stays
+    unknown.
+  - Neither arm made a claim error in its sample, so the truth term will stay
+    unresolved at feasible sample sizes until the rates differ. R2's
+    deterministic tallies are the sharper truth signal.
+- Owner: nothing to start. Agent-started runs on public repositories are
+  allowed, so the next pass (two fresh dossier runs per corpus repository
+  plus the missing arms) can be started by an agent. No owner decision is
+  open for this slice.
+
 ## Known ledger and deviations
 
 - **No release gate.** The pursuit skill asks that filed work wait behind a gate the owner
