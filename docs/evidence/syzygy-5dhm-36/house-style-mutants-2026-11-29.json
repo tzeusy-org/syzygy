@@ -1,8 +1,8 @@
 {
   "bead": "syzygy-5dhm.36",
   "subject": "packages/polaris-dossier/src/house-style.ts",
-  "subjectSha256": "adc43ceb42cb6528535b2308033ad4ded59c060f21bf1a2eeecdfc8ee64f3ea1",
-  "commit": "19deba359adb8998268c66ea2942982acc26478b",
+  "subjectSha256": "0aca73a85157181ce7d8ec64a5c1b0bf3c8a83cc07e14aaddbec3b7ce18c44c8",
+  "commit": "e67022213ccd0cdf229339e4325bae7dc64a6d7f",
   "testFile": "packages/polaris-dossier/src/house-style.test.ts",
   "baseline": "passed",
   "mutants": [
@@ -26,8 +26,8 @@
     },
     {
       "mutant": "pair-dropped",
-      "old": "  ],\n};",
-      "new": "  ].slice(0, 11),\n};",
+      "old": "  ],\n});",
+      "new": "  ].slice(0, 11),\n});",
       "test": "holds twelve pairs",
       "reencoded": true,
       "outcome": "killed",
@@ -180,8 +180,8 @@
     {
       "mutant": "style-longer",
       "old": "strong: 'How a worker picks a job' }",
-      "new": "strong: 'How a worker picks a job, the one it can claim before any other worker does, and why it must' }",
-      "test": "is shorter than the rules brief v32 drops",
+      "new": "strong: 'How a worker picks a job from the queue, verifies that no other worker already holds a live lease on that job, updates its deadline before starting work, and records the outcome once the handler returns to the dispatcher loop' }",
+      "test": "is shorter than the rules brief v39 drops",
       "reencoded": true,
       "outcome": "killed",
       "tests": "Tests  1 failed | 5 skipped (6)"
