@@ -33,6 +33,8 @@ export const RUN_LAYOUT = Object.freeze({
   record: 'record.json',
   launched: 'launched.json',
   launchDisclosure: 'launch.json',
+  /** Stored benchmark scorecard record for this run (REQ-polaris-generation-034 version 2.106). */
+  benchmarkScorecard: 'benchmark-scorecard.json',
 });
 export const REVISION_FILE = /^rev-(0|[1-9][0-9]*)\.json$/;
 export const REVIEW_PACKET_DIR = /^(fidelity|design)-packet-([0-9a-f]{64})$/;
