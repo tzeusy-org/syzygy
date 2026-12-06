@@ -35,15 +35,51 @@ describe('Poles: a landing page with the why section and a map, then one page pe
     expect(sectionsOn(files.get('poles/2.html')!)).toEqual(['two', 'three', 'four']);
     expect(sectionsOn(files.get('poles/3.html')!)).toEqual(['five', 'six', 'seven', 'nine', 'eight']);
     expect(index).toContain('<nav class="pole-map" aria-label="The parts of this dossier"><h2>The parts of this dossier</h2><ol><li data-hue="1"><a href="index.html#section-one">Why it exists</a><ul><li><a href="index.html#section-one">One</a></li></ul></li><li data-hue="2"><a href="poles/2.html">Words</a><ul><li><a href="poles/2.html#section-two">Two</a></li>');
-    // Every page's navigation reaches each Pole page, and the contents send a section to its Pole's page.
+    // Every page's navigation reaches each Pole page with no status-like data-hue on nav items, and the overview pole map sends each section to its Pole's page.
     for (const [path, html] of files) {
       if (!path.endsWith('.html')) continue;
       const current = path === 'poles/3.html' ? ' aria-current="page"' : '';
-      expect(html, path).toContain(`<li data-hue="3"><a href="${path.includes('/') ? '../' : ''}poles/3.html"${current}>The rest</a></li>`);
+      expect(html, path).toContain(`<li><a href="${path.includes('/') ? '../' : ''}poles/3.html"${current}>The rest</a></li>`);
     }
-    expect(files.get('contents.html')!).toContain('<li><a href="poles/2.html#section-two">Two</a>');
+    expect(files.has('contents.html')).toBe(false);
+    expect(index).toContain('<li><a href="poles/2.html#section-two">Two</a>');
     // A Pole page is a narrative page: it opens in the reading view with the legend.
     expect(files.get('poles/2.html')!.split('class="reading-legend"').length - 1).toBe(1);
+  });
+
+  it('omits contents.html and nav data-hue in operator-agent mode, and keeps every section and deep dive reachable from nav or overview (syzygy-ea4w.9)', () => {
+    for (const [label, input] of [
+      ['with Poles', navigationInput()],
+      ['without Poles', (() => { const base = navigationInput(); const { poles: _poles, ...local } = base.local; return { sources: base.sources, local }; })()],
+    ] as const) {
+      const files = renderLocalDossier(input).files;
+      expect(files.has('contents.html'), label).toBe(false);
+      for (const [path, html] of files) {
+        if (!path.endsWith('.html')) continue;
+        expect(html, `${label}: ${path} must not link contents.html`).not.toContain('contents.html');
+        const navMatches = [...html.matchAll(/<nav aria-label="Dossier(?: \(mobile\))?">([\s\S]*?)<\/nav>/gu)];
+        expect(navMatches.length, `${label}: ${path}`).toBeGreaterThanOrEqual(1);
+        for (const match of navMatches) {
+          expect(match[1], `${label}: ${path} nav must carry no data-hue`).not.toContain('data-hue');
+        }
+      }
+      expect(DOSSIER_THEME_CSS).not.toContain('.contents li[data-hue]');
+      // Link sweep: every section and every produced deep dive is reachable from the nav or the overview.
+      const index = files.get('index.html')!;
+      const hrefs = new Set([...index.matchAll(/href="([^"]+)"/gu)].map(match => match[1]!));
+      const overviewIds = new Set([...index.matchAll(/ id="([^"]+)"/gu)].map(match => match[1]!));
+      for (const section of input.local.draft.sections) {
+        const onOverview = overviewIds.has(`section-${section.id}`);
+        const linkedFromOverviewOrNav = [...hrefs].some(target => target === `index.html#section-${section.id}` || target.endsWith(`#section-${section.id}`));
+        expect(onOverview || linkedFromOverviewOrNav, `${label}: section ${section.id} reachable`).toBe(true);
+      }
+      for (const dive of input.local.draft.deepDives) {
+        if (dive.disposition.kind !== 'produced') continue;
+        const diveHref = `deep-dives/${dive.id}.html`;
+        expect(hrefs.has(diveHref), `${label}: deep dive ${dive.id} reachable from nav or overview`).toBe(true);
+        expect(files.has(diveHref), `${label}: deep dive ${dive.id} rendered`).toBe(true);
+      }
+    }
   });
 
   it('keeps deep dives reachable on drafts without Poles', () => {
@@ -52,7 +88,7 @@ describe('Poles: a landing page with the why section and a map, then one page pe
     const html = files.get('deep-dives/why-detail.html')!;
     expect(html).not.toContain('<ol class="pole-dive-links">');
     expect(html).toContain('<li><a href="../deep-dives/why-detail.html" aria-current="page">Purpose detail</a></li>');
-    expect(html).toContain('<a rel="prev" href="../contents.html">Previous: Contents</a>');
+    expect(html).toContain('<a rel="prev" href="../name-index.html">Previous: Index</a>');
     expect(html).toContain('<a rel="next" href="../deep-dives/words-detail.html">Next: Words detail</a>');
   });
 
@@ -140,7 +176,7 @@ describe('an operator-agent dossier page reads without its machinery', () => {
     // Not in the text of the open questions, the sources list or the size report; the attribute that carries it is not reading text.
     const text = (html: string): string => main(html).replace(/<[^>]+>/gu, ' ');
     const reading = [...files.keys()].filter(path => path.endsWith('.html') && (!path.startsWith('sources/') || path === 'sources/index.html'));
-    expect(reading).toEqual(['index.html', 'find-by-task.html', 'contents.html', 'glossary.html', 'name-index.html', 'sources/index.html', 'understanding.html', 'appendix.html', 'size-report.html']);
+    expect(reading).toEqual(['index.html', 'find-by-task.html', 'glossary.html', 'name-index.html', 'sources/index.html', 'understanding.html', 'appendix.html', 'size-report.html']);
     for (const page of reading) expect(text(files.get(page)!), page).not.toContain(ID);
     // The open questions sit in the appendix (dossier spec v1.5), their references numbered as any citation is.
     expect(main(files.get('appendix.html')!)).toContain(`<span class="asset-references">(<span class="sources"><a class="cite" href="sources/`);
