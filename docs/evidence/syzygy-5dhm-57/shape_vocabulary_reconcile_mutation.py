@@ -4,7 +4,7 @@
 Usage: shape_vocabulary_reconcile_mutation.py <worktree> <out.json>. The tree must be clean. Each mutant replaces one
 fragment (found exactly once) in one file, runs `scripts/check_spec_reconciliation.py --check` (or the counter),
 records whether the expected finding appears, and restores the file with `git checkout`. The selftest base is
-projected before the v2.36 advice, so v2.86 is effective only here, on the delivered tree.
+projected before the v2.36 advice, so v2.81 is effective only here, on the delivered tree.
 """
 import json
 import pathlib
@@ -22,33 +22,35 @@ CHECK_RUN = ['python3', CHECK, '--check']
 COUNT_RUN = ['python3', COUNT]
 
 MUTANTS = [
-    ('status-count-off', STATUS, 'Polaris has 39 requirements and 766 scenarios.', 'Polaris has 39 requirements and 765 scenarios.',
+    ('status-count-off', STATUS, 'Polaris has 41 requirements and 942 scenarios.', 'Polaris has 41 requirements and 941 scenarios.',
      CHECK_RUN, 'does not declare the exact shape vocabulary census'),
-    ('status-count-off-counter', STATUS, 'Polaris has 39 requirements and 766 scenarios.', 'Polaris has 39 requirements and 765 scenarios.',
+    ('status-count-off-counter', STATUS, 'Polaris has 41 requirements and 942 scenarios.', 'Polaris has 41 requirements and 941 scenarios.',
      COUNT_RUN, 'shape vocabulary count differs'),
-    ('status-route-old-id', STATUS, 'is agent-adopted in A-365.', 'is agent-adopted in A-363.',
-     CHECK_RUN, 'does not route shape vocabulary v2.86'),
-    ('index-old-tag', README, '`polaris-dossier-shape-vocabulary-v2.86`', '`polaris-dossier-shape-vocabulary-v2.40`',
-     CHECK_RUN, 'does not route shape vocabulary v2.86'),
+    ('status-route-old-id', STATUS, 'is agent-adopted in A-409.', 'is agent-adopted in A-399.',
+     CHECK_RUN, 'does not route shape vocabulary v2.81'),
+    ('index-old-tag', README, '`polaris-dossier-shape-vocabulary-v2.81`', '`polaris-dossier-shape-vocabulary-v2.40`',
+     CHECK_RUN, 'does not route shape vocabulary v2.81'),
     ('spec-one-byte', SPEC, '# Dossier shape vocabulary', '# Dossier shape vocabularz',
-     CHECK_RUN, 'differs from the reviewed v2.86 subject'),
-    ('row-old-tag', LEDGER, '| `polaris-dossier-shape-vocabulary-v2.86` |', '| `polaris-dossier-shape-vocabulary-v2.40` |',
-     CHECK_RUN, 'calls shape vocabulary v2.86 adopted while it is not in force'),
-    ('row-test-is-tuc', CHECK, 'for line in adoption_table_rows(root) if is_shpv_row(line)]',
-     'for line in adoption_table_rows(root) if is_tuc_row(line)]', CHECK_RUN, 'shape vocabulary: malformed adoption identity'),
-    ('census-skips-shpv', CHECK, '                a, extra_a = compose_figure_by_id(a, shpv_amendment, SHPV_REPLACES)\n'
-     '                b, extra_b = compose_figure_by_name(b, shpv_amendment, SHPV_REPLACES)\n',
-     '                extra_a = extra_b = []\n', CHECK_RUN, 'FAIL  R3'),
+     CHECK_RUN, 'differs from the reviewed v2.81 subject'),
+    ('row-old-tag', LEDGER, '| `polaris-dossier-shape-vocabulary-v2.81` |', '| `polaris-dossier-shape-vocabulary-v2.40` |',
+     CHECK_RUN, 'Shape vocabulary v2.81 is described as adopted while it is not in force'),
+    ('row-test-is-newcomer', CHECK, 'for line in adoption_table_rows(root) if is_shpv_row(line)]',
+     'for line in adoption_table_rows(root) if is_newcomer_row(line)]', CHECK_RUN, 'FAIL  R'),
+    ('census-skips-shpv', CHECK, '            a, extra_a = compose_figure_by_id(a, shpv_spec, SHPV_REPLACES)\n'
+     '            b, extra_b = compose_figure_by_name(b, shpv_spec, SHPV_REPLACES)\n',
+     '            extra_a = extra_b = []\n', CHECK_RUN, 'FAIL  R3'),
     ('expected-skips-shpv', CHECK, '        n_scen += shpv_delta(root, findings)\n', '        pass\n', CHECK_RUN, 'FAIL  R3'),
-    ('projection-skips-shpv', CHECK, '                                                                                                                        findings.append("POLARIS shape vocabulary: selected census projections disagree")\n'
-     '                                                                                                                    selected_population = by_id\n',
-     '                                                                                                                        findings.append("POLARIS shape vocabulary: selected census projections disagree")\n',
+    ('projection-skips-shpv', CHECK, '            findings.append("POLARIS shape vocabulary: selected census projections disagree")\n'
+     '        selected_population = by_id\n',
+     '            findings.append("POLARIS shape vocabulary: selected census projections disagree")\n',
      CHECK_RUN, 'selected census differs'),
     ('status-want-unadjusted', CHECK, "            want = (want[0], str(int(want[1]) - shpv_delta(root, findings)))\n", '',
      CHECK_RUN, 'FAIL  R5'),
-    ('tuc-filter-keeps-shpv-row', CHECK, 'not is_tuc_row(line) and not is_shpv_row(line)', 'not is_tuc_row(line)',
+    ('delta-baseline-newcomer', CHECK, '    baseline = read_text(root, REPORT_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
+     '    baseline = read_text(root, NEWCOMER_SPEC) or ""\n    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}\n               for row in _polaris_blocks_manual(baseline)\n               if row["section"] == "MODIFIED" and len(row["ids"]) == 1\n               and row["ids"][0] in SHPV_REPLACES}',
      CHECK_RUN, 'FAIL  R'),
 ]
+
 
 baseline = {}
 for command in (CHECK_RUN, COUNT_RUN):
@@ -62,7 +64,7 @@ for name, rel, old, new, command, expect in MUTANTS:
     path = root / rel
     body = path.read_text(encoding='utf-8')
     count = body.count(old)
-    assert count == 1 or name == 'tuc-filter-keeps-shpv-row', (name, count)
+    assert count == 1, (name, count)
     path.write_text(body.replace(old, new), encoding='utf-8')
     try:
         run = subprocess.run(command, cwd=root, capture_output=True, text=True)
