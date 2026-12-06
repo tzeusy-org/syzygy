@@ -621,7 +621,7 @@ describe('schema v17: zoom links (version 2.50)', () => {
 // until it is walked here too.
 describe('secret-shaped identities never pass check or reach an output (syzygy-3efd.95)', () => {
   const ID_KEYS = ['assetIds', 'blockId', 'claim', 'covered', 'element', 'elements', 'entryId', 'executionIds', 'figure', 'from', 'id', 'lane', 'parent', 'relationships',
-    'repeatsDiagram', 'scope', 'sectionId', 'target', 'to', 'block', 'whySection', 'quotations', 'sections', 'selector', 'sessionId', 'steps'];
+    'repeatsDiagram', 'scope', 'sectionId', 'target', 'to', 'block', 'whySection', 'quotations', 'sections', 'selector', 'sessionId', 'steps', 'subsystem'];
   const WITHHELD_ID = 'is withheld under source screening: a secret detector matches it, so it cannot be an identity; choose another';
   const TOKEN_PREFIX = ['gh', 'p_'].join('');
   const tokenOf = (k: number): string => `${TOKEN_PREFIX}${String(k).padStart(4, '0')}${'k'.repeat(32)}`;
