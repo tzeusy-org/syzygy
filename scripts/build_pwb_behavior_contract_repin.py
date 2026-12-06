@@ -285,11 +285,13 @@ def _apply(root: pathlib.Path, subject: Subject, body: bytes, reverse: bool) -> 
     return _git_apply(root, patch_path(subject), subject.path, body, reverse)
 
 
-def spec_at_pin(root: pathlib.Path) -> bytes:
+def spec_at_pin(root: pathlib.Path, *, historical_input: bytes | None = None) -> bytes:
     """The `spec.md` bytes the re-pin pins: the tree with every later signed
     `spec.md` patch reversed, newest first. The result must hash to the
-    signing manifest's row; a move no later sign-off explains is refused."""
-    body = read(root, PWB_SPEC)
+    signing manifest's row; a move no later sign-off explains is refused.
+    A historical fixture may give the newer immutable receipt input to replay.
+    """
+    body = read(root, PWB_SPEC) if historical_input is None else historical_input
     for record, patch in reversed(LATER_SPEC_SIGNOFFS):
         if (root / record).is_file():
             body = _git_apply(root, patch, PWB_SPEC, body, reverse=True)

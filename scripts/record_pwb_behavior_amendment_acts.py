@@ -705,8 +705,16 @@ def validate_subject(
         for expected_sha, path in rows:
             target = root / path
             actual = digest(target.read_bytes()) if target.is_file() else "absent"
-            if actual != expected_sha and actual not in _later_rows(root, act, path):
-                raise ValueError(f"manifest row does not hash the tree: {path}")
+            if actual != expected_sha:
+                later = _later_rows(root, act, path)
+                if actual in later:
+                    continue
+                prior = None
+                if act.record and (root / act.record).is_file():
+                    from pwb_recorded_draft_provenance import historical_subjects
+                    prior = (historical_subjects(root) or {}).get(path)
+                if prior is None or digest(prior) not in (later | {expected_sha}):
+                    raise ValueError(f"manifest row does not hash the tree: {path}")
     else:
         findings = act.module.check()
         if findings:

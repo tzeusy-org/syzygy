@@ -438,8 +438,14 @@ def governing_input_findings(root: Path, *, proposed_poc: bool = False) -> list[
                     raise ValueError("parent is not a nonsymlink directory")
             if not stat.S_ISREG(target.lstat().st_mode):
                 raise ValueError("not a regular nonsymlink file")
-            if digest(target.read_bytes()) != sha and not later_signed_input(root, path, sha):
-                findings.append(f"current P115 governing input differs: {path}")
+            if digest(target.read_bytes()) == sha or later_signed_input(root, path, sha):
+                continue
+            if proposed_poc:
+                from pwb_recorded_draft_provenance import historical_subjects
+                prior = (historical_subjects(root) or {}).get(path)
+                if prior is not None and digest(prior) == sha:
+                    continue
+            findings.append(f"current P115 governing input differs: {path}")
         except (OSError, ValueError) as error:
             findings.append(f"current P115 governing input unavailable: {path}: {error}")
     return findings
@@ -589,6 +595,9 @@ def validation_inputs(root: Path) -> set[str]:
     paths = {(RECORD.parent / name).as_posix() for name in population["files"]}
     paths |= {path for path, _sha in governing_inputs(root)}
     paths |= later_signed_inputs(root)
+    from pwb_recorded_draft_provenance import PACKAGE
+    if (root / PACKAGE[0]).is_file():
+        paths.update(PACKAGE)
     paths |= set(core_paths(root)) | {RECORD.as_posix(), AGGREGATE.as_posix(),
         BASE_RECORD.as_posix(),
         ".syzygy/governance/decisions/OWNER-DIRECTION-VERSIONED-SIGNOFF-SCOPE-A-2026-10-02.md",
@@ -2872,7 +2881,8 @@ def selftest(root: Path) -> int:
     current_tools = (
         Path(__file__).name, "record_versioned_signoff.py",
         "record_pwb_behavior_amendment_acts.py", "check_spec_reconciliation.py",
-        "d10_supersession.py",
+        "d10_supersession.py", "pwb_recorded_draft_provenance.py",
+        "check_pwb_recorded_generation_draft.py",
         "build_three_surface_poc_readability_successor.py",
         "build_three_surface_poc_vocabulary_epistemic_amendment.py",
     ) + tuple(name + ".py" for name in LATER_SIGNED_INPUT_BUILDERS)

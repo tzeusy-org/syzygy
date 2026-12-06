@@ -8,17 +8,18 @@
 > here is overwritten and `--check` fails first. Identifiers only —
 > nothing here quotes or paraphrases any clause.
 >
-> Source: `spec.md` sha256 `44f4ad77e62525595be5839883ac491d26bdd6859f353f91edc1d48903011ed2` — 17 requirement(s), 101 distinct authorities.
+> Source: `spec.md` sha256 `74a76ed70434c5f96cda5aa37a24e0a68567144ad77364b4786adb8a554284f4` — 17 requirement(s), 102 distinct authorities.
 
-## doctrine (9)
+## doctrine (10)
 
 | Authority | Cited by |
 |---|---|
-| `SEC-2` | PWB-REQ-005 |
+| `SEC-1` | PWB-REQ-020 |
+| `SEC-2` | PWB-REQ-005, PWB-REQ-020 |
 | `SEC-3` | PWB-REQ-001, PWB-REQ-006, PWB-REQ-014 |
-| `SEC-5` | PWB-REQ-003, PWB-REQ-005, PWB-REQ-006 |
+| `SEC-5` | PWB-REQ-003, PWB-REQ-005, PWB-REQ-006, PWB-REQ-020 |
 | `VIS-1` | PWB-REQ-001, PWB-REQ-002, PWB-REQ-003, PWB-REQ-004, PWB-REQ-006, PWB-REQ-007, PWB-REQ-010, PWB-REQ-011, PWB-REQ-012, PWB-REQ-013, PWB-REQ-014, PWB-REQ-015, PWB-REQ-016, PWB-REQ-020, PWB-REQ-021 |
-| `VIS-2` | PWB-REQ-002, PWB-REQ-003, PWB-REQ-004, PWB-REQ-005, PWB-REQ-006, PWB-REQ-007, PWB-REQ-013, PWB-REQ-014, PWB-REQ-015, PWB-REQ-021, PWB-REQ-022 |
+| `VIS-2` | PWB-REQ-002, PWB-REQ-003, PWB-REQ-004, PWB-REQ-005, PWB-REQ-006, PWB-REQ-007, PWB-REQ-013, PWB-REQ-014, PWB-REQ-015, PWB-REQ-020, PWB-REQ-021, PWB-REQ-022 |
 | `VIS-3` | PWB-REQ-010, PWB-REQ-011, PWB-REQ-012, PWB-REQ-016, PWB-REQ-021 |
 | `VIS-4` | PWB-REQ-005, PWB-REQ-007, PWB-REQ-013, PWB-REQ-015, PWB-REQ-022 |
 | `VIS-6` | PWB-REQ-007 |
@@ -72,7 +73,7 @@
 | `RFC6-16` | PWB-REQ-002 |
 | `RFC6-17` | PWB-REQ-002, PWB-REQ-007 |
 | `RFC6-20` | PWB-REQ-011 |
-| `RFC6-21` | PWB-REQ-011 |
+| `RFC6-21` | PWB-REQ-011, PWB-REQ-020 |
 | `RFC6-22` | PWB-REQ-015, PWB-REQ-020 |
 | `RFC6-23` | PWB-REQ-020 |
 | `RFC6-27` | PWB-REQ-003 |

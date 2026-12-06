@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "extensionId": "polaris-butlers-recorded-generation-draft",
+  "extensionVersion": "1.0",
+  "member": "GET /polaris/draft/<runId>",
+  "subject": {
+    "observingProject": "project:syzygy",
+    "observedRepository": "repository:butlers-configured-poc",
+    "observerId": "polaris-butlers-project-shape",
+    "observerVersion": "1.2.0-candidate.1"
+  },
+  "baseRegistry": {
+    "path": ".syzygy/governance/declarations/adapter-registry/POLARIS-BUTLERS-PROJECT-SHAPE-OBSERVER-CANDIDATE.json",
+    "sha256": "f2b3573cfe35169f449a9eed36b4c3330ef037d6668bab0548dd5d5939293556",
+    "version": "1.2.0-candidate.1"
+  },
+  "specification": {
+    "path": "openspec/changes/polaris-project-wide-butlers-model/specs/polaris-project-wide-butlers-model/spec.md",
+    "sha256": "74a76ed70434c5f96cda5aa37a24e0a68567144ad77364b4786adb8a554284f4",
+    "id": "polaris-project-wide-butlers-model",
+    "version": "pwb-recorded-generation-draft-amendment-v1.0"
+  },
+  "screeningPolicy": {
+    "path": ".syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json",
+    "sha256": "44153bbe210c7a724f224f2bc1c9255db43cf0887b6ad22dd24884514f21bbe8",
+    "id": "polaris-butlers-project-shape-secrets",
+    "version": "1.9.0-public-source-candidate.1.none.code-all.redact-span.v5-bcd.v6-p.v7-s.v8-pv"
+  },
+  "resourceLimits": {
+    "maxGenerationDraftResponseBytes": 65536
+  }
+}

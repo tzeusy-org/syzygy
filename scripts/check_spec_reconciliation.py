@@ -2090,7 +2090,10 @@ def read_bytes(root, rel):
     if _FILES_OVERRIDE is not None:
         directory, files = _FILES_OVERRIDE
         key = Path(rel).as_posix()
-        if key.startswith(directory + "/"):
+        if directory is None:
+            if key in files:
+                return files[key]
+        elif key.startswith(directory + "/"):
             return files.get(key)
     path = root / rel
     return path.read_bytes() if path.is_file() else None
@@ -7702,12 +7705,35 @@ def poc_outcome(root, child, aggregate, r1, r2):
     return seen
 
 
+def recorded_draft_present(root):
+    """Select the prospective census without representing effective adoption."""
+    from pwb_recorded_draft_provenance import EXTENSION, SPECIFICATION, TAG
+    extension = root / EXTENSION
+    return extension.exists() or extension.is_symlink() or TAG in (read_text(root, SPECIFICATION) or "")
+
+
+def pwb_historical_outcome(root, child, aggregate, r1, r2):
+    """Recheck the pre-existing PWB acts in the exact recorded-draft package."""
+    from pwb_recorded_draft_provenance import historical_subjects
+    historical = historical_subjects(root)
+    if historical is None:
+        if recorded_draft_present(root):
+            r2.append("PWB recorded generation draft: exact spec and extension binding or protected historical subjects unavailable")
+        return child_outcome(root, child, aggregate, r1, r2)
+    global _FILES_OVERRIDE
+    previous, _FILES_OVERRIDE = _FILES_OVERRIDE, (None, historical)
+    try:
+        return child_outcome(root, child, aggregate, r1, r2)
+    finally:
+        _FILES_OVERRIDE = previous
+
+
 def check_outcomes(root, report):
     aggregate = read_text(root, AGGREGATE) or ""
     r1, r2, subjects_seen, records = [], [], 0, 0
     for child in CHILDREN:
         records += 1 + len(successors_for(root, child))
-        outcome = poc_outcome if child["key"] == "poc" else child_outcome
+        outcome = {"poc": poc_outcome, "pwb": pwb_historical_outcome}.get(child["key"], child_outcome)
         subjects_seen += outcome(root, child, aggregate, r1, r2)
     # Signed Polaris additions (reconciled-child hook): each installed
     # addition is a child whose terminal outcome is its versioned sign-off.
@@ -11769,6 +11795,10 @@ def check_census(root, report):
     p_req, p_scen, p_ids = polaris_expected(root, findings)
     signed_reference = reference_signed(root)
     totals = dict(EXPECTED_TOTALS, POLARIS=(p_req, p_scen))
+    pwb_literal = EXPECTED["PWB"]
+    if recorded_draft_present(root):
+        pwb_literal = {**pwb_literal, "006": 4}
+        totals["PWB"] = (17, 64)
     if signed_reference:
         poc_added = poc_scenarios_added(root)
         poc_literal = {**EXPECTED["POC"], "014": 8}
@@ -11784,6 +11814,8 @@ def check_census(root, report):
             findings.append(f"{family}: {got[0]} requirements / {got[1]} "
                             f"scenarios, expected {n_req} / {n_scen}")
         literal = EXPECTED.get(family)
+        if family == "PWB":
+            literal = pwb_literal
         if family == "POC" and signed_reference:
             literal = poc_literal
         if literal is not None:
@@ -15245,8 +15277,13 @@ def _repin_package(root, module="build_pwb_behavior_contract_repin"):
         by_text[current] = repin.proposed_bytes(root, subject).decode("utf-8")
     # The spec.md bytes the pins name: the tree with every later signed
     # spec.md patch reversed (identity until a later sign-off moves it).
-    by_text[read_text(root, FAMILY_SPECS["PWB"])] = (
-        repin.spec_at_pin(root).decode("utf-8"))
+    replay = {}
+    if module == "build_pwb_behavior_contract_repin":
+        from pwb_recorded_draft_provenance import historical_subjects
+        historical = historical_subjects(root)
+        if historical is not None:
+            replay["historical_input"] = historical[FAMILY_SPECS["PWB"]]
+    by_text[read_text(root, FAMILY_SPECS["PWB"])] = repin.spec_at_pin(root, **replay).decode("utf-8")
 
     def apply(text):
         if text not in by_text:
@@ -26031,15 +26068,17 @@ def _run_case(index):
                             "current P115 governing input differs: "
                             + FAMILY_SPECS["PWB"]])
                     if failed_ok:
-                        # The early input refusal can hide a second
-                        # record defect. Restoring only PWB must make
-                        # the complete signed transaction valid again.
-                        target = tree / FAMILY_SPECS["PWB"]
+                        # The early refusal can hide a second record defect.
+                        # Restore the three fixture subjects, including the
+                        # dependencies of the recorded-draft package.
+                        edited = {one: (tree / one).read_bytes() for one in rels}
                         try:
-                            target.write_bytes(original_pwb)
+                            for one in edited:
+                                (tree / one).write_bytes((start / one).read_bytes())
                             failed_ok = reference.is_signed(tree)
                         finally:
-                            target.write_bytes(replayed_pwb)
+                            for one, body in edited.items():
+                                (tree / one).write_bytes(body)
         caught = (got.findings.get(rid) == [] and failed_ok
                   and any(int(m.group(1)) > 0 for m in (
                       re.match(rf"OK +{rid}  .* — (\d+) examined", line)

@@ -840,13 +840,20 @@ Group: Admission. Form: **prohibition**.
 
 - **Ceilings and breaches.** Final encoded human HTML and machine JSON SHALL
   each have an explicit byte ceiling.
+  The evaluation response envelope includes the Polaris human view, full
+  machine answer, derived Polaris presentation view and agent briefing view.
   - A source or input breach SHALL keep the complete source population counted
     and every dependent fact Unknown.
-  - A final-output breach SHALL return only a bounded typed failure envelope
-    carrying evaluation identity, limit identity, declared value, observed
-    value and population counts; it SHALL NOT truncate or emit a
-    success-shaped model.
-  - Every breach SHALL make PWB-REQ-021 readiness false.
+  - A final-output breach of an evaluation response SHALL return only a
+    bounded typed failure envelope carrying evaluation identity, limit
+    identity, declared value, observed value and population counts.
+    It SHALL NOT truncate or emit a success-shaped model.
+  - Every breach of the evaluation resource envelope SHALL make PWB-REQ-021
+    readiness false.
+  - The recorded generation draft member in PWB-REQ-020 SHALL use its own
+    encoded response ceiling outside the evaluation resource envelope. Its
+    bounded editorial refusal SHALL NOT record an evaluation resource breach
+    or change PWB-REQ-021 readiness.
 
 **Verification.**
 
@@ -855,7 +862,9 @@ Group: Admission. Form: **prohibition**.
   each code context, every limit at `limit - 1`, `limit`, and `limit + 1`,
   phase-A/phase-B cumulative carry-over, duplicate-object/different-path
   accounting, every named parse pass, an unregistered/repeated helper traversal
-  and both final-output sinks.
+  and the final-output sinks for the human view, full machine answer,
+  derived Polaris presentation view and agent briefing view. Hold a ready
+  evaluation fixed and breach the independent editorial ceiling by itself.
 - **Observable**: no request escapes the Git object reader, no active sentinel
   reaches a sink, and every rejected/limited source stays visible as Unknown.
 - **Oracle**: injected Git/read/render spies, context-independent secret scans,
@@ -886,11 +895,20 @@ Group: Admission. Form: **prohibition**.
 #### Scenario: Resource breach is bounded and explicit
 
 - **WHEN** any evaluation-wide input, deterministic parse-work or final-output
-  ceiling is exceeded
+  ceiling for the evaluation is exceeded
 - **THEN** the evaluation names the exact limit and counts the affected
   population as Unknown without emitting a partial success-shaped answer
 - **AND** human and machine responses stay within their own declared encoded-
   byte ceilings and cold-open readiness is false
+
+#### Scenario: Recorded editorial overflow leaves a ready evaluation unchanged
+
+- **WHEN** a complete project-shape evaluation is ready and only the recorded
+  generation draft member exceeds its independently declared ceiling in its
+  final encoded response
+- **THEN** that member returns only its bounded editorial refusal under
+  PWB-REQ-020, with no draft bytes or evaluation response event
+- **AND** the same evaluation's state and readiness remain byte-identical
 
 ```yaml
 warrants:
@@ -2326,6 +2344,106 @@ Group: Parity. Form: **invariant**.
     multiset compared below.
   - The member of this category is the generation draft view,
     `GET /polaris/draft/<runId>`.
+  - **Admission.** Every mount form SHALL require the existing machine
+    credential and the same observing-project scope before any run record
+    access. A loopback, browser-origin or mount location SHALL confer no
+    machine access. The member SHALL verify the exact immutable final draft
+    bytes against a supported record of the terminal
+    `awaiting-rendered-review` result and its authoritative, already-admitted
+    source binding. The result, admission binding and artifact SHALL identify
+    the same run, observing project, pinned source revision and final artifact
+    digest. The member SHALL refuse changed, missing, unsupported or
+    legacy-unbound evidence. The immutable run record and exact final draft
+    SHALL each conform to a supported closed input version. An unknown or
+    newly added field in either input SHALL refuse projection unless a
+    supported input version explicitly admits it. An earlier or completed
+    generation stage, saved preview HTML or a current worktree SHALL supply
+    none of these bindings.
+  - **Success fields.** The successful response SHALL be a UTF-8
+    `application/json` object with exactly the following members.
+
+    | Member | Sole value or recorded source |
+    | --- | --- |
+    | `format` | Literal `polaris-recorded-generation-draft/1` |
+    | `state` | Literal `editorial-draft` |
+    | `runId` | The verified selected opaque run ID, `run-` followed by exactly 32 lower-case hexadecimal digits |
+    | `draftSha256` | The verified SHA-256 of the exact final recorded draft artifact bytes, as 64 lower-case hexadecimal digits |
+    | `text` | Ordered array of objects with exactly the string members `kind` and `text`, defined below |
+
+    | Row kind | Sole source of its `text` value |
+    | --- | --- |
+    | `title` | Recorded draft `title` |
+    | `introduction` | Recorded draft `introduction.text` |
+    | `section-title` | Recorded eligible section `title` |
+    | `paragraph` | Recorded eligible section's ordinary `paragraphs[].text` |
+    | `child-paragraph` | Recorded immediate child `text` of that ordinary parent paragraph |
+
+    The text array SHALL start with title and introduction. It SHALL then
+    visit eligible sections in recorded order, emitting each heading, each
+    ordinary paragraph in order and its immediate children in order directly
+    after that parent. It SHALL copy each selected string verbatim as decoded
+    JSON text. Only a section with a valid `produced` disposition qualifies.
+    A section with a valid `omitted` or `unresolved` disposition supplies
+    no heading, body, reference or reason. Invalid or unavailable
+    disposition, an unsupported draft record or no produced section SHALL
+    refuse the entire projection. Diagrams, deep dives, subsections, rich
+    elements and unresolved sidecars supply no rows.
+  - **Source relationship and screening.** The title and headings SHALL come
+    from the verified draft. Each selected paragraph, including the
+    introduction and immediate children, SHALL have recorded source references
+    that each resolve uniquely within that run's preadmitted source set.
+    Forbidden, unresolved, ambiguous, cross-run, unclassified or withheld
+    dependencies, and a selected paragraph with a retained unresolved
+    quotation finding, SHALL refuse the projection. Verification SHALL use
+    only the bound recorded evidence and the applicable existing screening
+    policy. The member SHALL open no source object, reconstruct no exact-source
+    anchor and separately include no source excerpt bytes. Outside the
+    declared editorial strings and two run/artifact identities, it SHALL
+    expose no identifier, source path, anchor, link, quotation carrier,
+    HTML, provider receipt, budget or raw record data. It SHALL preserve
+    selected strings as inert JSON text without interpreting them as markup,
+    a link, an anchor or a file selector.
+    Before sending any draft body, the member SHALL establish the exact
+    applicable policy binding and apply the existing SEC-5 boundary to the
+    selected text and complete composed response, failing closed with no
+    detector or classification change. The member SHALL make no write or
+    provider call.
+  - **Editorial response ceiling and refusal.** For this member alone, the
+    exact observer registry entry's resource envelope SHALL include the
+    project-specific `POLARIS-BUTLERS-RECORDED-GENERATION-DRAFT-EXTENSION-v1.json`
+    in the governed adapter registry. The extension SHALL bind the exact
+    canonical base registry bytes and observer, observing project and
+    observed repository, this versioned specification
+    (`pwb-recorded-generation-draft-amendment-v1.0`) and the exact existing
+    screening policy. The extension and specification SHALL be adopted
+    together. The extension SHALL contribute only
+    `maxGenerationDraftResponseBytes`, with value 65,536 bytes inclusive,
+    measured on the final encoded UTF-8 JSON body before sending it. It
+    SHALL add no observation or screening authority and SHALL override no
+    base registry field or evaluation ceiling. For PWB-REQ-005 admission
+    and existing responses the original whole-file registry authority SHALL
+    still be verified over its canonical bytes. Missing, invalid, mismatched
+    or unadopted extension binding makes this member unservable.
+    After machine admission, a failed registry, record, source-admission
+    or screening check SHALL return HTTP 503 with exactly the following JSON
+    object.
+
+    ```json
+    {"format":"polaris-recorded-generation-draft-refusal/1","served":"nothing","reason":"draft-record-unavailable"}
+    ```
+
+    For an otherwise eligible final body beyond the ceiling, the member
+    SHALL instead return HTTP 503 with exactly the following JSON object.
+
+    ```json
+    {"format":"polaris-recorded-generation-draft-refusal/1","served":"nothing","reason":"draft-response-limit-breached"}
+    ```
+
+    Both responses SHALL be bounded UTF-8 `application/json`. The member SHALL
+    send no partial draft, source bytes, error details, private metadata,
+    evaluation identity or project-shape population in either refusal.
+    Success and refusal SHALL contribute no evaluation response event,
+    parity fact or readiness change. The member has no human or HTML form.
 
 - **Membership.** A member served under a byte ceiling of its own SHALL NOT be
   served before the adapter-registry entry's resource envelope declares that
@@ -2359,6 +2477,21 @@ Group: Parity. Form: **invariant**.
   missing, duplicated, changed, collapsed or associated with a different
   evaluation in either channel.
 
+- **Editorial member check**: use an invented immutable draft and an
+  independent literal oracle for its field and ordered text matrix. Vary
+  authentication per mount and observing scope before any record lookup.
+  Independently vary terminal binding, disposition, source reference,
+  quotation finding and screening eligibility. Add an unknown field to
+  each selected input in turn with its exact updated digest and require
+  refusal of every unsupported input version. Inspect the exact refusal
+  objects and census source opens, writes and provider calls.
+- **Editorial limit check**: use complete eligible JSON at 65,536 and
+  65,537 UTF-8 bytes, including multibyte text. The first body serves in full
+  and the second receives only the fixed overflow refusal. Vary the exact
+  registry binding separately. Changing only the draft SHALL leave both
+  project-fact denominators unchanged, while mutating an evaluation fact
+  SHALL expose the parity mismatch.
+
 #### Scenario: Complete model has wire parity
 
 - **WHEN** Polaris renders a project-wide evaluation
@@ -2369,8 +2502,8 @@ Group: Parity. Form: **invariant**.
 ```yaml
 warrants:
   primary: RFC6-22
-  doctrine: [VIS-1, VIS-7]
-  contracts: ["RFC3-16(c)", RFC6-13, RFC6-14, RFC6-15, RFC6-22, RFC6-23, RFC7-1, RFC7-18, RFC7-33]
+  doctrine: [VIS-1, VIS-2, VIS-7, SEC-1, SEC-2, SEC-5]
+  contracts: ["RFC3-16(c)", RFC6-13, RFC6-14, RFC6-15, RFC6-21, RFC6-22, RFC6-23, RFC7-1, RFC7-18, RFC7-33]
   policies: [CC-TEST-5]
   decisions: [POLARIS-DIR-2026-08-31, PWB-STATE1-AMENDMENT-DIR-2026-09-02]
   topology: []

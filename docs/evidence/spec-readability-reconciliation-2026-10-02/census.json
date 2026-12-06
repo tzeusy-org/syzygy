@@ -503,7 +503,7 @@
     },
     "PWB": {
       "requirements": 17,
-      "scenarios": 63,
+      "scenarios": 64,
       "members": {
         "PWB-REQ-001": {
           "name": "Project-shape observation is revision-bound and explicitly scoped",
@@ -555,7 +555,8 @@
           "scenarios": [
             "Active repository content remains inert",
             "Markup examples in code remain inert",
-            "Resource breach is bounded and explicit"
+            "Resource breach is bounded and explicit",
+            "Recorded editorial overflow leaves a ready evaluation unchanged"
           ]
         },
         "PWB-REQ-007": {
