@@ -32,14 +32,19 @@
 // stops the session. Exit 0 when every turn ended ok, 1 otherwise, 2 on bad arguments.
 //
 // A failed turn (syzygy-5dhm.147) is recorded as failed and says why, as far as the output shows it:
-// - `ok: false`, the agent tool's exit code (`exit`) and signal, and its own error flag (`isError`). A non-zero exit fails the turn
-//   whatever the reply says: `claude -p --output-format json` reports a refused turn with exit 1, `is_error: true` and the subtype
-//   `success`, and writes the reason into the reply's `result` on stdout, not to stderr (which carries at most a one-line tag). The
-//   subtype is the tool's own field, copied as given; it never means the turn passed;
-// - `cause`: `timed-out`, `credential-copy-deleted`, `usage-limit` when the reply's result or stderr names a usage or rate limit,
-//   `no-reply` when stdout held no reply, else `Unknown`. An ok turn has `cause: null`;
-// - `resultTail` and `stderrTail`: the last 400 characters of each, screened: every credential string, and every unbroken run of 32 or
-//   more token characters, is replaced by a marker before anything is written, so neither reaches the log;
+// - `ok: false`, the sandbox's exit code and signal (`exit`, `signal`: bubblewrap's process status, which passes the agent tool's exit
+//   code on; a signal inside the sandbox shows as an exit code), the spawn error code if any (`spawnError`), and the agent tool's own
+//   error flag (`isError`). A non-zero exit fails the turn whatever the reply says. [Inferred, from one probe with an unknown model]
+//   `claude -p --output-format json` reports a refused turn with exit 1, `is_error: true` and the subtype `success`, and writes the
+//   reason into the reply's `result` on stdout, not to stderr (which carried one tagged line). The subtype is the tool's own field,
+//   copied as given; it never means the turn passed;
+// - `cause`: `timed-out` (the turn's limit passed), `credential-copy-deleted`, `usage-limit` when stderr, or the result of a reply
+//   flagged `is_error`, uses the agent tool's usage-limit wording (USAGE_LIMIT below), `no-reply` when stdout held no reply, else
+//   `Unknown`. An ok turn has `cause: null`;
+// - `resultTail`, `stderrTail`, and `stdoutTail` when stdout held no reply: the last 400 characters of each, screened before anything
+//   is written: every credential string in its raw, JSON-escaped and percent-encoded forms, every run of 12 or more characters that is
+//   part of a credential string, and every unbroken run of 32 or more token characters are replaced by a marker. The last also masks
+//   long paths with no spaces, so a tail can lose diagnostic text; it never holds a credential;
 // - `usage`: `counted` when the tool reported per-model usage, else `Unknown` with `usageUnknownReason`, and then `totalTokens: null`.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -55,12 +60,34 @@ const TOOLS = ['Read', 'Glob', 'Grep', 'Write', 'Edit'];
 const SYSTEM = ['/usr', '/etc', '/opt', '/run/systemd/resolve'];
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const TAIL = 400;
-const USAGE_LIMIT = /\b(?:usage|rate|session|weekly|5-hour) limit\b|\blimit (?:reached|exceeded)\b|\bout of (?:extra )?usage\b|\bhit your limit\b/i;
+// The agent tool's own usage-limit wording, and the API's rate-limit error; never a bare "limit reached" (a context or output limit).
+const USAGE_LIMIT = /\busage limit\b|\bhit your (?:usage )?limit\b|\b(?:5-hour|weekly) limit\b|\bout of extra usage\b|\brate[ _]limit(?:_error\b| reached\b| exceeded\b)/i;
+const GRAM = 12;
+// Screen this much of a text's end, so that a credential string straddling the tail's start is still seen whole.
+const SCREEN_WINDOW = 8 * 1024;
 
-/** The last TAIL characters of text, with every credential string and every long token run replaced; never the bytes it replaced. */
-function screenedTail(text, strings) {
-  let out = typeof text === 'string' ? text : '';
-  for (const value of strings) out = out.split(value.toString('utf8')).join('[withheld: credential string]');
+/** Every GRAM-character piece of every credential string, in its raw, JSON-escaped and percent-encoded forms. */
+function credentialGrams(strings) {
+  const grams = new Set();
+  const forms = new Set();
+  for (const value of strings) {
+    const raw = value.toString('utf8');
+    for (const form of [raw, JSON.stringify(raw).slice(1, -1), encodeURIComponent(raw)]) forms.add(form);
+  }
+  for (const form of forms) for (let i = 0; i + GRAM <= form.length; i += 1) grams.add(form.slice(i, i + GRAM));
+  return grams;
+}
+
+/** The last TAIL characters of text, screened (see the header); never the bytes it replaced. */
+function screenedTail(text, grams) {
+  const input = (typeof text === 'string' ? text : '').slice(-SCREEN_WINDOW);
+  const masked = new Uint8Array(input.length);
+  for (let i = 0; i + GRAM <= input.length; i += 1) if (grams.has(input.slice(i, i + GRAM))) masked.fill(1, i, i + GRAM);
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    if (!masked[i]) out += input[i];
+    else if (i === 0 || !masked[i - 1]) out += '[withheld: credential string]';
+  }
   out = out.replace(/[A-Za-z0-9_\-+/=.]{32,}/g, '[withheld: long token]');
   return out.slice(-TAIL);
 }
@@ -69,7 +96,8 @@ function screenedTail(text, strings) {
 function failureCause({ timedOut, purged, reply, stderr }) {
   if (timedOut) return 'timed-out';
   if (purged > 0) return 'credential-copy-deleted';
-  if (USAGE_LIMIT.test(typeof reply?.result === 'string' ? reply.result : '') || USAGE_LIMIT.test(stderr ?? '')) return 'usage-limit';
+  const result = reply?.is_error === true && typeof reply.result === 'string' ? reply.result : '';
+  if (USAGE_LIMIT.test(result) || USAGE_LIMIT.test(stderr ?? '')) return 'usage-limit';
   if (reply === null) return 'no-reply';
   return 'Unknown';
 }
@@ -188,6 +216,7 @@ function main() {
   const credentials = path.join(os.homedir(), '.claude', '.credentials.json');
   if (!fs.existsSync(credentials)) usage('no agent-tool credentials to copy');
   const strings = credentialStrings(credentials);
+  const grams = credentialGrams(strings);
   fs.mkdirSync(options.work);
   const executable = claudeExecutable();
   const home = prepareHome(options, credentials);
@@ -212,7 +241,7 @@ function main() {
       const models = Object.keys(perModel).sort();
       const total = models.length === 0 ? null : models.reduce((sum, model) => sum + Object.values(perModel[model]).reduce((a, b) => a + b, 0), 0);
       const purged = purgeCredentialCopies(options.work, strings);
-      const timedOut = run.error?.code === 'ETIMEDOUT' || run.signal === 'SIGTERM';
+      const timedOut = run.error?.code === 'ETIMEDOUT';
       const ok = !timedOut && purged === 0 && run.status === 0 && reply !== null && reply.is_error === false && total !== null;
       let kept;
       if (ok && options.keep !== undefined) {
@@ -231,8 +260,9 @@ function main() {
         startedAt: new Date(started).toISOString(), endedAt: new Date(ended).toISOString(), wallSeconds: Math.round((ended - started) / 1000),
         toolDurationMs: reply?.duration_ms ?? null, modelTurns: reply?.num_turns ?? null, subtype: reply?.subtype ?? null,
         operatorMinutes: 0, operator: 'agent-started; no person attended the session',
-        exit: run.status, signal: run.signal ?? null, isError: typeof reply?.is_error === 'boolean' ? reply.is_error : null,
-        resultTail: ok ? '' : screenedTail(reply?.result, strings), stderrTail: ok ? '' : screenedTail(run.stderr, strings),
+        exit: run.status, signal: run.signal ?? null, spawnError: run.error?.code ?? null, isError: typeof reply?.is_error === 'boolean' ? reply.is_error : null,
+        resultTail: ok ? '' : screenedTail(reply?.result, grams), stderrTail: ok ? '' : screenedTail(run.stderr, grams),
+        ...(!ok && reply === null ? { stdoutTail: screenedTail(run.stdout, grams) } : {}),
       };
       fs.appendFileSync(options.log, `${JSON.stringify(line)}\n`);
       process.stdout.write(`${options.name} turn ${index + 1}: ${ok ? 'ok' : `FAILED (exit ${run.status ?? run.signal}, cause ${line.cause})`}, ${total ?? 'Unknown'} tokens, ${line.wallSeconds} s${purged > 0 ? `, ${purged} credential cop(ies) deleted` : ''}\n`);

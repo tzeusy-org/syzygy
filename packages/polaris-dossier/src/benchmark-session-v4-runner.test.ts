@@ -32,6 +32,13 @@ switch (process.env.FAKE_MODE) {
   case 'leaky': process.stderr.write('stderr says ' + value + ' and ' + 'Q'.repeat(40)); reply({ is_error: true, subtype: 'success', result: 'result says ' + value, modelUsage: {} }); process.exit(1); break;
   case 'silent': process.exit(1); break;
   case 'limit-stderr': process.stderr.write('API Error: rate limit reached'); reply({ is_error: true, subtype: 'success', result: 'Execution error', modelUsage: {} }); process.exit(1); break;
+  case 'escaped': reply({ is_error: true, subtype: 'success', result: 'escaped ' + value.replace(/-/g, '\\u002d') + ' and partial Bearer ' + value.slice(0, 20) + '...', modelUsage: {} }); process.exit(1); break;
+  case 'boundary': reply({ is_error: true, subtype: 'success', result: 'pad ' + value + ' ' + 'y '.repeat(195), modelUsage: {} }); process.exit(1); break;
+  case 'sleep': setTimeout(() => {}, 20000); break;
+  case 'copy': fs.writeFileSync(path.join(binds[0], 'copy.txt'), value); reply({ is_error: false, subtype: 'success', result: 'done', modelUsage: usage }); break;
+  case 'context': reply({ is_error: true, subtype: 'success', result: 'Context limit reached; output token limit exceeded; see the session limit of 30 minutes', modelUsage: {} }); process.exit(1); break;
+  case 'answer-mentions-limits': reply({ is_error: false, subtype: 'success', result: 'requests retries on a usage limit or rate limit exceeded response', modelUsage: usage }); process.exit(1); break;
+  case 'plain-text': process.stdout.write('Error: plain text failure'); process.exit(1); break;
   case 'long': reply({ is_error: true, subtype: 'success', result: 'head ' + 'ab '.repeat(300) + 'END', modelUsage: {} }); process.exit(1); break;
 }
 `;
@@ -53,14 +60,14 @@ beforeEach(() => {
 
 interface Outcome { readonly status: number | null; readonly stdout: string; readonly line: Record<string, unknown>; readonly logText: string }
 
-async function session(mode: string): Promise<Outcome> {
+async function session(mode: string, minutes = '1'): Promise<Outcome> {
   const work = path.join(base, 'sessions', `s-${mode}`);
   fs.mkdirSync(path.dirname(work), { recursive: true });
   const read = path.join(base, 'tree');
   fs.mkdirSync(read, { recursive: true });
   const log = path.join(base, `usage-${mode}.jsonl`);
   const run = await new Promise<{ status: number | null; stdout: string }>((resolve, reject) => {
-    const child = spawn(process.execPath, [SCRIPT, '--name', `s-${mode}`, '--work', work, '--read', read, '--turn', 'reader-alone.txt=1',
+    const child = spawn(process.execPath, [SCRIPT, '--name', `s-${mode}`, '--work', work, '--read', read, '--turn', `reader-alone.txt=${minutes}`,
       '--set', `TEXT=${read}`, '--set', 'QUESTIONS=/q.json', '--set', `OUT=${work}/answers.json`, '--log', log], {
       env: { ...process.env, HOME: fakeHome, PATH: `${bin}:${process.env['PATH'] ?? ''}`, FAKE_MODE: mode },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -125,8 +132,37 @@ describe('benchmark_session_v4.mjs failed turns', () => {
     expect(tail.endsWith('ab END')).toBe(true);
   });
 
+  it('screens a credential across the tail boundary, a \\u-escaped copy and a 20-character prefix', async () => {
+    const escaped = await session('escaped');
+    for (let i = 0; i + 12 <= SECRET.length; i += 1) expect(escaped.logText).not.toContain(SECRET.slice(i, i + 12));
+    expect(escaped.logText).not.toContain(SECRET.slice(0, 20));
+    const boundary = await session('boundary');
+    expect(boundary.logText).not.toContain(SECRET.slice(-9));
+    expect((boundary.line['resultTail'] as string).length).toBeLessThanOrEqual(400);
+  });
+
+  it('names a turn that passed its limit as timed out, and no other kill', async () => {
+    const out = await session('sleep', '0.01');
+    expect(out.line).toMatchObject({ ok: false, cause: 'timed-out', timedOut: true, spawnError: 'ETIMEDOUT', usage: 'Unknown' });
+  });
+
+  it('names a turn whose output held a credential string', async () => {
+    const out = await session('copy');
+    expect(out.line).toMatchObject({ ok: false, cause: 'credential-copy-deleted', credentialCopiesDeleted: 1 });
+  });
+
+  it('does not call a context or output limit, or an answer that mentions limits, a usage limit', async () => {
+    expect((await session('context')).line).toMatchObject({ ok: false, cause: 'Unknown' });
+    expect((await session('answer-mentions-limits')).line).toMatchObject({ ok: false, cause: 'Unknown', isError: false });
+  });
+
+  it('keeps a screened stdout tail when stdout held no reply', async () => {
+    const out = await session('plain-text');
+    expect(out.line).toMatchObject({ ok: false, cause: 'no-reply', stdoutTail: 'Error: plain text failure' });
+  });
+
   it('names a turn with no reply at all, and its usage Unknown', async () => {
     const out = await session('silent');
-    expect(out.line).toMatchObject({ ok: false, cause: 'no-reply', exit: 1, isError: null, usage: 'Unknown', totalTokens: null, resultTail: '', stderrTail: '' });
+    expect(out.line).toMatchObject({ ok: false, cause: 'no-reply', exit: 1, isError: null, usage: 'Unknown', totalTokens: null, resultTail: '', stderrTail: '', stdoutTail: '', spawnError: null });
   });
 });
