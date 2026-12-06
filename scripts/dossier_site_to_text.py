@@ -114,10 +114,6 @@ class _Converter(html.parser.HTMLParser):
                 projection = json.loads(a['data-chart-export'])
                 block = json.dumps(projection, ensure_ascii=False, indent=2).replace('`', '\\u0060')
                 self.lines.append('Quantitative figure evidence\n\n```json\n' + block + '\n```')
-            if tag == 'div' and not self.skip and 'hidden' in a and 'data-flamegraph-export' in a:
-                projection = json.loads(a['data-flamegraph-export'])
-                block = json.dumps(projection, ensure_ascii=False, indent=2).replace('`', '\\u0060')
-                self.lines.append('Profile flamegraph evidence\n\n```json\n' + block + '\n```')
         elif tag == 'img' and a.get('alt'):
             self.cur.append(f"[image: {a['alt']}]")
         if tag == 'a' and 'cite' in (a.get('class') or '').split():
@@ -257,13 +253,6 @@ def selftest():
         failures.append('the chart text lost projection data or allowed its contents to close the JSON block')
     if page_text(f'<main><template>{carrier}</template></main>{carrier}') != '\n':
         failures.append('the chart text included a projection outside ordinary main content')
-    flame_record = {'profileFlamegraphs': {'figures': [{'path': 'docs/profiles/cpu.folded.txt', 'label': 'inferred'}]}}
-    encoded_flame = html.escape(json.dumps(flame_record), quote=True)
-    flame_carrier = f'<div hidden data-flamegraph-export="{encoded_flame}"></div>'
-    flame_text = page_text(f'<main><figure><figcaption>Flamegraph: profile as committed in docs/profiles/cpu.folded.txt</figcaption>{flame_carrier}</figure></main>')
-    flame_blocks = flame_text.split('```')
-    if len(flame_blocks) != 3 or json.loads(flame_blocks[1].removeprefix('json\n')) != flame_record:
-        failures.append('the flamegraph text lost projection data or allowed its contents to close the JSON block')
     # One mutated page per rule: each must change the text (rule 6).
     mutations = (
         ('text outside main', FIXTURE.replace('<nav>', '<main><nav>', 1).replace('</nav>', '</nav></main>', 1)),
