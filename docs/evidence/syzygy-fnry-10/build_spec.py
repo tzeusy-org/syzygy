@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Build the version 2.99 REQ-polaris-generation-034 member (syzygy-fnry.10, syzygy-3efd.49) from its predecessor's bytes.
+
+The predecessor is the MODIFIED REQ-polaris-generation-034 of the dossier review reports amendment, version 2.97. The script copies
+that block byte for byte and inserts three pieces at anchors it asserts occur exactly once: the body paragraphs before the block's
+first scenario, the case bullet after the block's falsifier bullet, and the scenarios at the block's end. `--check` compares the
+result with the committed spec and changes nothing.
+"""
+import difflib
+import hashlib
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+HERE = Path(__file__).resolve().parent
+PREDECESSOR = ROOT / "openspec/changes/dossier-review-reports/proposed/polaris-generation/spec.md"
+OUT = ROOT / "openspec/changes/dossier-subsystem-exploration/proposed/polaris-generation/spec.md"
+DIFF = ROOT / "openspec/changes/dossier-subsystem-exploration/REQUIREMENTS.diff"
+HEAD = "# Operator-agent dossier subsystem exploration\n\nCandidate amendment. Adoption and its version tag identify the effective version.\n\n## MODIFIED Requirements\n\n"
+START = "### Requirement: Agent brief and mechanically checked draft\n"
+END = "### Requirement: Fresh-context review in the operator-agent mode\n"
+FIRST_SCENARIO = "#### Scenario: Brief carries topics, rules and schema\n"
+FALSIFIER = "- **Falsifier:** An altered, elided, joined or out-of-range quotation passes;"
+CASE = (
+    "- **Case, oracle and falsifier (subsystem exploration, version 2.99):** Controlled pinned trees: a workspace monorepo with a root "
+    "manifest, three package directories and one nested package; a flat repository; a tree of more than 2000 blobs with no unit "
+    "directory; a unit directory a secret detector matches; and a tree that cannot be listed; each with and without an `importFacts` "
+    "member, and with one whose `scanned` is 0; and v31 drafts that card, defer, repeat, omit and invent subsystems, defer a more central "
+    "subsystem than one they card, and cite outside a card's subsystem. The oracle is each partition's basis, identities, paths, rules, "
+    "centralities and ranks, each finding's kind and the subsystems it names, the coverage receipt, the subsystems page's items and lines "
+    "and the brief's paragraph, written as literals in the tests before the code runs. A partition, rank or centrality other than the "
+    "literal; a centrality of 0 where the import facts are absent; a subsystem neither carded nor deferred that check passes; a deferral "
+    "of a more central subsystem that check passes; a card citation outside its subsystem that check passes; a subsystems page missing a "
+    "subsystem or its card or deferral; a brief v39 holding a path; a scout role in `session-prompt`; or a changed byte of a v30 or "
+    "provider-mode render falsifies it."
+)
+
+
+def once(text: str, anchor: str) -> int:
+    count = text.count(anchor)
+    if count != 1:
+        sys.exit(f"anchor occurs {count} times: {anchor[:60]!r}")
+    return text.index(anchor)
+
+
+def predecessor_block() -> str:
+    source = PREDECESSOR.read_text(encoding="utf-8")
+    return source[once(source, START):once(source, END)]
+
+
+def requirements_diff(text: str) -> str:
+    """The exact wording diff of the requirement block, zero lines of context, line numbers counted in the block."""
+    old = predecessor_block().splitlines(keepends=True)
+    new = text[len(HEAD):].splitlines(keepends=True)
+    lines = difflib.unified_diff(old, new, "protected REQ-polaris-generation-034", "candidate REQ-polaris-generation-034", n=0, lineterm="")
+    return "".join(line if line.endswith("\n") else line + "\n" for line in lines)
+
+
+def build() -> str:
+    block = predecessor_block()
+    body = (HERE / "body-v2.99.txt").read_text(encoding="utf-8")
+    scenarios = (HERE / "scenarios-v2.99.txt").read_text(encoding="utf-8")
+    at = once(block, FIRST_SCENARIO)
+    block = block[:at] + body + "\n" + block[at:]
+    at = once(block, FALSIFIER)
+    at = block.index("\n", at) + 1
+    block = block[:at] + CASE + "\n" + block[at:]
+    if not block.endswith("\n\n"):
+        sys.exit("the predecessor block does not end with a blank line")
+    return HEAD + block + scenarios.rstrip("\n") + "\n"
+
+
+def main() -> None:
+    text = build()
+    diff = requirements_diff(text)
+    if sys.argv[1:] == ["--check"]:
+        if OUT.read_bytes() != text.encode("utf-8") or DIFF.read_bytes() != diff.encode("utf-8"):
+            sys.exit("the committed spec differs from the build")
+        print("spec reproduces; sha256", hashlib.sha256(text.encode("utf-8")).hexdigest())
+        return
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text(text, encoding="utf-8")
+    DIFF.write_text(diff, encoding="utf-8")
+    print("wrote", OUT.relative_to(ROOT), "sha256", hashlib.sha256(text.encode("utf-8")).hexdigest())
+
+
+if __name__ == "__main__":
+    main()

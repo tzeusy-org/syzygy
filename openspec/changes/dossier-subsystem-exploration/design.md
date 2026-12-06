@@ -1,0 +1,58 @@
+# Design — subsystem exploration (version 2.99)
+
+## D1. Version and predecessor
+
+- [Observed] The predecessor is REQ-polaris-generation-034 as the dossier review reports amendment 2.97 states it (`openspec/changes/dossier-review-reports/proposed/polaris-generation/spec.md`, tag `polaris-dossier-review-reports-v2.97`), the newest effective REQ-034 on main when this change was drafted. Version 2.98 amended REQ-035 alone.
+- [Observed] The newest version tag on main was `polaris-dossier-newcomer-depth-v2.98`, so this change takes 2.99. The adoption row records the version actually taken.
+- [Observed] The lean rescope keeps this work. The A-384 backlog dispositions for syzygy-fnry.10 and syzygy-3efd.49 are `"disposition": "keep"` (`docs/evidence/syzygy-jcgd-10/dispositions-2026-12-03.json`, the rows with those ids), fnry.10's reason being "Preserve the bounded archetype inference, admitted subsystem exploration and coverage receipt on the originating issue. A skill may use supported results when selecting authored pages."
+- [Observed] The owner gate syzygy-fj2q is closed, so syzygy-fnry.10 is runnable.
+
+## D2. The partition is a check-time artifact, not part of the brief
+
+The bead's design put the partition in the brief. At the current head the brief clause reads: "The brief SHALL carry no source body: its repository identity, full pinned revision, real clone read location, declared provider and eligible content classes, visibility, committed policy identity/version/digest and finite configuration are run metadata, labelled Inferred". The original wording at `openspec/changes/polaris-dossier-local-agent-mode/specs/polaris-generation/spec.md:230` was "no project content beyond the repository identity and the pinned revision". A list of subsystem paths is not a source body, but it is project content of a kind no brief carries today, and reading the amended clause as admitting it would be an interpretation, not a rule.
+
+Two routes were open: amend the clause, or deliver the partition at check. This change takes the second.
+
+- [Observed] The path-only census already set the precedent: `packages/polaris-dossier/src/census.ts` sends its paths to the inventory brief and to `syzygy dossier check`'s output, "never the authoring brief", by the lead's ruling (b).
+- [Inferred] Check already lists the pinned tree for the derived structure and already holds the import facts the ranking needs, so the partition comes from the one listing that coverage is checked against. A partition in the brief would be a second derivation that check must reproduce.
+- [Inferred] The brief stays a function of run metadata and Syzygy's fixed text, so no brief-clause delta is needed and the brief's digest still moves only by version.
+- [Inferred] The cost is one extra check before the author knows the partition. A first draft may carry an empty `subsystems` member, and its check prints the partition and one `subsystem-uncovered` finding per subsystem. That is the existing first-draft pattern of `systemMapDeclarations`.
+
+## D3. Scouts are subagents of the authoring session
+
+REQ-035 governs the inventory and the reviews, each in a separate top-level session the operator starts or an attended context REQ-048 starts. It says a subagent of the authoring session "SHALL NOT satisfy the inventory or a review". It says nothing against the authoring session using subagents for its own authoring, and the skill already says "Subagents you start follow the same rule".
+
+- [Inferred] A scout is therefore part of the authoring session: its reads are the author's D11 raw reads, sent to the run's declared provider and covered by the disclosure those reads already carry. It adds no consent, no provider, no model and no read outside the pinned clone. The brief tells the author to start scouts with its own agent tool and model, never another. Syzygy cannot observe that, so it is Inferred and the spec says so.
+- [Inferred] So REQ-035 is unchanged. `session-handover.ts` is unchanged too: it prints prompts for sessions the operator starts, and a scout prompt printed there would make the scout a Syzygy-issued role, which is a REQ-035 change. The hand-over to a scout is the brief's fixed paragraph and the skill's pointer to it. The author writes the subagent's instructions from them, and the author answers for every card.
+- Not chosen: separate operator-started scout sessions. They would add a role to REQ-035, a launch-form record per scout and an operator action per subsystem, with no gain in independence. A card is the author's claim, checked like any other and reviewed for fidelity, never an independent verdict.
+
+## D4. Partition thresholds
+
+| Basis | Applies when | Subsystems |
+| --- | --- | --- |
+| `manifest` | 2 to 500 outer unit directories | each outer unit directory, plus `.` for the rest |
+| `top-level` | otherwise, more than 2000 blobs and 2 to 500 top-level directories | each top-level directory, plus `.` for root files |
+| `whole` | otherwise | `.` alone |
+
+- [Observed] Manifest units reuse rule `atlas-cards` version 1's definition: the candidates of the four package recognizers, found by path alone, not set apart, with secret-matched units left out and counted. No blob is read.
+- [Inferred] A nested unit joins its outer unit. A Sentry-sized tree has hundreds of nested packages, and a flat list of every manifest would bury the few that organize the tree. The atlas cards still list every unit.
+- [Inferred] The bounds 2, 500 and 2000 are judgements, Inferred until measured. With two directories, one subsystem would be no division. Past 500 subsystems no draft can card a useful share of the tree. 2000 blobs is roughly twice the atlas's 1,000-fact list and far past what one context reads whole. A later version may move them.
+
+## D5. Centrality and scout assignment
+
+- [Observed] The import facts (version 2.39) give unit-level edges between `package.json` paths, read from TypeScript files alone. Rule `atlas-cards` version 1 already counts dependents from them as a floor.
+- [Inferred] A subsystem's centrality is the number of distinct other subsystems that import it, a floor, and Unknown without import facts (VIS-2). Ranking by in-degree is the simplest measure a reader can recompute, and a subsystem many others import is the one a newcomer most needs explained.
+- The assignment rule is mechanical where it can be: scouts go in rank order, and check refuses a deferral of a subsystem more central than one the draft carded. Where the ranking is Unknown, check refuses nothing on order and the author chooses.
+
+## D6. Cards in draft schema v31
+
+A card is `{subsystem, summary, responsibilities}`, whose blocks have the paragraph claim form. They therefore get every existing claim rule, enter the fidelity packet's claim-block denominator and are reviewed like any other claim. A deferral is `{subsystem, reason: "deferred-by-budget"}`. A card's citations must belong to its subsystem, which keeps a card about the subsystem it names. The coverage rule, unknown and duplicate ids, deferral order and card scope are repair findings. The check record carries the coverage receipt `subsystemCoverage`.
+
+## D7. The subsystems page and the lean rescope
+
+- [Observed] The lean rescope retires automatic map and atlas routes for the lean form, and keeps the retained forms' automatic routes ("The predecessor's automatic default production ... applies to the retained forms"). This version changes only the retained quantitative-figures form, through brief v39 and schema v31. The lean form's issued schema carries no `subsystems` member and its render publishes no subsystems page. A later lean version may admit the cards as evidence for authored pages, as the keep disposition allows.
+- [Inferred] One page, `atlas/subsystems.html`, sits after the atlas index where the atlas is published and after the size and coverage page otherwise. The derived atlas cards remain the population view; the subsystems page is the read view, in rank order, with each card or its deferral.
+
+## D8. Bytes
+
+Only v31 renders change. A v30 or earlier draft, the lean form and provider mode render the same bytes, and the provider golden does not move. No consent, provider, model, read scope, egress or screening rule changes.

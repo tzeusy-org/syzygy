@@ -1,0 +1,11 @@
+# Operator-agent dossier subsystem exploration
+
+The predecessor for REQ-polaris-generation-034 is its complete effective text in the dossier review reports amendment, version 2.97. See the [exact wording diff](REQUIREMENTS.diff) and the [replacement requirement](proposed/polaris-generation/spec.md), which `docs/evidence/syzygy-fnry-10/build_spec.py` builds from the predecessor's bytes and checks with `--check`.
+
+| Requirement | Change |
+| --- | --- |
+| REQ-polaris-generation-034 | Adds nine paragraphs, nine scenarios and one case bullet for version 2.99. Brief v39, issued for new quantitative-figures runs, adds one fixed subsystem paragraph naming no project content and issues draft schema v31. Rule `subsystem-partition` version 1 divides the pinned tree by path into `manifest`, `top-level` or `whole` subsystems. Rule `subsystem-centrality` version 1 counts, as a floor, the other subsystems that import each subsystem, and ranks them; without import facts the ranking is Unknown. Check writes the partition into the check record as `subsystemPartition` and prints it; it is never in the brief. Schema v31 adds a required `subsystems` member of cards (a summary and one to six responsibilities, each a claim block) and `deferred-by-budget` entries. Check reports `subsystem-unknown`, `subsystem-duplicate`, `subsystem-uncovered`, `subsystem-card-scope` and `subsystem-deferral-order`, and records the coverage receipt `subsystemCoverage`. Scouts are subagents of the authoring session under its own tool and model, with no new session or role. A v31 render publishes `atlas/subsystems.html` and the `machine.json` member `subsystemPartition`. No inherited sentence or scenario changes. |
+
+REQ-polaris-generation-035 is unchanged: a scout is no inventory or review session and satisfies neither. Earlier issued briefs and schemas, the lean form and provider mode render the same bytes, and the provider golden does not move. No consent, provider, model, read scope, egress or screening rule changes.
+
+A revert restores brief v38 and schema v30 for new runs. A run already briefed v39 keeps its issued brief and schema, as every issued run does. Sites that are already stored keep their bytes.
