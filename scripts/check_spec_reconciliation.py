@@ -4643,6 +4643,20 @@ HSTY_REPLACES = (POLARIS_ID + "034",)
 HSTY_SUBJECTS = {HSTY_SPEC: "268c247e72c75a6e9b3b90f4c982afb692935857474b630d5983560d93b09cfb"}
 
 
+PROSE_CHANGE = "dossier-prose-measures"
+PROSE_HOME = f"{CHANGES}/{PROSE_CHANGE}"
+PROSE_SPEC = f"{PROSE_HOME}/proposed/polaris-generation/spec.md"
+PROSE_UNION = f"{PROSE_HOME}/GOVERNING-DEPENDENCIES.json"
+PROSE_TAG = "polaris-dossier-prose-measures-v2.105"
+PROSE_VERSION = "2.105"
+PROSE_STATUS_PREFIX = f"[Dossier prose measures amendment {PROSE_VERSION}]({PROSE_HOME})"
+PROSE_INDEX_PREFIX = f"| [`{PROSE_CHANGE}`]("
+PROSE_COUNT_SCOPE = "With the dossier prose measures version"
+PROSE_COUNT_PREFIX = f"{PROSE_COUNT_SCOPE} effective, Polaris has "
+PROSE_REPLACES = (POLARIS_ID + "034",)
+PROSE_SUBJECTS = {PROSE_SPEC: "dfd7c335fbadb957ea18e0231f4d2d1ccdf9e9a050ed6228fa250bf78e516213"}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -7466,6 +7480,64 @@ def hsty_delta(root, findings):
     return added
 
 
+def is_prose_row(line):
+    return _is_reviewed_version_row(line, PROSE_TAG, PROSE_SUBJECTS)
+
+
+def prose_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_prose_row(line)]
+
+
+def prose_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), PROSE_TAG,
+                                    PROSE_SUBJECTS, plain_revert=True)
+    return None
+
+
+def prose_binding(root):
+    """Select the reviewed prose measures version after dossier house style."""
+    return _reviewed_version_binding(
+        root, prose_rows(root), prose_disposition,
+        version_tag=PROSE_TAG, subjects_map=PROSE_SUBJECTS, spec=PROSE_SPEC,
+        predecessor=hsty_binding, predecessor_label="v2.104 dossier house style",
+        version=f"v{PROSE_VERSION}", label="dossier prose measures",
+    )
+
+
+def prose_delta(root, findings):
+    """Count new scenarios against the exact v2.104 REQ-034 member."""
+    baseline = read_text(root, HSTY_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in PROSE_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in PROSE_REPLACES}
+    if set(current) != set(PROSE_REPLACES) or current != separate:
+        findings.append("POLARIS dossier prose measures: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, PROSE_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, PROSE_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, PROSE_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier prose measures: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier prose measures: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -8908,6 +8980,14 @@ def check_outcomes(root, report):
         subjects_seen += len(HSTY_SUBJECTS)
     r1 += hsty_records
     r2 += hsty_subjects
+    prose_spec, prose_records, prose_subjects = prose_binding(root)
+    if prose_disposition(root, prose_rows(root)):
+        records += 2
+    elif prose_spec is not None or prose_records or prose_subjects:
+        records += 1
+        subjects_seen += len(PROSE_SUBJECTS)
+    r1 += prose_records
+    r2 += prose_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -11057,6 +11137,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, hsty_spec, HSTY_REPLACES)
             pa += extra_a
             pb += extra_b
+        prose_spec, prose_records, prose_subjects = prose_binding(root)
+        findings += prose_records + prose_subjects
+        if prose_spec is not None:
+            a, extra_a = compose_figure_by_id(a, prose_spec, PROSE_REPLACES)
+            b, extra_b = compose_figure_by_name(b, prose_spec, PROSE_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -11598,6 +11685,13 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier house style: selected census projections disagree")
         selected_population = by_id
+    prose_spec, _records, _subjects = prose_binding(root)
+    if prose_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, prose_spec, PROSE_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, prose_spec, PROSE_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier prose measures: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -12131,6 +12225,8 @@ def polaris_expected(root, findings):
         n_scen += model_label_delta(root, findings)
     if hsty_binding(root)[0] is not None:
         n_scen += hsty_delta(root, findings)
+    if prose_binding(root)[0] is not None:
+        n_scen += prose_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -12569,6 +12665,9 @@ def check_generated(root, pop, report):
     hsty_spec, _records, _subjects = hsty_binding(root)
     if hsty_spec is not None:
         files += tracked(root, HSTY_HOME)
+    prose_spec, _records, _subjects = prose_binding(root)
+    if prose_spec is not None:
+        files += tracked(root, PROSE_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -12697,7 +12796,8 @@ def check_generated(root, pop, report):
                         (basis_spec, BASIS_UNION),
                         (subexp_spec, SUBEXP_UNION),
                         (model_label_spec, MODEL_LABEL_UNION),
-                        (hsty_spec, HSTY_UNION)):
+                        (hsty_spec, HSTY_UNION),
+                        (prose_spec, PROSE_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -14379,6 +14479,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in hsty_fields) or any(
                 "Agent adoption" in line for line in hsty_index_rows):
             findings.append("The dossier house style is described as adopted while it is not in force")
+    prose_spec, _records, _subjects = prose_binding(root)
+    prose_fields = scoped_route_lines(status, (PROSE_STATUS_PREFIX,))
+    prose_index_rows = rows.get(PROSE_CHANGE, [])
+    if prose_spec is not None:
+        examined += 2
+        identity = prose_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{PROSE_TAG}`. |"
+        if len(prose_index_rows) != 1 or adoption_cell not in prose_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier prose measures to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or prose_fields != [
+                f"{PROSE_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier prose measures to {identity}")
+    elif PROSE_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in prose_fields) or any(
+                "Agent adoption" in line for line in prose_index_rows):
+            findings.append("The dossier prose measures are described as adopted while they are not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -14574,6 +14692,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if prose_spec is not None:
+            if scoped_route_lines(status, (PROSE_COUNT_SCOPE,)) != [
+                    f"{PROSE_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier prose measures census")
+            want = (want[0], str(int(want[1]) - prose_delta(root, findings)))
+        elif scoped_route_lines(status, (PROSE_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier prose measures census while it is not in force")
         if hsty_spec is not None:
             if scoped_route_lines(status, (HSTY_COUNT_SCOPE,)) != [
                     f"{HSTY_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -15535,6 +15660,9 @@ def check_row_pins(root, report):
         if HSTY_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, HSTY_TAG, "dossier house style"):
                 findings.append(failure)
+        if PROSE_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, PROSE_TAG, "dossier prose measures"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -15709,7 +15837,8 @@ def inputs(root):
               BASIS_UNION, *BASIS_SUBJECTS,
               SUBEXP_UNION, *SUBEXP_SUBJECTS,
               MODEL_LABEL_UNION, *MODEL_LABEL_SUBJECTS,
-              HSTY_UNION, *HSTY_SUBJECTS}
+              HSTY_UNION, *HSTY_SUBJECTS,
+              PROSE_UNION, *PROSE_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -24113,6 +24242,17 @@ def hsty_cases(tmp, witnesses, failures):
     )
 
 
+def prose_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-prose-measures", member=PROSE_SPEC,
+        tag=PROSE_TAG, is_row=is_prose_row, binding=prose_binding,
+        count_delta=prose_delta, disposition=prose_disposition,
+        prior_version="v2.104", is_prior_row=is_hsty_row, prior_binding=hsty_binding,
+        added=3, old="Every phrase list and regular expression of the rule is published as a named constant in the module.",
+        new="Every phrase list of the rule is published as a named constant in the module.", member_count=1,
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -25614,7 +25754,8 @@ def project_source_example_history(root):
                               and not is_basis_row(line.rstrip("\n"))
                               and not is_subexp_row(line.rstrip("\n"))
                               and not is_model_label_row(line.rstrip("\n"))
-                              and not is_hsty_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_hsty_row(line.rstrip("\n"))
+                              and not is_prose_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -25645,7 +25786,8 @@ def project_source_example_history(root):
                 BASIS_STATUS_PREFIX, BASIS_COUNT_SCOPE,
                 SUBEXP_STATUS_PREFIX, SUBEXP_COUNT_SCOPE,
                 MODEL_LABEL_STATUS_PREFIX, MODEL_LABEL_COUNT_SCOPE,
-                HSTY_STATUS_PREFIX, HSTY_COUNT_SCOPE)
+                HSTY_STATUS_PREFIX, HSTY_COUNT_SCOPE,
+                PROSE_STATUS_PREFIX, PROSE_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -25662,7 +25804,7 @@ def project_source_example_history(root):
                                                        PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
-                                                       HSTY_INDEX_PREFIX)) else line
+                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -26340,6 +26482,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: subexp_cases(tmp, w, f),
         lambda w, f: model_label_cases(tmp, w, f),
         lambda w, f: hsty_cases(tmp, w, f),
+        lambda w, f: prose_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

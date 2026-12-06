@@ -12,6 +12,7 @@ import { patchFs } from './fs-patch.testkit.js';
 import { runDossierCli } from './cli.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
+import { withoutProseMeasures, type ReadingLedger } from './reading-ledger.js';
 import { parseRunConfig } from './run-config.js';
 import { NO_WORK_ITEM_REASON, encodeRunRecord, type RunSubject } from './run-record.js';
 import { buildDossierScreen } from './screen.js';
@@ -389,8 +390,9 @@ describe('check: mechanism advice and run-advice.json', () => {
       expect(record).not.toHaveProperty('mechanismAdvice');
       expect(result.figureFit).toEqual({ ...record.figureFit, entries: [] });
       expect(result.figureFit?.examined).toBe(1);
-      // The report's ledger stays the record's, counting every entry.
-      expect(result.readingLedger).toEqual(record.readingLedger);
+      // The report's ledger stays the record's, counting every entry, with proseMeasures stripped (version 2.105).
+      expect(result.readingLedger).toEqual(withoutProseMeasures(record.readingLedger));
+      expect(JSON.stringify(result)).not.toContain('proseMeasures');
       expect(result.mechanismAdvice).toEqual({ file: 'run-advice.json', thisRevision: 1, inRun: n + 1 });
       // The report's entries and thisRevision together are the record's entries.
       expect(result.figureFit!.entries.length + result.mechanismAdvice!.thisRevision).toBe(record.figureFit.entries.length);
@@ -534,12 +536,16 @@ describe('check: reading ledger', () => {
     writeDraft(run, text);
     const second = report(await checkDraft(run, {}, deps({ now: () => LATER + 1000 })));
     const stored = [0, 1].map((n) => JSON.parse(read(run, `checks/rev-${n}.json`)) as Record<string, unknown>);
-    expect(stored[0]!['readingLedger']).toEqual(LEDGER);
+    expect(withoutProseMeasures(stored[0]!['readingLedger'] as ReadingLedger)).toEqual(LEDGER);
+    expect((stored[0]!['readingLedger'] as ReadingLedger).pages[0]!.proseMeasures).toBeDefined();
+    expect((stored[0]!['readingLedger'] as ReadingLedger).draft.proseMeasures).toBeDefined();
     expect(JSON.stringify(stored[1]!['readingLedger'])).toBe(JSON.stringify(stored[0]!['readingLedger']));
     // Version 2.39 (syzygy-3efd.89): importFacts sits immediately before manifestFacts, which stays last.
     expect(Object.keys(stored[0]!).slice(-4)).toEqual(['figureFit', 'readingLedger', 'importFacts', 'manifestFacts']);
     expect(stored[0]!).not.toHaveProperty('readingDifference');
+    // Author's check output carries none of proseMeasures (version 2.105).
     expect(first.readingLedger).toEqual(LEDGER);
+    expect(JSON.stringify(first)).not.toContain('proseMeasures');
     // Advice: no outcome or finding changes; the first run of the repository has no earlier ledger, so its difference is Unknown.
     expect([first.outcome, second.outcome]).toEqual(['passed', 'passed']);
     expect(first.readingDifference).toEqual({ state: 'unknown', why: 'no earlier run of this repository in the state root holds a reading ledger that could be read', unreadableRuns: 0, unreadableCheckRecords: 0 });
@@ -566,6 +572,31 @@ describe('check: reading ledger', () => {
     });
     expect(read(run, 'checks/rev-0.json')).not.toContain('readingDifference');
     expect(fs.readdirSync(run).filter((name) => name.includes('difference'))).toEqual([]);
+  });
+
+  it('stores proseMeasures in the check record, omits them from the author check output, and never changes readiness (version 2.105)', async () => {
+    const cleanRun = await briefedRun();
+    writeDraft(cleanRun, valid());
+    const cleanReport = report(await checkDraft(cleanRun, {}, deps()));
+    const apparatusRun = await briefedRun();
+    writeDraft(apparatusRun, mutate((d) => {
+      d.introduction.text = 'This section describes the server. According to the README, see below for `handle_request` in src/app.ts.';
+    }));
+    const apparatusReport = report(await checkDraft(apparatusRun, {}, deps()));
+    // Readiness and findings are identical regardless of prose measures.
+    expect(apparatusReport.outcome).toBe(cleanReport.outcome);
+    expect(apparatusReport.outcome).toBe('passed');
+    expect(apparatusReport.findings).toEqual(cleanReport.findings);
+    // Stored check record holds proseMeasures with the detected apparatus phrases and identifiers.
+    const stored = JSON.parse(read(apparatusRun, 'checks/rev-0.json')) as { readingLedger: ReadingLedger };
+    expect(stored.readingLedger.pages[0]!.proseMeasures?.apparatusPhrases).toBe(3);
+    expect(stored.readingLedger.pages[0]!.proseMeasures?.openingIsAnswer).toBe(false);
+    expect(stored.readingLedger.pages[0]!.proseMeasures?.identifiers).toBe(2);
+    // Author's check output (both report object and CLI human/JSON output) contains none of proseMeasures.
+    expect(JSON.stringify(cleanReport)).not.toContain('proseMeasures');
+    expect(JSON.stringify(apparatusReport)).not.toContain('proseMeasures');
+    expect(JSON.stringify(apparatusReport)).not.toContain('apparatusPhrases');
+    expect(JSON.stringify(apparatusReport)).not.toContain('openingIsAnswer');
   });
 
   it('writes no ledger for a draft that does not parse, and says so in the difference', async () => {
