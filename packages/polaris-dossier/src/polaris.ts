@@ -334,7 +334,9 @@ async function supervise(options: Options, ports: CliPorts): Promise<number> {
   saveState(options.stateRoot, state);
   const brokers = new Map<ViewRole, Broker>();
   const onExit = (): void => {
-    endRoleSessions(state.run, state.tmuxSession);
+    // The window is going away, so a copy left behind is reported on stderr, where the operator's terminal or log still sees it.
+    const removals = endRoleSessions(state.run, state.tmuxSession);
+    if (removals.some((removal) => removal.outcome === 'failed')) process.stderr.write(`syzygy polaris: ${credentialRemovalLine(removals)}\n`);
     state.stopped ??= new Date().toISOString();
     saveState(options.stateRoot, state);
     for (const broker of brokers.values()) broker.close();
@@ -354,7 +356,8 @@ async function supervise(options: Options, ports: CliPorts): Promise<number> {
       return await loop(options, ports, state, screen);
     }
   } catch (cause) {
-    endRoleSessions(state.run, state.tmuxSession);
+    const removals = endRoleSessions(state.run, state.tmuxSession);
+    if (removals.some((removal) => removal.outcome === 'failed')) process.stderr.write(`syzygy polaris: ${credentialRemovalLine(removals)}\n`);
     throw cause;
   }
   screen.event(credentialRemovalLine(endRoleSessions(state.run, state.tmuxSession)));

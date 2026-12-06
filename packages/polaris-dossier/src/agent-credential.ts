@@ -19,9 +19,16 @@ export type CredentialRemoval =
 const code = (cause: unknown): string => (cause as NodeJS.ErrnoException | undefined)?.code ?? 'unknown-error';
 
 /** Remove one role's credential copy without reading it. The home and its `.claude` directory must be real directories: a symbolic
- * link or any other entry there is not followed, so no file outside the agents root is ever removed by this rule. Whatever stands at
- * the credential path itself (a file, or a link the session put there) is unlinked, never followed; a directory there is refused. */
-export function removeAgentCredential(run: string, role: string): CredentialRemoval {
+ * link or any other entry there is not followed. Whatever stands at the credential path itself (a file, or a link the session put
+ * there) is unlinked, never followed; a directory there is refused. A file gone between the check and the unlink (another caller,
+ * such as the supervisor's signal handler racing `--stop`, removed it) is `absent`, not a failure; anything standing at the path
+ * again after the unlink is `failed`, never `removed`.
+ *
+ * Residuals (syzygy-7enq review findings 4 and 5): the caller asks tmux to kill each role's window first but does not wait for the
+ * session's process to exit, so these checks hold for a quiescent home. A session that outlived the kill could write the file again
+ * after the re-check, or swap `.claude` for a link between the check and the unlink (which could then delete, never disclose, a file
+ * the link names). A run whose supervisor is killed outright (SIGKILL, a reboot) keeps its copies until `syzygy polaris --stop`. */
+export function removeAgentCredential(run: string, role: string, unlink: (file: string) => void = fs.unlinkSync): CredentialRemoval {
   const home = agentHome(run, role);
   for (const dir of [home, path.join(home, '.claude')]) {
     let stat: fs.Stats;
@@ -38,10 +45,15 @@ export function removeAgentCredential(run: string, role: string): CredentialRemo
     return { role, outcome: 'failed', why: `${file} cannot be read (${code(cause)})` };
   }
   if (stat.isDirectory()) return { role, outcome: 'failed', why: `${file} is a directory` };
-  try { fs.unlinkSync(file); } catch (cause) {
+  try { unlink(file); } catch (cause) {
+    if (code(cause) === 'ENOENT') return { role, outcome: 'absent' };
     return { role, outcome: 'failed', why: `${file} cannot be removed (${code(cause)})` };
   }
-  return { role, outcome: 'removed' };
+  try { fs.lstatSync(file); } catch (cause) {
+    if (code(cause) === 'ENOENT') return { role, outcome: 'removed' };
+    return { role, outcome: 'failed', why: `${file} cannot be read after removal (${code(cause)})` };
+  }
+  return { role, outcome: 'failed', why: `${file} stands again after removal` };
 }
 
 /** One line for the supervisor's screen or stdout: how many copies were removed, and every failure with its reason. */

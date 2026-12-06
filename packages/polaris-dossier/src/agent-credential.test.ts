@@ -88,6 +88,36 @@ describe('removeAgentCredential', () => {
   });
 });
 
+describe('removeAgentCredential around a racing caller', () => {
+  it('reports absent, not a failure, when the copy is gone between the check and the unlink', () => {
+    launchedHome('author');
+    const raced = (file: string): void => {
+      fs.unlinkSync(file);
+      throw Object.assign(new Error('gone'), { code: 'ENOENT' });
+    };
+    expect(removeAgentCredential(run, 'author', raced)).toEqual({ role: 'author', outcome: 'absent' });
+  });
+
+  it('reports failed, never removed, when a copy stands at the path again after the unlink', () => {
+    launchedHome('author');
+    const rewritten = (file: string): void => {
+      fs.unlinkSync(file);
+      fs.writeFileSync(file, SECRET);
+    };
+    const result = removeAgentCredential(run, 'author', rewritten);
+    expect(result.outcome).toBe('failed');
+    expect(result.outcome === 'failed' && result.why).toContain('stands again after removal');
+  });
+
+  it('reports any other unlink error as failed, with its code', () => {
+    launchedHome('author');
+    const denied = (): void => { throw Object.assign(new Error('denied'), { code: 'EACCES' }); };
+    const result = removeAgentCredential(run, 'author', denied);
+    expect(result.outcome === 'failed' && result.why).toContain('cannot be removed (EACCES)');
+    expect(fs.existsSync(agentCredentialPath(run, 'author'))).toBe(true);
+  });
+});
+
 describe('credentialRemovalLine', () => {
   it('names the roles removed and every failure, and never reads as removal when nothing was', () => {
     expect(credentialRemovalLine([{ role: 'author', outcome: 'removed' }, { role: 'inventory', outcome: 'absent' }]))
@@ -129,8 +159,19 @@ describe('every way a supervised run ends removes the copies', () => {
     expect(calls(body('loop'))).toBe(1);
     const supervise = body('supervise');
     expect(calls(supervise)).toBe(3);
-    expect(supervise).toMatch(/const onExit = \(\): void => \{\n\s+endRoleSessions\(/);
-    expect(supervise).toMatch(/\} catch \(cause\) \{\n\s+endRoleSessions\([^)]*\);\n\s+throw cause;/);
+    // A signal and an error in the launches or the loop remove the copies and put any failure on stderr.
+    expect(supervise).toMatch(/const onExit = \(\): void => \{\n(?:\s*\/\/[^\n]*\n)*\s+const removals = endRoleSessions\([^)]*\);\n\s+if \(removals\.some\(\(removal\) => removal\.outcome === 'failed'\)\) process\.stderr\.write\(/);
+    expect(supervise).toMatch(/\} catch \(cause\) \{\n\s+const removals = endRoleSessions\([^)]*\);\n\s+if \(removals\.some\(\(removal\) => removal\.outcome === 'failed'\)\) process\.stderr\.write\([^\n]*\n\s+throw cause;/);
+    // The handlers are registered before any launch, and every launch and the loop lie inside the try.
+    const at = (needle: string): number => supervise.indexOf(needle);
+    expect(at("process.on('SIGHUP'")).toBeGreaterThan(-1);
+    expect(at("process.on('SIGHUP'")).toBeLessThan(at('  try {'));
+    expect(at('  try {')).toBeLessThan(at('for (const plan of state.sessions)'));
+    expect(at('return await loop(')).toBeLessThan(at('} catch (cause)'));
+    // The loop removes the copies only after it has left its polling loop (after close has read the usage it records).
+    const loop = body('loop');
+    expect(loop.indexOf('endRoleSessions(')).toBeGreaterThan(loop.lastIndexOf('break;'));
+    expect(loop.indexOf('endRoleSessions(')).toBeLessThan(loop.indexOf('run ended'));
     expect(supervise).toMatch(/endRoleSessions\(state\.run, state\.tmuxSession\)\)\);\n\s+return fail\(launchRefusal\);/);
     // The loop's old window-killing line, which left the copies in place, is gone.
     expect(source).not.toContain("spawnSync('tmux', ['kill-window', '-t', `${state.tmuxSession}:${role}`]");
