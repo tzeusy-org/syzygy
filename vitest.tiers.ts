@@ -112,6 +112,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/polaris-dossier/src/inventory-coverage-flow.test.ts',
   'packages/polaris-dossier/src/inventory.test.ts',
   'packages/polaris-dossier/src/launched.test.ts',
+  'packages/polaris-dossier/src/newcomer-probe-run.test.ts',
   'packages/polaris-dossier/src/page-views.test.ts',
   'packages/polaris-dossier/src/polaris-revision-git.test.ts',
   'packages/polaris-dossier/src/reading-depth.test.ts',

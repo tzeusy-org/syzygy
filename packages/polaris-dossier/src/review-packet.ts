@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { buildNewcomerPacket, type NewcomerPacketBuild } from './newcomer-probe.js';
 import { groupsOf } from './containment.js';
 import { architectureFidelityClaims, withArchitectureOverflow } from './architecture-map.js';
 import { modelIndex } from './system-model.js';
@@ -383,6 +384,21 @@ export const DESIGN_PACKET_DISCLOSURES = [
   'The stored site lies within the agent sessions\' write reach, so that it holds the render\'s own bytes is Inferred here; a design review counts only while a render, at that render, reproduces these pages outside the region from the objects it reads.',
   'The emitted packet lies within the agent sessions\' write reach, so that the review session read it unaltered is Inferred; the digest beside it lets the session re-hash it, a cheap check, not a proof.',
 ];
+
+export const NEWCOMER_PACKET_DISCLOSURES = [
+  RECORDS_WITHIN_REACH,
+  'Syzygy built this packet at this step from the HTML pages of the latest rendered site as it read them now, with the review-status region removed, and the question file\'s seven evaluation questions; the packet and its digest are Observed at this step.',
+  'The stored site lies within the agent sessions\' write reach, so that it holds the render\'s own bytes is Inferred here; newcomer answers count only while a render, at that render, reproduces these pages outside the region.',
+  'The emitted packet lies within the agent sessions\' write reach, so that the newcomer session read it unaltered, and nothing else, is Inferred; the digest beside it lets the session re-hash it, a cheap check, not a proof.',
+];
+
+/** The newcomer packet of the latest rendered site, as it reads now (version 2.82). */
+export function buildStoredNewcomerPacket(opened: Extract<OpenedRun, { ok: true }>): (NewcomerPacketBuild & { readonly site?: number }) | { readonly ok: false; readonly stage: 'site'; readonly reason: string } {
+  const site = readLatestSite(opened.run);
+  if (!site.ok) return { ok: false, stage: 'site', reason: site.reason };
+  const built = buildNewcomerPacket({ run: opened.run, runId: opened.runId, pinnedRevision: opened.subject.pinnedRevision.commit, files: site.files });
+  return built.ok ? { ...built, site: site.number } : built;
+}
 
 /** The design packet of the latest rendered site, as it reads now. */
 export function buildStoredDesignPacket(opened: Extract<OpenedRun, { ok: true }>): (DesignPacketBuild & { readonly site?: number }) | { readonly ok: false; readonly stage: 'site'; readonly reason: string } {
