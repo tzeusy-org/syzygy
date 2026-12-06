@@ -214,7 +214,7 @@ const REPORT_MEMBER_TEXT: Readonly<Record<string, 'body' | 'paths' | 'own'>> = {
   pillarDepthAdvice: 'own',
   // Version 2.90: screened pinned paths and allow-listed signals only.
   systemMapCandidateAdvice: 'paths',
-  // Version 2.106: kind names, counts and major-unit names, which are top-level directories of the pinned tree.
+  // Version 2.107: kind names, counts and major-unit names, which are top-level directories of the pinned tree.
   questionKindCoverageAdvice: 'paths',
 };
 

@@ -2701,10 +2701,10 @@ describe('check: question-kind advice per major unit (version 2.32)', () => {
   });
 });
 
-// REQ-polaris-generation-034 version 2.106 (syzygy-5dhm.132): the structural question-kind coverage on check's report. Expected values are
+// REQ-polaris-generation-034 version 2.107 (syzygy-5dhm.132): the structural question-kind coverage on check's report. Expected values are
 // literals written from the specification. The fixture tree's major units are the whole repository, `src` and `docs`; `p1` cites
 // `src/kestrel.c` and `p2` cites `docs/notes.txt`.
-describe('check: question-kind coverage per major unit (version 2.106)', () => {
+describe('check: question-kind coverage per major unit (version 2.107)', () => {
   const checked = async (draft: Draft) => {
     const run = await briefedRun();
     writeDraft(run, draft);

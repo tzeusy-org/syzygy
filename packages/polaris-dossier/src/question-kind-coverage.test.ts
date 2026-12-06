@@ -3,7 +3,7 @@ import type { LocalPage } from '@syzygy/polaris-generation-core/live';
 import type { TreeFacts } from './derive.js';
 import { questionKindCoverage, questionKindCoverageGroup, questionKindCoverageReport, withQuestionKindCoverage } from './question-kind-coverage.js';
 
-// REQ-polaris-generation-034 version 2.106 (syzygy-5dhm.132 part 2): rule `question-kind-coverage` version 1. Expected values are literals
+// REQ-polaris-generation-034 version 2.107 (syzygy-5dhm.132 part 2): rule `question-kind-coverage` version 1. Expected values are literals
 // written from the specification, never read from the module under test.
 
 const V24 = 'polaris-dossier-local-draft-v24';
