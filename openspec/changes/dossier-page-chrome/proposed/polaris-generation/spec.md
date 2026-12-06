@@ -1,6 +1,6 @@
 # Polaris Generation Specification Delta — Dossier Page Chrome (v2.99)
 
-Status: **Proposed** (for agent adoption A-410; version tag `polaris-dossier-page-chrome-v2.99`).
+Status: **Proposed** (for agent adoption A-412; version tag `polaris-dossier-page-chrome-v2.99`).
 
 ## MODIFIED Requirements
 
