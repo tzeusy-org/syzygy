@@ -796,7 +796,9 @@ export interface LocalRenderInput {
   readonly glossary: readonly LocalPageItem[];
   /** The run disclosure, on every page and in the machine view. */
   readonly disclosure: readonly LocalDisclosureItem[];
-  /** The RFC7-10 anchor of each source page, by source id. */
+  /** The run's declared repository locator. Its availability at a web host is not verified by render. */
+  readonly sourceLocator?: string;
+  /** The RFC7-10 anchor of each source record, by source id. */
   readonly sourceAnchors: ReadonlyMap<string, EvidenceAnchor>;
   readonly pages: readonly LocalPage[];
   /** The one named review-status region of every page: the only part a later render may change without retiring a rendered-design review. */

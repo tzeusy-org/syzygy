@@ -639,7 +639,9 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     const check = JSON.parse(fs.readFileSync(record, 'utf8')) as Doc;
     check['draft']['sha256'] = createHash('sha256').update(bytes).digest('hex');
     fs.writeFileSync(record, JSON.stringify(check, null, 2));
-    const out = await renderRun(run, { sources: sources(P.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier });
+    // The v2.70 site golden includes the declared repository URL alongside the earlier local source pages.
+    const legacyProjection: DossierRenderer = input => renderLocalDossier({ ...input, local: { ...input.local, sourceLocator: undefined } });
+    const out = await renderRun(run, { sources: sources(P.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: legacyProjection });
     expect(out.ok ? 'rendered' : `${out.refusal.stage}: ${out.refusal.reason}`).toBe('rendered');
     if (!out.ok) return;
     // Compare the new render of this same stored draft with the independently captured full site above.

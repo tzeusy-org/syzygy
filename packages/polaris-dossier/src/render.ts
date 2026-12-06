@@ -51,7 +51,7 @@ import { deriveLimits, limitsUnknown, type LimitsAndDefaults } from './limits.js
 import { errno, latestInventorySession, logStep, openRun, promptRecordName, readRecord, type OpenedRun } from './inventory.js';
 import { briefStandardsOf, buildDesignPacket, standardsInput } from './design-review.js';
 import { evaluateChartEvidence } from './chart-evidence.js';
-import { quantitativeLiteralSource } from '@syzygy/polaris-generation-core/live';
+import { githubBlobBase, quantitativeLiteralSource } from '@syzygy/polaris-generation-core/live';
 import { projectQuantitativeCharts } from './chart-projection.js';
 import { deriveTreeFacts } from './derive.js';
 import { derivedStructureAt, readCurrencyPolicy, secretPathOf } from './derived-record.js';
@@ -1313,6 +1313,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   const selectionReasons: ReadonlyMap<string, string> = new Map([...reasonsByPath].map(([path, reasons]) => [path, [...reasons].join(' ')]));
   const inspected = list(discovery['inspected']).filter((entry): entry is string => typeof entry === 'string');
   const selected = reported('selected');
+  const githubSourceIndex = githubBlobBase(subject.repository.url) !== undefined;
   const objectRecords: LocalPageItem[] = publicBlobs.map((cited, i) => {
     const identifiers = [`object ${cited.objectId === null || (screen.visibility === 'private' && (cited.outcome !== 'admitted' || (cited.path !== null && withheldClass.has(cited.path)))) ? '(not shown)' : `${algorithm}:${cited.objectId}`}`, `revision ${pinned}`];
     const redaction = redactionDetails(cited.redaction);
@@ -1321,7 +1322,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
       title: cited.path === null ? SECRET_PATH : cited.path,
       text: cited.outcome !== 'admitted' ? `${cited.read ? 'read at this render and re-hashed' : 'named by the pinned tree and not read'}; excluded by screening (${cited.outcome})`
         : cited.path !== null && withheldClass.has(cited.path) ? `read at this render, re-hashed, and admitted by screening as ${withheldClass.get(cited.path)!}; ${unconsentedText(withheldClass.get(cited.path)!, consented)} (${CLASS_NOT_CONSENTED})`
-          : cited.path !== null && redacted.has(cited.path) ? `read at this render, re-hashed, and ${redactedExtent(redacted.get(cited.path)!)}; each withheld run is marked on its source page; surviving spans retain their original coordinates`
+          : cited.path !== null && redacted.has(cited.path) ? `read at this render, re-hashed, and ${redactedExtent(redacted.get(cited.path)!)}; ${githubSourceIndex ? 'the sources index records the exclusion' : 'each withheld run is marked on its source page'}; surviving spans retain their original coordinates`
             : 'read at this render, re-hashed, and admitted by screening',
       details: [...identifiers, ...redaction],
       ...(combinedReport ? { identifiers } : {}),
@@ -1483,7 +1484,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     local: {
       draft, withheldTitle: `Dossier of ${subject.repository.url} at ${pinned.slice(0, 12)}`, draftLayer, blocks, glossary, disclosure,
       ...(pillars === undefined ? {} : { pillars }),
-      sourceAnchors, pages: combinedReport ? pages : pages.map(({ report: _, ...page }) => page), reviewStatus, withheldElements, citationLines,
+      sourceLocator: subject.repository.url, sourceAnchors, pages: combinedReport ? pages : pages.map(({ report: _, ...page }) => page), reviewStatus, withheldElements, citationLines,
       authoring: { tool: declared.agentTool, model: declared.model },
       ...(localBases === undefined ? {} : { bases: localBases }),
       selectionReasons,

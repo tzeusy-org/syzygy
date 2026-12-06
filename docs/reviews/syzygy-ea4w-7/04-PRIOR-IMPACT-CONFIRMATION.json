@@ -1,0 +1,53 @@
+{
+  "reviewer": "coordinator:codex-20261202-0e551d85",
+  "scope": "CC-IMPACT-5 independent census check with actual protected ancestry and exact raw",
+  "source": "dbf939f0f7036ff1853b7bb8de0774ef75611008",
+  "tree": "6ff7c6dade77f89d6f89ea44d967119bb58e1689",
+  "protectedChecked": "95c0938786ae7327626eb285c8dd91b41be015b1",
+  "authorCensusSha256": "2d1ed5bec7e2bf7d975821f2dae18a04bf306ca0b6559e629129895cfb76db65",
+  "filePartitions": {
+    "explicitly unaffected": 106,
+    "undecidable": 1,
+    "affected": 3
+  },
+  "memberPartitions": {
+    "explicitly unaffected": 267,
+    "undecidable": 1,
+    "affected": 4
+  },
+  "matchedFiles": {
+    "literal034": 96,
+    "literal035": 88
+  },
+  "affectedAndUndecidable": {
+    "affected": [
+      [
+        "openspec/changes/dossier-host-citations/proposed/polaris-generation/spec.md",
+        "REQ-polaris-generation-034",
+        "candidate"
+      ],
+      [
+        "openspec/changes/dossier-host-citations/proposed/polaris-generation/spec.md",
+        "REQ-polaris-generation-035",
+        "candidate"
+      ],
+      [
+        "openspec/changes/dossier-newcomer-depth/proposed/polaris-generation/spec.md",
+        "REQ-polaris-generation-035",
+        "replaced"
+      ],
+      [
+        "openspec/changes/dossier-review-reports/proposed/polaris-generation/spec.md",
+        "REQ-polaris-generation-034",
+        "replaced"
+      ]
+    ],
+    "undecidable": [
+      [
+        "openspec/changes/dossier-derived-base-views/proposed/polaris-generation/spec.md",
+        "REQ-polaris-generation-034",
+        "future-derived"
+      ]
+    ]
+  }
+}

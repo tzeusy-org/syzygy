@@ -1,0 +1,8 @@
+# Disposition of the composed host citations review
+
+[Observed] The independent [composed review](04-COMPOSED-NORMATIVE-RAW.md) returned `REVISE` for `a5a178315b4f0ba0ef32de18e5ff437c49641203`, tree `9b48e3c0500c7221bb089e14af901b0cc872fdc6`. Its recorded SHA-256 is `fcfacbc7cb2bc375ccdf86e4d5008c35d0e4d4b558747283bbb260a3d55a5e30`.
+
+1. [Observed] The author correction preserves the in-force REQ-polaris-generation-004 and RFC7-13 and RFC7-14. The corrected REQ-polaris-generation-034 requires existing screened local source ownership and verbatim access even where a block has no quotation. Eligible citations also carry optional pinned GitHub links. The original request stays in the native tracker. The correction keeps the required local source leaves and confines partially screened blobs to admitted local evidence. REQ-polaris-generation-035 counts the emitted pages and all exact quote elements. The updated census marks REQ-polaris-generation-004 as an affected reliance with preserved normative text. [Exact wording](../../../openspec/changes/dossier-host-citations/REQUIREMENTS.diff). [Impact and runtime counts](../../../openspec/changes/dossier-host-citations/IMPACT.md). [Acceptance coverage](../../../openspec/changes/dossier-host-citations/COVERAGE.md).
+2. [Observed] The independent historical CC-IMPACT-5 confirmation is retained byte for byte at its own path. The recorded SHA-256 is `80cbaebecb4346edb542f024e4f2f9a753004335ccdca09b5212875e6aab33b4`. The earlier normative review retains its own bytes and identity. [Exact impact confirmation](04-PRIOR-IMPACT-CONFIRMATION.json). [Earlier normative raw](03-REBASE-NORMATIVE-RAW.md).
+
+[Unknown] GitHub reachability, remote object existence and remote byte correspondence remain Unknown.

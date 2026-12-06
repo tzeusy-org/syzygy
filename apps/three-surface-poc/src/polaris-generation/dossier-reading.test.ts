@@ -9,6 +9,19 @@ const render = () => renderLocalDossier(readingInput()).files;
 const main = (html: string): string => html.slice(html.indexOf('<main'));
 const ID = READING_SOURCE.sourceId;
 
+it('links the screened sources index from an Unknown GitHub draft', () => {
+  const input = readingInput();
+  const draftLayer = { state: 'unknown', reason: 'missing-declaration', why: ['The fixture lacks a declaration.'] } as const;
+  const site = (sourceLocator: string) => renderLocalDossier({ ...input, local: { ...input.local, draftLayer, sourceLocator } }).files;
+  const hosted = site('github.com/example/fixture');
+  const ordinary = site('git.example/example/fixture');
+  const banner = (files: ReadonlyMap<string, string>) => files.get('index.html')!.match(/<aside class="policy-state"[^>]*>.*?<\/aside>/u)?.[0];
+  expect(banner(hosted)).toContain('The <a href="sources/index.html">sources index</a> records what Syzygy read and screened. GitHub access is unverified.');
+  expect(banner(ordinary)).toContain('The source pages Syzygy read and screened, and how this run was made, remain readable.');
+  expect([...hosted.keys()].filter(file => file.startsWith('sources/'))).toEqual(['sources/index.html']);
+  expect(hosted.get('sources/index.html')).toContain('Access to the pinned files is unverified.');
+});
+
 describe('Poles: a landing page with the why section and a map, then one page per Pole (dossier spec v1.5)', () => {
   type Poles = NonNullable<ReturnType<typeof readingInput>['local']['poles']>;
   const withPoles = (poles: Poles) => { const input = readingInput(); return renderLocalDossier({ ...input, local: { ...input.local, poles } }).files; };

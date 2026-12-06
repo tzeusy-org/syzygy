@@ -81,7 +81,7 @@ beforeAll(async () => {
 
 const OK: GateState = { state: 'ok', record: 'FIXTURE-ACT' };
 const subject = (clone: string, commit: string): RunSubject => ({
-  repository: { url: 'github.com/example/kestrel', repositoryId: 'example-kestrel', role: 'observed-source' },
+  repository: { url: 'git.example/example/kestrel', repositoryId: 'example-kestrel', role: 'observed-source' },
   clone: { path: clone, declaredBy: 'operator', label: 'Inferred', use: 'read' },
   pinnedRevision: { commit, label: 'fixture', pinnedAt: '2026-11-23T11:00:00.000Z' },
   ...declaredSubjectFixture(POLICY),

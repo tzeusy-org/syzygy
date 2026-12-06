@@ -594,12 +594,14 @@ it.skipIf(executable === undefined)('follows a ranged source citation and highli
   }
 }, 30_000);
 
-it.skipIf(executable === undefined)('continues a citation onto its next source piece using a native keyboard link', async () => {
+it.skipIf(executable === undefined).each([false, true])('continues a citation onto its next source piece using a native keyboard link (GitHub: %s)', async hosted => {
   if (!executable) throw Error('Browser required');
   const directory = await mkdtemp(join(tmpdir(), 'continued-citations-'));
   let browser: Browser | undefined;
   try {
-    for (const [path, content] of renderLocalDossier(splitLineCitationInput()).files) {
+    const input = splitLineCitationInput();
+    const local = hosted ? { ...input.local, sourceLocator: 'github.com/example/kestrel' } : input.local;
+    for (const [path, content] of renderLocalDossier({ ...input, local }).files) {
       await mkdir(dirname(join(directory, path)), { recursive: true });
       await writeFile(join(directory, path), content.replace(/<script\b[^>]*>[\s\S]*?<\/script>/giu, ''));
     }
@@ -622,6 +624,9 @@ it.skipIf(executable === undefined)('continues a citation onto its next source p
         ['[data-claim-id="forms"] a.cite', '#L998', ['L998', 'L999', 'L1000'], ['L1001', 'L1002', 'L1003', 'L1004'], 'Continue this citation: lines 1001–1004'],
       ] as const) {
         await page.navigate(index);
+        const hostDestinations = await page.evaluate<string[]>(`[...document.querySelector(${JSON.stringify(selector)}).parentElement.querySelectorAll('a[rel="external noreferrer"]')].map(a => a.href)`);
+        const end = nextLines.at(-1);
+        expect(hostDestinations).toEqual(hosted ? [`https://github.com/example/kestrel/blob/${'c'.repeat(40)}/docs/settings.conf${start}-${end}`] : []);
         await page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
         await page.press('Enter');
         await expect.poll(() => page.evaluate('location.hash')).toBe(start);

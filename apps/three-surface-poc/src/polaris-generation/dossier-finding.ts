@@ -61,7 +61,7 @@ export interface NameIndexInput {
   /** Top-level directories of the derived structure, without a trailing slash. */
   readonly units: readonly string[];
   /** Each quotable file once: its path, its source ids and the page its text is on. */
-  readonly paths: readonly { readonly path: string; readonly sourceIds: readonly string[]; readonly page: string }[];
+  readonly paths: readonly { readonly path: string; readonly sourceIds: readonly string[]; readonly page: string; readonly fragment?: string }[];
   readonly figures: readonly { readonly id: string; readonly title: string; readonly home: IndexTarget; readonly repeatedBy: readonly IndexTarget[] }[];
   /** Backticked spans a secret detector matches as a path: never an identifier of the index. */
   readonly unindexed?: readonly string[];
@@ -155,7 +155,7 @@ export function buildNameIndex(input: NameIndexInput): IndexEntry[] {
     const blocks = naming(input.blocks, (block) => block.sourceIds.some((id) => ids.has(id)) || pattern.test(shown(block)));
     if (blocks.length === 0) continue;
     pathNames.add(file.path);
-    const home = { page: file.page, fragment: 'exact-text', label: 'Source text' };
+    const home = { page: file.page, fragment: file.fragment ?? 'exact-text', label: file.fragment === undefined ? 'Source text' : 'Source record' };
     entries.push(blocks.length > PATH_LINK_MAX ? { kind: 'path', name: file.path, home, blocks: [], namedBy: blocks.length } : { kind: 'path', name: file.path, home, blocks });
   }
 
@@ -200,7 +200,7 @@ export function renderNameIndex(entries: readonly IndexEntry[], link: (target: I
   const kinds = INDEX_KINDS.map((kind) => {
     const own = entries.filter((entry) => entry.kind === kind);
     const body = own.length === 0 ? `<p class="index-empty">${escape(agentNames || kind === 'unit' ? KIND_EMPTY[kind] : 'Not indexed: the draft layer is Unknown, so none of the agent\'s names is shown.')}</p>`
-      : `<ul class="name-index">${own.map((entry) => `<li data-index-name="${escape(entry.name)}"><span class="index-name">${code(kind, entry.name)}</span>${entry.home === null ? '' : ` ${anchor(entry.home, 'index-home')}`}${entry.namedBy !== undefined ? ` <span class="index-many">cited or named in ${entry.namedBy} places, too many to list: open its source text</span>` : entry.blocks.length === 0 ? ' <span class="index-unnamed">named by no block</span>' : ` <span class="index-blocks">${entry.blocks.map((target) => anchor(target)).join(', ')}</span>`}</li>`).join('')}</ul>`;
+      : `<ul class="name-index">${own.map((entry) => `<li data-index-name="${escape(entry.name)}"><span class="index-name">${code(kind, entry.name)}</span>${entry.home === null ? '' : ` ${anchor(entry.home, 'index-home')}`}${entry.namedBy !== undefined ? ` <span class="index-many">cited or named in ${entry.namedBy} places, too many to list: open its ${entry.home?.label === 'Source record' ? 'source record' : 'source text'}</span>` : entry.blocks.length === 0 ? ' <span class="index-unnamed">named by no block</span>' : ` <span class="index-blocks">${entry.blocks.map((target) => anchor(target)).join(', ')}</span>`}</li>`).join('')}</ul>`;
     return `<section id="index-${kind}" data-index-kind="${kind}" data-index-count="${own.length}"><h2>${KIND_HEADING[kind]}</h2>${body}</section>`;
   }).join('');
   const tally = INDEX_KINDS.map((kind) => `${KIND_HEADING[kind].toLowerCase()} ${entries.filter((entry) => entry.kind === kind).length}`).join(', ');

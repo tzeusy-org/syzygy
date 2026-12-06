@@ -140,13 +140,16 @@ export function recomposedStandards(standards: BriefStandards | undefined): { re
 }
 
 /** The criteria the design packet carries: Syzygy's own text, with the reader standards the brief carried (version 1's by default). */
-export function designCriteria(runDir: string, audience: string, standards: ComposedStandards = { text: READER_STANDARDS, sha256: READER_STANDARDS_SHA256, packs: null }, hasReport = false): readonly string[] {
+export function designCriteria(runDir: string, audience: string, standards: ComposedStandards = { text: READER_STANDARDS, sha256: READER_STANDARDS_SHA256, packs: null }, hasReport = false, hasGitHubSources = false): readonly string[] {
   const named = standards.packs === null ? `${READER_STANDARDS_VERSION}, sha256 ${READER_STANDARDS_SHA256}`
     : `${READER_STANDARDS_VERSION}, technology dimensions from shape packs ${standards.packs.join(', ')}, sha256 ${standards.sha256}`;
+  const sourceCriteria = hasGitHubSources
+    ? 'Check that each citation reaches its screened local exact source and that required verbatim text is reachable from the reading pages. Check the sources index, its screened exclusions and its links back to citing pages. Check that optional GitHub links address the declared host, the pinned revision, the file and any cited line range. Partially withheld files have only dossier-local destinations. Use the literal links in the packet. Host availability is Unknown.'
+    : 'The cited spans are on the source pages under sources/, as Syzygy located them at the render.';
   return [
     ...audienceGuidance(audience),
     'You are the rendered-design review session of a Polaris dossier (REQ-polaris-generation-006, read for this mode by REQ-polaris-generation-035). Judge the rendered pages only from this packet: every file of one render, each HTML page with its review-status region removed and the machine view without its reviewStatus member. You are given nothing else and must use nothing else.',
-    'Judge the dossier as a reader meets it: whether each page is navigable and legible; whether every label (Observed, Inferred, Unknown, non-normative) shows where it applies and agrees with machine.json, which on a narrative page (index.html, poles/ and deep-dives/) means in its evidence view; whether each quotation shows its anchor, each Unknown its reason and each diagram its relationship and line styles; and whether every page carries the run\'s one sentence and a link to the appendix, which holds the disclosure. Flag status-like colour on navigation items (such as coloured dots or status indicators on sidebar links) as a finding against the page. The cited spans are on the source pages under sources/, as Syzygy located them at the render. Whether the prose is faithful to its sources is the fidelity review\'s question, not yours.',
+    `Judge the dossier as a reader meets it: whether each page is navigable and legible; whether every label (Observed, Inferred, Unknown, non-normative) shows where it applies and agrees with machine.json, which on a narrative page (index.html, poles/ and deep-dives/) means in its evidence view; whether each quotation shows its anchor, each Unknown its reason and each diagram its relationship and line styles; and whether every page carries the run's one sentence and a link to the appendix, which holds the disclosure. Flag status-like colour on navigation items (such as coloured dots or status indicators on sidebar links) as a finding against the page. ${sourceCriteria} Whether the prose is faithful to its sources is the fidelity review's question, not yours.`,
     'Judge too whether a software engineer new to the project could follow each page on one reading: a section that describes components, steps or hand-offs with no diagram, an enumeration of three or more items written as one sentence, a paragraph that would read better as a diagram, table, cards or steps, a section whose prose runs well past what a reader takes in at once, a deep dive or section titled by a function, type or file name rather than by what it explains, or a passage that needs prior knowledge of the project or its domain is a finding against that page (advisory, or blocking where the page cannot be followed). An advisory finding alone does not make a page deficient.',
     'A narrative page (index.html and the pages under poles/ and deep-dives/) has two views, and its HTML holds both: the reading view it opens to, whose labels, reason codes and evidence notes are visually hidden, and the evidence view, the same page at its #evidence-view target, where they show. Judge both. Ask of each such page: whether its opening states why the project exists; whether its lead uses the category term a software engineer knows; whether warnings sit in the one sentence and the appendix rather than in the reading text; whether the page is too long to read at one sitting; whether a list repeats a diagram instead of folding beneath it; and whether the page reads as a person explaining the project. Each failure is a finding against that page, advisory unless the page cannot be followed.',
     `Judge every page against the reader standards that follow too (${named}). For each standard a page fails, give a finding against that page whose message begins with the standard's identifier (RS-1 to RS-25), advisory unless the page cannot be followed; judge the technology-choices standards (RS-11, RS-12) on the page that holds, or should hold, that table. Where a standard and a criterion above differ, the criterion governs.`,
@@ -166,8 +169,9 @@ export type DesignPacketBuild =
 
 /** The site's files outside the review-status region: each HTML page without its region, the machine view without `reviewStatus`, and
  * every other file as written. A page without exactly one region, or a machine view without the member, refuses the packet. */
-export function outsideRegion(files: ReadonlyMap<string, string>): { readonly ok: true; readonly files: ReadonlyMap<string, string> } | { readonly ok: false; readonly reason: string } {
+export function outsideRegion(files: ReadonlyMap<string, string>): { readonly ok: true; readonly files: ReadonlyMap<string, string>; readonly hasGitHubSources: boolean } | { readonly ok: false; readonly reason: string } {
   const out = new Map<string, string>();
+  let hasGitHubSources = false;
   for (const [file, content] of [...files].sort(([a], [b]) => byCodeUnit(a, b))) {
     if (file.endsWith('.html')) {
       const stripped = withoutReviewStatusRegion(content);
@@ -180,6 +184,8 @@ export function outsideRegion(files: ReadonlyMap<string, string>): { readonly ok
       // Only the renderer's own serialization is read, so that removing the member re-serializes nothing else: a byte changed anywhere
       // outside it either changes the packet or refuses it.
       if (content !== `${JSON.stringify(view, null, 2)}\n`) return { ok: false, reason: `${file} is not in the renderer's serialization` };
+      const navigation = view['sourceNavigation'];
+      hasGitHubSources = isRecord(navigation) && navigation['host'] === 'github';
       const { [MACHINE_VIEW_REGION_MEMBER]: _region, ...rest } = view;
       out.set(file, `${JSON.stringify(rest, null, 2)}\n`);
     } else {
@@ -187,7 +193,7 @@ export function outsideRegion(files: ReadonlyMap<string, string>): { readonly ok
     }
   }
   if (!out.has(MACHINE_VIEW_FILE)) return { ok: false, reason: `the site has no ${MACHINE_VIEW_FILE}` };
-  return { ok: true, files: out };
+  return { ok: true, files: out, hasGitHubSources };
 }
 
 /** Build the design packet from one render's files and declared audience. Pure: the same inputs give the same bytes. */
@@ -209,7 +215,7 @@ export function buildDesignPacket(input: { readonly run: string; readonly runId:
       excluded: `the element of every HTML page marked data-review-status-region="${REVIEW_STATUS_REGION}", and the ${MACHINE_VIEW_REGION_MEMBER} member of ${MACHINE_VIEW_FILE}: the only part a later render may change without retiring this review`,
     },
     files: [...outside.files].map(([file, content]) => ({ path: file, sha256: sha256(content), content })),
-    criteria: designCriteria(input.run, input.audience, standards.standards, outside.files.has('how-this-dossier-was-made.html')),
+    criteria: designCriteria(input.run, input.audience, standards.standards, outside.files.has('how-this-dossier-was-made.html'), outside.hasGitHubSources),
     verdictSchema: designVerdictSchemaDocument({ pinnedRevision: input.pinnedRevision }),
   };
   const bytes = `${JSON.stringify(packet, null, 2)}\n`;

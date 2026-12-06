@@ -1,3 +1,4 @@
+import { externalSourceRel } from './dossier-source-host.js';
 import {
   QUANTITATIVE_PRESENTATION, quantitativeFigureWidth, type QuantitativeAnchor, type QuantitativeChart, type QuantitativeCharts,
   type QuantitativeEndpoint, type QuantitativeMark, type QuantitativeReason, type QuantitativeStack,
@@ -213,7 +214,7 @@ function markText(chart: QuantitativeChart, mark: QuantitativeMark, evidenceRout
       ? ' data-chart-fact="' + escape(mark.anchor.fact) + '" data-chart-record-digest="' + escape(mark.anchor.recordSha256) + '"'
         + ' data-chart-target-state="' + escape(mark.anchor.targetState) + '"'
       : ' data-chart-claim="' + escape(mark.anchor.claim) + '"';
-  const proof = target === undefined ? where : '<a href="' + escape(target) + '"' + anchor + '>' + where + '</a>';
+  const proof = target === undefined ? where : '<a href="' + escape(target) + '"' + externalSourceRel(target) + anchor + '>' + where + '</a>';
   return prefix + '<b>' + series + '</b> · ' + escape(mark.amount) + ' ' + chart.unit
     + ' · ' + label(mark.label) + escape(context) + ' · ' + proof + '</li>';
 }

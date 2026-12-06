@@ -541,9 +541,12 @@ const SEQ = (): Doc => kinded('talk', 'sequence', { participants: [part('client'
 
 const PILLAR_LEGACY_NOTICE = '<p>Pillars not accounted</p>';
 
+// The v2.66 site goldens contain the original declared repository URL and the local source projection.
+const legacyProjection: DossierRenderer = input => renderLocalDossier({ ...input, local: { ...input.local, sourceLocator: undefined } });
+
 describe('state figure: byte identity with version 2.66 after the v2.88 legacy notice', () => {
   it('keeps the v20 old-names pages and measures the legacy notice', async () => {
-    const { files } = await rendered(A, oldNames(V20), { priorReportLayout: true });
+    const { files } = await rendered(A, oldNames(V20), { priorReportLayout: true, renderer: legacyProjection });
     const index = files.get('index.html')!;
     expect(index.split(PILLAR_LEGACY_NOTICE)).toHaveLength(2);
     expect(digest(index.replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_OLD_NAMES['index.html']);
@@ -556,7 +559,7 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
   });
 
   it('keeps the v22 sequence pages without the state width, badge or key rules', async () => {
-    const { files } = await rendered(A, draftOf([SEQ()], V22), { priorReportLayout: true });
+    const { files } = await rendered(A, draftOf([SEQ()], V22), { priorReportLayout: true, renderer: legacyProjection });
     const index = files.get('index.html')!;
     expect(index.split(PILLAR_LEGACY_NOTICE)).toHaveLength(2);
     expect(digest(index.replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_SEQUENCE['index.html']);

@@ -15,7 +15,7 @@ import {
  * review kind, `newcomer`: Syzygy builds its packet, hands it over, checks the answers and decides the probe of record the way it does a
  * rendered-design review. Its packet is the reading pages of the latest render, each outside the review-status region: every HTML page
  * but the run's account and report pages (`NEWCOMER_EXCLUDED_PAGES`), which render the author's own understanding record, read account
- * and the reviews; the source pages stay, and quote admitted clone text. The machine view and every other file stay out, and a change to
+ * and the reviews. The Sources index and any rendered source leaves stay. The machine view and every other file stay out, and a change to
  * the reading pages outside the region retires the answers bound to the old packet. A newcomer session is never started to wait and is
  * never delivered a later round: a reader who saw an earlier edition is no newcomer.
  *
@@ -149,6 +149,9 @@ export function buildNewcomerPacket(input: { readonly run: string; readonly runI
   const depthMarked = pages.some((page) => marksDepth(outside.files.get(page)!));
   const depthSections = new Map([...copies].map(([depth, copied]) => [depth, new Map([...copied].map(([page, content]) => [page, sectionIds(content)]))]));
   const questions = newcomerQuestions();
+  const sourceDisclosure = outside.hasGitHubSources
+    ? 'the Sources index records screened local source pages and unverified GitHub links. Read the packet pages only'
+    : "the source pages under sources/ quote admitted text of the project's files";
   const packet = {
     format: NEWCOMER_PACKET_FORMAT,
     kind: 'newcomer',
@@ -156,7 +159,7 @@ export function buildNewcomerPacket(input: { readonly run: string; readonly runI
     pinnedRevision: input.pinnedRevision,
     region: {
       name: REVIEW_STATUS_REGION,
-      excluded: `the element of every HTML page marked data-review-status-region="${REVIEW_STATUS_REGION}"; the run's account and report pages (${[...NEWCOMER_EXCLUDED_PAGES].join(', ')}), ${MACHINE_VIEW_FILE} and every file that is not an HTML page are not in this packet (its ${MACHINE_VIEW_REGION_MEMBER} member included); the source pages under sources/ quote admitted text of the project's files`,
+      excluded: `the element of every HTML page marked data-review-status-region="${REVIEW_STATUS_REGION}"; the run's account and report pages (${[...NEWCOMER_EXCLUDED_PAGES].join(', ')}), ${MACHINE_VIEW_FILE} and every file that is not an HTML page are not in this packet (its ${MACHINE_VIEW_REGION_MEMBER} member included); ${sourceDisclosure}`,
     },
     questionFile: { sha256: QUESTION_FILE_SHA256 },
     questions,

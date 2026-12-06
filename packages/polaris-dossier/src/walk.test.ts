@@ -81,8 +81,10 @@ beforeAll(async () => {
 });
 
 const OK: GateState = { state: 'ok', record: 'FIXTURE-ACT' };
-const subject = (clone: string, commit: string): RunSubject => ({
-  repository: { url: 'github.com/example/kestrel', repositoryId: 'example-kestrel', role: 'observed-source' },
+const LOCAL_REPOSITORY = 'git.example/example/kestrel';
+const GITHUB_REPOSITORY = 'github.com/example/kestrel';
+const subject = (clone: string, commit: string, repositoryLocator: string): RunSubject => ({
+  repository: { url: repositoryLocator, repositoryId: 'example-kestrel', role: 'observed-source' },
   clone: { path: clone, declaredBy: 'operator', label: 'Inferred', use: 'read' },
   pinnedRevision: { commit, label: 'fixture', pinnedAt: '2026-11-23T11:00:00.000Z' },
   ...declaredSubjectFixture(POLICY),
@@ -136,7 +138,7 @@ const draftOf = (diagrams: Doc[], version = V11): Doc => ({
 });
 
 /** A briefed run over `tree` with `doc` as its draft, checked once. */
-async function checked(tree: Pinned, doc: Doc, over: Partial<CheckDeps> = {}): Promise<{ run: string; result: CheckResult }> {
+async function checked(tree: Pinned, doc: Doc, over: Partial<CheckDeps> = {}, repositoryLocator = LOCAL_REPOSITORY): Promise<{ run: string; result: CheckResult }> {
   const clone = path.join(tempDir('dossier-model-clone-'), 'kestrel');
   execFileSync('git', ['clone', '-q', '--no-hardlinks', tree.origin, clone], { env: GIT_ENV });
   const run = path.join(tempDir('dossier-model-state-'), RUN_ID);
@@ -146,7 +148,7 @@ async function checked(tree: Pinned, doc: Doc, over: Partial<CheckDeps> = {}): P
     deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
   }));
   if (!parsed.ok) throw new Error('fixture configuration refused');
-  fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone, tree.commit)));
+  fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone, tree.commit, repositoryLocator)));
   const brief = await issueBrief(run, { sources: sources(tree.commit), now: () => NOW, loadScreen: async () => SCREEN });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
@@ -162,8 +164,8 @@ const findingsOf = async (tree: Pinned, doc: Doc, over: Partial<CheckDeps> = {})
 const PASSED = { outcome: 'passed', findings: [] };
 
 /** The site of a run whose draft passed check, rendered without a review. */
-async function rendered(tree: Pinned, doc: Doc, over: Partial<RenderDeps> = {}, checkOver: Partial<CheckDeps> = {}): Promise<{ files: Map<string, string>; machine: Doc }> {
-  const { run, result } = await checked(tree, doc, checkOver);
+async function rendered(tree: Pinned, doc: Doc, over: Partial<RenderDeps> = {}, checkOver: Partial<CheckDeps> = {}, repositoryLocator = LOCAL_REPOSITORY): Promise<{ files: Map<string, string>; machine: Doc }> {
+  const { run, result } = await checked(tree, doc, checkOver, repositoryLocator);
   if (!result.ok || result.report.outcome !== 'passed') throw new Error(`fixture draft: ${JSON.stringify(result.ok ? result.report.findings : result.refusal)}`);
   const out = await renderRun(run, { sources: sources(tree.commit), now: () => LATER, probe: neverProbe, loadScreen: async () => SCREEN, renderer: renderLocalDossier, ...over });
   if (!out.ok) throw new Error(`render refused at ${out.refusal.stage}: ${out.refusal.reason}`);
@@ -336,10 +338,10 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
     for (const id of ['p1', 'p2', 'p3']) expect(page).toContain(` id="block-${id}"`);
   });
 
-  it('A walk moves only its figure\'s page: no paragraph, drawing, machine form, check record or advice moves', async () => {
+  it.each([LOCAL_REPOSITORY, GITHUB_REPOSITORY])('A walk moves only its figure\'s page on %s and keeps its evidence accounting', async (locator) => {
     const plain = walkDraft(WRITE(), WRITE_RELS(), [writeView()]);
     const doc = walking(plain, { figure: 'f', steps: STEPS() });
-    const [withWalk, without] = [await rendered(A, doc), await rendered(A, plain)];
+    const [withWalk, without] = [await rendered(A, doc, {}, {}, locator), await rendered(A, plain, {}, {}, locator)];
     expect([...withWalk.files.keys()].sort()).toEqual([...without.files.keys()].sort());
     expect([...withWalk.files.keys()].filter((file) => withWalk.files.get(file) !== without.files.get(file)).sort()).toEqual(['index.html', 'size-report.html', 'size-report.json']);
     const page = withWalk.files.get('index.html')!;
@@ -349,6 +351,11 @@ describe('schema v16: a walk through a figure (version 2.40)', () => {
     const styleEnd = '.figure-walk>li:nth-child(12){outline:3px dashed var(--ink);outline-offset:2px}';
     const style = page.slice(page.indexOf('.walk-figure{'), page.indexOf(styleEnd) + styleEnd.length);
     expect(page.replace(STRUCTURE, '').replace(layer + '</div>', '').replace(list, '').replace(style, '')).toBe(without.files.get('index.html'));
+    if (locator === GITHUB_REPOSITORY) {
+      const target = `https://${GITHUB_REPOSITORY}/blob/${A.commit}/README.md#L1`;
+      expect(layer).toContain(`<a class="walk-source" href="${target}" rel="external noreferrer">`);
+      expect(figureOf(page, 'f')).toContain(`<a class="cite" href="${target}" rel="external noreferrer"`);
+    }
     const [record, plainRecord] = [await checkRecordOf(A, doc), await checkRecordOf(A, plain)];
     for (const member of ['outcome', 'findings', 'readingLedger', 'figureFit', 'manifestFacts']) expect(record[member], member).toEqual(plainRecord[member]);
   });

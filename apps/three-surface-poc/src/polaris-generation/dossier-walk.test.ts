@@ -68,6 +68,22 @@ describe('a figure walk (version 2.40)', () => {
     expect(walked).toContain('<span class="walk-node" style="left:24px;top:390px;width:200px;height:56px" id="walk-flow-3"><span class="walk-badge" aria-hidden="true">3</span></span>');
   });
 
+  it('keeps scoped section and figure links on the exact screened source in the GitHub projection', () => {
+    const hosted = (input: ReturnType<typeof readingInput>) => site({
+      ...input, local: { ...input.local, sourceLocator: 'github.com/example/kestrel' },
+    });
+    const walked = hosted(walkInput()), plain = hosted(withoutWalk());
+    const landing = walked.get('index.html')!;
+    const figure = figureOf(landing, 'flow');
+    const paragraph = /<p[^>]+id="block-forms"[^>]*>.*?<\/p>/su.exec(landing)?.[0];
+    expect(paragraph).toContain(`href="${SOURCE_PAGE}#exact-text"`);
+    expect(figure).toContain(`class="walk-source" href="${SOURCE_PAGE}#L1"`);
+    expect(figure).toContain(`class="cite" href="${SOURCE_PAGE}#L1"`);
+    expect(figure).toContain('rel="external noreferrer"');
+    expect(walked.get(SOURCE_PAGE)).toContain('id="L1"');
+    expect(walked.get('sources/index.html')).toBe(plain.get('sources/index.html'));
+  });
+
   it('moves only the page that draws the figure, and only by the wrapper, the layer, the list and the walk style rules', () => {
     const walked = site(walkInput()), plain = site(withoutWalk());
     expect([...walked.keys()].sort()).toEqual([...plain.keys()].sort());

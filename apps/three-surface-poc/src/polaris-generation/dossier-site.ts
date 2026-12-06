@@ -3,7 +3,7 @@ import { DOSSIER_STYLE as tokens } from './dossier-style-tokens.js';
 
 import {
   CONTAINMENT_KIND, DOSSIER_FORMAT, HTML_FIGURE_KINDS, STATE_KIND, isHtmlFigure, OWNER_TOPICS, PAGE_SINK_CONTRACT, checkDraftQuotes, diagramToMermaid, figureToMermaid, isDossierPagePath, parseDossierManifest, readerCost, reviewVerdict, scanDossierPage, sourceTextById, withoutReviewStatusRegion,
-  generationSourceIdentity, generationSpanRange, quantitativeLiteralSource, validateGenerationSources,
+  generationSourceIdentity, generationSpanRange, githubBlobBase, quantitativeLiteralSource, validateGenerationSources,
   type DossierDraft, type DossierManifest, type DraftBlock, type DraftContainmentGroup, type DraftDiagram, type DraftElement, type DraftFigure, type DraftFigureElement, type DraftParagraph, type DrawnFigure, type HtmlFigure, type HtmlFigureKind, type EpistemicMarking, type GenerationSource, type LocalPageItem,
   COMPUTED_MAP_MAX_BOXES, type LocalArchitectureMap, type LocalBase, type LocalCodeMarks, type LocalBlock, type LocalDerivedFact, type LocalDerivedStructure, type LocalDeploymentView, type LocalManifestFact, type LocalManifestFacts, type LocalManifestFileEntry, type LocalManifestRecognizerEntry, type LocalEdgeRelation, type LocalRenderInput, type LocalSegment, type OwnerTopic, type QuoteFinding, type WithheldNote,
 } from '@syzygy/polaris-generation-core/live';
@@ -27,6 +27,7 @@ import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quant
 import { PROFILE_FLAMEGRAPH_CSS, profileFlamegraphsMarkup } from './dossier-flamegraph.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
+import { externalSourceRel, githubSourceHref } from './dossier-source-host.js';
 import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, sourceLines, type CitationRange, type SourceHighlight } from './dossier-source-lines.js';
 
 const ARCHITECTURE_SPACING = { ...READABLE_SPACING, stackWiderThan: 2200 };
@@ -476,7 +477,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const sectionPage = (id: string): string => poleSpec === undefined || id === poleSpec.whySection ? 'index.html' : poles.find(pole => pole.sections.includes(id))!.path!;
   const sectionHref = (from: string, id: string): string => href(from, sectionPage(id), `section-${id}`);
   const quotable = input.sources.filter(source => !source.exclusion.excluded && source.classificationBasis === 'body' && source.spans.length > 0);
+  const host = githubBlobBase(local?.sourceLocator);
   const sourcePaths = new Map(quotable.map(source => [source.sourceId, sourceRoute(source)]));
+  const sourceIndexFragment = (path: string): string => `source-${sha256(path)}`;
+  const hostHref = (source: GenerationSource, range?: CitationRange): string | undefined =>
+    host === undefined || source.redaction !== undefined ? undefined : githubSourceHref(host, source.revision, source.path, range);
   const numberedSources = local === undefined ? undefined : sourceLines(quotable);
   const sourcePieces = new Map<string, GenerationSource[]>();
   const fileIdentity = (source: GenerationSource): string => generationSourceIdentity({ ...source, objectId: source.objectId! });
@@ -529,6 +534,13 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     return first.fragment;
   };
 
+  const citationDestination = (from: string, id: string, ranges?: readonly CitationRange[]): string => {
+    const target = sourcePaths.get(id);
+    if (target === undefined) throw new DossierRenderError('unquotable-source');
+    return href(from, target, lineFragment(id, ranges));
+  };
+  const linkAttributes = (target: string): string => `href="${escape(target)}"${externalSourceRel(target)}`;
+
   // --- shared fragments, each bound to the page it is rendered on
   const label = (blockId: string): EpistemicMarking => support.get(blockId) === 'supported' && !quoteFlags.has(blockId) ? 'inferred' : 'unknown';
   const quoteNote = (blockId: string): string => quoteFlags.has(blockId)
@@ -551,6 +563,19 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     return n;
   };
   const sourceLabel = (from: string, id: string): string => `Source ${citeNumber(from, id)}: ${sources.get(id)!.path}`;
+  // A host link is supplementary navigation. Only the checked local anchor counts as an evidence occurrence.
+  const hostCitationLinks = (from: string, source: GenerationSource, ranges?: readonly CitationRange[]): string => {
+    if (host === undefined || source.redaction !== undefined) return '';
+    const intervals = ranges === undefined || ranges.length === 0 ? [undefined] : ranges;
+    return intervals.map(range => {
+      const target = hostHref(source, range);
+      if (target === undefined) return '';
+      const lines = range === undefined ? undefined : citationLabel([range]);
+      const label = `Open ${sourceLabel(from, source.sourceId)}${lines === undefined ? '' : `, ${lines}`} on GitHub`;
+      const text = intervals.length > 1 ? `GitHub ${lines}` : 'GitHub';
+      return ` <a class="cite" ${linkAttributes(target)} aria-label="${escape(label)}">${escape(text)}</a>`;
+    }).join('');
+  };
   // RFC5-17: a claim over a redacted file's surviving content states the redaction count on the claim. On an operator-agent page the
   // citation carries it, visibly as a dagger and the count (each page with one says what it means, RFC7-34) and in its accessible name,
   // tooltip and attribute, rather than a sentence after every citation in the reading text. The source page and the machine view state it
@@ -579,11 +604,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     if (local === undefined) return `<a href="${escape(href(from, target, 'exact-text'))}" aria-label="Read source ${escape(id)}">[${escape(id)}]</a>${note}`;
     noteCitation(from, id);
     const cited = citedRedaction(id);
-    // The mark shows its file and cited lines on hover and on keyboard focus (v1.5), out of the reading text until then.
     const ranges = claimId === undefined ? undefined : local.citationLines?.get(claimId)?.get(id);
+    const destination = citationDestination(from, id, ranges);
     const lines = citationLabel(ranges);
     const where = `${source.path}${lines === undefined ? '' : `, ${lines}`}${cited.words}`;
-    return `<a class="cite" href="${escape(href(from, target, lineFragment(id, ranges)))}" data-source-id="${escape(id)}"${cited.attribute} aria-label="${escape(`${sourceLabel(from, id)}${lines === undefined ? '' : `, ${lines}`}${cited.words}`)}">[${citeNumber(from, id)}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
+    return `<a class="cite" ${linkAttributes(destination)} data-source-id="${escape(id)}"${cited.attribute} aria-label="${escape(`${sourceLabel(from, id)}${lines === undefined ? '' : `, ${lines}`}${cited.words}`)}">[${citeNumber(from, id)}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`
+      + hostCitationLinks(from, source, ranges);
   }).join(' ')}</span>`;
   // Every claim a page carries, in the order it is built; `add` files them under that page for the machine view.
   const pending: { id: string; epistemic: EpistemicMarking; unknownReason: string | null; v15?: ClaimMarks }[] = [];
@@ -641,8 +667,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       return termsOff || own?.marking === 'non-normative' ? prose(part.text) : withTerms(from, part.text);
     }
     if (part.kind === 'withheld') return `<span class="quote-withheld" data-unknown-reason="${escape(part.reason)}">[quotation withheld: the file it cites is excluded by screening]</span>`;
-    const target = sourcePaths.get(part.sourceId);
-    if (target === undefined) throw new DossierRenderError('unquotable-source');
+    if (!sourcePaths.has(part.sourceId)) throw new DossierRenderError('unquotable-source');
     const redaction = sources.get(part.sourceId)?.redaction;
     const disclosure = redaction === undefined ? {} : { redaction: { redactionClass: redaction.redactionClass, withheldLines: redaction.withheldLines } };
     quotations.push({ page: from, blockId, sourceId: part.sourceId, start: part.start, end: part.end, anchor: part.anchor, ...disclosure });
@@ -650,15 +675,18 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   };
   // The numbered anchor after a located quotation, with its redaction note.
   const anchorLink = (from: string, part: Extract<LocalSegment, { kind: 'quotation' }>): string => {
-    const target = sourcePaths.get(part.sourceId);
-    if (target === undefined) throw new DossierRenderError('unquotable-source');
+    const source = sources.get(part.sourceId);
+    if (source === undefined) throw new DossierRenderError('unquotable-source');
     noteCitation(from, part.sourceId);
     const cited = citedRedaction(part.sourceId);
     const label = `${sourceLabel(from, part.sourceId)}, ${part.anchor.fragment === null ? 'whole file' : `bytes ${part.anchor.fragment.start}–${part.anchor.fragment.end}`}${cited.words}`;
     // Like any citation mark, it shows its file and the quoted bytes on hover and on keyboard focus (v1.5).
-    const where = `${sources.get(part.sourceId)!.path}, ${part.anchor.fragment === null ? 'whole file' : `bytes ${part.anchor.fragment.start}–${part.anchor.fragment.end}`}${cited.words}`;
+    const where = `${source.path}, ${part.anchor.fragment === null ? 'whole file' : `bytes ${part.anchor.fragment.start}–${part.anchor.fragment.end}`}${cited.words}`;
     const range = part.anchor.fragment === null ? undefined : sourceByteRange(numberedSources?.get(part.sourceId), part.start, part.end);
-    return `<a class="anchor-link cite" href="${escape(href(from, target, lineFragment(part.sourceId, range === undefined ? undefined : [range])))}" data-source-id="${escape(part.sourceId)}"${cited.attribute} aria-label="${escape(label)}"${anchorAttributes(part.anchor, escape)}>[${citeNumber(from, part.sourceId)}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`;
+    const ranges = range === undefined ? undefined : [range];
+    const destination = citationDestination(from, part.sourceId, ranges);
+    return `<a class="anchor-link cite" ${linkAttributes(destination)} data-source-id="${escape(part.sourceId)}"${cited.attribute} aria-label="${escape(label)}"${anchorAttributes(part.anchor, escape)}>[${citeNumber(from, part.sourceId)}]${cited.mark}<span class="cite-pop" aria-hidden="true">${escape(where)}</span></a>`
+      + (part.anchor.fragment === null || range !== undefined ? hostCitationLinks(from, source, ranges) : '');
   };
   // The generated index (the index-and-task-routes change) links a name to every block that names it, so each operator-agent block is a fragment target and
   // is filed here as it is drawn, with the text it shows. A block drawn inside a folded element is reached through that element: a
@@ -928,8 +956,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const first = n.sourceIds[0];
       const target = first === undefined ? undefined : sourcePaths.get(first);
       if (isBase(n.id) || held(n.id) !== undefined || first === undefined || target === undefined) return '';
-      const at = href(from, target, lineFragment(first, local?.citationLines?.get(n.id)?.get(first)));
-      return `<a class="walk-source" href="${escape(at)}"><span class="visually-hidden">${escape(n.label)}: cited lines</span></a>`;
+      const at = citationDestination(from, first, local?.citationLines?.get(n.id)?.get(first));
+      return `<a class="walk-source" ${linkAttributes(at)}><span class="visually-hidden">${escape(n.label)}: cited lines</span></a>`;
     };
     const boxes = geometry.boxes.map(box => {
       const n = nodes.get(box.id)!, number = numberOf.get(box.id);
@@ -943,9 +971,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const e = d.edges[i]!, first = e.sourceIds[0];
       const target = first === undefined ? undefined : sourcePaths.get(first);
       if (isBase(e.id) || held(e.id) !== undefined || first === undefined || target === undefined) return '';
-      const at = href(from, target, lineFragment(first, local?.citationLines?.get(e.id)?.get(first)));
+      const at = citationDestination(from, first, local?.citationLines?.get(e.id)?.get(first));
       const label = `${nodes.get(e.from)!.label} → ${nodes.get(e.to)!.label}: ${e.label}`;
-      return `<span class="walk-edge" style="${walkBoxStyle(box)}"><a class="walk-source" href="${escape(at)}"><span class="visually-hidden">${escape(label)}: cited lines</span></a></span>`;
+      return `<span class="walk-edge" style="${walkBoxStyle(box)}"><a class="walk-source" ${linkAttributes(at)}><span class="visually-hidden">${escape(label)}: cited lines</span></a></span>`;
     }).join('');
     const items = steps.map((step, k) => `<li><a href="#walk-${escape(d.id)}-${k + 1}">${escape(nodes.get(step.node)!.label)}</a> <a class="walk-text" href="#block-${escape(step.block)}">Read step ${k + 1}</a></li>`).join('');
     walkPages.add(from);
@@ -1082,7 +1110,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         const target = source === undefined ? undefined : sourcePaths.get(source.sourceId);
         if (source === undefined || target === undefined) return undefined;
         noteCitation(from, source.sourceId);
-        return href(from, target, lineFragment(source.sourceId, [{ start: anchor.line, end: anchor.line }]));
+        return citationDestination(from, source.sourceId, [{ start: anchor.line, end: anchor.line }]);
       });
     }
     // A view whose base is not drawn at this render (version 2.35): the notice alone, and no element of the view.
@@ -1580,7 +1608,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     : salience !== undefined && path === SALIENCE_PAGE.path ? `${SALIENCE_LEGEND}${main}`
     : sizeCoverage !== undefined && path === SIZE_COVERAGE_PAGE.path ? `${SALIENCE_LEGEND}${main}`
     : local !== undefined && main.includes('class="redaction-mark"')
-    ? `${main}<p class="redaction-legend"><span aria-hidden="true">†N</span> on a citation: N lines of that file are withheld by screening. Its source page marks where.</p>` : main;
+    ? `${main}<p class="redaction-legend"><span aria-hidden="true">†N</span> on a citation: N lines of that file are withheld by screening. ${host === undefined ? 'Its source page marks where.' : 'The sources index records the exclusion.'}</p>` : main;
   const deferredSourceLeaves = new Map<string, () => string>();
   // A narrative page of a draft with a running example is drawn once every page has rendered its blocks, so its ribbon can see them all.
   const deferredNarrative = new Map<string, () => string>();
@@ -1732,9 +1760,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const source = link === undefined ? undefined : sourcePaths.get(link.sourceId);
       if (link === undefined || source === undefined) throw new DossierRenderError('unquotable-source');
       noteCitation(from, link.sourceId);
-      const path = href(from, source, lineFragment(link.sourceId, [{ start: link.start, end: link.end }]));
+      const path = citationDestination(from, link.sourceId, [{ start: link.start, end: link.end }]);
       return `${lead}${escape(label)} <a href="#map-element-${escape(row.element)}" data-system-map-binding="${escape(row.element)}">Model part</a>`
-        + ` · <a href="${escape(path)}" data-system-map-citation="${escape(row.citation)}">Evidence in ${escape(fact?.path ?? '')}, ${escape(citationLabel([link]) ?? '')}</a></li>`;
+        + ` · <a ${linkAttributes(path)} data-system-map-citation="${escape(row.citation)}">Evidence in ${escape(fact?.path ?? '')}, ${escape(citationLabel([link]) ?? '')}</a></li>`;
     }).join('');
     return '<section aria-labelledby="system-map-declarations"><h3 id="system-map-declarations">Deployment declarations</h3>'
       + '<p>The map accounts for the checked model and retained declarations from the screened revision.</p>'
@@ -1759,8 +1787,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const banner = bannerFor('run-stopped/entry');
   if (withheld) {
     const why = (local!.draftLayer as Extract<LocalRenderInput['draftLayer'], { state: 'unknown' }>).why;
+    const retainedReading = host === undefined
+      ? 'The source pages Syzygy read and screened, and how this run was made, remain readable.'
+      : 'The <a href="sources/index.html">sources index</a> records what Syzygy read and screened. GitHub access is unverified. The run disclosure remains available.';
     const policy = claim('aside', 'draft-layer/policy-state', 'unknown',
-      `<strong>The draft layer is Unknown (unconsented-source-or-provider).</strong> No part of the agent's draft is shown: under the owner's reading of RFC7-20 an operator-computed draft renders only while every condition holds, and ${why.length === 1 ? 'one does' : `${why.length} do`} not. ${marking('unknown')}<ul class="item-details">${why.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul> The source pages Syzygy read and screened, and how this run was made, remain readable.`,
+      `<strong>The draft layer is Unknown (unconsented-source-or-provider).</strong> No part of the agent's draft is shown: under the owner's reading of RFC7-20 an operator-computed draft renders only while every condition holds, and ${why.length === 1 ? 'one does' : `${why.length} do`} not. ${marking('unknown')}<ul class="item-details">${why.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul> ${retainedReading}`,
       ' class="policy-state" data-unknown-reason="unconsented-source-or-provider"', 'unconsented-source-or-provider');
     add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${systemMapNotice()}${overviewComputedMaps}${derivedRegion}`);
   } else {
@@ -1809,7 +1840,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         const pieces = cited.filter(piece => piece.path === path);
         const lines = pieces.flatMap(piece => citationLabel(piece.ranges) ?? []);
         const first = pieces.find(piece => piece.ranges !== undefined) ?? pieces[0]!;
-        return `<a href="${escape(href(at, first.target, lineFragment(first.id, first.ranges)))}"><code>${escape(path)}</code></a>${lines.length === 0 ? '' : `, ${escape(lines.join(', '))}`}`;
+        return `<a ${linkAttributes(citationDestination(at, first.id, first.ranges))}><code>${escape(path)}</code></a>${lines.length === 0 ? '' : `, ${escape(lines.join(', '))}`}`;
       });
       return files.length === 0 ? '' : `<span class="route-where">Read or change: ${files.join('; ')}</span>`;
     };
@@ -1911,9 +1942,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // An operator-agent page keeps the identifier on the source page's identity details and in the machine view (syzygy-pdja.1).
   const shownId = (id: string): string => local === undefined ? ` [${escape(id)}]` : '';
   // An operator-agent run says, for each source, the pages that cite it and how often; a source no page cites says so.
-  const citedOnNote = (id: string): string => {
+  const citedOnNote = (onPages: ReadonlyMap<string, number> | undefined): string => {
     if (local === undefined) return '';
-    const onPages = citedOn.get(id);
     if (onPages === undefined) return ' <span class="cited-on">Not cited on the dossier\'s pages.</span>';
     return ` <span class="cited-on">Cited on ${[...onPages].map(([at, times]) => `<a href="${escape(href('sources/index.html', at))}">${escape(pageTitles.get(at) ?? at)}</a>${times === 1 ? '' : ` (${times} times)`}`).join(', ')}.</span>`;
   };
@@ -1923,16 +1953,46 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const reason = local?.selectionReasons?.get(path);
     return reason === undefined ? '' : ` <span class="selected-why">Why the agent chose it, as it reports: ${escape(reason)} ${marking('inferred')}</span>`;
   };
-  const list = input.sources.map(source => {
+  const unavailableSource = (source: GenerationSource): string => source.exclusion.excluded ? source.exclusion.reason
+    : source.classificationBasis === 'path-only' ? 'path-only; body not read' : 'body unavailable for citation';
+  const list = (): string => input.sources.map(source => {
     const target = sourcePaths.get(source.sourceId);
     const redactedNote = source.redaction === undefined ? '' : ` · redacted-span: ${source.redaction.withheldLines} withheld line(s) in this file`;
-    const reason = source.exclusion.excluded ? source.exclusion.reason : source.classificationBasis === 'path-only' ? 'path-only; body not read' : 'body unavailable for citation';
     return target === undefined
-      ? `<li>${escape(source.path)}${shownId(source.sourceId)} — counted; exact text unavailable: ${escape(reason)}${escape(redactedNote)}.</li>`
-      : `<li><a href="${escape(href('sources/index.html', target))}">${escape(source.path)}</a>${shownId(source.sourceId)}${escape(redactedNote)}${citedOnNote(source.sourceId)}${selectedNote(source.path)}</li>`;
+      ? `<li>${escape(source.path)}${shownId(source.sourceId)} — counted; exact text unavailable: ${escape(unavailableSource(source))}${escape(redactedNote)}.</li>`
+      : `<li><a href="${escape(href('sources/index.html', target))}">${escape(source.path)}</a>${shownId(source.sourceId)}${escape(redactedNote)}${citedOnNote(citedOn.get(source.sourceId))}${selectedNote(source.path)}</li>`;
   }).join('');
-  const citedCount = local === undefined ? '' : ` ${input.sources.filter(source => citedOn.has(source.sourceId)).length} cited by the dossier's pages; each says where.`;
-  add('sources/index.html', 1, 'Sources', `<section id="sources"><h1>Sources</h1><p>${input.sources.length} sources counted, ${quotable.length} with admitted text.${citedCount}</p><ul>${list}</ul></section>`);
+  const sourceIndexIntro = (): string => `<section id="sources"><h1>Sources</h1><p>${input.sources.length} sources counted, ${quotable.length} with admitted text.${local === undefined ? '' : ` ${input.sources.filter(source => citedOn.has(source.sourceId)).length} cited by the dossier's pages; each says where.`}</p>`;
+  const hostRows = (): string => {
+    const byPath = new Map<string, GenerationSource[]>();
+    for (const source of input.sources) {
+      const group = byPath.get(source.path) ?? [];
+      group.push(source);
+      byPath.set(source.path, group);
+    }
+    const rows = [...byPath].map(([path, group]) => {
+      const exact = group.filter(source => sourcePaths.has(source.sourceId));
+      const admitted = exact[0];
+      const target = admitted === undefined ? undefined : hostHref(admitted);
+      const onPages = new Map<string, number>();
+      for (const source of group) for (const [page, count] of citedOn.get(source.sourceId) ?? []) {
+        onPages.set(page, (onPages.get(page) ?? 0) + count);
+      }
+      const access = target !== undefined
+        ? `<a ${linkAttributes(target)} aria-label="Open ${escape(path)} at the pinned revision on GitHub">Open pinned file on GitHub</a>`
+        : admitted?.redaction !== undefined ? `GitHub link withheld by screening. ${admitted.redaction.withheldLines} line(s) withheld.`
+          : admitted === undefined ? `Exact text unavailable: ${escape(unavailableSource(group[0]!))}.` : 'GitHub link unavailable.';
+      const localLinks = exact.map(source => {
+        const segment = source.segment;
+        const label = segment === undefined ? 'Read screened local source' : `Read screened local part ${segment.index + 1} of ${segment.count}`;
+        return ` <a href="${escape(href('sources/index.html', sourcePaths.get(source.sourceId)!, 'exact-text'))}">${escape(label)}</a>`;
+      }).join('');
+      return `<tr id="${sourceIndexFragment(path)}"><th scope="row">${escape(path)}</th><td>${access}${localLinks}</td><td>${citedOnNote(onPages.size === 0 ? undefined : onPages)}${admitted === undefined ? '' : selectedNote(path)}</td></tr>`;
+    });
+    return `<p>${rows.length} files listed. The links use the repository declared for this run. ${marking('inferred')} Access to the pinned files is unverified. ${marking('unknown')}</p><table><thead><tr><th scope="col">File</th><th scope="col">Source</th><th scope="col">Cited on</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  };
+  add('sources/index.html', 1, 'Sources', host === undefined ? `${sourceIndexIntro()}<ul>${list()}</ul></section>`
+    : () => ({ markup: `${sourceIndexIntro()}${hostRows()}</section>`, styles: '' }));
   for (const source of quotable) {
     const path = sourcePaths.get(source.sourceId)!;
     const span = source.spans[0]!;
@@ -2087,7 +2147,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   files.set('size-report.json', `${JSON.stringify({ format: 'polaris-dossier-size-report-v1', ...cost }, null, 2)}\n`);
   const first = cost.firstReadingLevel;
   // An operator-agent report names a source page by its file, not its hashed route.
-  const pageNames = new Map(local === undefined ? [] : quotable.map(source => [sourcePaths.get(source.sourceId)!, source.path]));
+  const pageNames = new Map(local === undefined || host !== undefined ? [] : quotable.map(source => [sourcePaths.get(source.sourceId)!, source.path]));
   const count = (value: number | null): string => value === null ? 'Unknown' : String(value);
   const totalPageBytes = cost.pages.reduce((n, p) => n + p.bytes, 0);
   const sizeLead = hasAccountReport ? reportLead('How much the overview asks of a reader and how large the rendered dossier is.', [
@@ -2157,7 +2217,13 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       nameIndex: { page: NAME_INDEX_PAGE, entries: nameIndex.length, links: indexLinkCount(nameIndex),
         names: nameIndex.map(entry => ({ kind: entry.kind, name: entry.name, home: entry.home === null ? null : { page: entry.home.page, fragment: entry.home.fragment }, blocks: entry.blocks.map(target => ({ page: target.page, fragment: target.fragment })), ...(entry.namedBy === undefined ? {} : { namedBy: entry.namedBy }) })) },
       quotations,
-      sources: quotable.map(source => ({ sourceId: source.sourceId, page: sourcePaths.get(source.sourceId)!, anchor: local.sourceAnchors.get(source.sourceId)!, ...(source.redaction === undefined ? {} : { redaction: { redactionClass: source.redaction.redactionClass, withheldLines: source.redaction.withheldLines } }) })),
+      ...(host === undefined ? {} : { sourceNavigation: { host: 'github', repository: 'declared', availability: null } }),
+      sources: quotable.map(source => {
+        const target = hostHref(source);
+        return { sourceId: source.sourceId, page: sourcePaths.get(source.sourceId)!, anchor: local.sourceAnchors.get(source.sourceId)!,
+          ...(host === undefined ? {} : { fragment: 'exact-text', ...(target === undefined ? {} : { externalHref: target }) }),
+          ...(source.redaction === undefined ? {} : { redaction: { redactionClass: source.redaction.redactionClass, withheldLines: source.redaction.withheldLines } }) };
+      }),
       localPages: localPages.map(({ report: _report, groups, ...localPage }) => ({
         ...localPage,
         groups: groups.map(({ columns: _columns, items, ...group }) => ({

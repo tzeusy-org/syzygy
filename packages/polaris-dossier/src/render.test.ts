@@ -1,10 +1,11 @@
-import { declaredSubjectFixture, policyFixture, predecessorPolicyBytes } from './full-run.testkit.js';
+import { consentedClone, declaredSubjectFixture, policyFixture, predecessorPolicyBytes } from './full-run.testkit.js';
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { evaluateDossier, excludedSourceId, parseDossierManifest, scanDossierPage } from '@syzygy/polaris-generation-core';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core/live';
@@ -13,7 +14,7 @@ import { checkDraft, deriveFindings, draftRules, type CheckDeps } from './check.
 import { runDossierCli } from './cli.js';
 import { createCredentialProbe } from './credential-probe.js';
 import { derivedRecordFile } from './derived-record.js';
-import { buildDesignPacket, designCriteria } from './design-review.js';
+import { buildDesignPacket, designCriteria, readLatestSite } from './design-review.js';
 import { composeReaderStandards } from './reader-standards.js';
 import { DEFAULT_PACK } from './shape-packs.js';
 import { designVerdictSchemaDocument } from './draft-schema.js';
@@ -21,6 +22,8 @@ import type { FigureLayout } from './figure-fit.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type PinnedObjectReaderOptions } from './git-object-reader.js';
 import { NO_PROVIDER_STATEMENTS, type GateSources, type GateState } from './gate-sources.js';
 import { checkInventory, openRun } from './inventory.js';
+import { initRun } from './init.js';
+import { buildNewcomerPacket } from './newcomer-probe.js';
 import { DOSSIER_POLICY_PATH } from './policy-snapshot.js';
 import { buildLocalInput, NO_RENDERER, redactedExtent, redactionDetails, renderRun, type DossierRenderer, type DossierRendererInput, type RenderDeps } from './render.js';
 import { buildStoredDesignPacket, designReviewOfRecord, reviewCheck, reviewLaunchRecordName, reviewPacket } from './review.js';
@@ -96,8 +99,8 @@ let fixtureVisibility: 'public' | 'private' = 'public';
 let statementClasses: readonly string[] | null = null;
 afterEach(() => { statementClasses = null; fixturePolicy = policy(['.c', '.txt']); fixtureVisibility = 'public'; });
 const STATEMENT_ID = 'STATEMENT-KESTREL-ANTHROPIC';
-const subject = (clone: string): RunSubject => ({
-  repository: { url: 'github.com/redis/redis', repositoryId: 'redis-redis', role: 'observed-source' },
+const subject = (clone: string, repositoryLocator = 'git.example/kestrel/server'): RunSubject => ({
+  repository: { url: repositoryLocator, repositoryId: 'redis-redis', role: 'observed-source' },
   clone: { path: clone, declaredBy: 'operator', label: 'Inferred', use: 'read' },
   pinnedRevision: { commit, label: 'fixture', pinnedAt: '2026-10-07T11:00:00.000Z' },
   ...declaredSubjectFixture(fixturePolicy),
@@ -196,28 +199,33 @@ const verdict = (packetSha256: string): Doc => ({
   readiness: 'not-ready',
 });
 
-/** A briefed run with a passed draft revision; with `reviewed`, an inventory of record and a counted fidelity review. */
+const renderConfig = (model: string): string => JSON.stringify({
+  operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model,
+  deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+});
+
 /** A briefed run with `doc` as its draft, checked once; the check may have failed. */
-async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial<CheckDeps> = {}, model = 'claude-opus-5-5'):
+async function started(doc: Doc, layoutFigure?: FigureLayout, overrides: Partial<CheckDeps> = {}, model = 'claude-opus-5-5', repositoryLocator?: string):
     Promise<{ run: string; checked: Awaited<ReturnType<typeof checkDraft>> }> {
   const clone = path.join(tempDir('dossier-render-clone-'), 'kestrel');
   execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
   const run = path.join(tempDir('dossier-render-state-'), RUN_ID);
   fs.mkdirSync(run);
-  const parsed = parseRunConfig(JSON.stringify({
-    operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model,
-    deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
-  }));
+  const parsed = parseRunConfig(renderConfig(model));
   if (!parsed.ok) throw new Error('fixture configuration refused');
-  fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+  fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone, repositoryLocator)));
+  return { run, checked: await checkFixtureDraft(run, doc, layoutFigure, overrides) };
+}
+
+async function checkFixtureDraft(run: string, doc: Doc, layoutFigure?: FigureLayout, overrides: Partial<CheckDeps> = {}) {
   const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
   if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
   fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
   fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
-  return { run, checked: await checkDraft(run, {}, { ...checkDeps(), layoutFigure, ...overrides }) };
+  return checkDraft(run, {}, { ...checkDeps(), layoutFigure, ...overrides });
 }
-async function prepared(doc: Doc = draft(), reviewed = true, extraSupport: readonly Doc[] = [], edit: { readonly inventory?: (inv: Doc) => void; readonly verdict?: (v: Doc, spans: readonly { id: string; path: string; startLine: number }[]) => void; readonly model?: string } = {}): Promise<string> {
-  const { run, checked } = await started(doc, undefined, {}, edit.model);
+async function prepared(doc: Doc = draft(), reviewed = true, extraSupport: readonly Doc[] = [], edit: { readonly inventory?: (inv: Doc) => void; readonly verdict?: (v: Doc, spans: readonly { id: string; path: string; startLine: number }[]) => void; readonly model?: string; readonly repositoryLocator?: string } = {}): Promise<string> {
+  const { run, checked } = await started(doc, undefined, {}, edit.model, edit.repositoryLocator);
   if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`fixture draft: ${JSON.stringify(checked.ok ? checked.report.findings : checked.refusal)}`);
   if (!reviewed) return run;
   const { packet, review } = await handedPacket(run, edit.inventory);
@@ -355,6 +363,325 @@ describe('render', () => {
     expect(report.fidelity.quotes).toMatchObject({ denominator: 5, exact: 5, failures: [], outcome: 'all-resolved' });
     expect(report.fidelity.claims).toMatchObject({ duplicateClaimIds: [], outcome: 'all-labelled' });
     expect(report.scanFindings).toEqual([]);
+  });
+
+  it('links fully admitted GitHub citations, discloses partial screening locally and preserves evidence identities', async () => {
+    const saved = { origin, commit };
+    origin = path.join(tempDir('dossier-host-source-'), 'origin');
+    const git = (...args: string[]): string => execFileSync('git', ['-C', origin, ...args], { encoding: 'utf8', env: GIT_ENV }).trim();
+    const encodedPath = 'docs/notes #1.c';
+    const specPath = 'docs/widget.md';
+    const specText = ['## ADDED Requirements', '', '### Requirement: Keep the qualification', '',
+      'The widget SHALL retain the entire condition.', '', '#### Scenario: A qualifying source', '',
+      '- **WHEN** the widget accepts a selected input', '- **THEN** it retains the complete qualification.', ''].join('\n');
+    const marker = `${['to', 'ken'].join('')}=${'fixturevalue12345678'}`;
+    const readme = ['# Safe opening.', 'Second paragraph.', 'Third paragraph.', 'Guard before.', marker, 'Guard after.', 'Safe ending.', ''].join('\n');
+    try {
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', saved.origin, origin], { env: GIT_ENV });
+      fs.writeFileSync(path.join(origin, 'README.md'), readme);
+      fs.writeFileSync(path.join(origin, encodedPath), NOTES);
+      fs.mkdirSync(path.dirname(path.join(origin, specPath)), { recursive: true });
+      fs.writeFileSync(path.join(origin, specPath), specText);
+      git('add', '-A');
+      git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'synthetic source links');
+      commit = git('rev-parse', 'HEAD');
+      fixturePolicy = fs.readFileSync(path.join(REAL_ROOT, '.syzygy/governance/policies/POLARIS-BUTLERS-SECRET-CLASSIFICATION-POLICY-CANDIDATE.json'));
+      const built = buildDossierScreen(fixturePolicy, true, null, fixtureVisibility);
+      if (!built.ok) throw new Error(built.why);
+      expect(built.screen.screenTargetBody(readme, 'README.md')).toMatchObject({ kind: 'redacted', withheld: [4, 5, 6] });
+      expect(built.screen.screenTargetBody(NOTES, encodedPath)).toEqual({ kind: 'admitted' });
+      expect(built.screen.screenTargetBody(specText, specPath)).toEqual({ kind: 'admitted' });
+      expect(built.screen.screenPath('.env')).toBe('denied-path');
+
+      const doc = draft();
+      doc.schemaVersion = 'polaris-dossier-local-draft-v4';
+      doc.introduction = { ...doc.introduction, text: 'The project states: "Safe opening."', citations: [cite('c-intro', 'README.md', 1, 1)] };
+      doc.sections[0].paragraphs[0].citations.push(cite('c-p1-other', 'src/kestrel.c', 5, 5));
+      doc.sections[0].paragraphs[1].citations = [cite('c-p2', encodedPath, 2, 2)];
+      doc.sections[0].paragraphs.push(
+        { id: 'p-partial-no-quote', label: 'inferred', basis: 'source', text: 'The introduction gives further context.', citations: [cite('c-local-exact', 'README.md', 2, 2)], quotations: [], children: [] },
+        { id: 'p-verbatim-no-quote', label: 'inferred', basis: 'source', text: 'The widget specification describes its conditions and outcome.', citations: [cite('c-spec-exact', specPath, 5, 10)], quotations: [], children: [] },
+        { id: 'p-held', label: 'inferred', basis: 'source', text: 'A statement requiring withheld evidence.', citations: [cite('c-held', 'README.md', 5, 5), cite('c-denied', '.env', 1, 1), cite('c-unnamed', BOTH_PATH, 1, 1)], quotations: [], children: [] },
+      );
+      const render = async (repositoryLocator?: string) => {
+        const run = await prepared(doc, false, [], { repositoryLocator });
+        const captured = capturing();
+        const result = await renderRun(run, renderDeps({ renderer: captured.renderer }));
+        if (!result.ok) throw new Error(result.refusal.reason);
+        const files = readSite(result.report.site);
+        const manifestText = files.get('dossier.json')!;
+        const manifest = parseDossierManifest(manifestText);
+        const evaluation = await evaluateDossier({
+          manifestText, pages: new Map(manifest.pages.map(page => [page.path, new TextEncoder().encode(files.get(page.path)!)])), sources: captured.inputs[0]!.sources,
+          questionsText: JSON.stringify({ format: 'polaris-reader-questions-v1', questions: [{ id: 'q1', topics: ['mechanisms'], text: 'How does it work?' }] }),
+        }, new AbortController().signal);
+        const packet = buildDesignPacket({ run, runId: RUN_ID, pinnedRevision: commit, audience: 'an operator', files });
+        if (!packet.ok) throw new Error(packet.reason);
+        const newcomer = buildNewcomerPacket({ run, runId: RUN_ID, pinnedRevision: commit, files });
+        if (!newcomer.ok) throw new Error(newcomer.reason);
+        return { files, manifest, report: result.report, evaluation, packet, newcomer, machine: JSON.parse(files.get('machine.json')!) };
+      };
+      const ordinary = await render();
+      const hosted = await render('github.com/example/kestrel');
+      const landing = hosted.files.get('index.html')!;
+      const sources = hosted.files.get('sources/index.html')!;
+      const allHtml = html(hosted.files).map(([, page]) => page).join('\n');
+      const base = `https://github.com/example/kestrel/blob/${commit}`;
+      expect(landing).toContain(`href="${base}/src/kestrel.c#L2-L3" rel="external noreferrer"`);
+      expect(landing).toContain(`href="${base}/src/kestrel.c#L5" rel="external noreferrer"`);
+      expect(landing).toContain(`href="${base}/docs/notes%20%231.c#L2" rel="external noreferrer"`);
+      expect(allHtml.includes(`${base}/README.md`)).toBe(false);
+      expect(allHtml.includes(`${base}/.env`)).toBe(false);
+      expect([...hosted.files].filter(([, content]) => content.includes(BOTH_PATH)).map(([file]) => file)).toEqual([]);
+      expect([...hosted.files].filter(([, content]) => content.includes(marker)).map(([file]) => file)).toEqual([]);
+      expect(marked(landing, 'p-held')).toEqual({ epistemic: 'unknown', reason: 'excluded-content' });
+      expect(sources).toContain('<th scope="row">.env</th><td>Exact text unavailable: denied-path.</td>');
+      expect(sources).toContain('GitHub link withheld by screening. 3 line(s) withheld.');
+      expect(sources).toContain('5 files listed.');
+      expect(sources).toContain(`href="${base}/docs/notes%20%231.c"`);
+      expect(sources).toContain('href="../index.html">Overview</a>');
+      const readmeSource = hosted.machine.sources.find((source: Doc) => source.anchor.pathLabel === 'README.md');
+      expect(readmeSource).toMatchObject({ fragment: 'exact-text', redaction: { redactionClass: 'redacted-span', withheldLines: 3 } });
+      const literalSource = hosted.machine.sources.find((source: Doc) => source.anchor.pathLabel === specPath);
+      expect(literalSource).toMatchObject({ fragment: 'exact-text', externalHref: `${base}/${specPath}` });
+      const claim = (id: string) => {
+        const block = new RegExp(`<p[^>]+data-claim-id="${id}"[^>]*>.*?</p>`, 'su').exec(landing)?.[0];
+        expect(block).toBeDefined();
+        return block!;
+      };
+      const partialClaim = claim('p-partial-no-quote');
+      const verbatimClaim = claim('p-verbatim-no-quote');
+      expect(partialClaim).not.toContain('<q');
+      expect(partialClaim).not.toContain('Second paragraph.');
+      expect(partialClaim).toContain(`href="${readmeSource.page}#L2"`);
+      expect(partialClaim).toContain('data-redacted-lines="3"');
+      expect(hosted.files.get(readmeSource.page)).toMatch(/id="L2"[^>]*>Second paragraph\./u);
+      expect(sources).toContain(`href="../${readmeSource.page}#exact-text">Read screened local source</a>`);
+      expect(readmeSource).not.toHaveProperty('externalHref');
+      expect(verbatimClaim).not.toContain('<q');
+      expect(verbatimClaim).toContain(`href="${literalSource.page}#L5"`);
+      expect(verbatimClaim).toContain(`href="${base}/${specPath}#L5-L10" rel="external noreferrer"`);
+      expect(hosted.files.get(literalSource.page)).toMatch(/id="L5"[^>]*>The widget SHALL retain the entire condition\./u);
+      expect(scanDossierPage(hosted.files.get(literalSource.page)!).quotes.map(quote => quote.text)).toEqual([specText]);
+      expect(landing).toContain('>Safe opening.</q>');
+      expect(hosted.machine.quotations).toEqual(ordinary.machine.quotations);
+      expect(hosted.machine.sourceNavigation).toEqual({ host: 'github', repository: 'declared', availability: null });
+      expect(ordinary.machine).not.toHaveProperty('sourceNavigation');
+      const identities = (view: Doc) => view.sources.map((source: Doc) => [source.sourceId, source.anchor]);
+      expect(identities(hosted.machine)).toEqual(identities(ordinary.machine));
+      expect(hosted.report.quotations).toEqual(ordinary.report.quotations);
+      expect(hosted.report.sources).toEqual({ admitted: 4, excluded: 1 });
+      const leaves = (files: ReadonlyMap<string, string>) => html(files).map(([file]) => file).filter(file => file.startsWith('sources/') && file !== 'sources/index.html');
+      expect(leaves(ordinary.files)).toHaveLength(4);
+      expect(leaves(hosted.files)).toEqual(leaves(ordinary.files));
+      expect(hosted.machine.sources.map((source: Doc) => source.page)).toEqual(ordinary.machine.sources.map((source: Doc) => source.page));
+      expect(hosted.manifest.pages.map(page => page.path)).toEqual(ordinary.manifest.pages.map(page => page.path));
+      expect(hosted.packet.pages).toEqual(ordinary.packet.pages);
+      expect(hosted.packet.sha256).not.toBe(ordinary.packet.sha256);
+      expect(hosted.packet.bytes).toContain('Check that each citation reaches its screened local exact source');
+      expect(hosted.packet.bytes).toContain('Use the literal links in the packet. Host availability is Unknown.');
+      expect(ordinary.packet.bytes).toContain('The cited spans are on the source pages under sources/');
+      for (const projection of [ordinary, hosted]) {
+        expect(projection.files.has('contents.html')).toBe(false);
+        expect(projection.packet.bytes).toContain('Flag status-like colour on navigation items');
+      }
+      expect(hosted.newcomer.pages).toEqual(ordinary.newcomer.pages);
+      expect(hosted.newcomer.pages).toContain('sources/index.html');
+      expect(hosted.newcomer.sha256).not.toBe(ordinary.newcomer.sha256);
+      const hostedReading: Doc = JSON.parse(hosted.newcomer.bytes);
+      const ordinaryReading: Doc = JSON.parse(ordinary.newcomer.bytes);
+      expect(hostedReading.format).toBe('polaris-dossier-newcomer-packet/2');
+      expect(hostedReading.questions.map((question: Doc) => question.depth)).toEqual([1, 1, 1, 2, 3, 2, 1]);
+      expect(hostedReading.questions).toEqual(ordinaryReading.questions);
+      for (const [index, depth] of [1, 2].entries()) {
+        expect(hostedReading.readingDepth.copies[index].depth).toBe(depth);
+        expect(hostedReading.readingDepth.copies[index].files.map((file: Doc) => file.path))
+          .toEqual(ordinaryReading.readingDepth.copies[index].files.map((file: Doc) => file.path));
+      }
+      expect(hostedReading.region.excluded).toContain('the Sources index records screened local source pages and unverified GitHub links. Read the packet pages only');
+      expect(ordinaryReading.region.excluded).toContain("the source pages under sources/ quote admitted text of the project's files");
+      const denominator = 8;
+      for (const result of [ordinary, hosted]) {
+        const scanned = html(result.files).reduce((count, [, page]) => count + scanDossierPage(page).quotes.length, 0);
+        expect(scanned).toBe(denominator);
+        expect(result.evaluation.fidelity.quotes).toMatchObject({ denominator, exact: denominator, failures: [] });
+      }
+    } finally {
+      ({ origin, commit } = saved);
+    }
+  });
+
+  it('uses the canonical locator recorded by ordinary offline init even for an earlier draft', async () => {
+    const directory = tempDir('dossier-host-init-');
+    const clone = consentedClone(origin, commit, path.join(directory, 'repo'));
+    const locators = [
+      ['https://github.com/Example/Kestrel.git', 'github.com/example/kestrel', true],
+      ['ssh://fixture-user@github.com/Example/Kestrel.git', 'github.com/example/kestrel', true],
+      ['fixture-user@github.com:Example/Kestrel.git', 'github.com/example/kestrel', true],
+      ['http://github.com/Example/Kestrel', 'github.com/example/kestrel', true],
+      ['https://github.com:8443/Example/Kestrel', 'github.com/example/kestrel', true],
+      ['https://www.github.com/Example/Kestrel', 'github.com/example/kestrel', true],
+      ['https://git.example/Example/Kestrel', 'git.example/example/kestrel', false],
+    ] as const;
+    for (const [index, [url, canonical, hosted]] of locators.entries()) {
+      const initialized = await initRun(
+        { clone, url, visibility: 'public', configText: renderConfig('claude-opus-5-5'), stateRoot: path.join(directory, `state-${index}`) },
+        { sources: sources(), now: () => NOW, runId: () => RUN_ID },
+      );
+      if (!initialized.ok) throw new Error(initialized.refusal.reason);
+      const { run } = initialized.report;
+      const recordPath = path.join(run, 'run.json');
+      const recorded = fs.readFileSync(recordPath, 'utf8');
+      const [host, owner, repo] = canonical.split('/');
+      expect(JSON.parse(recorded).subject.repository).toEqual({ url: canonical, repositoryId: `${owner}-${repo}`, role: 'observed-source' });
+      expect(recorded).not.toContain(url);
+      expect(recorded).not.toMatch(/fixture-user|:8443|www\.github\.com/u);
+      const doc = draft();
+      expect(doc.schemaVersion).toBe('polaris-dossier-local-draft-v2');
+      const checked = await checkFixtureDraft(run, doc);
+      if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(JSON.stringify(checked));
+      const captured = capturing();
+      const result = await renderRun(run, renderDeps({ renderer: captured.renderer }));
+      if (!result.ok) throw new Error(result.refusal.reason);
+      expect(captured.inputs.length).toBeGreaterThan(0);
+      expect(captured.inputs.every(input => input.local.sourceLocator === canonical)).toBe(true);
+      expect(fs.readFileSync(recordPath, 'utf8')).toBe(recorded);
+      const files = readSite(result.report.site);
+      const sourcePages = [...files.keys()].filter(file => file.startsWith('sources/'));
+      const pinnedLink = `https://${host}/${owner}/${repo}/blob/${commit}/src/kestrel.c#L2-L3`;
+      const machine = JSON.parse(files.get('machine.json')!);
+      if (hosted) {
+        expect(sourcePages.filter(file => file !== 'sources/index.html')).toHaveLength(2);
+        expect(machine.sources.every((source: Doc) => sourcePages.includes(source.page) && source.fragment === 'exact-text')).toBe(true);
+        expect(files.get('index.html')).toContain(pinnedLink);
+        expect(machine.sourceNavigation).toEqual({ host: 'github', repository: 'declared', availability: null });
+      } else {
+        expect(sourcePages.filter(file => file !== 'sources/index.html')).toHaveLength(2);
+        expect(files.get('index.html')).not.toContain(pinnedLink);
+        expect(machine).not.toHaveProperty('sourceNavigation');
+      }
+    }
+  });
+
+  it('checks a newcomer citation against a real marked read in both source projections', async () => {
+    const extendedId = 'paired-review-target';
+    const section = `<section id="${extendedId}"><h3>Example cited section</h3></section>`;
+    const wrapper = '<div class="depth" data-depth="2">';
+    const wrappedParagraph = new RegExp(`<div class="depth" data-depth="2">(?=<p[^>]*id="block-p2")`, 'u');
+    for (const [locator, hosted] of [['git.example/example/kestrel', false], ['github.com/example/kestrel', true]] as const) {
+      const doc = {
+        ...draft(), schemaVersion: 'polaris-dossier-local-draft-v21',
+        thesisBasis: 'stated', model: { elements: [], relationships: [] },
+        hero: { omitted: { id: 'hero-why', label: 'inferred', basis: 'source', text: 'No one figure leads this tour.',
+          citations: [cite('c-hero', 'src/kestrel.c', 1, 1)], quotations: [] } },
+        figurePlan: [{ home: { kind: 'overview' }, omitted: 'The overview reads as prose.' },
+          { home: { kind: 'section', target: 'core-ideas' }, omitted: 'The section reads as prose.' }],
+      };
+      const run = await prepared(doc, true, [{ blockId: 'hero-why', verdict: 'supported', spanIds: [], reason: 'The span supports it.', quotations: [] }],
+        { repositoryLocator: locator, verdict: verdict => { verdict.blockSupport.at(-1).spanIds = verdict.inventoryAccuracy[0].spanIds; } });
+      const deps = renderDeps();
+      // The real renderer wraps blocks, while the newcomer checker addresses sections. Give it one controlled section
+      // immediately outside, then inside, the real wrapper without changing the markup the renderer puts in it.
+      const renderWithTarget = async (inside: boolean) => {
+        const result = await renderRun(run, renderDeps({ renderer: input => {
+          const site = renderLocalDossier(input);
+          const files = new Map(site.files);
+          const landing = files.get('index.html')!;
+          expect(landing.match(wrappedParagraph)).not.toBeNull();
+          files.set('index.html', landing.replace(wrappedParagraph, inside ? wrapper + section : section + wrapper));
+          return { ...site, files };
+        } }));
+        if (!result.ok) throw new Error(result.refusal.reason);
+        return readSite(result.report.site);
+      };
+      const first = await renderWithTarget(false);
+      const handoff = await sessionPrompt(run, { role: 'review', kind: 'newcomer' }, deps);
+      if (!handoff.ok) throw new Error(handoff.refusal.reason);
+      const verdictPath = path.join(handoff.report.directory, 'verdict.json');
+      const packetOf = (files: ReadonlyMap<string, string>) => {
+        const built = buildNewcomerPacket({ run, runId: RUN_ID, pinnedRevision: commit, files });
+        if (!built.ok) throw new Error(built.reason);
+        expect(built.depthMarked).toBe(true);
+        return built;
+      };
+      const firstPacket = packetOf(first);
+      const writeAnswers = (packetSha256: string) => fs.writeFileSync(verdictPath, JSON.stringify({
+        schema: 'polaris-dossier-newcomer-answers/1', packetSha256, sessionId: 'newcomer-depth-pair',
+        answers: (JSON.parse(firstPacket.bytes).questions as { id: string }[]).map(({ id }) => id === 'purpose'
+          ? { questionId: id, kind: 'answered', text: 'The paired fixture shows a purpose.', citations: [{ page: 'index.html', sectionId: extendedId }], attemptedPaths: ['index.html'] }
+          : { questionId: id, kind: 'cannot-answer', reason: 'The fixture exercises one citation.', attemptedPaths: ['index.html'] }),
+      }));
+      writeAnswers(firstPacket.sha256);
+      const accepted = await reviewCheck(run, { kind: 'newcomer' }, deps);
+      expect(accepted).toMatchObject({ ok: true, report: { outcome: 'validated', observed: { citationsResolve: true } } });
+      const launched = await launchForm(run, { role: 'review', kind: 'newcomer', form: 'terminal' }, deps);
+      expect(launched.ok).toBe(true);
+
+      const changed = await renderWithTarget(true);
+      expect(changed.get('review.html')).toContain('Newcomer reader probe: none counts');
+      const changedPacket = packetOf(changed);
+      const projected: Doc = JSON.parse(changedPacket.bytes);
+      expect(changedPacket.sha256).not.toBe(firstPacket.sha256);
+      expect(changedPacket.sections.get('index.html')?.has(extendedId)).toBe(true);
+      expect(changedPacket.depthSections.get(1)?.get('index.html')?.has(extendedId)).toBe(false);
+      expect(changedPacket.pages.filter(file => file.startsWith('sources/'))).toHaveLength(3);
+      expect(changedPacket.sections.get('sources/index.html')?.has('sources')).toBe(true);
+      // The Sources index has no deeper wrapper of its own, so both shorter reads use the original packet page.
+      for (const depth of [1, 2]) {
+        const read = projected.readingDepth.copies.find((copy: Doc) => copy.depth === depth);
+        expect(read.files.some((file: Doc) => file.path === 'sources/index.html')).toBe(false);
+        const sourceIndex = projected.files.find((file: Doc) => file.path === 'sources/index.html');
+        expect(sourceIndex.content).toContain(hosted ? 'Access to the pinned files is unverified' : 'sources counted');
+      }
+      writeAnswers(changedPacket.sha256);
+      const refused = await reviewCheck(run, { kind: 'newcomer' }, deps);
+      expect(refused).toMatchObject({ ok: true, report: { outcome: 'refused', observed: { verdictNamesPacket: true, citationsResolve: false },
+        problems: [{ kind: 'unresolved-reference', at: '$.answers[0].citations[0].sectionId',
+          detail: 'the question purpose is read for 30 seconds, and that read of the page "index.html" does not show the section "paired-review-target"' }] } });
+    }
+  });
+
+  it('reopens the protected archive bytes and puts a GitHub rerender of the earlier draft in a separate revision', async () => {
+    const doc = draft();
+    expect(doc.schemaVersion).toBe('polaris-dossier-local-draft-v2');
+    const run = await prepared(doc, false, [], { repositoryLocator: 'github.com/example/kestrel' });
+    const retained = new Map(['run.json', 'brief.json', 'drafts/rev-0.json'].map(file => [file, fs.readFileSync(path.join(run, file))]));
+    const fixture = fs.readFileSync(new URL('./render-fixtures/prechrome-site.json.gz', import.meta.url));
+    const captured = JSON.parse(gunzipSync(fixture).toString('utf8')) as Record<string, string>;
+    const archivePath = path.join(run, 'site', '0');
+    for (const [name, bytes] of Object.entries(captured)) {
+      const target = path.join(archivePath, name);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, bytes);
+    }
+    const archived = readSite(archivePath);
+    expect(archived.has('contents.html')).toBe(true);
+    const listing = [...archived.keys()].sort().map(file => {
+      const bytes = archived.get(file)!;
+      return [file, Buffer.byteLength(bytes), createHash('sha256').update(bytes).digest('hex')];
+    });
+    // Measured by the unmodified protected renderer at 7ad2b3e2ec0461bcdf2bcc256cbcdbccde0047a7 with this synthetic GitHub run.
+    expect(listing).toHaveLength(27);
+    expect(createHash('sha256').update(JSON.stringify(listing)).digest('hex')).toBe('ce7159cff597a84606503fe00f42ce0e47843f723e0a43cabddc4d1fc8951a41');
+    expect(readLatestSite(run)).toEqual({ ok: true, number: 0, directory: archivePath, files: archived });
+
+    const after = await renderRun(run, renderDeps());
+    if (!after.ok) throw new Error(after.refusal.reason);
+    const current = readLatestSite(run);
+    if (!current.ok) throw new Error(current.reason);
+    expect(current).toMatchObject({ number: 1, directory: after.report.site });
+    expect(after.report.site).toBe(path.join(run, 'site', '1'));
+    expect(readSite(archivePath)).toEqual(archived);
+    for (const [file, bytes] of retained) expect(fs.readFileSync(path.join(run, file))).toEqual(bytes);
+    expect([...current.files.keys()].filter(file => file.startsWith('sources/')))
+      .toEqual([...archived.keys()].filter(file => file.startsWith('sources/')));
+    expect(current.files.has('contents.html')).toBe(false);
+    expect(current.files.get('index.html')).toContain(`https://github.com/example/kestrel/blob/${commit}/src/kestrel.c#L2-L3`);
+    const oldMachine = JSON.parse(archived.get('machine.json')!);
+    const newMachine = JSON.parse(current.files.get('machine.json')!);
+    expect(newMachine.quotations).toEqual(oldMachine.quotations);
+    const sourceIdentities = (machine: Doc) => machine.sources.map((source: Doc) => [source.sourceId, source.anchor]);
+    expect(sourceIdentities(newMachine)).toEqual(sourceIdentities(oldMachine));
   });
 
   it('lands every ranged reading citation on its first kept line and keeps the unranged fallback', async () => {
@@ -4467,7 +4794,7 @@ describe('the operator pillar map (v28)', () => {
     const saved = { origin, commit, fixturePolicy };
     const withProfileRepo = async (
       filesToWrite: Record<string, string>,
-      options: { readonly mode?: 'reviewed-covered' | 'typed-section' | 'pillar-fallback' | 'pre-v28' } = {},
+      options: { readonly mode?: 'reviewed-covered' | 'typed-section' | 'pillar-fallback' | 'pre-v28'; readonly repositoryLocator?: string } = {},
     ) => {
       const mode = options.mode ?? 'typed-section';
       const repo = path.join(tempDir('dossier-profile-origin-'), 'repository');
@@ -4509,7 +4836,7 @@ describe('the operator pillar map (v28)', () => {
             }
           },
         })
-        : await prepared(doc, false);
+        : await prepared(doc, false, [], { repositoryLocator: options.repositoryLocator });
       return renderedPillars(run);
     };
     try {
@@ -4522,7 +4849,7 @@ describe('the operator pillar map (v28)', () => {
           shared: { frames: [{ name: 'run', file: 'src/app.ts' }, { name: 'parse', file: 'src/parser.ts' }] },
           profiles: [{ type: 'sampled', unit: 'milliseconds', samples: [[0, 1]], weights: [25] }],
         }),
-      });
+      }, { repositoryLocator: 'github.com/example/kestrel' });
       expect(valid.machine.profileFlamegraphs).toMatchObject({
         rule: { id: 'committed-profile', version: 1 },
         state: 'drawn',
@@ -4537,6 +4864,14 @@ describe('the operator pillar map (v28)', () => {
       expect(valid.overview).toContain('Flamegraph: profile as committed in docs/profiles/cpu.folded.txt');
       expect(valid.overview).toContain('<svg class="flamegraph-drawing"');
       expect(valid.overview).not.toContain('<script');
+      const citedCode = valid.machine.sources.find((source: Doc) => source.anchor.pathLabel === 'src/kestrel.c');
+      const pinnedCode = `https://github.com/example/kestrel/blob/${commit}/src/kestrel.c`;
+      expect(citedCode).toMatchObject({ fragment: 'exact-text', externalHref: pinnedCode });
+      expect(valid.overview).toContain(`href="${citedCode.page}#L2"`);
+      expect(valid.overview).toContain(`href="${pinnedCode}#L2-L3" rel="external noreferrer"`);
+      expect(valid.files.get(citedCode.page)).toMatch(/id="L2"[^>]*>/u);
+      expect(valid.overview).not.toContain(`https://github.com/example/kestrel/blob/${commit}/docs/profiles/`);
+
 
       // 2. Absent profile data (and set-apart-only test fixtures) -> omitted with no-profile-data reason.
       const absent = await withProfileRepo({ 'tests/fixtures/sample.folded.txt': 'main;test_only 10\n' });

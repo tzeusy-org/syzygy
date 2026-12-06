@@ -1,0 +1,62 @@
+--- A-414 profile flamegraphs REQ-polaris-generation-034
++++ candidate REQ-polaris-generation-034
+@@ -38,0 +39,10 @@
++
++**Pinned GitHub source navigation.** In an ordinary operator-agent render, Syzygy SHALL select GitHub navigation from the run's declared repository locator already stored at `subject.repository.url`. The normal ordinary run entry stores the canonical `github.com/<owner>/<repo>` produced by REQ-polaris-generation-046 when the declared locator normalises to it. The original transport, port, user information admitted by that rule, `www.` prefix and clone suffix discarded during that normalisation SHALL have no bearing on render selection. Syzygy SHALL leave acquisition, normalisation and stored identity as defined by REQ-polaris-generation-046. Render SHALL choose the projection using only the recorded locator and build its links using the already verified pin. It SHALL neither retain the raw acquisition spelling nor perform another lookup. The display helper admits the exact two-component bare and HTTPS stored forms for that host, with an optional `.git` suffix, when such a literal reaches the display boundary. Every ordinary run keeps its existing record validation. The helper SHALL refuse raw stored values with other transports, ports, user information, other hosts, queries, fragments or further path components. An ineligible locator retains the predecessor's screened source pages, line highlighting and machine output. Provider mode and the explicitly selected Lean form are outside this amendment. A new ordinary render SHALL use the run's recorded brief and selected checked draft, including a brief or draft issued before this change. Reopening a saved site SHALL return its installed archive bytes. A new render SHALL write a separate site revision and preserve the earlier archive, recorded brief and checked draft.
++
++In the GitHub projection Syzygy SHALL emit one `sources/index.html` and retain the screened exact-source pages needed to fulfil REQ-polaris-generation-004 and RFC7-13 and RFC7-14. The local evidence link on each admitted citation SHALL reach its owning exact source in one step, even when the reading block carries no inline quotation. It SHALL land on the first admitted line of the selected interval and preserve exact bytes, original coordinates and continuations where the interval crosses a source piece. The qualifying text and required verbatim OpenSpec requirements and scenarios SHALL remain available through their screened local owner. Section, figure and task-route source links retain the corresponding local scope. This projection SHALL use only material the ordinary checked render already admits. A required text withheld or unavailable under existing authority SHALL retain the applicable local Unknown or exclusion.
++
++Optional GitHub navigation SHALL use `https://github.com/<owner>/<repo>/blob/<full pinned commit>/<encoded path>`. Encode each original path segment separately and preserve the separators. A link representing only a file MAY omit the fragment. For a checked interval append `#L<a>` for one line or `#L<a>-L<b>` for an inclusive range. Distinct intervals for a numbered citation SHALL each retain their external destination. The supplemental links SHALL name GitHub and be keyboard reachable. An external destination requires a blob Syzygy read, re-hashed and admitted in full at the pinned revision. A line fragment still opens the whole file resource. A partially admitted blob SHALL have no external destination even when a citation covers surviving lines. The surviving local citation preserves its original coordinates and the withholding count. Retain verified inline quotations and their byte spans. A wholly withheld or unavailable blob SHALL have no source link. Its reason remains visible where the path itself is admissible. When screening withholds a path, no row or destination SHALL identify it. Apply each existing Unknown and exclusion rule without weakening SEC-5.
++
++The sources index SHALL render a table with one row per named file, its admitted local source or source-part destinations or disclosed exclusion, any eligible pinned file link, and links back to the dossier pages that cite it. Its citing-page counts SHALL count the original rendered evidence occurrences. A walk overlay or a supplemental link that repeats an existing citation SHALL leave these counts unchanged. A cited path's name-index home retains its local source destination. Each admitted machine source SHALL retain its original source identifier and RFC7-10 anchor and identify its local exact-text destination. A fully admitted machine source with a valid host URL additionally carries that file URL. Each quote retains its original bytes, source identifier, byte range and target state. Navigation has no effect on claim identity or fidelity standing. The host repository is the run's declaration, Inferred, and its remote availability is Unknown. The recorded pin identifies the local evidence. The existence of remote objects and correspondence of their bytes to that evidence are Unknown. Syzygy SHALL perform no host lookup or request. External destinations carry no remote-load element.
++
++The Sources index and supplemental links qualify earlier rendering comparisons for a new GitHub render. Compare other earlier byte and evidence obligations within the same navigation projection. The predecessor rendering remains in force for an ineligible locator.
+@@ -2693 +2703 @@
+-  contracts: [RFC2-23, RFC2-24, RFC5-17, RFC7-2, RFC7-9, RFC7-10, RFC7-13, RFC7-19, RFC7-20, RFC7-33, RFC7-34, RFC4-19, RFC5-14, RFC2-9, RFC7-28, RFC9-38, RFC9-27, RFC9-44]
++  contracts: [RFC2-23, RFC2-24, RFC5-17, RFC7-2, RFC7-9, RFC7-10, RFC7-13, RFC7-14, RFC7-19, RFC7-20, RFC7-33, RFC7-34, RFC4-19, RFC5-14, RFC2-9, RFC7-28, RFC9-38, RFC9-27, RFC9-44]
+@@ -2697 +2707 @@
+-  parent_requirements: [REQ-polaris-generation-002, REQ-polaris-generation-003, REQ-polaris-generation-004, REQ-polaris-generation-006, REQ-polaris-generation-012, REQ-polaris-generation-019, REQ-polaris-generation-025, REQ-polaris-generation-033, REQ-polaris-generation-014, REQ-polaris-generation-035, REQ-polaris-generation-036]
++  parent_requirements: [REQ-polaris-generation-002, REQ-polaris-generation-003, REQ-polaris-generation-004, REQ-polaris-generation-006, REQ-polaris-generation-012, REQ-polaris-generation-019, REQ-polaris-generation-025, REQ-polaris-generation-033, REQ-polaris-generation-014, REQ-polaris-generation-035, REQ-polaris-generation-036, REQ-polaris-generation-046]
+@@ -4185,0 +4196,27 @@
++
++#### Scenario: An exact GitHub locator and immutable path
++- **WHEN** the run's bound locator names GitHub in a supported shape and the screened, reverified blob is fully admitted
++- **THEN** each checked citation interval has its pinned file destination using the full revision, individually encoded path segments and exact inclusive line fragment
++- **AND** ordinary offline init records the same canonical GitHub locator across admitted acquisition spellings that normalise to it, and render of an earlier draft uses that canonical locator
++- **AND** the display helper refuses ineligible raw stored literals and the non-GitHub projection keeps the predecessor's source pages
++
++#### Scenario: A screened file stays local and a wholly withheld file stays unlinked
++- **WHEN** a cited blob contains a withheld line while a distinct cited span survives, and another blob is wholly withheld
++- **THEN** the surviving citation reaches its original line on its screened local source page in one step, including when the claim has no written quote, and an independently quoted surviving span keeps its original byte range
++- **AND** no external link addresses either blob and the dossier discloses what screening withheld within its existing visibility rules
++
++#### Scenario: The sources table preserves exact reading and optional host navigation
++- **WHEN** a GitHub render's named sources include admitted, partially admitted and wholly withheld files
++- **THEN** the single sources index names each admissible path once, records its appropriate access or exclusion and links back to its citing pages
++- **AND** the machine record preserves each admitted source identity, points to the corresponding local exact-text anchor and records an external URL only for a fully admitted source
++- **AND** a reading claim without its own quote reaches the screened verbatim OpenSpec requirement and scenario in one step, with the complete qualifying text available and original source-piece continuation preserved
++- **AND** a section and its figure walk retain the same scoped local evidence, the walk leaves the source-index counts unchanged, and optional pinned navigation contributes no additional evidence occurrence
++
++#### Scenario: An unrecognised host keeps exact source rendering
++- **WHEN** the same draft and bytes render through the unrecognised-locator branch, or through the provider's own projection
++- **THEN** the applicable predecessor output stays byte-identical
++
++#### Scenario: Reopen an archive and separately request a render
++- **WHEN** an ordinary GitHub run has an installed site archive and its checked draft predates this requirement
++- **THEN** reopening that site returns its exact archived files
++- **AND** a new render of that same draft writes a separate site revision with the GitHub projection, preserving the saved archive, brief, checked draft and evidence identities
+--- A-413 page chrome REQ-polaris-generation-035
++++ candidate REQ-polaris-generation-035
+@@ -33,0 +34,4 @@
++
++For the GitHub projection under REQ-polaris-generation-034, the rendered-design packet SHALL check the one-step screened local cite and required verbatim paths, the source index and its disclosures and the optional pinned external link literals. The packet SHALL use every actual rendered HTML page outside the review-status region as its page-review population and include the machine view outside its existing review-status member. The criteria SHALL ask only about the packet's own destinations and disclosure. Host access remains Unknown. The evidence packet and the independent fidelity judgment retain their existing identities and inputs. The screen and the exact-quote evaluator retain their rules. The exact-quote population consists of the quotation elements on the rendered pages, including verified inline quotes and the local exact-source blocks. A non-GitHub packet retains its existing source criteria.
++
++The newcomer packet for the GitHub projection SHALL include the rendered Sources index and use the existing reading-page population and depth rules. It SHALL describe the index as a record of screened local source pages with unverified GitHub destinations. The reader SHALL use only the packet's own pages. When the index carries no depth wrapper requiring a shorter copy, its whole packet page applies at that depth. A citation whose section is omitted from the assigned read SHALL be refused under the existing depth rule. The host projection changes the reading bytes and their packet digest. A receipt remains bound to the packet it reviewed.
+@@ -352,0 +357,7 @@
++
++#### Scenario: Host review packets count the pages emitted
++- **WHEN** the same synthetic claims and screened sources render with a recognised host and with ordinary source pages
++- **THEN** the host design packet names its actual rendered pages and checks local citation and verbatim reachability, the source index, the pinned-link literals and the withholding disclosures
++- **AND** inline and local leaf quote elements count in the exact-quote evaluator, verified quote and source identities are unchanged, and host availability is Unknown
++- **AND** the newcomer packet keeps its questions and reading depths and contains the Sources index with screened local source pages and unverified destinations
++- **AND** a shorter read uses the complete index where it has no shorter copy and refuses a cited section removed from the assigned read even when the answer names that packet's digest

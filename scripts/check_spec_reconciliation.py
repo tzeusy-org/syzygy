@@ -4586,6 +4586,18 @@ FLAMEGRAPH_COUNT_PREFIX = f"{FLAMEGRAPH_COUNT_SCOPE} effective, Polaris has "
 FLAMEGRAPH_REPLACES = (POLARIS_ID + "034",)
 FLAMEGRAPH_SUBJECTS = {FLAMEGRAPH_SPEC: "df226a1749c117fe595df1797b273762467e9d6a3645a3bad365d5222052eab9"}
 
+HOST_CITATIONS_CHANGE = "dossier-host-citations"
+HOST_CITATIONS_HOME = f"{CHANGES}/{HOST_CITATIONS_CHANGE}"
+HOST_CITATIONS_SPEC = f"{HOST_CITATIONS_HOME}/proposed/polaris-generation/spec.md"
+HOST_CITATIONS_UNION = f"{HOST_CITATIONS_HOME}/GOVERNING-DEPENDENCIES.json"
+HOST_CITATIONS_TAG = "polaris-dossier-host-citations-v2.101"
+HOST_CITATIONS_STATUS_PREFIX = f"[Dossier host citation amendment 2.101]({HOST_CITATIONS_HOME})"
+HOST_CITATIONS_INDEX_PREFIX = f"| [`{HOST_CITATIONS_CHANGE}`](changes/{HOST_CITATIONS_CHANGE}) |"
+HOST_CITATIONS_COUNT_SCOPE = "With the dossier host citation version"
+HOST_CITATIONS_COUNT_PREFIX = f"{HOST_CITATIONS_COUNT_SCOPE} effective, Polaris has "
+HOST_CITATIONS_REPLACES = (POLARIS_ID + "034", POLARIS_ID + "035")
+HOST_CITATIONS_SUBJECTS = {HOST_CITATIONS_SPEC: "295dfe30c9f02f25746a09bd964d7842ac87014711ed0ecde430bbc550560d1e"}
+
 
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
@@ -7178,6 +7190,66 @@ def flamegraph_delta(root, findings):
     return added
 
 
+def is_host_citations_row(line):
+    return _is_reviewed_version_row(line, HOST_CITATIONS_TAG, HOST_CITATIONS_SUBJECTS)
+
+
+def host_citations_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_host_citations_row(line)]
+
+
+def host_citations_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), HOST_CITATIONS_TAG,
+                                    HOST_CITATIONS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def host_citations_binding(root):
+    """Apply the frozen citation and reader amendment after profile flamegraphs."""
+    return _reviewed_version_binding(
+        root, host_citations_rows(root), host_citations_disposition,
+        version_tag=HOST_CITATIONS_TAG, subjects_map=HOST_CITATIONS_SUBJECTS, spec=HOST_CITATIONS_SPEC,
+        predecessor=flamegraph_binding, predecessor_label="v2.100 dossier profile flamegraphs",
+        version="v2.101", label="dossier host citations",
+    )
+
+
+def host_citations_delta(root, findings):
+    """Count after flamegraphs' REQ-034 and page chrome's retained REQ-035."""
+    chrome, _records, _subjects = pchrome_binding(root)
+    flamegraphs, _records, _subjects = flamegraph_binding(root)
+    current, separate = {}, {}
+    for ident, baseline in zip(HOST_CITATIONS_REPLACES, (flamegraphs, chrome), strict=True):
+        for row in _polaris_blocks_manual(baseline or ""):
+            if row["section"] == "MODIFIED" and tuple(row["ids"]) == (ident,):
+                current[ident] = {"name": row["name"], "scenarios": row["scenarios"]}
+        for section, ids, name, scenarios in _polaris_blocks_regex(baseline or ""):
+            if section == "MODIFIED" and tuple(ids) == (ident,):
+                separate[ident] = {"name": name, "scenarios": scenarios}
+    if set(current) != set(HOST_CITATIONS_REPLACES) or current != separate:
+        findings.append("POLARIS dossier host citations: exact predecessor members are unavailable")
+        return 0
+    successor = read_text(root, HOST_CITATIONS_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, HOST_CITATIONS_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, HOST_CITATIONS_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier host citations: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier host citations: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -8588,6 +8660,14 @@ def check_outcomes(root, report):
         subjects_seen += len(FLAMEGRAPH_SUBJECTS)
     r1 += flamegraph_records
     r2 += flamegraph_subjects
+    host_spec, host_records, host_subjects = host_citations_binding(root)
+    if host_citations_disposition(root, host_citations_rows(root)):
+        records += 2
+    elif host_spec is not None or host_records or host_subjects:
+        records += 1
+        subjects_seen += len(HOST_CITATIONS_SUBJECTS)
+    r1 += host_records
+    r2 += host_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -10709,6 +10789,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, flamegraph_spec, FLAMEGRAPH_REPLACES)
             pa += extra_a
             pb += extra_b
+        host_spec, host_records, host_subjects = host_citations_binding(root)
+        findings += host_records + host_subjects
+        if host_spec is not None:
+            a, extra_a = compose_figure_by_id(a, host_spec, HOST_CITATIONS_REPLACES)
+            b, extra_b = compose_figure_by_name(b, host_spec, HOST_CITATIONS_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -11221,6 +11308,13 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, flamegraph_spec, FLAMEGRAPH_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier profile flamegraphs: selected census projections disagree")
+        selected_population = by_id
+    host_spec, _records, _subjects = host_citations_binding(root)
+    if host_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, host_spec, HOST_CITATIONS_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, host_spec, HOST_CITATIONS_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier host citations: selected census projections disagree")
         selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
@@ -11747,6 +11841,8 @@ def polaris_expected(root, findings):
         n_scen += pchrome_delta(root, findings)
     if flamegraph_binding(root)[0] is not None:
         n_scen += flamegraph_delta(root, findings)
+    if host_citations_binding(root)[0] is not None:
+        n_scen += host_citations_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -12173,6 +12269,11 @@ def check_generated(root, pop, report):
     flamegraph_spec, _records, _subjects = flamegraph_binding(root)
     if flamegraph_spec is not None:
         files += tracked(root, FLAMEGRAPH_HOME)
+    if host_citations_binding(root)[0] is not None:
+        # The reverse-reference inventory records historical IDs without declaring dependencies.
+        impact_inventory = f"{HOST_CITATIONS_HOME}/IMPACT-CENSUS.json"
+        files += [path for path in tracked(root, HOST_CITATIONS_HOME) if path != impact_inventory]
+    host_citations_spec = read_text(root, HOST_CITATIONS_SPEC)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -12297,7 +12398,8 @@ def check_generated(root, pop, report):
                         (newcomer_spec, NEWCOMER_UNION),
                         (ndepth_spec, NDEPTH_UNION),
                         (pchrome_spec, PCHROME_UNION),
-                        (flamegraph_spec, FLAMEGRAPH_UNION)):
+                        (flamegraph_spec, FLAMEGRAPH_UNION),
+                        (host_citations_spec, HOST_CITATIONS_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -12368,6 +12470,26 @@ def visible_route_lines(text, *, keep_fence_breaks=False):
                 yield ""
             continue
         yield line
+
+
+def host_citations_route_findings(status, index_rows, identity):
+    status_routes = scoped_route_lines(status, (HOST_CITATIONS_STATUS_PREFIX,))
+    if identity is None:
+        if status_routes or any("Agent adoption" in row or HOST_CITATIONS_TAG in row for row in index_rows):
+            return ["Dossier host citations are described as adopted while they are not in force"]
+        if len(index_rows) == 1 and not re.search(r"\| \*\*Candidate\.\*\* [^|]*adoption pending", index_rows[0]):
+            return [f"`{OPENSPEC_README}` does not route pending dossier host citations as a candidate"]
+        return []
+
+    problems = []
+    ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+    adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{HOST_CITATIONS_TAG}`. |"
+    if len(index_rows) != 1 or not index_rows[0].startswith(HOST_CITATIONS_INDEX_PREFIX) or adoption_cell not in index_rows[0]:
+        problems.append(f"`{OPENSPEC_README}` does not route dossier host citations to their adoption and tag")
+    if AGENT_ADOPTIONS not in status or status_routes != [
+            f"{HOST_CITATIONS_STATUS_PREFIX} is agent-adopted in {identity}."]:
+        problems.append(f"`{STATUS}` does not route dossier host citations to {identity}")
+    return problems
 
 
 def check_routes(root, pop, report):
@@ -13907,6 +14029,11 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in flamegraph_fields) or any(
                 "Agent adoption" in line for line in flamegraph_index_rows):
             findings.append("The dossier profile flamegraphs is described as adopted while it is not in force")
+    host_spec, _records, _subjects = host_citations_binding(root)
+    if HOST_CITATIONS_CHANGE in changes:
+        examined += 2
+        host_identity = host_citations_rows(root)[0][0] if host_spec is not None else None
+        findings += host_citations_route_findings(status, rows.get(HOST_CITATIONS_CHANGE, []), host_identity)
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -14102,6 +14229,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        host_count = scoped_route_lines(status, (HOST_CITATIONS_COUNT_SCOPE,))
+        if host_spec is not None:
+            if host_count != [f"{HOST_CITATIONS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier host citation census")
+            want = (want[0], str(int(want[1]) - host_citations_delta(root, findings)))
+        elif host_count:
+            findings.append(f"`{STATUS}` declares a dossier host citation census while it is not in force")
         if flamegraph_spec is not None:
             if scoped_route_lines(status, (FLAMEGRAPH_COUNT_SCOPE,)) != [
                     f"{FLAMEGRAPH_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -15023,6 +15157,9 @@ def check_row_pins(root, report):
         if FLAMEGRAPH_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, FLAMEGRAPH_TAG, "dossier profile flamegraphs"):
                 findings.append(failure)
+        if HOST_CITATIONS_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, HOST_CITATIONS_TAG, "dossier host citations"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -15193,7 +15330,8 @@ def inputs(root):
               REPORT_UNION, *REPORT_SUBJECTS, NEWCOMER_UNION, *NEWCOMER_SUBJECTS,
               NDEPTH_UNION, *NDEPTH_SUBJECTS,
               PCHROME_UNION, *PCHROME_SUBJECTS,
-              FLAMEGRAPH_UNION, *FLAMEGRAPH_SUBJECTS}
+              FLAMEGRAPH_UNION, *FLAMEGRAPH_SUBJECTS,
+              HOST_CITATIONS_UNION, *HOST_CITATIONS_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -23553,6 +23691,45 @@ def flamegraph_cases(tmp, witnesses, failures):
     )
 
 
+def host_citations_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-host-citations", member=HOST_CITATIONS_SPEC,
+        tag=HOST_CITATIONS_TAG, is_row=is_host_citations_row, binding=host_citations_binding,
+        count_delta=host_citations_delta, disposition=host_citations_disposition,
+        prior_version="v2.100", is_prior_row=is_flamegraph_row, prior_binding=flamegraph_binding,
+        added=6, old="and its remote availability is Unknown", new="and its remote availability is verified",
+        member_count=2,
+    )
+    if read_text(ROOT, HOST_CITATIONS_SPEC) is None:
+        return
+
+    ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+    candidate = f"{HOST_CITATIONS_INDEX_PREFIX} Pinned citations | **Candidate.** Version and adoption pending. |"
+    adopted = (f"{HOST_CITATIONS_INDEX_PREFIX} Pinned citations | **Agent adoption** A-9905 "
+               f"in {ledger_link}, tag `{HOST_CITATIONS_TAG}`. |")
+    status = f"{AGENT_ADOPTIONS}\n{HOST_CITATIONS_STATUS_PREFIX} is agent-adopted in A-9905."
+    cases = (
+        ("pending-routes", "", candidate, None, None),
+        ("exact-routes", status, adopted, "A-9905", None),
+        ("adopted-index-without-ledger", "", adopted, None, "while they are not in force"),
+        ("adopted-status-without-ledger", status, candidate, None, "while they are not in force"),
+        ("missing-index-adoption", status, candidate, "A-9905", "does not route dossier host citations"),
+        ("wrong-status-adoption", status.replace("A-9905", "A-9906"), adopted, "A-9905",
+         "does not route dossier host citations"),
+    )
+    for case, status_text, index, identity, expected in cases:
+        findings = host_citations_route_findings(status_text, [index], identity)
+        passed = not findings if expected is None else len(findings) == 1 and expected in findings[0]
+        mutant = f"dossier-host-citations-{case}"
+        status_case = case in {"adopted-status-without-ledger", "wrong-status-adoption"}
+        witnesses.append({"mutant": mutant, "path": STATUS if status_case else OPENSPEC_README,
+                          "old": status if status_case else candidate, "new": status_text if status_case else index,
+                          "expected": expected or "exact route accepted", "failed": findings,
+                          "outcome": ("held" if expected is None else "killed") if passed else "SURVIVED"})
+        if not passed:
+            failures.append(mutant)
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -25050,7 +25227,8 @@ def project_source_example_history(root):
                               and not is_newcomer_row(line.rstrip("\n"))
                               and not is_ndepth_row(line.rstrip("\n"))
                               and not is_pchrome_row(line.rstrip("\n"))
-                              and not is_flamegraph_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_flamegraph_row(line.rstrip("\n"))
+                              and not is_host_citations_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -25077,7 +25255,8 @@ def project_source_example_history(root):
                 REPORT_STATUS_PREFIX, REPORT_COUNT_SCOPE, NEWCOMER_STATUS_PREFIX, NEWCOMER_COUNT_SCOPE,
                 NDEPTH_STATUS_PREFIX, NDEPTH_COUNT_SCOPE,
                 PCHROME_STATUS_PREFIX, PCHROME_COUNT_SCOPE,
-                FLAMEGRAPH_STATUS_PREFIX, FLAMEGRAPH_COUNT_SCOPE)
+                FLAMEGRAPH_STATUS_PREFIX, FLAMEGRAPH_COUNT_SCOPE,
+                HOST_CITATIONS_STATUS_PREFIX, HOST_CITATIONS_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -25091,7 +25270,8 @@ def project_source_example_history(root):
                                                        LEAN_DOSSIER_INDEX_PREFIX, TECH_CRITIQUE_INDEX_PREFIX,
                                                        COST_LEDGER_INDEX_PREFIX, ASK_INDEX_PREFIX, REPORT_INDEX_PREFIX,
                                                        NEWCOMER_INDEX_PREFIX, NDEPTH_INDEX_PREFIX,
-                                                       PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX)) else line
+                                                       PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
+                                                       HOST_CITATIONS_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -25765,6 +25945,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: ndepth_cases(tmp, w, f),
         lambda w, f: pchrome_cases(tmp, w, f),
         lambda w, f: flamegraph_cases(tmp, w, f),
+        lambda w, f: host_citations_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)

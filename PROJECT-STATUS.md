@@ -737,6 +737,11 @@ current behaviour, or is omitted with an explicit reason; earlier schemas before
 mode keep their bytes.
 With the dossier profile flamegraphs version effective, Polaris has 41 requirements and 950 scenarios.
 
+[Dossier host citation amendment 2.101](openspec/changes/dossier-host-citations) is agent-adopted in A-416.
+Eligible ordinary citations retain the screened local evidence route and offer a link to the recorded GitHub pin. Partially admitted files keep the screened local route. The rendered design and newcomer reviews use the emitted site. Saved archive bytes retain their review evidence.
+See the [review disposition](docs/reviews/syzygy-ea4w-7/COMPOSITION-DISPOSITION.md).
+With the dossier host citation version effective, Polaris has 41 requirements and 956 scenarios.
+
 
 **Implementation is in progress.**
 
