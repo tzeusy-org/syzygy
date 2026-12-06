@@ -79,8 +79,10 @@ describe('the newcomer reader probe, end to end with a stand-in reader (version 
     const review = fs.readFileSync(path.join(site, 'review.html'), 'utf8');
     expect(review).toContain('Newcomer reader probe: one counts');
     expect(review).toContain('the reader answered 6 of 7 questions');
-    expect(review).toContain('Newcomer answer, purpose: Stand-in answer to purpose. (from ');
-    expect(review).toContain('Newcomer answer, an uncertainty: Unknown, the reader could not answer: No page names an open question; grade Unknown (not-graded).');
+    expect(review).toContain('Newcomer answer, purpose (read for 30 seconds): Stand-in answer to purpose. (from ');
+    // Version 2.98: the counted answers by read; this fixture's draft marks no reading depth.
+    expect(review).toContain('the reader answered 6 of 7 questions (by read: 30 seconds 3 of 4, 5 minutes 2 of 2, everything 1 of 1, and no page marks a reading depth, so every read was the whole page), each answer');
+    expect(review).toContain('Newcomer answer, an uncertainty (read for 30 seconds): Unknown, the reader could not answer: No page names an open question; grade Unknown (not-graded).');
     expect(review).toContain('; grade Unknown (not-graded)).');
     const index = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
     expect(index).toContain('Newcomer reader probe: one counts');
@@ -96,7 +98,7 @@ describe('the newcomer reader probe, end to end with a stand-in reader (version 
     expect(probe.text).toContain('never blocks the run and never makes it ready');
     const report = JSON.parse(steps[steps.length - 1]!.stdout) as Doc;
     expect(report['reviewsStillRequired']).toEqual(['inventory', 'fidelity review', 'rendered-design review']);
-    expect(report['newcomerProbe']).toContain('by its own answers the reader answered 6 of 7 questions, the rest Unknown, every answer ungraded (Inferred');
+    expect(report['newcomerProbe']).toContain('by its own answers the reader answered 6 of 7 questions (by read: 30 seconds 3 of 4, 5 minutes 2 of 2, everything 1 of 1), the rest Unknown, every answer ungraded (Inferred');
   });
 
   it('knows every session of the run that has seen the project, so none can answer as a newcomer', () => {

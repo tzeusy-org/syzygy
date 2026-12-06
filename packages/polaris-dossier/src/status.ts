@@ -8,6 +8,7 @@ import type { RunConfigRefusal } from './run-config.js';
 import { readRunRecord, type RecordedRunConfig } from './run-record.js';
 import { REVIEW_PACKET_DIR, REVIEW_VERDICT_FILE, REVISION_FILE, RUN_LAYOUT } from './state-directory.js';
 import { isoOf } from './iso-of.js';
+import { NEWCOMER_QUESTION_DEPTH, newcomerReadResults, readResultWords } from './newcomer-depth.js';
 import { costLine, isSessionUsage, sessionUsage } from './session-usage.js';
 import { isRecord, sha256 } from '@syzygy/support';
 import { RUN_TREE_BOUNDS, readBoundedText, readCause } from './run-tree-read.js';
@@ -118,7 +119,7 @@ export function closedCost(file: string): string {
 
 export const NEWCOMER_ADVICE = 'advice only, never a readiness condition; whether these answers count is decided at render, from the pages it renders';
 
-/** The newcomer probe in words, from the latest newcomer check record and its frozen answers (version 2.82). The count is Inferred: it is
+/** The newcomer probe in words, from the latest newcomer check record and its frozen answers (version 2.82; by read since 2.98). The count is Inferred: it is
  * the reader's own, read from the frozen answers only when their bytes still have the digest the check record names, and the answers may
  * be retired at the next render. */
 export function newcomerProbeLine(run: string): string {
@@ -140,7 +141,12 @@ export function newcomerProbeLine(run: string): string {
   const list = isRecord(answers) && Array.isArray(answers['answers']) ? answers['answers'] : undefined;
   if (list === undefined) return `Newcomer reader probe: Unknown; the frozen newcomer answers ${number} cannot be read (${NEWCOMER_ADVICE}).`;
   const answered = list.filter((answer) => isRecord(answer) && answer['kind'] === 'answered').length;
-  return `Newcomer reader probe: newcomer answers ${number} validated when checked; by its own answers the reader answered ${answered} of ${list.length} questions, the rest Unknown, every answer ungraded (Inferred: the reader's own, and retired at the next render if the pages outside the region change; ${NEWCOMER_ADVICE}).`;
+  // Version 2.98: the same answers by read, each question's depth the probe's own.
+  const byRead = readResultWords(newcomerReadResults(list.flatMap((answer) => {
+    const depth = isRecord(answer) && typeof answer['questionId'] === 'string' && Object.hasOwn(NEWCOMER_QUESTION_DEPTH, answer['questionId']) ? NEWCOMER_QUESTION_DEPTH[answer['questionId']]! : undefined;
+    return depth === undefined ? [] : [{ depth, answered: (answer as Record<string, unknown>)['kind'] === 'answered' }];
+  })));
+  return `Newcomer reader probe: newcomer answers ${number} validated when checked; by its own answers the reader answered ${answered} of ${list.length} questions (by read: ${byRead}), the rest Unknown, every answer ungraded (Inferred: the reader's own, and retired at the next render if the pages outside the region change; ${NEWCOMER_ADVICE}).`;
 }
 
 export const NO_RECORD_DEADLINE_PASSED = 'not written, and it will not be: the deadline passed before the run was closed, and close, like every step, refuses after it; the agent usage is therefore not recorded';
