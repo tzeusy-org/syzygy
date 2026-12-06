@@ -21,7 +21,7 @@ visible (RFC3-16). Absent such a record, this contract binds nothing.
 **Package:** module 2 of 5 of the RFC 0010 contract package. Index, clause
 map, lookup rule, package-level integration and deferrals: `README.md`.
 Rationale, amendment history, and violation cases:
-`../../history/RFC-0010-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0010-history.md` (non-normative).
 
 **Serves:** VIS-4 (always-human decision classes), SEC-1..SEC-5; owner
 direction OD-R10-2.
@@ -63,7 +63,7 @@ bounds, at minimum:
 - **prohibited and human-only surfaces** (the VIS-4 always-human classes are
   non-delegable and appear here as a floor, not a choice);
 - the **maximum autonomy level** — levels are an enumerated vocabulary to be
-  fixed at surface specification (e.g. propose-only, materialize work, open
+  fixed at surface specification (e.g. propose-only, commission work, open
   PR, merge, deploy; the enumeration is an explicit open default, §8 q2);
 - allowed **projects, repositories, and paths**;
 - allowed **tools, model/provider classes, and execution profiles** (by
@@ -277,7 +277,7 @@ flowchart LR
 ```
 
 **RFC10-11.** **Bound exhaustion never self-extends.** Reaching any envelope
-bound (budget, time, retries, risk floor) halts further materialization and
+bound (budget, time, retries, risk floor) halts further commission and
 execution under that mission — transition to `paused` or `blocked` with an
 Attention Item — and never silently raises the bound, borrows against
 another mission, or downgrades the required gate set. Partial work already

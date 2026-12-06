@@ -26,7 +26,7 @@ contract binds nothing.
 **Date:** 2026-07-30 (amended through 2026-08-02; compacted and split into a
 package at rev10). **Rationale, amendment history, alternatives, the resolved
 foundation-defect trail, and answered §8 questions:**
-`../../history/RFC-0004-history.md` (non-normative).
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md` (non-normative).
 
 **Serves:** VIS-1, VIS-2, VIS-5, VIS-6, VIS-7; SEC-2, SEC-3, SEC-4, SEC-5;
 architecture.md (typed authority; adapter-mediated externals; the closed
@@ -192,7 +192,7 @@ never renumbered. Only case 5 spans two modules and is held here.*
   supplies the code-element identity obligations and the execution-run
   identity realization RFC1 delegates;
 - the act-assignment rule (RFC1-23);
-- materialization records (RFC1-29) as the warrant join.
+- commission records (RFC1-29) as the warrant join.
 
 **On RFC 0002:**
 
@@ -222,7 +222,7 @@ RFC 0001 or RFC 0002 change is outstanding and none blocks acceptance. The
 trail (the RFC1-29 pinned-intent-revision gap; the RFC1-5 verification-run
 wording; the RFC1-5 execution-run identity licence; the RFC1-6 delegation
 overreach) is preserved with §8 q5's confirmation in
-`../../history/RFC-0004-history.md` §5.
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md` §5.
 
 **Provides to:**
 
@@ -247,7 +247,7 @@ overreach) is preserved with §8 q5's confirmation in
 ## 6. Alternatives considered
 
 Seven rejected alternatives and the three post-draft (review 3) adjustments are
-recorded in `../../history/RFC-0004-history.md` §6. One stays load-bearing for
+recorded in `.syzygy/governance/contracts/candidates/history/RFC-0004-history.md` §6. One stays load-bearing for
 reading a live clause: **first-class VCS entities** (commit/ref nodes) are
 **declined** — commits and PRs serve every current need as evidence artifacts
 and join fields (RFC1-6, RFC1-25) — so this RFC mints no node types, and
@@ -279,7 +279,7 @@ never by delegation to this one.
 
 Numbering is stable across the package; each question's full text lives in the
 module owning its clause, and answered items' reasoning is in
-`../../history/RFC-0004-history.md` §8.
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md` §8.
 
 | # | Subject | State | Lives in |
 |---|---|---|---|

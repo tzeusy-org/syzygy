@@ -25,7 +25,7 @@ contract binds nothing.
 
 **Date:** 2026-07-30 (amended through 2026-08-02; compacted and split into a
 package at rev10). **Rationale, amendment history, alternatives, and answered
-§8 questions:** `../../history/RFC-0007-history.md` (non-normative).
+§8 questions:** `.syzygy/governance/contracts/candidates/history/RFC-0007-history.md` (non-normative).
 
 **Serves:** VIS-1…VIS-7; SEC-2, SEC-3, SEC-4, SEC-5. Implements **owner
 rulings** SDR-13, SDR-14, SDR-15, SDR-16, SDR-17, SDR-18; honors SDR-27 for
@@ -288,7 +288,7 @@ clauses: the **structure/prose governance split** was rejected by the owner
 so RFC1-27's kind list needs no presentation kind. Four further rejected
 alternatives (per-sentence badges; generated prose banned outright; a
 portfolio meta-project; Polaris-local status vocabulary or rollups) are in
-`../../history/RFC-0007-history.md` §6.
+`.syzygy/governance/contracts/candidates/history/RFC-0007-history.md` §6.
 
 ## 7. Deliberately deferred — package-level
 
@@ -319,7 +319,7 @@ portfolio meta-project; Polaris-local status vocabulary or rollups) are in
 
 Numbering is stable across the package and immutable; each open question's full
 text lives in the module owning its clause, and answered items' reasoning is in
-`../../history/RFC-0007-history.md` §8.
+`.syzygy/governance/contracts/candidates/history/RFC-0007-history.md` §8.
 
 | # | Subject | State | Lives in |
 |---|---|---|---|

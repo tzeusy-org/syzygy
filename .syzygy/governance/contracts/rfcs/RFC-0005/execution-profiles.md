@@ -20,7 +20,7 @@ nothing.
 **Package:** module 3 of 3 of the RFC 0005 contract package. Index, clause map,
 lookup rule, package-spanning integration and the package question list:
 `README.md`. Rationale, amendment history, alternatives, and answered §8
-questions: `../../history/RFC-0005-history.md`.
+questions: `.syzygy/governance/contracts/candidates/history/RFC-0005-history.md`.
 
 **Serves:** SEC-3 (observed code untrusted regardless of project ownership),
 VIS-4 (always-human classes), VIS-7/trust floor. Implements owner decision **A5**
@@ -335,7 +335,7 @@ with RFC 0002's corresponding question: option B).** RFC2-24 is amended with a
 unblock or authorize the run — differs from "produce/capture evidence."
 RFC5-18 is amended to render it; **option A is superseded**. The question as
 posed, both options and their consequences, are preserved verbatim at
-`../../history/RFC-0005-history.md` §q3.
+`.syzygy/governance/contracts/candidates/history/RFC-0005-history.md` §q3.
 
 **q4. Destructive-op class closure — OPEN.** RFC5-22's list is now **four**
 enable-able classes — out-of-purpose credential use moved to RFC5-21's

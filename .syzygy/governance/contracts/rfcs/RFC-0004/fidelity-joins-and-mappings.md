@@ -20,7 +20,7 @@ nothing.
 **Package:** module 4 of 4 of the RFC 0004 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
 amendment history, alternatives, and answered §8 questions:
-`../../history/RFC-0004-history.md`.
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md`.
 
 **Serves:** VIS-1, VIS-2, VIS-7; trust-and-evidence.md (staleness; the trust
 floor); architecture.md (the human-triggered loop). Implements **owner rulings**
@@ -341,7 +341,7 @@ Case 5 spans module 2 and this module and is held at the package level
 ## 8. Owner questions
 
 *Package numbering; answered items keep their number and their reasoning is in
-`../../history/RFC-0004-history.md` §8. Full package index: `README.md` §8.*
+`.syzygy/governance/contracts/candidates/history/RFC-0004-history.md` §8. Full package index: `README.md` §8.*
 
 3. **Marker adoption granularity (RFC4-26) — OPEN.** Marker-sourced
    declarations activate per project by policy. Should activation be

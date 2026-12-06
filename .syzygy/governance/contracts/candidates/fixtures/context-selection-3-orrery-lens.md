@@ -89,7 +89,7 @@ facts).
 ## Packet digest
 
 sha256 over the mandatory files concatenated in listed order:
-`962f42f56516c492…`.
+`c68d7ee7e4bb112f…`.
 
 **Selection: hand-authored golden selection. Measurement: mechanical.
 Compiler implementation: absent.** `scripts/context_load.py` resolves a

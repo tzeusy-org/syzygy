@@ -27,7 +27,7 @@ authorization), SEC-1..SEC-5; owner direction OD-R10-1/OD-R10-2 (recorded
 in the rev10 owner-direction record, a bootstrap process artifact retained
 with the delivery packet). New at rev10 — no rev9 predecessor; split into a
 package at rev12 with clause text preserved verbatim. **Amendment history,
-rationale, and violation cases:** `../../history/RFC-0010-history.md`
+rationale, and violation cases:** `.syzygy/governance/contracts/candidates/history/RFC-0010-history.md`
 (non-normative).
 
 *Orientation (non-normative; the clauses govern).* This package governs
@@ -171,7 +171,7 @@ unavailable until those independent gates and every mission gate pass.
 
 ## 4. Violation cases
 
-**Moved to `../../history/RFC-0010-history.md` §"Violation cases"** —
+**Moved to `.syzygy/governance/contracts/candidates/history/RFC-0010-history.md` §"Violation cases"** —
 twenty-one worked scenarios, one per clause, each naming the escape it
 closes. They are non-normative teaching examples.
 
@@ -189,7 +189,7 @@ closes. They are non-normative teaching examples.
   attribution per RFC5-25; consent/egress gates unbypassed (RFC10-6).
 - **RFC 0006:** mission and attention data are served by the same semantic API
   with human/machine parity (RFC6-13/RFC6-14).
-- **RFC 0008:** missions materialize work; work states, dispatch, and
+- **RFC 0008:** missions commission work; work states, dispatch, and
   execution records remain RFC 0008's; lifecycle interaction reviewed before
   freeze (RFC10-5). Mission views consume **two fields** — the RFC8-12
   normalized work state and the RFC8-28 chain state — never folded into one;
@@ -200,7 +200,7 @@ closes. They are non-normative teaching examples.
 
 ## 5a. Amendment log
 
-`../../history/RFC-0010-history.md` (Tier 2, non-normative) holds the
+`.syzygy/governance/contracts/candidates/history/RFC-0010-history.md` (Tier 2, non-normative) holds the
 rev11, rev11a and rev11b entries in full, and the rev12 package-split
 entry. An amendment log records how the contract got here; it is not part
 of what the contract says.

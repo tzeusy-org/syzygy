@@ -34,7 +34,7 @@ Each row names the question's owner; follow the row to it.
 | Question | Owner | Where |
 |---|---|---|
 | **Form / version** — what medium, which OpenSpec | Owner decision **P-39** (**ruled 2026-08-16** — OpenSpec pinned at 1.9.0) + the adapter contract | substrate lock `openspec` block (the ruling's record); `decisions/OPENSPEC-FORM-AND-VERSION-DECISION.md` (the packet); RFC 0004 (adapter contract) |
-| **Home / identity** — where specs live, how they are identified | RFC 0003 / RFC 0004 (candidate, Wave A) | `rfcs/RFC-0003/manifests-and-namespace.md` (spec root `openspec/`, fixed; closed declaration fields; RFC3-26 migration boundary); RFC 0004 for identity-survival obligations |
+| **Home / identity** — where specs live, how they are identified | RFC 0003 / RFC 0004 (accepted, Wave A) | `rfcs/RFC-0003/manifests-and-namespace.md` (spec root `openspec/`, fixed; closed declaration fields; RFC3-26 migration boundary); RFC 0004 for identity-survival obligations |
 | **Granularity** — what one specification comprises | Owner decision **P-40** (**ruled 2026-08-16** — recorded as **SDR-37**: one change, one coherent capability, one acceptance decision). Since D10 guidance, not an owner rule: granularity is the adopting agent's call | `decisions/SURFACE-DECISION-RECORD.md` (SDR-37, the ruling); `decisions/SPECIFICATION-GRANULARITY-DECISION.md` (the packet) |
 | **Acceptance authority** — who adopts a spec | Doctrine **VIS-4** as amended by D10 | `doctrine/vision.md` — an agent, with a row in `decisions/AGENT-ADOPTIONS.md` and a version tag, open to the owner's veto; the owner only in an owner class. (Until D10: the owner; no agent adopted) |
 | **Change process** — how a spec changes after adoption | Craft **CC-REV-2** (owner-approved) + `/th-projects project-feature-request` workflow | `policies/craft-and-care/review-and-documentation.md` (same-logical-change merge invariant); the th-projects workflow (referenced, never authority) |
@@ -91,9 +91,12 @@ shape delta
 
 **Two honesty limits, disclosed (RD28-04):**
 
-- **The affected-spec enumeration step has no craft owner today.** It is
-  proposed in the candidate normative-change workflow, whose own disclaimer
-  says its script-checkable sweeps "do not exist as checks yet".
+- **The affected-spec enumeration step is owned by CC-IMPACT-2**, the
+  reverse-reference sweep over the specification corpus (in force, craft
+  act 7 as amended by D10). The candidate normative-change workflow's
+  script-checkable sweeps still "do not exist as checks yet"; the sweep is
+  performed by the shape change's author and confirmed by another party
+  (CC-IMPACT-5).
 - **CC-REV-2 has one recorded exception** (agent adoption A-1, 2026-11-18):
   a specification may lag a shape change as CC-IMPACT-6 allows, when the
   adoption row names it and its follow-up. Otherwise its only carve-out is
@@ -106,7 +109,11 @@ shape delta
 
 **Capability 1 — Project registration and honest shape visibility**, per
 the single current sequence document `FIRST-OPENSPEC-SEQUENCE.md` (beside
-this file).
+this file), was the project's first specification.
+
+A surface's first specification of record after it runs its own launch gate,
+with its parameter block, charter, trend log and remediation brief under
+`docs/launch-gate/<subject>/` (Trajectory: `docs/launch-gate/trajectory/`).
 
 - **Prerequisite states** — satisfied / owner-waived / blocking / not
   applicable — live in that document's table.
