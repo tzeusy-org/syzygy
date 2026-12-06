@@ -222,7 +222,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
       && typeof section['id'] === 'string' && isRecord(section['disposition']) && section['disposition']['kind'] === 'produced'
       ? [section['id']] : [])
     : [];
-  // The draft as written, its pages' types kept, for the question-kind coverage (version 2.105), as check reads it.
+  // The draft as written, its pages' types kept, for the question-kind coverage (version 2.106), as check reads it.
   const paged = doc;
   doc = withoutPageScaffolding(withoutFigurePlan(doc));
   // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
@@ -324,9 +324,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
   // Version 2.84 (syzygy-5dhm.78): which of the ranking's top units the reading content cites, stated as a count on the review page.
   const topUnits = topUnitCoverage(figureDoc, salience);
-  // Version 2.105 (syzygy-5dhm.132): which kinds of newcomer question some place of the reading content answers per major unit, decided
+  // Version 2.106 (syzygy-5dhm.132): which kinds of newcomer question some place of the reading content answers per major unit, decided
   // from the schema's kinds of place and the units of the tree this render listed, stated on the review page after the top units. A draft
-  // before page types (schema v24) gets no group, so every page of it keeps the bytes version 2.102 renders.
+  // before page types (schema v24) gets no group, so every page of it keeps the bytes version 2.104 renders.
   const kindCoverage = hasPageViewForm(doc['schemaVersion']) ? questionKindCoverage(paged, figureDoc, deriveTreeFacts(derived.listedTree, secretPathOf(screen))) : undefined;
   // Version 2.70 (syzygy-3efd.47): the pinned tree's size and coverage in first-party bytes, each size read from its object's header alone.
   const sized = await renderSizeMap(derivedStructure, reader, screen, figureDoc);

@@ -640,7 +640,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
   // The top units no reading content cites (version 2.84, syzygy-5dhm.78), ranked by rule `salience-rank` from the facts this check
   // derived: the tree's units, its import facts and its test names.
   const topUnits = plan.command === 'check' && parseFault === null ? topUnitAdvice(figureDoc, checkSalience(treeFacts, importFacts, testNames)) : undefined;
-  // The kinds of newcomer question no place of the reading content answers per major unit (version 2.105, syzygy-5dhm.132), decided from
+  // The kinds of newcomer question no place of the reading content answers per major unit (version 2.106, syzygy-5dhm.132), decided from
   // the schema's kinds of place alone, read from the draft before its page types are set aside: a report member, never a finding.
   const kindCoverage = plan.command === 'check' && parseFault === null ? questionKindCoverageReport(questionKindCoverage(paged, figureDoc, treeFacts)) : undefined;
   // Rule `glossary-coverage` version 1 (version 2.76): advice for every draft that parses, its names screened (fail closed).
