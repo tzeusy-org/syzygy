@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Benchmark protocol version 2: the blind scrub, the whole-text claim draw and the claim tally (syzygy-5dhm.143).
+"""Benchmark protocol version 3: the blind scrub, the whole-text claim draw, the blind checker input and the claim tally (syzygy-5dhm.143).
 
-The protocol is docs/polaris-generation/BENCHMARK-v2.md; this file is frozen with it. Version 1's sampler
+The protocol is docs/polaris-generation/BENCHMARK-v3.md; this file is frozen with it. Version 1's sampler
 (scripts/benchmark_claim_sample.py) stays as it was frozen.
 
-Population. An artifact is a Markdown file or a directory of `.md` files, read in sorted path order. Its claim population is built
-in this order, every rule applied to every arm alike:
+Population. An artifact is a Markdown file or a directory of `.md` files, read in sorted path order; in a directory, a page whose class
+is `navigation` (scripts/dossier_site_to_text.page_class over scripts/dossier_page_classes.json: contents, sources index, name index)
+is left out. Its claim population is built in this order, every rule applied to every arm alike:
   1. lines inside code fences are dropped;
   2. STRIP removes citation brackets, evidence notes, label markup and citation marks from each line; then heading lines (starting
      with `#`, CHROME_LINES) are dropped;
@@ -14,16 +15,23 @@ in this order, every rule applied to every arm alike:
   5. a sentence under six words is dropped, and so is any sentence equal (case and white space folded) to an earlier one.
 
 Draw. Each population index i gets the key SHA-256(text digest + ":" + i); the sample is the `size` indices (default 300) with the
-smallest keys, in key order. The draw is spread over the whole text, and its order is the order the checker works in. The tally
-counts the first CLAIM_COUNT (80) sentences in that order that the checker did not mark not-a-claim.
+smallest keys, in key order. The draw is spread over the whole text, and its order is the order its claims are counted in.
+
+Checker input. `checker-input` merges every arm's sample into one list under neutral ids (S0001, ...), ordered by
+SHA-256(the samples' text digests joined + ":" + label + ":" + id), so one checker session marks every arm's sentences interleaved and
+sees nothing but ids and sentences. The map from neutral id back to arm and id goes to --map-out only.
+
+Tally. For each arm, in its own sample order, the first CLAIM_COUNT (80) sentences the checker did not mark not-a-claim are counted.
+A sentence with no verdict before the count is reached refuses the tally (an incomplete check is never a short text).
 
 Scrub. Before any grader or claim checker sees an answer or a sentence, SCRUB replaces each arm's words for itself and removes the
-evidence-label markup; in answers, a word in LEAKS is replaced by `[...]`.
+evidence-label markup; in answers, a match of LEAKS is replaced by `[...]`.
 
-    python3 scripts/benchmark_claim_sample_v2.py sample <artifact> --label <X> [--size 300] --out <sample.json>
-    python3 scripts/benchmark_claim_sample_v2.py scrub-answers <answers.json> --out <scrubbed.json>
-    python3 scripts/benchmark_claim_sample_v2.py tally <sample.json> <checks.json> [--label <key in checks>]
-    python3 scripts/benchmark_claim_sample_v2.py --selftest
+    python3 scripts/benchmark_claim_sample_v3.py sample <artifact> --label <X> [--size 300] --out <sample.json>
+    python3 scripts/benchmark_claim_sample_v3.py checker-input <sample.json> [<sample.json> ...] --out <input.json> --map-out <map.json>
+    python3 scripts/benchmark_claim_sample_v3.py tally <map.json> <checks.json>
+    python3 scripts/benchmark_claim_sample_v3.py scrub-answers <answers.json> --out <scrubbed.json>
+    python3 scripts/benchmark_claim_sample_v3.py --selftest
 
 Nothing is sent anywhere and nothing is judged.
 """
@@ -34,7 +42,10 @@ import pathlib
 import re
 import sys
 
-FORMAT = 'polaris-benchmark-claim-sample/2'
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from dossier_site_to_text import page_class  # noqa: E402
+
+FORMAT = 'polaris-benchmark-claim-sample/3'
 CLAIM_COUNT = 80
 DEFAULT_SIZE = 300
 VERDICTS = ('not-a-claim', 'supported', 'partly', 'contradicted', 'not-found')
@@ -58,8 +69,12 @@ LEAKS = [re.compile(p, re.I) for p in (
     r'\bstale-packet\b', r'\bcitations?\b', r'\bthe run\b', r'\bauthoring\b')]
 
 
+def is_navigation(root: pathlib.Path, file: pathlib.Path) -> bool:
+    return page_class(str(file.relative_to(root).with_suffix('.html'))) == 'navigation'
+
+
 def artifact_text(path: pathlib.Path) -> str:
-    files = [path] if path.is_file() else sorted(p for p in path.rglob('*.md') if p.is_file())
+    files = [path] if path.is_file() else sorted(p for p in path.rglob('*.md') if p.is_file() and not is_navigation(path, p))
     if not files:
         raise SystemExit(f'no Markdown text under {path}')
     return '\n'.join(f.read_text(encoding='utf-8') for f in files)
@@ -124,26 +139,51 @@ def scrub_answers(data: dict) -> dict:
     return clean(data)
 
 
-def tally(sample: dict, checks: list) -> dict:
-    """Count the first CLAIM_COUNT claims in sample order; refuse checks that do not cover the sample in order."""
-    ids = [item['id'] for item in sample['sample']]
-    marked = [c['id'] for c in checks]
-    if marked != ids[:len(marked)]:
-        raise SystemExit('the checks do not follow the sample order')
-    out = {'sampled': 0, 'supported': 0, 'partly': 0, 'contradicted': 0, 'notFound': 0, 'notAClaim': 0, 'checked': 0}
-    key = {'supported': 'supported', 'partly': 'partly', 'contradicted': 'contradicted', 'not-found': 'notFound'}
+def checker_input(samples: list) -> tuple:
+    """One interleaved list of every arm's sentences under neutral ids, and the map back."""
+    labels = [sample['label'] for sample in samples]
+    if len(set(labels)) != len(labels):
+        raise SystemExit('two samples share a label')
+    joined = '+'.join(sample['textSha256'] for sample in samples)
+    rows = [(hashlib.sha256(f"{joined}:{sample['label']}:{item['id']}".encode()).hexdigest(), sample['label'], item)
+            for sample in samples for item in sample['sample']]
+    rows.sort(key=lambda row: row[0])
+    sentences, mapping = [], {}
+    for n, (_, label, item) in enumerate(rows):
+        neutral = f'S{n + 1:04d}'
+        sentences.append({'id': neutral, 'text': item['text']})
+        mapping[neutral] = {'label': label, 'id': item['id']}
+    order = {sample['label']: [item['id'] for item in sample['sample']] for sample in samples}
+    return {'sentences': sentences}, {'format': FORMAT, 'map': mapping, 'order': order}
+
+
+def tally(mapping: dict, checks: list) -> dict:
+    """Per arm, count the first CLAIM_COUNT claims in that arm's sample order."""
+    by_arm = {}
     for check in checks:
-        if out['sampled'] == CLAIM_COUNT:
-            break
-        verdict = check['verdict']
-        if verdict not in VERDICTS:
-            raise SystemExit(f'unknown verdict {verdict!r}')
-        out['checked'] += 1
-        if verdict == 'not-a-claim':
-            out['notAClaim'] += 1
-            continue
-        out['sampled'] += 1
-        out[key[verdict]] += 1
+        if check.get('id') not in mapping['map']:
+            raise SystemExit(f"a check names an id outside the input: {check.get('id')!r}")
+        if check.get('verdict') not in VERDICTS:
+            raise SystemExit(f"unknown verdict {check.get('verdict')!r}")
+        where = mapping['map'][check['id']]
+        by_arm.setdefault(where['label'], {})[where['id']] = check['verdict']
+    key = {'supported': 'supported', 'partly': 'partly', 'contradicted': 'contradicted', 'not-found': 'notFound'}
+    out = {}
+    for label, ids in mapping['order'].items():
+        verdicts = by_arm.get(label, {})
+        result = {'sampled': 0, 'supported': 0, 'partly': 0, 'contradicted': 0, 'notFound': 0, 'notAClaim': 0, 'checked': 0, 'size': len(ids)}
+        for item_id in ids:
+            if result['sampled'] == CLAIM_COUNT:
+                break
+            if item_id not in verdicts:
+                raise SystemExit(f'{label}: sentence {item_id} has no verdict before {CLAIM_COUNT} claims were counted')
+            result['checked'] += 1
+            if verdicts[item_id] == 'not-a-claim':
+                result['notAClaim'] += 1
+                continue
+            result['sampled'] += 1
+            result[key[verdicts[item_id]]] += 1
+        out[label] = result
     return out
 
 
@@ -174,16 +214,32 @@ def selftest() -> int:
     scrubbed = scrub_answers({'answers': [{'id': 'a', 'answer': 'Per the Polaris dossier, after review the [Observed] value is 3.'}]})
     if scrubbed['answers'][0]['answer'] != 'Per the text, after [...] the value is 3.':
         failures.append(f"scrub-answers gave {scrubbed['answers'][0]['answer']!r}")
-    sample = {'sample': [{'id': f'{n:03d}'} for n in range(1, 101)]}
-    checks = [{'id': f'{n:03d}', 'verdict': 'not-a-claim' if n % 5 == 0 else ('contradicted' if n == 7 else 'supported')} for n in range(1, 101)]
-    counted = tally(sample, checks)
-    if (counted['sampled'], counted['contradicted'], counted['notAClaim'], counted['checked']) != (80, 1, 19, 99):
-        failures.append(f'tally gave {counted}')
+    one = {'label': 'p', 'textSha256': 'a', 'sample': [{'id': f'{n:03d}', 'text': f'p{n}'} for n in range(1, 101)]}
+    two = {'label': 'q', 'textSha256': 'b', 'sample': [{'id': f'{n:03d}', 'text': f'q{n}'} for n in range(1, 31)]}
+    given, mapping = checker_input([one, two])
+    if len(given['sentences']) != 130 or set(given['sentences'][0]) != {'id', 'text'}:
+        failures.append('the checker input is not 130 sentences of id and text alone')
+    if [mapping['map'][s['id']]['label'] for s in given['sentences'][:30]].count('q') in (0, 30):
+        failures.append('the checker input is not interleaved')
+    verdict = lambda label, n: 'not-a-claim' if n % 5 == 0 else ('contradicted' if (label, n) == ('p', 7) else 'supported')
+    checks = [{'id': s['id'], 'verdict': verdict(mapping['map'][s['id']]['label'], int(mapping['map'][s['id']]['id']))} for s in given['sentences']]
+    counted = tally(mapping, checks)
+    if (counted['p']['sampled'], counted['p']['contradicted'], counted['p']['notAClaim'], counted['p']['checked']) != (80, 1, 19, 99):
+        failures.append(f"tally p gave {counted['p']}")
+    if (counted['q']['sampled'], counted['q']['checked'], counted['q']['size']) != (24, 30, 30):
+        failures.append(f"tally q gave {counted['q']}")
+    missing = [c for c in checks if mapping['map'][c['id']] != {'label': 'p', 'id': '050'}]
     try:
-        tally(sample, checks[1:])
-        failures.append('a tally out of sample order was accepted')
+        tally(mapping, missing)
+        failures.append('a tally with a sentence unmarked before the count was accepted')
     except SystemExit:
         pass
+    late = [c for c in checks if mapping['map'][c['id']] != {'label': 'p', 'id': '100'}]
+    if tally(mapping, late)['p']['sampled'] != 80:
+        failures.append('a sentence past the count was required')
+    nav = pathlib.Path(__file__).resolve().parent
+    if not is_navigation(nav, nav / 'contents.md') or is_navigation(nav, nav / 'index.md'):
+        failures.append('navigation pages are not recognized')
     print('selftest', 'FAIL' if failures else 'PASS', *failures, sep='\n  ' if failures else ' ')
     return 1 if failures else 0
 
@@ -198,27 +254,34 @@ def main() -> int:
     s.add_argument('--label', required=True)
     s.add_argument('--size', type=int, default=DEFAULT_SIZE)
     s.add_argument('--out', required=True)
+    c = sub.add_parser('checker-input')
+    c.add_argument('samples', nargs='+')
+    c.add_argument('--out', required=True)
+    c.add_argument('--map-out', required=True)
+    t = sub.add_parser('tally')
+    t.add_argument('map')
+    t.add_argument('checks')
     a = sub.add_parser('scrub-answers')
     a.add_argument('answers')
     a.add_argument('--out', required=True)
-    t = sub.add_parser('tally')
-    t.add_argument('sample')
-    t.add_argument('checks')
-    t.add_argument('--label')
     args = parser.parse_args()
+    read = lambda path: json.loads(pathlib.Path(path).read_text(encoding='utf-8'))
+    write = lambda path, value: pathlib.Path(path).write_text(json.dumps(value, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     if args.command == 'sample':
         if args.size < CLAIM_COUNT:
             parser.error(f'--size is at least {CLAIM_COUNT}')
         result = {'format': FORMAT, 'label': args.label, **draw(artifact_text(pathlib.Path(args.artifact)), args.size)}
-        pathlib.Path(args.out).write_text(json.dumps(result, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        write(args.out, result)
         print(json.dumps({k: result[k] for k in ('label', 'textSha256', 'population', 'size')} | {'drawn': len(result['sample'])}))
-    elif args.command == 'scrub-answers':
-        data = json.loads(pathlib.Path(args.answers).read_text(encoding='utf-8'))
-        pathlib.Path(args.out).write_text(json.dumps(scrub_answers(data), indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    elif args.command == 'checker-input':
+        given, mapping = checker_input([read(path) for path in args.samples])
+        write(args.out, given)
+        write(args.map_out, mapping)
+        print(json.dumps({'sentences': len(given['sentences'])}))
+    elif args.command == 'tally':
+        print(json.dumps(tally(read(args.map), read(args.checks))))
     else:
-        sample = json.loads(pathlib.Path(args.sample).read_text(encoding='utf-8'))
-        checks = json.loads(pathlib.Path(args.checks).read_text(encoding='utf-8'))
-        print(json.dumps(tally(sample, checks[args.label] if args.label else checks)))
+        write(args.out, scrub_answers(read(args.answers)))
     return 0
 
 

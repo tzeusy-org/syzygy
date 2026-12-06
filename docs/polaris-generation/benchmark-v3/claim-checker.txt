@@ -1,4 +1,4 @@
-You check sentences against a repository. Read <INPUT>: numbered sentences taken from a text about the repository at <TREE>. You may read files under that tree; nothing else is available to you. Do not run any program, and do not try to find out where the text comes from.
+You check sentences against a repository. Read <INPUT>: sentences taken from texts about the repository at <TREE>, each under an id. You may read files under that tree; nothing else is available to you. Do not run any program, and do not try to find out which text a sentence comes from.
 
 Work through the sentences in the order given, and mark every one:
 - not-a-claim: it states no checkable fact about the project's code, behaviour, configuration or documentation (a heading, navigation text, an instruction to the reader, an opinion);

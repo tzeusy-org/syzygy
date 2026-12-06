@@ -1,20 +1,22 @@
 import { isRecord } from '@syzygy/support';
 import { claimErrorRate, claimErrors, fisherOneSided, mustBeBetter, tolerance, type ArtifactAlone, type AskingReader, type ClaimTally, type Dimension, type Opponent, type Share, type Term, DIMENSIONS } from './benchmark-win-rule.js';
 
-/** The Polaris benchmark's win rule, version 2 (pursuit 2026-11-21b R1 slice 4, syzygy-5dhm.143), as
- * `docs/polaris-generation/BENCHMARK-v2.md` fixes it before any arm is scored. Version 1 (`benchmark-win-rule.ts`) stays as it was frozen;
- * this module reuses its pure helpers and changes four things:
+/** The Polaris benchmark's win rule, protocol version 3 (pursuit 2026-11-21b R1 slice 4, syzygy-5dhm.143), as
+ * `docs/polaris-generation/BENCHMARK-v3.md` fixes it before any key is written. Version 1 (`benchmark-win-rule.ts`) stays as it was frozen,
+ * and version 2 (`benchmark-win-rule-v2.ts` at 43c7e44e9, never scored) was superseded by its review; this module reuses version 1's pure helpers
+ * and changes four things:
  * - truth needs a fixed count of claims per arm and is a non-inferiority test: `pass` only when the one-sided 95% upper bound of the
  *   dossier's error rate minus the opponent's (Newcombe's hybrid score bound) is at most the margin, `loss` when a one-sided Fisher exact
  *   test finds the dossier's rate higher at 0.05, and `unresolved` otherwise;
- * - answer economy is `unresolved`, not a loss, when neither reader gave a correct answer;
+ * - answer economy is `unresolved`, not a loss, when neither reader gave a correct answer, and `unknown` when a token or seconds figure is
+ *   zero;
  * - cost is `unknown` when either side recorded a token total of zero, which no session that ran can have;
- * - every session of one record must name the same model, and a subject's verdict is the weaker of at least two dossier runs.
+ * - every session of one record must name the protocol's one model, and a subject's verdict is the weaker of at least two dossier runs.
  * Pure: it reads no file and calls no model. Every model-graded figure stays Inferred however it is totalled, and a missing figure is
  * Unknown, never zero (VIS-2). */
 
-export const BENCHMARK_RECORD_FORMAT_V2 = 'polaris-benchmark-record/2';
-export const BENCHMARK_VERDICT_FORMAT_V2 = 'polaris-benchmark-verdict/2';
+export const BENCHMARK_RECORD_FORMAT_V3 = 'polaris-benchmark-record/3';
+export const BENCHMARK_VERDICT_FORMAT_V3 = 'polaris-benchmark-verdict/3';
 /** Counted claims each arm's sample must reach before truth is judged. */
 export const CLAIM_COUNT = 80;
 export const TRUTH_ALPHA = 0.05;
@@ -23,13 +25,25 @@ export const TRUTH_MARGIN = 0.05;
 export const COST_MULTIPLE = 10;
 /** A subject's verdict rests on at least this many dossier runs (a single run is one draw). */
 export const RUNS_PER_SUBJECT = 2;
+/** The one model every session of a record uses. */
+export const PROTOCOL_MODEL = 'claude-opus-5-5';
 
 const Z_ONE_SIDED = 1.6448536269514722;
 
-export interface Models { readonly polaris: readonly string[]; readonly opponent: readonly string[]; readonly mayAsk: readonly string[]; readonly sourceReader: readonly string[] }
+/** The model each side's sessions ran under: the dossier run's sessions, the opponent's author, the may-ask reader, the source reader, and
+ * every other session of the record (key, artifact-alone readers, grader, claim checker). */
+export interface Models {
+  readonly polaris: readonly string[]; readonly opponent: readonly string[]; readonly mayAsk: readonly string[]; readonly sourceReader: readonly string[];
+  readonly others: readonly string[];
+}
+/** Reported beside the terms and never judged: wall seconds and operator minutes per side, each a count or null. */
+export interface ReportedCost {
+  readonly polarisSeconds: number | null; readonly opponentSeconds: number | null;
+  readonly polarisOperatorMinutes: number | null; readonly opponentOperatorMinutes: number | null;
+}
 
-export interface BenchmarkRecordV2 {
-  readonly format: typeof BENCHMARK_RECORD_FORMAT_V2;
+export interface BenchmarkRecordV3 {
+  readonly format: typeof BENCHMARK_RECORD_FORMAT_V3;
   readonly protocolSha256: string;
   readonly subject: { readonly repository: string; readonly commit: string };
   /** The dossier run this record scores. */
@@ -42,13 +56,14 @@ export interface BenchmarkRecordV2 {
   readonly artifactAlone: { readonly polaris: ArtifactAlone; readonly opponent: ArtifactAlone };
   readonly claims: { readonly polaris: ClaimTally | null; readonly opponent: ClaimTally | null };
   readonly cost: { readonly polarisTokens: number | null; readonly opponentTokens: number | null };
+  readonly reportedCost: ReportedCost;
   readonly withAsking: { readonly polaris: AskingReader; readonly sourceReader: AskingReader } | null;
 }
 
-export interface BenchmarkVerdictV2 {
-  readonly format: typeof BENCHMARK_VERDICT_FORMAT_V2;
+export interface BenchmarkVerdictV3 {
+  readonly format: typeof BENCHMARK_VERDICT_FORMAT_V3;
   readonly protocolSha256: string;
-  readonly subject: BenchmarkRecordV2['subject'];
+  readonly subject: BenchmarkRecordV3['subject'];
   readonly run: string;
   readonly opponent: Opponent;
   readonly verdict: 'win' | 'loss' | 'unresolved';
@@ -60,11 +75,12 @@ export interface BenchmarkVerdictV2 {
     readonly claimErrorRate: Readonly<Record<'polaris' | 'opponent', number | null>>;
     readonly truthUpperBound: number | null;
     readonly claimsForMargin: number | null;
+    readonly cost: ReportedCost;
     readonly label: 'Inferred';
   };
 }
 
-export type ScoreResultV2 = { readonly ok: true; readonly verdict: BenchmarkVerdictV2 } | { readonly ok: false; readonly refusals: readonly string[] };
+export type ScoreResultV3 = { readonly ok: true; readonly verdict: BenchmarkVerdictV3 } | { readonly ok: false; readonly refusals: readonly string[] };
 
 const share = (value: Share | null): number | null => (value === null || value.possible <= 0 ? null : value.awarded / value.possible);
 
@@ -94,11 +110,11 @@ export function claimsForMargin(polarisRate: number | null, opponentRate: number
   return null;
 }
 
-function truthTerm(record: BenchmarkRecordV2): Term {
+function truthTerm(record: BenchmarkRecordV3): Term {
   const against = record.opponent;
   const { polaris, opponent } = record.claims;
   if (polaris === null || opponent === null) return { outcome: 'unknown', why: 'a claim sample was not taken', against };
-  if (polaris.sampled < CLAIM_COUNT || opponent.sampled < CLAIM_COUNT) {
+  if (polaris.sampled !== CLAIM_COUNT || opponent.sampled !== CLAIM_COUNT) {
     return { outcome: 'unresolved', why: `a claim sample is under the count of ${CLAIM_COUNT} (polaris ${polaris.sampled}, opponent ${opponent.sampled})`, against };
   }
   const a = claimErrors(polaris), b = claimErrors(opponent);
@@ -111,12 +127,15 @@ function truthTerm(record: BenchmarkRecordV2): Term {
     : { outcome: 'unresolved', why: `${rates}; the upper bound of the difference, ${upper.toFixed(4)}, exceeds the margin of ${TRUTH_MARGIN}, and no loss is shown (one-sided Fisher p ${fisher.toFixed(4)})`, against };
 }
 
-function economyTerm(record: BenchmarkRecordV2): Term {
+function economyTerm(record: BenchmarkRecordV3): Term {
   const against = 'source-reader';
   if (record.withAsking === null) return { outcome: 'unknown', why: 'no reader who may ask and no source reader were run', against };
   const { polaris, sourceReader } = record.withAsking;
   const figures = [polaris.correct, polaris.tokens, polaris.seconds, sourceReader.correct, sourceReader.tokens, sourceReader.seconds];
   if (figures.some((figure) => figure === null)) return { outcome: 'unknown', why: 'a token, time or correct-answer figure was not recorded', against };
+  if ([polaris.tokens, polaris.seconds, sourceReader.tokens, sourceReader.seconds].some((figure) => figure === 0)) {
+    return { outcome: 'unknown', why: 'a token or seconds figure of zero is not a measurement of a session that ran', against };
+  }
   if (polaris.correct === 0 && sourceReader.correct === 0) return { outcome: 'unresolved', why: 'neither reader gave a correct answer', against };
   if (polaris.correct === 0) return { outcome: 'loss', why: 'the reader starting from the dossier gave no correct answer', against };
   if (sourceReader.correct === 0) return { outcome: 'pass', why: 'the source reader gave no correct answer', against };
@@ -126,7 +145,7 @@ function economyTerm(record: BenchmarkRecordV2): Term {
   return tokens <= otherTokens && seconds <= otherSeconds ? { outcome: 'pass', why: words, against } : { outcome: 'loss', why: words, against };
 }
 
-function askingTerm(record: BenchmarkRecordV2, which: 'comprehension' | 'depth'): Term {
+function askingTerm(record: BenchmarkRecordV3, which: 'comprehension' | 'depth'): Term {
   const against = 'source-reader';
   if (record.withAsking === null) return { outcome: 'unknown', why: 'no reader who may ask and no source reader were run', against };
   const mine = share(record.withAsking.polaris[which]), theirs = share(record.withAsking.sourceReader[which]);
@@ -136,7 +155,7 @@ function askingTerm(record: BenchmarkRecordV2, which: 'comprehension' | 'depth')
   return mine >= factor * theirs ? { outcome: 'pass', why: words, against } : { outcome: 'loss', why: words, against };
 }
 
-function costTerm(record: BenchmarkRecordV2): Term {
+function costTerm(record: BenchmarkRecordV3): Term {
   const against = record.opponent;
   const { polarisTokens, opponentTokens } = record.cost;
   if (polarisTokens === null || opponentTokens === null) return { outcome: 'unknown', why: `a token total was not recorded (polaris ${polarisTokens ?? 'Unknown'}, opponent ${opponentTokens ?? 'Unknown'})`, against };
@@ -153,31 +172,31 @@ function shareRefusals(value: unknown, at: string): string[] {
   return [];
 }
 
-function modelRefusals(value: unknown): string[] {
-  if (!isRecord(value)) return ['$.models: polaris, opponent, mayAsk and sourceReader, each a list of model ids'];
+function modelRefusals(value: unknown, asking: unknown): string[] {
+  if (!isRecord(value)) return ['$.models: polaris, opponent, mayAsk, sourceReader and others, each a list of model ids'];
   const out: string[] = [];
-  const all = new Set<string>();
-  for (const side of ['polaris', 'opponent', 'mayAsk', 'sourceReader']) {
+  const required = ['polaris', 'opponent', 'others', ...(asking === null ? [] : ['mayAsk', 'sourceReader'])];
+  for (const side of ['polaris', 'opponent', 'mayAsk', 'sourceReader', 'others']) {
     const list = value[side];
     if (!Array.isArray(list) || !list.every((model) => typeof model === 'string' && model.length > 0)) { out.push(`$.models.${side}: a list of model ids`); continue; }
-    if ((side === 'polaris' || side === 'opponent') && list.length === 0) out.push(`$.models.${side}: at least one model`);
-    for (const model of list) all.add(model as string);
+    if (required.includes(side) && list.length === 0) out.push(`$.models.${side}: at least one model for a side that ran`);
+    const other = (list as string[]).filter((model) => model !== PROTOCOL_MODEL);
+    if (other.length > 0) out.push(`$.models.${side}: every session must use ${PROTOCOL_MODEL}, and this names ${[...new Set(other)].sort().join(', ')}`);
   }
-  if (out.length === 0 && all.size > 1) out.push(`$.models: every session must use the same model, and these name ${all.size}: ${[...all].sort().join(', ')}`);
   return out;
 }
 
 /** Every reason a version 2 record is refused; empty when it is scored. */
-export function recordRefusalsV2(value: unknown, protocolSha256: string): string[] {
+export function recordRefusalsV3(value: unknown, protocolSha256: string): string[] {
   if (!isRecord(value)) return ['$: the record is not a JSON object'];
   const out: string[] = [];
-  if (value['format'] !== BENCHMARK_RECORD_FORMAT_V2) out.push(`$.format: not ${BENCHMARK_RECORD_FORMAT_V2}`);
+  if (value['format'] !== BENCHMARK_RECORD_FORMAT_V3) out.push(`$.format: not ${BENCHMARK_RECORD_FORMAT_V3}`);
   if (value['protocolSha256'] !== protocolSha256) out.push('$.protocolSha256: the record was not scored under this protocol\'s frozen digest');
   if (!isRecord(value['subject']) || typeof value['subject']['repository'] !== 'string' || typeof value['subject']['commit'] !== 'string') out.push('$.subject: a repository and a commit');
   if (typeof value['run'] !== 'string' || value['run'].length === 0) out.push('$.run: the dossier run this record scores');
   if (!isCount(value['pass'])) out.push('$.pass: a count, 0 for a calibration');
   if (!['equal-reach', 'full-reach', 'budget-matched'].includes(value['opponent'] as string)) out.push('$.opponent: equal-reach, full-reach or budget-matched');
-  out.push(...modelRefusals(value['models']));
+  out.push(...modelRefusals(value['models'], value['withAsking'] ?? null));
   const alone = value['artifactAlone'];
   if (!isRecord(alone)) out.push('$.artifactAlone: polaris and opponent');
   else for (const arm of ['polaris', 'opponent']) {
@@ -194,10 +213,14 @@ export function recordRefusalsV2(value: unknown, protocolSha256: string): string
     if (!isRecord(tally) || !['sampled', 'supported', 'partly', 'contradicted', 'notFound'].every((key) => isCount(tally[key]))
       || (tally['supported'] as number) + (tally['partly'] as number) + (tally['contradicted'] as number) + (tally['notFound'] as number) !== tally['sampled']) {
       out.push(`$.claims.${arm}: counts that sum to sampled`);
-    }
+    } else if ((tally['sampled'] as number) > CLAIM_COUNT) out.push(`$.claims.${arm}: at most ${CLAIM_COUNT} counted claims; the tally counts the first ${CLAIM_COUNT}`);
   }
   const cost = value['cost'];
   if (!isRecord(cost) || !isCountOrNull(cost['polarisTokens']) || !isCountOrNull(cost['opponentTokens'])) out.push('$.cost: polarisTokens and opponentTokens, counts or null');
+  const reported = value['reportedCost'];
+  if (!isRecord(reported) || !['polarisSeconds', 'opponentSeconds', 'polarisOperatorMinutes', 'opponentOperatorMinutes'].every((key) => isCountOrNull(reported[key]))) {
+    out.push('$.reportedCost: polarisSeconds, opponentSeconds, polarisOperatorMinutes and opponentOperatorMinutes, counts or null');
+  }
   const asking = value['withAsking'];
   if (asking !== null) {
     if (!isRecord(asking)) out.push('$.withAsking: null or polaris and sourceReader');
@@ -214,10 +237,10 @@ export function recordRefusalsV2(value: unknown, protocolSha256: string): string
 const reportedAlone = (one: ArtifactAlone) => ({ comprehension: share(one.comprehension), depth: share(one.depth), tasks: share(one.tasks), notStated: one.notStated, words: one.words });
 
 /** Apply the version 2 win rule to one record (one dossier run against one opponent), under the protocol digest the caller holds frozen. */
-export function scoreBenchmarkV2(value: unknown, protocolSha256: string): ScoreResultV2 {
-  const refusals = recordRefusalsV2(value, protocolSha256);
+export function scoreBenchmarkV3(value: unknown, protocolSha256: string): ScoreResultV3 {
+  const refusals = recordRefusalsV3(value, protocolSha256);
   if (refusals.length > 0) return { ok: false, refusals };
-  const record = value as BenchmarkRecordV2;
+  const record = value as BenchmarkRecordV3;
   const terms: Record<Dimension, Term> = {
     truth: truthTerm(record),
     'answer-economy': economyTerm(record),
@@ -238,12 +261,13 @@ export function scoreBenchmarkV2(value: unknown, protocolSha256: string): ScoreR
   const polarisRate = claimErrorRate(record.claims.polaris), opponentRate = claimErrorRate(record.claims.opponent);
   const { polaris, opponent } = record.claims;
   return { ok: true, verdict: {
-    format: BENCHMARK_VERDICT_FORMAT_V2, protocolSha256, subject: record.subject, run: record.run, opponent: record.opponent, verdict, lost, open, terms,
+    format: BENCHMARK_VERDICT_FORMAT_V3, protocolSha256, subject: record.subject, run: record.run, opponent: record.opponent, verdict, lost, open, terms,
     reported: {
       artifactAlone: { polaris: reportedAlone(record.artifactAlone.polaris), opponent: reportedAlone(record.artifactAlone.opponent) },
       claimErrorRate: { polaris: polarisRate, opponent: opponentRate },
       truthUpperBound: polaris !== null && opponent !== null && polaris.sampled > 0 && opponent.sampled > 0 ? newcombeUpper(claimErrors(polaris), polaris.sampled, claimErrors(opponent), opponent.sampled) : null,
       claimsForMargin: claimsForMargin(polarisRate, opponentRate),
+      cost: record.reportedCost,
       label: 'Inferred',
     },
   } };
@@ -255,15 +279,16 @@ const orNegative = (value: number | null): number => (value === null ? -1 : valu
 const orTwo = (value: number | null): number => (value === null ? 2 : value);
 
 export type SubjectResult =
-  | { readonly ok: true; readonly weaker: string; readonly verdict: BenchmarkVerdictV2; readonly runs: readonly string[] }
+  | { readonly ok: true; readonly weaker: string; readonly verdict: BenchmarkVerdictV3; readonly runs: readonly string[] }
   | { readonly ok: false; readonly refusals: readonly string[] };
 
 /** A subject's verdict: the weaker of its dossier runs' verdicts against one opponent. Weaker is, in order: the worse verdict (loss, then
- * unresolved, then win); the lower artifact-alone comprehension share; the higher claim error rate; the run named first. Refused under
- * two runs, for runs of different subjects or opponents, or for a run named twice. */
-export function subjectVerdict(verdicts: readonly BenchmarkVerdictV2[]): SubjectResult {
+ * unresolved, then win); the lower artifact-alone comprehension share; the higher claim error rate; the lower run id. Refused under
+ * two runs, for runs of different subjects, opponents or protocol digests, or for a run named twice. */
+export function subjectVerdict(verdicts: readonly BenchmarkVerdictV3[]): SubjectResult {
   if (verdicts.length < RUNS_PER_SUBJECT) return { ok: false, refusals: [`a subject's verdict rests on at least ${RUNS_PER_SUBJECT} dossier runs; ${verdicts.length} given`] };
-  const first = verdicts[0]!;
+  const sorted = [...verdicts].sort((a, b) => (a.run < b.run ? -1 : a.run > b.run ? 1 : 0));
+  const first = sorted[0]!;
   const refusals: string[] = [];
   if (verdicts.some((v) => v.subject.repository !== first.subject.repository || v.subject.commit !== first.subject.commit)) refusals.push('the runs are of different subjects');
   if (verdicts.some((v) => v.opponent !== first.opponent)) refusals.push('the runs are scored against different opponents');
@@ -271,11 +296,11 @@ export function subjectVerdict(verdicts: readonly BenchmarkVerdictV2[]): Subject
   if (new Set(verdicts.map((v) => v.run)).size !== verdicts.length) refusals.push('a run is named twice');
   if (refusals.length > 0) return { ok: false, refusals };
   let weakest = first;
-  for (const candidate of verdicts.slice(1)) {
+  for (const candidate of sorted.slice(1)) {
     const byVerdict = VERDICT_RANK[candidate.verdict] - VERDICT_RANK[weakest.verdict];
     const byComprehension = orNegative(candidate.reported.artifactAlone.polaris.comprehension) - orNegative(weakest.reported.artifactAlone.polaris.comprehension);
     const byErrors = orTwo(candidate.reported.claimErrorRate.polaris) - orTwo(weakest.reported.claimErrorRate.polaris);
     if (byVerdict < 0 || (byVerdict === 0 && (byComprehension < 0 || (byComprehension === 0 && byErrors > 0)))) weakest = candidate;
   }
-  return { ok: true, weaker: weakest.run, verdict: weakest, runs: verdicts.map((v) => v.run) };
+  return { ok: true, weaker: weakest.run, verdict: weakest, runs: sorted.map((v) => v.run) };
 }

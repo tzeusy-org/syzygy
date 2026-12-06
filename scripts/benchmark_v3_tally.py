@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Benchmark protocol version 2: questions, blind grader input, labels, shares and task scores (syzygy-5dhm.143).
+"""Benchmark protocol version 3: questions, blind grader input, labels, shares and task scores (syzygy-5dhm.143).
 
-The protocol is docs/polaris-generation/BENCHMARK-v2.md; this file is frozen with it.
+The protocol is docs/polaris-generation/BENCHMARK-v3.md; this file is frozen with it.
 
     questions <key.json> --out <questions.json>
         the key without its facts, paths and support: what every reader gets
     grader-input <key.json> --answers <arm>=<answers.json> [...] --out <grader-input.json> --labels-out <labels.json>
-        each arm's answers, scrubbed (benchmark_claim_sample_v2.scrub_answers), under a label drawn from the key's digest: the arms
+        each arm's answers, scrubbed (benchmark_claim_sample_v3.scrub_answers), under a label drawn from the key's digest: the arms
         sorted by SHA-256(key digest + ":" + arm) take A, B, C ... in that order. The label map goes to --labels-out only
     score <key.json> --grades <grades.json> --labels <labels.json> --answers <arm>=<answers.json> [...]
         per arm: comprehension and depth shares (a question's points are the mean of its fact scores, so each question weighs 1),
         the task share (F1 over paths), "not stated" count, wrong statements, and correct answers (a question with points >= 0.5,
-        a task with score >= 0.5)
+        a task with score > 0.5). A fact the grader did not score, or a score other than 0, 0.5 or 1, refuses the score
     --selftest
 
-Task paths. Credit(named, key) is 1 when they are equal, 0.5 when the named path is a directory holding the key path, else 0
-(paths compared after removing a leading "./" and a trailing "/"). Recall is the sum over key paths of the best credit, over the key
+Task paths. Credit(named, key) is 1 when they are equal, 0.5 when the named path is a directory below the top level (it holds a
+"/" itself) that holds the key path, else 0; a top-level directory such as `src` earns nothing (paths compared after removing a
+leading "./" and a trailing "/"). Recall is the sum over key paths of the best credit, over the key
 paths; precision is the sum over named paths of the best credit, over the named paths; the score is their F1, 0 when nothing is named.
 """
 import argparse
@@ -25,7 +26,7 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from benchmark_claim_sample_v2 import scrub_answers  # noqa: E402
+from benchmark_claim_sample_v3 import scrub_answers  # noqa: E402
 
 NOT_STATED = 'not stated'
 
@@ -62,7 +63,7 @@ def credit(named: str, key: str) -> float:
     n, k = norm(named), norm(key)
     if n == k:
         return 1.0
-    if n and k.startswith(n + '/'):
+    if '/' in n and k.startswith(n + '/'):
         return 0.5
     return 0.0
 
@@ -89,7 +90,13 @@ def score(key: dict, grades: dict, labels: dict, answers: dict) -> dict:
                 grade = by_id.get(q['id'], {}).get(label)
                 if grade is None:
                     raise SystemExit(f'no grade for {q["id"]} under {label}')
-                facts = [float(grade['facts'].get(f['id'], 0)) for f in q['facts']]
+                missing = [f['id'] for f in q['facts'] if f['id'] not in grade.get('facts', {})]
+                if missing:
+                    raise SystemExit(f'{q["id"]} under {label}: no grade for fact(s) {missing}')
+                facts = [grade['facts'][f['id']] for f in q['facts']]
+                if any(value not in (0, 0.5, 1) for value in facts):
+                    raise SystemExit(f'{q["id"]} under {label}: a fact score outside 0, 0.5 and 1')
+                facts = [float(value) for value in facts]
                 points = sum(facts) / len(facts)
                 awarded += points
                 correct += points >= 0.5
@@ -100,7 +107,7 @@ def score(key: dict, grades: dict, labels: dict, answers: dict) -> dict:
         for t in key['tasks']:
             s = task_score(tasks.get(t['id'], {}).get('paths', []), t['paths'])
             task_total += s
-            correct += s >= 0.5
+            correct += s > 0.5
         shares['tasks'] = {'awarded': round(task_total, 6), 'possible': len(key['tasks'])}
         not_stated = sum(1 for a in given.get('answers', []) if str(a.get('answer', '')).strip().lower() == NOT_STATED)
         not_stated += sum(1 for t in given.get('tasks', []) if str(t.get('answer', '')).strip().lower() == NOT_STATED and not t.get('paths'))
@@ -122,7 +129,8 @@ def selftest() -> int:
     failures = []
     checks = [
         (task_score(['src/a.c'], ['src/a.c']), 1.0),
-        (task_score(['src/'], ['src/a.c']), 0.5),
+        (task_score(['src/'], ['src/a.c']), 0.0),
+        (task_score(['src/mod'], ['src/mod/a.c']), 0.5),
         (task_score(['src/a.c', 'src/b.c', 'src/c.c', 'src/d.c'], ['src/a.c']), 0.4),
         (task_score([], ['src/a.c']), 0.0),
         (task_score(['not stated'], ['src/a.c']), 0.0),
@@ -142,6 +150,15 @@ def selftest() -> int:
     want = {'comprehension': {'awarded': 0.5, 'possible': 1}, 'depth': {'awarded': 0.5, 'possible': 1}, 'tasks': {'awarded': 0.666667, 'possible': 1}, 'notStated': 1, 'wrong': 1, 'correct': 3}
     if result != want:
         failures.append(f'score gave {result}')
+    half = score(key, grades, {'A': 'arm'}, {'arm': {'answers': [], 'tasks': [{'id': 't1', 'paths': ['src/a.c', 'src/z.c', 'src/y.c']}]}})['arm']
+    if half['correct'] != 2:
+        failures.append(f"a task scoring exactly 0.5 counted as correct ({half['correct']} correct)")
+    for bad in ({'f1': 1}, {'f1': 1, 'f2': 0.7}):
+        try:
+            score(key, {'grades': [{'id': 'q1', 'A': {'facts': bad, 'wrong': 0}}, grades['grades'][1]]}, {'A': 'arm'}, {'arm': {}})
+            failures.append(f'grades {bad} were accepted')
+        except SystemExit:
+            pass
     if 'facts' in json.dumps(questions_of(key)) or 'paths' in json.dumps(questions_of(key)):
         failures.append('the questions file carries facts or paths')
     print('selftest', 'FAIL' if failures else 'PASS', *failures, sep='\n  ' if failures else ' ')
