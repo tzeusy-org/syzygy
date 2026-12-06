@@ -83,6 +83,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/cap1-daemon/src/routes-human.test.ts',
   'packages/cap1-daemon/src/routes-machine.test.ts',
   'packages/cap1-daemon/src/server.test.ts',
+  'packages/polaris-dossier/src/benchmark-session-runner.test.ts',
   'packages/polaris-dossier/src/body-reads.test.ts',
   'packages/polaris-dossier/src/bounded-readers.test.ts',
   'packages/polaris-dossier/src/brief.test.ts',
