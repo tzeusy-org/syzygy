@@ -23,6 +23,7 @@ import { ATLAS_PAGE, atlasDomainPages, atlasIndexPage, atlasMachine } from './do
 import { SUBSYSTEMS_PAGE, subsystemsMachine, subsystemsPage } from './dossier-subsystems.js';
 import { FINDING_CSS, FIND_BY_TASK_PAGE, NAME_INDEX_PAGE, NO_TASK_ROUTES, TASK_ROUTES_WITHHELD, buildNameIndex, glossaryDisplayName, glossaryNameForms, indexLinkCount, renderNameIndex, type IndexTarget, type IndexedBlock } from './dossier-finding.js';
 import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclosureList, regionMarkup } from './dossier-render-local.js';
+import { SHAPE_CSS, shapeLegend, shapeOfType, type ShapeName } from './dossier-element-shapes.js';
 import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
 import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
 import { basisMark, basisNote, type Basis } from './dossier-basis.js';
@@ -918,6 +919,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const relationEdges: { readonly index: number; readonly entry: Record<string, unknown> }[] = [];
   // A v15 view with a `base` (version 2.35): the pages drawing one carry its style rules; its elements are Syzygy's, by fact identity.
   const basePages = new Set<string>();
+  // The pages holding a figure that draws a model element's typed shape (version 2.108) carry the shape rules.
+  const shapePages = new Set<string>();
   const baseOf = (id: string): LocalBase | undefined => local?.bases?.get(id);
   // The map's own reason and words where it is not established at this render, as its page states them.
   const baseUnknown = (map: LocalBase['map']): { readonly reason: string; readonly words: string } => {
@@ -1051,6 +1054,11 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   // the first, in draft diagram order, whose view selects it and that renders as a `<figure>`; each later figure lists it `as shown in` that
   // one. A derived relationship is no claim: Observed in Syzygy's words where witnessed, Unknown in Syzygy's words otherwise.
   const model = local?.model;
+  // A model element's shape by its type (version 2.108): every graph view and containment draws it from the one table, a base element
+  // and every figure of no model keeping the plain box.
+  const typeOf = new Map(model?.elements.map(e => [e.id, e.type]) ?? []);
+  const shapeDecoration = (base: BoxDecoration | undefined, shape: ShapeName | undefined): BoxDecoration | undefined =>
+    (shape === undefined ? base : { ...(base ?? { double: false }), shape });
   const systemMap: LocalArchitectureMap | undefined = local?.systemMap === undefined ? undefined
     : local.draftLayer.state === 'unknown'
       ? { machine: { state: 'unknown', reason: local.draftLayer.reason, elements: [], relationships: [], declarations: [] } }
@@ -1252,6 +1260,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       const attrs = `${sharedAttr(e.id, 'relationship')}${relation === undefined ? '' : witnessAttrs(relation)}${marking}`;
       return attrs === '' ? [] : [[e.id, attrs] as const];
     })]);
+    const shapeById = new Map(d.nodes.map(n => [n.id, isBase(n.id) ? undefined : shapeOfType(typeOf.get(n.id))]));
     if (architecture !== undefined) {
       let drawing = '';
       let walk = '';
@@ -1283,9 +1292,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     }
     let svg: string;
     try {
-      svg = drawnBase !== undefined ? renderDiagramSvg(d, index, escape, READABLE_SPACING, id => edgeAttrs.get(id) ?? '', id => baseDecoration(drawnBase, id))
-        : edgeAttrs.size === 0 ? renderDiagramSvg(d, index, escape, local === undefined ? undefined : READABLE_SPACING)
-        : renderDiagramSvg(d, index, escape, READABLE_SPACING, id => edgeAttrs.get(id) ?? '');
+      svg = renderDiagramSvg(d, index, escape, local === undefined ? undefined : READABLE_SPACING, id => edgeAttrs.get(id) ?? '',
+        id => shapeDecoration(drawnBase === undefined ? undefined : baseDecoration(drawnBase, id), shapeById.get(id)));
       assertInertSvg(svg);
     } catch {
       return notice(from, d.id, { kind: 'unresolved', reason: 'diagram could not be rendered inertly', references: [...new Set([...d.nodes, ...d.edges].flatMap(element => element.sourceIds))] }, asHero);
@@ -1298,6 +1306,9 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       ? baseLegend([...d.nodes, ...d.edges].map(element => element.epistemic), [...own.nodes, ...own.edges].map(element => element.epistemic), own.nodes.length, own.edges.length, undefined, drawnBase.map,
         [...d.nodes, ...d.edges].filter(element => isBase(element.id)).map(element => element.epistemic), d.nodes.length - own.nodes.length, d.edges.length - own.edges.length, baseNote(drawnBase.map))
       : figureLegend([...d.nodes, ...d.edges].map(element => element.epistemic), d.nodes.length, d.edges.length);
+    // The shapes this figure draws (version 2.108), legended before its line styles; none in a figure of no model.
+    const shapes = shapeLegend([...shapeById.values()]);
+    if (shapes !== '') shapePages.add(from);
     if (drawnBase !== undefined) {
       basePages.add(from);
       figureStructures.push({ index, entry: { diagram: d.id, kind: d.kind, page: from,
@@ -1313,7 +1324,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const walked = local === undefined ? undefined : walkOf(from, d, index, isBase, drawnBase === undefined ? undefined : id => baseDecoration(drawnBase, id), held, asHero);
     const drawing = walked === undefined ? svg : `${walked.wrapper}${svg}${walked.layer}</div>`;
     drawnFigures.add(d.id);
-    return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
+    return `<figure${asHero ? heroFigureAttribute : ''}${curated}${baseMap}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${chip}<p class="diagram-relationship"><span class="eyebrow">${escape(d.kind)}</span> ${escape(d.relationship)}</p><div class="diagram-scroll">${drawing}</div>${walked?.list ?? ''}${shapes}${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${nodeList}${hidden}</ul><ol>${edgeList}</ol>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(diagramToMermaid(d))}</pre></details></details></figure>`;
   };
   // A v7 sequence or swimlane (REQ-polaris-generation-034 version 2.5): the figure a graph figure with its home takes, holding its drawing and
   // its phone form, of which the stylesheet displays one by the width of the `figure-forms` box. Each participant, lane and step is a claim
@@ -1368,10 +1379,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       reason: fact.epistemic === 'observed' ? null : 'fact-not-current', fact: fact.factId, rule: 'top-level-unit', ruleVersion: 1 });
     const baseElement = (id: string) => drawnBase?.elements.find(element => element.factId === id);
     const below = (group: DraftContainmentGroup): ContainmentGroupInput => ({ id: group.id, children: group.children.map(below), below: drawnBase !== undefined && baseDecoration(drawnBase, group.id)?.called !== undefined ? CALLED_HEIGHT : 0 });
+    const shapeById = new Map(preorder.map(({ group }) => [group.id, isBase(group.id) ? undefined : shapeOfType(typeOf.get(group.id))]));
     let svg: string, layout: ReturnType<typeof layoutContainment>;
     try {
-      svg = drawnBase === undefined ? renderContainmentSvg(groups, index, escape, id => sharedAttr(id, 'element'))
-        : renderContainmentSvg(groups, index, escape, id => isBase(id) ? baseIdAttrs(drawnBase.map, id, baseElement(id)?.unknownReason ?? null) : sharedAttr(id, 'element'), id => baseDecoration(drawnBase, id));
+      svg = drawnBase === undefined ? renderContainmentSvg(groups, index, escape, id => sharedAttr(id, 'element'), id => shapeDecoration(undefined, shapeById.get(id)))
+        : renderContainmentSvg(groups, index, escape, id => isBase(id) ? baseIdAttrs(drawnBase.map, id, baseElement(id)?.unknownReason ?? null) : sharedAttr(id, 'element'),
+          id => shapeDecoration(baseDecoration(drawnBase, id), shapeById.get(id)));
       assertInertSvg(svg);
       layout = layoutContainment(drawnBase === undefined ? groups : groups.map(below));
     } catch {
@@ -1404,6 +1417,10 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         preorder.filter(({ group }) => isBase(group.id)).map(({ group }) => group.epistemic), preorder.length - own.length, 0, '');
     // ` {N} nestings witnessed by Syzygy.` follows the tally where at least one nesting is witnessed.
     const witnessedTally = witnesses === 0 ? tally : tally.replace(/<\/p>$/u, ` ${counted(witnesses, 'nesting', 'nestings')} witnessed by Syzygy.</p>`);
+    // The shapes this containment draws (version 2.108), legended in its forms box after the drawing, so that the legend hides with the
+    // drawing where the outline form, which draws no shape, shows; the line-style legend follows the forms box.
+    const shapes = shapeLegend([...shapeById.values()]);
+    if (shapes !== '') shapePages.add(from);
     const legend = drawnBase === undefined ? witnessedTally : `${witnessedTally}${baseNote(drawnBase.map)}`;
     containmentPages.add(from);
     if (drawnBase !== undefined) basePages.add(from);
@@ -1423,7 +1440,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       `<span class="walk-node" style="${containmentBoxStyle(box)}">${zooms[k] === undefined ? '' : zoomLink(preorder[k]!.group.label, zooms[k]!)}</span>`).join('')}</div></div>`;
     drawnFigures.add(d.id);
     return `<figure${curated} data-figure-kind="${CONTAINMENT_KIND}"${drawnBase === undefined ? '' : ` data-base-map="${drawnBase.map}"`}${viewAttrs(d.id)}${local === undefined ? '' : ` id="figure-${escape(d.id)}"`}><figcaption${ids.title}>${escape(d.title)}${figureQuestion(d, from)}</figcaption>${drawnBase === undefined ? '' : baseChip(drawnBase, from)}<p class="diagram-relationship"><span class="eyebrow">${CONTAINMENT_KIND}</span> ${escape(d.relationship)}</p>`
-      + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div><ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
+      + `<div class="figure-forms" data-figure-width="${layout.width}"><div class="diagram-scroll figure-drawing">${drawing}</div>${shapes}<ul class="figure-outline">${groups.map(outline).join('')}</ul></div>`
       + `${legend}<details><summary>Read every component and relationship</summary>${ids.textOpen}<ul>${listed}${witnessed}${drawnBase === undefined ? '' : baseHiddenItems(drawnBase)}</ul>${ids.textClose}<details class="diagram-source"><summary>Declarative source (Mermaid)</summary><pre>${escape(figureToMermaid({ kind: CONTAINMENT_KIND, groups: [...groups] }))}</pre></details></details></figure>`;
   };
   const kindedFigure = (from: string, d: DraftDiagram, figure: Exclude<DrawnFigure, { readonly kind: typeof CONTAINMENT_KIND }>, index: number): string => {
@@ -1679,7 +1696,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path), printCitationsSection(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${shapePages.has(path) ? SHAPE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path), printCitationsSection(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
