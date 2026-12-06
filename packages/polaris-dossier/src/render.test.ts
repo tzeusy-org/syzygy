@@ -3653,6 +3653,11 @@ describe('the operator pillar map (v28)', () => {
     expect(page).toContain('<p class="subsystem-coverage" data-epistemic="inferred">Subsystems: 1. Carded: 0. Deferred by budget: 1.</p>');
     expect(page).toContain('<li class="subsystem" id="subsystem-1" data-provenance="derived"><code class="subsystem-path" data-provenance="derived">.</code> <span class="subsystem-centrality" data-provenance="derived" data-epistemic="unknown" data-unknown-reason="missing-evidence">Dependents: Unknown.</span><p class="subsystem-deferred">Deferred by budget: no reading in this run covered this subsystem.</p></li>');
     expect(rendered.files.get('index.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
+    // R-SUBSYS-REBUILD-1 N4: no contents page in this render, and the placement holds on a page other than the index,
+    // in both navigation elements, and on a page one directory down.
+    expect(rendered.files.has('contents.html')).toBe(false);
+    expect(rendered.files.get('glossary.html')!.split('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>')).toHaveLength(3);
+    expect(page.split('<li><a href="../reference/coverage.html">Size and coverage</a></li><li><a href="../atlas/subsystems.html" aria-current="page">Subsystems</a></li>')).toHaveLength(3);
   });
 
   it('discloses in the appendix of a v31 render that scouts may have been used, unobserved, and on no v30 render', async () => {

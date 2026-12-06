@@ -1465,8 +1465,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const atlasPages = atlas?.state === 'derived' ? atlas : undefined;
   // Version 2.100: a v31 draft's subsystems page, immediately after the atlas index where the atlas pages are published, else after the size
   // and coverage page, for every v31 render: in its Unknown form where check's partition could not be read back, so no card is dropped.
-  const subsystemPartition = sizeCoverage !== undefined && local?.subsystemCards !== undefined ? local.subsystemPartition : undefined;
-  const subsystemPages = subsystemPartition !== undefined ? { partition: subsystemPartition, cards: local!.subsystemCards! } : undefined;
+  // One condition decides both the navigation item and the page: the page needs the derived
+  // structure's revision, so a partition without size coverage yields neither (R-SUBSYS-REBUILD-1 N7).
+  const subsystemPages = sizeCoverage !== undefined && local?.subsystemCards !== undefined && local.subsystemPartition !== undefined
+    ? { partition: local.subsystemPartition, cards: local.subsystemCards, revision: sizeCoverage.derived.revision }
+    : undefined;
+  const subsystemPartition = subsystemPages?.partition;
   const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE]), ...(subsystemPages === undefined ? [] : [SUBSYSTEMS_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [
@@ -2006,8 +2010,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     for (const page of atlasDomainPages(atlasPages)) add(page.path, 1, page.title, page.main);
   }
   // --- the subsystems page (version 2.100), after the atlas pages, each card's blocks rendered as a section paragraph's.
-  if (subsystemPages !== undefined && sizeCoverage !== undefined) {
-    add(SUBSYSTEMS_PAGE.path, 1, SUBSYSTEMS_PAGE.title, subsystemsPage(subsystemPages.partition, subsystemPages.cards, sizeCoverage.derived.revision,
+  if (subsystemPages !== undefined) {
+    add(SUBSYSTEMS_PAGE.path, 1, SUBSYSTEMS_PAGE.title, subsystemsPage(subsystemPages.partition, subsystemPages.cards, subsystemPages.revision,
       (p, tag) => localParagraph(SUBSYSTEMS_PAGE.path, p, tag)));
   }
 

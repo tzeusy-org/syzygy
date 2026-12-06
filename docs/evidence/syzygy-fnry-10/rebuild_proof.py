@@ -7,12 +7,14 @@ REQ-034. This script proves the rebuild changes nothing else:
 
 1. Each spec splits into its head, its predecessor's REQ-034 block (byte for byte) and exactly three inserted runs, found by a line
    diff that admits insertions alone.
-2. The reviewed spec's predecessor block is the review reports REQ-034 at that commit; the rebuilt spec's is page chrome's REQ-034.
+2. The reviewed spec's predecessor block is the review reports REQ-034 at that commit; the rebuilt spec's is page chrome's REQ-034,
+   read from the adopted tag polaris-dossier-page-chrome-v2.99 (never the working tree).
 3. The three inserted runs of the rebuilt spec equal those of the reviewed spec after exactly the substitutions in SUBSTITUTIONS, each
    applied exactly once: the version in the case bullet and in the body's opening sentence, and the two navigation clauses (contents.html is gone in operator-agent mode).
+4. The rebuilt spec's bytes are the digest REBUILT_SHA, the bytes the review R-SUBSYS-REBUILD-1 confirmed at ee73aede9.
 
 `--selftest` runs negative controls: one changed byte in an insert, an extra substitution, a changed predecessor byte, and a
-substitution that no longer applies must each fail the proof. Read-only; needs git.
+substitution that no longer applies must each fail the proof, and a rebuilt spec of any other digest must fail its digest check. Read-only; needs git.
 """
 import difflib
 import hashlib
@@ -26,6 +28,8 @@ REVIEWED_COMMIT = "29ac5870a48d82e18fee4b288f762128cfd37ffc"
 REVIEWED_SHA = "a28903d56139d29be340aa5509b51d9a6be226a7eb898450911124908f303faf"
 OLD_PRED = "openspec/changes/dossier-review-reports/proposed/polaris-generation/spec.md"
 NEW_PRED = "openspec/changes/dossier-page-chrome/proposed/polaris-generation/spec.md"
+NEW_PRED_TAG = "polaris-dossier-page-chrome-v2.99"
+REBUILT_SHA = "73fc44f966344117fe6b1db31cbd887d5a9315b549c139eeacec9ae2f297ea9c"
 START = "### Requirement: Agent brief and mechanically checked draft\n"
 END = "### Requirement: Fresh-context review in the operator-agent mode\n"
 SUBSTITUTIONS = [
@@ -93,13 +97,19 @@ def inputs() -> tuple[str, str, str, str]:
     reviewed = git_show(REVIEWED_COMMIT, SPEC)
     old_pred = block(git_show(REVIEWED_COMMIT, OLD_PRED))
     rebuilt = (ROOT / SPEC).read_text(encoding="utf-8")
-    new_pred = block((ROOT / NEW_PRED).read_text(encoding="utf-8"))
+    new_pred = block(git_show(NEW_PRED_TAG, NEW_PRED))
     return reviewed, rebuilt, old_pred, new_pred
+
+
+def check_rebuilt_digest(rebuilt: str) -> None:
+    if hashlib.sha256(rebuilt.encode("utf-8")).hexdigest() != REBUILT_SHA:
+        raise ProofFailure("the rebuilt bytes are not the confirmed digest")
 
 
 def selftest() -> None:
     reviewed, rebuilt, old_pred, new_pred = inputs()
     prove(reviewed, rebuilt, old_pred, new_pred)
+    check_rebuilt_digest(rebuilt)
     probe = "Subsystems are ordered the root first"
     controls = {
         "a changed byte in an insert": lambda: prove(reviewed, rebuilt.replace(probe, probe.replace("root", "Root"), 1), old_pred, new_pred),
@@ -108,6 +118,7 @@ def selftest() -> None:
         "a substitution that no longer applies": lambda: prove(reviewed, rebuilt, old_pred, new_pred,
                                                                SUBSTITUTIONS + [("no such text", "x")]),
         "a dropped substitution": lambda: prove(reviewed, rebuilt, old_pred, new_pred, SUBSTITUTIONS[:3]),
+        "a rebuilt spec of another digest": lambda: check_rebuilt_digest(rebuilt + "\n"),
     }
     if rebuilt.count(probe) != 1:
         raise SystemExit("selftest probe text is not unique")
@@ -128,7 +139,9 @@ def main() -> None:
         selftest()
         return
     try:
-        result = prove(*inputs())
+        reviewed, rebuilt, old_pred, new_pred = inputs()
+        result = prove(reviewed, rebuilt, old_pred, new_pred)
+        check_rebuilt_digest(rebuilt)
     except ProofFailure as failure:
         raise SystemExit(f"proof FAIL: {failure}")
     print("proof PASS:", result)

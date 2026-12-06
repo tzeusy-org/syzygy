@@ -43,12 +43,13 @@ const CARD_TEXT: Record<string, string> = {
   'cli-summary': 'The command line wraps core.', 'cli-r1': 'Reads the arguments.',
 };
 
-const site = (partition: LocalSubsystemPartition | undefined, options: { atlas?: LocalAtlas; cards?: LocalSubsystemCards | undefined } = {}) => {
+const site = (partition: LocalSubsystemPartition | undefined, options: { atlas?: LocalAtlas; cards?: LocalSubsystemCards | undefined; coverage?: boolean } = {}) => {
   const input = readingInput();
   const blocks = new Map(input.local.blocks);
   for (const [id, text] of Object.entries(CARD_TEXT)) blocks.set(id, claim(text));
   const cards = 'cards' in options ? options.cards : CARDS;
-  return renderLocalDossier({ ...input, local: { ...input.local, blocks, derivedStructure: derived, salience: SALIENCE, sizeMap: SIZE_MAP,
+  const coverage = options.coverage === false ? {} : { derivedStructure: derived, sizeMap: SIZE_MAP };
+  return renderLocalDossier({ ...input, local: { ...input.local, blocks, ...coverage, salience: SALIENCE,
     ...(options.atlas === undefined ? {} : { atlas: options.atlas }),
     ...(cards === undefined ? {} : { subsystemCards: cards }), ...(partition === undefined ? {} : { subsystemPartition: partition }) } }).files;
 };
@@ -94,6 +95,19 @@ describe('the subsystems page (version 2.100)', () => {
   it('links the page immediately after the size and coverage page in the persistent navigation where no atlas is published', () => {
     expect(files.has('contents.html')).toBe(false);
     expect(files.get('index.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>');
+  });
+
+  it('links the page immediately after the size and coverage page on a page other than the index, in both navigation elements', () => {
+    const other = files.get('find-by-task.html')!;
+    expect(other.split('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/subsystems.html">Subsystems</a></li>')).toHaveLength(3);
+  });
+
+  it('neither links nor writes the page where the partition and cards are held but no size and coverage page is published', () => {
+    const bare = site(RANKED, { coverage: false });
+    expect(bare.has('reference/coverage.html')).toBe(false);
+    expect(bare.has('atlas/subsystems.html')).toBe(false);
+    for (const [path, body] of bare) expect(body, path).not.toContain('subsystems.html');
+    expect(JSON.parse(bare.get('machine.json')!)).not.toHaveProperty('subsystemPartition');
   });
 
   it('links the page immediately after the atlas index in the persistent navigation where the atlas pages are published', () => {
