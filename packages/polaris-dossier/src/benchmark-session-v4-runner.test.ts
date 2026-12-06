@@ -31,6 +31,7 @@ switch (process.env.FAKE_MODE) {
   case 'exit-only': reply({ is_error: false, subtype: 'success', result: 'done', modelUsage: usage }); process.exit(1); break;
   case 'leaky': process.stderr.write('stderr says ' + value + ' and ' + 'Q'.repeat(40)); reply({ is_error: true, subtype: 'success', result: 'result says ' + value, modelUsage: {} }); process.exit(1); break;
   case 'silent': process.exit(1); break;
+  case 'limit-stderr': process.stderr.write('API Error: rate limit reached'); reply({ is_error: true, subtype: 'success', result: 'Execution error', modelUsage: {} }); process.exit(1); break;
   case 'long': reply({ is_error: true, subtype: 'success', result: 'head ' + 'ab '.repeat(300) + 'END', modelUsage: {} }); process.exit(1); break;
 }
 `;
@@ -89,6 +90,11 @@ describe('benchmark_session_v4.mjs failed turns', () => {
     expect(out.line['usageUnknownReason']).toBe('the agent tool reported no per-model usage');
     expect(out.line['resultTail']).toContain('hit your usage limit');
     expect(out.stdout).toContain('FAILED (exit 1, cause usage-limit)');
+  });
+
+  it('names a usage limit that only stderr reports', async () => {
+    const out = await session('limit-stderr');
+    expect(out.line).toMatchObject({ ok: false, cause: 'usage-limit', exit: 1, resultTail: 'Execution error', stderrTail: 'API Error: rate limit reached' });
   });
 
   it('leaves the cause Unknown when the output names no limit, and keeps both tails', async () => {
