@@ -4,6 +4,16 @@ import type { LocalPage, LocalPageGroup, LocalPageItem } from '@syzygy/polaris-g
 import { decodeUtf8, isRecord } from '@syzygy/support';
 import { DIMENSIONS, type Dimension, type Opponent, type TermOutcome } from './benchmark-win-rule.js';
 import type { BenchmarkVerdictV4 } from './benchmark-win-rule-v4.js';
+import {
+  MODEL_GRADED_MEASURES,
+  PANEL_CALIBRATION_AGREEMENT_BOUND,
+  PANEL_CALIBRATION_MIN_SAMPLE,
+  applyCalibrationToVerdict,
+  parsePanelCalibrationSummary,
+  type CalibrationStratumSummary,
+  type ModelGradedMeasure,
+  type PanelCalibrationSummary,
+} from './benchmark-panel-calibration.js';
 import { readBoundedFile } from './check-record-read.js';
 import { readRunRecord } from './run-record.js';
 import { RUN_ID, RUN_LAYOUT } from './state-directory.js';
@@ -45,6 +55,8 @@ export interface BenchmarkScorecardRecord {
   readonly verdict: BenchmarkVerdictOutcome;
   readonly dimensions: Readonly<Record<Dimension, TermOutcome>>;
   readonly metrics: BenchmarkScorecardMetrics;
+  /** Optional pooled human-panel calibration summary (REQ-polaris-generation-034 version 2.107, R21 S2). */
+  readonly panelCalibration?: PanelCalibrationSummary;
 }
 
 export type ParseBenchmarkScorecardResult =
@@ -126,6 +138,9 @@ const RECORD_KEYS: ReadonlySet<string> = new Set([
   'dimensions',
   'metrics',
 ]);
+const OPTIONAL_RECORD_KEYS: ReadonlySet<string> = new Set([
+  'panelCalibration',
+]);
 const DIMENSION_KEYS: ReadonlySet<string> = new Set<string>(DIMENSIONS);
 const METRIC_KEYS: ReadonlySet<string> = new Set([
   'comprehensionShare',
@@ -144,18 +159,30 @@ const DIMENSION_LABELS: Readonly<Record<Dimension, string>> = {
   cost: 'Cost',
 };
 
+const MEASURE_LABELS: Readonly<Record<ModelGradedMeasure, string>> = {
+  comprehension: 'Comprehension',
+  depth: 'Depth',
+  tasks: 'Tasks',
+  truth: 'Truth',
+};
+
 const isPlainObject = (value: unknown): value is Readonly<Record<string, unknown>> => {
   if (!isRecord(value)) return false;
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
 };
 
-/** Verify that `obj` has exactly the closed set of own enumerable keys in `expected`.
+/** Verify that `obj` has every required key in `expected` and no key outside `expected` (and `optional`).
  * Never echoes unexpected key names in error messages so untrusted key text cannot leak. */
-function exactKeysError(obj: Readonly<Record<string, unknown>>, expected: ReadonlySet<string>, label: string): string | null {
+function exactKeysError(
+  obj: Readonly<Record<string, unknown>>,
+  expected: ReadonlySet<string>,
+  label: string,
+  optional?: ReadonlySet<string>,
+): string | null {
   const keys = Object.keys(obj);
   for (const key of keys) {
-    if (!expected.has(key)) return `${label} contains unexpected key(s)`;
+    if (!expected.has(key) && !(optional?.has(key) ?? false)) return `${label} contains unexpected key(s)`;
   }
   for (const key of expected) {
     if (!Object.hasOwn(obj, key)) return `${label} is missing required key ${key}`;
@@ -188,7 +215,7 @@ const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0
  * and normalizes `-0` metric values to `0`. */
 export function parseBenchmarkScorecardRecord(value: unknown): ParseBenchmarkScorecardResult {
   if (!isPlainObject(value)) return { ok: false, why: 'record is not a plain JSON object' };
-  const topKeyErr = exactKeysError(value, RECORD_KEYS, 'record');
+  const topKeyErr = exactKeysError(value, RECORD_KEYS, 'record', OPTIONAL_RECORD_KEYS);
   if (topKeyErr !== null) return { ok: false, why: topKeyErr };
   if (value['format'] !== BENCHMARK_SCORECARD_RECORD_FORMAT) {
     return { ok: false, why: `format must be ${BENCHMARK_SCORECARD_RECORD_FORMAT}` };
@@ -237,6 +264,12 @@ export function parseBenchmarkScorecardRecord(value: unknown): ParseBenchmarkSco
       return { ok: false, why: `metrics.${key} must be a non-negative integer or null` };
     }
   }
+  let panelCalibration: PanelCalibrationSummary | undefined;
+  if (Object.hasOwn(value, 'panelCalibration')) {
+    const parsedCal = parsePanelCalibrationSummary(value['panelCalibration']);
+    if (!parsedCal.ok) return { ok: false, why: parsedCal.why };
+    panelCalibration = parsedCal.summary;
+  }
   return {
     ok: true,
     record: {
@@ -256,11 +289,14 @@ export function parseBenchmarkScorecardRecord(value: unknown): ParseBenchmarkSco
         polarisTokens: normalizeZeroOrNull(metricsRaw['polarisTokens'] as number | null),
         opponentTokens: normalizeZeroOrNull(metricsRaw['opponentTokens'] as number | null),
       },
+      ...(panelCalibration === undefined ? {} : { panelCalibration }),
     },
   };
 }
 
-/** Build a stored scorecard record from a scored version-4 benchmark verdict and run metadata. Pure. */
+/** Build a stored scorecard record from a scored version-4 benchmark verdict and run metadata. Pure.
+ * When `panelCalibration` is supplied, applies the fail-closed win-rule calibration gate so an
+ * uncalibrated or calibrating measure can never produce a `'win'` verdict. */
 export function scorecardRecordFromVerdictV4(
   verdict: BenchmarkVerdictV4,
   meta: {
@@ -269,10 +305,14 @@ export function scorecardRecordFromVerdictV4(
     readonly protocolVersion?: string;
     readonly polarisTokens?: number | null;
     readonly opponentTokens?: number | null;
+    readonly panelCalibration?: PanelCalibrationSummary;
   },
 ): BenchmarkScorecardRecord {
   const dimensions = {} as Record<Dimension, TermOutcome>;
   for (const dim of DIMENSIONS) dimensions[dim] = verdict.terms[dim].outcome;
+  const effectiveVerdict = meta.panelCalibration === undefined
+    ? verdict.verdict
+    : applyCalibrationToVerdict(verdict.verdict, meta.panelCalibration).effectiveVerdict;
   return {
     format: BENCHMARK_SCORECARD_RECORD_FORMAT,
     mechanismVersion: meta.mechanismVersion,
@@ -280,7 +320,7 @@ export function scorecardRecordFromVerdictV4(
     protocolVersion: meta.protocolVersion ?? 'polaris-benchmark-protocol/4',
     protocolSha256: verdict.protocolSha256,
     opponent: verdict.opponent,
-    verdict: verdict.verdict,
+    verdict: effectiveVerdict,
     dimensions,
     metrics: {
       comprehensionShare: normalizeZeroOrNull(verdict.reported.artifactAlone.polaris.comprehension),
@@ -290,6 +330,7 @@ export function scorecardRecordFromVerdictV4(
       polarisTokens: normalizeZeroOrNull(meta.polarisTokens ?? null),
       opponentTokens: normalizeZeroOrNull(meta.opponentTokens ?? null),
     },
+    ...(meta.panelCalibration === undefined ? {} : { panelCalibration: meta.panelCalibration }),
   };
 }
 
@@ -482,6 +523,11 @@ export function readRunBenchmarkScorecard(runDir: string, repositoryId: string):
 const formatOutcome = (outcome: TermOutcome): string => (outcome === 'unknown' ? 'Unknown' : outcome);
 const formatRate = (value: number | null): string => (value === null ? 'Unknown' : normalizeZero(value).toFixed(4));
 const formatInt = (value: number | null): string => (value === null ? 'Unknown' : `${normalizeZero(value)}`);
+const formatPanelMinutes = (value: number | null): string => (value === null ? 'Unknown' : `${normalizeZero(value)} min`);
+const formatCalibrationStratum = (stratum: CalibrationStratumSummary): string =>
+  stratum.status === 'calibrating'
+    ? `${stratum.total}/${PANEL_CALIBRATION_MIN_SAMPLE} (calibrating; no agreement figure shown)`
+    : `${stratum.agreed}/${stratum.total} (${formatRate(stratum.agreementRate)}, ${stratum.status})`;
 const formatRateDelta = (value: number | null): string => {
   if (value === null) return 'Unknown';
   const normalized = normalizeZero(value);
@@ -557,6 +603,12 @@ export function benchmarkScorecardGroup(
   const { record, comparison } = report;
   const currentMechanism = clean(record.mechanismVersion);
   const currentProtocol = clean(record.protocolVersion);
+  const calibration = record.panelCalibration ?? null;
+  const calibrationGate = applyCalibrationToVerdict(record.verdict, calibration);
+  const panelMinutes = calibration === null ? null : calibration.totalPanelMinutes;
+  const verdictLine = calibrationGate.demotedFromWin
+    ? `${calibrationGate.effectiveVerdict} (tentative win blocked by panel calibration: ${calibrationGate.blockedByMeasures.join(', ')})`
+    : calibrationGate.effectiveVerdict;
   const items: LocalPageItem[] = [];
 
   items.push({
@@ -564,21 +616,24 @@ export function benchmarkScorecardGroup(
     marking: 'inferred',
     unknownReason: null,
     title: `Mechanism version ${currentMechanism}`,
-    text: `Verdict: ${record.verdict} against ${record.opponent} (${currentProtocol}, recorded ${record.recordedAt}). `
+    text: `Verdict: ${verdictLine} against ${record.opponent} (${currentProtocol}, recorded ${record.recordedAt}). `
       + `Comprehension ${formatRate(record.metrics.comprehensionShare)}; depth ${formatRate(record.metrics.depthShare)}; `
       + `tasks ${formatRate(record.metrics.tasksShare)}; claim error rate ${formatRate(record.metrics.claimErrorRate)}; `
-      + `tokens polaris ${formatInt(record.metrics.polarisTokens)}, opponent ${formatInt(record.metrics.opponentTokens)}.`,
+      + `tokens polaris ${formatInt(record.metrics.polarisTokens)}, opponent ${formatInt(record.metrics.opponentTokens)}; `
+      + `panel minutes ${formatPanelMinutes(panelMinutes)}.`,
     details: [
       `Mechanism version: ${currentMechanism}`,
       `Protocol: ${currentProtocol} (sha256 ${record.protocolSha256})`,
       `Opponent: ${record.opponent}`,
-      `Verdict: ${record.verdict}`,
+      `Verdict: ${verdictLine}`,
+      `Panel calibration gate: ${calibrationGate.why}`,
       `Comprehension share: ${formatRate(record.metrics.comprehensionShare)}`,
       `Depth share: ${formatRate(record.metrics.depthShare)}`,
       `Tasks share: ${formatRate(record.metrics.tasksShare)}`,
       `Claim error rate: ${formatRate(record.metrics.claimErrorRate)}`,
       `Polaris tokens: ${formatInt(record.metrics.polarisTokens)}`,
       `Opponent tokens: ${formatInt(record.metrics.opponentTokens)}`,
+      `Panel minutes: ${formatPanelMinutes(panelMinutes)}`,
     ],
     sourceIds: [],
   });
@@ -654,6 +709,69 @@ export function benchmarkScorecardGroup(
             `Current (${currentMechanism}): ${formatOutcome(currentOutcome)}`,
             'Previous run: unavailable (Unknown).',
           ],
+      sourceIds: [],
+    });
+  }
+
+  const boundLabel = `${PANEL_CALIBRATION_AGREEMENT_BOUND.numerator}/${PANEL_CALIBRATION_AGREEMENT_BOUND.denominator} (${formatRate(PANEL_CALIBRATION_AGREEMENT_BOUND.numerator / PANEL_CALIBRATION_AGREEMENT_BOUND.denominator)})`;
+  const cleanPasses = calibration === null
+    ? 'none'
+    : calibration.passIds.length === 0
+      ? 'none'
+      : calibration.passIds.map((passId) => clean(passId)).join(', ');
+
+  for (const measure of MODEL_GRADED_MEASURES) {
+    const label = MEASURE_LABELS[measure];
+    if (calibration === null) {
+      items.push({
+        id: `review/benchmark-scorecard/calibration/${measure}`,
+        marking: 'unknown',
+        unknownReason: 'missing-evidence',
+        title: `${label} panel calibration`,
+        text: `Status: calibrating (0/${PANEL_CALIBRATION_MIN_SAMPLE} pooled samples; no agreement figure shown until minimum sample of ${PANEL_CALIBRATION_MIN_SAMPLE} is reached). Cannot carry a win. Human answers: Observed; model answers: Inferred.`,
+        details: [
+          'Status: calibrating',
+          `All samples: 0/${PANEL_CALIBRATION_MIN_SAMPLE} (calibrating; no agreement figure shown)`,
+          `Without familiar samples: 0/${PANEL_CALIBRATION_MIN_SAMPLE} (calibrating; no agreement figure shown)`,
+          `Fixed pre-sitting agreement bound: ${boundLabel}`,
+          'Human answers epistemic label: Observed',
+          'Model answers epistemic label: Inferred',
+          'Win-rule gate: cannot carry a win while calibrating',
+        ],
+        sourceIds: [],
+      });
+      continue;
+    }
+
+    const entry = calibration.measures[measure];
+    const allText = formatCalibrationStratum(entry.allSamples);
+    const unfamiliarText = formatCalibrationStratum(entry.withoutFamiliar);
+    const isCalibrating = entry.status === 'calibrating';
+    const isUncalibrated = entry.status === 'uncalibrated';
+    const text = isCalibrating
+      ? `Status: calibrating (all samples ${allText}; without familiar ${unfamiliarText}). Cannot carry a win. Human answers: Observed; model answers: Inferred.`
+      : isUncalibrated
+        ? `Status: uncalibrated (below fixed bound ${boundLabel}; all samples ${allText}; without familiar ${unfamiliarText}). Cannot carry a win. Human answers: Observed; model answers: Inferred.`
+        : `Status: calibrated (meets fixed bound ${boundLabel}; all samples ${allText}; without familiar ${unfamiliarText}). Human answers: Observed; model answers: Inferred.`;
+    items.push({
+      id: `review/benchmark-scorecard/calibration/${measure}`,
+      marking: isCalibrating ? 'unknown' : 'inferred',
+      unknownReason: isCalibrating ? 'missing-evidence' : null,
+      title: `${label} panel calibration`,
+      text,
+      details: [
+        `Status: ${entry.status}`,
+        `All samples: ${allText}`,
+        `Without familiar samples: ${unfamiliarText}`,
+        `Fixed pre-sitting agreement bound: ${boundLabel}`,
+        `Pooled sittings: ${calibration.sittingsCount} (familiar: ${calibration.familiarSittingsCount}, without familiar: ${calibration.withoutFamiliarSittingsCount})`,
+        `Pooled passes: ${cleanPasses}`,
+        `Human answers epistemic label: ${entry.humanEpistemicLabel}`,
+        `Model answers epistemic label: ${entry.modelEpistemicLabel}`,
+        entry.status === 'calibrated'
+          ? 'Win-rule gate: calibrated (eligible to support a win)'
+          : `Win-rule gate: cannot carry a win while ${entry.status}`,
+      ],
       sourceIds: [],
     });
   }

@@ -1,0 +1,27 @@
+{
+  "format": "polaris-benchmark-panel-calibration-freeze/1",
+  "version": "polaris-benchmark-panel-calibration/1",
+  "frozenOn": "2026-12-07",
+  "bead": "syzygy-5dhm.102",
+  "moves": "syzygy-5dhm.98",
+  "parentProtocol": {
+    "version": "polaris-benchmark-protocol/4",
+    "protocolPath": "docs/polaris-generation/BENCHMARK-v4.md",
+    "protocolSha256": "1b5d29ef3733a25f7091c7f07a06f9c09d4e8498d8f6503a359d9da97885693b",
+    "freezePath": "docs/evidence/syzygy-5dhm-147/protocol-freeze-v4-r5.json",
+    "freezeSha256": "0fb0a498ce51cb3686a8403b152fa1fd95220048e680bdf4e55becbcf6e63b34"
+  },
+  "statement": "[Inferred] Committed before the first human-panel sitting is scored under protocol version 4. This addendum freezes the R21 S2 human-panel calibration rule, fixed minimum pooled sample size (20), fixed pre-sitting agreement bound (4/5), familiarity stratification (with and without familiar samples), fail-closed win-rule gate, and panel minutes cost accounting without modifying any file frozen by protocol-freeze-v3.json, protocol-freeze-v4-r5.json, tightening-schedule-freeze-v1.json, or budget-aggregation-freeze-v1.json. Any change to a part listed here requires a new version and freeze record.",
+  "parts": [
+    {
+      "role": "protocol-addendum",
+      "path": "docs/polaris-generation/BENCHMARK-PANEL-CALIBRATION-v1.md",
+      "sha256": "87b449592570b3dce96c6138277272f095702bd406185f0b63d77af9367932ec"
+    },
+    {
+      "role": "evaluator-and-gate",
+      "path": "packages/polaris-dossier/src/benchmark-panel-calibration.ts",
+      "sha256": "284d64991c3ccca0ecb6dd1d553104e9ea0dccfbb43b7e707e34427142da8707"
+    }
+  ]
+}

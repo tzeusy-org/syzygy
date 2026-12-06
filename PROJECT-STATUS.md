@@ -791,6 +791,20 @@ never zero (VIS-2), all dynamic strings are HTML-escaped, no `<script>` is added
 is unchanged.
 With the dossier benchmark scorecard version effective, Polaris has 41 requirements and 974 scenarios.
 
+[Dossier panel calibration amendment 2.107](openspec/changes/dossier-panel-calibration) is agent-adopted in A-424.
+Stored benchmark scorecard records (`benchmark-scorecard.json`) may carry an optional `panelCalibration`
+summary (`polaris-benchmark-panel-calibration/1`) validated against closed key sets and recomputed via
+exact `BigInt` rational arithmetic (`minSample = 20`, `agreementBound = 4/5`) across the four
+model-graded measures (`comprehension`, `depth`, `tasks`, `truth`). `review.html` renders per-measure
+agreement both with and without familiar samples (`Observed` human answers, `Inferred` model answers),
+displays `calibrating` with no numeric agreement figure below 20 pooled items, marks measures below 4/5
+as `uncalibrated`, blocks any tentative `win` verdict from resting on absent, `calibrating`, or
+`uncalibrated` calibration by demoting it fail-closed to `unresolved`, and places pooled panel minutes
+on the scorecard cost line (`Unknown` when absent, never zero, VIS-2); pre-version-2.107 scorecards stay
+readable, `passIds` pass secret screening fail-closed (SEC-5), no `<script>` is added, and provider mode
+is unchanged.
+With the dossier panel calibration version effective, Polaris has 41 requirements and 977 scenarios.
+
 
 **Implementation is in progress.**
 

@@ -16,6 +16,7 @@ import {
   withBenchmarkScorecard,
   type BenchmarkScorecardRecord,
 } from './benchmark-scorecard.js';
+import { evaluatePanelCalibration } from './benchmark-panel-calibration.js';
 import { PROTOCOL_MODEL, scoreBenchmarkV4 } from './benchmark-win-rule-v4.js';
 import { declaredSubjectFixture } from './full-run.testkit.js';
 import { parseRunConfig } from './run-config.js';
@@ -529,5 +530,104 @@ describe('benchmarkScorecardGroup and withBenchmarkScorecard', () => {
       'review-benchmark-scorecard',
       'review-design',
     ]);
+  });
+
+  it('renders panel calibration per model-graded measure, panel minutes on the cost line, and blocks wins on calibrating/uncalibrated measures (version 2.107)', () => {
+    // 1. No panelCalibration on record -> calibrating fail-closed, panel minutes Unknown, tentative win demoted to unresolved.
+    const noCalRecord = record({ verdict: 'win' });
+    const noCalGroup = benchmarkScorecardGroup({
+      state: 'present',
+      record: noCalRecord,
+      comparison: { state: 'unknown', why: NO_EARLIER_BENCHMARK_SCORECARD, unreadableRuns: 0, unreadableBenchmarkRecords: 0 },
+    }, identity);
+    const noCalSummary = noCalGroup.items.find((i) => i.id === 'review/benchmark-scorecard/summary')!;
+    expect(noCalSummary.text).toContain('Verdict: unresolved (tentative win blocked by panel calibration: comprehension, depth, tasks, truth)');
+    expect(noCalSummary.text).toContain('panel minutes Unknown.');
+    const noCalComp = noCalGroup.items.find((i) => i.id === 'review/benchmark-scorecard/calibration/comprehension')!;
+    expect(noCalComp.marking).toBe('unknown');
+    expect(noCalComp.text).toContain('Status: calibrating');
+    expect(noCalComp.text).toContain('Cannot carry a win');
+    expect(noCalComp.text).toContain('Human answers: Observed; model answers: Inferred.');
+
+    // 2. Uncalibrated measure -> shows both all-samples and without-familiar agreement, panel minutes on cost line, demotes win to unresolved.
+    const uncalRes = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-u1',
+        passId: 'pass-1',
+        repository: 'psf/requests',
+        familiarity: 'unfamiliar',
+        panelMinutes: 25,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 18, total: 20 },
+          depth: { agreed: 14, total: 20 },
+          tasks: { agreed: 17, total: 20 },
+          truth: { agreed: 19, total: 20 },
+        },
+      },
+      {
+        sittingId: 'sitting-f1',
+        passId: 'pass-2',
+        repository: 'redis/redis',
+        familiarity: 'familiar',
+        panelMinutes: 15,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 10, total: 10 },
+          depth: { agreed: 10, total: 10 },
+          tasks: { agreed: 10, total: 10 },
+          truth: { agreed: 10, total: 10 },
+        },
+      },
+    ]);
+    expect(uncalRes.ok).toBe(true);
+    if (!uncalRes.ok) return;
+    const uncalRec = record({ verdict: 'win', panelCalibration: uncalRes.value });
+    expect(parseBenchmarkScorecardRecord(uncalRec)).toEqual({ ok: true, record: uncalRec });
+    const uncalGroup = benchmarkScorecardGroup({
+      state: 'present',
+      record: uncalRec,
+      comparison: { state: 'unknown', why: NO_EARLIER_BENCHMARK_SCORECARD, unreadableRuns: 0, unreadableBenchmarkRecords: 0 },
+    }, identity);
+    const uncalSummary = uncalGroup.items.find((i) => i.id === 'review/benchmark-scorecard/summary')!;
+    expect(uncalSummary.text).toContain('Verdict: unresolved (tentative win blocked by panel calibration: depth)');
+    expect(uncalSummary.text).toContain('panel minutes 40 min.');
+    const depthItem = uncalGroup.items.find((i) => i.id === 'review/benchmark-scorecard/calibration/depth')!;
+    expect(depthItem.text).toContain('Status: uncalibrated');
+    expect(depthItem.text).toContain('all samples 24/30 (0.8000, calibrated)');
+    expect(depthItem.text).toContain('without familiar 14/20 (0.7000, uncalibrated)');
+    expect(depthItem.text).toContain('Cannot carry a win');
+
+    // 3. All measures calibrated -> admits win and shows panel minutes on the cost line.
+    const calRes = evaluatePanelCalibration([
+      {
+        sittingId: 'sitting-c1',
+        passId: 'pass-1',
+        repository: 'psf/requests',
+        familiarity: 'unfamiliar',
+        panelMinutes: 32.5,
+        humanEpistemicLabel: 'Observed',
+        modelEpistemicLabel: 'Inferred',
+        measures: {
+          comprehension: { agreed: 17, total: 20 },
+          depth: { agreed: 16, total: 20 },
+          tasks: { agreed: 18, total: 20 },
+          truth: { agreed: 19, total: 20 },
+        },
+      },
+    ]);
+    expect(calRes.ok).toBe(true);
+    if (!calRes.ok) return;
+    const calRec = record({ verdict: 'win', panelCalibration: calRes.value });
+    const calGroup = benchmarkScorecardGroup({
+      state: 'present',
+      record: calRec,
+      comparison: { state: 'unknown', why: NO_EARLIER_BENCHMARK_SCORECARD, unreadableRuns: 0, unreadableBenchmarkRecords: 0 },
+    }, identity);
+    const calSummary = calGroup.items.find((i) => i.id === 'review/benchmark-scorecard/summary')!;
+    expect(calSummary.text).toContain('Verdict: win against full-reach');
+    expect(calSummary.text).toContain('panel minutes 32.5 min.');
   });
 });

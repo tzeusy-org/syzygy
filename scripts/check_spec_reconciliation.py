@@ -4671,6 +4671,20 @@ SCORECARD_REPLACES = (POLARIS_ID + "034",)
 SCORECARD_SUBJECTS = {SCORECARD_SPEC: "7e9202ee2ddbe7916b6930fd421a9debfc6ea7d8bfba755c3e4dafe2f8e5ddfc"}
 
 
+PANEL_CAL_CHANGE = "dossier-panel-calibration"
+PANEL_CAL_HOME = f"{CHANGES}/{PANEL_CAL_CHANGE}"
+PANEL_CAL_SPEC = f"{PANEL_CAL_HOME}/proposed/polaris-generation/spec.md"
+PANEL_CAL_UNION = f"{PANEL_CAL_HOME}/GOVERNING-DEPENDENCIES.json"
+PANEL_CAL_TAG = "polaris-dossier-panel-calibration-v2.107"
+PANEL_CAL_VERSION = "2.107"
+PANEL_CAL_STATUS_PREFIX = f"[Dossier panel calibration amendment {PANEL_CAL_VERSION}]({PANEL_CAL_HOME})"
+PANEL_CAL_INDEX_PREFIX = f"| [`{PANEL_CAL_CHANGE}`]("
+PANEL_CAL_COUNT_SCOPE = "With the dossier panel calibration version"
+PANEL_CAL_COUNT_PREFIX = f"{PANEL_CAL_COUNT_SCOPE} effective, Polaris has "
+PANEL_CAL_REPLACES = (POLARIS_ID + "034",)
+PANEL_CAL_SUBJECTS = {PANEL_CAL_SPEC: "c99c2f0b31d5fb6cc13665acd34414db917bc9304394aec45a5a303de26f0988"}
+
+
 def is_vbase_screening_row(row):
     return _is_reviewed_version_row(row, VBASE_SCREENING_TAG, VBASE_SCREENING_SUBJECTS)
 
@@ -7610,6 +7624,64 @@ def scorecard_delta(root, findings):
     return added
 
 
+def is_panel_cal_row(line):
+    return _is_reviewed_version_row(line, PANEL_CAL_TAG, PANEL_CAL_SUBJECTS)
+
+
+def panel_cal_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_panel_cal_row(line)]
+
+
+def panel_cal_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), PANEL_CAL_TAG,
+                                    PANEL_CAL_SUBJECTS, plain_revert=True)
+    return None
+
+
+def panel_cal_binding(root):
+    """Select the reviewed panel calibration version after dossier benchmark scorecard."""
+    return _reviewed_version_binding(
+        root, panel_cal_rows(root), panel_cal_disposition,
+        version_tag=PANEL_CAL_TAG, subjects_map=PANEL_CAL_SUBJECTS, spec=PANEL_CAL_SPEC,
+        predecessor=scorecard_binding, predecessor_label="v2.106 dossier benchmark scorecard",
+        version=f"v{PANEL_CAL_VERSION}", label="dossier panel calibration",
+    )
+
+
+def panel_cal_delta(root, findings):
+    """Count new scenarios against the exact v2.106 REQ-034 member."""
+    baseline = read_text(root, SCORECARD_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in PANEL_CAL_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in PANEL_CAL_REPLACES}
+    if set(current) != set(PANEL_CAL_REPLACES) or current != separate:
+        findings.append("POLARIS dossier panel calibration: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, PANEL_CAL_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, PANEL_CAL_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, PANEL_CAL_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier panel calibration: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier panel calibration: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def cost_ledger_delta(root, findings):
     """Check the exact v2.85 REQ-033 predecessor and preserve its scenario order."""
     baseline = read_text(root, URLALIGN_SPEC) or ""
@@ -9068,6 +9140,14 @@ def check_outcomes(root, report):
         subjects_seen += len(SCORECARD_SUBJECTS)
     r1 += scorecard_records
     r2 += scorecard_subjects
+    panel_cal_spec, panel_cal_records, panel_cal_subjects = panel_cal_binding(root)
+    if panel_cal_disposition(root, panel_cal_rows(root)):
+        records += 2
+    elif panel_cal_spec is not None or panel_cal_records or panel_cal_subjects:
+        records += 1
+        subjects_seen += len(PANEL_CAL_SUBJECTS)
+    r1 += panel_cal_records
+    r2 += panel_cal_subjects
     retirement = ""
     if declared_retired_by:
         retirement += f"; v2.0 inactive by {declared_retired_by}"
@@ -11231,6 +11311,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, scorecard_spec, SCORECARD_REPLACES)
             pa += extra_a
             pb += extra_b
+        panel_cal_spec, panel_cal_records, panel_cal_subjects = panel_cal_binding(root)
+        findings += panel_cal_records + panel_cal_subjects
+        if panel_cal_spec is not None:
+            a, extra_a = compose_figure_by_id(a, panel_cal_spec, PANEL_CAL_REPLACES)
+            b, extra_b = compose_figure_by_name(b, panel_cal_spec, PANEL_CAL_REPLACES)
+            pa += extra_a
+            pb += extra_b
         findings += [f"POLARIS method A: {p}" for p in pa]
         findings += [f"POLARIS method B: {p}" for p in pb]
         if a != b:
@@ -11786,6 +11873,13 @@ def vbase_screening_projects(root, pop, findings):
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier benchmark scorecard: selected census projections disagree")
         selected_population = by_id
+    panel_cal_spec, _records, _subjects = panel_cal_binding(root)
+    if panel_cal_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, panel_cal_spec, PANEL_CAL_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, panel_cal_spec, PANEL_CAL_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier panel calibration: selected census projections disagree")
+        selected_population = by_id
     if selected_population != current:
         findings.append("POLARIS: selected census differs from the separately verified screening transition")
     ident = VBASE_SCREENING_REPLACES[0]
@@ -12323,6 +12417,8 @@ def polaris_expected(root, findings):
         n_scen += prose_delta(root, findings)
     if scorecard_binding(root)[0] is not None:
         n_scen += scorecard_delta(root, findings)
+    if panel_cal_binding(root)[0] is not None:
+        n_scen += panel_cal_delta(root, findings)
     return n_req, n_scen, ids
 
 
@@ -12767,6 +12863,9 @@ def check_generated(root, pop, report):
     scorecard_spec, _records, _subjects = scorecard_binding(root)
     if scorecard_spec is not None:
         files += tracked(root, SCORECARD_HOME)
+    panel_cal_spec, _records, _subjects = panel_cal_binding(root)
+    if panel_cal_spec is not None:
+        files += tracked(root, PANEL_CAL_HOME)
     candidate_ref_dirs = addition_dirs + (URL_SOURCE_HOME + "/",)
     files += list(ROUTE_PAGES)
     # An addition may cite a candidate Polaris requirement still under
@@ -12897,7 +12996,8 @@ def check_generated(root, pop, report):
                         (model_label_spec, MODEL_LABEL_UNION),
                         (hsty_spec, HSTY_UNION),
                         (prose_spec, PROSE_UNION),
-                        (scorecard_spec, SCORECARD_UNION)):
+                        (scorecard_spec, SCORECARD_UNION),
+                        (panel_cal_spec, PANEL_CAL_UNION)):
         if delta is None:
             continue
         examined += 1
@@ -14615,6 +14715,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in scorecard_fields) or any(
                 "Agent adoption" in line for line in scorecard_index_rows):
             findings.append("The dossier benchmark scorecard is described as adopted while it is not in force")
+    panel_cal_spec, _records, _subjects = panel_cal_binding(root)
+    panel_cal_fields = scoped_route_lines(status, (PANEL_CAL_STATUS_PREFIX,))
+    panel_cal_index_rows = rows.get(PANEL_CAL_CHANGE, [])
+    if panel_cal_spec is not None:
+        examined += 2
+        identity = panel_cal_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{PANEL_CAL_TAG}`. |"
+        if len(panel_cal_index_rows) != 1 or adoption_cell not in panel_cal_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier panel calibration to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or panel_cal_fields != [
+                f"{PANEL_CAL_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier panel calibration to {identity}")
+    elif PANEL_CAL_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in panel_cal_fields) or any(
+                "Agent adoption" in line for line in panel_cal_index_rows):
+            findings.append("The dossier panel calibration is described as adopted while it is not in force")
     vbase_retired_by = vbase_disposition(root, vbase_rows(root))
     vbase_fields = [line.strip() for line in visible_route_lines(status)
                     if line.strip().startswith(VBASE_STATUS_PREFIX)]
@@ -14810,6 +14928,13 @@ def check_routes(root, pop, report):
             candidates = [line for line in visible if line.startswith(prefix)]
             match = pattern.fullmatch(candidates[0]) if len(candidates) == 1 else None
             declarations.append(match.groups() if match else None)
+        if panel_cal_spec is not None:
+            if scoped_route_lines(status, (PANEL_CAL_COUNT_SCOPE,)) != [
+                    f"{PANEL_CAL_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier panel calibration census")
+            want = (want[0], str(int(want[1]) - panel_cal_delta(root, findings)))
+        elif scoped_route_lines(status, (PANEL_CAL_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier panel calibration census while it is not in force")
         if scorecard_spec is not None:
             if scoped_route_lines(status, (SCORECARD_COUNT_SCOPE,)) != [
                     f"{SCORECARD_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -15791,6 +15916,9 @@ def check_row_pins(root, report):
         if SCORECARD_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, SCORECARD_TAG, "dossier benchmark scorecard"):
                 findings.append(failure)
+        if PANEL_CAL_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, PANEL_CAL_TAG, "dossier panel calibration"):
+                findings.append(failure)
     named = []
     for (identity, oid, rel), (digest, reason) in ROW_PIN_OUTSIDE.items():
         named.append(f"{identity} (`{rel}` at `{oid[:9]}`: {reason})")
@@ -15967,7 +16095,8 @@ def inputs(root):
               MODEL_LABEL_UNION, *MODEL_LABEL_SUBJECTS,
               HSTY_UNION, *HSTY_SUBJECTS,
               PROSE_UNION, *PROSE_SUBJECTS,
-              SCORECARD_UNION, *SCORECARD_SUBJECTS}
+              SCORECARD_UNION, *SCORECARD_SUBJECTS,
+              PANEL_CAL_UNION, *PANEL_CAL_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
     return sorted(paths)
@@ -24393,6 +24522,17 @@ def scorecard_cases(tmp, witnesses, failures):
     )
 
 
+def panel_cal_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-panel-calibration", member=PANEL_CAL_SPEC,
+        tag=PANEL_CAL_TAG, is_row=is_panel_cal_row, binding=panel_cal_binding,
+        count_delta=panel_cal_delta, disposition=panel_cal_disposition,
+        prior_version="v2.106", is_prior_row=is_scorecard_row, prior_binding=scorecard_binding,
+        added=3, old="Human panel answers are labelled `Observed` and model grader answers stay labelled `Inferred`;",
+        new="Human panel answers are labelled `Inferred` and model grader answers stay labelled `Inferred`;", member_count=1,
+    )
+
+
 def tnames_cases(tmp, base, witnesses, failures):
     """Guard the test-name recognizers' row, its predecessor, its checked spec bytes and its retirement.
 
@@ -25896,7 +26036,8 @@ def project_source_example_history(root):
                               and not is_model_label_row(line.rstrip("\n"))
                               and not is_hsty_row(line.rstrip("\n"))
                               and not is_prose_row(line.rstrip("\n"))
-                              and not is_scorecard_row(line.rstrip("\n"))), encoding="utf-8")
+                              and not is_scorecard_row(line.rstrip("\n"))
+                              and not is_panel_cal_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
     status = root / STATUS
@@ -25929,7 +26070,8 @@ def project_source_example_history(root):
                 MODEL_LABEL_STATUS_PREFIX, MODEL_LABEL_COUNT_SCOPE,
                 HSTY_STATUS_PREFIX, HSTY_COUNT_SCOPE,
                 PROSE_STATUS_PREFIX, PROSE_COUNT_SCOPE,
-                SCORECARD_STATUS_PREFIX, SCORECARD_COUNT_SCOPE)
+                SCORECARD_STATUS_PREFIX, SCORECARD_COUNT_SCOPE,
+                PANEL_CAL_STATUS_PREFIX, PANEL_CAL_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
     index = root / OPENSPEC_README
@@ -25946,7 +26088,7 @@ def project_source_example_history(root):
                                                        PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
                                                        BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX, MODEL_LABEL_INDEX_PREFIX,
-                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX)) else line
+                                                       HSTY_INDEX_PREFIX, PROSE_INDEX_PREFIX, SCORECARD_INDEX_PREFIX, PANEL_CAL_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
 
@@ -26626,6 +26768,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: hsty_cases(tmp, w, f),
         lambda w, f: prose_cases(tmp, w, f),
         lambda w, f: scorecard_cases(tmp, w, f),
+        lambda w, f: panel_cal_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
     _run_families(_pool_slice(families, shard), witnesses, failures)
