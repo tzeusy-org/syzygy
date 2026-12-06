@@ -12,12 +12,10 @@ tags: [broken-joins, unknown-provenance, warrant-coverage, fail-closed, expired-
 
 # RFC 0008 — Trajectory (Work Surface): accounting, reconciliation, release
 
-**Status:** Proposed foundational contract (self-declaration at authoring
-time). Effective status is established solely by an owner-act record binding
-this file's exact content digest — either owner-adopted (bootstrap,
-uncorrelated) or Syzygy-verified, with the exact provenance state always
-visible (RFC3-16). Absent such a record, this contract binds
-nothing.
+**Status:** Accepted under the foundational Wave B act. The founding
+act and its exact digest are historical evidence. Current amendments
+take effect under VIS-4 and RFC3-16 through the adoption recorded on the
+default branch. The applicable provenance is shown under RFC3-16(c).
 
 **Package:** module 3 of 3 of the RFC 0008 contract package. Index, clause map,
 lookup rule, package-level integration and deferrals: `README.md`. Rationale,
@@ -413,12 +411,13 @@ implementation work may be scheduled**.
   either **map to an approved OpenSpec requirement or scenario** in the
   governance root's `openspec/**` plane, or carry an **explicit, reviewed N/A
   judgment** recording why that consequence needs no requirement.
-- **The reviewed N/A judgment's home and gate.** A reviewed N/A judgment is a
-  recorded owner judgment homed in `decisions/` (RFC3-15), and it is honored
-  only through an effective owner act under RFC3-16(a), in state (1) or
-  state (2), with that state rendered. Absent or invalid acts map nothing and
-  leave the consequence unmapped and Unknown, never covered (RFC3-16(a)'s
-  effect rule; VIS-2).
+- **The reviewed N/A judgment's home and gate.** A reviewed N/A judgment
+  is homed in `decisions/` (RFC3-15). It is an authorization-bearing
+  judgment honored under RFC3-16(a). Adoption follows VIS-4: use an agent
+  adoption row for a coverage judgment, and preserve the owner's authority
+  over any underlying decision in the four owner classes. Render the
+  applicable provenance under RFC3-16(c). Missing or invalid adoption leaves
+  the consequence unmapped and Unknown (VIS-2).
 - The surface-specification phase must produce, as a deliverable, a
   **clause-to-requirement coverage matrix** for this RFC — every clause
   mapped to requirement identities or to its reviewed N/A — and that matrix
@@ -435,9 +434,9 @@ implementation work for user-observable Trajectory behavior may be scheduled.
 flowchart TD
   C["Observable consequence of a clause<br/>(every clause other than RFC8-32)"] --> Q{"Maps to an approved OpenSpec<br/>requirement or scenario?"}
   Q -- "yes" --> COV["Covered"]
-  Q -- "no" --> NA{"Reviewed N/A judgment in decisions/<br/>honored through an effective owner act<br/>under RFC3-16(a), state (1) or (2),<br/>with that state rendered?"}
+  Q -- "no" --> NA{"Reviewed N/A judgment in decisions/<br/>effectively adopted under VIS-4 and RFC3-16(a),<br/>with provenance rendered?"}
   NA -- "yes" --> COV
-  NA -- "no: absent or invalid act" --> UNK["Unmapped and Unknown, never covered"]
+  NA -- "no: missing or invalid adoption" --> UNK["Unmapped and Unknown"]
 ```
 
 **The scope is stated without a range on purpose.**
@@ -508,7 +507,7 @@ and are never renumbered. Cases 4 and 12 span modules and are held in
 - **RFC 0003:**
   - quality-policy material for the inherited-mutation threshold and the
     `decisions/` home of RFC8-32's reviewed N/A judgment (RFC3-15);
-  - the owner-act provenance predicate that judgment is honored under
+  - the adoption predicate that judgment is honored under
     (RFC3-16(a)).
 - **RFC 0007:** the intent surface's machine-parity and non-visual
   obligations (RFC7-33/34), whose floor RFC8-31 states for this surface
