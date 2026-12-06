@@ -6,7 +6,7 @@
 
 ## What was under review
 
-[Observed] Version 2 of the Polaris benchmark protocol (`docs/polaris-generation/BENCHMARK-v2.md`), its win rule, scrub and claim draw, tally, session runner, scorer command and frozen prompts (`syzygy-5dhm.143`), at commit `43c7e44e9`, before any arm was scored under it.
+[Observed] Version 2 of the Polaris benchmark protocol (BENCHMARK-v2.md, since renamed to `docs/polaris-generation/BENCHMARK-v3.md` and revised), its win rule, scrub and claim draw, tally, session runner, scorer command and frozen prompts (`syzygy-5dhm.143`), at commit `43c7e44e9`, before any arm was scored under it.
 
 ## Last verdict of record, and where the findings landed
 
