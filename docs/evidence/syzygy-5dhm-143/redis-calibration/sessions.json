@@ -1,0 +1,82 @@
+{
+  "alone-plain": {
+    "tokens": 74517,
+    "seconds": 41,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "alone-r1": {
+    "tokens": 935806,
+    "seconds": 69,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "alone-r2": {
+    "tokens": 537196,
+    "seconds": 64,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "checker": {
+    "tokens": 10492037,
+    "seconds": 672,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "grader": {
+    "tokens": 145142,
+    "seconds": 132,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "key": {
+    "tokens": 1450419,
+    "seconds": 147,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "mayask-r1": {
+    "tokens": 1561329,
+    "seconds": 103,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "mayask-r2": {
+    "tokens": 1176824,
+    "seconds": 105,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "plain": {
+    "tokens": 3230981,
+    "seconds": 241,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  },
+  "source-reader": {
+    "tokens": 1259666,
+    "seconds": 112,
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "operatorMinutes": 0
+  }
+}

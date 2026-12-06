@@ -1,0 +1,7 @@
+You are a grader. Read <INPUT>; nothing else is available to you. It holds questions, each with its required facts and several answers under labels. You are not told where the answers come from; do not try to find out.
+
+For each question and each label, score every required fact: 1 if the answer states it correctly, 0.5 if it states it partly or vaguely, 0 if absent or wrong. An answer of "not stated" scores 0 on every fact. Separately, count the statements in the answer that are wrong about the project (contradict a required fact or are plainly false given the facts); a fact that is merely absent is not a wrong statement. Where a question's facts are alternative acceptable answers (the fact text says so), score every fact of that question 1 when one alternative is fully given, 0.5 when one is partly given, and 0 otherwise.
+
+Write <OUT>:
+{ "grades": [ { "id": "...", "<label>": { "facts": { "<fact id>": 1 | 0.5 | 0 }, "wrong": <count>, "note": "<one sentence>" } } ] }
+with one entry per question in the given order and one member per label. Reply with one line: the number of questions graded.
