@@ -435,7 +435,8 @@ const digest = (body: string): string => createHash('sha256').update(body, 'utf8
 /** Version 2.101 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
  * render whatever the draft's schema; removing exactly those gives back the earlier version's bytes, so nothing else moved. */
 const withoutBasis = (body: string): string => body
-  .replace(/<p class="basis-note" id="basis-[a-z-]+" data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
+  .replace(/<p class="basis-note"(?: id="basis-[a-z-]+")? data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
+  .replace(/<details class="details test-names-appendix" id="basis-[a-z-]+">/gu, '<details class="details test-names-appendix">')
   .replaceAll('<th scope="col">Basis</th>', '')
   .replace(/<td class="row-basis"><a href="#basis-[a-z-]+">[^<]*<\/a><\/td>/gu, '')
   .replace(/ <a class="row-basis" href="#basis-[a-z-]+">[^<]*<\/a>/gu, '');

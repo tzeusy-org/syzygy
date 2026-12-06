@@ -51,6 +51,8 @@ describe('the cliffs reference page (version 2.62)', () => {
   it('renders a per-unit table, every listed row with its value, type, quoted line and evidence, and the Unknown files', () => {
     const page = site(MEMBER).get(PAGE)!;
     expect(page).toContain('<section id="cliffs" data-reading-level="1" data-topics=""><h1>Cliffs</h1>');
+    expect(page).toContain('<p class="basis-note" id="basis-cliffs-units" data-basis-population="read">Basis of each count below: computed by Syzygy by rules limit-default version 1, top-level-unit version 1, '
+      + `at revision ${REV}, over only the files the run&#39;s screen admits and the rule read whole, within its read limit; a withheld, secret, vendored or generated file, or one past the limit, is not read and adds nothing.</p>`);
     expect(page).toContain('<caption>Limits and defaults per unit, as counts of what the rule read: 2 units with a file read</caption>');
     expect(page).toContain('<tr><th scope="col">Unit</th><th scope="col">Files read</th><th scope="col">Constants</th><th scope="col">Configuration entries</th><th scope="col">Values Unknown</th><th scope="col">Basis</th></tr>');
     expect(page).toContain('<tr data-cliffs-unit="." data-epistemic="observed"><th scope="row">Repository root</th><td>1</td><td>2</td><td>0</td><td>1</td>' + BASIS + '</tr>');

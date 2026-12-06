@@ -58,6 +58,8 @@ describe('the test-names reference page (version 2.42)', () => {
   it('renders a per-unit table, every name with its label and evidence, and the Unknown files with their reasons', () => {
     const files = site(MEMBER);
     const page = files.get(PAGE)!;
+    expect(page).toContain('<p class="basis-note" data-basis-population="read">Basis of each count below: computed by Syzygy by rules pytest-test-name version 1, js-test-call version 1, go-test-function version 1, junit-test-method version 1, top-level-unit version 1, '
+      + `at revision ${REV}, over only the files the run&#39;s screen admits and the rule read whole, within its read limit; a withheld, secret, vendored or generated file, or one past the limit, is not read and adds nothing.</p>`);
     expect(page).toContain('<caption>Test names per unit, as counts of names each rule read: 3 units with a test file read</caption>');
     expect(page).toContain('<tr><th scope="col">Unit</th><th scope="col">Files read</th><th scope="col">pytest</th><th scope="col">JavaScript and TypeScript</th><th scope="col">Go</th><th scope="col">JUnit</th><th scope="col">All names</th><th scope="col">Basis</th></tr>');
     expect(page).toContain('<tr data-test-names-unit="." data-epistemic="inferred"><th scope="row">Repository root</th><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>1</td>' + BASIS + '</tr>');
@@ -77,7 +79,7 @@ describe('the test-names reference page (version 2.42)', () => {
 
   it('leads with names by directory and puts the applied rules and counts in the closed appendix', () => {
     const page = site(MEMBER).get(PAGE)!;
-    const caption = '<details class="details test-names-appendix"><summary>Appendix and search coverage</summary>';
+    const caption = '<details class="details test-names-appendix" id="basis-test-names-units"><summary>Appendix and search coverage</summary>';
     const [lead, appendix] = page.slice(page.indexOf('<section id="test-names"')).split(caption);
     expect(lead).toContain('<h2>Repository root</h2>');
     expect(lead).toContain('<h2>tests/</h2>');

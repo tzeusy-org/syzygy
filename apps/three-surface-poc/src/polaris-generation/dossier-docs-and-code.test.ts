@@ -49,6 +49,10 @@ const site = (docsAndCode: LocalDocsAndCode | undefined, structure: LocalDerived
 describe('the docs-and-code reference page (version 2.48)', () => {
   it('renders the class counts, the per-document table, each row with its evidence, and the Unknown files', () => {
     const page = site(MEMBER).get(PAGE)!;
+    expect(page).toContain('<p class="basis-note" id="basis-docs-and-code" data-basis-population="docs">Basis of each count below: computed by Syzygy by rule doc-reference version 1, '
+      + `at revision ${REV}, over only the documents the run&#39;s screen admits and the rule read whole; a path they name is resolved against every path the pinned tree lists, files the run&#39;s screen withholds included, and an identifier against the code files read.</p>`);
+    expect(page).toContain('<thead><tr><th scope="col">Class</th><th scope="col">Rows</th><th scope="col">Basis</th></tr></thead>');
+    expect(page).toContain('<thead><tr><th scope="col">Document</th><th scope="col">Resolves</th><th scope="col">Document only</th><th scope="col">Unknown</th><th scope="col">Basis</th></tr></thead>');
     expect(page).toContain('<tr data-epistemic="observed"><th scope="row">Resolves</th><td>2</td>' + BASIS + '</tr><tr data-epistemic="observed"><th scope="row">Document only</th><td>1</td>' + BASIS + '</tr><tr data-epistemic="unknown"><th scope="row">Unknown</th><td>1</td>' + BASIS + '</tr>');
     expect(page).toContain('<tr data-docs-document="README.md" data-epistemic="observed"><th scope="row">README.md</th><td>2</td><td>1</td><td>1</td>' + BASIS + '</tr>');
     expect(page).toContain('<li data-doc-row-id="_docref-2" data-epistemic="observed" data-doc-outcome="document-only" data-doc-path="README.md" data-doc-line="2">'

@@ -2491,7 +2491,7 @@ export function renderDerivedRegion(derived: LocalDerivedStructure, mapsLine = f
     + `${derived.unitsNotListed === 0 ? '' : `<p class="derived-more">${derived.unitsNotListed === 1 ? '1 more top-level directory is' : `${derived.unitsNotListed} more top-level directories are`} counted and not listed.</p>`}`;
   const legend = figureLegend([...nodes, ...edges].map(element => element.epistemic), nodes.length, edges.length, 'derived by Syzygy');
   return `${head}<figure class="derived-figure" data-visual-provenance="computed" data-derived-record="${record}"><figcaption id="diagram-title-derived">Derived by Syzygy from the pinned tree${asked ? questionSpan(FIXED_FIGURE_QUESTIONS.derived) : ''}</figcaption>`
-    + `${derivedNote(derived)}<div class="diagram-scroll">${svg}</div>${notes}${legend}<details><summary>Read every derived fact</summary>${basisNote(derivedBasis(derived))}<ul class="derived-facts" id="diagram-text-derived">${derivedEntries(derived, derivedBasis(derived))}</ul></details></figure>${end}`;
+    + `${derivedNote(derived)}<div class="diagram-scroll">${svg}</div>${notes}${legend}${basisNote(derivedBasis(derived))}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived">${derivedEntries(derived, derivedBasis(derived))}</ul></details></figure>${end}`;
 }
 
 /** The machine view's `derivedStructure` member: beside and outside `reviewStatus`. */

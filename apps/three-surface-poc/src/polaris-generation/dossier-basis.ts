@@ -49,19 +49,25 @@ export interface Basis {
   readonly name?: string;
 }
 
-const ruleWords = (rules: readonly BasisRule[]): string => rules.map((r) => `${r.rule} version ${r.ruleVersion}`).join(', ');
-const anchor = (basis: Basis): string => `basis-${basis.id}`;
+const ruleWords = (rules: readonly BasisRule[]): string => {
+  if (rules.length === 0) throw new Error('basis requires at least one rule');
+  return rules.map((r) => `${r.rule} version ${r.ruleVersion}`).join(', ');
+};
+/** Escaped fragment identifier for a basis note or its enclosing `<details>` element. */
+export const basisAnchor = (basis: Basis): string => escape(`basis-${basis.id}`);
 
 /** The marker's words: the rules (or the basis's name), the first seven characters of the revision, and the population in a few words. */
 export function basisLabel(basis: Basis): string {
+  if (basis.rules.length === 0) throw new Error('basis requires at least one rule');
   const rules = basis.name ?? basis.rules.map((r) => `${r.rule} ${r.ruleVersion}`).join(', ');
   return `${rules} · ${basis.revision.slice(0, 7)} · ${POPULATION[basis.population].short}`;
 }
 
-/** The basis note, placed once before the table or list it describes; its identifier is the target of every marker. */
-export function basisNote(basis: Basis): string {
-  const rules = basis.rules.length === 1 ? `rule ${ruleWords(basis.rules)}` : `rules ${ruleWords(basis.rules)}`;
-  return `<p class="basis-note" id="${anchor(basis)}" data-basis-population="${basis.population}">${escape(
+/** The basis note, placed once before the table or list it describes; its identifier is the target of every marker unless `includeId` is false (when an enclosing `<details>` carries `basisAnchor(basis)` so no fragment target lies inside a collapsible section). */
+export function basisNote(basis: Basis, includeId = true): string {
+  const words = ruleWords(basis.rules);
+  const rules = basis.rules.length === 1 ? `rule ${words}` : `rules ${words}`;
+  return `<p class="basis-note"${includeId ? ` id="${basisAnchor(basis)}"` : ''} data-basis-population="${basis.population}">${escape(
     `Basis of each count below: computed by Syzygy by ${rules}, at revision ${basis.revision}, over ${POPULATION[basis.population].long}.`)}</p>`;
 }
 
@@ -69,7 +75,7 @@ export function basisNote(basis: Basis): string {
 export const BASIS_HEAD = '<th scope="col">Basis</th>';
 
 /** A table row's last cell: the marker, linking to the note. */
-export const basisCell = (basis: Basis): string => `<td class="row-basis"><a href="#${anchor(basis)}">${escape(basisLabel(basis))}</a></td>`;
+export const basisCell = (basis: Basis): string => `<td class="row-basis"><a href="#${basisAnchor(basis)}">${escape(basisLabel(basis))}</a></td>`;
 
 /** A list item's marker, after its words: the same link, in brackets. */
-export const basisMark = (basis: Basis): string => ` <a class="row-basis" href="#${anchor(basis)}">${escape(`(basis: ${basisLabel(basis)})`)}</a>`;
+export const basisMark = (basis: Basis): string => ` <a class="row-basis" href="#${basisAnchor(basis)}">${escape(`(basis: ${basisLabel(basis)})`)}</a>`;

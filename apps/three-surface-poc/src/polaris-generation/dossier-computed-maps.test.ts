@@ -113,7 +113,7 @@ describe('the directory map', () => {
     const index = files.get('index.html')!;
     const regionList = /<ul class="derived-facts" id="diagram-text-derived">([^]*?)<\/ul>/u.exec(index)![1];
     expect(main).toContain(`<h2>Every derived fact</h2>${FACTS_NOTE}<ul class="derived-facts">${regionList}</ul></section>`);
-    expect(index).toContain(`<summary>Read every derived fact</summary>${FACTS_NOTE}<ul class="derived-facts" id="diagram-text-derived">`);
+    expect(index).toContain(`${FACTS_NOTE}<details><summary>Read every derived fact</summary><ul class="derived-facts" id="diagram-text-derived">`);
     expect(regionList!.split(FACTS_MARK)).toHaveLength(62);
     expect(main.match(/<li data-derived-id=/gu)).toHaveLength(61);
     // The overview links the computed maps below the system map, the derived region keeps its closing line, and the persistent nav lists them after Sources.
