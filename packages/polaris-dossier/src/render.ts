@@ -44,6 +44,7 @@ import { importFactsDigest } from './import-facts.js';
 import { topUnitCoverage, withTopUnitCoverage } from './top-unit-coverage.js';
 import { deepDivePage, proseMeasuresDifference, sectionPlacement } from './reading-ledger.js';
 import { proseMeasuresOfDraft, withProseMeasures } from './prose-measures.js';
+import { readRunBenchmarkScorecard, withBenchmarkScorecard } from './benchmark-scorecard.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { deriveRoughEdges, roughEdgesUnknown, type RoughEdges } from './rough-edges.js';
 import { changelogTimelineUnknown, deriveChangelogTimeline, type ChangelogTimeline } from './changelog-timeline.js';
@@ -328,6 +329,8 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const checkedAt = typeof draftRev.check['checkedAt'] === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(draftRev.check['checkedAt'])
     ? draftRev.check['checkedAt'] : new Date(now).toISOString();
   const proseMeasures = { ...currentProse, comparison: proseMeasuresDifference(run, subject.repository.repositoryId, checkedAt, currentProse) };
+  // Version 2.106 (syzygy-5dhm.85): stored benchmark scorecard per mechanism version and run-over-run delta, shown on review.html.
+  const benchmarkScorecard = readRunBenchmarkScorecard(run, subject.repository.repositoryId);
   // Version 2.70 (syzygy-3efd.47): the pinned tree's size and coverage in first-party bytes, each size read from its object's header alone.
   const sized = await renderSizeMap(derivedStructure, reader, screen, figureDoc);
   const sizeMap = sized.sizeMap;
@@ -369,7 +372,10 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const profileFlamegraphs = hasPillarForm(doc['schemaVersion']) && input.local.draftLayer.state === 'editorial-draft'
     ? await renderProfileFlamegraphs(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, evaluationBinding, profileFlamegraphHome(input.local, performanceCostSections))
     : undefined;
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withProseMeasures(withTopUnitCoverage(input.local.pages, topUnits), proseMeasures), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const sanitizeBenchmarkText = (value: string): string => {
+    try { return screen.screenBody(value) === undefined ? value : WITHHELD_TEXT; } catch { return WITHHELD_TEXT; }
+  };
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withBenchmarkScorecard(withProseMeasures(withTopUnitCoverage(input.local.pages, topUnits), proseMeasures), benchmarkScorecard, sanitizeBenchmarkText), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
