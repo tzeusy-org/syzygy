@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { projectCostLedgerRow, type CostLedgerRecord } from './cost-ledger.js';
+import { checkFigureAblationCloseGuard } from './benchmark-figure-ablation.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialStepCheck, storedBriefArm, type CredentialStepResult } from './credential-probe.js';
 import { executionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
@@ -67,7 +68,7 @@ export type AgentUsage =
   | { readonly state: 'declared'; readonly tokens: number | null; readonly turns: number | null; readonly declaredBy: 'operator'; readonly label: 'Inferred'; readonly basis: string }
   | { readonly state: 'not-recorded'; readonly text: typeof USAGE_NOT_RECORDED; readonly label: 'Unknown' };
 
-export type CloseStage = 'usage' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'closed-already' | 'screen' | 'capacity' | 'write';
+export type CloseStage = 'usage' | 'run' | 'reverify' | 'not-briefed' | 'deadline' | 'ablation-variant' | 'closed-already' | 'screen' | 'capacity' | 'write';
 
 export interface CloseRefusal {
   readonly command: 'close';
@@ -131,6 +132,8 @@ export async function closeRun(runDir: string, request: CloseRequest, deps: Clos
   if (!opened.ok) return refuse(opened.stage, opened.reason, { ...(opened.reasons ? { reasons: opened.reasons } : {}), ...(opened.refusals ? { refusals: opened.refusals } : {}) });
   const { run, runId, subject, declared, revision } = opened;
   logRun = run;
+  const ablationGuard = checkFigureAblationCloseGuard(run);
+  if (!ablationGuard.allowed) return refuse('ablation-variant', ablationGuard.reason);
   const recordFile = path.join(run, RUN_LAYOUT.record);
   if (fs.existsSync(recordFile)) return refuse('closed-already', `the run already holds ${RUN_LAYOUT.record}: a run is closed once`);
 
