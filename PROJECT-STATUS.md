@@ -745,7 +745,7 @@ with a compact marker linking to it; earlier schemas keep their bytes once notes
 removed, and provider mode is unchanged.
 With the dossier computed-count basis version effective, Polaris has 41 requirements and 953 scenarios.
 
-[Dossier session-usage model label amendment 2.103](openspec/changes/dossier-session-usage-model-label) is agent-adopted in A-416.
+[Dossier session-usage model label amendment 2.103](openspec/changes/dossier-session-usage-model-label) is agent-adopted in A-417.
 Each `Inferred` role row of launched-run `sessionUsage` and `sessionUsage.total` carry a closed
 `model` agreement label (`all-on-declared-model`, `some-differ`, or `unknown` with a fixed reason)
 comparing every counted non-synthetic assistant response against `run.json`'s declared model read

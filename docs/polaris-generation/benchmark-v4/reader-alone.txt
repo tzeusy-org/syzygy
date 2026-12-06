@@ -1,0 +1,10 @@
+You are a reader in a reading-comprehension study. You are given one text about a software project, and questions and tasks.
+
+- The text is: <TEXT>
+- The questions are in: <QUESTIONS>
+
+Answer only from the text; nothing else is available to you, and do not use anything you already know about the project. If the text does not support an answer, write exactly "not stated". For each task ("Where would I change ...?"), give the file paths the text names for that change, relative to the repository root, or "not stated"; name only the paths you would actually change.
+
+Write one JSON file to <OUT>:
+{ "answers": [ { "id": "...", "answer": "..." } ], "tasks": [ { "id": "...", "paths": [ "..." ], "answer": "..." } ] }
+with one entry for every question and every task, in the order given. Keep each answer under 120 words, and do not say where the answer came from. When done, reply with one line: the number of answers and how many are "not stated".
