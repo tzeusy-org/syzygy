@@ -28,17 +28,26 @@ export const NEWCOMER_QUESTION_DEPTH: Readonly<Record<string, ReadingDepth>> = O
 
 // One token: a comment, a raw-text element whole, a `div` close tag, or a `div` open tag with its attributes (quoted values may hold `>`).
 const TOKEN = /<!--[\s\S]*?-->|<(script|style|textarea|title)\b(?:"[^"]*"|'[^']*'|[^'">])*>[\s\S]*?<\/\1\s*>|<\/div\s*>|<div(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'">])*)>/giu;
-const DEPTH_ATTRIBUTE = /(?:^|\s)data-depth\s*=\s*(?:"([123])"|'([123])'|([123])(?=[\s/]|$))/u;
+const attribute = (name: string): RegExp => new RegExp(`(?:^|\\s)${name}(?:\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'=<>\`]+)))?(?=[\\s/]|$)`, 'u');
+const CLASS_ATTRIBUTE = attribute('class');
+const DEPTH_ATTRIBUTE = attribute('data-depth');
+const valueOf = (match: RegExpExecArray): string | undefined => match[1] ?? match[2] ?? match[3];
 
-/** The depth a `div` open tag's attributes mark, or null where it marks none. */
-const markedDepth = (attributes: string): ReadingDepth | null => {
-  const match = DEPTH_ATTRIBUTE.exec(attributes);
-  return match === null ? null : (Number(match[1] ?? match[2] ?? match[3]) as ReadingDepth);
+/** What a `div` open tag's attributes make it: no depth wrapper (null); a wrapper of depth 1, 2 or 3; or a wrapper whose depth is absent or
+ * not 1, 2 or 3, with why. A depth wrapper is a `div` whose `class` holds the token `depth` or that carries `data-depth` (version 2.98). */
+const wrapperOf = (attributes: string): ReadingDepth | null | { readonly invalid: string } => {
+  const depth = DEPTH_ATTRIBUTE.exec(attributes);
+  const classMatch = CLASS_ATTRIBUTE.exec(attributes);
+  const classed = classMatch !== null && (valueOf(classMatch) ?? '').split(/[\t\n\f\r ]+/u).includes('depth');
+  if (depth === null) return classed ? { invalid: 'has no data-depth' } : null;
+  const value = valueOf(depth);
+  return value === '1' || value === '2' || value === '3' ? (Number(value) as ReadingDepth)
+    : { invalid: value === undefined ? 'has a data-depth with no value' : `has data-depth ${JSON.stringify(value)}, not 1, 2 or 3` };
 };
 
-/** Whether a page marks any reading depth: a `div` carrying `data-depth` 1, 2 or 3. */
+/** Whether a page holds any depth wrapper. */
 export function marksDepth(html: string): boolean {
-  for (const match of html.matchAll(TOKEN)) if (match[2] !== undefined && markedDepth(match[2]) !== null) return true;
+  for (const match of html.matchAll(TOKEN)) if (match[2] !== undefined && wrapperOf(match[2]) !== null) return true;
   return false;
 }
 
@@ -48,31 +57,34 @@ export type DepthView =
 
 /** The page as the read at `depth` shows it: each depth wrapper of a deeper depth removed, the wrapper and everything inside it, a wrapper
  * nested in a removed one going with it. `removed` counts the outermost wrappers removed; 0 means the page reads at this depth as it is.
- * A deeper wrapper that does not close, or a `div` close tag with no open `div`, is refused: the read is not guessed. */
+ * Refused, so the read is never guessed: a depth wrapper whose depth is absent or not 1, 2 or 3, a depth wrapper of any depth that does
+ * not close, and a `div` close tag with no open `div`. No other element's tags are read. */
 export function depthView(html: string, depth: ShorterDepth): DepthView {
   const parts: string[] = [];
   let cursor = 0;
-  let open = 0;
-  let cut: { readonly at: number; readonly level: number; readonly depth: ReadingDepth } | null = null;
+  const open: { readonly at: number; readonly wrapper: ReadingDepth | null }[] = [];
+  let cut: { readonly at: number; readonly level: number } | null = null;
   let removed = 0;
   for (const match of html.matchAll(TOKEN)) {
     const at = match.index;
     if (match[0].startsWith('</')) {
-      if (open === 0) return { ok: false, reason: `a </div> at offset ${at} closes no open div` };
-      open -= 1;
-      if (cut !== null && open === cut.level) {
+      if (open.length === 0) return { ok: false, reason: `a </div> at offset ${at} closes no open div` };
+      open.pop();
+      if (cut !== null && open.length === cut.level) {
         parts.push(html.slice(cursor, cut.at));
         cursor = at + match[0].length;
         cut = null;
         removed += 1;
       }
     } else if (match[2] !== undefined) {
-      const marked = markedDepth(match[2]);
-      if (cut === null && marked !== null && marked > depth) cut = { at, level: open, depth: marked };
-      open += 1;
+      const wrapper = wrapperOf(match[2]);
+      if (wrapper !== null && typeof wrapper === 'object') return { ok: false, reason: `the depth wrapper at offset ${at} ${wrapper.invalid}` };
+      if (cut === null && wrapper !== null && wrapper > depth) cut = { at, level: open.length };
+      open.push({ at, wrapper });
     }
   }
-  if (cut !== null) return { ok: false, reason: `a depth ${cut.depth} wrapper at offset ${cut.at} does not close` };
+  const unclosed = open.find((entry) => entry.wrapper !== null);
+  if (unclosed !== undefined) return { ok: false, reason: `a depth ${unclosed.wrapper} wrapper at offset ${unclosed.at} does not close` };
   parts.push(html.slice(cursor));
   return { ok: true, content: parts.join(''), removed };
 }

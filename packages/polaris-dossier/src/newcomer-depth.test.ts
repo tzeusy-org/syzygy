@@ -85,18 +85,32 @@ describe('depthView', () => {
   it('leaves a page with no deeper part as it is, and counts nothing removed', () => {
     const html = page(SHORT_BODY);
     expect(depthView(html, 1)).toEqual({ ok: true, content: html, removed: 0 });
-    expect(depthView('<div data-depth="4">x</div>', 1)).toEqual({ ok: true, content: '<div data-depth="4">x</div>', removed: 0 });
+    expect(depthView('<div class="depth-switch"><p data-depth-state="1">s</p></div>', 1)).toEqual({ ok: true, content: '<div class="depth-switch"><p data-depth-state="1">s</p></div>', removed: 0 });
   });
 
-  it('refuses a deeper wrapper that does not close, and a div close with no open div', () => {
+  it('refuses a wrapper of any depth that does not close, and a div close with no open div', () => {
     expect(depthView(`<p>a</p><div class="depth" data-depth="2"><p>b</p>`, 1)).toEqual({ ok: false, reason: 'a depth 2 wrapper at offset 8 does not close' });
+    expect(depthView(`<p>a</p><div class="depth" data-depth="1"><p>b</p>`, 1)).toEqual({ ok: false, reason: 'a depth 1 wrapper at offset 8 does not close' });
+    expect(depthView(`<div class="depth" data-depth="1"><div class="depth" data-depth="3">x</div>`, 2)).toEqual({ ok: false, reason: 'a depth 1 wrapper at offset 0 does not close' });
     expect(depthView('<p>a</p></div>', 2)).toEqual({ ok: false, reason: 'a </div> at offset 8 closes no open div' });
+    // An unclosed ordinary div, and a stray end tag of any other element, are not read.
+    expect(depthView('<div class="x"><p>a</p></span>', 1)).toEqual({ ok: true, content: '<div class="x"><p>a</p></span>', removed: 0 });
+  });
+
+  it('refuses a wrapper whose depth is absent or not 1, 2 or 3, so no deeper part passes as a short read', () => {
+    expect(depthView('<p>a</p><div class="depth"><p>b</p></div>', 1)).toEqual({ ok: false, reason: 'the depth wrapper at offset 8 has no data-depth' });
+    expect(depthView('<div class="figure depth" data-x="1">b</div>', 2)).toEqual({ ok: false, reason: 'the depth wrapper at offset 0 has no data-depth' });
+    expect(depthView('<div data-depth="4">x</div>', 1)).toEqual({ ok: false, reason: 'the depth wrapper at offset 0 has data-depth "4", not 1, 2 or 3' });
+    expect(depthView('<div class="depth" data-depth="">x</div>', 1)).toEqual({ ok: false, reason: 'the depth wrapper at offset 0 has data-depth "", not 1, 2 or 3' });
+    expect(depthView('<div class="depth" data-depth>x</div>', 2)).toEqual({ ok: false, reason: 'the depth wrapper at offset 0 has a data-depth with no value' });
+    expect(depthView('<div class="depth" data-depth="02">x</div>', 2)).toEqual({ ok: false, reason: 'the depth wrapper at offset 0 has data-depth "02", not 1, 2 or 3' });
   });
 
   it('knows whether a page marks any reading depth', () => {
     expect(marksDepth(page(SHORT_BODY))).toBe(true);
     expect(marksDepth(page('<section id="s"><p>plain</p></section>'))).toBe(false);
-    expect(marksDepth('<p data-depth="1">not a div</p><li data-depth-level="1"></li>')).toBe(false);
+    expect(marksDepth('<p data-depth="1">not a div</p><li data-depth-level="1"></li><div class="depth-switch"></div>')).toBe(false);
+    expect(marksDepth('<div class="depth">x</div>')).toBe(true);
   });
 });
 
@@ -142,6 +156,15 @@ describe('the packet\'s shorter reads', () => {
     expect(buildNewcomerPacket(input(broken))).toEqual({
       ok: false, stage: 'depth',
       reason: 'index.html cannot be read for 30 seconds: a depth 3 wrapper at offset 56 does not close',
+    });
+  });
+
+  it('leaves the packet unbuilt, with why, where a wrapper\'s depth is absent or out of range', () => {
+    expect(buildNewcomerPacket(input(site(INDEX_BODY, '<section id="source-a"><div class="depth"><p>A.</p></div></section>')))).toEqual({
+      ok: false, stage: 'depth', reason: 'sources/a.html cannot be read for 30 seconds: the depth wrapper at offset 56 has no data-depth',
+    });
+    expect(buildNewcomerPacket(input(site(INDEX_BODY, `<section id="source-a">${wrap(4, '<p>A.</p>')}</section>`)))).toEqual({
+      ok: false, stage: 'depth', reason: 'sources/a.html cannot be read for 30 seconds: the depth wrapper at offset 56 has data-depth "4", not 1, 2 or 3',
     });
   });
 
