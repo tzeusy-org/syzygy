@@ -64,8 +64,8 @@ describe('the basis of a computed count (version 2.101)', () => {
       ],
     };
     const manifestFacts: LocalManifestFacts = {
-      state: 'derived', screeningPolicy: policy, factsNotListed: 0, facts: [],
-      recognizers: [{ rule: 'npm-package-manifest', ruleVersion: 1, candidates: 0, secretPathsLeftOut: 0, setApart: 0, inferred: 0, unknown: 0, valuesLeftOut: 0, facts: 0, files: [], filesNotListed: 0 }],
+      format: 'polaris-dossier-manifest-facts/1', state: 'derived', screeningPolicy: policy, factsNotListed: 0, facts: [],
+      recognizers: [{ rule: 'npm-package-manifest', ruleVersion: 1, label: 'inferred', candidates: 0, secretPathsLeftOut: 0, setApart: 0, inferred: 0, unknown: 0, valuesLeftOut: 0, facts: 0, files: [], filesNotListed: 0 }],
       remainder: { files: 3, candidates: 0, secretPathsLeftOut: 0, notCandidates: 3, places: [{ place: null, files: 1, notCandidates: 1 }, { place: 'src', files: 2, notCandidates: 2 }], placesNotListed: 0, filesInPlacesNotListed: 0, notCandidatesInPlacesNotListed: 0 },
     };
     const testNames: LocalTestNames = {
