@@ -2,10 +2,13 @@
 
 [Observed] The independent assessment at
 `022ba094bc557cb99ebbc20a11ec3f41594b703a` returned **NOT READY**. E2
-and E3 were Not met. The raw record SHA-256 is
+and E3 were Not met. The original raw record SHA-256 is
 `5160aaab2dbd7b84fae9ca5168c8e7da4cf32e92dd309636532fdd89a72b4d34`.
-The quotations in the raw record resolve at the assessed commit.
+The scoped correction SHA-256 is
+`3f1e87650843fa3fa3a9609a9c6a5d36dc7ab08bb8d5115b24ab6d0aacc4a71c`.
+It records B4 and P4 as Met. The quotations resolve at the assessed commit.
 [Raw administration](../../reviews/trajectory-launch-gate/LG-2026-12-06-022ba094-RAW.md)
+[Scoped correction](../../reviews/trajectory-launch-gate/LG-2026-12-06-022ba094-CORRECTION-RAW.md)
 
 ## Settle the three shape questions before specifying
 
@@ -38,10 +41,11 @@ The quotations in the raw record resolve at the assessed commit.
 
 ## Repair the charter and its default reading path
 
-- **Preserve partial acceptance (B2, B4).** [Observed] The charter lets G1
-  stand alone and makes G3's end-to-end proof depend on G2. Record the
-  still-valuable scope, the unmet V0 acceptance criterion, and the
-  evidence and event that resume G3 if G2 is rejected.
+- **State G3’s stop and resumption conditions (B2).** [Observed] The
+  charter preserves G1 if G2 is rejected and gives G4 its own schema
+  prerequisite. G3’s end-to-end proof depends on G2. Name the unmet V0
+  acceptance criterion and the evidence and event that resume G3 after
+  the G2 dependency is satisfied.
   [Charter](CHARTER.md)
 - **Align decision ownership and current status (C1, C3, C4, D4, F4).**
   [Observed] RFC8-16 and RFC8-32 still use owner-act wording for the
@@ -55,15 +59,21 @@ The quotations in the raw record resolve at the assessed commit.
   [RFC-0008 index](../../../.syzygy/governance/contracts/rfcs/RFC-0008/README.md)
   [README](../../../README.md) [Project status](../../../PROJECT-STATUS.md)
   [Overview](../../../.syzygy/intent/OVERVIEW.md)
-- **Make commission findable and stage deferred monitoring (D3, P4).**
-  [Observed] The default POC walkthrough calls the scheduler effect
-  materialization. The installed contract calls it commission and
-  reserves materialization for the worker. Correct the reading route and
-  label the bounded predecessor behavior where it still applies. Give
-  the charter a named re-entry condition for deferred live monitoring and
-  retain the durable evidence boundary in RFC8-20.
+- **Make commission findable (D3).** [Observed] The default POC
+  walkthrough calls the scheduler effect materialization. The installed
+  contract calls it commission and reserves materialization for the
+  worker. Correct the reading route and label the bounded predecessor
+  behavior where it still applies.
   [POC walkthrough](../../THREE-SURFACE-POC.md)
   [RFC1-29](../../../.syzygy/governance/contracts/rfcs/RFC-0001-project-graph-identity-state-planes.md)
+- **Put the telemetry entry criterion in the charter’s sequence.**
+  [Observed] RFC-0008 names telemetry as the entry criterion for deferred
+  live streaming, intervention, and control. The charter acknowledges
+  the deferral in its non-goals. Carry the existing condition into the
+  roadmap’s sequence under Vision’s live fleet observability obligation
+  and retain the durable evidence boundary in RFC8-20.
+  [Vision](../../../.syzygy/governance/doctrine/vision.md)
+  [RFC-0008 state vocabulary and cost](../../../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md)
 
 ## Recheck readiness
 
