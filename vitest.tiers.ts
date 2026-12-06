@@ -86,6 +86,7 @@ export const INTEGRATION_TESTS: readonly string[] = [
   'packages/polaris-dossier/src/benchmark-full-reach-clone.test.ts',
   'packages/polaris-dossier/src/benchmark-loss-command.test.ts',
   'packages/polaris-dossier/src/benchmark-session-runner.test.ts',
+  'packages/polaris-dossier/src/benchmark-session-v4-runner.test.ts',
   'packages/polaris-dossier/src/benchmark-v4-scripts.test.ts',
   'packages/polaris-dossier/src/body-reads.test.ts',
   'packages/polaris-dossier/src/bounded-readers.test.ts',
