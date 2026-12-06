@@ -8,10 +8,12 @@ import { DEEP_DIVE_MARKERS } from './test-deep-dive-markers.testkit.js';
 import { buildFixtureModel } from './test-model-fixture.js';
 import {
   ADMITTING_AUTHORITY,
+  PROJECT_SHAPE_FIXTURE_BASELINE_SPEC_PATH,
   PROJECT_SHAPE_FIXTURE_ROOT_ROW_1_LINE,
   PROJECT_SHAPE_FIXTURE_ROOT_SUMMARY_LINE,
   PROJECT_SHAPE_FIXTURE_ROOT_SUMMARY_LINE_WITHOUT_PRECEDENCE,
   PROJECT_SHAPE_FIXTURE_TEXTS,
+  PROJECT_SHAPE_FIXTURE_TEXTS_WITH_BASELINE_SPEC,
   PROJECT_SHAPE_FIXTURE_TEXTS_WITHOUT_PRECEDENCE,
   PROJECT_SHAPE_FIXTURE_TEXTS_WITH_SECRET,
   REJECTING_AUTHORITY,
@@ -556,6 +558,42 @@ describe('Polaris authority disclosure and discovery (gen-2 repairs PWB-RECON-01
     const cleanHtml = renderPolarisPage(clean.model);
     expect(markers(cleanHtml, 'shape-degradation-state')).toEqual([]);
     expect(cleanHtml).toContain('No degradation state was recorded for this evaluation.');
+  });
+
+  it('keeps the selected root-dependent source, reason and Unknown together on the normal surface', () => {
+    const model = buildFixtureModel(cleanups, {
+      projectShape: {
+        authority: ADMITTING_AUTHORITY,
+        runGit: projectShapeFixtureGit(PROJECT_SHAPE_FIXTURE_TEXTS_WITH_BASELINE_SPEC),
+        profile: {
+          profileVersion: 'project-shape-profile-v1',
+          rootIndex: 'workspace/ROOT.md',
+          indexDepth: 3,
+          pillars: [],
+          sourceRules: { 'root-index': true, 'pillar-index': true, 'pillar-named-file': true, 'baseline-spec-tree': false, 'roster-tree': false },
+          treePopulations: [{ rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md', rootIndexRequired: true }],
+          extractionClasses: ['baseline-spec'],
+          grammarRows: [{ class: 'baseline-spec', source: { rule: 'baseline-spec-tree' }, container: { kind: 'tree-path' }, itemKey: { kind: 'tree-key' } }],
+          projectAccountKeys: [],
+          catalogKeys: [],
+          rootSummary: { heading: { text: 'Fixture summary' }, statedCountFacts: [] },
+          precedence: { heading: { text: 'Fixture precedence' }, columns: [], rows: [] },
+        },
+      },
+    });
+    const shape = model.projectShape;
+    if (shape.kind !== 'observed') throw new Error(`expected observed, got ${shape.kind}`);
+    const source = shape.sources.find(({ path }) => path === PROJECT_SHAPE_FIXTURE_BASELINE_SPEC_PATH);
+    expect(source?.record).toMatchObject({ outcome: 'unavailable', reason: 'root-index-not-read' });
+    expect(shape.items.filter(({ class: cls }) => cls === 'baseline-spec')).toHaveLength(0);
+    const html = renderPolarisPage(model);
+    const row = html.match(/<tr[^>]*data-polaris-source="[^"]+"[^>]*>[\s\S]*?<\/tr>/g)
+      ?.find((candidate) => candidate.includes(`>${PROJECT_SHAPE_FIXTURE_BASELINE_SPEC_PATH}</code>`));
+    expect(row).toContain('unavailable (root-index-not-read)');
+    expect(row).toContain('openspec/specs/&lt;key&gt;/spec.md');
+    expect(row).toContain('data-unknown-reason="source-uncaptured-or-unreachable"');
+    expect(row).toContain('no body read');
+    expect(row).not.toContain('exact-source');
   });
 
   it('says which class failed and which read, surfaces each unenumerated heading, and qualifies counts made without a read root index (PWB-REQ-002)', () => {

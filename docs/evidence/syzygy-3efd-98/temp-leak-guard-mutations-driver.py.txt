@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Rule-6 mutants for syzygy-3efd.98: each reintroduces a leak, and its guard must fail."""
+import json, os, subprocess, sys, time
+TREE = "/home/orca/orca/projects/syzygy/.worktrees/parallel-agents/syzygy-3efd.98"
+GUARD = ["npx", "vitest", "run", "--project", "integration", "apps/three-surface-poc/src/run-tmpdir.test.ts"]
+BATTERY = ["python3", "scripts/run_status_battery.py", "--selftest"]
+BROWSER = ["npx", "vitest", "run", "--project", "e2e", "apps/three-surface-poc/src/cdp-browser.browser.test.ts"]
+MUTANTS = [
+    ("no-tmpdir-assignment", "vitest.run-tmpdir.ts", "  for (const key of TEMP_KEYS) process.env[key] = root;\n", "", GUARD),
+    ("no-exit-removal", "vitest.run-tmpdir.ts", "  process.prependOnceListener('exit', () => removeRunRoot(root));\n", "", GUARD),
+    ("exit-removal-appended", "vitest.run-tmpdir.ts", "process.prependOnceListener('exit'", "process.once('exit'", GUARD),
+    ("no-dead-root-sweep", "vitest.run-tmpdir.ts", "  removeFixturesOfDeadProcesses(parent, RUN_ROOT_WITH_OWNER);\n", "", GUARD),
+    ("no-census", "vitest.run-tmpdir.global-setup.ts", "if (leftovers.length > 0) {", "if (leftovers.length < 0) {", GUARD),
+    ("census-allows-all", "vitest.run-tmpdir.ts", "return names.filter((name) => !BY_DESIGN.test(name))", "return names.filter(() => false)", GUARD),
+    ("battery-no-census", "scripts/run_status_battery.py", "        if left and command not in KNOWN_LEAKS:", "        if False:", BATTERY),
+    ("battery-no-removal", "scripts/run_status_battery.py", "        shutil.rmtree(scratch, ignore_errors=True)", "        pass", BATTERY),
+    ("battery-shared-tmpdir", "scripts/run_status_battery.py", "**{key: scratch for key in TEMP_KEYS}", "**{}", BATTERY),
+    ("browser-no-scenario-cleanup", "apps/three-surface-poc/src/cdp-browser.browser.test.ts",
+     "      for (const name of browserTemp().filter((entry) => !before.has(entry))) rmSync(join(tmpdir(), name), { recursive: true, force: true });\n", "", BROWSER),
+]
+env = {**os.environ, "TMPDIR": "/home/orca/.tmp/code84", "SYZYGY_POC_BROWSER": "/home/orca/.cache/ms-playwright/chromium-1223/chrome-linux64/chrome"}
+commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=TREE, capture_output=True, text=True).stdout.strip()
+records = []
+for mid, rel, old, new, cmd in MUTANTS:
+    path = os.path.join(TREE, rel)
+    original = open(path, encoding="utf-8").read()
+    assert original.count(old) == 1, (mid, original.count(old))
+    try:
+        open(path, "w", encoding="utf-8").write(original.replace(old, new))
+        t0 = time.time()
+        done = subprocess.run(cmd, cwd=TREE, env=env, capture_output=True, text=True)
+        tail = (done.stdout + done.stderr)[-1500:]
+    finally:
+        open(path, "w", encoding="utf-8").write(original)
+    outcome = "killed" if done.returncode != 0 else "survived"
+    print(mid, outcome, done.returncode, flush=True)
+    records.append({"id": mid, "file": rel, "old": old, "new": new, "command": " ".join(cmd), "exit": done.returncode,
+                    "outcome": outcome, "seconds": round(time.time() - t0, 1)})
+controls = []
+for cmd in (GUARD, BATTERY, BROWSER):
+    done = subprocess.run(cmd, cwd=TREE, env=env, capture_output=True, text=True)
+    controls.append({"command": " ".join(cmd), "exit": done.returncode})
+    print("control", " ".join(cmd), done.returncode, flush=True)
+dirty = subprocess.run(["git", "status", "--porcelain"], cwd=TREE, capture_output=True, text=True).stdout
+json.dump({"bead": "syzygy-3efd.98", "commit": commit, "date": time.strftime("%Y-%m-%d"), "tmpdir": env["TMPDIR"],
+           "mutants": records, "killed": sum(r["outcome"] == "killed" for r in records), "total": len(records),
+           "controls": controls, "treeCleanAfter": dirty == ""}, open(sys.argv[1], "w"), indent=2)

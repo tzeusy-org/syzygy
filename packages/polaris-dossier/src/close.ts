@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
+import { projectCostLedgerRow, type CostLedgerRecord } from './cost-ledger.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialStepCheck, storedBriefArm, type CredentialStepResult } from './credential-probe.js';
 import { executionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
@@ -36,6 +37,7 @@ import { costLine, sessionUsage } from './session-usage.js';
  * responses and span, read by Syzygy from the agent tool's own transcripts in the home Syzygy gave that session, with a run total, all
  * Inferred because each session can write its home; for a run the operator started, Unknown (`session-usage.ts`). Only numbers and fixed
  * reasons enter it. The operator's declared figure and the step measures' `toolOwnedUsage` keep their meaning: a transcript is no receipt.
+ * Close also stores the numeric cross-run ledger row in the same Execution Record, from the measurements that fit in that record.
  * Syzygy made no provider call for the run, issued no credential for it and wrote none to the state directory. */
 
 export const EXECUTION_RECORD_FORMAT = 'polaris-dossier-execution-record/2';
@@ -232,13 +234,14 @@ function reportedCommands(run: string, clone: string, secret: (value: string) =>
 
 /** The record's encoding: the familiar formatted form, else compact JSON with the same members, else either form with the step measures
  * Unknown for record capacity; null when even that record exceeds the inclusive byte ceiling or the status reader's JSON bounds. */
-export function encodeExecutionRecord(record: Readonly<Record<string, unknown>> & { readonly stepMeasures: unknown }): string | null {
+export function encodeExecutionRecord(record: Readonly<Record<string, unknown>> & CostLedgerRecord & { readonly stepMeasures: unknown }): string | null {
   const fits = (text: string): boolean => {
     if (Buffer.byteLength(text, 'utf8') > CLOSE_RECORD_MAX_BYTES) return false;
     try { parseBoundedJson(text, CLOSE_RECORD_JSON_LIMITS); return true; } catch { return false; }
   };
   for (const candidate of [record, { ...record, stepMeasures: CAPACITY_UNKNOWN }]) {
-    for (const text of [`${JSON.stringify(candidate, null, 2)}\n`, `${JSON.stringify(candidate)}\n`]) if (fits(text)) return text;
+    const withLedger = { ...candidate, costLedger: projectCostLedgerRow(candidate) };
+    for (const text of [`${JSON.stringify(withLedger, null, 2)}\n`, `${JSON.stringify(withLedger)}\n`]) if (fits(text)) return text;
   }
   return null;
 }

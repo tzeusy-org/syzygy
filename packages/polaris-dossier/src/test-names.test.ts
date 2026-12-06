@@ -67,7 +67,7 @@ describe('testNames: four recognizers under declared-source policy 2.0.0', () =>
     expect(m.unitRule).toEqual({ rule: 'top-level-unit', ruleVersion: 1 });
     expect(m.recognizers.map((r) => [r.rule, r.ruleVersion, r.label, r.candidates, r.inferred, r.unknown, r.names])).toEqual([
       ['pytest-test-name', 1, 'inferred', 2, 2, 0, 4],
-      ['js-test-call', 1, 'inferred', 1, 1, 0, 2],
+      ['js-test-call', 2, 'inferred', 1, 1, 0, 2],
       ['go-test-function', 1, 'inferred', 1, 1, 0, 1],
       ['junit-test-method', 1, 'inferred', 1, 1, 0, 1],
     ]);
@@ -119,10 +119,53 @@ describe('testNames: four recognizers under declared-source policy 2.0.0', () =>
   });
 
   it('withholds a class the run\'s statement does not list, unread', async () => {
-    const f = fixture({ 'tests/test_a.py': 'def test_a(): pass\n' }, []);
+    const f = fixture({ 'tests/test_a.py': 'def test_a(): pass\n', 'test.js': "test('withheld class');\n" }, []);
     const m = derived(await derive(f, ['project-documentation']));
     expect(entryOf(m, 'pytest-test-name').files).toEqual([unknownFile('tests/test_a.py', 'class-not-consented')]);
+    expect(entryOf(m, 'js-test-call').files).toEqual([unknownFile('test.js', 'class-not-consented')]);
     expect(f.asked).toEqual([]);
+  });
+
+  it('uses the wider JavaScript path rule before the existing exclusions and reports the applied version', async () => {
+    const secret = `test/${SECRET_NAME}/check.js`;
+    const f = fixture({
+      'test.js': "test('root check', () => {});\n",
+      'tests/nested/check.mts': "// it('comment only');\nit('nested check', () => {});\n",
+      'test/helper.py': "test('wrong extension');\n",
+      'node_modules/sample/test.js': "test('vendored check');\n",
+      'test/link.ts': { mode: '120000' },
+      'tests/screened.ts': `it('screened body');\nconst sample = '${SECRET_NAME}';\n`,
+      [secret]: "test('withheld check');\n",
+    }, ['test.js', 'tests/nested/check.mts', 'tests/screened.ts']);
+    const m = derived(await derive(f));
+    const js = entryOf(m, 'js-test-call');
+    expect(f.asked).toEqual(['test.js', 'tests/nested/check.mts', 'tests/screened.ts']);
+    expect([js.ruleVersion, js.candidates, js.secretPathsLeftOut, js.setApart, js.inferred, js.unknown, js.names]).toEqual([2, 6, 1, 1, 2, 2, 2]);
+    expect(js.files).toEqual([
+      inferredFile('test.js', 1), inferredFile('tests/nested/check.mts', 1),
+      unknownFile('tests/screened.ts', 'secret-detector-match'), unknownFile('test/link.ts', 'symbolic-link'),
+    ]);
+    expect(m.names.map(n => [n.name, n.rule, n.ruleVersion, n.path, n.line, n.unit])).toEqual([
+      ['root check', 'js-test-call', 2, 'test.js', 1, null],
+      ['nested check', 'js-test-call', 2, 'tests/nested/check.mts', 2, 'tests'],
+    ]);
+    expect(JSON.stringify(m)).not.toContain(SECRET_NAME);
+  });
+
+  it('counts each primary Unknown reason before capping the file list', async () => {
+    const links = Object.fromEntries(Array.from({ length: 250 }, (_, i) =>
+      [`tests/link-${String(i).padStart(3, '0')}.ts`, { mode: '120000' }]));
+    const withheld = 'tests/withheld.ts';
+    const f = fixture({ ...links, [withheld]: "test('class not admitted');\n" }, []);
+    const js = entryOf(derived(await derive(f, ['project-documentation'])), 'js-test-call');
+    expect(f.asked).toEqual([]);
+    expect([js.candidates, js.unknown, js.filesNotListed]).toEqual([251, 251, 1]);
+    expect(js.files).toEqual(Object.keys(links).map(file => unknownFile(file, 'symbolic-link')));
+    expect(js).toHaveProperty('unknownByReason', [
+      { reason: 'mapping-coverage-absent', files: 250, filesNotListed: 0 },
+      { reason: 'unconsented-source-or-provider', files: 1, filesNotListed: 1 },
+    ]);
+    expect(JSON.stringify(js)).not.toContain(withheld);
   });
 
   it('leaves out and counts a name the value checks refuse', async () => {

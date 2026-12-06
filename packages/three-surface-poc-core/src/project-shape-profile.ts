@@ -1,4 +1,4 @@
-// P-74 limb 1 describes the installed built-in grammar without loading a profile.
+// P-74 describes the installed built-in grammar. Registry loading is separate.
 import { deepFreeze } from '@syzygy/support';
 
 import {
@@ -12,24 +12,19 @@ import {
   VISION_HEADINGS,
 } from './project-shape-extraction.js';
 import {
+  BUILT_IN_PROJECT_SHAPE_DISCOVERY,
   EXTRACTION_CLASSES,
-  PILLAR_KEYS,
-  PWB_INDEX_DEPTH,
-  PWB_ROOT_INDEX_PATH,
-  SOURCE_RULE_NEEDS_ROOT_INDEX,
-  type ExtractionClass,
-  type PillarKey,
-  type SourceRule,
-} from './project-shape-manifest.js';
-import {
-  PILLAR_LABELS,
   PRECEDENCE_COLUMNS,
   PRECEDENCE_HEADING,
   ROOT_SUMMARY_HEADING,
+  SOURCE_RULE_NEEDS_ROOT_INDEX,
   STATED_COUNT_FACTS,
+  type ExtractionClass,
+  type PillarKey,
+  type SourceRule,
 } from './project-shape-profile-vocabulary.js';
 
-type TreeRule = Extract<SourceRule, 'baseline-spec-tree' | 'roster-tree'>;
+export type TreeRule = Extract<SourceRule, 'baseline-spec-tree' | 'roster-tree'>;
 
 type GrammarSource =
   | { readonly rule: 'pillar-index'; readonly pillar: PillarKey }
@@ -70,6 +65,8 @@ export interface ProjectShapeProfile {
     readonly rule: TreeRule;
     readonly pathPattern: string;
     readonly companion?: string;
+    // A selected tree population needs a read root unless it declares false.
+    readonly rootIndexRequired?: boolean;
   }[];
   readonly extractionClasses: readonly ExtractionClass[];
   readonly grammarRows: readonly GrammarRow[];
@@ -161,17 +158,14 @@ const grammarRows: readonly GrammarRow[] = [
   },
 ];
 
-// Copy the current vocabulary before freezing. Existing callers still
-// consume the same built-in constants from manifest and extraction.
+// Copy the current vocabulary before freezing the profile.
 export const BUILT_IN_PROJECT_SHAPE_PROFILE: ProjectShapeProfile = deepFreeze({
   profileVersion: 'project-shape-profile-v1',
-  rootIndex: PWB_ROOT_INDEX_PATH,
-  indexDepth: PWB_INDEX_DEPTH,
-  pillars: PILLAR_KEYS.map(key => ({ key, label: PILLAR_LABELS[key] })),
+  ...BUILT_IN_PROJECT_SHAPE_DISCOVERY,
   sourceRules: { ...SOURCE_RULE_NEEDS_ROOT_INDEX },
   treePopulations: [
-    { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md' },
-    { rule: 'roster-tree', pathPattern: 'roster/<key>/butler.toml', companion: 'MANIFESTO.md' },
+    { rule: 'baseline-spec-tree', pathPattern: 'openspec/specs/<key>/spec.md', rootIndexRequired: false },
+    { rule: 'roster-tree', pathPattern: 'roster/<key>/butler.toml', companion: 'MANIFESTO.md', rootIndexRequired: false },
   ],
   extractionClasses: [...EXTRACTION_CLASSES],
   grammarRows,

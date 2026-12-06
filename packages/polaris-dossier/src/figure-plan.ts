@@ -1,7 +1,8 @@
-import { CONTAINMENT_KIND, DIAGRAM_KINDS, FIGURE_KINDS, HTML_FIGURE_KINDS } from '@syzygy/polaris-generation-core/live';
+import { CONTAINMENT_KIND, DIAGRAM_KINDS, FIGURE_KINDS, HTML_FIGURE_KINDS, STATE_KIND } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
 import type { CheckFinding } from './check-model.js';
-import { FIGURE_PLAN_FIELD, hasFigurePlanForm, hasHtmlFigureForm } from './draft-schema.js';
+import { FIGURE_PLAN_FIELD, hasChartForm, hasFigurePlanForm, hasHtmlFigureForm, hasStateForm } from './draft-schema.js';
+import { CHART_KINDS, isChartKind } from './chart-draft.js';
 import { carriesBase } from './derived-base.js';
 import { handleOr } from './finding-names.js';
 import { expandModel, isViewKind, modelIndex } from './system-model.js';
@@ -17,7 +18,10 @@ type Doc = Readonly<Record<string, unknown>>;
 /** The nine figure kinds a planned figure may name: versions 2.5 and 2.23. */
 export const PLAN_FIGURE_KINDS: readonly string[] = Object.freeze([...DIAGRAM_KINDS, ...FIGURE_KINDS, CONTAINMENT_KIND]);
 /** A v20 plan entry may also name one of the four HTML figure kinds (version 2.64). */
-const planKindsOf = (version: unknown): readonly string[] => (hasHtmlFigureForm(version) ? [...PLAN_FIGURE_KINDS, ...HTML_FIGURE_KINDS] : PLAN_FIGURE_KINDS);
+/** A v23 plan entry may also name `state` (version 2.67); a state figure belongs to no family, so figure advice reads none. */
+const planKindsOf = (version: unknown): readonly string[] => (hasChartForm(version) ? [...PLAN_FIGURE_KINDS, ...HTML_FIGURE_KINDS, STATE_KIND, ...CHART_KINDS]
+  : hasStateForm(version) ? [...PLAN_FIGURE_KINDS, ...HTML_FIGURE_KINDS, STATE_KIND]
+  : hasHtmlFigureForm(version) ? [...PLAN_FIGURE_KINDS, ...HTML_FIGURE_KINDS] : PLAN_FIGURE_KINDS);
 const QUESTION_LIMIT = 300;
 /** White space as the requirement defines it: U+0009 to U+000D and U+0020, and no other character. */
 const isSpace = (ch: string): boolean => ch === ' ' || (ch >= '\t' && ch <= '\r');
@@ -88,6 +92,10 @@ export function figurePlanFindings(doc: unknown): CheckFinding[] {
   const named = new Set<string>();
   plan.forEach((value, k) => {
     const at = `$.${FIGURE_PLAN_FIELD}[${k}]`;
+    if (isRecord(value) && isChartKind(value['kind']) && !hasChartForm(doc['schemaVersion'])) {
+      findings.push({ kind: 'field-version', at: at + '.kind', detail: 'a quantitative figure plan needs draft schema v30' });
+      return;
+    }
     const entry = entryOf(value, planKindsOf(doc['schemaVersion']));
     if (entry === undefined) { findings.push({ kind: 'figure-plan', at, detail: FIGURE_PLAN_DETAIL.malformed }); return; }
     const { place } = entry;

@@ -3,12 +3,13 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DOSSIER_READER_QUESTIONS, QUESTION_FILE, dossierQuestionsFile, encodeQuestionFile, type QuestionFile } from '@syzygy/polaris-generation-core/live';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { BRIEF_TOPICS, renderBrief } from './brief.js';
+import { renderBrief } from './brief.js';
 import { readSec3 } from './doctrine-quote.js';
 import { decideExecutionRule, type ExecutionRule } from './execution-rule.js';
 import { declaredSubjectFixture } from './full-run.testkit.js';
 import type { GateState } from './gate-sources.js';
 import { renderInventoryBrief } from './inventory.js';
+import { PILLAR_QUESTION_FILE } from './pillars.js';
 import { heldOutFindings, readHeldOutNeedles, type KeyQuestion, type RolePacket } from './regression-hold-out.testkit.js';
 import { fidelityCriteria } from './review-packet.js';
 import { parseRunConfig, type RunConfig } from './run-config.js';
@@ -64,9 +65,9 @@ const custody = new Map([
 ]);
 const digest = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 const FIXTURE_FILE: QuestionFile = {
-  ...QUESTION_FILE,
+  ...PILLAR_QUESTION_FILE,
   heldOut: {
-    ...QUESTION_FILE.heldOut,
+    ...PILLAR_QUESTION_FILE.heldOut,
     entries: [{
       id: 'synthetic-comparison',
       repository: 'example.test/fixtures/keepsake',
@@ -100,7 +101,7 @@ beforeAll(async () => {
     { role: 'reviewer', packet: 'fidelity-criteria', text: fidelityCriteria('/r').join('\n\n') },
     { role: 'editor', packet: 'provider-reader-questions.json', text: dossierQuestionsFile() },
     { role: 'scout', packet: 'discovery-reader-questions', text: DOSSIER_READER_QUESTIONS.map((question) => question.text).join('\n') },
-    { role: 'author', packet: 'question-file-v1.json', text: encodeQuestionFile(FIXTURE_FILE) },
+    { role: 'author', packet: 'question-file-v2.json', text: encodeQuestionFile(FIXTURE_FILE) },
   ];
 });
 
@@ -126,11 +127,12 @@ describe('the question file’s synthetic hold-out controls', () => {
   it('checks seven packets over five roles, each one non-empty, and finds nothing held out in any', () => {
     expect(packets.map(({ role, packet }) => `${role}:${packet}`)).toEqual([
       'author:brief.md', 'editor:brief.md', 'inventory:inventory-brief.md', 'reviewer:fidelity-criteria',
-      'editor:provider-reader-questions.json', 'scout:discovery-reader-questions', 'author:question-file-v1.json',
+      'editor:provider-reader-questions.json', 'scout:discovery-reader-questions', 'author:question-file-v2.json',
     ]);
     expect(Math.min(...packets.map(({ text }) => text.length))).toBeGreaterThan(300);
     // The brief carries the public topics the file holds, so the population is the one the file feeds.
-    for (const topic of BRIEF_TOPICS) expect(packets[0]?.text).toContain(topic.text);
+    expect(FIXTURE_FILE.public.briefTopics).toHaveLength(13);
+    for (const topic of FIXTURE_FILE.public.briefTopics) expect(packets[0]?.text).toContain(topic.text);
     expect(heldOutFindings(packets, needles)).toEqual([]);
   });
 

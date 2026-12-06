@@ -1,11 +1,9 @@
 # Candidate topology bundle — NOT ACCEPTED
 
-> **Candidate material.** The nine member files here (plus
-> `BUNDLE-MANIFEST.md`, which binds their digests) are the exact subject of
-> pending owner act 3 (`ACCEPT TOPOLOGY: <digest-of-BUNDLE-MANIFEST.md>`).
-> No act has been performed; nothing here binds or may be cited as accepted
-> authority. The accepted home (`.syzygy/map/topology/`) is created only by
-> act 3's install step.
+> **Candidate material.** `BUNDLE-MANIFEST.md` binds the checksums of the
+> nine candidate files here. The historical act-3 offering names the earlier
+> bundle. The full topology bundle is uninstalled and has candidate status.
+> The scoped Polaris dossier placement follows A-384 and A-387 under VIS-4.
 
 Tracked 2026-08-05 (clone-visibility ruling P-9): promoted byte-verbatim
 from the founder-local rev10 packet, then corrected once — the retired
@@ -17,5 +15,4 @@ This note sits outside the bundle's member set: it does not affect the
 bundle digest, and it is removed when the bundle installs to its accepted
 home.
 
-Verify: `sha256sum -c` against the block in `BUNDLE-MANIFEST.md`, from this
-directory; then `sha256sum BUNDLE-MANIFEST.md` for the act-3 argument.
+Verify the nine candidate files with `sha256sum -c` against the block in `BUNDLE-MANIFEST.md`, from this directory.

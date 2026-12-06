@@ -28,15 +28,22 @@
 // the end of this file, emits exactly two stated count declarations and the
 // seven-row layer precedence table, or nothing.
 
-import { posixBasename } from './git-tree.js';
+import { isRecord } from '@syzygy/support';
+
+import { normalizeRepositoryPath, posixBasename, posixDirname } from './git-tree.js';
 import { isFencedAt, recognizeCodeContexts } from './markdown-code-context.js';
 import {
+  EXTRACTION_CLASSES,
+  PILLAR_KEYS,
   PRECEDENCE_COLUMNS,
   PRECEDENCE_HEADING,
   ROOT_SUMMARY_HEADING,
   STATED_COUNT_FACTS,
+  normalizeGrammarLiteral as nfc,
 } from './project-shape-profile-vocabulary.js';
-import { EXTRACTION_CLASSES, type ExtractionClass, type ManifestSource, type SourceRule } from './project-shape-manifest.js';
+import type { ExtractionClass, ManifestSource, SourceRule } from './project-shape-manifest.js';
+import { grammarRowsFor, type ProjectShapeGrammarRow } from './project-shape-grammar-rows.js';
+import type { ProjectShapeProfile } from './project-shape-profile.js';
 import type { ResourceLimitBreach } from './pwb-types.js';
 import type { ParsePassCharge, ParsePassIdentity } from './resource-ledger.js';
 
@@ -106,7 +113,7 @@ export interface ExtractionFailureRecord {
 // One literal V1 catalog heading and the line it sits on: the anchor of the
 // derived `catalog-count:<catalog-key>` declaration.
 interface CatalogHeading {
-  readonly key: (typeof CATALOG_HEADINGS)[number];
+  readonly key: string;
   readonly line: number;
 }
 
@@ -193,8 +200,6 @@ export type SourceExtraction =
 // ---------------------------------------------------------------------
 // Inert line parsing.
 
-const nfc = (s: string): string => s.normalize('NFC');
-
 interface Doc {
   readonly lines: readonly string[];
   // true for lines inside a fenced code block (fence lines included).
@@ -245,8 +250,8 @@ function sectionOf(doc: Doc, heading: Heading): Range {
   return { start: heading.index + 1, end: next === undefined ? doc.lines.length : next.index };
 }
 
-function headingsOf(doc: Doc, level: number, text: string): readonly Heading[] {
-  return doc.headings.filter((h) => h.level === level && h.text === nfc(text));
+function headingsOf(doc: Doc, level: number | undefined, text: string): readonly Heading[] {
+  return doc.headings.filter((h) => (level === undefined || h.level === level) && h.text === nfc(text));
 }
 
 function bodyText(doc: Doc, range: Range): string {
@@ -397,7 +402,7 @@ function items(cls: ExtractionClass, list: readonly ExtractedItem[]): ClassExtra
   return { kind: 'items', class: cls, items: list };
 }
 
-function oneHeading(doc: Doc, level: number, text: string, cls: ExtractionClass): Heading | ClassExtraction {
+function oneHeading(doc: Doc, level: number | undefined, text: string, cls: ExtractionClass): Heading | ClassExtraction {
   const found = headingsOf(doc, level, text);
   if (found.length === 0) return failed('missing-heading', cls, undefined, text);
   if (found.length > 1) return failed('duplicate-key', cls, (found[1] as Heading).index + 1, text);
@@ -406,96 +411,116 @@ function oneHeading(doc: Doc, level: number, text: string, cls: ExtractionClass)
 
 const isFailure = (v: Heading | ClassExtraction): v is ClassExtraction => 'kind' in v;
 
+type DeclaredHeading = ProjectShapeProfile['rootSummary']['heading'];
+
 // ---------------------------------------------------------------------
 // The nine classes.
+
+function readAccountSection(path: string, doc: Doc, key: string, headings?: readonly DeclaredHeading[]): ClassExtraction {
+  const normalizedKey = nfc(key);
+  const cls: ExtractionClass = 'project-account-section';
+  if (headings === undefined) {
+    const h2s = doc.headings.filter(h => h.level === 2);
+    if (h2s.length === 0) return failed('missing-heading', cls, undefined, 'any H2');
+    const statement = h2s.map(h => `${h.text}\n\n${bodyText(doc, sectionOf(doc, h))}`.trim()).join('\n\n');
+    return items(cls, [{ class: cls, key: normalizedKey, path, line: (h2s[0] as Heading).index + 1, statement }]);
+  }
+  const [first, second] = headings;
+  if (first === undefined) return failed('unsupported-source', cls, undefined, 'invalid profile extraction row');
+  const h = oneHeading(doc, first.level, first.text, cls);
+  if (isFailure(h)) return h;
+  let statement = bodyText(doc, sectionOf(doc, h));
+  if (second !== undefined) {
+    const next = oneHeading(doc, second.level, second.text, cls);
+    if (isFailure(next)) return next;
+    statement = `${h.text}\n\n${statement}\n\n${next.text}\n\n${bodyText(doc, sectionOf(doc, next))}`.trim();
+  }
+  return items(cls, [{ class: cls, key: normalizedKey, path, line: h.index + 1, statement }]);
+}
 
 export function extractProjectAccountSections(path: string, doc: Doc): ClassExtraction {
   const cls: ExtractionClass = 'project-account-section';
   const base = posixBasename(path);
+  let rows: readonly (readonly [ProjectAccountKey, ...string[]])[];
+  switch (base) {
+    case 'vision.md':
+      rows = [['purpose', VISION_HEADINGS.purpose], ['promises', VISION_HEADINGS.promises], ['refusals', VISION_HEADINGS.refusals]];
+      break;
+    case 'architecture.md':
+      rows = [['architecture']];
+      break;
+    case 'v1.md':
+      rows = [['v1-scope', V1_HEADINGS.ships, V1_HEADINGS.defers], ['v1-success', V1_HEADINGS.success]];
+      break;
+    default:
+      return failed('unsupported-source', cls, undefined, base);
+  }
   const out: ExtractedItem[] = [];
-  const section = (key: ProjectAccountKey, headingText: string): ClassExtraction | undefined => {
-    const h = oneHeading(doc, 2, headingText, cls);
+  for (const [key, ...texts] of rows) {
+    const result = readAccountSection(path, doc, key, texts.length === 0 ? undefined : texts.map(text => ({ level: 2, text })));
+    if (result.kind === 'failed') return result;
+    for (const item of result.items) out.push(item);
+  }
+  return items(cls, out);
+}
+
+function readPrinciples(path: string, doc: Doc, headings: readonly DeclaredHeading[]): ClassExtraction {
+  const cls: ExtractionClass = 'principle';
+  const out: ExtractedItem[] = [];
+  for (const heading of headings) {
+    const h = oneHeading(doc, heading.level, heading.text, cls);
     if (isFailure(h)) return h;
-    out.push({ class: cls, key, path, line: h.index + 1, statement: bodyText(doc, sectionOf(doc, h)) });
-    return undefined;
-  };
-  if (base === 'vision.md') {
-    for (const [key, text] of [
-      ['purpose', VISION_HEADINGS.purpose],
-      ['promises', VISION_HEADINGS.promises],
-      ['refusals', VISION_HEADINGS.refusals],
-    ] as const) {
-      const failure = section(key, text);
-      if (failure !== undefined) return failure;
+    const list = topLevelListItems(doc, sectionOf(doc, h));
+    if (list.length === 0) return failed('malformed-list', cls, h.index + 1, 'no top-level decimal list');
+    for (const item of list) {
+      if (!item.ordered) return failed('malformed-list', cls, item.line, 'not a decimal-list item');
+      const bold = LEADING_BOLD.exec(item.text);
+      const key = bold?.[1] ?? bold?.[2];
+      if (key === undefined || key.trim().length === 0) return failed('ambiguous-leading-label', cls, item.line);
+      out.push({ class: cls, key: declarationKey(key), path, line: item.line, statement: item.text });
     }
-    return items(cls, out);
   }
-  if (base === 'architecture.md') {
-    const h2s = doc.headings.filter((h) => h.level === 2);
-    if (h2s.length === 0) return failed('missing-heading', cls, undefined, 'any H2');
-    const statement = h2s.map((h) => `${h.text}\n\n${bodyText(doc, sectionOf(doc, h))}`.trim()).join('\n\n');
-    return items(cls, [{ class: cls, key: 'architecture', path, line: (h2s[0] as Heading).index + 1, statement }]);
-  }
-  if (base === 'v1.md') {
-    const ships = oneHeading(doc, 2, V1_HEADINGS.ships, cls);
-    if (isFailure(ships)) return ships;
-    const defers = oneHeading(doc, 2, V1_HEADINGS.defers, cls);
-    if (isFailure(defers)) return defers;
-    out.push({
-      class: cls,
-      key: 'v1-scope',
-      path,
-      line: ships.index + 1,
-      statement: `${V1_HEADINGS.ships}\n\n${bodyText(doc, sectionOf(doc, ships))}\n\n${V1_HEADINGS.defers}\n\n${bodyText(doc, sectionOf(doc, defers))}`.trim(),
-    });
-    const failure = section('v1-success', V1_HEADINGS.success);
-    if (failure !== undefined) return failure;
-    return items(cls, out);
-  }
-  return failed('unsupported-source', cls, undefined, base);
+  return items(cls, out);
 }
 
 export function extractPrinciples(path: string, doc: Doc): ClassExtraction {
-  const cls: ExtractionClass = 'principle';
-  if (posixBasename(path) !== 'vision.md') return failed('unsupported-source', cls, undefined, posixBasename(path));
-  const h = oneHeading(doc, 2, VISION_HEADINGS.principles, cls);
-  if (isFailure(h)) return h;
-  const list = topLevelListItems(doc, sectionOf(doc, h));
-  if (list.length === 0) return failed('malformed-list', cls, h.index + 1, 'no top-level decimal list');
+  const base = posixBasename(path);
+  return base === 'vision.md'
+    ? readPrinciples(path, doc, [{ level: 2, text: VISION_HEADINGS.principles }])
+    : failed('unsupported-source', 'principle', undefined, base);
+}
+
+function readSuccessCriteria(path: string, doc: Doc, headings: readonly DeclaredHeading[], prefix: string): ClassExtraction {
+  const cls: ExtractionClass = 'success-criterion';
+  const normalizedPrefix = nfc(prefix);
   const out: ExtractedItem[] = [];
-  for (const item of list) {
-    if (!item.ordered) return failed('malformed-list', cls, item.line, 'not a decimal-list item');
-    const bold = LEADING_BOLD.exec(item.text);
-    const key = bold?.[1] ?? bold?.[2];
-    if (key === undefined || key.trim().length === 0) return failed('ambiguous-leading-label', cls, item.line);
-    out.push({ class: cls, key: declarationKey(key), path, line: item.line, statement: item.text });
+  for (const heading of headings) {
+    const h = oneHeading(doc, heading.level, heading.text, cls);
+    if (isFailure(h)) return h;
+    const list = topLevelListItems(doc, sectionOf(doc, h));
+    if (list.length === 0) return failed('malformed-list', cls, h.index + 1, 'no top-level list');
+    for (const item of list) {
+      out.push({ class: cls, key: `${normalizedPrefix}:${out.length + 1}`, path, line: item.line, statement: item.text });
+    }
   }
   return items(cls, out);
 }
 
 export function extractSuccessCriteria(path: string, doc: Doc): ClassExtraction {
-  const cls: ExtractionClass = 'success-criterion';
   const base = posixBasename(path);
-  const prefix = base === 'vision.md' ? 'vision' : base === 'v1.md' ? 'v1' : undefined;
-  if (prefix === undefined) return failed('unsupported-source', cls, undefined, base);
-  const h = oneHeading(doc, 2, prefix === 'vision' ? VISION_HEADINGS.promises : V1_HEADINGS.success, cls);
-  if (isFailure(h)) return h;
-  const list = topLevelListItems(doc, sectionOf(doc, h));
-  if (list.length === 0) return failed('malformed-list', cls, h.index + 1, 'no top-level list');
-  return items(
-    cls,
-    list.map((item, i) => ({ class: cls, key: `${prefix}:${i + 1}`, path, line: item.line, statement: item.text })),
-  );
+  if (base === 'vision.md') return readSuccessCriteria(path, doc, [{ level: 2, text: VISION_HEADINGS.promises }], 'vision');
+  if (base === 'v1.md') return readSuccessCriteria(path, doc, [{ level: 2, text: V1_HEADINGS.success }], 'v1');
+  return failed('unsupported-source', 'success-criterion', undefined, base);
 }
 
 // Every heading the Butlers grammar declares in v1.md, with its level: the
 // three level-2 sections of `project-account-section` and
 // `success-criterion`, and the nine level-3 catalog headings.
-const V1_DECLARED_HEADINGS: readonly { readonly level: number; readonly text: string }[] = [
+const V1_DECLARED_HEADINGS: readonly DeclaredHeading[] = [
   { level: 2, text: V1_HEADINGS.ships },
   { level: 2, text: V1_HEADINGS.defers },
   { level: 2, text: V1_HEADINGS.success },
-  ...CATALOG_HEADINGS.map((text) => ({ level: 3, text })),
+  ...CATALOG_HEADINGS.map((text): DeclaredHeading => ({ level: 3, text })),
 ];
 
 // The headings at `level` that a row declaring `rowHeadings` (two or more, at
@@ -508,7 +533,7 @@ function unenumeratedHeadingsOf(
   cls: ExtractionClass,
   level: number,
   rowHeadings: readonly Heading[],
-  declared: readonly { readonly level: number; readonly text: string }[],
+  declared: readonly DeclaredHeading[],
 ): readonly UnenumeratedHeading[] {
   const holders = new Map<number, Range>();
   if (level > 1) {
@@ -524,30 +549,44 @@ function unenumeratedHeadingsOf(
   for (const h of doc.headings) {
     if (h.level !== level) continue;
     if (!areas.some((area) => h.index >= area.start && h.index < area.end)) continue;
-    if (declared.some((d) => d.level === level && nfc(d.text) === h.text)) continue;
+    if (declared.some((d) => (d.level === undefined || d.level === level) && nfc(d.text) === h.text)) continue;
     found.push({ class: cls, level, text: h.text, line: h.index + 1 });
   }
   return found;
 }
 
-export function extractCatalogEntries(path: string, doc: Doc): ClassExtraction {
+function undeclaredRowHeadings(
+  doc: Doc,
+  cls: ExtractionClass,
+  headings: readonly DeclaredHeading[],
+  found: readonly Heading[],
+  declared: readonly DeclaredHeading[],
+): readonly UnenumeratedHeading[] {
+  return [1, 2, 3, 4, 5, 6].flatMap(level =>
+    headings.filter(heading => heading.level === level).length < 2
+      ? []
+      : unenumeratedHeadingsOf(doc, cls, level, found.filter(heading => heading.level === level), declared));
+}
+
+function readCatalogEntries(
+  path: string,
+  doc: Doc,
+  headings: readonly DeclaredHeading[],
+  declared: readonly DeclaredHeading[],
+): ClassExtraction {
   const cls: ExtractionClass = 'catalog-entry';
-  if (posixBasename(path) !== 'v1.md') return failed('unsupported-source', cls, undefined, posixBasename(path));
   const out: ExtractedItem[] = [];
   const catalogHeadings: CatalogHeading[] = [];
-  const found = CATALOG_HEADINGS.map((headingText) => oneHeading(doc, 3, headingText, cls));
+  const found = headings.map(({ level, text }) => oneHeading(doc, level, text, cls));
   const rowHeadings = found.filter((h): h is Heading => !isFailure(h));
-  // The row declares nine headings at level 3, so it encloses that level; the
-  // headings no row declares there are surfaced whether or not an entry
-  // below, or another declared heading's absence, then fails the class. With
-  // none of the nine found, no heading holds them and the enclosed area is
-  // the whole file (PWB-REQ-002 as amended, Hunk 2).
-  const unenumeratedHeadings = unenumeratedHeadingsOf(doc, cls, 3, rowHeadings, V1_DECLARED_HEADINGS);
+  // Two declared headings at one level close it, including when the
+  // declared headings could not be read.
+  const unenumeratedHeadings = undeclaredRowHeadings(doc, cls, headings, rowHeadings, declared);
   const surfaced = unenumeratedHeadings.length === 0 ? {} : { unenumeratedHeadings };
   const fail = (reason: ExtractionFailure, line: number, detail?: string): ClassExtraction => ({ ...(failed(reason, cls, line, detail) as { kind: 'failed'; failure: ExtractionFailureRecord }), ...surfaced });
   for (const [i, h] of found.entries()) {
     if (isFailure(h)) return { ...h, ...surfaced };
-    const headingText = CATALOG_HEADINGS[i] as (typeof CATALOG_HEADINGS)[number];
+    const headingText = nfc((headings[i] as DeclaredHeading).text);
     catalogHeadings.push({ key: headingText, line: h.index + 1 });
     for (const item of topLevelListItems(doc, sectionOf(doc, h))) {
       if (item.ordered) return fail('malformed-list', item.line, 'not an unordered-list item');
@@ -565,8 +604,13 @@ export function extractCatalogEntries(path: string, doc: Doc): ClassExtraction {
   return { ...result, catalogHeadings, ...surfaced };
 }
 
-function headedTable(doc: Doc, headingText: string, cls: ExtractionClass): Table | ClassExtraction {
-  const found = doc.headings.filter((h) => h.text === nfc(headingText));
+export function extractCatalogEntries(path: string, doc: Doc): ClassExtraction {
+  if (posixBasename(path) !== 'v1.md') return failed('unsupported-source', 'catalog-entry', undefined, posixBasename(path));
+  return readCatalogEntries(path, doc, CATALOG_HEADINGS.map(text => ({ level: 3, text })), V1_DECLARED_HEADINGS);
+}
+
+function headedTable(doc: Doc, { text: headingText, level }: DeclaredHeading, cls: ExtractionClass): Table | ClassExtraction {
+  const found = headingsOf(doc, level, headingText);
   if (found.length === 0) return failed('missing-heading', cls, undefined, headingText);
   if (found.length > 1) return failed('duplicate-key', cls, (found[1] as Heading).index + 1, headingText);
   const heading = found[0] as Heading;
@@ -579,35 +623,40 @@ function headedTable(doc: Doc, headingText: string, cls: ExtractionClass): Table
 
 const isTableFailure = (v: Table | ClassExtraction): v is ClassExtraction => 'kind' in v;
 
-export function extractDesignContracts(path: string, doc: Doc): ClassExtraction {
+function readDesignContracts(path: string, doc: Doc, headings: readonly DeclaredHeading[]): ClassExtraction {
   const cls: ExtractionClass = 'design-contract';
-  if (posixBasename(path) !== 'README.md') return failed('unsupported-source', cls, undefined, posixBasename(path));
-  const table = headedTable(doc, DESIGN_CONTRACT_HEADING, cls);
-  if (isTableFailure(table)) return table;
   const out: ExtractedItem[] = [];
-  for (const row of table.rows) {
-    const link = LINK.exec(row.cells[0] ?? '');
-    const text = link?.[1]?.trim();
-    if (text === undefined || text.length === 0) return failed('malformed-row', cls, row.line, 'first column is not a link');
-    out.push({ class: cls, key: nfc(text), path, line: row.line });
+  for (const heading of headings) {
+    const table = headedTable(doc, heading, cls);
+    if (isTableFailure(table)) return table;
+    for (const row of table.rows) {
+      const link = LINK.exec(row.cells[0] ?? '');
+      const text = link?.[1]?.trim();
+      if (text === undefined || text.length === 0) return failed('malformed-row', cls, row.line, 'first column is not a link');
+      out.push({ class: cls, key: nfc(text), path, line: row.line });
+    }
   }
   return items(cls, out);
 }
 
+export function extractDesignContracts(path: string, doc: Doc): ClassExtraction {
+  return posixBasename(path) === 'README.md'
+    ? readDesignContracts(path, doc, [{ text: DESIGN_CONTRACT_HEADING }])
+    : failed('unsupported-source', 'design-contract', undefined, posixBasename(path));
+}
+
 const BASELINE_SPEC = /^openspec\/specs\/([^/]+)\/spec\.md$/;
 
-export function extractBaselineSpec(path: string): ClassExtraction {
+export function extractBaselineSpec(path: string, key = BASELINE_SPEC.exec(path)?.[1]): ClassExtraction {
   const cls: ExtractionClass = 'baseline-spec';
-  const m = BASELINE_SPEC.exec(path);
-  if (!m) return failed('unsupported-source', cls, undefined, path);
-  return items(cls, [{ class: cls, key: nfc(m[1] as string), path, line: 1 }]);
+  if (key === undefined) return failed('unsupported-source', cls, undefined, path);
+  return items(cls, [{ class: cls, key: nfc(key), path, line: 1 }]);
 }
 
 const ORDINAL_H2 = /^(\d+[a-z]?)(?![\w])/;
 
-export function extractTopologyComponents(path: string, doc: Doc): ClassExtraction {
+function readTopologyComponents(path: string, doc: Doc): ClassExtraction {
   const cls: ExtractionClass = 'topology-component';
-  if (posixBasename(path) !== 'components.md') return failed('unsupported-source', cls, undefined, posixBasename(path));
   const ordinalH2s = doc.headings.filter((h) => h.level === 2 && ORDINAL_H2.test(h.text));
   if (ordinalH2s.length === 0) return failed('missing-heading', cls, undefined, 'H2 beginning with a decimal ordinal');
   const out: ExtractedItem[] = [];
@@ -629,34 +678,52 @@ export function extractTopologyComponents(path: string, doc: Doc): ClassExtracti
   return items(cls, out);
 }
 
-export function extractCraftPolicies(path: string, doc: Doc): ClassExtraction {
+export function extractTopologyComponents(path: string, doc: Doc): ClassExtraction {
+  return posixBasename(path) === 'components.md'
+    ? readTopologyComponents(path, doc)
+    : failed('unsupported-source', 'topology-component', undefined, posixBasename(path));
+}
+
+function readCraftPolicies(path: string, doc: Doc, headings: readonly DeclaredHeading[], fileColumn: string): ClassExtraction {
   const cls: ExtractionClass = 'craft-policy';
-  if (posixBasename(path) !== 'README.md') return failed('unsupported-source', cls, undefined, posixBasename(path));
-  const table = headedTable(doc, CRAFT_POLICY_HEADING, cls);
-  if (isTableFailure(table)) return table;
-  const column = table.header.indexOf(CRAFT_POLICY_FILE_COLUMN);
-  if (column < 0) return failed('malformed-row', cls, table.line, `no ${CRAFT_POLICY_FILE_COLUMN} column`);
   const out: ExtractedItem[] = [];
-  for (const row of table.rows) {
-    const link = LINK.exec(row.cells[column] ?? '');
-    const target = link?.[2]?.split('#')[0] ?? '';
-    const base = posixBasename(target);
-    if (target.length === 0 || base.length === 0) return failed('malformed-row', cls, row.line, `${CRAFT_POLICY_FILE_COLUMN} column is not a link`);
-    out.push({ class: cls, key: nfc(base), path, line: row.line });
+  for (const heading of headings) {
+    const table = headedTable(doc, heading, cls);
+    if (isTableFailure(table)) return table;
+    const column = table.header.indexOf(nfc(fileColumn));
+    if (column < 0) return failed('malformed-row', cls, table.line, `no ${fileColumn} column`);
+    for (const row of table.rows) {
+      const link = LINK.exec(row.cells[column] ?? '');
+      const target = link?.[2]?.split('#')[0] ?? '';
+      const base = posixBasename(target);
+      if (target.length === 0 || base.length === 0) return failed('malformed-row', cls, row.line, `${fileColumn} column is not a link`);
+      out.push({ class: cls, key: nfc(base), path, line: row.line });
+    }
   }
   return items(cls, out);
 }
 
+export function extractCraftPolicies(path: string, doc: Doc): ClassExtraction {
+  return posixBasename(path) === 'README.md'
+    ? readCraftPolicies(path, doc, [{ text: CRAFT_POLICY_HEADING }], CRAFT_POLICY_FILE_COLUMN)
+    : failed('unsupported-source', 'craft-policy', undefined, posixBasename(path));
+}
+
 const ROSTER_TOML = /^roster\/([^/]+)\/butler\.toml$/;
 const TOML_TABLE = /^\[([^\]]+)\][ \t]*(?:#.*)?$/;
-const TOML_NAME = /^name[ \t]*=[ \t]*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')[ \t]*(?:#.*)?$/;
+const TOML_VALUE = /^(?:"((?:[^"\\]|\\.)*)"|'([^']*)')[ \t]*(?:#.*)?$/;
 
-export function extractRosterIdentity(path: string, doc: Doc): ClassExtraction {
+export function extractRosterIdentity(
+  path: string,
+  doc: Doc,
+  key = ROSTER_TOML.exec(path)?.[1],
+  tableName = 'butler',
+  field = 'name',
+): ClassExtraction {
   const cls: ExtractionClass = 'roster-identity';
-  const m = ROSTER_TOML.exec(path);
-  if (!m) return failed('unsupported-source', cls, undefined, path);
-  let inButler = false;
-  let seenButler = 0;
+  if (key === undefined) return failed('unsupported-source', cls, undefined, path);
+  let inTable = false;
+  let tableCount = 0;
   let name: string | undefined;
   let nameLine: number | undefined;
   for (let i = 0; i < doc.lines.length; i += 1) {
@@ -664,22 +731,24 @@ export function extractRosterIdentity(path: string, doc: Doc): ClassExtraction {
     if (line.length === 0 || line.startsWith('#')) continue;
     const table = TOML_TABLE.exec(line);
     if (table) {
-      inButler = (table[1] as string).trim() === 'butler';
-      if (inButler) seenButler += 1;
+      inTable = table[1]?.trim() === tableName;
+      if (inTable) tableCount += 1;
       continue;
     }
-    if (!inButler) continue;
-    const n = TOML_NAME.exec(line);
+    if (!inTable) continue;
+    const equals = line.indexOf('=');
+    if (equals < 0 || line.slice(0, equals).replace(/[ \t]*$/, '') !== field) continue;
+    const n = TOML_VALUE.exec(line.slice(equals + 1).replace(/^[ \t]*/, ''));
     if (n) {
-      if (name !== undefined) return failed('malformed-toml', cls, i + 1, 'name repeated');
+      if (name !== undefined) return failed('malformed-toml', cls, i + 1, `${field} repeated`);
       name = nfc((n[1] ?? n[2] ?? '').trim());
       nameLine = i + 1;
     }
   }
-  if (seenButler === 0) return failed('malformed-toml', cls, undefined, 'no [butler] table');
-  if (seenButler > 1) return failed('malformed-toml', cls, undefined, '[butler] table repeated');
-  if (name === undefined || name.length === 0) return failed('malformed-toml', cls, nameLine, '[butler].name empty or missing');
-  return items(cls, [{ class: cls, key: nfc(m[1] as string), path, line: nameLine ?? 1, context: name }]);
+  if (tableCount === 0) return failed('malformed-toml', cls, undefined, `no [${tableName}] table`);
+  if (tableCount > 1) return failed('malformed-toml', cls, undefined, `[${tableName}] table repeated`);
+  if (name === undefined || name.length === 0) return failed('malformed-toml', cls, nameLine, `[${tableName}].${field} empty or missing`);
+  return items(cls, [{ class: cls, key: nfc(key), path, line: nameLine ?? 1, context: name }]);
 }
 
 // ---------------------------------------------------------------------
@@ -734,10 +803,153 @@ export const EXTRACTION_PASSES: Readonly<Record<ExtractionClass, ParsePassIdenti
 
 export const ROOT_INDEX_PASS: ParsePassIdentity = 'fact-and-precedence-extraction';
 
+type ExtractionSource = Pick<ManifestSource, 'path' | 'extractionClasses'>
+  & Partial<Pick<ManifestSource, 'rule' | 'pillar' | 'declaredBy' | 'treePopulation'>>;
+
+function rowsForSource(profile: Pick<ProjectShapeProfile, 'grammarRows'>, source: ExtractionSource): readonly ProjectShapeGrammarRow[] {
+  const declaredRoot = source.declaredBy === undefined ? undefined : posixDirname(source.declaredBy);
+  const relativePath = declaredRoot !== undefined && source.path.startsWith(`${declaredRoot}/`)
+    ? source.path.slice(declaredRoot.length + 1)
+    : undefined;
+  return grammarRowsFor(profile, { rule: source.rule, pillar: source.pillar, relativePath });
+}
+
+const MARKDOWN_ROW_KINDS: Partial<Record<ExtractionClass, readonly [string, string]>> = {
+  'project-account-section': ['heading-section', 'fixed'],
+  principle: ['top-level-decimal-list', 'leading-bold'],
+  'success-criterion': ['top-level-list', 'prefixed-ordinal'],
+  'catalog-entry': ['top-level-bulleted-list', 'leading-bold-or-code'],
+  'design-contract': ['first-table-rows', 'first-cell-link-text'],
+  'topology-component': ['ordinal-section-table-rows', 'ordinal-and-label'],
+  'craft-policy': ['first-table-rows', 'link-target-basename'],
+};
+
+const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+
+function validHeading(value: unknown): value is DeclaredHeading {
+  return isRecord(value) && nonEmpty(value.text)
+    && (value.level === undefined || (typeof value.level === 'number' && Number.isInteger(value.level) && value.level >= 1 && value.level <= 6));
+}
+
+function validProfileRow(row: ProjectShapeGrammarRow): boolean {
+  const { class: cls, source, container, itemKey } = row;
+  if (!isRecord(source) || !isRecord(container) || !isRecord(itemKey)) return false;
+  if (cls === 'baseline-spec') {
+    return source.rule === 'baseline-spec-tree' && container.kind === 'tree-path' && itemKey.kind === 'tree-key';
+  }
+  if (cls === 'roster-identity') {
+    return source.rule === 'roster-tree' && container.kind === 'toml-table-field' && itemKey.kind === 'tree-key'
+      && nonEmpty(container.table) && container.table.trim() === container.table && !/[\[\]\r\n]/.test(container.table)
+      && typeof container.field === 'string' && /^[A-Za-z0-9_-]+$/.test(container.field);
+  }
+  if ((source.rule !== 'pillar-index' && source.rule !== 'pillar-named-file') || !PILLAR_KEYS.includes(source.pillar)) return false;
+  if (source.rule === 'pillar-named-file' && (!nonEmpty(source.relativePath)
+      || normalizeRepositoryPath(source.relativePath) !== source.relativePath)) return false;
+  const pair = MARKDOWN_ROW_KINDS[cls];
+  if (pair === undefined || itemKey.kind !== pair[1]) return false;
+  if (itemKey.kind === 'fixed' && !nonEmpty(itemKey.key)) return false;
+  if (itemKey.kind === 'prefixed-ordinal' && !nonEmpty(itemKey.prefix)) return false;
+  if (itemKey.kind === 'link-target-basename' && !nonEmpty(itemKey.column)) return false;
+  if (cls === 'project-account-section' && container.kind === 'every-level-2-section') return true;
+  if (container.kind !== pair[0]) return false;
+  if (container.kind === 'ordinal-section-table-rows') return true;
+  return 'headings' in container && Array.isArray(container.headings)
+    && container.headings.length > 0 && container.headings.every(validHeading)
+    && (container.kind !== 'heading-section' || container.headings.length <= 2);
+}
+
+export function unreadableProfileClasses(profile: ProjectShapeProfile): readonly ExtractionClass[] {
+  return EXTRACTION_CLASSES.filter(cls => {
+    if (!profile.extractionClasses.includes(cls)) return true;
+    const rows = profile.grammarRows.filter(row => row.class === cls);
+    return rows.length === 0 || rows.some(row => !validProfileRow(row))
+      || ((cls === 'baseline-spec' || cls === 'roster-identity') && rows.length !== 1);
+  });
+}
+
+function readMarkdownRow(path: string, doc: Doc, row: ProjectShapeGrammarRow, declared: readonly DeclaredHeading[]): ClassExtraction {
+  const { class: cls, container, itemKey } = row;
+  switch (container.kind) {
+    case 'heading-section':
+      if (itemKey.kind === 'fixed') return readAccountSection(path, doc, itemKey.key, container.headings);
+      break;
+    case 'every-level-2-section':
+      if (itemKey.kind === 'fixed') return readAccountSection(path, doc, itemKey.key);
+      break;
+    case 'top-level-decimal-list':
+      return readPrinciples(path, doc, container.headings);
+    case 'top-level-list':
+      if (itemKey.kind === 'prefixed-ordinal') return readSuccessCriteria(path, doc, container.headings, itemKey.prefix);
+      break;
+    case 'top-level-bulleted-list':
+      return readCatalogEntries(path, doc, container.headings, declared);
+    case 'first-table-rows':
+      if (itemKey.kind === 'link-target-basename') return readCraftPolicies(path, doc, container.headings, itemKey.column);
+      return readDesignContracts(path, doc, container.headings);
+    case 'ordinal-section-table-rows':
+      return readTopologyComponents(path, doc);
+  }
+  return failed('unsupported-source', cls, undefined, 'invalid profile extraction row');
+}
+
+function rowHeadings(row: ProjectShapeGrammarRow): readonly DeclaredHeading[] {
+  const { container } = row;
+  return isRecord(container) && 'headings' in container && Array.isArray(container.headings)
+    ? container.headings.filter(validHeading)
+    : [];
+}
+
+function extractSelectedClass(
+  cls: ExtractionClass,
+  source: ExtractionSource,
+  text: string,
+  sourceRows: readonly ProjectShapeGrammarRow[],
+): ClassExtraction {
+  const { path, treePopulation } = source;
+  const rows = sourceRows.filter(row => row.class === cls);
+  const row = rows[0];
+  if (row === undefined) return failed('unsupported-source', cls, undefined, 'missing profile extraction row');
+  if (row.container.kind === 'tree-path') return extractBaselineSpec(path, treePopulation?.key);
+  const doc = parseDoc(text);
+  if (row.container.kind === 'toml-table-field') {
+    return extractRosterIdentity(path, doc, treePopulation?.key, row.container.table, row.container.field);
+  }
+  const declared = sourceRows.flatMap(rowHeadings);
+  const found: ExtractedItem[] = [];
+  const unenumerated: UnenumeratedHeading[] = [];
+  let catalogHeadings: readonly CatalogHeading[] | undefined;
+  for (const selected of rows) {
+    const result = readMarkdownRow(path, doc, selected, declared);
+    if (selected.container.kind !== 'heading-section' && selected.container.kind !== 'top-level-bulleted-list') {
+      const headings = rowHeadings(selected);
+      if (headings.length > 1) {
+        const found = headings.flatMap(({ level, text }) => {
+          const matches = headingsOf(doc, level, text);
+          return matches.length === 1 ? matches : [];
+        });
+        for (const heading of undeclaredRowHeadings(doc, cls, headings, found, declared)) unenumerated.push(heading);
+      }
+    }
+    for (const heading of result.unenumeratedHeadings ?? []) unenumerated.push(heading);
+    if (result.kind === 'failed') {
+      return unenumerated.length === 0 ? result : { ...result, unenumeratedHeadings: unenumerated };
+    }
+    for (const item of result.items) found.push(item);
+    if (result.catalogHeadings !== undefined) catalogHeadings = [...(catalogHeadings ?? []), ...result.catalogHeadings];
+  }
+  const result = items(cls, found);
+  const surfaced = unenumerated.length === 0 ? {} : { unenumeratedHeadings: unenumerated };
+  return result.kind === 'items' && catalogHeadings !== undefined
+    ? { ...result, catalogHeadings, ...surfaced }
+    : { ...result, ...surfaced };
+}
+
 export function extractSource(
-  source: Pick<ManifestSource, 'path' | 'extractionClasses'> & Partial<Pick<ManifestSource, 'rule'>>,
+  source: ExtractionSource,
   text: string,
   charge?: ParsePassCharge,
+  profile?: ProjectShapeProfile,
+  unreadableClasses: readonly ExtractionClass[] = profile === undefined ? [] : unreadableProfileClasses(profile),
 ): SourceExtraction {
   const { path } = source;
   const classes = source.extractionClasses;
@@ -746,10 +958,15 @@ export function extractSource(
   let catalogHeadings: readonly CatalogHeading[] | undefined;
   const failures: ExtractionFailureRecord[] = [];
   const unenumerated: UnenumeratedHeading[] = [];
+  const rows = profile === undefined ? undefined : rowsForSource(profile, source);
   for (const cls of classes) {
     const breach = charge?.(EXTRACTION_PASSES[cls]);
     if (breach !== undefined) return { kind: 'over-limit', path, classes, pass: EXTRACTION_PASSES[cls], class: cls, breach };
-    const result = extractClass(cls, path, text);
+    const result = unreadableClasses.includes(cls)
+      ? failed('unsupported-source', cls, undefined, 'invalid profile extraction row')
+      : rows === undefined
+        ? extractClass(cls, path, text)
+        : extractSelectedClass(cls, source, text, rows);
     if (result.kind === 'failed') {
       failures.push(result.failure);
       for (const heading of result.unenumeratedHeadings ?? []) unenumerated.push(heading);
@@ -772,7 +989,7 @@ export function extractSource(
   // precedence table together, charged under the registry identity.
   const breach = charge?.(ROOT_INDEX_PASS);
   if (breach !== undefined) return { kind: 'over-limit', path, classes, pass: ROOT_INDEX_PASS, breach };
-  return { ...extracted, rootIndex: extractRootIndex(text) };
+  return { ...extracted, rootIndex: extractRootIndex(text, profile) };
 }
 
 // ---------------------------------------------------------------------
@@ -807,6 +1024,11 @@ export const LAYER_ROWS: readonly LayerRow[] = [
   { ordinal: 6, layer: 'Roster config', owns: 'Live butler identity: butler.toml, MANIFESTO.md, CLAUDE.md, skills, API routes', home: 'roster/{butler}/' },
   { ordinal: 7, layer: 'Code', owns: 'Runtime behaviour \u2014 executed source, migrations, tests', home: 'src/, alembic/, tests/' },
 ];
+const BUILT_IN_PRECEDENCE: ProjectShapeProfile['precedence'] = {
+  heading: { text: PRECEDENCE_HEADING, level: 3 },
+  columns: PRECEDENCE_COLUMNS,
+  rows: LAYER_ROWS,
+};
 export const ROSTER_HOME_TEMPLATE = 'roster/{butler}/';
 export const INERT_HOME = 'src/, alembic/, tests/';
 
@@ -846,10 +1068,28 @@ function absentSummary(reason: ExtractionFailure, line?: number, detail?: string
   return { kind: 'absent', reason, ...(line === undefined ? {} : { line }), ...(detail === undefined ? {} : { detail }) };
 }
 
-function extractRootSummary(doc: Doc): RootSummaryExtraction {
-  const found = headingsOf(doc, 2, ROOT_SUMMARY_HEADING);
-  if (found.length === 0) return absentSummary('missing-heading', undefined, ROOT_SUMMARY_HEADING);
-  if (found.length > 1) return absentSummary('duplicate-key', (found[1] as Heading).index + 1, ROOT_SUMMARY_HEADING);
+const BUILT_IN_SUMMARY: ProjectShapeProfile['rootSummary'] = {
+  heading: { text: ROOT_SUMMARY_HEADING, level: 2 },
+  statedCountFacts: STATED_COUNT_FACTS,
+};
+
+function extractRootSummary(doc: Doc, grammar: unknown): RootSummaryExtraction {
+  if (!isRecord(grammar) || !isRecord(grammar.heading) || typeof grammar.heading.text !== 'string'
+      || grammar.heading.text.trim() === '' || !Array.isArray(grammar.statedCountFacts)
+      || grammar.statedCountFacts.length !== STATED_COUNT_FACTS.length) {
+    return absentSummary('malformed-row', undefined, 'invalid profile summary');
+  }
+  const facts: readonly unknown[] = grammar.statedCountFacts;
+  if (STATED_COUNT_FACTS.some(fact => !facts.includes(fact))) {
+    return absentSummary('malformed-row', undefined, 'invalid profile summary');
+  }
+  const { level, text } = grammar.heading;
+  if (level !== undefined && (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > 6)) {
+    return absentSummary('malformed-row', undefined, 'invalid profile summary');
+  }
+  const found = headingsOf(doc, level, text);
+  if (found.length === 0) return absentSummary('missing-heading', undefined, text);
+  if (found.length > 1) return absentSummary('duplicate-key', (found[1] as Heading).index + 1, text);
   const heading = found[0] as Heading;
   const labelled = topLevelListItems(doc, sectionOf(doc, heading)).filter((item) => {
     const bold = LEADING_BOLD.exec(item.text);
@@ -888,41 +1128,76 @@ function absentPrecedence(reason: ExtractionFailure, line?: number, detail?: str
   return { kind: 'absent', reason, ...(line === undefined ? {} : { line }), ...(detail === undefined ? {} : { detail }) };
 }
 
-function extractPrecedenceTable(doc: Doc): PrecedenceExtraction {
-  const found = headingsOf(doc, 3, PRECEDENCE_HEADING);
-  if (found.length === 0) return absentPrecedence('missing-heading', undefined, PRECEDENCE_HEADING);
-  if (found.length > 1) return absentPrecedence('duplicate-key', (found[1] as Heading).index + 1, PRECEDENCE_HEADING);
+function isPrecedenceHome(ordinal: LayerOrdinal, home: string): boolean {
+  if (ordinal === 6) return home === ROSTER_HOME_TEMPLATE;
+  if (ordinal === 7) return home === INERT_HOME;
+  const path = home.slice(0, -1);
+  return home.endsWith('/') && normalizeRepositoryPath(path) === path;
+}
+
+function extractPrecedenceTable(doc: Doc, grammar: unknown): PrecedenceExtraction {
+  if (!isRecord(grammar) || !isRecord(grammar.heading) || typeof grammar.heading.text !== 'string'
+      || grammar.heading.text.trim() === ''
+      || !Array.isArray(grammar.columns) || !Array.isArray(grammar.rows)) {
+    return absentPrecedence('malformed-row', undefined, 'invalid profile precedence');
+  }
+  const { level, text } = grammar.heading;
+  if (level !== undefined && (typeof level !== 'number' || !Number.isInteger(level) || level < 1 || level > 6)) {
+    return absentPrecedence('malformed-row', undefined, 'invalid profile precedence');
+  }
+  const columns: readonly unknown[] = grammar.columns;
+  const rows: readonly unknown[] = grammar.rows;
+  const found = headingsOf(doc, level, text);
+  if (found.length === 0) return absentPrecedence('missing-heading', undefined, text);
+  if (found.length > 1) return absentPrecedence('duplicate-key', (found[1] as Heading).index + 1, text);
   const heading = found[0] as Heading;
   const tables = tablesOf(doc, sectionOf(doc, heading));
   if (tables.length !== 1) return absentPrecedence('malformed-row', heading.index + 1, tables.length === 0 ? 'no table' : 'more than one table');
   const table = tables[0] as Table;
   if (table.malformedRowLine !== undefined) return absentPrecedence('malformed-row', table.malformedRowLine, 'column count');
   const header = table.header.map(semanticCellText);
-  if (header.length !== PRECEDENCE_COLUMNS.length || header.some((cell, i) => cell !== PRECEDENCE_COLUMNS[i])) {
+  if (header.length !== PRECEDENCE_COLUMNS.length || columns.length !== header.length
+      || header.some((cell, i) => cell.trim() === '' || cell !== columns[i])) {
     return absentPrecedence('malformed-row', table.line, 'columns');
   }
-  if (table.rows.length !== LAYER_ROWS.length) return absentPrecedence('malformed-row', table.line, 'row count');
+  if (table.rows.length !== LAYER_ROWS.length || rows.length !== table.rows.length) {
+    return absentPrecedence('malformed-row', table.line, 'row count');
+  }
   const rules: AdmittedLayerRule[] = [];
-  const seen = new Set<number>();
+  const seenOrdinals = new Set<number>();
+  const seenLayers = new Set<string>();
+  const seenHomes = new Set<string>();
   for (const row of table.rows) {
     const [ordinalCell, layerCell, ownsCell, homeCell] = row.cells as [string, string, string, string];
     if (!/^[1-7]$/.test(semanticCellText(ordinalCell))) return absentPrecedence('malformed-row', row.line, '#');
     const ordinal = Number(semanticCellText(ordinalCell)) as LayerOrdinal;
-    if (seen.has(ordinal)) return absentPrecedence('duplicate-key', row.line, String(ordinal));
-    seen.add(ordinal);
+    if (seenOrdinals.has(ordinal)) return absentPrecedence('duplicate-key', row.line, String(ordinal));
     const bold = ONE_BOLD_SPAN.exec(layerCell.replace(/^[ \t]+|[ \t]+$/g, ''));
     if (bold === null) return absentPrecedence('malformed-row', row.line, 'Layer');
-    const literal = LAYER_ROWS[ordinal - 1] as LayerRow;
-    if (semanticCellText(bold[1] as string) !== literal.layer) return absentPrecedence('malformed-row', row.line, 'Layer');
-    if (semanticCellText(ownsCell) !== literal.owns) return absentPrecedence('malformed-row', row.line, 'Owns');
-    if (semanticCellText(homeCell) !== literal.home) return absentPrecedence('malformed-row', row.line, 'Home');
-    rules.push({ ...literal, line: row.line });
+    const literal = rows.find((candidate) => isRecord(candidate) && candidate.ordinal === ordinal);
+    if (!isRecord(literal)) return absentPrecedence('malformed-row', row.line, '#');
+    const layer = semanticCellText(bold[1] as string);
+    const owns = semanticCellText(ownsCell);
+    const home = semanticCellText(homeCell);
+    if (layer.trim() === '' || layer !== literal.layer) return absentPrecedence('malformed-row', row.line, 'Layer');
+    if (owns.trim() === '' || owns !== literal.owns) return absentPrecedence('malformed-row', row.line, 'Owns');
+    if (home !== literal.home || !isPrecedenceHome(ordinal, home)) return absentPrecedence('malformed-row', row.line, 'Home');
+    if (seenLayers.has(layer)) return absentPrecedence('duplicate-key', row.line, 'layer');
+    if (seenHomes.has(home)) return absentPrecedence('duplicate-key', row.line, 'home');
+    seenOrdinals.add(ordinal);
+    seenLayers.add(layer);
+    seenHomes.add(home);
+    rules.push({ ordinal, layer, owns, home, line: row.line });
   }
   rules.sort((a, b) => a.ordinal - b.ordinal);
   return { kind: 'admitted', line: table.line, rules };
 }
 
-export function extractRootIndex(text: string): RootIndexExtraction {
+export function extractRootIndex(text: string, profile?: Pick<ProjectShapeProfile, 'precedence' | 'rootSummary'>): RootIndexExtraction {
   const doc = parseDoc(text);
-  return { summary: extractRootSummary(doc), precedence: extractPrecedenceTable(doc) };
+  const grammar = profile === undefined ? BUILT_IN_PRECEDENCE : profile.precedence;
+  const precedence = grammar === undefined
+    ? absentPrecedence('malformed-row', undefined, 'missing profile precedence')
+    : extractPrecedenceTable(doc, grammar);
+  return { summary: extractRootSummary(doc, profile === undefined ? BUILT_IN_SUMMARY : profile.rootSummary), precedence };
 }

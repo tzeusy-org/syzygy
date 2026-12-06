@@ -1,3 +1,5 @@
+import { QUANTITATIVE_MAX_SAMPLES, quantitativeFigureWidth } from '@syzygy/polaris-generation-core/live';
+
 /**
  * Literal visual values owned by the dossier stylesheet. The shared design-token and
  * draft-preview preludes still contribute their existing values; these roles preserve
@@ -94,6 +96,8 @@ export const DOSSIER_STYLE = {
     listInset: '1.1rem',
     legendInset: '1.2rem',
     panelGap: '1.25rem',
+    chartListIndent: '1.25rem',
+    chartRowPad: '.18rem',
     section: '1.5rem',
     large: '2rem',
     headingSeparation: '2.5rem',
@@ -144,10 +148,12 @@ export const DOSSIER_STYLE = {
     poleHeading: '1.05rem',
     subsectionHeading: '1.1rem',
     figureStepper: '13px',
+    chartLabel: '13px',
     // A base element's display-name line under its box (version 2.35).
     baseCalled: '13px',
     // A walk's step badge on its box, in the figure's text size (version 2.40).
     walkBadge: '13px',
+    architectureType: '11px',
     normalWeight: '400',
     strongWeight: '600',
     currentWeight: '700',
@@ -172,11 +178,13 @@ export const DOSSIER_STYLE = {
     focusInside: '-3px',
     svgHairline: '1',
     svgLabel: '1.5',
+    chartStroke: '2',
     svgEmphasis: '3',
     sourceLineMarker: '2px',
   },
   radius: {
     quote: '4px',
+    chartPanel: '.35rem',
     hint: '6px',
     callout: '8px',
     card: '10px',
@@ -201,7 +209,19 @@ export const DOSSIER_STYLE = {
     prose: 'ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif',
     code: 'ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace',
   },
+  /** The line styles of an Inferred and an Unknown mark, as the drawings' own lines carry them (a state figure's badges, version 2.67). */
+  dash: {
+    inferred: '6 4',
+    unknown: '2 4',
+    chartInferred: '3 2',
+    chartSeriesTwo: '7 3',
+    chartSeriesThree: '3 3',
+    chartSeriesFour: '8 3 2 3',
+  },
   figureFormWidths: [408, 592, 776, 960],
+  /** Minimum container width in CSS pixels for the architecture drawing. */
+  architectureDrawingWidth: 720,
   /** A containment's laid-out widths (version 2.23): one to five columns, so it may also be 224 px wide. */
   containmentFormWidths: [224, 408, 592, 776, 960],
+  quantitativeFormWidths: Array.from({ length: QUANTITATIVE_MAX_SAMPLES }, (_, index) => quantitativeFigureWidth(index + 1)),
 } as const;

@@ -1,0 +1,61 @@
+{
+  "before_commit": "545e70ffda02460b26fe8cf54749f809c0602472",
+  "after_commit": "6f878a7ee815c276045d85dc969149702524d77d",
+  "method": "Production pinned Git object reader plus declared-source policy. Observed code was not executed.",
+  "before": {
+    "repository": "sindresorhus/is-plain-obj",
+    "revision": "666df7c10035f7e26f27ec214fe5ae3173435f34",
+    "entries": 14,
+    "root": {
+      "path": "test.js",
+      "mode": "100644",
+      "id": "b6369b2629d4b26ca08f13c90024465ccbb26826"
+    },
+    "asked": [],
+    "screeningPolicy": {
+      "policyId": "polaris-butlers-project-shape-secrets",
+      "policyVersion": "dossier-declared-source/2.0.0",
+      "sha256": "8c10531f57d129ad5d402e53d7d9fdc741387f6eaab701bbdb46419181b11967"
+    },
+    "recognizer": {
+      "version": 1,
+      "candidateCount": 0,
+      "names": []
+    }
+  },
+  "after": {
+    "repository": "sindresorhus/is-plain-obj",
+    "revision": "666df7c10035f7e26f27ec214fe5ae3173435f34",
+    "entries": 14,
+    "root": {
+      "path": "test.js",
+      "mode": "100644",
+      "id": "b6369b2629d4b26ca08f13c90024465ccbb26826"
+    },
+    "asked": [
+      "test.js"
+    ],
+    "screeningPolicy": {
+      "policyId": "polaris-butlers-project-shape-secrets",
+      "policyVersion": "dossier-declared-source/2.0.0",
+      "sha256": "8c10531f57d129ad5d402e53d7d9fdc741387f6eaab701bbdb46419181b11967"
+    },
+    "recognizer": {
+      "version": 2,
+      "candidateCount": 1,
+      "names": [
+        {
+          "id": "_test-name-1",
+          "name": "main",
+          "kind": "test",
+          "rule": "js-test-call",
+          "ruleVersion": 2,
+          "path": "test.js",
+          "line": 13,
+          "unit": null,
+          "epistemic": "inferred"
+        }
+      ]
+    }
+  }
+}

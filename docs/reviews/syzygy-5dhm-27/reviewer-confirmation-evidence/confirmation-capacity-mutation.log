@@ -1,0 +1,47 @@
+
+ RUN  v3.2.7 /home/orca/.tmp/syzygy-r3-close-confirm.9bbfiF/repo
+
+ ❯ |integration| packages/polaris-dossier/src/close-step-measures.test.ts (6 tests | 1 failed | 5 skipped) 2035ms
+   ↓ close step measures (REQ-polaris-generation-033 v2.31) > records literal Inferred measures beside an unchanged steps view, usage and provider disclosure
+   ↓ close step measures (REQ-polaris-generation-033 v2.31) > describes the first retained bytes in both projections when the log is replaced during the inventory
+   ↓ close step measures (REQ-polaris-generation-033 v2.31) > gives the fixed whole-log Unknown for an absent, unreadable, empty, malformed or over-long log, keeping the steps view
+   ↓ close step measures (REQ-polaris-generation-033 v2.31) > prefers the full measures in compact JSON over the capacity Unknown in the formatted form (R-STEP-MEASURES-IMPL-1 F2)
+   ↓ close step measures (REQ-polaris-generation-033 v2.31) > reads an earlier record that carries no step measures
+   × close step measures (REQ-polaris-generation-033 v2.31) > fills the inclusive UTF-8 byte ceiling with the full measures, then with the capacity Unknown, and refuses one byte past it 1249ms
+     → expected { …(10) } to deeply equal { …(10) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |integration| packages/polaris-dossier/src/close-step-measures.test.ts > close step measures (REQ-polaris-generation-033 v2.31) > fills the inclusive UTF-8 byte ceiling with the full measures, then with the capacity Unknown, and refuses one byte past it
+AssertionError: expected { …(10) } to deeply equal { …(10) }
+
+- Expected
++ Received
+
+@@ -32,8 +32,8 @@
+      "why": "no-people-measurement-in-record",
+    },
+    "runId": "run-14e031f99bf7aa7f2e0c9291aa15faea",
+    "tokens": {
+      "label": "Inferred",
+-     "value": 40,
++     "value": 41,
+    },
+  }
+
+ ❯ packages/polaris-dossier/src/close-step-measures.test.ts:254:31
+    252|     expect(capped.stepMeasures).toEqual(stepMeasures);
+    253|     expect(capped.sessionUsage.total.tokens.total).toEqual({ state: 'c…
+    254|     expect(capped.costLedger).toEqual(capacityLedger);
+       |                               ^
+    255|     expect(capped.agentUsage).toMatchObject({ state: 'declared', token…
+    256|     expect(capped.steps.entries).toHaveLength(13);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  03:52:11
+   Duration  3.94s (transform 1.43s, setup 18ms, collect 1.61s, tests 2.04s, environment 0ms, prepare 45ms)
+

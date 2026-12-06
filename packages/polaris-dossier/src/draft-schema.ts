@@ -1,10 +1,12 @@
 import { UNKNOWN_REASONS } from '@syzygy/cap1-core';
 import {
-  CONTAINMENT_KIND, DIAGRAM_KINDS, FIGURE_KINDS, HTML_FIGURE_KINDS, QUOTE_LEAD_IN, checkShape, choice, handle, list, object, one, ref, refs, text, type Schema, type SchemaError, type SchemaWithDefs,
+  CONTAINMENT_KIND, DIAGRAM_KINDS, FIGURE_KINDS, HTML_FIGURE_KINDS, QUOTE_LEAD_IN, STATE_KIND, checkShape, choice, handle, list, object, one, ref, refs, text, type Schema, type SchemaError, type SchemaWithDefs,
 } from '@syzygy/polaris-generation-core/live';
 import { isRecord } from '@syzygy/support';
 import { EXECUTION_SCOPES } from './execution-flags.js';
 import { RELATION_TYPES, UNIT_TEXT_LIMIT } from './relation-witness.js';
+import { PILLARS, PILLARS_FIELD } from './pillars.js';
+import { CHART_KINDS, CHART_MEMBERS, chartFigureSchema, isChartKind } from './chart-draft.js';
 
 /** The local-agent draft schema (REQ-polaris-generation-034; design "The local-agent draft schema").
  *
@@ -104,14 +106,45 @@ export const LOCAL_DRAFT_SCHEMA_VERSION_V20 = 'polaris-dossier-local-draft-v20';
  * and its check record's reading ledger carries `depths` (reading-ledger.ts). Brief v29 issues it. A v20 or earlier draft still checks and
  * renders as before. */
 export const LOCAL_DRAFT_SCHEMA_VERSION_V21 = 'polaris-dossier-local-draft-v21';
-/** The schema the brief issues: v21. */
-export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V21;
-export { CONTAINMENT_KIND };
+/** v22 (REQ-polaris-generation-034 version 2.66, syzygy-3efd.54): a schema-v21 draft that may also carry `example`, its running example
+ * (running-example.ts), and the presentation element `analogy` among a section's, deep dive's or subsection's `paragraphs` and a
+ * collapsible section's `elements`. Brief v30 issues it. A v21 or earlier draft still checks and renders as before. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V22 = 'polaris-dossier-local-draft-v22';
+/** v23 (REQ-polaris-generation-034 version 2.67, syzygy-3efd.63): a schema-v22 draft whose diagram may also be a `state` figure, with
+ * `states` and `transitions` in place of a graph kind's members. Brief v31 issues it. A v22 or earlier draft still checks and renders as
+ * before, and `lifecycle` and `state-machine` stay graph kinds in every schema. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V23 = 'polaris-dossier-local-draft-v23';
+/** v24 (REQ-polaris-generation-034 version 2.74, syzygy-3efd.41): a schema-v23 draft whose diagrams each carry `question`, printed in the
+ * figure's caption, and whose sections and deep dives each carry `pageType` and may carry `viewOmitted`, read by check alone against
+ * page-view table `polaris-dossier-page-views-v1` (page-views.ts). Brief v32 issues it. A v23 or earlier draft still checks and renders as
+ * before, and in one each of the three members is field-version. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V24 = 'polaris-dossier-local-draft-v24';
+/** v25 (REQ-polaris-generation-034 version 2.76, syzygy-ea4w.8): a schema-v24 draft whose terminology items carry `term`, the term as a
+ * reader writes it, and may carry `aliases`; the `id` stays a handle (glossary-terms.ts). Brief v33 issues it. A v24 or earlier draft
+ * still checks and renders as before, and in one `term` and `aliases` are field-version. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V25 = 'polaris-dossier-local-draft-v25';
+/** v26 (REQ-polaris-generation-034 version 2.77, syzygy-3efd.42): a schema-v25 draft in every respect, with no member added, removed or
+ * changed. It is read against page-view table `polaris-dossier-page-views-v2`, and its render carries the deployment view of rule
+ * `deployment-view` version 1 (deployment-view.ts). Brief v34 issues it. A v25 or earlier draft still checks and renders as before. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V26 = 'polaris-dossier-local-draft-v26';
+/** v27 (REQ-polaris-generation-034 version 2.78, syzygy-3efd.52): a schema-v26 draft whose terminology items may carry `introducedIn`, the
+ * `id` of the block that introduces the term, read by check alone (term-order.ts). Brief v35 issues it. A v26 or earlier draft still
+ * checks and renders as before, and in one `introducedIn` is field-version. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V27 = 'polaris-dossier-local-draft-v27';
+/** v28 (REQ-polaris-generation-034 version 2.88): the operator draft accounts for the thirteen reader questions. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V28 = 'polaris-dossier-local-draft-v28';
+/** v29 (REQ-polaris-generation-034 version 2.89): the overview architecture map and its declaration accounting. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V29 = 'polaris-dossier-local-draft-v29';
+/** v30 (REQ-polaris-generation-034 version 2.92): provenance-bound quantitative figures. */
+export const LOCAL_DRAFT_SCHEMA_VERSION_V30 = 'polaris-dossier-local-draft-v30';
+export const LOCAL_DRAFT_SCHEMA_VERSION = LOCAL_DRAFT_SCHEMA_VERSION_V30;
+export { CONTAINMENT_KIND, STATE_KIND };
 /** Every draft schema version `check` reads. */
-export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21] as const);
+export const LOCAL_DRAFT_SCHEMA_VERSIONS = Object.freeze([LOCAL_DRAFT_SCHEMA_VERSION_V2, LOCAL_DRAFT_SCHEMA_VERSION_V3, LOCAL_DRAFT_SCHEMA_VERSION_V4, LOCAL_DRAFT_SCHEMA_VERSION_V5, LOCAL_DRAFT_SCHEMA_VERSION_V6, LOCAL_DRAFT_SCHEMA_VERSION_V7, LOCAL_DRAFT_SCHEMA_VERSION_V8, LOCAL_DRAFT_SCHEMA_VERSION_V9, LOCAL_DRAFT_SCHEMA_VERSION_V10, LOCAL_DRAFT_SCHEMA_VERSION_V11, LOCAL_DRAFT_SCHEMA_VERSION_V12, LOCAL_DRAFT_SCHEMA_VERSION_V13, LOCAL_DRAFT_SCHEMA_VERSION_V14, LOCAL_DRAFT_SCHEMA_VERSION_V15, LOCAL_DRAFT_SCHEMA_VERSION_V16, LOCAL_DRAFT_SCHEMA_VERSION_V17, LOCAL_DRAFT_SCHEMA_VERSION_V18, LOCAL_DRAFT_SCHEMA_VERSION_V19, LOCAL_DRAFT_SCHEMA_VERSION_V20, LOCAL_DRAFT_SCHEMA_VERSION_V21, LOCAL_DRAFT_SCHEMA_VERSION_V22, LOCAL_DRAFT_SCHEMA_VERSION_V23, LOCAL_DRAFT_SCHEMA_VERSION_V24, LOCAL_DRAFT_SCHEMA_VERSION_V25, LOCAL_DRAFT_SCHEMA_VERSION_V26, LOCAL_DRAFT_SCHEMA_VERSION_V27, LOCAL_DRAFT_SCHEMA_VERSION_V28, LOCAL_DRAFT_SCHEMA_VERSION_V29, LOCAL_DRAFT_SCHEMA_VERSION_V30] as const);
 /** The versions the schemas before v11 and v13's name in `schemaVersion`: all but v11 and v12, which no brief issues (see their
  * constants). The v11, v12 and v14 schemas name every version; only v14's is published. */
-const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
+const LEGACY_SCHEMA_VERSIONS = Object.freeze(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V30));
+const NAMED_SCHEMA_VERSIONS: readonly string[] = Object.freeze(LEGACY_SCHEMA_VERSIONS.filter((version) => version !== LOCAL_DRAFT_SCHEMA_VERSION_V11
   && version !== LOCAL_DRAFT_SCHEMA_VERSION_V12));
 /** Whether a draft's version has the v4 forms: v4 and every later version. */
 export const hasV4Forms = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V4 || hasHomeForm(version);
@@ -151,8 +184,28 @@ export const hasHeroRegionForm = (version: unknown): boolean => version === LOCA
 /** Whether a draft's diagrams may be of the four HTML figure kinds: v20 (version 2.64), and v21 (version 2.65, which reads every rule
  * naming schema v20 as naming v21 too). */
 export const hasHtmlFigureForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V20 || hasDepthForm(version);
-/** Whether a draft takes reading depth: v21 (version 2.65). */
-export const hasDepthForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V21;
+/** Whether a draft takes reading depth: v21 (version 2.65), and v22 (version 2.66, which reads every rule naming schema v21 as naming v22
+ * too). */
+export const hasDepthForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V21 || hasExampleForm(version);
+/** Whether a draft may carry `example` and analogies: v22 (version 2.66), and v23 (version 2.67, which reads every rule naming schema v22
+ * as naming v23 too). */
+export const hasExampleForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V22 || hasStateForm(version);
+/** Whether a draft's diagrams may be state figures: v23 (version 2.67), and v24 (version 2.74, which reads every rule naming schema v23 as
+ * naming v24 too) and v25 (version 2.76, a v24 draft in every other respect). */
+export const hasStateForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V23 || hasPageViewForm(version);
+/** Whether a draft's diagrams carry `question` and its pages `pageType` and `viewOmitted`: v24 (version 2.74), v25 (version 2.76) and v26
+ * (version 2.77, which reads every rule naming schema v25 as naming v26 too, but table v2 for table v1). */
+export const hasPageViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V24 || hasTermForm(version);
+/** Whether a draft's terminology items carry `term` and may carry `aliases`: v25 (version 2.76), v26 (version 2.77) and v27 (version 2.78). */
+export const hasTermForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V25 || hasDeploymentViewForm(version);
+/** Whether a draft is read against page-view table v2 and its render carries the deployment view: v26 (version 2.77), and v27 (version
+ * 2.78, a v26 draft in every other respect). */
+export const hasDeploymentViewForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V26 || hasIntroductionForm(version);
+/** Whether a draft's terminology items may carry `introducedIn`: v27 (version 2.78). */
+export const hasPillarForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V28 || hasArchitectureMapForm(version);
+export const hasArchitectureMapForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V29 || hasChartForm(version);
+export const hasChartForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V30;
+export const hasIntroductionForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V27 || hasPillarForm(version);
 /** Whether a draft carries `figurePlan`, read by check alone: v14 (version 2.33), v15 (version 2.35), v16 (version 2.40) and v17 (version 2.50). */
 export const hasFigurePlanForm = (version: unknown): boolean => version === LOCAL_DRAFT_SCHEMA_VERSION_V14 || hasBaseForm(version);
 /** Whether a draft is of a known version that has no system model and is not v13, so `model` or a diagram's `view` in it is field-version
@@ -223,9 +276,16 @@ export const MODEL_FIELD = 'model';
 /** The four HTML figure kinds' members (v20, version 2.64), in the order a `field-version` finding names them. */
 export const HTML_FIGURE_MEMBERS = Object.freeze(['fields', 'layers', 'events', 'columns', 'rows'] as const);
 export type HtmlFigureMember = typeof HTML_FIGURE_MEMBERS[number];
-export type FigureMember = typeof FIGURE_MEMBERS[number] | typeof GROUPS_FIELD | typeof VIEW_FIELD | HtmlFigureMember;
-/** The members a diagram of a draft's version may carry by its kind: v11 adds `groups` to v7's six, v12 adds `view` and v20 the HTML kinds'. */
-export const figureMembersOf = (version: unknown): readonly FigureMember[] => (hasHtmlFigureForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD, ...HTML_FIGURE_MEMBERS]
+/** The state kind's members (v23, version 2.67), in the order a `field-version` finding names them. */
+export const STATE_MEMBERS = Object.freeze(['states', 'transitions'] as const);
+export type StateMember = typeof STATE_MEMBERS[number];
+type ChartMember = typeof CHART_MEMBERS[number];
+export type FigureMember = typeof FIGURE_MEMBERS[number] | typeof GROUPS_FIELD | typeof VIEW_FIELD | HtmlFigureMember | StateMember | ChartMember;
+/** The members a diagram of a draft's version may carry by its kind: v11 adds `groups` to v7's six, v12 adds `view`, v20 the HTML kinds'
+ * and v23 the state kind's. */
+export const figureMembersOf = (version: unknown): readonly FigureMember[] => (hasChartForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD, ...HTML_FIGURE_MEMBERS, ...STATE_MEMBERS, ...CHART_MEMBERS]
+  : hasStateForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD, ...HTML_FIGURE_MEMBERS, ...STATE_MEMBERS]
+  : hasHtmlFigureForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD, ...HTML_FIGURE_MEMBERS]
   : hasModelForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD, VIEW_FIELD]
   : hasContainmentForm(version) ? [...FIGURE_MEMBERS, GROUPS_FIELD] : FIGURE_MEMBERS);
 /** The members each HTML figure kind takes (version 2.64). */
@@ -240,7 +300,9 @@ export const HTML_FIGURE_BOUNDS = Object.freeze({ fields: [1, 32] as const, laye
 /** The members only a v7 draft's diagram may carry, each a field-version finding in an earlier draft. */
 export const V7_FIGURE_MEMBERS = Object.freeze(['participants', 'messages', 'lanes', 'steps'] as const);
 /** The members a kind takes at a draft's version: `containment` is a kind only in v11, so in any other version it takes nothing known. */
-export const membersOfKind = (kind: unknown, version?: unknown): readonly FigureMember[] | undefined => (hasHtmlFigureForm(version) && isHtmlFigureKind(kind) ? HTML_KIND_MEMBERS[kind]
+export const membersOfKind = (kind: unknown, version?: unknown): readonly FigureMember[] | undefined => (hasChartForm(version) && isChartKind(kind) ? CHART_MEMBERS
+  : hasStateForm(version) && kind === STATE_KIND ? STATE_MEMBERS
+  : hasHtmlFigureForm(version) && isHtmlFigureKind(kind) ? HTML_KIND_MEMBERS[kind]
   : kind === 'sequence' ? ['participants', 'messages']
   : kind === 'swimlane' ? ['lanes', 'steps']
   // A v12 graph kind and a v12 containment take `view` alone (version 2.24).
@@ -253,6 +315,8 @@ export const CONTAINMENT_BOUNDS = Object.freeze({ groups: [1, 5] as const, child
 /** The nine element types of a v12 model (version 2.24). */
 export const ELEMENT_TYPES = Object.freeze(['system', 'directory', 'package', 'module', 'service', 'job', 'store', 'external', 'person'] as const);
 export type ElementType = typeof ELEMENT_TYPES[number];
+export const ARCHITECTURE_ELEMENT_TYPES = Object.freeze(['daemon', 'worker', 'cache', 'database', 'queue', 'bus', 'ingress', 'egress'] as const);
+export const SYSTEM_MAP_DECLARATIONS = 'systemMapDeclarations';
 /** The type each unit kind stands for (version 2.24); `module`, `store` and `person` have none. */
 export const UNIT_KIND_TYPES: Readonly<Record<string, ElementType>> = Object.freeze({
   'repository-root': 'system', 'top-level-directory': 'directory', 'package-manifest': 'package', 'dependency-name': 'external', 'workflow-job': 'job',
@@ -267,7 +331,7 @@ export const MODEL_BOUNDS = Object.freeze({ elements: [0, 200] as const, relatio
 export const WALK_FIELD = 'walk';
 /** The seven presentation element kinds a `paragraphs` list may hold beside claim blocks: check's presentation-element paths (check-derive.ts)
  * and the blocks a walk's step may not name (walk.ts) read this one set. */
-export const PRESENTATION_ELEMENT_KINDS: ReadonlySet<string> = new Set(['table', 'callout', 'steps', 'definitions', 'cards', 'details', 'code']);
+export const PRESENTATION_ELEMENT_KINDS: ReadonlySet<string> = new Set(['table', 'callout', 'steps', 'definitions', 'cards', 'details', 'code', 'analogy']);
 export const WALK_DESCRIPTION = 'Optional. One reading path through one graph figure drawn in this place: {"figure": <that diagram\'s id>, "steps": [{"element", "block"}, ...]}, two to twelve steps in reading order, each naming one element the figure draws (a base element as {"map", "path"}) and one of this place\'s paragraphs that cites its sources. Syzygy numbers each step\'s element, lists the steps beside the figure and highlights an element when its step is chosen; the walk states nothing itself.';
 /** A v15 view's `base` (version 2.35): the member, the two maps it may name, and its bounds. */
 export const BASE_FIELD = 'base';
@@ -276,8 +340,8 @@ export type BaseMapName = typeof BASE_MAPS[number];
 export const BASE_BOUNDS = Object.freeze({ hide: [1, 20] as const, hidePaths: [1, 40] as const, select: [1, 40] as const, group: [1, 5] as const,
   groupPaths: [1, 8] as const, names: [1, 40] as const, reason: [1, 200] as const, viewElements: [0, 40] as const, viewRelationships: [0, 80] as const, boxes: 40 });
 /** The bounds of the v7 figure kinds' lists. */
-export const FIGURE_BOUNDS: Readonly<Record<Exclude<FigureMember, 'nodes' | 'edges' | 'groups' | 'view' | HtmlFigureMember>, readonly [number, number]>> = Object.freeze({
-  participants: [2, 5], messages: [1, 30], lanes: [2, 5], steps: [2, 20],
+export const FIGURE_BOUNDS: Readonly<Record<Exclude<FigureMember, 'nodes' | 'edges' | 'groups' | 'view' | HtmlFigureMember | ChartMember>, readonly [number, number]>> = Object.freeze({
+  participants: [2, 5], messages: [1, 30], lanes: [2, 5], steps: [2, 20], states: [2, 12], transitions: [1, 30],
 });
 /** What a v6 draft's introduction rests on. */
 export const THESIS_BASES = Object.freeze(['stated', 'code-reading', 'none'] as const);
@@ -547,7 +611,7 @@ export function localDraftSchema(parameters: DraftSchemaParameters, diagramForm:
     : { oneOf: [...DIAGRAM_KINDS.map((kind) => (model === 'taken' ? viewed(one(kind)) : object(graph(one(kind))))), figure('sequence'), figure('swimlane'),
       ...(containment === 'taken' ? [contained()] : [])] };
   return { defs: worthKnowing === 'taken' ? DEFS : containment === 'taken' ? DEFS_CONTAINMENT : DEFS_UNMARKED, root: object({
-    schemaVersion: choice(containment === 'taken' ? LOCAL_DRAFT_SCHEMA_VERSIONS : NAMED_SCHEMA_VERSIONS),
+    schemaVersion: choice(containment === 'taken' ? LEGACY_SCHEMA_VERSIONS : NAMED_SCHEMA_VERSIONS),
     pinnedRevision: one(parameters.pinnedRevision),
     sessionId,
     title: text,
@@ -613,7 +677,10 @@ export const issuedDraftSchema = (parameters: DraftSchemaParameters): DraftSchem
 
 /** The schema as the JSON Schema document written to `draft.schema.json`. The internal form already uses JSON Schema's keywords. The v14
  * document admits any value at `figurePlan`, every failure of the plan's form being a figure-plan finding (version 2.33). */
-export function draftSchemaDocument(parameters: DraftSchemaParameters): Record<string, unknown> {
+export function draftSchemaDocument(
+  parameters: DraftSchemaParameters,
+  version: typeof LOCAL_DRAFT_SCHEMA_VERSION_V27 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V28 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V29 | typeof LOCAL_DRAFT_SCHEMA_VERSION_V30 = LOCAL_DRAFT_SCHEMA_VERSION,
+): Record<string, unknown> {
   const { root, defs } = issuedDraftSchema(parameters);
   const object = root as ObjectSchema;
   const planned = { ...object, properties: { ...object.properties, [FIGURE_PLAN_FIELD]: { description: FIGURE_PLAN_DESCRIPTION },
@@ -621,7 +688,14 @@ export function draftSchemaDocument(parameters: DraftSchemaParameters): Record<s
     sections: withWalk(object.properties['sections'] as ArraySchema), deepDives: withWalk(object.properties['deepDives'] as ArraySchema) } } as unknown as DraftSchema;
   const html = { ...(planned as ObjectSchema), properties: { ...(planned as ObjectSchema).properties,
     diagrams: withHtmlKinds((planned as ObjectSchema).properties['diagrams'] as ArraySchema) } } as unknown as DraftSchema;
-  return schemaDocument(LOCAL_DRAFT_SCHEMA_VERSION, 'Polaris dossier local-agent draft', { root: withHeroRegions(html), defs: withExcerptMarks(defs) });
+  const previous = withIntroductions(withTerms(withPageViews(withStateKind(withExample({ root: withHeroRegions(html), defs: withExcerptMarks(defs) }, true)), true), true), true);
+  const { root: v27, defs: definitions } = previous;
+  const top = v27 as ObjectSchema;
+  const schema = version === LOCAL_DRAFT_SCHEMA_VERSION_V27
+    ? { root: { ...top, properties: { ...top.properties, schemaVersion: choice(LOCAL_DRAFT_SCHEMA_VERSIONS.filter((known) => !hasPillarForm(known))) } } as unknown as DraftSchema, defs: definitions }
+    : withPillars({ root: { ...top, properties: { ...top.properties, schemaVersion: one(version) } }, defs: definitions }, true);
+  const architecture = hasArchitectureMapForm(version) ? withArchitectureMap(schema) : schema;
+  return schemaDocument(version, 'Polaris dossier local-agent draft', hasChartForm(version) ? withCharts(architecture, true) : architecture);
 }
 
 /** The schema check reads a v20 draft against (version 2.64): the v14 to v19 check schema with the four HTML figure kinds. */
@@ -630,6 +704,237 @@ export const htmlKindsDraftSchema = (parameters: DraftSchemaParameters): DraftSc
   const top = root as ObjectSchema;
   return { defs, root: { ...top, properties: { ...top.properties, diagrams: withHtmlKinds(top.properties['diagrams'] as ArraySchema) } } as unknown as DraftSchema };
 };
+
+/** The v22 running example (version 2.66, running-example.ts). */
+export const EXAMPLE_FIELD = 'example';
+export const ANALOGY_KIND = 'analogy';
+/** A title is a short label; 2 to 12 steps; 1 to 20 pass-by entries, each reason as a base `reason` is: 1 to 200 characters, one not white space. */
+export const EXAMPLE_BOUNDS = Object.freeze({ steps: [2, 12] as const, passesBy: [1, 20] as const });
+export const EXAMPLE_DESCRIPTION = 'Optional. The one running example the dossier follows: `title`, a short label naming the case it follows; `steps`, 2 to 12 '
+  + 'identities in reading order, each a cited Inferred paragraph of a section or a subsection that tells one step, the first its premise; and, '
+  + 'optional, `passesBy`, 1 to 20 entries `{"sectionId", "reason"}`, each naming a section whose page the example does not pass through and why.';
+export const EXAMPLE_SCHEMA: DraftSchema = object({
+  title: presentationLabel,
+  steps: list(handle, ...EXAMPLE_BOUNDS.steps),
+  passesBy: list(object({ sectionId: handle, reason: baseReason }), ...EXAMPLE_BOUNDS.passesBy),
+}, ['passesBy']);
+/** An analogy (version 2.66): a likeness and a limit, each one claim block in any paragraph form, so that the label rules are the `analogy`
+ * finding's alone (running-example.ts). */
+export const ANALOGY_SCHEMA: DraftSchema = object({ kind: one(ANALOGY_KIND), id: handle, likeness: ref('paragraph'), limit: ref('paragraph') });
+
+/** A v22 schema (version 2.66): `example` at the root, optional, and the analogy among the content a section's, deep dive's or
+ * subsection's `paragraphs` and a collapsible section's `elements` hold. */
+function withExample({ root, defs }: DraftSchemaWithDefs, described = false): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const arms = (name: string): readonly DraftSchema[] => (defs[name] as { readonly oneOf: readonly DraftSchema[] }).oneOf;
+  return {
+    root: { ...top, properties: { ...top.properties, [EXAMPLE_FIELD]: described ? { ...EXAMPLE_SCHEMA, description: EXAMPLE_DESCRIPTION } : EXAMPLE_SCHEMA } } as unknown as DraftSchema,
+    defs: { ...defs, [ANALOGY_KIND]: ANALOGY_SCHEMA, content: { oneOf: [...arms('content'), ref(ANALOGY_KIND)] }, detailContent: { oneOf: [...arms('detailContent'), ref(ANALOGY_KIND)] } },
+  };
+}
+
+/** The schema check reads a v22 draft against (version 2.66): the v20 and v21 check schema with the running example and the analogy. */
+export const exampleDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withExample(htmlKindsDraftSchema(parameters));
+
+/** The schema check reads a v23 draft against (version 2.67): the v22 check schema with the state kind. */
+export const stateDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withStateKind(exampleDraftSchema(parameters));
+
+/** The v24 members (version 2.74): a diagram's `question` and a section's or deep dive's `pageType` and `viewOmitted` (page-views.ts). */
+export const QUESTION_FIELD = 'question';
+export const PAGE_TYPE_FIELD = 'pageType';
+export const VIEW_OMITTED_FIELD = 'viewOmitted';
+export const QUESTION_DESCRIPTION = 'Required. The one question the figure answers, as a reader would ask it: 1 to 300 code points, not white space alone. '
+  + 'Syzygy prints it in the figure\'s caption, under its title.';
+export const PAGE_TYPE_DESCRIPTION = 'Required. The type of page this is, from page-view table polaris-dossier-page-views-v2: building-blocks, runtime, '
+  + 'deployment, workflow, alternatives or narrative. Read by check alone and never published.';
+export const VIEW_OMITTED_DESCRIPTION = 'Optional. Why this page draws no figure of the view its type owes: 1 to 300 code points, not white space alone. '
+  + 'Read by check alone and never published.';
+/** Any string: the bounds and the table are the `figure-question` and `page-view` findings' (page-views.ts), so the schema check reports a
+ * member that is not a string and nothing else. */
+const anyString: DraftSchema = { type: 'string', minLength: 0, maxLength: Number.MAX_SAFE_INTEGER };
+
+/** A v24 schema (version 2.74): every diagram form may carry `question`, and every section and deep dive `pageType` and `viewOmitted`,
+ * each a string, none required. The document describes each; the check schema admits any string. */
+function withPageViews({ root, defs }: DraftSchemaWithDefs, described = false): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const member = (description: string): DraftSchema => (described ? { type: 'string', description } as unknown as DraftSchema : anyString);
+  const optional = (schema: DraftSchema, members: Readonly<Record<string, DraftSchema>>): DraftSchema => {
+    const item = schema as ObjectSchema;
+    return { ...item, properties: { ...item.properties, ...members } } as unknown as DraftSchema;
+  };
+  const diagrams = top.properties['diagrams'] as ArraySchema;
+  const arms = (diagrams.items as { readonly oneOf: readonly DraftSchema[] }).oneOf.map((arm) => optional(arm, { [QUESTION_FIELD]: member(QUESTION_DESCRIPTION) }));
+  const page = (places: ArraySchema): ArraySchema => ({ ...places, items: optional(places.items, {
+    [PAGE_TYPE_FIELD]: member(PAGE_TYPE_DESCRIPTION), [VIEW_OMITTED_FIELD]: member(VIEW_OMITTED_DESCRIPTION) }) }) as unknown as ArraySchema;
+  return { defs, root: { ...top, properties: { ...top.properties, diagrams: { ...diagrams, items: { oneOf: arms } },
+    sections: page(top.properties['sections'] as ArraySchema), deepDives: page(top.properties['deepDives'] as ArraySchema) } } as unknown as DraftSchema };
+}
+
+/** The schema check reads a v24 draft against (version 2.74): the v23 check schema with the three members. */
+export const pageViewDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withPageViews(stateDraftSchema(parameters));
+
+/** The v25 term members (version 2.76). */
+export const TERM_FIELD = 'term';
+export const ALIASES_FIELD = 'aliases';
+export const TERM_MEMBERS = Object.freeze([TERM_FIELD, ALIASES_FIELD] as const);
+/** A term or alias: 1 to 80 code points (the unit the schema check counts); no backtick or asterisk; no code point of the general categories
+ * Cc, Cf, Zl or Zp; and no White_Space code point first or last. 1 to 5 aliases. */
+export const TERM_BOUNDS = Object.freeze({ codePoints: [1, 80] as const, aliases: [1, 5] as const });
+const TERM_CHAR = '[^`*\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]';
+const TERM_EDGE = '[^`*\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\p{White_Space}]';
+export const TERM_PATTERN = `^${TERM_EDGE}(?:${TERM_CHAR}*${TERM_EDGE})?$`;
+const termString: DraftSchema = { type: 'string', minLength: TERM_BOUNDS.codePoints[0], maxLength: TERM_BOUNDS.codePoints[1], pattern: TERM_PATTERN };
+export const TERM_DESCRIPTION = 'The term as a reader writes it, with its capitalization, spaces, hyphens and punctuation: Syzygy titles the entry by it '
+  + 'and links it where the prose uses it. 1 to 80 characters; no backtick, asterisk or control character. The `id` stays a handle, never shown.';
+export const ALIASES_DESCRIPTION = 'Optional. 1 to 5 other spellings of the same term a reader meets, such as its abbreviation or expansion.';
+
+/** A v25 schema (version 2.76): each terminology item carries `term` and may carry `aliases`; every other understanding item is unchanged. */
+function withTerms({ root, defs }: DraftSchemaWithDefs, described = false): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const understanding = top.properties['understanding'] as ObjectSchema;
+  const term: DraftSchema = described ? { ...termString, description: TERM_DESCRIPTION } as DraftSchema : termString;
+  const aliasList = list(termString, ...TERM_BOUNDS.aliases);
+  const aliases: DraftSchema = described ? { ...aliasList, description: ALIASES_DESCRIPTION } as DraftSchema : aliasList;
+  const terminologyItem: DraftSchema = { oneOf: [
+    object({ id: handle, label: one('inferred'), [TERM_FIELD]: term, [ALIASES_FIELD]: aliases, statement: text, scope: text, citations: citations(1) }, [ALIASES_FIELD]),
+    object({ id: handle, label: one('unknown'), reason, [TERM_FIELD]: term, [ALIASES_FIELD]: aliases, statement: text, scope: text, citations: citations(0) }, [ALIASES_FIELD]),
+  ] };
+  const terminology = understanding.properties['terminology'] as ArraySchema;
+  return {
+    defs: { ...defs, terminologyItem },
+    root: { ...top, properties: { ...top.properties, understanding: { ...understanding, properties: { ...understanding.properties,
+      terminology: { ...terminology, items: ref('terminologyItem') } } } } } as unknown as DraftSchema,
+  };
+}
+
+/** The schema check reads a v25 draft against (version 2.76): the v24 check schema with the terminology item's `term` and `aliases`. */
+export const termDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withTerms(pageViewDraftSchema(parameters));
+
+/** The v27 member (version 2.78). */
+export const INTRODUCED_IN_FIELD = 'introducedIn';
+export const INTRODUCED_IN_DESCRIPTION = 'Optional. The `id` of the block whose text first explains the term to a reader: the introduction, a subsection\'s '
+  + 'answer, or a block of a section\'s, subsection\'s or deep dive\'s `paragraphs`. Read by check alone, never published.';
+
+/** A v27 schema (version 2.78): each terminology item, Inferred or Unknown, may carry `introducedIn`, any string. */
+function withIntroductions({ root, defs }: DraftSchemaWithDefs, described = false): DraftSchemaWithDefs {
+  const introducedIn: DraftSchema = described ? { type: 'string', description: INTRODUCED_IN_DESCRIPTION } as unknown as DraftSchema : anyString;
+  const item = defs['terminologyItem'] as { readonly oneOf: readonly ObjectSchema[] };
+  const terminologyItem: DraftSchema = { oneOf: item.oneOf.map((arm) => ({ ...arm, properties: { ...arm.properties, [INTRODUCED_IN_FIELD]: introducedIn } })) } as unknown as DraftSchema;
+  return { root, defs: { ...defs, terminologyItem } };
+}
+
+/** The schema check reads a v27 draft against (version 2.78): the v25 check schema with the terminology item's `introducedIn`. */
+export const introductionDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withIntroductions(termDraftSchema(parameters));
+
+/** The v28 pillar entry is a registry identity and one alternative. The ordinary check names the semantic findings. */
+function withPillars({ root, defs }: DraftSchemaWithDefs, issued = false): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const id = issued ? choice(PILLARS.map(pillar => pillar.id)) : handle;
+  const nonblankText = { ...text, pattern: '\\S' } as DraftSchema;
+  const reasonBlock = object({ id: handle, label: one('inferred'), basis: one('source'), text: nonblankText,
+    citations: citations(1), quotations: quotationRefs(QUOTATION_FORM) });
+  const forms = { covered: list(handle, 1, 30), notApplicable: reasonBlock, unknown: nonblankText };
+  const entry = issued ? { oneOf: Object.entries(forms).map(([key, field]) => object({ id, [key]: field })) }
+    : object({ id, ...forms }, Object.keys(forms));
+  const pillars = list(entry, issued ? PILLARS.length : 0, issued ? PILLARS.length : PILLARS.length * 2);
+  return { root: { ...top, properties: { ...top.properties, [PILLARS_FIELD]: pillars },
+    required: [...top.required, PILLARS_FIELD] } as unknown as DraftSchema, defs };
+}
+
+export const pillarDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withPillars(introductionDraftSchema(parameters));
+
+const manifestFactId: DraftSchema = { type: 'string', minLength: 11, maxLength: 15, pattern: '^_manifest-(?:0|[1-9][0-9]*)$' };
+const declarationAccounting = list({ oneOf: [
+  object({ fact: manifestFactId, element: handle }),
+  object({ fact: manifestFactId, reason: one('missing-evidence') }),
+] }, 0, 1_000);
+
+function allowsIsolatedPlacement(view: DraftSchema): DraftSchema {
+  if ('oneOf' in view) return { oneOf: view.oneOf.map(allowsIsolatedPlacement) };
+  if (!('type' in view) || view.type !== 'object') return view;
+  const selected = view.properties['relationships'];
+  if (selected === undefined || !('type' in selected) || selected.type !== 'array') return view;
+  return { ...view, properties: { ...view.properties, relationships: { ...selected, minItems: 0 } } };
+}
+
+/** A v29 draft expands the model's type vocabulary and accounts for exact declaration identities. */
+function withArchitectureMap({ root, defs }: DraftSchemaWithDefs): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const model = top.properties[MODEL_FIELD] as ObjectSchema;
+  const elements = model.properties['elements'] as ArraySchema;
+  const element = elements.items as ObjectSchema;
+  const diagrams = top.properties['diagrams'] as ArraySchema;
+  const arms = (diagrams.items as { readonly oneOf: readonly ObjectSchema[] }).oneOf;
+  const placements = arms.flatMap((arm) => {
+    const kind = arm.properties['kind'];
+    const view = arm.properties[VIEW_FIELD];
+    if (kind === undefined || view === undefined) return [arm];
+    const placement = { ...arm, properties: { ...arm.properties, kind: one('placement'), [VIEW_FIELD]: allowsIsolatedPlacement(view) } };
+    if ('const' in kind && kind.const === 'placement') return [placement];
+    if (!('enum' in kind) || kind.enum?.includes('placement') !== true) return [arm];
+    const otherKinds = kind.enum.filter(value => value !== 'placement');
+    return otherKinds.length === 0 ? [placement]
+      : [{ ...arm, properties: { ...arm.properties, kind: choice(otherKinds) } }, placement];
+  });
+  return {
+    defs,
+    root: {
+      ...top,
+      required: [...top.required, SYSTEM_MAP_DECLARATIONS],
+      properties: {
+        ...top.properties,
+        [SYSTEM_MAP_DECLARATIONS]: declarationAccounting,
+        diagrams: { ...diagrams, items: { oneOf: placements } },
+        [MODEL_FIELD]: {
+          ...model,
+          properties: {
+            ...model.properties,
+            elements: { ...elements, items: { ...element, properties: { ...element.properties, type: choice([...ELEMENT_TYPES, ...ARCHITECTURE_ELEMENT_TYPES]) } } },
+          },
+        },
+      },
+    },
+  };
+}
+
+export const architectureDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withArchitectureMap(pillarDraftSchema(parameters));
+
+/** v30 reuses the v29 shape and appends chart arms with no provider schema changes. */
+function withCharts({ root, defs }: DraftSchemaWithDefs, described = false): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const diagrams = top.properties['diagrams'] as ArraySchema;
+  const arms = (diagrams.items as { readonly oneOf: readonly DraftSchema[] }).oneOf;
+  const describePageType = (places: ArraySchema): ArraySchema => {
+    const page = places.items as ObjectSchema;
+    return { ...places, items: { ...page, properties: { ...page.properties, [PAGE_TYPE_FIELD]: {
+      type: 'string', description: 'Required. From polaris-dossier-page-views-v3: building-blocks, runtime, deployment, workflow, alternatives, narrative or performance-and-cost. Read by check alone and never published.',
+    } as unknown as DraftSchema } } };
+  };
+  return { defs, root: { ...top, properties: {
+    ...top.properties,
+    schemaVersion: one(LOCAL_DRAFT_SCHEMA_VERSION_V30),
+    diagrams: { ...diagrams, items: { oneOf: [...arms, ...CHART_KINDS.map(chartFigureSchema)] } },
+    ...(described ? { sections: describePageType(top.properties['sections'] as ArraySchema),
+      deepDives: describePageType(top.properties['deepDives'] as ArraySchema) } : {}),
+  } } };
+}
+
+export const chartDraftSchema = (parameters: DraftSchemaParameters): DraftSchemaWithDefs => withCharts(architectureDraftSchema(parameters));
+
+/** A v23 schema's diagrams (version 2.67): every v22 form, and one for the state kind, which shares a diagram's `id`, `title`, `home`,
+ * `relationship` and `disposition` and carries `states` (2 to 12, each a node's claim) and `transitions` (1 to 30, each an edge's claim
+ * with `from` and `to`) in place of a graph kind's members. */
+function withStateKind({ root, defs }: DraftSchemaWithDefs): DraftSchemaWithDefs {
+  const top = root as ObjectSchema;
+  const diagrams = top.properties['diagrams'] as ArraySchema;
+  const arms = (diagrams.items as { readonly oneOf: readonly DraftSchema[] }).oneOf;
+  const { nodes: _nodes, edges: _edges, [VIEW_FIELD]: _view, disposition, kind: _kind, ...shared } = (arms[0] as ObjectSchema).properties;
+  const state = object({ ...(shared as Record<string, DraftSchema>), kind: one(STATE_KIND),
+    states: list(object({ id: handle, label: text, epistemic, citations: citations(1) }), ...FIGURE_BOUNDS.states),
+    transitions: list(object({ id: handle, from: handle, to: handle, label: text, epistemic, citations: citations(1) }), ...FIGURE_BOUNDS.transitions),
+    disposition: disposition as DraftSchema });
+  return { defs, root: { ...top, properties: { ...top.properties, diagrams: { ...diagrams, items: { oneOf: [...arms, state] } } } } as unknown as DraftSchema };
+}
 
 /** The v20 diagrams (version 2.64): every v19 form, and one form for each HTML figure kind, which shares a diagram's `id`, `title`, `home`,
  * `kind`, `relationship` and `disposition` and carries its own members in place of `nodes`, `edges` and `view`. Every element is a claim as a

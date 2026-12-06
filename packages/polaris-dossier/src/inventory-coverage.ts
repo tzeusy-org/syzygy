@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseBoundedJson } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
+import { PILLAR_REASON_PATH } from './pillar-check.js';
 import { collectBlocks, collectCitations } from './check-derive.js';
 import { DRAFT_JSON_LIMITS, line, list, text } from './check-model.js';
 import { INVENTORY_OMISSIONS_SINCE } from './draft-schema.js';
@@ -73,7 +74,7 @@ export function compareInventoryCoverage(draft: unknown, inventory: unknown, isS
     const span = spanOf(citation.value);
     if (span !== undefined) drafted.push(span);
   }
-  const prose = collectBlocks(doc).flatMap((block) => (block.textKey === 'text' ? [text(block.value['text']) ?? ''] : [])).join('\n');
+  const prose = collectBlocks(doc).flatMap((block) => (block.textKey === 'text' && !PILLAR_REASON_PATH.test(block.at) ? [text(block.value['text']) ?? ''] : [])).join('\n');
   const omitted = new Set<string>();
   const duplicated = new Set<string>();
   let omissionRows = 0;

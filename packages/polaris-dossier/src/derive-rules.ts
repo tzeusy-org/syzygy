@@ -38,10 +38,13 @@ export const LANGUAGE_BY_EXTENSION = {
 /** A top-level directory whose name marks a documentation tree. */
 export const DOCS_TREE = { id: 'docs-tree', version: 1, topLevel: ['docs', 'doc', 'documentation'] } as const;
 
+const TEST_DIRECTORIES = ['test', 'tests'] as const;
+const JS_TEST_DIRECTORY = '__tests__';
+
 /** A test path: a directory segment, a basename prefix or a basename suffix. */
 export const TESTS_PATH = {
   id: 'tests-path', version: 1,
-  segments: ['test', 'tests', '__tests__', 'spec', 'specs', 'testdata', 'testing'],
+  segments: [...TEST_DIRECTORIES, JS_TEST_DIRECTORY, 'spec', 'specs', 'testdata', 'testing'],
   prefixes: ['test_'],
   suffixes: ['_test.go', '_test.py', '_test.rs', '_spec.rb', '.test.ts', '.test.tsx', '.test.js', '.test.mjs', '.spec.ts', '.spec.js', 'Test.java', 'Tests.cs'],
 } as const;
@@ -68,6 +71,40 @@ export const SALIENCE_RANK = {
   weights: { inbound: 4, files: 1, tests: 2 },
 } as const;
 
+/** First-party bytes (REQ-polaris-generation-034 version 2.70, syzygy-3efd.47): the regular blobs (modes 100644, 100755) that rules
+ * `vendored-path` and `generated-path` do not set apart, each sized as the object store's header records it, no body read, and each placed
+ * in one coverage band: `withheld` where the run's screen excludes its path, `deep-read` where the discovery account lists it as inspected,
+ * `derived-only` otherwise. A private repository's withheld file is counted, never sized. */
+export const FIRST_PARTY_BYTES = { id: 'first-party-bytes', version: 1 } as const;
+
+/** The size tier (version 2.70): the first tier whose byte bound and unit bound both hold. The bounds are Inferred until measured, and at
+ * this version the tier chooses nothing. */
+export const SIZE_TIER = {
+  id: 'size-tier', version: 1,
+  tiers: [
+    { tier: 'whole', bytes: 1_000_000, units: 12 },
+    { tier: 'partitioned', bytes: 8_000_000, units: 60 },
+    { tier: 'ranked', bytes: 40_000_000, units: 300 },
+  ],
+  otherwise: 'atlas',
+  words: 'whole: B <= 1000000 bytes and U <= 12; partitioned: B <= 8000000 bytes and U <= 60; ranked: B <= 40000000 bytes and U <= 300; atlas: otherwise',
+} as const;
+
+/** The partition (version 2.70): parts of at most `bound` first-party bytes where the tree's directories allow, at most `listed` listed. */
+export const SIZE_PARTITION = { id: 'size-partition', version: 1, bound: 1_000_000, listed: 500 } as const;
+
+/** The atlas trigger (REQ-polaris-generation-034 version 2.73, syzygy-3efd.48): three conditions, each holding, false or undecided, over
+ * the size tier, the top-level unit count and the manifest unit count; the trigger holds where any holds, is false where all are false,
+ * and is otherwise Unknown, never false. The 300s are the ranked tier's unit bound, Inferred until measured. */
+export const ATLAS_TRIGGER = {
+  id: 'atlas-trigger', version: 1, bound: 300,
+  words: 'atlas: the size tier is atlas or at least atlas; or more than 300 top-level units; or more than 300 manifest units',
+} as const;
+
+/** The atlas cards (version 2.73): one card per manifest unit, found by path alone, that no deep-read file belongs to, 50 to a page and
+ * at most 2,000 listed; the units read in depth are listed to the same bound. */
+export const ATLAS_CARDS = { id: 'atlas-cards', version: 1, perPage: 50, listed: 2_000 } as const;
+
 /** A server entry (REQ-polaris-generation-034 version 2.4, syzygy-3efd.43): a blob whose basename is one of these, compared exactly,
  * outside vendored, generated and test paths and with no example, sample or demo directory segment. A heuristic over names, like every
  * rule here: it states what matched, never that the project is a server. It selects the server shape pack. */
@@ -77,6 +114,17 @@ export const SERVER_ENTRY = {
     'server.ex', 'server.php', 'Procfile', 'openapi.json', 'openapi.yaml', 'openapi.yml', 'swagger.json', 'swagger.yaml', 'swagger.yml'],
   exampleSegments: ['example', 'examples', 'sample', 'samples', 'demo', 'demos'],
 } as const;
+
+/** A program entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads, every name compared
+ * exactly: a `main.rs` whose parent directory is `src`; a `.rs` file directly in a `bin` directory directly in a `src` directory; a
+ * `main.rs` one directory below such a `bin`; a `__main__.py`; a top-level `main.go`; or a `main.go` one directory below a `cmd`. It
+ * selects the command-line shape pack, and states what matched, never that the project is a command-line tool. */
+export const CLI_ENTRY = { id: 'cli-entry', version: 1 } as const;
+
+/** A library entry (REQ-polaris-generation-034 version 2.69, syzygy-3efd.44), over the paths `server-entry` reads: a `lib.rs` whose parent
+ * directory is `src`, or an `__init__.py` whose parent directory lies directly in a directory named `src` (the `src` layout). It
+ * selects the library shape pack, and states what matched, never that the project is a library. */
+export const LIBRARY_ENTRY = { id: 'library-entry', version: 1 } as const;
 
 /** An entry point, as check can test one for a `code-reading` thesis (REQ-polaris-generation-034 version 2.4, syzygy-3efd.56): a cited path
  * whose language by extension is none of these, outside vendored, generated, test and docs-tree paths, with no example, sample or demo
@@ -106,7 +154,7 @@ export const TERRAFORM_CONFIGURATION = { id: 'terraform-configuration', version:
 export const MAKEFILE = { id: 'makefile', version: 1 } as const;
 export const CMAKE_LISTS = { id: 'cmake-lists', version: 1 } as const;
 
-/** The test-name recognizers (REQ-polaris-generation-034 version 2.42, syzygy-5dhm.45), each version 1: the names one admitted test file
+/** The test-name recognizers (REQ-polaris-generation-034, syzygy-5dhm.45): the names one admitted test file
  * declares, read lexically by `test-names-*.ts` with its comments and string interiors blanked first, so a name inside a comment or a
  * string is never one. They read bodies, so they are outside `DERIVE_RULES`, as the manifest recognizers are. A change to a path rule or to
  * what a recognizer matches is a new version. */
@@ -116,9 +164,10 @@ export const PYTEST_TEST_NAME = {
   prefixes: ['test_'], suffixes: ['_test.py'], extension: '.py',
 } as const;
 export const JS_TEST_CALL = {
-  id: 'js-test-call', version: 1,
-  /** A candidate: a basename whose stem before its extension ends `.test` or `.spec`, or any file of these extensions under `__tests__`. */
-  extensions: ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'], stemSuffixes: ['.test', '.spec'], segments: ['__tests__'],
+  id: 'js-test-call', version: 2,
+  /** This reader uses the shared test directory names only at the top level, with `__tests__` at any depth. */
+  extensions: ['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts'], stemSuffixes: ['.test', '.spec'],
+  stems: TEST_DIRECTORIES, topLevelDirectories: TEST_DIRECTORIES, directory: JS_TEST_DIRECTORY,
   /** The calls read: a suite and a test, each optionally followed by one of the listed modifiers. */
   suites: ['describe', 'fdescribe', 'xdescribe', 'context', 'suite'], tests: ['it', 'test', 'fit', 'xit', 'specify'],
   modifiers: ['only', 'skip', 'todo', 'concurrent', 'fails', 'sequential'],
@@ -205,5 +254,5 @@ export const CHANGELOG_HEADING = {
   },
 } as const;
 
-export const DERIVE_RULES: readonly DeriveRuleId[] = [VENDORED_PATH, GENERATED_PATH, LANGUAGE_BY_EXTENSION, DOCS_TREE, TESTS_PATH, MANIFEST_NAMES, TOP_LEVEL_UNIT, SERVER_ENTRY]
+export const DERIVE_RULES: readonly DeriveRuleId[] = [VENDORED_PATH, GENERATED_PATH, LANGUAGE_BY_EXTENSION, DOCS_TREE, TESTS_PATH, MANIFEST_NAMES, TOP_LEVEL_UNIT, SERVER_ENTRY, CLI_ENTRY, LIBRARY_ENTRY]
   .map(({ id, version }) => ({ id, version }));

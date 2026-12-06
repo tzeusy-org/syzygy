@@ -1,0 +1,42 @@
+{
+  "format": "polaris-dossier-shape-pack/3",
+  "id": "command-files",
+  "version": 1,
+  "selectedBy": {
+    "trait": "server-entry"
+  },
+  "dimensions": [
+    {
+      "id": "commands",
+      "order": 63,
+      "lines": [
+        "  - Commands: the commands it accepts, what each does, and which group",
+        "    each belongs to."
+      ]
+    }
+  ],
+  "pagePlan": [
+    {
+      "id": "command-reference",
+      "order": 40,
+      "lines": [
+        "  - A command reference: each command, its group and the version that",
+        "    added it."
+      ]
+    }
+  ],
+  "recognizers": [
+    {
+      "id": "commands",
+      "path": "src/commands/*.json",
+      "format": "json",
+      "rows": [],
+      "key": "command",
+      "columns": [
+        "summary",
+        "group",
+        "since"
+      ]
+    }
+  ]
+}

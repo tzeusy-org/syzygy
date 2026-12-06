@@ -16,6 +16,15 @@ A line of the form NAME=value sets a variable for the commands after it; a
 blank line and a `#` line are skipped; every other line is one shell command.
 The exit status is 0 only when every command exits 0. A failing command's
 output is printed after the summary; a passing command's output is not.
+
+Each command runs with TMPDIR, TMP and TEMP set to a fresh directory of its
+own (syzygy-3efd.98). A command that leaves an entry there fails, naming it,
+and the directory is removed whether the command passed, failed or raised, so
+a battery run never leaves temp entries behind. Node's compile cache, which
+`node` and `npx` make in any temp directory, is by design and not counted. A
+command in KNOWN_LEAKS is let through, its entries still removed. Once it
+leaves nothing, it fails instead, so the exemption is retired rather than left
+to hide a later leak. None is listed today.
 """
 
 from __future__ import annotations
@@ -24,8 +33,10 @@ import argparse
 import concurrent.futures
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 STATUS = Path("PROJECT-STATUS.md")
@@ -60,12 +71,34 @@ def battery(text: str) -> list[tuple[str, dict[str, str]]]:
     return rows
 
 
-def run_one(row: tuple[str, dict[str, str]]) -> tuple[str, int, str]:
+TEMP_KEYS = ("TMPDIR", "TMP", "TEMP")
+LEFT_BEHIND = 70  # the exit status of a command that passed but left temp entries behind
+STALE_EXEMPTION = 71  # the exit status of a KNOWN_LEAKS command that passed and left nothing
+BY_DESIGN = ("node-compile-cache",)  # made by node and npx in any temp directory, as in vitest.run-tmpdir.ts
+# Commands whose leftovers are removed but do not fail, each with its reason. Empty since syzygy-3efd.100, which
+# made `readability_successor.py --selftest` (21 directories left on 2026-11-29) remove its own and re-pinned it.
+KNOWN_LEAKS: dict[str, str] = {}
+
+
+def run_one(row: tuple[str, dict[str, str]], known_leaks: dict[str, str] = KNOWN_LEAKS) -> tuple[str, int, str]:
     command, variables = row
-    done = subprocess.run(
-        command, shell=True, env={**os.environ, **variables}, capture_output=True, text=True, check=False
-    )
-    return command, done.returncode, done.stdout + done.stderr
+    scratch = tempfile.mkdtemp(prefix="battery-")
+    try:
+        env = {**os.environ, **variables, **{key: scratch for key in TEMP_KEYS}}
+        done = subprocess.run(command, shell=True, env=env, capture_output=True, text=True, check=False)
+        output = done.stdout + done.stderr
+        left = sorted(name for name in os.listdir(scratch) if name not in BY_DESIGN)
+        if command in known_leaks:
+            if not left and done.returncode == 0:
+                output += "\nbattery: the command is in KNOWN_LEAKS but left nothing; remove its exemption\n"
+                return command, STALE_EXEMPTION, output
+            return command, done.returncode, output
+        if left:
+            output += f"\nbattery: the command left {len(left)} temp entr{'y' if len(left) == 1 else 'ies'} behind: {', '.join(left)}\n"
+            return command, done.returncode or LEFT_BEHIND, output
+        return command, done.returncode, output
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 def label(command: str) -> str:
@@ -78,6 +111,20 @@ def selftest() -> int:
     assert battery(block) == [("echo $A", {"A": "1"}), ("exit 3   # trailing", {"A": "1", "B": "two"})], battery(block)
     assert run_one(("echo $A", {"A": "1"}))[1:] == (0, "1\n")
     assert run_one(("exit 3", {}))[1] == 3
+    # Each command's temp directory is its own and goes afterwards; an entry left there fails the command.
+    seen = run_one(('test "$TMPDIR" = "$TMP" && test "$TMP" = "$TEMP" && echo "$TMPDIR"', {}))
+    assert seen[1] == 0 and os.path.basename(seen[2].strip()).startswith("battery-"), seen
+    assert not os.path.exists(seen[2].strip()), seen
+    leak = run_one(('mktemp -d >/dev/null && echo "$TMPDIR"', {}))
+    assert leak[1] == LEFT_BEHIND and "left 1 temp entry behind: tmp." in leak[2], leak
+    assert not os.path.exists(leak[2].splitlines()[0]), leak
+    assert run_one(("mktemp >/dev/null; exit 4", {}))[1] == 4
+    # Node's compile cache is by design; an exempt command still leaking passes; one that stopped leaking fails.
+    assert run_one(('mkdir "$TMPDIR/node-compile-cache"', {}))[1] == 0
+    exempt = {"mktemp -d >/dev/null": "fixture", "true": "fixture"}
+    assert run_one(("mktemp -d >/dev/null", {}), exempt)[1] == 0
+    stopped = run_one(("true", {}), exempt)
+    assert stopped[1] == STALE_EXEMPTION and "remove its exemption" in stopped[2], stopped
     for bad in ("no heading here", HEADING + "\nno block\n", HEADING + "\n```sh\necho open\n"):
         try:
             battery(bad)
@@ -86,6 +133,8 @@ def selftest() -> int:
         raise AssertionError(f"accepted {bad!r}")
     real = battery(STATUS.read_text(encoding="utf-8"))
     assert len(real) > 100 and all(cmd for cmd, _ in real), len(real)
+    stale = set(KNOWN_LEAKS) - {cmd for cmd, _ in real}
+    assert not stale, f"KNOWN_LEAKS names commands the battery no longer runs: {sorted(stale)}"
     print(f"selftest PASS: parser fixtures and {len(real)} commands read from {STATUS}")
     return 0
 

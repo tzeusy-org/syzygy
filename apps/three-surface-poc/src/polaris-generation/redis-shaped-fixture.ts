@@ -143,7 +143,23 @@ export const DESIGN_DOCS: readonly string[] = ['ARCHITECTURE.md', 'docs/DESIGN.m
 interface RedisShapedOptions {
   /** Adds design documents and gives the core files a long overview comment, the shape of a project that explains itself. Absent or false: the fixture the earlier measurements pin. */
   readonly designProse?: boolean;
+  /** Adds one JSON file per command under `src/commands/` (syzygy-3efd.45, version 2.72), the shape a declarative recognizer reads: an
+   * object whose one member, the command's name, is an object of strings and a number. Absent or false: the fixture the earlier
+   * measurements pin. */
+  readonly commandFiles?: boolean;
 }
+
+/** The synthetic command files' names, groups and first versions, from general knowledge of such a server's command set; each summary is
+ * generated filler. */
+export const COMMAND_FILES: readonly { readonly name: string; readonly group: string; readonly since: string }[] = [
+  { name: 'GET', group: 'string', since: '1.0.0' }, { name: 'SET', group: 'string', since: '1.0.0' }, { name: 'DEL', group: 'generic', since: '1.0.0' },
+  { name: 'LPUSH', group: 'list', since: '1.0.0' }, { name: 'ZADD', group: 'sorted-set', since: '1.2.0' }, { name: 'XADD', group: 'stream', since: '5.0.0' },
+];
+
+/** A command file's text: four-space JSON, its command's object holding `summary`, `group`, `since`, `arity` (a number) and `function`. */
+export const commandFileText = (command: (typeof COMMAND_FILES)[number]): string => `${JSON.stringify({ [command.name]: {
+  summary: `SYNTHETIC summary of the ${command.name} command.`, group: command.group, since: command.since, arity: -2, function: `${command.name.toLowerCase()}Command`,
+} }, null, 4)}\n`;
 
 export function redisShapedFiles(options: RedisShapedOptions = {}): Map<string, string> {
   const files = new Map<string, string>();
@@ -176,6 +192,7 @@ export function redisShapedFiles(options: RedisShapedOptions = {}): Map<string, 
   put('modules/Makefile', 1_000);
   for (const stem of ['redis-copy', 'speed-regression', 'gen-test-certs', 'lru-test', 'systemd-redis_server.service', 'install_server']) put(`utils/${stem}.sh`, 2_000);
   put('utils/hashtable/rehashing.c', 3_000);
+  if (options.commandFiles === true) for (const command of COMMAND_FILES) files.set(`src/commands/${command.name.toLowerCase()}.json`, commandFileText(command));
   if (options.designProse === true) {
     for (const path of DESIGN_DOCS) files.set(path, designProse(path, 12_000));
     for (const path of OVERVIEW_FILES) {
