@@ -1,8 +1,8 @@
 {
  "format": "syzygy-5dhm-146/basis-mutation/1",
- "commit": "dd5cde2eb51416771bb47bbe32920e92b412ccbc",
- "mutants": 22,
- "killed": 22,
+ "commit": "57a3b84f82e84b7e6dfdc6312febb19eba6083bc",
+ "mutants": 31,
+ "killed": 31,
  "results": [
   {
    "id": "M1",
@@ -68,7 +68,7 @@
   {
    "id": "M7",
    "file": "apps/three-surface-poc/src/polaris-generation/dossier-basis.ts",
-   "old": "<a href=\"#${anchor(basis)}\">",
+   "old": "<a href=\"#${basisAnchor(basis)}\">",
    "new": "<a href=\"#${basis.id}\">",
    "tests": [
     "apps/three-surface-poc/src/polaris-generation/dossier-basis.test.ts",
@@ -224,6 +224,98 @@
    "new": "revision: derived.revision, population: 'tree' }",
    "tests": [
     "apps/three-surface-poc/src/polaris-generation/dossier-derived-region.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M23",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-cliffs.ts",
+   "old": ": `${basisNote(basis)}<div class=\"table-scroll\"><table class=\"cliffs-units\">",
+   "new": ": `<div class=\"table-scroll\"><table class=\"cliffs-units\">",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-cliffs.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M24",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-rough-edges.ts",
+   "old": ": `${basisNote(basis)}<div class=\"table-scroll\"><table class=\"rough-edges-units\">",
+   "new": ": `<div class=\"table-scroll\"><table class=\"rough-edges-units\">",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-rough-edges.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M25",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-docs-and-code.ts",
+   "old": "const classes = `${basisNote(basis)}<div class=\"table-scroll\"><table class=\"docs-and-code-classes\">",
+   "new": "const classes = `<div class=\"table-scroll\"><table class=\"docs-and-code-classes\">",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-docs-and-code.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M26",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-salience.ts",
+   "old": ": `${basisNote(basis)}<div class=\"table-scroll\"><table class=\"salience-units\">",
+   "new": ": `<div class=\"table-scroll\"><table class=\"salience-units\">",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-salience.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M27",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-test-names.ts",
+   "old": ": `${basisNote(basis, false)}<div class=\"table-scroll\"><table class=\"test-names-units\">",
+   "new": ": `<div class=\"table-scroll\"><table class=\"test-names-units\">",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-test-names.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M28",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-basis.ts",
+   "old": "export const basisAnchor = (basis: Basis): string => escape(`basis-${basis.id}`);",
+   "new": "export const basisAnchor = (basis: Basis): string => `basis-${basis.id}`;",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-basis.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M29",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-basis.ts",
+   "old": "if (rules.length === 0) throw new Error('basis requires at least one rule');",
+   "new": "",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-basis.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M30",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-site.ts",
+   "old": "${legend}${basisNote(derivedBasis(derived))}<details><summary>Read every derived fact</summary>",
+   "new": "${legend}<details><summary>Read every derived fact</summary>${basisNote(derivedBasis(derived))}",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-basis.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/dossier-derived-region.test.ts"
+   ],
+   "outcome": "killed"
+  },
+  {
+   "id": "M31",
+   "file": "apps/three-surface-poc/src/polaris-generation/dossier-test-names.ts",
+   "old": "<details class=\"details test-names-appendix\"${member.units.length === 0 ? '' : ` id=\"${basisAnchor(basis)}\"`}>",
+   "new": "<details class=\"details test-names-appendix\">",
+   "tests": [
+    "apps/three-surface-poc/src/polaris-generation/dossier-basis.test.ts",
+    "apps/three-surface-poc/src/polaris-generation/dossier-test-names.test.ts"
    ],
    "outcome": "killed"
   }

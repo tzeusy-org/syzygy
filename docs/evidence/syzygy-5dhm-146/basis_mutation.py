@@ -18,7 +18,7 @@ MUTANTS = [
     ('M4', f'{G}/dossier-basis.ts', "files the run\\'s screen withholds are counted, so a copy", "a copy", T('dossier-basis.test.ts', 'dossier-derived-region.test.ts')),
     ('M5', f'{G}/dossier-basis.ts', "files the run\\'s screen withholds included in the file counts; bytes are each blob\\'s size as the object store\\'s header records it, a withheld file\\'s size left out", "bytes are each blob\\'s size as the object store\\'s header records it", T('dossier-basis.test.ts')),
     ('M6', f'{G}/dossier-basis.ts', "a withheld, secret, vendored or generated file, or one past the limit, is not read and adds nothing", "a file not read adds nothing", T('dossier-basis.test.ts')),
-    ('M7', f'{G}/dossier-basis.ts', '<a href="#${anchor(basis)}">', '<a href="#${basis.id}">', T('dossier-basis.test.ts', 'dossier-size-coverage.test.ts')),
+    ('M7', f'{G}/dossier-basis.ts', '<a href="#${basisAnchor(basis)}">', '<a href="#${basis.id}">', T('dossier-basis.test.ts', 'dossier-size-coverage.test.ts')),
     ('M8', f'{G}/dossier-basis.ts', 'basis.revision.slice(0, 7)', 'basis.revision.slice(0, 8)', T('dossier-basis.test.ts')),
     ('M9', f'{G}/dossier-basis.ts', 'at revision ${basis.revision}, over', 'over', T('dossier-basis.test.ts')),
     ('M10', f'{G}/dossier-site.ts', '<span class="visually-hidden ev"> ${escape(evidence(fact))}</span>${basisMark(basis)}</li>', '<span class="visually-hidden ev"> ${escape(evidence(fact))}</span></li>', T('dossier-derived-region.test.ts', 'dossier-computed-maps.test.ts')),
@@ -34,6 +34,15 @@ MUTANTS = [
     ('M20', f'{G}/dossier-test-names.ts', '<td>${u.names}</td>${basisCell(basis)}</tr>', '<td>${u.names}</td></tr>', T('dossier-test-names.test.ts')),
     ('M21', f'{G}/dossier-rough-edges.ts', "population: 'read' }", "population: 'tree' }", T('dossier-rough-edges.test.ts')),
     ('M22', f'{G}/dossier-site.ts', "revision: derived.recordRevision, population: 'tree' }", "revision: derived.revision, population: 'tree' }", T('dossier-derived-region.test.ts')),
+    ('M23', f'{G}/dossier-cliffs.ts', ': `${basisNote(basis)}<div class="table-scroll"><table class="cliffs-units">', ': `<div class="table-scroll"><table class="cliffs-units">', T('dossier-cliffs.test.ts')),
+    ('M24', f'{G}/dossier-rough-edges.ts', ': `${basisNote(basis)}<div class="table-scroll"><table class="rough-edges-units">', ': `<div class="table-scroll"><table class="rough-edges-units">', T('dossier-rough-edges.test.ts')),
+    ('M25', f'{G}/dossier-docs-and-code.ts', 'const classes = `${basisNote(basis)}<div class="table-scroll"><table class="docs-and-code-classes">', 'const classes = `<div class="table-scroll"><table class="docs-and-code-classes">', T('dossier-docs-and-code.test.ts')),
+    ('M26', f'{G}/dossier-salience.ts', ': `${basisNote(basis)}<div class="table-scroll"><table class="salience-units">', ': `<div class="table-scroll"><table class="salience-units">', T('dossier-salience.test.ts')),
+    ('M27', f'{G}/dossier-test-names.ts', ': `${basisNote(basis, false)}<div class="table-scroll"><table class="test-names-units">', ': `<div class="table-scroll"><table class="test-names-units">', T('dossier-test-names.test.ts')),
+    ('M28', f'{G}/dossier-basis.ts', 'export const basisAnchor = (basis: Basis): string => escape(`basis-${basis.id}`);', 'export const basisAnchor = (basis: Basis): string => `basis-${basis.id}`;', T('dossier-basis.test.ts')),
+    ('M29', f'{G}/dossier-basis.ts', "if (rules.length === 0) throw new Error('basis requires at least one rule');", '', T('dossier-basis.test.ts')),
+    ('M30', f'{G}/dossier-site.ts', '${legend}${basisNote(derivedBasis(derived))}<details><summary>Read every derived fact</summary>', '${legend}<details><summary>Read every derived fact</summary>${basisNote(derivedBasis(derived))}', T('dossier-basis.test.ts', 'dossier-derived-region.test.ts')),
+    ('M31', f'{G}/dossier-test-names.ts', '<details class="details test-names-appendix"${member.units.length === 0 ? \'\' : ` id="${basisAnchor(basis)}"`}>', '<details class="details test-names-appendix">', T('dossier-basis.test.ts', 'dossier-test-names.test.ts')),
 ]
 
 def run(root, tests):
