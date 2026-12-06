@@ -16,12 +16,12 @@
     {
       "role": "protocol-addendum",
       "path": "docs/polaris-generation/BENCHMARK-BUDGET-AND-AGGREGATION-v1.md",
-      "sha256": "b8e655c9a77e01ef0fb5ae05d94f73b7a0492ee7101d27c380f724ddd7ebff69"
+      "sha256": "7aa3b2c9927f633de6756ebab41ea14361cb22ee1966ddf9707af53b6982998a"
     },
     {
       "role": "evaluator-and-scorer",
       "path": "packages/polaris-dossier/src/benchmark-budget-aggregation.ts",
-      "sha256": "9ecab41f6a427b83a593435a61b187b1bdf46f29b60af669d08ee6b9bd2e5a28"
+      "sha256": "906c622b3e084ebb01e09e19cbfeac06eea2b1d6938b6a508151b44f5cca718d"
     }
   ]
 }

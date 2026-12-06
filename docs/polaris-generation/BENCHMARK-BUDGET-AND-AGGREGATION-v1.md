@@ -45,8 +45,9 @@ dossier run's recorded token budget and wall-time span.
 1. **Public corpus only (fail-closed):** the arm runs ONLY on a verified,
    sealed public corpus entry (`visibility: "public"` in
    `docs/polaris-generation/dossier-corpus-v2.json`, checked by
-   `checkPublicCorpusSubject`). Non-corpus, `private`, `synthetic` (such as
-   `C14`), or unpinned repositories are refused.
+   `checkPublicCorpusSubject`). Supplying the sealed corpus is mandatory on
+   validation; non-corpus, `private`, `synthetic` (such as `C14`), or unpinned
+   repositories are refused.
 2. **Full-reach copy required:** every `budget-matched` session record carries
    a verified `polaris-benchmark-full-reach-manifest/1` bound to the same
    subject repository and pinned commit, ensuring unchanged SEC-5 secret
@@ -63,12 +64,16 @@ dossier run's recorded `sessionUsage` (`polaris-dossier-session-usage/1`):
 - `maxTokens` is `sessionUsage.total.tokens.total.value` (counted tokens:
   `input + output + cacheCreation + cacheRead`, `state: "counted"`).
 - `maxWallMs` is `sessionUsage.total.spanMs.ms` (`state: "measured"`).
-- **Fail-closed on Unknown or invalid figures (VIS-2):** if `sessionUsage` has
-  `label: "Unknown"`, if `total.tokens.total` or any component token field is
-  `unknown`, if `total.spanMs` is `unknown`, if either ceiling is missing, zero,
-  negative, non-finite, non-integer, or unsafe, or if the four counted token
-  fields disagree with `total.tokens.total.value`, derivation fails closed as
-  `Unknown` and no `budget-matched` session may be admitted against that run.
+- **Fail-closed on Unknown, incomplete, or invalid figures (VIS-2):** all four
+  component token fields (`input`, `output`, `cacheCreation`, `cacheRead`) plus
+  `total` must be present as own properties on `tokens` with no unexpected
+  keys, and their sum must unconditionally equal `total.value`. If
+  `sessionUsage` has `label: "Unknown"`, if `total.tokens.total` or any
+  component token field is missing or `unknown`, if `total.spanMs` is
+  `unknown`, if either ceiling is missing, zero, negative, non-finite,
+  non-integer, or unsafe, or if any object is non-plain or carries unexpected
+  keys, derivation fails closed as `Unknown` and no `budget-matched` session
+  may be admitted against that run.
 
 ### Turn-by-turn and cumulative budget enforcement
 
@@ -76,19 +81,24 @@ A `budget-matched` session consists of one initial turn (`turnIndex: 0`,
 `kind: "initial"`) followed by zero or more free follow-up turns
 (`turnIndex: 1, 2, ...`, `kind: "follow-up"`):
 
-- Every turn must record positive safe-integer `tokens` and `wallMs`; zero,
-  negative, `NaN`, infinite, fractional, or missing counters are refused.
+- Every turn must be a plain object with exact keys (`turnIndex`, `kind`,
+  `tokens`, `wallMs`) and positive safe-integer `tokens` and `wallMs`; zero,
+  negative, `NaN`, infinite, fractional, missing, or unexpected fields are
+  refused.
+- Every tracker check replays `state.turns` from zero and reconciles its sums
+  against `cumulativeTokens`, `cumulativeWallMs`, `remainingTokens`, and
+  `remainingWallMs`, refusing forged or desynchronized tracker states.
 - Before dispatching any next turn, `canDispatchNextTurn` refuses if cumulative
   tokens have reached `maxTokens`, if cumulative wall time has reached
-  `maxWallMs`, or if an optional projected turn cost would exceed either
-  ceiling.
+  `maxWallMs`, or if an optional projected turn cost has unexpected keys or
+  would exceed either ceiling.
 - After each turn, `admitBudgetMatchedTurn` strictly refuses any turn whose
   cumulative tokens exceed `maxTokens` OR whose cumulative wall time exceeds
   `maxWallMs`.
-- A completed `polaris-benchmark-budget-matched-record/1` is validated by
-  replaying every turn from zero against the ceiling derived from
-  `dossierSessionUsage` and verifying that `totals.tokens` and `totals.wallMs`
-  equal the exact cumulative sums.
+- A completed `polaris-benchmark-budget-matched-record/1` is validated against
+  a mandatory sealed corpus by replaying every turn from zero against the
+  ceiling derived from `dossierSessionUsage`, verifying `totals.tokens` and
+  `totals.wallMs`, and returning freshly cloned `deepFreeze`d output objects.
 
 ## Part 2: Corpus aggregation rule (frozen before the first pass)
 
@@ -106,9 +116,21 @@ drift).
   `69f579d00afa05db95a76a7d153408c1c74a504060927f2b6eab1c69b6d2a255`), the
   corpus holds 14 entries: 13 `public` entries (`C01`–`C13`, 13 distinct
   shapes) and 1 `synthetic` entry (`C14`, 1 shape).
-- Default scope is `public-corpus` (the 13 public entries and 13 shapes in
-  `dossier-corpus-v2.json`). `full-reach` and `budget-matched` refuse any
-  scope containing a non-public entry.
+- Three `scopeKind` values are supported:
+  1. `public-corpus` (default): all `visibility: "public"` entries in the
+     sealed corpus (`C01`–`C13`, 13 entries and 13 shapes in
+     `dossier-corpus-v2.json`). Required for any full-corpus pass claim against
+     `full-reach` or `budget-matched` (and valid for `equal-reach`).
+  2. `full-corpus`: all entries in the sealed corpus (`C01`–`C14`, 14 entries
+     and 14 shapes in `dossier-corpus-v2.json`). Permitted only for
+     `equal-reach`; refused for `full-reach` and `budget-matched`, which permit
+     public corpus repositories only.
+  3. `declared-subset` (`{ kind: "declared-subset", corpusIds: [...] }`): an
+     explicitly named subset of corpus entries containing at least 2
+     repositories spanning at least 2 distinct shapes (public-only for
+     `full-reach` and `budget-matched`). A `declared-subset` verdict applies
+     only to the declared subset and never supports a full-corpus pass claim,
+     which requires `public-corpus` (or `full-corpus` for `equal-reach`).
 - **No single-repository claim:** any scope with fewer than 2 repositories or
   fewer than 2 distinct repository shapes is refused outright and can never
   produce a corpus win.
@@ -123,9 +145,15 @@ drift).
 - When a repository has 2 or more distinct runs, its outcome is determined by
   the **weaker** run via `subjectVerdict` (`loss` < `unresolved` < `win`, with
   artifact-alone comprehension, claim error rate, and run ID tie-breaking).
-- When a repository has 0 runs (missing/unscored) or 1 run (a single draw), its
-  repository outcome is `unresolved` — never silently dropped and never counted
-  as a win (VIS-2).
+- When a repository has 1 run and that run already lost (`verdict === 'loss'`),
+  the weaker-run loss stands immediately: its repository outcome is `loss` with
+  `weakerRun` set to that run ID, while the repository remains recorded in
+  `missingOrUnderRunRepositories` (`runCount < 2`) and `truthOpen` stays `true`
+  unless that run already lost on `truth`.
+- When a repository has 0 runs (missing/unscored) or 1 run whose verdict is
+  `win` or `unresolved` (a single draw), its repository outcome is `unresolved`
+  with `weakerRun: null` — never silently dropped and never counted as a win
+  (VIS-2).
 
 ### Shape grouping and exact rational threshold
 
@@ -144,6 +172,9 @@ drift).
 
 ### Corpus verdict rules and strict input validation
 
+- **Plain objects and closed schemas:** every input object, scope object,
+  per-run verdict, `terms` map, and `Term` must be a plain JSON object with own
+  properties and zero unexpected keys.
 - **Single opponent arm per aggregation:** every per-run verdict must carry the
   same `opponent` arm (`equal-reach`, `full-reach`, or `budget-matched`) and
   the same frozen `protocolSha256`. Mixed opponent arms, unknown repositories,
