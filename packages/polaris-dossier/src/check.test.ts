@@ -1438,7 +1438,9 @@ describe('check: the command', () => {
   const FORGED: Record<string, string> = { 'src/main.rs': 'fn main() {}\n', 'cmd/get.json': '{\n  "GET": {\n    "summary": "Returns the value."\n  }\n}\n' };
   const withCommands = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
     const real = openPinnedObjectReader(options);
-    return { ...real, algorithm: real.algorithm,
+    // The forged files exist only in this double's `readBlobs`, so it offers no blob session: the real one would read the real tree
+    // (syzygy-5dhm.141), and every single-blob read falls back to `readBlobs([path])` here.
+    return { ...real, algorithm: real.algorithm, openBlobSession: undefined,
       readBlobs: async (paths) => Promise.all(paths.map(async (p) => (p in FORGED
         ? { path: p, mode: '100644', id: 'f'.repeat(40), bytes: new TextEncoder().encode(FORGED[p]!) }
         : (await real.readBlobs([p]))[0]!))),
