@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { collectBlocks, collectCitations } from './check-derive.js';
 import { draftSchemaDocument, subsystemDraftSchema } from './draft-schema.js';
 
-// syzygy-fnry.10 (REQ-polaris-generation-034 version 2.100): draft schema v31's `subsystems` member, its claim blocks and its citations.
+// syzygy-fnry.10 (REQ-polaris-generation-034 version 2.101): draft schema v31's `subsystems` member, its claim blocks and its citations.
 // Expected paths and versions are literals.
 
 const V30 = 'polaris-dossier-local-draft-v30';
@@ -14,7 +14,7 @@ const cite = (id: string, path: string) => ({ id, path, startLine: 1, endLine: 2
 const block = (id: string, path = 'libs/cli/src/main.ts') => ({ id, label: 'inferred', basis: 'source', text: 'The command line.', citations: [cite(`${id}-c`, path)], quotations: [] });
 const card = (n = 1) => ({ subsystem: 'subsystem-2', summary: block('cli-summary'), responsibilities: Array.from({ length: n }, (_, i) => block(`cli-r${i + 1}`)) });
 
-describe('draft schema v31 (version 2.100)', () => {
+describe('draft schema v31 (version 2.101)', () => {
   const { root, defs } = subsystemDraftSchema(parameters);
   const member = (root as unknown as { properties: Record<string, Parameters<typeof checkShape>[0]['root']> }).properties['subsystems']!;
   const shape = (value: unknown) => checkShape({ root: member, defs }, value).map((fault) => fault.path);

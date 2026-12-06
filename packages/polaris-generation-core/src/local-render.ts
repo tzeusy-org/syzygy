@@ -401,7 +401,7 @@ export type LocalSizeMap =
     readonly partsNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
-/** The subsystem partition this render computed itself (REQ-polaris-generation-034 version 2.100): rules `subsystem-partition` and
+/** The subsystem partition this render computed itself (REQ-polaris-generation-034 version 2.101): rules `subsystem-partition` and
  * `subsystem-centrality` version 1, in the check member's form. Inferred. */
 export interface LocalSubsystem { readonly id: string; readonly path: string; readonly rules: readonly string[]; readonly centrality: number | null; readonly rank: number | null }
 export type LocalSubsystemPartition =
@@ -417,7 +417,7 @@ export type LocalSubsystemPartition =
     readonly subsystems: readonly LocalSubsystem[];
   }
   | { readonly format: string; readonly state: 'unknown'; readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[]; readonly why: string };
-/** A v31 draft's subsystem cards and deferrals (version 2.100), by subsystem identity: each card's summary and responsibilities are claim
+/** A v31 draft's subsystem cards and deferrals (version 2.101), by subsystem identity: each card's summary and responsibilities are claim
  * blocks of a section paragraph's form, rendered as one. */
 export interface LocalSubsystemCards {
   readonly cards: ReadonlyMap<string, { readonly summary: DraftParagraph; readonly responsibilities: readonly DraftParagraph[] }>;
@@ -867,7 +867,7 @@ export interface LocalRenderInput {
   /** The atlas this render computed itself (version 2.73): its member, on every render holding `sizeMap`, and its pages where it is
    * `derived`. An input without it keeps its pages and machine view. */
   readonly atlas?: LocalAtlas;
-  /** A v31 draft's cards and deferrals (version 2.100), and the partition this render computed itself: the subsystems page renders where the
+  /** A v31 draft's cards and deferrals (version 2.101), and the partition this render computed itself: the subsystems page renders where the
    * partition is derived, and the machine view holds the partition. Absent for every earlier draft, so its pages and machine view keep their
    * bytes. */
   readonly subsystemCards?: LocalSubsystemCards;

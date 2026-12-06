@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PartitionScreen } from './subsystem-partition.js';
 import { namedSubsystems, subsystemPartitionOfRecord } from './subsystem-record.js';
 
-// syzygy-fnry.10 (REQ-polaris-generation-034 version 2.100, review R-SUBSYS-SPEC-1 note 5): the render reads check's partition from the
+// syzygy-fnry.10 (REQ-polaris-generation-034 version 2.101, review R-SUBSYS-SPEC-1 note 5): the render reads check's partition from the
 // record under its closed form, re-screens its paths, and matches the draft's entries; every other case is Unknown with a fixed why.
 // Every expected value is a literal.
 

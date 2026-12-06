@@ -13,6 +13,9 @@ REQ-034. This script proves the rebuild changes nothing else:
    applied exactly once: the version in the case bullet and in the body's opening sentence, and the two navigation clauses (contents.html is gone in operator-agent mode).
 4. The rebuilt spec's bytes are the digest REBUILT_SHA, the bytes the review R-SUBSYS-REBUILD-1 confirmed at ee73aede9.
 
+The rebuilt spec is read from REBUILT_COMMIT, the last commit holding version 2.100; the working tree now holds the 2.101 composition
+over profile flamegraphs, which compose_proof.py proves.
+
 `--selftest` runs negative controls: one changed byte in an insert, an extra substitution, a changed predecessor byte, and a
 substitution that no longer applies must each fail the proof, and a rebuilt spec of any other digest must fail its digest check. Read-only; needs git.
 """
@@ -29,6 +32,7 @@ REVIEWED_SHA = "a28903d56139d29be340aa5509b51d9a6be226a7eb898450911124908f303faf
 OLD_PRED = "openspec/changes/dossier-review-reports/proposed/polaris-generation/spec.md"
 NEW_PRED = "openspec/changes/dossier-page-chrome/proposed/polaris-generation/spec.md"
 NEW_PRED_TAG = "polaris-dossier-page-chrome-v2.99"
+REBUILT_COMMIT = "8266398d574c81fe13ee431a59a206aabd372e61"
 REBUILT_SHA = "73fc44f966344117fe6b1db31cbd887d5a9315b549c139eeacec9ae2f297ea9c"
 START = "### Requirement: Agent brief and mechanically checked draft\n"
 END = "### Requirement: Fresh-context review in the operator-agent mode\n"
@@ -96,7 +100,7 @@ def prove(reviewed: str, rebuilt: str, old_pred_block: str, new_pred_block: str,
 def inputs() -> tuple[str, str, str, str]:
     reviewed = git_show(REVIEWED_COMMIT, SPEC)
     old_pred = block(git_show(REVIEWED_COMMIT, OLD_PRED))
-    rebuilt = (ROOT / SPEC).read_text(encoding="utf-8")
+    rebuilt = git_show(REBUILT_COMMIT, SPEC)
     new_pred = block(git_show(NEW_PRED_TAG, NEW_PRED))
     return reviewed, rebuilt, old_pred, new_pred
 

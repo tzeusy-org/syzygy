@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { subsystemCoverage } from './subsystem-coverage.js';
 import { deriveSubsystemPartition, type SubsystemImports } from './subsystem-partition.js';
 
-// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.100): the coverage rule over a v31 draft's `subsystems` member.
+// syzygy-fnry.10 with syzygy-3efd.49 (REQ-polaris-generation-034 version 2.101): the coverage rule over a v31 draft's `subsystems` member.
 // The partition is the specification's monorepo; every expected kind, path, detail and receipt is a literal written from the scenarios.
 
 const MONOREPO = [
@@ -26,7 +26,7 @@ const card = (subsystem: string, path: string) => ({ subsystem, summary: block(`
 const defer = (subsystem: unknown) => ({ subsystem, reason: 'deferred-by-budget' });
 const draft = (cards: unknown[], deferred: unknown[]) => ({ subsystems: { cards, deferred } });
 
-describe('the subsystem coverage rule (version 2.100)', () => {
+describe('the subsystem coverage rule (version 2.101)', () => {
   it('passes a draft with one card or one deferral for every subsystem, and counts them', () => {
     const doc = draft([card('subsystem-1', 'README.md'), card('subsystem-3', 'libs/core/src/index.ts'), card('subsystem-2', 'libs/cli/src/main.ts')], [defer('subsystem-4')]);
     expect(subsystemCoverage(doc, ranked)).toEqual({ findings: [], coverage: { subsystems: 4, carded: 3, deferred: 1, uncovered: 0 } });

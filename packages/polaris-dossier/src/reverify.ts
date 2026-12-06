@@ -42,7 +42,7 @@ export type ReverifyResult =
     /** Recognized body classes eligible for artifacts; the screen must still classify each path and screen every body. */
     readonly contentClasses: readonly string[] | null;
     readonly quantitativeBrief?: true;
-    /** The run was issued brief v39 and schema v31 (version 2.100). */
+    /** The run was issued brief v39 and schema v31 (version 2.101). */
     readonly subsystemBrief?: true;
     readonly disclosures: readonly string[];
   }

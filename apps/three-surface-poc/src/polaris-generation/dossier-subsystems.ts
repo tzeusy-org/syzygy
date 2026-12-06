@@ -1,7 +1,7 @@
 import type { DraftParagraph, LocalSubsystem, LocalSubsystemCards, LocalSubsystemPartition } from '@syzygy/polaris-generation-core/live';
 import { escapeHtml as escape } from './draft-preview.js';
 
-/** The subsystems page (REQ-polaris-generation-034 version 2.100, syzygy-fnry.10 with syzygy-3efd.49): one item per subsystem of check's
+/** The subsystems page (REQ-polaris-generation-034 version 2.101, syzygy-fnry.10 with syzygy-3efd.49): one item per subsystem of check's
  * partition, read back from the check record, in rank order (partition order where the ranking is Unknown), each with its path, a floor of
  * the other subsystems that import it, and the authoring session's card, rendered as a section paragraph's claim blocks are, or the
  * deferral line. Where that partition is Unknown the page is still published, so no card is dropped: one item per identity the draft
