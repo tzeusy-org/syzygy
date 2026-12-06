@@ -92,4 +92,33 @@ describe('benchmark protocol version 4 scripts', () => {
     expect(fs.readFileSync(path.join(out, 'pkg', 'core.py'), 'utf8')).toBe('x = 1\r\n');
     expect(fs.readFileSync(path.join(out, 'pkg-notes.txt'), 'utf8')).toBe('n\n');
   });
+
+  it('refuses to score when any frozen v4 part differs from its freeze digest', async () => {
+    const freezeRel = 'docs/evidence/syzygy-5dhm-144/protocol-freeze-v4-r4.json';
+    const freeze = JSON.parse(fs.readFileSync(path.join(ROOT, freezeRel), 'utf8')) as { parts: { path: string; sha256: string }[] };
+    const fakeRoot = path.join(scratch, 'scorer-drift');
+    fs.mkdirSync(path.join(fakeRoot, 'docs/evidence/syzygy-5dhm-144'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, freezeRel), path.join(fakeRoot, freezeRel));
+    fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(fakeRoot, 'node_modules'), 'dir');
+    for (const part of freeze.parts) {
+      const dst = path.join(fakeRoot, part.path);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, part.path), dst);
+    }
+    const recordPath = path.join(fakeRoot, 'record.json');
+    fs.writeFileSync(recordPath, '{}\n');
+    const mutatedRel = 'docs/polaris-generation/BENCHMARK-v4.md';
+    const mutatedAbs = path.join(fakeRoot, mutatedRel);
+    const originalBytes = fs.readFileSync(mutatedAbs);
+    fs.writeFileSync(mutatedAbs, Buffer.concat([originalBytes, Buffer.from('\n')]));
+    const refused = await run('node', [path.join(fakeRoot, 'scripts/score_benchmark_v4.mjs'), '--score', recordPath]);
+    expect(refused.status).toBe(1);
+    expect((JSON.parse(refused.stdout) as { refused?: string }).refused).toContain(mutatedRel);
+    fs.writeFileSync(mutatedAbs, originalBytes);
+    const cleared = await run('node', [path.join(fakeRoot, 'scripts/score_benchmark_v4.mjs'), '--score', recordPath]);
+    expect(cleared.status).toBe(1);
+    const clearedPayload = JSON.parse(cleared.stdout) as { refused?: string; refusals?: string[] };
+    expect(clearedPayload.refused).toBeUndefined();
+    expect(Array.isArray(clearedPayload.refusals)).toBe(true);
+  });
 });

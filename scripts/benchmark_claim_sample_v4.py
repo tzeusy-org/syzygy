@@ -10,10 +10,10 @@ is `navigation` (scripts/dossier_site_to_text.page_class over scripts/dossier_pa
 form-feed line, which ends every table, scope and open code fence. Its claim population is built in this order, every rule applied to every arm alike:
   1. lines inside code fences are dropped;
   2. each derivation note (NOTE_START: `Derived by Syzygy`, an optional bracketed label, then `Evidence:`; or a bracketed label then
-     `Evidence:`. A bare `Evidence:` is not a note) is cut out of its line, up to and including the first `revision <hex>` and its
-     full stop, or else to the first `.`, `!` or `?` followed by white space or the line's end, or else to the line's end, and kept
-     as a basis; the population records how many notes were cut and their words (`notesCut`, `noteWords`). Then STRIP removes
-     citation brackets, label markup and citation marks;
+     `Evidence:`. A bare `Evidence:` is not a note) is cut out of its line, up to and including the first `revision <hex>` (and its
+     full stop) within its sentence, or else to the first `.`, `!` or `?` followed by white space or the line's end, or else to the
+     line's end, and kept as a basis; the population records how many notes were cut and their words (`notesCut`, `noteWords`). Then
+     STRIP removes citation brackets, label markup and citation marks;
   3. a heading line (up to three spaces, one to six `#`, then a space or the line's end) is dropped, and remembered as the current
      heading at its level; a line such as `#define X 1` is not a heading;
   4. a table row (a line starting with `|`) is one sentence: its cells paired with the header row of its table, written
@@ -140,7 +140,9 @@ def cut_notes(line: str, notes: list) -> str:
         if start is None:
             out.append(line[at:])
             return ''.join(out)
-        end = NOTE_END.search(line, start.end()) or SENTENCE_END.search(line, start.end())
+        sent_end = SENTENCE_END.search(line, start.end())
+        rev_end = NOTE_END.search(line, start.end())
+        end = rev_end if rev_end is not None and (sent_end is None or rev_end.end() <= sent_end.end()) else sent_end
         stop = end.end() if end is not None else len(line)
         out.append(line[at:start.start()])
         out.append(f' \x00{len(notes)}\x00. ')
@@ -470,7 +472,8 @@ def selftest_v4() -> list:
         '# Derived by Syzygy: top-level directories\n\n| Part | Files\n\n| etc/ alone here | 6 files in all\n\n'
         '```\nunclosed fence\n\f\nThe page after an unclosed fence is still read in full.\n\n'
         'Evidence: the tests show the client retries twice. The pool holds at most ten connections by default.\n\n'
-        f'The cache holds at most 100 keys in memory. Derived by Syzygy Evidence: label Observed; no revision named here. The next sentence stands alone in this paragraph.\n')
+        f'The cache holds at most 100 keys in memory. Derived by Syzygy Evidence: label Observed; no revision named here. The next sentence stands alone in this paragraph.\n\n'
+        f'The queue holds at most 64 jobs in flight. Derived by Syzygy Evidence: label Observed; no revision here either. The following sentence names revision {REV} in plain prose.\n')
     basis_of = {item['text']: item['basis'] for item in bounds}
     def row_basis(prefix):
         return next((b for t, b in basis_of.items() if prefix in t), None)
@@ -492,6 +495,9 @@ def selftest_v4() -> list:
         failures.append('a bare Evidence: was cut as a note')
     if basis_of.get('The next sentence stands alone in this paragraph.') != [] or len(basis_of.get('The cache holds at most 100 keys in memory.', [])) != 1:
         failures.append('a note with no revision did not end at its sentence end')
+    if (basis_of.get(f'The following sentence names revision {REV} in plain prose.') != []
+            or len(basis_of.get('The queue holds at most 64 jobs in flight.', [])) != 1):
+        failures.append('a revisionless note swallowed a following sentence that named a revision')
     counted = {}
     population_with_basis(SITE, counted)
     if counted != {'notesCut': 2, 'noteWords': 46}:  # two notes of 23 words each, counted by hand

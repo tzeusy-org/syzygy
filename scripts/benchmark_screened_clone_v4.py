@@ -88,9 +88,10 @@ def files_of(tree: pathlib.Path) -> list:
         if path.is_dir() and not any(path.iterdir()):
             raise Refusal(f'the tree holds an empty directory, which a commit cannot hold: {path.relative_to(tree)}')
         if path.is_file():
-            relative = path.relative_to(tree).as_posix()
-            if relative == '.git' or relative.startswith('.git/') or '/.git/' in f'/{relative}':
+            rel = path.relative_to(tree)
+            if '.git' in rel.parts:
                 raise Refusal('the tree holds a .git entry')
+            relative = rel.as_posix()
             if '\n' in relative:
                 raise Refusal('a path holds a newline')
             out.append(relative)
@@ -103,7 +104,7 @@ def make(tree: pathlib.Path, subject: str, build: dict, out: pathlib.Path) -> di
         raise Refusal('the build names no full commit id and policy SHA-256')
     if not tree.is_dir():
         raise Refusal('--tree is not a directory')
-    if out.exists():
+    if out.exists() or out.is_symlink():
         raise Refusal(f'{out} already exists')
     if inside_work_tree(out.parent):
         raise Refusal('--out lies inside a Git work tree')
@@ -115,8 +116,11 @@ def make(tree: pathlib.Path, subject: str, build: dict, out: pathlib.Path) -> di
         raise Refusal('the tree\'s file count or bytes differ from what the screened-tree build wrote')
     # Built beside --out under a working name and renamed only when verified, so a refusal leaves no --out behind.
     work = out.with_name(f'.{out.name}.building')
-    if work.exists():
+    final = out.with_name(f'.{out.name}.final')
+    if work.exists() or work.is_symlink():
         raise Refusal(f'{work} already exists')
+    if final.exists() or final.is_symlink():
+        raise Refusal(f'{final} already exists')
     shutil.copytree(tree, work, symlinks=False)
     try:
         git(work, ['init', '-q', '--initial-branch=main'])
@@ -148,11 +152,8 @@ def make(tree: pathlib.Path, subject: str, build: dict, out: pathlib.Path) -> di
             raise Refusal('the clone\'s working tree is not clean after the commit')
         # Hand over the form a launched run's init admits (packages/polaris-dossier/src/clone-shape.ts): a repository made with an
         # empty template, the one commit fetched into it alone, and HEAD detached at it, with no ref, no remote and no other object.
-        final = out.with_name(f'.{out.name}.final')
-        if final.exists():
-            raise Refusal(f'{final} already exists')
         git(out.parent, ['init', '-q', '--template=', str(final)])
-        git(final, ['fetch', '-q', '--depth=1', f'file://{work}', commit_id])
+        git(final, ['fetch', '-q', '--depth=1', work.resolve().as_uri(), commit_id])
         git(final, ['checkout', '-q', '--detach', 'FETCH_HEAD'])
         # A checkout applies the tree's own attributes (a line-ending rule, say); the files are then written again from the staged
         # bytes, which are the blobs, so every session reads exactly what was committed.
@@ -168,7 +169,7 @@ def make(tree: pathlib.Path, subject: str, build: dict, out: pathlib.Path) -> di
             raise Refusal('a handed-over file differs from its committed blob')
     except BaseException:
         shutil.rmtree(work, ignore_errors=True)
-        shutil.rmtree(out.with_name(f'.{out.name}.final'), ignore_errors=True)
+        shutil.rmtree(final, ignore_errors=True)
         raise
     shutil.rmtree(work)
     final.rename(out)
@@ -204,8 +205,17 @@ def selftest() -> int:
         other = make(tree, 'github.com/o/r', {**build, 'commit': 'e' * 40}, root / 'three')
         if other['commit'] == one['commit'] or other['tree'] != one['tree']:
             failures.append('the pinned commit does not move the commit id alone')
+        pct = root / 'has%20pct'
+        pct.mkdir()
+        pct_clone = make(tree, 'github.com/o/r', build, pct / 'cloned')
+        if (pct_clone['commit'], pct_clone['tree']) != (PINNED_COMMIT, PINNED_TREE):
+            failures.append(f"a path containing % did not fetch cleanly: {pct_clone}")
+        pre_final = root / '.pre.final'
+        pre_final.mkdir()
+        (pre_final / 'sentinel.txt').write_bytes(b'keep\n')
         refusals = {
             'existing out': lambda: make(tree, 'r', build, root / 'one'),
+            'existing final': lambda: make(tree, 'r', build, root / 'pre'),
             'short commit': lambda: make(tree, 'r', {**build, 'commit': 'c' * 12}, root / 'x1'),
             'missing tree': lambda: make(root / 'absent', 'r', build, root / 'x2'),
             'inside a work tree': lambda: make(tree, 'r', build, root / 'one' / 'nested'),
@@ -220,28 +230,38 @@ def selftest() -> int:
         shutil.copytree(tree, hollow)
         (hollow / 'empty').mkdir()
         refusals['an empty directory'] = lambda: make(hollow, 'r', build, root / 'x6')
+        subgit = root / 'subgit'
+        shutil.copytree(tree, subgit)
+        (subgit / 'src' / '.git').write_bytes(b'gitdir: /tmp/x\n')
+        refusals['a regular file named sub/.git'] = lambda: make(subgit, 'r', {**build, 'written': {'files': 6, 'bytes': 63}}, root / 'x9')
         for name, attempt in refusals.items():
             try:
                 attempt()
                 failures.append(f'{name} was not refused')
             except Refusal:
                 pass
+        if not (pre_final / 'sentinel.txt').is_file() or (pre_final / 'sentinel.txt').read_bytes() != b'keep\n':
+            failures.append('refusing a pre-existing .final directory deleted or altered it')
         global git
         real_git = git
 
-        def failing_git(repo, args, data=None):
-            if args[0] == 'write-tree':
-                raise Refusal('a git step failed (selftest)')
-            return real_git(repo, args, data)
-        git = failing_git
-        try:
-            make(tree, 'r', build, root / 'x7')
-            failures.append('a failing git step was not refused')
-        except Refusal:
-            pass
-        finally:
-            git = real_git
-        if any(p.name.startswith('x') or p.name.endswith('.building') for p in root.iterdir()):
+        def make_failing_git(fail_cmd):
+            def failing_git(repo, args, data=None):
+                if args[0] == fail_cmd:
+                    raise Refusal(f'a git {fail_cmd} step failed (selftest)')
+                return real_git(repo, args, data)
+            return failing_git
+
+        for fail_cmd, target in (('write-tree', 'x7'), ('checkout', 'x8')):
+            git = make_failing_git(fail_cmd)
+            try:
+                make(tree, 'r', build, root / target)
+                failures.append(f'a failing git {fail_cmd} step was not refused')
+            except Refusal:
+                pass
+            finally:
+                git = real_git
+        if any(p.name.startswith('x') or p.name.endswith('.building') or (p.name.endswith('.final') and p != pre_final) for p in root.iterdir()):
             failures.append(f'a refused build left a directory behind: {sorted(p.name for p in root.iterdir())}')
     print('selftest', 'FAIL' if failures else 'PASS', *failures, sep='\n  ' if failures else ' ')
     return 1 if failures else 0
