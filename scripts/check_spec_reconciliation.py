@@ -417,7 +417,22 @@ CAP1_ROOT_SUBJECTS = {
     CAP1_ROOT_SPEC: "185af92ae6eed07aae21f6b285ff980e9fd106d43f0f814bd2a30afe7e4d96bd",
     CAP1_ROOT_COVERAGE: "480abb4ea4796e19ff38ecda02596aeafe13e784c8480e7ea6f83eb2d322fa14",
 }
-CAP1_ROOT_BOUND_PATHS = (*CAP1_ROOT_SUBJECTS, CAP1_ROOT_PROJECTION, *CAP1_ROOT_RFC_FILES)
+CAP1_ROOT_EXACT_PATHS = (*CAP1_ROOT_SUBJECTS, CAP1_ROOT_PROJECTION)
+CAP1_ROOT_BOUND_PATHS = (*CAP1_ROOT_EXACT_PATHS, *CAP1_ROOT_RFC_FILES)
+CAP1_ROOT_RFC_PASSAGES = dict(zip(CAP1_ROOT_RFC_FILES, (
+    (b"\n## 4. Violation cases\n", b"\n## 5. Integration\n",
+     b"\n1. *(RFC1-1/3)* A declaration lists two governance roots and the kernel picks\n"
+     b"   the first. The declaration must yield a Contradiction routed under\n"
+     b"   RFC1-21 and RFC2-24 reason 8, with no root picked. Rendering graph\n"
+     b"   content for a repository with no consent record also violates this rule.\n"),
+    (b"\n**RFC3-4.** ", b"\n**RFC3-5.** ",
+     b"\n- A declaration purporting to designate a *different* repository as root\n"
+     b"  is a contradiction per RFC1-1 \xe2\x80\x94 routed to the owner, never repaired\n"
+     b"  silently.\n"
+     b"- A Project resolving to two roots is a Contradiction per RFC1-1, routed\n"
+     b"  under RFC1-21 and RFC2-24 reason 8. No root is picked and the\n"
+     b"  contradiction is never repaired silently.\n"),
+) * 2))
 CAP1_ROOT_STATUS_RECORD = f"[CAP1 root adjudication {CAP1_ROOT_VERSION}]({CAP1_ROOT_HOME})"
 CAP1_ROOT_INDEX_STAGE = "**Conditional activation.**"
 _CAP1_SELFTEST_GIT_ROOT = None
@@ -9220,6 +9235,24 @@ def decode_git_adoption_rows(body):
         return []
 
 
+def cap1_root_rfc_passage_matches(path, body):
+    """Require one exact reviewed passage inside its governing Markdown section."""
+    if body is None:
+        return False
+    opening, closing, passage = CAP1_ROOT_RFC_PASSAGES[path]
+    if any(body.count(fragment) != 1 for fragment in (opening, closing, passage)):
+        return False
+    scoped, end, _ = body.partition(opening)[2].partition(closing)
+    if not end or passage not in b"\n" + scoped + b"\n":
+        return False
+    try:
+        lines = visible_route_lines(body.decode("utf-8"), keep_fence_breaks=True)
+        visible = ("\n" + "\n".join(lines) + "\n").encode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return all(visible.count(fragment) == 1 for fragment in (opening, closing, passage))
+
+
 def cap1_root_binding(root):
     """Classify the reviewed overlay from its current row and local Git evidence."""
     ledger = adoption_table_rows(root)
@@ -9267,7 +9300,7 @@ def cap1_root_binding(root):
     if [row for row in authored_rows if cap1_root_row_claims_version(row)] != claims:
         return invalid("adoption row is absent from the exact authored commit")
     snapshots = {}
-    for path in CAP1_ROOT_BOUND_PATHS:
+    for path in CAP1_ROOT_EXACT_PATHS:
         current = read_bytes(root, path)
         entry = cap1_root_tree_entry(root, source, path)
         snapshot = cap1_root_git(root, "show", f"{source}:{path}")
@@ -9276,6 +9309,19 @@ def cap1_root_binding(root):
         if entry is None or cap1_root_tree_entry(root, authored, path) != entry:
             return invalid(f"`{path}` differs at the exact authored commit")
         snapshots[path] = entry
+    for path, digest in CAP1_ROOT_RFC_DIGESTS.items():
+        snapshot = cap1_root_git(root, "show", f"{source}:{path}")
+        if (cap1_root_tree_entry(root, source, path) is None
+                or snapshot is None or sha(snapshot) != digest
+                or not cap1_root_rfc_passage_matches(path, snapshot)):
+            return invalid(f"`{path}` differs from the original reviewed RFC collateral")
+        if ((root / path).is_symlink()
+                or not cap1_root_rfc_passage_matches(path, read_bytes(root, path))):
+            return invalid(f"`{path}` lacks the reviewed RFC passage in the worktree")
+        if (cap1_root_tree_entry(root, authored, path) is None
+                or not cap1_root_rfc_passage_matches(
+                    path, cap1_root_git(root, "show", f"{authored}:{path}"))):
+            return invalid(f"`{path}` lacks the reviewed RFC passage at the exact authored commit")
     annotation = f"refs/tags/{CAP1_ROOT_VERSION_NAME}"
     refs = cap1_root_git(
         root, "for-each-ref", "--format=%(refname) %(objecttype) %(tag) %(*objecttype) %(*objectname)",
@@ -9322,6 +9368,11 @@ def cap1_root_binding(root):
     for path, entry in snapshots.items():
         if cap1_root_tree_entry(root, protected, path) != entry:
             return invalid(f"`{path}` differs on protected main from the exact source snapshot")
+    for path in CAP1_ROOT_RFC_FILES:
+        if (cap1_root_tree_entry(root, protected, path) is None
+                or not cap1_root_rfc_passage_matches(
+                    path, cap1_root_git(root, "show", f"{protected}:{path}"))):
+            return invalid(f"`{path}` lacks the reviewed RFC passage on protected main")
     return "effective", []
 
 
@@ -9375,9 +9426,9 @@ def cap1_root_projection(root):
     for path, expected in CAP1_ROOT_PREDECESSORS.items():
         if sha(inputs[path]) != expected:
             raise ValueError(f"`{path}` differs from the signed predecessor")
-    for path, expected in CAP1_ROOT_RFC_DIGESTS.items():
-        if sha(inputs[path]) != expected:
-            raise ValueError(f"`{path}` differs from the reviewed RFC collateral")
+    for path in CAP1_ROOT_RFC_FILES:
+        if not cap1_root_rfc_passage_matches(path, inputs[path]):
+            raise ValueError(f"`{path}` lacks the reviewed RFC passage")
     for path, expected in CAP1_ROOT_SUBJECTS.items():
         body = inputs[path]
         if path == CAP1_ROOT_SPEC:
@@ -9458,8 +9509,12 @@ def cap1_root_projection(root):
         "scenario_count": sum(len(req["scenarios"]) for req in a.values()),
         "predecessor_sha256": sha(historical.encode("utf-8")),
         "composed_spec_sha256": sha(successor.encode("utf-8")),
-        "source_files": {path: sha(data) for path, data in inputs.items()
-                         if path != CAP1_ROOT_INDEX},
+        "source_files": {
+            # Keep the projection bound to the adopted version's historical RFC files.
+            **{path: sha(data) for path, data in inputs.items()
+               if path != CAP1_ROOT_INDEX and path not in CAP1_ROOT_RFC_DIGESTS},
+            **CAP1_ROOT_RFC_DIGESTS,
+        },
         "dependencies": next_warrants,
         "coverage": {
             "accepted_clauses": len(clauses),
@@ -24047,6 +24102,12 @@ def cap1_root_mutants():
          _replace(" SHALL ", "  SHALL "), "R4:differs from the reviewed candidate"),
         ("cap1-root-candidate-coverage-drift", CAP1_ROOT_COVERAGE,
          lambda text: text + "\n", "R4:differs from the reviewed candidate"),
+        *(
+            (f"cap1-root-rfc-passage-drift-{index}", path,
+             _replace("RFC2-24 reason 8", "RFC2-24 reason 7"),
+             "R4:lacks the reviewed RFC passage")
+            for index, path in enumerate(CAP1_ROOT_RFC_FILES, 1)
+        ),
         ("cap1-root-stale-projection-count", CAP1_ROOT_PROJECTION,
          _replace('"consequences": 87', '"consequences": 88'),
          "R4:stale prospective CAP1 projection"),
@@ -24105,6 +24166,8 @@ def cap1_root_mutants():
 
 def cap1_root_binding_cases(tmp, witnesses, failures):
     """Exercise the binding seam with real Git refs and a minimal fixture."""
+    from unittest.mock import patch
+
     root = Path(tmp) / "cap1-binding"
     root.mkdir()
 
@@ -24132,7 +24195,8 @@ def cap1_root_binding_cases(tmp, witnesses, failures):
         saved = _CAP1_SELFTEST_GIT_ROOT
         try:
             _CAP1_SELFTEST_GIT_ROOT = None
-            state, findings = cap1_root_binding(root)
+            with patch.dict(CAP1_ROOT_RFC_DIGESTS, rfc_digests):
+                state, findings = cap1_root_binding(root)
         finally:
             _CAP1_SELFTEST_GIT_ROOT = saved
         expected_findings = [] if reason is None else [f"CAP1 root adjudication: {reason}"]
@@ -24150,9 +24214,17 @@ def cap1_root_binding_cases(tmp, witnesses, failures):
               f"{ADOPTION_TABLE_DIVIDER}\n")
     write(AGENT_ADOPTIONS, ledger)
     predecessor = commit("Synthetic predecessor")
-    for path in CAP1_ROOT_BOUND_PATHS:
+    for path in CAP1_ROOT_EXACT_PATHS:
         value = CAP1_ROOT_VERSION_MARKER if path == CAP1_ROOT_SPEC else "Synthetic CAP1 subject"
         write(path, value + "\n")
+    rfc_bodies = {
+        path: b"# Fixture\n" + opening + b"Scope.\n" + passage
+              + b"Postcondition.\n" + closing + b"Unbound text.\n"
+        for path, (opening, closing, passage) in CAP1_ROOT_RFC_PASSAGES.items()
+    }
+    rfc_digests = {path: sha(body) for path, body in rfc_bodies.items()}
+    for path, body in rfc_bodies.items():
+        write(path, body.decode("utf-8"))
     source = commit("Synthetic CAP1 source")
     version = "cap1-root-adjudication-v1.0"
     date = "2026-11-27"
@@ -24166,6 +24238,36 @@ def cap1_root_binding_cases(tmp, witnesses, failures):
     check("pretag", AGENT_ADOPTIONS, "", row, "staged")
     git("tag", "-a", version, "-m", "Synthetic CAP1 version", source)
     check("matched-protected", AGENT_ADOPTIONS, row, row, "effective")
+
+    for index, path in enumerate(CAP1_ROOT_RFC_FILES, 1):
+        body = rfc_bodies[path].decode("utf-8")
+        passage = CAP1_ROOT_RFC_PASSAGES[path][2].decode("utf-8")
+        renamed = body.replace("Unbound text.", "Queued for commission.")
+        missing = body.replace(passage, "\n")
+        wrong_scope = missing + passage
+        fenced = body.replace(passage, "\n```text\n" + passage + "```\n")
+        repeated = body + passage
+        for name, value in (("unrelated-edit", renamed), ("wrong-scope", wrong_scope),
+                            ("fenced", fenced), ("duplicate", repeated)):
+            write(path, value)
+            allowed = name == "unrelated-edit"
+            check(f"rfc-{index}-{name}", path, body, value,
+                  "effective" if allowed else "invalid",
+                  None if allowed else f"`{path}` lacks the reviewed RFC passage in the worktree")
+        write(path, renamed)
+        git("update-ref", protected, commit(f"Amend unrelated RFC text {index}"))
+        check(f"rfc-{index}-authored-protected-edit", path, body, renamed, "effective")
+
+        write(path, wrong_scope)
+        git("update-ref", protected, commit(f"Move the reviewed passage {index}"))
+        write(path, renamed)
+        check(f"rfc-{index}-authored-only-drift", path, renamed, wrong_scope, "invalid",
+              f"`{path}` lacks the reviewed RFC passage at the exact authored commit")
+        git("restore", "--worktree", path)
+        git("checkout", "--quiet", "--detach", tip)
+        check(f"rfc-{index}-protected-only-drift", path, renamed, wrong_scope, "invalid",
+              f"`{path}` lacks the reviewed RFC passage on protected main")
+        git("update-ref", protected, tip)
 
     fenced_row = f"\n```md\n{row}```\n"
     write(AGENT_ADOPTIONS, ledger + fenced_row)
