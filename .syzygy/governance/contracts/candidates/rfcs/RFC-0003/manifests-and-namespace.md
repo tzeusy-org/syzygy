@@ -491,8 +491,9 @@ own adoption gate.
 - Migration definitions fall under the craft cluster's mandatory
   independent-review class 5 — "`.syzygy/**` schema migrations, any
   identity-affecting store change" (CC-REV-1). An accepted contract
-  must define the target schema. For plan items, queue records, commission
-  records and compaction records, RFC 0008 §7 expressly delegates physical
+  must define the target schema, except for the physical schemas of plan
+  items, queue records, commission records and compaction records. For
+  those four classes RFC 0008 §7 expressly delegates physical
   schema definition to the adopted Trajectory specification of record.
   A migration to a delegated schema names in its migration record the exact
   adopted specification version that defines its target schema.

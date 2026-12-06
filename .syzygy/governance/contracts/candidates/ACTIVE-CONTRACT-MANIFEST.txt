@@ -11,7 +11,7 @@ db03b1ed2c249e1d46a5fd13e7d0cb35bd507d793f70e235ef52697320af8f83  rfcs/RFC-0002/
 54ca3222df93e80a90fbfa25c355d3492a606716b4f19c9213260ca1db6a0684  rfcs/RFC-0002/snapshot-and-evaluation-core.md
 9bcdac38b769b5b3cdde43ebde1cf12be82e09990ab51f4cd5a0fa4c29058581  rfcs/RFC-0003/README.md
 cfc58ad53a6057e290813b942922a05773a56605e08e3fe54e80e830b2fefe8d  rfcs/RFC-0003/governance-homes-and-owner-acts.md
-2a42ab07e7d88afa0eae6b85784fe5eb41c529df1fcb151c6be97dbd726b726a  rfcs/RFC-0003/manifests-and-namespace.md
+282a03db54404818751af9faa5dbf2f17c85ec014ead004ba8156d03a503660e  rfcs/RFC-0003/manifests-and-namespace.md
 21311b2946acb2b19272be091a4074d590128e897550dbb53936896edd95a313  rfcs/RFC-0004/README.md
 e7ad759dd407738bc3536d0fe83203997134d36ac2c8b9cff162868c6bbe770c  rfcs/RFC-0004/execution-record.md
 00eb0d48092ffea9fb45904c36761436e31b9e16905fddfd393ed60308e1a693  rfcs/RFC-0004/fidelity-joins-and-mappings.md

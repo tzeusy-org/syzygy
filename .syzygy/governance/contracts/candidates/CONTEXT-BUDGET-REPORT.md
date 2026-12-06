@@ -166,7 +166,7 @@ printed at the foot of §5.
 
 ## 3. Contract modules — the corpus this budget is spent on
 
-**39 modules, 132,534 words.** The ~7,000-word per-module
+**39 modules, 132,543 words.** The ~7,000-word per-module
 ceiling and the 35–50k corpus target band are the compaction charter's,
 recorded in `03-ACTIVE-CONTRACT-COMPACTION-REPORT.md`; both are
 candidate figures under the same non-installed policy as §1's trigger.
@@ -183,7 +183,7 @@ module over it when it counts more than 7,000 words.
 | `rfcs/RFC-0002/snapshot-and-evaluation-core.md` | 2,261 | — |
 | `rfcs/RFC-0003/README.md` | 1,217 | — |
 | `rfcs/RFC-0003/governance-homes-and-owner-acts.md` | 5,957 | — |
-| `rfcs/RFC-0003/manifests-and-namespace.md` | 6,131 | — |
+| `rfcs/RFC-0003/manifests-and-namespace.md` | 6,140 | — |
 | `rfcs/RFC-0004/README.md` | 1,997 | — |
 | `rfcs/RFC-0004/execution-record.md` | 1,958 | — |
 | `rfcs/RFC-0004/fidelity-joins-and-mappings.md` | 2,291 | — |
