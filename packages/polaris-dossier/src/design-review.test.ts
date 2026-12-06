@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { withoutReviewStatusRegion } from '@syzygy/polaris-generation-core';
-import { buildDesignPacket, outsideRegion, readLatestSite } from './design-review.js';
+import { buildDesignPacket, designCriteria, outsideRegion, readLatestSite } from './design-review.js';
 import { tempDir } from '@syzygy/test-kit';
 
 // syzygy-qkea.10 (S9b): the design packet's pure parts. Pages are literals written here; the end-to-end scenario runs in render.test.ts.
@@ -101,5 +101,13 @@ describe('readLatestSite', () => {
     expect(readLatestSite(dir)).toEqual({ ok: false, reason: 'index.html in site 0 is not UTF-8 text' });
     write(path.join(dir, 'site', '1', 'a\\b.html'), 'x');
     expect(readLatestSite(dir)).toMatchObject({ ok: false, reason: 'a\\b.html in site 1 is not a path the renderer writes' });
+  });
+});
+
+describe('designCriteria', () => {
+  it('flags status-like colour on navigation items (syzygy-ea4w.9)', () => {
+    expect(designCriteria('/run', 'an operator').join('\n')).toContain(
+      'Flag status-like colour on navigation items (such as coloured dots or status indicators on sidebar links) as a finding against the page.',
+    );
   });
 });

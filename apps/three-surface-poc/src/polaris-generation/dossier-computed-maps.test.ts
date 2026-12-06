@@ -111,9 +111,11 @@ describe('the directory map', () => {
     const regionList = /<ul class="derived-facts" id="diagram-text-derived">([^]*?)<\/ul>/u.exec(index)![1];
     expect(main).toContain(`<h2>Every derived fact</h2><ul class="derived-facts">${regionList}</ul></section>`);
     expect(main.match(/<li data-derived-id=/gu)).toHaveLength(61);
-    // The region ends with the line linking the three maps, and the contents page lists them after Sources.
+    // The overview links the computed maps below the system map, the derived region keeps its closing line, and the persistent nav lists them after Sources.
+    expect(index).toContain('<nav class="overview-computed-maps" aria-label="Computed maps"><h2>Computed maps</h2><ol><li><a href="maps/directories.html">Directory map</a></li><li><a href="maps/units.html">Unit map</a></li><li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol></nav>');
     expect(index).toContain('</details></figure><p class="derived-maps">Computed maps: <a href="maps/directories.html">Directory map</a> · <a href="maps/units.html">Unit map</a> · <a href="maps/ci.html">CI pipeline map</a> · <a href="maps/infrastructure.html">Infrastructure map</a>.</p></section>');
-    expect(files.get('contents.html')).toContain('<li><a href="sources/index.html">Sources</a></li><li><a href="maps/directories.html">Directory map</a></li><li><a href="maps/units.html">Unit map</a></li><li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol>');
+    expect(files.has('contents.html')).toBe(false);
+    expect(index).toContain('<li><a href="sources/index.html">Sources</a></li><li><a href="maps/directories.html">Directory map</a></li><li><a href="maps/units.html">Unit map</a></li><li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol>');
     // A page of the site: the pages' navigation, the run's one sentence, the CSP, no script, at depth 1 of dossier.json.
     expect(page).toContain('<p class="run-sentence">');
     expect(page).toContain('<a href="../appendix.html">How this dossier was made');
@@ -453,7 +455,9 @@ describe('computed maps on the site', () => {
     const files = site(structure(1, []), undefined);
     expect([...files.keys()].filter((path) => path.startsWith('maps/'))).toEqual([]);
     expect(files.get('index.html')).not.toContain('derived-maps');
-    expect(files.get('contents.html')).not.toContain('maps/');
+    expect(files.get('index.html')).not.toContain('overview-computed-maps');
+    expect(files.get('index.html')).not.toContain('maps/');
+    expect(files.has('contents.html')).toBe(false);
     expect(JSON.parse(files.get('machine.json')!)).not.toHaveProperty('computedMaps');
     // A draft page may not take a map's path.
     const input = readingInput();

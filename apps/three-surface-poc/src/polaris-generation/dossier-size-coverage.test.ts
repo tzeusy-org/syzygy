@@ -108,10 +108,10 @@ describe('the size and coverage reference page (version 2.70)', () => {
 
   it('links the page after the salience page and names the member in the machine view', () => {
     const files = site(MEMBER);
-    expect(files.get('contents.html')).toContain('<li><a href="reference/salience.html">Salience ranking</a></li><li><a href="reference/coverage.html">Size and coverage</a></li>');
+    expect(files.get('index.html')).toContain('<li><a href="reference/salience.html">Salience ranking</a></li><li><a href="reference/coverage.html">Size and coverage</a></li>');
     expect(JSON.parse(files.get('machine.json')!)['sizeMap']).toEqual({ page: PAGE, ...MEMBER });
     expect(JSON.parse(files.get('machine.json')!)['pages']).toContain(PAGE);
-    expect(site(MEMBER, derived, null).get('contents.html')).toContain('<li><a href="sources/index.html">Sources</a></li><li><a href="reference/coverage.html">Size and coverage</a></li>');
+    expect(site(MEMBER, derived, null).get('index.html')).toContain('<li><a href="sources/index.html">Sources</a></li><li><a href="reference/coverage.html">Size and coverage</a></li>');
   });
 
   it('states an Unknown member in words, with no tier, band or zero (Scenario: Size and coverage Unknown)', () => {
@@ -123,7 +123,7 @@ describe('the size and coverage reference page (version 2.70)', () => {
   it('publishes no page, link or member without the member or the derived structure (Scenario: No provider-mode byte changes)', () => {
     for (const files of [site(undefined), site(MEMBER, null)]) {
       expect(files.has(PAGE)).toBe(false);
-      expect(files.get('contents.html')).not.toContain(PAGE);
+      expect(files.get('index.html')).not.toContain(PAGE);
       expect(JSON.parse(files.get('machine.json')!)).not.toHaveProperty('sizeMap');
     }
   });
