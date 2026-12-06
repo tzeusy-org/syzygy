@@ -1,0 +1,560 @@
+{
+  "format": "syzygy-dossier-offline-draft-merge-measurement/1",
+  "bead": "syzygy-5dhm.130",
+  "status": "Not authority. Offline deterministic merge measurement over stored Redis drafts; no session, no dossier run, no provider call.",
+  "script": "scripts/measure_offline_draft_merge.mjs",
+  "module": "packages/polaris-dossier/src/draft-merge.ts",
+  "r27PooledCeilingReference": {
+    "distinctPaths": 39,
+    "distinctCitedLines": 3819,
+    "clustersAny": 80,
+    "clustersStrict": 545
+  },
+  "inputDigests": {
+    "36df95fa/drafts/rev-3.json": "47dd2b54d9eda4098255b3b8e0b47265c9fa71515133c5376ae8a4e5ad2024e3",
+    "36df95fa/inventory/rev-1.json": "a4cdec3a3756d87820e0af3b5a4b32891c4d6ffa91ed9f3a36b196d7afc29b6b",
+    "36df95fa/reviews/fidelity-verdict-3.json": "ea6d9d3265a6b9ba686a5e256ba3b3c79ad4df03022405b847eefa7ccd079e3c",
+    "4465d22f/drafts/rev-3.json": "ae9524fd705b12b18b37bf3e2978e013238e0cb2689a495c197fd602b967ebd4",
+    "4465d22f/reviews/fidelity-verdict-2.json": "32b8ac4a3f076f75c54d8c007433cd5d25bd02afccfb32cf469b13703bc353bf",
+    "658f2f90/drafts/rev-4.json": "927b9e84408d04fe922bd1d83add7553314f4202a91008f4dab347d47aad7d77",
+    "658f2f90/inventory/rev-1.json": "a25a7858f64bcb1e5910e47a3602b143b3bf009ec805442a808c7e29f9abdd1f",
+    "658f2f90/reviews/fidelity-verdict-3.json": "5aac9d5cdf150504420dbe47d74c160d34bc56701e8e8b8f1487a7376a7f72c8",
+    "docs/evidence/syzygy-5dhm-127/stored-run-measures.json": "69bc23e7a2d8c004f20b6d7b019b0f291aadc920970e5c5fb9df5baa8fe4a077",
+    "ffe579c7/drafts/rev-6.json": "ae7c654cd41997b48fe4e00546ae591a919341f242f90503660f07d6c30b4890",
+    "ffe579c7/reviews/fidelity-verdict-6.json": "12c2e73d74cba52efa0272d4800c1cb785088b169cd8eef241e5aa479f54d340"
+  },
+  "pairs": {
+    "v4-latest-pair": {
+      "description": "Latest stored draft-v4 Redis runs (brief-v7 vs brief-v4, same Redis commit)",
+      "runA": {
+        "id": "658f2f90",
+        "briefVersion": "polaris-dossier-brief-v7",
+        "draftSchema": "polaris-dossier-local-draft-v4"
+      },
+      "runB": {
+        "id": "ffe579c7",
+        "briefVersion": "polaris-dossier-brief-v4",
+        "draftSchema": "polaris-dossier-local-draft-v4"
+      },
+      "deterministic": true,
+      "allCitedBlocks": {
+        "ok": true,
+        "commit": "498ecd0d6d007db11ddb3aea9428552598a78622",
+        "outlineChoice": {
+          "chosen": "A",
+          "secondary": "B",
+          "basis": "inventory-thesis-coverage",
+          "scores": {
+            "A": {
+              "thesisInventoryCovered": 7,
+              "totalInventoryCovered": 52,
+              "distinctCitedLines": 1518,
+              "blockCount": 153
+            },
+            "B": {
+              "thesisInventoryCovered": 4,
+              "totalInventoryCovered": 53,
+              "distinctCitedLines": 905,
+              "blockCount": 214
+            }
+          }
+        },
+        "outlineSections": [
+          {
+            "id": "__introduction__",
+            "origin": "primary-outline",
+            "blockCount": 4
+          },
+          {
+            "id": "why-the-project-exists",
+            "origin": "primary-outline",
+            "blockCount": 115
+          },
+          {
+            "id": "core-ideas",
+            "origin": "primary-outline",
+            "blockCount": 48
+          },
+          {
+            "id": "end-to-end-workflows",
+            "origin": "primary-outline",
+            "blockCount": 90
+          },
+          {
+            "id": "mechanisms-and-trade-offs",
+            "origin": "primary-outline",
+            "blockCount": 101
+          },
+          {
+            "id": "__unresolved__",
+            "origin": "primary-outline",
+            "blockCount": 3
+          }
+        ],
+        "conflictSummary": {
+          "total": 181,
+          "sameSpanDivergentClaim": 32,
+          "overlappingSpanDifferentEvidence": 149,
+          "meanOverlapJaccard": 0.512
+        },
+        "coverage": {
+          "distinctPaths": {
+            "primary": 19,
+            "secondary": 18,
+            "merged": 21,
+            "gainOverPrimary": 2,
+            "gainOverPrimaryShare": 0.105,
+            "pooledCeiling": 39,
+            "primaryShareOfCeiling": 0.487,
+            "secondaryShareOfCeiling": 0.462,
+            "mergedShareOfCeiling": 0.538,
+            "gainOverPrimaryShareOfCeiling": 0.051
+          },
+          "distinctCitedLines": {
+            "primary": 1518,
+            "secondary": 905,
+            "merged": 1831,
+            "gainOverPrimary": 313,
+            "gainOverPrimaryShare": 0.206,
+            "pooledCeiling": 3819,
+            "primaryShareOfCeiling": 0.397,
+            "secondaryShareOfCeiling": 0.237,
+            "mergedShareOfCeiling": 0.479,
+            "gainOverPrimaryShareOfCeiling": 0.082
+          },
+          "clusters": {
+            "any": {
+              "threshold": "any",
+              "primaryClusters": 37,
+              "secondaryClusters": 50,
+              "mergedClusters": 64,
+              "secondaryAddsClusters": 27,
+              "secondaryAddsShareOfPrimary": 0.73,
+              "pooledCeilingClusters": 80,
+              "primaryShareOfCeiling": 0.463,
+              "secondaryShareOfCeiling": 0.625,
+              "mergedShareOfCeiling": 0.8,
+              "gainOverPrimaryShareOfCeiling": 0.337
+            },
+            "strict": {
+              "threshold": 0.5,
+              "primaryClusters": 128,
+              "secondaryClusters": 172,
+              "mergedClusters": 239,
+              "secondaryAddsClusters": 111,
+              "secondaryAddsShareOfPrimary": 0.867,
+              "pooledCeilingClusters": 545,
+              "primaryShareOfCeiling": 0.235,
+              "secondaryShareOfCeiling": 0.316,
+              "mergedShareOfCeiling": 0.439,
+              "gainOverPrimaryShareOfCeiling": 0.204
+            }
+          },
+          "blocks": {
+            "primary": 153,
+            "secondary": 214,
+            "primaryOnly": 54,
+            "secondaryOnly": 27,
+            "identicalDeduplicated": 1,
+            "conflictingPairs": 181,
+            "conflictDifferentEvidence": 149,
+            "conflictSameEvidence": 32,
+            "totalMergedBlocks": 361
+          }
+        }
+      },
+      "fidelitySupportedBlocks": {
+        "ok": true,
+        "commit": "498ecd0d6d007db11ddb3aea9428552598a78622",
+        "outlineChoice": {
+          "chosen": "A",
+          "secondary": "B",
+          "basis": "inventory-thesis-coverage",
+          "scores": {
+            "A": {
+              "thesisInventoryCovered": 7,
+              "totalInventoryCovered": 52,
+              "distinctCitedLines": 1486,
+              "blockCount": 112
+            },
+            "B": {
+              "thesisInventoryCovered": 4,
+              "totalInventoryCovered": 53,
+              "distinctCitedLines": 900,
+              "blockCount": 139
+            }
+          }
+        },
+        "outlineSections": [
+          {
+            "id": "__introduction__",
+            "origin": "primary-outline",
+            "blockCount": 3
+          },
+          {
+            "id": "why-the-project-exists",
+            "origin": "primary-outline",
+            "blockCount": 95
+          },
+          {
+            "id": "core-ideas",
+            "origin": "primary-outline",
+            "blockCount": 33
+          },
+          {
+            "id": "end-to-end-workflows",
+            "origin": "primary-outline",
+            "blockCount": 48
+          },
+          {
+            "id": "mechanisms-and-trade-offs",
+            "origin": "primary-outline",
+            "blockCount": 68
+          }
+        ],
+        "conflictSummary": {
+          "total": 119,
+          "sameSpanDivergentClaim": 20,
+          "overlappingSpanDifferentEvidence": 99,
+          "meanOverlapJaccard": 0.485
+        },
+        "coverage": {
+          "distinctPaths": {
+            "primary": 18,
+            "secondary": 17,
+            "merged": 19,
+            "gainOverPrimary": 1,
+            "gainOverPrimaryShare": 0.056,
+            "pooledCeiling": 39,
+            "primaryShareOfCeiling": 0.462,
+            "secondaryShareOfCeiling": 0.436,
+            "mergedShareOfCeiling": 0.487,
+            "gainOverPrimaryShareOfCeiling": 0.025
+          },
+          "distinctCitedLines": {
+            "primary": 1486,
+            "secondary": 900,
+            "merged": 1794,
+            "gainOverPrimary": 308,
+            "gainOverPrimaryShare": 0.207,
+            "pooledCeiling": 3819,
+            "primaryShareOfCeiling": 0.389,
+            "secondaryShareOfCeiling": 0.236,
+            "mergedShareOfCeiling": 0.47,
+            "gainOverPrimaryShareOfCeiling": 0.081
+          },
+          "clusters": {
+            "any": {
+              "threshold": "any",
+              "primaryClusters": 29,
+              "secondaryClusters": 39,
+              "mergedClusters": 45,
+              "secondaryAddsClusters": 16,
+              "secondaryAddsShareOfPrimary": 0.552,
+              "pooledCeilingClusters": 80,
+              "primaryShareOfCeiling": 0.363,
+              "secondaryShareOfCeiling": 0.488,
+              "mergedShareOfCeiling": 0.563,
+              "gainOverPrimaryShareOfCeiling": 0.2
+            },
+            "strict": {
+              "threshold": 0.5,
+              "primaryClusters": 100,
+              "secondaryClusters": 130,
+              "mergedClusters": 178,
+              "secondaryAddsClusters": 78,
+              "secondaryAddsShareOfPrimary": 0.78,
+              "pooledCeilingClusters": 545,
+              "primaryShareOfCeiling": 0.183,
+              "secondaryShareOfCeiling": 0.239,
+              "mergedShareOfCeiling": 0.327,
+              "gainOverPrimaryShareOfCeiling": 0.144
+            }
+          },
+          "blocks": {
+            "primary": 112,
+            "secondary": 139,
+            "primaryOnly": 33,
+            "secondaryOnly": 16,
+            "identicalDeduplicated": 2,
+            "conflictingPairs": 119,
+            "conflictDifferentEvidence": 99,
+            "conflictSameEvidence": 20,
+            "totalMergedBlocks": 247
+          }
+        }
+      }
+    },
+    "v2-same-brief-pair": {
+      "description": "Same-brief, same-schema stored Redis runs (both brief-v1, draft-v2, same Redis commit)",
+      "runA": {
+        "id": "36df95fa",
+        "briefVersion": "polaris-dossier-brief-v1",
+        "draftSchema": "polaris-dossier-local-draft-v2"
+      },
+      "runB": {
+        "id": "4465d22f",
+        "briefVersion": "polaris-dossier-brief-v1",
+        "draftSchema": "polaris-dossier-local-draft-v2"
+      },
+      "deterministic": true,
+      "allCitedBlocks": {
+        "ok": true,
+        "commit": "498ecd0d6d007db11ddb3aea9428552598a78622",
+        "outlineChoice": {
+          "chosen": "A",
+          "secondary": "B",
+          "basis": "inventory-thesis-coverage",
+          "scores": {
+            "A": {
+              "thesisInventoryCovered": 7,
+              "totalInventoryCovered": 62,
+              "distinctCitedLines": 1765,
+              "blockCount": 126
+            },
+            "B": {
+              "thesisInventoryCovered": 5,
+              "totalInventoryCovered": 50,
+              "distinctCitedLines": 981,
+              "blockCount": 98
+            }
+          }
+        },
+        "outlineSections": [
+          {
+            "id": "__introduction__",
+            "origin": "primary-outline",
+            "blockCount": 2
+          },
+          {
+            "id": "core-ideas",
+            "origin": "primary-outline",
+            "blockCount": 37
+          },
+          {
+            "id": "end-to-end-workflows",
+            "origin": "primary-outline",
+            "blockCount": 89
+          },
+          {
+            "id": "mechanisms",
+            "origin": "primary-outline",
+            "blockCount": 22
+          },
+          {
+            "id": "maintainer-stated-advantages",
+            "origin": "primary-outline",
+            "blockCount": 23
+          },
+          {
+            "id": "trade-offs",
+            "origin": "primary-outline",
+            "blockCount": 45
+          },
+          {
+            "id": "__unresolved__",
+            "origin": "primary-outline",
+            "blockCount": 5
+          }
+        ],
+        "conflictSummary": {
+          "total": 91,
+          "sameSpanDivergentClaim": 24,
+          "overlappingSpanDifferentEvidence": 67,
+          "meanOverlapJaccard": 0.503
+        },
+        "coverage": {
+          "distinctPaths": {
+            "primary": 28,
+            "secondary": 20,
+            "merged": 29,
+            "gainOverPrimary": 1,
+            "gainOverPrimaryShare": 0.036,
+            "pooledCeiling": 39,
+            "primaryShareOfCeiling": 0.718,
+            "secondaryShareOfCeiling": 0.513,
+            "mergedShareOfCeiling": 0.744,
+            "gainOverPrimaryShareOfCeiling": 0.026
+          },
+          "distinctCitedLines": {
+            "primary": 1765,
+            "secondary": 981,
+            "merged": 2060,
+            "gainOverPrimary": 295,
+            "gainOverPrimaryShare": 0.167,
+            "pooledCeiling": 3819,
+            "primaryShareOfCeiling": 0.462,
+            "secondaryShareOfCeiling": 0.257,
+            "mergedShareOfCeiling": 0.539,
+            "gainOverPrimaryShareOfCeiling": 0.077
+          },
+          "clusters": {
+            "any": {
+              "threshold": "any",
+              "primaryClusters": 37,
+              "secondaryClusters": 24,
+              "mergedClusters": 43,
+              "secondaryAddsClusters": 6,
+              "secondaryAddsShareOfPrimary": 0.162,
+              "pooledCeilingClusters": 80,
+              "primaryShareOfCeiling": 0.463,
+              "secondaryShareOfCeiling": 0.3,
+              "mergedShareOfCeiling": 0.538,
+              "gainOverPrimaryShareOfCeiling": 0.075
+            },
+            "strict": {
+              "threshold": 0.5,
+              "primaryClusters": 117,
+              "secondaryClusters": 89,
+              "mergedClusters": 173,
+              "secondaryAddsClusters": 56,
+              "secondaryAddsShareOfPrimary": 0.479,
+              "pooledCeilingClusters": 545,
+              "primaryShareOfCeiling": 0.215,
+              "secondaryShareOfCeiling": 0.163,
+              "mergedShareOfCeiling": 0.317,
+              "gainOverPrimaryShareOfCeiling": 0.102
+            }
+          },
+          "blocks": {
+            "primary": 126,
+            "secondary": 98,
+            "primaryOnly": 61,
+            "secondaryOnly": 6,
+            "identicalDeduplicated": 0,
+            "conflictingPairs": 91,
+            "conflictDifferentEvidence": 67,
+            "conflictSameEvidence": 24,
+            "totalMergedBlocks": 223
+          }
+        }
+      },
+      "fidelitySupportedBlocks": {
+        "ok": true,
+        "commit": "498ecd0d6d007db11ddb3aea9428552598a78622",
+        "outlineChoice": {
+          "chosen": "A",
+          "secondary": "B",
+          "basis": "inventory-thesis-coverage",
+          "scores": {
+            "A": {
+              "thesisInventoryCovered": 7,
+              "totalInventoryCovered": 62,
+              "distinctCitedLines": 1709,
+              "blockCount": 97
+            },
+            "B": {
+              "thesisInventoryCovered": 5,
+              "totalInventoryCovered": 50,
+              "distinctCitedLines": 950,
+              "blockCount": 80
+            }
+          }
+        },
+        "outlineSections": [
+          {
+            "id": "__introduction__",
+            "origin": "primary-outline",
+            "blockCount": 2
+          },
+          {
+            "id": "core-ideas",
+            "origin": "primary-outline",
+            "blockCount": 37
+          },
+          {
+            "id": "end-to-end-workflows",
+            "origin": "primary-outline",
+            "blockCount": 50
+          },
+          {
+            "id": "mechanisms",
+            "origin": "primary-outline",
+            "blockCount": 22
+          },
+          {
+            "id": "maintainer-stated-advantages",
+            "origin": "primary-outline",
+            "blockCount": 22
+          },
+          {
+            "id": "trade-offs",
+            "origin": "primary-outline",
+            "blockCount": 44
+          }
+        ],
+        "conflictSummary": {
+          "total": 74,
+          "sameSpanDivergentClaim": 19,
+          "overlappingSpanDifferentEvidence": 55,
+          "meanOverlapJaccard": 0.492
+        },
+        "coverage": {
+          "distinctPaths": {
+            "primary": 28,
+            "secondary": 19,
+            "merged": 29,
+            "gainOverPrimary": 1,
+            "gainOverPrimaryShare": 0.036,
+            "pooledCeiling": 39,
+            "primaryShareOfCeiling": 0.718,
+            "secondaryShareOfCeiling": 0.487,
+            "mergedShareOfCeiling": 0.744,
+            "gainOverPrimaryShareOfCeiling": 0.026
+          },
+          "distinctCitedLines": {
+            "primary": 1709,
+            "secondary": 950,
+            "merged": 2002,
+            "gainOverPrimary": 293,
+            "gainOverPrimaryShare": 0.171,
+            "pooledCeiling": 3819,
+            "primaryShareOfCeiling": 0.447,
+            "secondaryShareOfCeiling": 0.249,
+            "mergedShareOfCeiling": 0.524,
+            "gainOverPrimaryShareOfCeiling": 0.077
+          },
+          "clusters": {
+            "any": {
+              "threshold": "any",
+              "primaryClusters": 34,
+              "secondaryClusters": 24,
+              "mergedClusters": 40,
+              "secondaryAddsClusters": 6,
+              "secondaryAddsShareOfPrimary": 0.176,
+              "pooledCeilingClusters": 80,
+              "primaryShareOfCeiling": 0.425,
+              "secondaryShareOfCeiling": 0.3,
+              "mergedShareOfCeiling": 0.5,
+              "gainOverPrimaryShareOfCeiling": 0.075
+            },
+            "strict": {
+              "threshold": 0.5,
+              "primaryClusters": 90,
+              "secondaryClusters": 77,
+              "mergedClusters": 138,
+              "secondaryAddsClusters": 48,
+              "secondaryAddsShareOfPrimary": 0.533,
+              "pooledCeilingClusters": 545,
+              "primaryShareOfCeiling": 0.165,
+              "secondaryShareOfCeiling": 0.141,
+              "mergedShareOfCeiling": 0.253,
+              "gainOverPrimaryShareOfCeiling": 0.088
+            }
+          },
+          "blocks": {
+            "primary": 97,
+            "secondary": 80,
+            "primaryOnly": 40,
+            "secondaryOnly": 6,
+            "identicalDeduplicated": 0,
+            "conflictingPairs": 74,
+            "conflictDifferentEvidence": 55,
+            "conflictSameEvidence": 19,
+            "totalMergedBlocks": 177
+          }
+        }
+      }
+    }
+  }
+}
