@@ -2,10 +2,9 @@
 
 > **Presentation, never authority.** This page explains and decides nothing;
 > any clause it summarizes overrides it. Current state lives in
-> [`PROJECT-STATUS.md`](../../PROJECT-STATUS.md). The page is adopted only by
-> its own owner act (`ADOPT PROJECT OVERVIEW: <digest>`), which binds these
-> exact bytes — and **that act has not been performed**, so this is still a
-> draft.
+> [`PROJECT-STATUS.md`](../../PROJECT-STATUS.md). No act adopts this page:
+> the owner act once prepared for it was withdrawn under D10, so it is edited
+> like any other presentation document.
 
 *(Syzygy, Polaris, Trajectory, Orrery, and Mission Control are working
 codenames; each poetic name always comes with a literal subtitle.)*
@@ -92,21 +91,21 @@ The three project surfaces:
 **Mission Control** is *not* a fourth project surface. It is a
 **workspace-level operator domain** — a *workspace* being the owner's whole
 portfolio rather than one project — that shows which bounded, delegated
-missions are running across it. It creates no project truth, and it rests on a
-candidate contract and a proposed doctrine amendment, neither accepted.
+missions are running across it. It creates no project truth. It rests on a
+candidate contract (RFC-0010), and it is deferred by agent decision (D10
+F-10); the doctrine amendment once proposed for it (D3) is withdrawn.
 
 ## What the owner actually approves
 
-Humans govern intent, guardrails, risk, and budgets. Agents do the detailed
-work inside an explicitly approved **Mission**: one bounded job with written
-limits it can never widen — objective, permissions, budget, time, the
-**evidence bar** (the minimum strength of evidence its results must carry),
-and its stop and escalation conditions. Only a human can widen them. The human
-is interrupted for declared exceptions, not routine steps.
+The owner adopts doctrine and decides four classes of change: doctrine,
+secrets, writes to repositories the owner does not own, and exposure beyond
+the tailnet or any release. Agents decide everything else — specifications,
+contracts, review practice, when implementation starts — and record each
+adoption as one row in the adoption log, with the command that reverts it.
+The owner vetoes any of it afterwards by saying so (VIS-4).
 
-The loop stays human-triggered. Autonomy beyond doctrine's stated bounds is
-licensed only through the mechanism doctrine itself names — never by
-reinterpretation.
+The loop stays human-triggered: a person or an agent session starts work,
+never Syzygy by itself.
 
 ## The north star, honestly labelled
 
@@ -125,9 +124,9 @@ violation.**
 
 What is implemented, and which owner gates remain open, is stated once, in
 [`PROJECT-STATUS.md`](../../PROJECT-STATUS.md), and deliberately not restated
-here. This file's bytes are frozen by an owner act, so anything it said about
-current capability would go quietly false the first time that capability
-moved. This page describes intended shape.
+here: anything this page said about current capability would go quietly
+false the first time that capability moved. This page describes intended
+shape.
 
 ## Where to read next
 
@@ -248,7 +247,6 @@ hold a second, staler answer.
 | Mission Control is not a fourth surface | RFC-0010 (RFC10-1) |
 | Mission envelope; no self-widening | RFC-0010 (RFC10-7, RFC10-8) |
 | Autonomy licensed only by doctrine's own mechanism | `doctrine/vision.md` (VIS-4) |
-| Whether D3 + RFC-0010 satisfy VIS-4 | **open owner question** |
 | North star; the unrecorded-foreclosure rule; the complete normative corpus doctrine calls the **Project Genome** | `doctrine/vision.md`; `doctrine/architecture.md` |
 | Typed authority; contradictions vs gaps | `doctrine/architecture.md`; RFC-0001, RFC-0002 |
 | Evidence, epistemic labels, staleness | `doctrine/trust-and-evidence.md`; RFC-0002 (RFC2-3, RFC2-4) |
