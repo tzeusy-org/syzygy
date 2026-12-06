@@ -761,6 +761,15 @@ agreement without positive evidence (VIS-2); pre-version-2.103 stored records st
 cost line, rendered pages and provider mode are unchanged.
 With the dossier session-usage model label version effective, Polaris has 41 requirements and 965 scenarios.
 
+[Dossier house style amendment 2.104](openspec/changes/dossier-house-style) is agent-adopted in A-421.
+Brief v40 (`polaris-dossier-brief-v40`, issuing schema v31) teaches how a dossier reads by twelve
+weak-and-strong pairs over a made-up project (`polaris-dossier-house-style-v1`, pinned by digest)
+in place of the voice section and overlapping readability rules (`polaris-dossier-readability-v7`,
+with the list remedy folded into rule 3 and the audience sentence updated), shortening the brief
+from 10,156 to 10,125 words (31 words shorter); historical brief v35, retained brief v39 and v38,
+check, rendered pages, `machine.json` and provider mode are unchanged.
+With the dossier house style version effective, Polaris has 41 requirements and 968 scenarios.
+
 
 **Implementation is in progress.**
 

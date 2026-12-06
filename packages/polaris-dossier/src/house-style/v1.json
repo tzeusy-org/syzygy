@@ -1,0 +1,116 @@
+{
+  "format": "polaris-dossier-house-style/1",
+  "version": "polaris-dossier-house-style-v1",
+  "project": "Brindle, a background-job runner",
+  "lead": "Each pair is weak, then strong, about a made-up job runner, Brindle. Write like the strong; every other rule here holds.",
+  "pairs": [
+    {
+      "id": "category-first",
+      "habit": "Category first.",
+      "replaces": [
+        "voice-1"
+      ],
+      "weak": "Brindle's dispatcher coordinates job lifecycle state.",
+      "strong": "Brindle is a job queue: programs hand it work to run later."
+    },
+    {
+      "id": "facts-flatly",
+      "habit": "Plain facts.",
+      "replaces": [
+        "voice-2"
+      ],
+      "weak": "This section describes the retry policy as the sources establish it.",
+      "strong": "A failed job runs again, up to five times."
+    },
+    {
+      "id": "no-source-talk",
+      "habit": "No source talk.",
+      "replaces": [
+        "voice-3"
+      ],
+      "weak": "According to the README (README.md, line 12), jobs live in SQLite.",
+      "strong": "Jobs live in one SQLite file."
+    },
+    {
+      "id": "why-each-hand-off",
+      "habit": "Why each hand-off.",
+      "replaces": [
+        "voice-5"
+      ],
+      "weak": "The API stores the job. A worker runs it.",
+      "strong": "The API stores the job and returns, so callers never wait for it to run."
+    },
+    {
+      "id": "everyday-words-first",
+      "habit": "Everyday words first.",
+      "replaces": [
+        "readability-1"
+      ],
+      "weak": "Brindle offers lease-based at-least-once execution.",
+      "strong": "Brindle runs every job even after a crash, sometimes twice, which is called at-least-once."
+    },
+    {
+      "id": "define-at-first-use",
+      "habit": "Define terms.",
+      "replaces": [
+        "readability-1"
+      ],
+      "weak": "Workers renew leases every ten seconds.",
+      "strong": "A worker renews its lease, an expiring claim on a job, every ten seconds."
+    },
+    {
+      "id": "one-idea-a-sentence",
+      "habit": "One idea a sentence.",
+      "replaces": [
+        "readability-1"
+      ],
+      "weak": "A worker, polling each second, claims lapsed jobs, resetting their timers.",
+      "strong": "A worker polls each second. It claims lapsed jobs. Claiming resets the timer."
+    },
+    {
+      "id": "example-first",
+      "habit": "Example first.",
+      "replaces": [
+        "readability-1"
+      ],
+      "weak": "Jobs are deduplicated by key.",
+      "strong": "Submit `receipt-42` twice and it runs once: a job whose key is taken is dropped."
+    },
+    {
+      "id": "code-in-backticks",
+      "habit": "Code in backticks.",
+      "replaces": [
+        "readability-4"
+      ],
+      "weak": "Set the max attempts option.",
+      "strong": "Set `max_attempts` in `brindle.toml`."
+    },
+    {
+      "id": "title-by-question",
+      "habit": "Titles explain.",
+      "replaces": [
+        "readability-7-titles"
+      ],
+      "weak": "Inside claim_next",
+      "strong": "How a worker picks a job"
+    },
+    {
+      "id": "point-first",
+      "habit": "Point first.",
+      "replaces": [
+        "reading-depth"
+      ],
+      "weak": "Workers poll, claim and retry, and a pattern emerges.",
+      "strong": "Brindle never loses a job but may run one twice."
+    },
+    {
+      "id": "unknown-stays-unknown",
+      "habit": "Name the gap.",
+      "replaces": [
+        "dossier-rule-7"
+      ],
+      "weak": "Like most queues, Brindle probably scales across hosts.",
+      "strong": "Whether Brindle runs on several hosts is not stated."
+    }
+  ]
+}
