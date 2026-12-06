@@ -1,4 +1,5 @@
 import { testNamesPrimaryReason, type LocalTestName, type LocalTestNames, type LocalTestNamesFile, type TestNamesPrimaryReason } from '@syzygy/polaris-generation-core/live';
+import { BASIS_HEAD, basisAnchor, basisCell, basisNote, type Basis } from './dossier-basis.js';
 import { escapeHtml as escape } from './draft-preview.js';
 
 /** The test-names reference page (REQ-polaris-generation-034): names grouped by directory, with their file, line and evidence.
@@ -86,11 +87,13 @@ export function testNamesPage(member: LocalTestNames, revision: string): string 
   ];
   const coverage = `<p class="map-coverage" data-epistemic="inferred">${escape(clauses.join(' '))}</p>`;
 
-  const head = `<tr><th scope="col">Unit</th><th scope="col">Files read</th>${TEST_NAME_RULES.map(r => `<th scope="col">${escape(r.heading)}</th>`).join('')}<th scope="col">All names</th></tr>`;
-  const rows = member.units.map(u => `<tr data-test-names-unit="${escape(u.unit ?? '.')}" data-epistemic="inferred"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td>${TEST_NAME_RULES.map(r => `<td>${u.byRule[r.rule] ?? 0}</td>`).join('')}<td>${u.names}</td></tr>`).join('');
+  // Version 2.101 (syzygy-5dhm.146): the table carries its basis, a note before it and a marker ending every row.
+  const basis: Basis = { id: 'test-names-units', rules: [...member.recognizers.map(r => ({ rule: r.rule, ruleVersion: r.ruleVersion })), member.unitRule], revision, population: 'read', name: `test-name rules, ${member.unitRule.rule} ${member.unitRule.ruleVersion}` };
+  const head = `<tr><th scope="col">Unit</th><th scope="col">Files read</th>${TEST_NAME_RULES.map(r => `<th scope="col">${escape(r.heading)}</th>`).join('')}<th scope="col">All names</th>${BASIS_HEAD}</tr>`;
+  const rows = member.units.map(u => `<tr data-test-names-unit="${escape(u.unit ?? '.')}" data-epistemic="inferred"><th scope="row">${escape(unitWords(u.unit))}</th><td>${u.files}</td>${TEST_NAME_RULES.map(r => `<td>${u.byRule[r.rule] ?? 0}</td>`).join('')}<td>${u.names}</td>${basisCell(basis)}</tr>`).join('');
   const table = member.units.length === 0
     ? '<p>No test file was read for names, so no unit has a row.</p>'
-    : `<div class="table-scroll"><table class="test-names-units"><caption>${escape(`Test names per unit, as counts of names each rule read: ${counted(member.units.length, 'unit', 'units')} with a test file read`)}${member.unitsNotListed === 0 ? '' : escape(`; ${counted(member.unitsNotListed, 'more unit', 'more units')} counted and not listed`)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
+    : `${basisNote(basis, false)}<div class="table-scroll"><table class="test-names-units"><caption>${escape(`Test names per unit, as counts of names each rule read: ${counted(member.units.length, 'unit', 'units')} with a test file read`)}${member.unitsNotListed === 0 ? '' : escape(`; ${counted(member.unitsNotListed, 'more unit', 'more units')} counted and not listed`)}</caption><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 
   // Version 2.38: the table counts only files read for names, so the Unknown files are named beside it as missing from every row,
   // never as zero names.
@@ -118,7 +121,7 @@ export function testNamesPage(member: LocalTestNames, revision: string): string 
     : member.recognizers.every(r => r.candidates === 0) ? 'No candidate file.' : 'Every candidate file not left out or set apart was read for names.';
   const unknown = `<h2>Files whose names are Unknown</h2>${unknownReasonCounts(member, unknownTotal)}<ul class="test-names-unknown">${unknownItems || `<li>${noUnknownRows}</li>`}</ul>`;
 
-  return `${open}${reading}<details class="details test-names-appendix"><summary>Appendix and search coverage</summary>${note}${MARK_LEGEND}${coverage}<h2>Per unit</h2>${table}${floor}${notListed}${unknown}</details></section>`;
+  return `${open}${reading}<details class="details test-names-appendix"${member.units.length === 0 ? '' : ` id="${basisAnchor(basis)}"`}><summary>Appendix and search coverage</summary>${note}${MARK_LEGEND}${coverage}<h2>Per unit</h2>${table}${floor}${notListed}${unknown}</details></section>`;
 }
 
 /** `machine.json`'s `testNames` member: the page and the member as the render derived it. */

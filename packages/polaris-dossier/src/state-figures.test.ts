@@ -432,8 +432,16 @@ const oldNames = (version: string): Doc => {
   return doc;
 };
 const digest = (body: string): string => createHash('sha256').update(body, 'utf8').digest('hex');
+/** Version 2.101 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
+ * render whatever the draft's schema; removing exactly those gives back the earlier version's bytes, so nothing else moved. */
+const withoutBasis = (body: string): string => body
+  .replace(/<p class="basis-note"(?: id="basis-[a-z-]+")? data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
+  .replace(/<details class="details test-names-appendix" id="basis-[a-z-]+">/gu, '<details class="details test-names-appendix">')
+  .replaceAll('<th scope="col">Basis</th>', '')
+  .replace(/<td class="row-basis"><a href="#basis-[a-z-]+">[^<]*<\/a><\/td>/gu, '')
+  .replace(/ <a class="row-basis" href="#basis-[a-z-]+">[^<]*<\/a>/gu, '');
 const digests = (files: ReadonlyMap<string, string>): Record<string, string> =>
-  Object.fromEntries([...files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, body]) => [name, digest(body)]));
+  Object.fromEntries([...files].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, body]) => [name, digest(withoutBasis(body))]));
 
 describe('state figure: the old names stay graph kinds (version 2.67)', () => {
   it('passes check in v20 and v23 with no finding, and names no state structure', async () => {
@@ -546,12 +554,12 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     const { files } = await rendered(A, oldNames(V20), { priorReportLayout: true });
     const index = files.get('index.html')!;
     expect(index.split(PILLAR_LEGACY_NOTICE)).toHaveLength(2);
-    expect(digest(index.replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_OLD_NAMES['index.html']);
+    expect(digest(withoutBasis(index).replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_OLD_NAMES['index.html']);
     expect(digests(files)).toEqual({
       ...V266_OLD_NAMES,
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
-      'size-report.html': 'e2ffc524183cfb2485d06a13bb6d8a9e23595b0499d1fa799315cb631fbb824f',
-      'size-report.json': 'c56b46133b96bca9b52bb428121d4409fb2af17af89cd2c1ab77eb6aaef5e148',
+      'size-report.html': '81212154eb5b1dfc280048588540f32ee70d884ac8059d8399733178b3022cb5',
+      'size-report.json': 'e6957d3ce156355809c413db7194eee0fd5ee9f85489f49aeed06de534d03164',
     });
   });
 
@@ -559,12 +567,12 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     const { files } = await rendered(A, draftOf([SEQ()], V22), { priorReportLayout: true });
     const index = files.get('index.html')!;
     expect(index.split(PILLAR_LEGACY_NOTICE)).toHaveLength(2);
-    expect(digest(index.replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_SEQUENCE['index.html']);
+    expect(digest(withoutBasis(index).replace(PILLAR_LEGACY_NOTICE, ''))).toBe(V266_SEQUENCE['index.html']);
     expect(digests(files)).toEqual({
       ...V266_SEQUENCE,
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
-      'size-report.html': '67ec95e7f48b958fec4558d789438e62a27fd53565b76da865bb3dcc1bfb71c2',
-      'size-report.json': 'de7ab8aa9c95c887600ee88bb1c1c61a4de6c474a347dcff681bdaa834c8497b',
+      'size-report.html': '8a5ea91fb21099a9e61c95911497875cf3caa1b4152325db6fc0ba3fdad0b511',
+      'size-report.json': 'c30cbedc2ff921b1ccd8247243a2cc114f9e5440425cb450867acd518a8d3843',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');

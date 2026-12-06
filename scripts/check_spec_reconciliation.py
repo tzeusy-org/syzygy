@@ -4587,12 +4587,26 @@ FLAMEGRAPH_REPLACES = (POLARIS_ID + "034",)
 FLAMEGRAPH_SUBJECTS = {FLAMEGRAPH_SPEC: "df226a1749c117fe595df1797b273762467e9d6a3645a3bad365d5222052eab9"}
 
 
+BASIS_CHANGE = "dossier-computed-count-basis"
+BASIS_HOME = f"{CHANGES}/{BASIS_CHANGE}"
+BASIS_SPEC = f"{BASIS_HOME}/proposed/polaris-generation/spec.md"
+BASIS_UNION = f"{BASIS_HOME}/GOVERNING-DEPENDENCIES.json"
+BASIS_TAG = "polaris-dossier-computed-count-basis-v2.101"
+BASIS_VERSION = "2.101"
+BASIS_STATUS_PREFIX = f"[Dossier computed-count basis amendment {BASIS_VERSION}]({BASIS_HOME})"
+BASIS_INDEX_PREFIX = f"| [`{BASIS_CHANGE}`]("
+BASIS_COUNT_SCOPE = "With the dossier computed-count basis version"
+BASIS_COUNT_PREFIX = f"{BASIS_COUNT_SCOPE} effective, Polaris has "
+BASIS_REPLACES = (POLARIS_ID + "034",)
+BASIS_SUBJECTS = {BASIS_SPEC: "24217462b13002a466f086b320016e231c739cae1dd0c61e90c68e312c266bc5"}
+
+
 SUBEXP_CHANGE = "dossier-subsystem-exploration"
 SUBEXP_HOME = f"{CHANGES}/{SUBEXP_CHANGE}"
 SUBEXP_SPEC = f"{SUBEXP_HOME}/proposed/polaris-generation/spec.md"
 SUBEXP_UNION = f"{SUBEXP_HOME}/GOVERNING-DEPENDENCIES.json"
-SUBEXP_TAG = "polaris-dossier-subsystem-exploration-v2.101"
-SUBEXP_VERSION = "2.101"
+SUBEXP_TAG = "polaris-dossier-subsystem-exploration-v2.102"
+SUBEXP_VERSION = "2.102"
 SUBEXP_STATUS_PREFIX = f"[Dossier subsystem exploration amendment {SUBEXP_VERSION}]({SUBEXP_HOME})"
 SUBEXP_INDEX_PREFIX = f"| [`{SUBEXP_CHANGE}`]("
 SUBEXP_COUNT_SCOPE = "With the dossier subsystem exploration version"
@@ -7192,6 +7206,64 @@ def flamegraph_delta(root, findings):
     return added
 
 
+def is_basis_row(line):
+    return _is_reviewed_version_row(line, BASIS_TAG, BASIS_SUBJECTS)
+
+
+def basis_rows(root):
+    return [[cell.strip() for cell in line.split("|")[1:-1]]
+            for line in adoption_table_rows(root) if is_basis_row(line)]
+
+
+def basis_disposition(root, rows):
+    if len(rows) == 1 and len(rows[0]) == 7:
+        identity, _date, commit, _changed, _why, _revert, _tag = rows[0]
+        return recorded_disposition(root, identity, commit.strip("`"), BASIS_TAG,
+                                    BASIS_SUBJECTS, plain_revert=True)
+    return None
+
+
+def basis_binding(root):
+    """Select the reviewed computed-count basis after dossier profile flamegraphs."""
+    return _reviewed_version_binding(
+        root, basis_rows(root), basis_disposition,
+        version_tag=BASIS_TAG, subjects_map=BASIS_SUBJECTS, spec=BASIS_SPEC,
+        predecessor=flamegraph_binding, predecessor_label="v2.100 dossier profile flamegraphs",
+        version=f"v{BASIS_VERSION}", label="dossier computed-count basis",
+    )
+
+
+def basis_delta(root, findings):
+    """Count new scenarios against the exact v2.100 REQ-034 member."""
+    baseline = read_text(root, FLAMEGRAPH_SPEC) or ""
+    current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
+               for row in _polaris_blocks_manual(baseline)
+               if row["section"] == "MODIFIED" and len(row["ids"]) == 1
+               and row["ids"][0] in BASIS_REPLACES}
+    separate = {ids[0]: {"name": name, "scenarios": scenarios}
+                for section, ids, name, scenarios in _polaris_blocks_regex(baseline)
+                if section == "MODIFIED" and len(ids) == 1 and ids[0] in BASIS_REPLACES}
+    if set(current) != set(BASIS_REPLACES) or current != separate:
+        findings.append("POLARIS dossier computed-count basis: exact predecessor member is unavailable")
+        return 0
+    successor = read_text(root, BASIS_SPEC) or ""
+    by_id, problems_a = compose_figure_by_id(current, successor, BASIS_REPLACES)
+    by_name, problems_b = compose_figure_by_name(current, successor, BASIS_REPLACES)
+    if problems_a or problems_b or by_id != by_name:
+        findings.append("POLARIS dossier computed-count basis: replacement methods disagree")
+        return 0
+    added = 0
+    for ident, predecessor in current.items():
+        earlier = predecessor["scenarios"]
+        final = by_id[ident]["scenarios"]
+        earlier_titles = set(earlier)
+        if [title for title in final if title in earlier_titles] != earlier:
+            findings.append(f"POLARIS dossier computed-count basis: {ident} inherited scenarios changed or reordered")
+            return 0
+        added += len(final) - len(earlier)
+    return added
+
+
 def is_subexp_row(line):
     return _is_reviewed_version_row(line, SUBEXP_TAG, SUBEXP_SUBJECTS)
 
@@ -7210,18 +7282,18 @@ def subexp_disposition(root, rows):
 
 
 def subexp_binding(root):
-    """Select the reviewed subsystem exploration after the profile flamegraphs version."""
+    """Select the reviewed subsystem exploration after the computed-count basis version."""
     return _reviewed_version_binding(
         root, subexp_rows(root), subexp_disposition,
         version_tag=SUBEXP_TAG, subjects_map=SUBEXP_SUBJECTS, spec=SUBEXP_SPEC,
-        predecessor=flamegraph_binding, predecessor_label="v2.100 dossier profile flamegraphs",
+        predecessor=basis_binding, predecessor_label="v2.101 dossier computed-count basis",
         version=f"v{SUBEXP_VERSION}", label="dossier subsystem exploration",
     )
 
 
 def subexp_delta(root, findings):
-    """Count new scenarios against the exact v2.100 profile flamegraphs REQ-034 member."""
-    baseline = read_text(root, FLAMEGRAPH_SPEC) or ""
+    """Count new scenarios against the exact v2.101 computed-count basis REQ-034 member."""
+    baseline = read_text(root, BASIS_SPEC) or ""
     current = {row["ids"][0]: {"name": row["name"], "scenarios": row["scenarios"]}
                for row in _polaris_blocks_manual(baseline)
                if row["section"] == "MODIFIED" and len(row["ids"]) == 1
@@ -8660,6 +8732,14 @@ def check_outcomes(root, report):
         subjects_seen += len(FLAMEGRAPH_SUBJECTS)
     r1 += flamegraph_records
     r2 += flamegraph_subjects
+    basis_spec, basis_records, basis_subjects = basis_binding(root)
+    if basis_disposition(root, basis_rows(root)):
+        records += 2
+    elif basis_spec is not None or basis_records or basis_subjects:
+        records += 1
+        subjects_seen += len(BASIS_SUBJECTS)
+    r1 += basis_records
+    r2 += basis_subjects
     subexp_spec, subexp_records, subexp_subjects = subexp_binding(root)
     if subexp_disposition(root, subexp_rows(root)):
         records += 2
@@ -10789,6 +10869,13 @@ def census(root):
             b, extra_b = compose_figure_by_name(b, flamegraph_spec, FLAMEGRAPH_REPLACES)
             pa += extra_a
             pb += extra_b
+        basis_spec, basis_records, basis_subjects = basis_binding(root)
+        findings += basis_records + basis_subjects
+        if basis_spec is not None:
+            a, extra_a = compose_figure_by_id(a, basis_spec, BASIS_REPLACES)
+            b, extra_b = compose_figure_by_name(b, basis_spec, BASIS_REPLACES)
+            pa += extra_a
+            pb += extra_b
         subexp_spec, subexp_records, subexp_subjects = subexp_binding(root)
         findings += subexp_records + subexp_subjects
         if subexp_spec is not None:
@@ -11308,6 +11395,13 @@ def vbase_screening_projects(root, pop, findings):
         by_name, errors_b = compose_figure_by_name(selected_population, flamegraph_spec, FLAMEGRAPH_REPLACES)
         if errors_a or errors_b or by_id != by_name:
             findings.append("POLARIS dossier profile flamegraphs: selected census projections disagree")
+        selected_population = by_id
+    basis_spec, _records, _subjects = basis_binding(root)
+    if basis_spec is not None:
+        by_id, errors_a = compose_figure_by_id(selected_population, basis_spec, BASIS_REPLACES)
+        by_name, errors_b = compose_figure_by_name(selected_population, basis_spec, BASIS_REPLACES)
+        if errors_a or errors_b or by_id != by_name:
+            findings.append("POLARIS dossier computed-count basis: selected census projections disagree")
         selected_population = by_id
     subexp_spec, _records, _subjects = subexp_binding(root)
     if subexp_spec is not None:
@@ -11841,6 +11935,8 @@ def polaris_expected(root, findings):
         n_scen += pchrome_delta(root, findings)
     if flamegraph_binding(root)[0] is not None:
         n_scen += flamegraph_delta(root, findings)
+    if basis_binding(root)[0] is not None:
+        n_scen += basis_delta(root, findings)
     if subexp_binding(root)[0] is not None:
         n_scen += subexp_delta(root, findings)
     return n_req, n_scen, ids
@@ -12269,6 +12365,9 @@ def check_generated(root, pop, report):
     flamegraph_spec, _records, _subjects = flamegraph_binding(root)
     if flamegraph_spec is not None:
         files += tracked(root, FLAMEGRAPH_HOME)
+    basis_spec, _records, _subjects = basis_binding(root)
+    if basis_spec is not None:
+        files += tracked(root, BASIS_HOME)
     subexp_spec, _records, _subjects = subexp_binding(root)
     if subexp_spec is not None:
         files += tracked(root, SUBEXP_HOME)
@@ -12397,6 +12496,7 @@ def check_generated(root, pop, report):
                         (ndepth_spec, NDEPTH_UNION),
                         (pchrome_spec, PCHROME_UNION),
                         (flamegraph_spec, FLAMEGRAPH_UNION),
+                        (basis_spec, BASIS_UNION),
                         (subexp_spec, SUBEXP_UNION)):
         if delta is None:
             continue
@@ -14007,6 +14107,24 @@ def check_routes(root, pop, report):
         if any("is agent-adopted" in line for line in flamegraph_fields) or any(
                 "Agent adoption" in line for line in flamegraph_index_rows):
             findings.append("The dossier profile flamegraphs is described as adopted while it is not in force")
+    basis_spec, _records, _subjects = basis_binding(root)
+    basis_fields = scoped_route_lines(status, (BASIS_STATUS_PREFIX,))
+    basis_index_rows = rows.get(BASIS_CHANGE, [])
+    if basis_spec is not None:
+        examined += 2
+        identity = basis_rows(root)[0][0]
+        ledger_link = f"[{Path(AGENT_ADOPTIONS).name}](../{AGENT_ADOPTIONS})"
+        adoption_cell = f"| **Agent adoption** {identity} in {ledger_link}, tag `{BASIS_TAG}`. |"
+        if len(basis_index_rows) != 1 or adoption_cell not in basis_index_rows[0]:
+            findings.append(f"`{OPENSPEC_README}` does not route the dossier computed-count basis to its adoption and tag")
+        if AGENT_ADOPTIONS not in status or basis_fields != [
+                f"{BASIS_STATUS_PREFIX} is agent-adopted in {identity}."]:
+            findings.append(f"`{STATUS}` does not route the dossier computed-count basis to {identity}")
+    elif BASIS_CHANGE in changes:
+        examined += 2
+        if any("is agent-adopted" in line for line in basis_fields) or any(
+                "Agent adoption" in line for line in basis_index_rows):
+            findings.append("The dossier computed-count basis is described as adopted while it is not in force")
     subexp_spec, _records, _subjects = subexp_binding(root)
     subexp_fields = scoped_route_lines(status, (SUBEXP_STATUS_PREFIX,))
     subexp_index_rows = rows.get(SUBEXP_CHANGE, [])
@@ -14227,6 +14345,13 @@ def check_routes(root, pop, report):
             want = (want[0], str(int(want[1]) - subexp_delta(root, findings)))
         elif scoped_route_lines(status, (SUBEXP_COUNT_SCOPE,)):
             findings.append(f"`{STATUS}` declares a dossier subsystem exploration census while it is not in force")
+        if basis_spec is not None:
+            if scoped_route_lines(status, (BASIS_COUNT_SCOPE,)) != [
+                    f"{BASIS_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
+                findings.append(f"`{STATUS}` does not declare the exact dossier computed-count basis census")
+            want = (want[0], str(int(want[1]) - basis_delta(root, findings)))
+        elif scoped_route_lines(status, (BASIS_COUNT_SCOPE,)):
+            findings.append(f"`{STATUS}` declares a dossier computed-count basis census while it is not in force")
         if flamegraph_spec is not None:
             if scoped_route_lines(status, (FLAMEGRAPH_COUNT_SCOPE,)) != [
                     f"{FLAMEGRAPH_COUNT_PREFIX}{want[0]} requirements and {want[1]} scenarios."]:
@@ -15148,6 +15273,9 @@ def check_row_pins(root, report):
         if FLAMEGRAPH_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, FLAMEGRAPH_TAG, "dossier profile flamegraphs"):
                 findings.append(failure)
+        if BASIS_SPEC in subjects:
+            if failure := reviewed_tag_pin_failure(root, oid, BASIS_TAG, "dossier computed-count basis"):
+                findings.append(failure)
         if SUBEXP_SPEC in subjects:
             if failure := reviewed_tag_pin_failure(root, oid, SUBEXP_TAG, "dossier subsystem exploration"):
                 findings.append(failure)
@@ -15322,6 +15450,7 @@ def inputs(root):
               NDEPTH_UNION, *NDEPTH_SUBJECTS,
               PCHROME_UNION, *PCHROME_SUBJECTS,
               FLAMEGRAPH_UNION, *FLAMEGRAPH_SUBJECTS,
+              BASIS_UNION, *BASIS_SUBJECTS,
               SUBEXP_UNION, *SUBEXP_SUBJECTS}
     paths.update(path for path, _digest, _ids in LEAN_DOSSIER_PREDECESSORS)
     paths |= poc_reference().validation_inputs(root)
@@ -23682,12 +23811,23 @@ def flamegraph_cases(tmp, witnesses, failures):
     )
 
 
+def basis_cases(tmp, witnesses, failures):
+    complete_member_cases(
+        tmp, witnesses, failures, name="dossier-computed-count-basis", member=BASIS_SPEC,
+        tag=BASIS_TAG, is_row=is_basis_row, binding=basis_binding,
+        count_delta=basis_delta, disposition=basis_disposition,
+        prior_version="v2.100", is_prior_row=is_flamegraph_row, prior_binding=flamegraph_binding,
+        added=3, old="Every row or item SHALL end with a basis marker",
+        new="Every row or item may end with a basis marker", member_count=1,
+    )
+
+
 def subexp_cases(tmp, witnesses, failures):
     complete_member_cases(
         tmp, witnesses, failures, name="dossier-subsystem-exploration", member=SUBEXP_SPEC,
         tag=SUBEXP_TAG, is_row=is_subexp_row, binding=subexp_binding,
         count_delta=subexp_delta, disposition=subexp_disposition,
-        prior_version="v2.100", is_prior_row=is_flamegraph_row, prior_binding=flamegraph_binding,
+        prior_version="v2.101", is_prior_row=is_basis_row, prior_binding=basis_binding,
         added=9, old="`subsystem-uncovered` for each subsystem no entry names",
         new="`subsystem-uncovered` for some subsystem no entry names", member_count=1,
     )
@@ -25191,6 +25331,7 @@ def project_source_example_history(root):
                               and not is_ndepth_row(line.rstrip("\n"))
                               and not is_pchrome_row(line.rstrip("\n"))
                               and not is_flamegraph_row(line.rstrip("\n"))
+                              and not is_basis_row(line.rstrip("\n"))
                               and not is_subexp_row(line.rstrip("\n"))), encoding="utf-8")
     for path in P5_ADVICE_SUBJECTS:
         (root / path).unlink(missing_ok=True)
@@ -25219,6 +25360,7 @@ def project_source_example_history(root):
                 NDEPTH_STATUS_PREFIX, NDEPTH_COUNT_SCOPE,
                 PCHROME_STATUS_PREFIX, PCHROME_COUNT_SCOPE,
                 FLAMEGRAPH_STATUS_PREFIX, FLAMEGRAPH_COUNT_SCOPE,
+                BASIS_STATUS_PREFIX, BASIS_COUNT_SCOPE,
                 SUBEXP_STATUS_PREFIX, SUBEXP_COUNT_SCOPE)
     status.write_text("".join(line for line in status.read_text(encoding="utf-8").splitlines(keepends=True)
                               if not line.strip().startswith(prefixes)), encoding="utf-8")
@@ -25234,6 +25376,7 @@ def project_source_example_history(root):
                                                        COST_LEDGER_INDEX_PREFIX, ASK_INDEX_PREFIX, REPORT_INDEX_PREFIX,
                                                        NEWCOMER_INDEX_PREFIX, NDEPTH_INDEX_PREFIX,
                                                        PCHROME_INDEX_PREFIX, FLAMEGRAPH_INDEX_PREFIX,
+                                                       BASIS_INDEX_PREFIX,
                                                        SUBEXP_INDEX_PREFIX)) else line
         for line in lines
     ), encoding="utf-8")
@@ -25908,6 +26051,7 @@ def _selftest_cases(tmp, commit, witnesses, failures, witness_path, base, clean,
         lambda w, f: ndepth_cases(tmp, w, f),
         lambda w, f: pchrome_cases(tmp, w, f),
         lambda w, f: flamegraph_cases(tmp, w, f),
+        lambda w, f: basis_cases(tmp, w, f),
         lambda w, f: subexp_cases(tmp, w, f),
         lambda w, f: vbase_cases(tmp, base, w, f),
     ]
