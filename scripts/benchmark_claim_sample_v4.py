@@ -488,8 +488,8 @@ def selftest_v4() -> list:
         failures.append('a heading naming Syzygy reached a row')
     if 'The page after an unclosed fence is still read in full.' not in basis_of:
         failures.append('a fence left open on one page hid the next page')
-    if 'The pool holds at most ten connections by default.' not in basis_of:
-        failures.append('a bare Evidence: removed the sentences after it')
+    if 'The pool holds at most ten connections by default.' not in basis_of or 'Evidence: the tests show the client retries twice.' not in basis_of:
+        failures.append('a bare Evidence: was cut as a note')
     if basis_of.get('The next sentence stands alone in this paragraph.') != [] or len(basis_of.get('The cache holds at most 100 keys in memory.', [])) != 1:
         failures.append('a note with no revision did not end at its sentence end')
     counted = {}
@@ -535,6 +535,8 @@ def selftest_v4() -> list:
             failures.append('a path under .git was accepted')
         if shows_derivation(f'As a rule of thumb version 2 is used; see revision {REV}.', REV, tree):
             failures.append('ordinary prose about a rule passed as a derivation')
+        if shows_derivation(f'The size was set by rule sizing version 2 at revision {REV}.', REV, tree):
+            failures.append('a rule name that is not hyphenated passed as a derivation')
         sample = {'label': 'p', 'textSha256': 'c', 'sample': [
             {'id': f'{n:03d}', 'text': f'p{n}', 'basis': [note] if n <= 3 else [by_text[row][-1]] if n == 4 else []} for n in range(1, 81)]}
         given, mapping = checker_input([sample])
