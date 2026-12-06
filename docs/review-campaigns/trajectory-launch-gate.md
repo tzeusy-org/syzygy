@@ -16,6 +16,14 @@ commit. The trend links the assessment records and their dispositions.
 
 ## Last verdict of record, and where the findings landed
 
+[Observed] Administration 3 returned `NOT READY` on protected `95c09387`
+(`trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md:715`). E2 and E3
+identify an overlap between RFC8-13's `active` and `merged`
+predicates. The raw record preserves the remaining authority and reading-path
+findings, the four Unknowns and the completed G1 exercise.
+[Raw administration](../reviews/trajectory-launch-gate/LG-2026-12-06-95c09387-RAW.md)
+[Remediation after administration 3](../launch-gate/trajectory/REMEDIATION-2026-12-06-95c09387.md)
+
 [Observed] Administration 2, with the scoped correction, records `NOT READY`
 (`trajectory-launch-gate/LG-2026-12-06-022ba094-CORRECTION-RAW.md:66`). The
 remediation brief leads to the revisions and the next full administration

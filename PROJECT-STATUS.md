@@ -1011,12 +1011,13 @@ within VIS-4 and record each adoption. Two lines of work are open on the
 surfaces:
 
 - **Trajectory's first specification of record.** RFC8-32 forbids scheduling
-  Trajectory behaviour from RFC-0008 alone. [Observed] The latest retained
-  administration (2026-12-06) returned **NOT READY**. Its scoped correction
-  preserves that verdict. [Unknown] A fresh independent full administration
-  at the repaired protected commit is needed before `syzygy-oj20.4` can
-  author the specification. [Assessment trend](docs/launch-gate/trajectory/TREND.md)
-  [Remediation](docs/launch-gate/trajectory/REMEDIATION-2026-12-06.md).
+  Trajectory behaviour from RFC-0008 alone. [Observed] The independent
+  administration on protected `95c09387` returned **NOT READY**. RFC8-13
+  allows both the `active` and `merged` predicates to hold for a single
+  item without selecting its normalized state. Authority and reading-path
+  findings also remain. `syzygy-oj20.4` awaits a passing administration.
+  [Assessment trend](docs/launch-gate/trajectory/TREND.md)
+  [Remediation](docs/launch-gate/trajectory/REMEDIATION-2026-12-06-95c09387.md).
   [Observed] The adopted Three-Surface POC covers the selected tracker's
   day window, an ordinary filterable board, absent-bound activity and
   tracker-measured lead time, age, arrivals and closures with machine parity.
