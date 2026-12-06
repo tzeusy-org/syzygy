@@ -716,6 +716,10 @@ locations; the answers are advice, never graded and never a readiness condition.
 [review disposition](docs/reviews/syzygy-fnry-7/DISPOSITION.md).
 With the dossier newcomer probe version effective, Polaris has 41 requirements and 937 scenarios.
 
+[Shape vocabulary amendment 2.81](openspec/changes/dossier-shape-vocabulary) is agent-adopted in A-409.
+Each figure that draws a model element draws its type in one shape and legends the shapes it draws.
+With the shape vocabulary version effective, Polaris has 41 requirements and 942 scenarios.
+
 
 **Implementation is in progress.**
 
