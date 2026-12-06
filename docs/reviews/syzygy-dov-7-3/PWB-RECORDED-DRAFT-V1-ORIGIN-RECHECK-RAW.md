@@ -1,0 +1,9 @@
+# PWB recorded draft canonical-origin verification recheck
+
+**Disposition** — The Git URL rewrite finding is closed on the reviewed subject.
+
+[Observed] Reviewed source `898c1978c431b4e6c515c409bba45b99d491c6be`, tree `f516591a4907c3ccc66679c9fac0d73c80a18902`. The single-parent semantic object `61ae0ea5b9098bd82f2e30907f5bc81de00ed8ba` carries that tree over protected predecessor `ba021a9890613e24a7140e18c5c65fc7e0920494`. This receipt covers the canonical-origin finding only. Both earlier raw reviews retained their hashes, `a8dd7dd68920276a094018a5bc7c1ec75b3bce15aec17d8a7a801c5d43e87c69` and `7beeb24d838660a1771e74a06e8433671802c9deb0ab9c937dba251abe89b815`.
+
+[Observed] Real Git URL resolution without a connection reported the alternate URL separately for the checkout configuration fixture and the inherited environment fixture. With both present, the reviewed transport context resolved the exact canonical HTTPS URL. It used an isolated temporary directory, a nonexistent Git directory, disabled system and global Git configuration and an HTTPS-only child environment without the inherited rewrite, proxy or TLS bypass inputs. Independent command capture confirmed certificate verification, disabled redirects, disabled prompting and requests only for protected main and the exact version tag and its peeled form. All 16 local provenance tests passed.
+
+[Observed] The prior effective-adoption, advertised-ref parsing, exact-tag and transition predicates are unchanged at the function-body level. The local Git helper additionally disables grafts. The scoped verifier and its subject files matched the frozen commit on disk. The result establishes the local transport boundary. It does not attest live peer state, actual protected adoption, service or deployment. This review made no external request, external mutation or change to the author checkout.
