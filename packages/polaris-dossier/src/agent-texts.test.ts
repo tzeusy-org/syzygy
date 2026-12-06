@@ -203,7 +203,7 @@ const REPORT_MEMBER_TEXT: Readonly<Record<string, 'body' | 'paths' | 'own'>> = {
   screeningPolicy: 'own', credential: 'own', limits: 'own', label: 'own',
   // CheckReportMembers
   command: 'own', run: 'own', checkFile: 'own', disclosures: 'own', screenCensus: 'paths', structureRecord: 'paths', referenceTables: 'body', harvests: 'body',
-  readerAdvice: 'own', figureFit: 'own', readingLedger: 'own', importFacts: 'body', manifestFacts: 'body', readingDifference: 'own',
+  readerAdvice: 'own', figureFit: 'own', readingLedger: 'own', importFacts: 'body', manifestFacts: 'body', subsystemPartition: 'paths', subsystemCoverage: 'own', readingDifference: 'own',
   reviewReach: 'own', reviewVisibility: 'paths', mechanismAdvice: 'own', findingsLeftOut: 'paths', inventoryCoverageAdvice: 'paths',
   questionKindAdvice: 'paths', topUnitAdvice: 'paths', sourceExampleAdvice: 'own', figureAdvice: 'own', walkCoverage: 'own',
   // Version 2.76: the author's own names, each quotation taken out before they are read (REQ-034 2.76, design D6).
@@ -367,7 +367,7 @@ describe('agent texts (S11)', () => {
     expect(shape.faults).toEqual([]);
     expect(shape.alias).toBe('(CheckRecord | BoundedCheckRecord<CheckRecord>) & CheckReportMembers');
     expect(shape.members['CheckRecord']).toHaveLength(18);
-    expect(shape.members['CheckReportMembers']).toHaveLength(28);
+    expect(shape.members['CheckReportMembers']).toHaveLength(30);
     const names = [...shape.members['CheckRecord']!, ...shape.members['CheckReportMembers']!];
     expect(new Set(names).size).toBe(names.length);
     expect([...names].sort()).toEqual(Object.keys(REPORT_MEMBER_TEXT).sort());

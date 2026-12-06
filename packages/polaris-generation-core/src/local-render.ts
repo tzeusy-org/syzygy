@@ -401,6 +401,28 @@ export type LocalSizeMap =
     readonly partsNotListed: number;
   }
   | { readonly format: string; readonly state: 'unknown'; readonly why: string };
+/** The subsystem partition this render computed itself (REQ-polaris-generation-034 version 2.102): rules `subsystem-partition` and
+ * `subsystem-centrality` version 1, in the check member's form. Inferred. */
+export interface LocalSubsystem { readonly id: string; readonly path: string; readonly rules: readonly string[]; readonly centrality: number | null; readonly rank: number | null }
+export type LocalSubsystemPartition =
+  | {
+    readonly format: string;
+    readonly state: 'derived';
+    readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[];
+    readonly label: 'inferred';
+    readonly basis: 'manifest' | 'top-level' | 'whole';
+    readonly words: string;
+    readonly leftOut: number;
+    readonly ranking: 'derived' | 'unknown';
+    readonly subsystems: readonly LocalSubsystem[];
+  }
+  | { readonly format: string; readonly state: 'unknown'; readonly rules: readonly { readonly rule: string; readonly ruleVersion: number }[]; readonly why: string };
+/** A v31 draft's subsystem cards and deferrals (version 2.102), by subsystem identity: each card's summary and responsibilities are claim
+ * blocks of a section paragraph's form, rendered as one. */
+export interface LocalSubsystemCards {
+  readonly cards: ReadonlyMap<string, { readonly summary: DraftParagraph; readonly responsibilities: readonly DraftParagraph[] }>;
+  readonly deferred: ReadonlySet<string>;
+}
 /** The atlas this render computed itself (REQ-polaris-generation-034 version 2.73): rule `atlas-trigger` version 1's decision and, where it
  * holds, rule `atlas-cards` version 1's cards for the manifest units no deep-read file belongs to, grouped by domain and paged. Inferred;
  * no card holds a size. */
@@ -845,6 +867,11 @@ export interface LocalRenderInput {
   /** The atlas this render computed itself (version 2.73): its member, on every render holding `sizeMap`, and its pages where it is
    * `derived`. An input without it keeps its pages and machine view. */
   readonly atlas?: LocalAtlas;
+  /** A v31 draft's cards and deferrals (version 2.102), and the partition this render computed itself: the subsystems page renders where the
+   * partition is derived, and the machine view holds the partition. Absent for every earlier draft, so its pages and machine view keep their
+   * bytes. */
+  readonly subsystemCards?: LocalSubsystemCards;
+  readonly subsystemPartition?: LocalSubsystemPartition;
   /** A schema-v9 draft's graph edges (REQ-polaris-generation-034 version 2.19), by edge id: each edge's relation and the witness state rule
    * `relation-witness` gives it at this render. Absent for every earlier draft, so its pages and machine view keep their bytes. */
   readonly edgeRelations?: ReadonlyMap<string, LocalEdgeRelation>;

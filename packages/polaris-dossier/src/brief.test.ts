@@ -113,11 +113,27 @@ describe('brief: issued', () => {
     const result = await reverifyPinnedRevision(run, ports.sources, NOW, { openReader: tree() });
     expect(result).toMatchObject({ ok: false, refusals: expect.arrayContaining([{ code: 'source-changed', reason: expect.any(String) }]) });
   });
+  // Version 2.102 (syzygy-fnry.10): brief v39 ends with the subsystem paragraph, copied here from the requirement's code span; it names no
+  // path, unit or subsystem of the run.
+  it('ends brief v39 with the subsystem paragraph, verbatim from the requirement, naming no project content', async () => {
+    const spec = fs.readFileSync(path.join(REAL_ROOT, 'openspec/changes/dossier-subsystem-exploration/proposed/polaris-generation/spec.md'), 'utf8');
+    const lead = 'The subsystem paragraph of brief v39, verbatim: `';
+    const at = spec.indexOf(lead);
+    expect(at).toBeGreaterThan(0);
+    const paragraph = spec.slice(at + lead.length, spec.indexOf('`', at + lead.length));
+    expect(paragraph.startsWith('Subsystems and scouts. ')).toBe(true);
+    const run = runDirectory();
+    expect((await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW })).ok).toBe(true);
+    const brief = read(run, 'brief.md');
+    expect(brief.endsWith(`\n\n${paragraph}\n`)).toBe(true);
+    expect(brief.split(paragraph)).toHaveLength(2);
+    expect(paragraph).not.toMatch(/subsystem-\d|libs\/|package\.json/u);
+  });
   it('writes the brief, the schema and the brief record, binding the run, the pinned revision and the schema version', async () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
     expect(result).toMatchObject({ ok: true, report: {
-      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v39', schemaVersion: 'polaris-dossier-local-draft-v30',
+      command: 'brief', outcome: 'issued', run, briefVersion: 'polaris-dossier-brief-v40', schemaVersion: 'polaris-dossier-local-draft-v31',
       pinnedRevision: REV, issuedAt: '2026-10-07T12:00:00.000Z', deadlineEndsAt: '2026-10-07T13:00:00.000Z', executionRule: { arm: 'sec-3' },
     } });
     const brief = read(run, 'brief.md'), schema = read(run, 'draft.schema.json');
@@ -126,7 +142,7 @@ describe('brief: issued', () => {
     expect(brief).toContain('Repository role: observed-source (Inferred); governance-root material keeps this same repository identity.');
     expect(brief).toContain(`- Run: \`${RUN_ID}\``);
     expect(brief).toContain(`- Pinned revision: \`${REV}\` (label-in-run-json)`);
-    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v30\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
+    expect(brief).toContain(`- Draft schema: \`polaris-dossier-local-draft-v31\`, in \`draft.schema.json\` beside this brief (sha256 \`${sha(schema)}\`)`);
     expect(brief).toContain('Your draft names that revision in `pinnedRevision`');
     expect(brief).toContain('Write it to `drafts/next.json` in the run directory and run `syzygy dossier check <run>`;');
     // The one quotation form, with an example, and what quoted text without it is: the brief and the schema say the same.
@@ -149,8 +165,8 @@ describe('brief: issued', () => {
     expect(brief).toContain('The heading below names the digest of the skill\'s `references/reader-standards.md`; the text under it is that file without its version line and with every heading one level down, so it does not itself hash to that digest.');
     const record = JSON.parse(read(run, 'brief.json'));
     expect(record).toMatchObject({
-      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v39', reviewReportLayout: 'combined-v1', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
-      schemaVersion: 'polaris-dossier-local-draft-v30', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
+      format: 'polaris-dossier-brief/1', briefVersion: 'polaris-dossier-brief-v40', reviewReportLayout: 'combined-v1', role: 'authoring', runId: RUN_ID, pinnedRevision: REV,
+      schemaVersion: 'polaris-dossier-local-draft-v31', guidanceVersion: 'polaris-author-dossier-v2', issuedAt: '2026-10-07T12:00:00.000Z',
       effectivePoleLimit: 6, questionFile: { format: 'polaris-question-file/1', version: 2, sha256: '6a972d1150030b58102857a9f651f6b30811b4ac61645854fe597b151db4c944' },
       readerStandards: { version: 'polaris-reader-standards-v1', sha256: sha(STANDARDS) },
       deadline: { declared: 'PT1H', seconds: 3600, endsAt: '2026-10-07T13:00:00.000Z' },
@@ -163,20 +179,20 @@ describe('brief: issued', () => {
     for (const name of ['brief.md', 'draft.schema.json', 'brief.json']) expect(fs.statSync(path.join(run, name)).mode & 0o777).toBe(0o600);
   });
 
-  it('refuses substitutions in the issued v39 schema file and digest after verifying its unmodified binding, and keeps retained v38 valid', async () => {
+  it('refuses substitutions in the issued v40 schema file and digest after verifying its unmodified binding, and keeps retained v39 valid', async () => {
     const run = runDirectory();
     const ports = { sources: sources(), openReader: tree(), now: () => NOW };
     expect((await issueBrief(run, ports)).ok).toBe(true);
     const reverify = () => reverifyPinnedRevision(run, ports.sources, NOW, { openReader: tree() });
-    expect(await reverify()).toMatchObject({ ok: true, quantitativeBrief: true });
+    expect(await reverify()).toMatchObject({ ok: true, quantitativeBrief: true, subsystemBrief: true });
     const record = JSON.parse(read(run, 'brief.json'));
-    const v38Record = { ...record, briefVersion: 'polaris-dossier-brief-v38' };
-    fs.writeFileSync(path.join(run, 'brief.json'), JSON.stringify(v38Record));
-    expect(await reverify()).toMatchObject({ ok: true, quantitativeBrief: true });
+    const v39Record = { ...record, briefVersion: 'polaris-dossier-brief-v39' };
+    fs.writeFileSync(path.join(run, 'brief.json'), JSON.stringify(v39Record));
+    expect(await reverify()).toMatchObject({ ok: true, quantitativeBrief: true, subsystemBrief: true });
     fs.writeFileSync(path.join(run, 'brief.json'), JSON.stringify(record));
     const text = read(run, 'draft.schema.json');
     const file = path.join(run, 'draft.schema.json');
-    fs.writeFileSync(file, text.replace('polaris-dossier-local-draft-v30', 'polaris-dossier-local-draft-v29'));
+    fs.writeFileSync(file, text.replace('polaris-dossier-local-draft-v31', 'polaris-dossier-local-draft-v30'));
     const refused = { ok: false, refusals: [expect.objectContaining({ code: 'declared-changed', reason: expect.stringContaining('bound draft schema') })] };
     expect(await reverify()).toMatchObject(refused);
     fs.writeFileSync(file, text);
@@ -399,10 +415,10 @@ describe('brief: issued', () => {
     expect(text.indexOf(heading)).toBeGreaterThan(text.indexOf(DOSSIER_GUIDANCE));
   });
 
-  it('teaches house style by twelve pairs in brief v39, drops the replaced rules, and is shorter than brief v38 for the same run (version 2.102, syzygy-5dhm.36)', async () => {
+  it('teaches house style by twelve pairs in brief v40, drops the replaced rules, and is shorter than brief v39 for the same run (version 2.104, syzygy-5dhm.36)', async () => {
     const run = runDirectory();
     const result = await issueBrief(run, { sources: sources(), openReader: tree(), now: () => NOW });
-    expect(result).toMatchObject({ ok: true, report: { briefVersion: 'polaris-dossier-brief-v39', schemaVersion: 'polaris-dossier-local-draft-v30' } });
+    expect(result).toMatchObject({ ok: true, report: { briefVersion: 'polaris-dossier-brief-v40', schemaVersion: 'polaris-dossier-local-draft-v31' } });
     const brief = read(run, 'brief.md');
     const houseStyleBlock = renderHouseStyle(HOUSE_STYLE);
     expect(brief).toContain(`\n\n${houseStyleBlock}\n\n## Labelling rules\n`);
@@ -423,17 +439,17 @@ describe('brief: issued', () => {
     expect(brief).not.toContain('## Readability (`polaris-dossier-readability-v6`)');
     expect(READABILITY_GUIDANCE.split('\n').map((line) => line.slice(0, 3))).toEqual(['1. ', '2. ', '3. ', '4. ']);
     expect(brief).toContain('steps, a diagram or a short lead block with one child block per item (at most twelve; group more under several lead blocks)');
-    // Exact brief v38 for the same run: reverse only the four v39 changes and compare word counts directly.
+    // Exact brief v39 for the same run: reverse only the four v40 changes and compare word counts directly.
     const voiceSection = ['## Voice', '', voiceIntro, '', VOICE_RULES].join('\n');
-    const v38 = brief
-      .replace('- Brief version: `polaris-dossier-brief-v39`', '- Brief version: `polaris-dossier-brief-v38`')
+    const v39 = brief
+      .replace('- Brief version: `polaris-dossier-brief-v40`', '- Brief version: `polaris-dossier-brief-v39`')
       .replace('Where the brief, its readability guidance and house style,', 'Where the brief, its readability and voice rules,')
       .replace(houseStyleBlock, voiceSection)
       .replace('## Readability (`polaris-dossier-readability-v7`)', '## Readability (`polaris-dossier-readability-v6`)')
       .replace(READABILITY_GUIDANCE, READABILITY_GUIDANCE_V6);
     const words = (text: string): number => text.split(/\s+/u).filter((word) => word !== '').length;
-    expect(words(brief)).toBeLessThan(words(v38));
-    expect(words(v38) - words(brief)).toBe(31);
+    expect(words(brief)).toBeLessThan(words(v39));
+    expect(words(v39) - words(brief)).toBe(31);
   });
 
   // syzygy-bpyt.8.1: the guidance is the brief's own text, no longer cut from the provider pipeline's author prompt at load. These are

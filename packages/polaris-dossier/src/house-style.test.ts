@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { READABILITY_GUIDANCE, READABILITY_GUIDANCE_V6, VOICE_RULES } from './brief.js';
 import { encodeHouseStyle, HOUSE_STYLE, type HouseStyle, houseStyleSha256, renderHouseStyle } from './house-style.js';
 
-/** The house style (REQ-polaris-generation-034 version 2.102, syzygy-5dhm.36): twelve weak-and-strong pairs over a made-up project,
- * the versioned data brief v39 carries in place of the voice rules and the readability rules they overlap. */
+/** The house style (REQ-polaris-generation-034 version 2.104, syzygy-5dhm.36): twelve weak-and-strong pairs over a made-up project,
+ * the versioned data brief v40 carries in place of the voice rules and the readability rules they overlap. */
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const FILE = fs.readFileSync(new URL('./house-style/v1.json', import.meta.url), 'utf8');
@@ -94,7 +94,7 @@ describe('the house style', () => {
     expect(named.filter((rule) => !replaced.includes(rule) && !illustrated.includes(rule))).toEqual([]);
   });
 
-  it('is shorter than the rules brief v39 drops for it, with the words its folded list rule and audience sentence add', () => {
+  it('is shorter than the rules brief v40 drops for it, with the words its folded list rule and audience sentence add', () => {
     const voice = VOICE_RULES.split('\n');
     const readabilityV6 = READABILITY_GUIDANCE_V6.split('\n');
     expect(voice).toHaveLength(5);

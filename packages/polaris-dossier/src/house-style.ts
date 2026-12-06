@@ -1,7 +1,7 @@
 import { deepFreeze, sha256 } from '@syzygy/support';
 
-/** House style (REQ-polaris-generation-034 version 2.102, syzygy-5dhm.36, pursuit 2026-11-21b R6 slice 3): how a dossier should read,
- * taught by twelve pairs of a weak paragraph and a strong one over a made-up project, each tagged with the habit it fixes. Brief v39
+/** House style (REQ-polaris-generation-034 version 2.104, syzygy-5dhm.36, pursuit 2026-11-21b R6 slice 3): how a dossier should read,
+ * taught by twelve pairs of a weak paragraph and a strong one over a made-up project, each tagged with the habit it fixes. Brief v40
  * carries it in place of the voice rules and of the readability rules it overlaps; a later editor session's brief carries it too.
  * Implementation data, never authority.
  *
@@ -11,8 +11,8 @@ import { deepFreeze, sha256 } from '@syzygy/support';
  *
  * The pairs are written from the brief's own rules over a project that does not exist. No pair names a real project, and none is
  * taken from a stored run. Each pair's `replaces` names the brief rules it stands for: `voice-<n>` and `readability-<n>` are the
- * numbered voice and readability rules of brief v38, `readability-7-titles` is the titling sentence of readability rule 7, and the
- * rest name rules brief v39 keeps (`dossier-rule-7`, thin evidence stays Unknown, and `reading-depth`, a section's first paragraph
+ * numbered voice and readability rules of brief v39, `readability-7-titles` is the titling sentence of readability rule 7, and the
+ * rest name rules brief v40 keeps (`dossier-rule-7`, thin evidence stays Unknown, and `reading-depth`, a section's first paragraph
  * states its point), so the pair only illustrates them. Readability rule 3, on lists, is dropped too, but no pair stands for it: its
  * remedy moves into readability rule 6, which overlaps it. */
 
@@ -92,7 +92,7 @@ export const encodeHouseStyle = (style: HouseStyle): string => `${JSON.stringify
 }, null, 2)}\n`;
 export const houseStyleSha256 = (style: HouseStyle): string => sha256(encodeHouseStyle(style));
 
-/** The house style as brief v39 prints it, in place of the voice rules: its heading, its lead and one numbered line per pair. */
+/** The house style as brief v40 prints it, in place of the voice rules: its heading, its lead and one numbered line per pair. */
 export const renderHouseStyle = (style: HouseStyle): string => [
   `## House style (\`${style.version}\`)`,
   '',

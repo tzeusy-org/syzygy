@@ -10,6 +10,8 @@ import { DECISIONS_DIR, POLICY_PATH } from '@syzygy/polaris-generation-consent';
 import { loadRecorderForms, renderClassAct, renderPolicyAct } from '@syzygy/polaris-generation-consent/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildDossierScreen, loadDossierScreen } from './screen.js';
+import { secretPathOf } from './derived-record.js';
+import { admittedDirectories } from './subsystem-partition.js';
 import { tempDir } from '@syzygy/test-kit';
 
 // The recorder forms render once, before the file collects its tests: some tables render at collection (syzygy-bpyt.4.8).
@@ -64,6 +66,14 @@ describe('the screen', () => {
     [`docs/${['AK', 'IA'].join('')}${'Q'.repeat(16)}.c`, 'secret-detector-match'],
   ])('screens the path %s', (repositoryPath, outcome) => {
     expect(screen?.screenPath(repositoryPath)).toBe(outcome);
+  });
+
+  it('withholds, under the real screen, a subsystem directory named like a denied file though it holds admitted files (version 2.102)', () => {
+    if (screen === null) throw new Error('the fixture screen did not load');
+    const tree = ['keys/server.pem/a.c', 'config/.env/b.c', 'src/main.c'].map((p) => ({ path: p, mode: '100644' }));
+    const admitted = admittedDirectories(tree, { isSecretPath: secretPathOf(screen), screenPath: screen.screenPath });
+    expect(['keys/server.pem', 'config/.env', 'keys', 'config', 'src'].map((dir) => [dir, admitted(dir)]))
+      .toEqual([['keys/server.pem', false], ['config/.env', false], ['keys', true], ['config', true], ['src', true]]);
   });
 
   it.each<[string, string, string | undefined]>([
