@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -57,7 +57,8 @@ beforeEach(() => {
 
 interface Outcome { readonly status: number | null; readonly stdout: string; readonly probes: Record<string, any>[]; readonly log: Record<string, any>[]; readonly work: string } // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function session(mode: 'ok' | 'leak' | 'fail', turns = 1): Outcome {
+// The runner is started asynchronously: the suite's guard (sync-child-process-guard.test.ts) lets only short local tools run synchronously.
+async function session(mode: 'ok' | 'leak' | 'fail', turns = 1): Promise<Outcome> {
   const work = path.join(base, 'sessions', `s-${mode}`);
   fs.mkdirSync(path.dirname(work), { recursive: true });
   const read = path.join(base, 'tree');
@@ -65,17 +66,25 @@ function session(mode: 'ok' | 'leak' | 'fail', turns = 1): Outcome {
   const probe = path.join(base, `probe-${mode}.jsonl`);
   const log = path.join(base, `usage-${mode}.jsonl`);
   const turnArgs = Array.from({ length: turns }, () => ['--turn', 'reader-alone.txt=1']).flat();
-  const run = spawnSync(process.execPath, [SCRIPT, '--name', `s-${mode}`, '--work', work, '--read', read, ...turnArgs,
-    '--set', `TEXT=${read}`, '--set', 'QUESTIONS=/q.json', '--set', `OUT=${work}/answers.json`, '--log', log], {
-    encoding: 'utf8', env: { ...process.env, HOME: fakeHome, PATH: `${bin}:${process.env['PATH'] ?? ''}`, FAKE_PROBE: probe, FAKE_MODE: mode },
+  const run = await new Promise<{ status: number | null; stdout: string }>((resolve, reject) => {
+    const child = spawn(process.execPath, [SCRIPT, '--name', `s-${mode}`, '--work', work, '--read', read, ...turnArgs,
+      '--set', `TEXT=${read}`, '--set', 'QUESTIONS=/q.json', '--set', `OUT=${work}/answers.json`, '--log', log], {
+      env: { ...process.env, HOME: fakeHome, PATH: `${bin}:${process.env['PATH'] ?? ''}`, FAKE_PROBE: probe, FAKE_MODE: mode },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk; });
+    child.stderr.resume();
+    child.on('error', reject);
+    child.on('close', (status) => resolve({ status, stdout }));
   });
   const lines = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter((l) => l !== '').map((l) => JSON.parse(l)) : []);
   return { status: run.status, stdout: run.stdout, probes: lines(probe), log: lines(log), work };
 }
 
 describe('benchmark_session.mjs credential handling', () => {
-  it('gives the session a 0600 copy in a 0700 home beside --work, outside it and every --read, denied to every tool', () => {
-    const out = session('ok', 2);
+  it('gives the session a 0600 copy in a 0700 home beside --work, outside it and every --read, denied to every tool', async () => {
+    const out = await session('ok', 2);
     expect(out.status).toBe(0);
     expect(out.probes).toHaveLength(2);
     for (const probe of out.probes) {
@@ -93,8 +102,8 @@ describe('benchmark_session.mjs credential handling', () => {
     expect(out.log.map((line) => [line.ok, line.credentialCopiesDeleted])).toEqual([[true, 0], [true, 0]]);
   });
 
-  it('deletes a session output holding a credential string, fails the session and prints nothing of it', () => {
-    const out = session('leak');
+  it('deletes a session output holding a credential string, fails the session and prints nothing of it', async () => {
+    const out = await session('leak');
     expect(out.status).toBe(1);
     expect(fs.existsSync(path.join(out.work, 'nested', 'copy.txt'))).toBe(false);
     expect(fs.readFileSync(path.join(out.work, 'answer.txt'), 'utf8')).toBe('kept');
@@ -104,9 +113,9 @@ describe('benchmark_session.mjs credential handling', () => {
     expect(JSON.stringify(out.log) + out.stdout).not.toContain(SECRET);
   });
 
-  it('removes the home when the session ends, whether every turn passed, a copy was purged or the tool failed', () => {
+  it('removes the home when the session ends, whether every turn passed, a copy was purged or the tool failed', async () => {
     for (const mode of ['ok', 'leak', 'fail'] as const) {
-      const out = session(mode);
+      const out = await session(mode);
       expect(out.probes).toHaveLength(1);
       expect(fs.existsSync(`${out.work}.home`)).toBe(false);
       expect(out.status).toBe(mode === 'ok' ? 0 : 1);
