@@ -1005,6 +1005,15 @@ surfaces:
   Trajectory behaviour from RFC-0008 alone. Its launch gate returned NOT READY
   on 2026-11-29; the record, charter and remediation brief are under
   `docs/launch-gate/trajectory/`, and the remediation is epic `syzygy-oj20`.
+  [Observed] The adopted Three-Surface POC still specifies the selected
+  tracker's day window and an ordinary filterable board. Fleet-day pinning
+  and hidden-count coverage under RFC8-23 remain Unknown for the full
+  fleet account. The Trajectory successor in `syzygy-oj20.4` carries that
+  specification gap, the status-mapping handoff and the POC's older
+  commission wording. The adopted Polaris generator also retains the older
+  wording and leaves its accounting view's fleet-day applicability Unknown.
+  Its specification follow-up is `syzygy-oj20.6`.
+  [Requirement-level impact record](.syzygy/governance/contracts/candidates/trajectory-prerequisites-amendment/SPEC-IMPACT-CORRECTION.md).
 - **The Polaris lean re-scope** (epic `syzygy-jcgd`): a thin trusted core
   with skill-authored pages.
 
