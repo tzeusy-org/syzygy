@@ -13,6 +13,8 @@ const CHECK = `${SRC}/check.ts`;
 const MEMBER = `${SRC}/doc-references.ts`;
 const TESTS = [`${SRC}/body-reads.test.ts`, `${SRC}/check.test.ts`];
 
+const MEMBERS = ['testNames: await renderTestNames', 'roughEdges: await renderRoughEdges', 'docsAndCode: await renderDocsAndCode', 'changelogTimeline: await renderChangelogTimeline']
+  .map((call) => `      ${call}(clonePath, pinned, deps, screen, consented, reader, bodies.read),\n`).join('');
 // [id, layer, file, old, new]
 const MUTANTS = [
   // The shared helpers.
@@ -26,12 +28,16 @@ const MUTANTS = [
   ['M7-manifest-reads-per-call', 'render', RENDER, '(own) => deriveManifestFacts({ entries, screen, consented, read: own })', '() => { const r = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(clonePath, \'.git\'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT }); return deriveManifestFacts({ entries, screen, consented, read: async (p) => (await r.readBlobs([p]))[0]! }); }'],
   // The check: manifests, tests, reference tables and harvests through one 1 MiB session; imports through their own 256 KiB one.
   ['M8-imports-at-1MiB', 'check', CHECK, '(imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports })', '(imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read })'],
-  ['M9-tests-at-256KiB', 'check', CHECK, "    const testNames = await deriveTestNames({ entries, screen, consented, read });\n    return { manifestFacts, importFacts, testNames };", "    const testNames = await withBodyReads(undefined, () => openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT), (t) => deriveTestNames({ entries, screen, consented, read: t }));\n    return { manifestFacts, importFacts, testNames };"],
+  ['M9-tests-at-256KiB', 'check', CHECK, "    const testNames = await deriveTestNames({ entries, screen, consented, read });\n    return { manifestFacts, importFacts, testNames };", "    const testNames = await withBodyReads(undefined, () => openBoundBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT), (t) => deriveTestNames({ entries, screen, consented, read: t }));\n    return { manifestFacts, importFacts, testNames };"],
   ['M10-import-session-shared-not-own', 'check', CHECK, 'const importFacts = await withBodyReads(undefined, () =>', 'const importFacts = await withBodyReads(read, () =>'],
-  ['M11-import-bound-1MiB', 'check', CHECK, 'openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT),', 'openBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT),'],
+  ['M11-import-bound-1MiB', 'check', CHECK, 'openBoundBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT),', 'openBoundBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT),'],
   ['M13-pack-reads-per-call', 'check', CHECK, 'const packInputs = { entries, screen, consented: checked.contentClasses, read: bodies.read };', "const packReader = (deps.openReader ?? openPinnedObjectReader)({ gitDir: path.join(subject.clone.path, '.git'), revision: pinned, maxObjectBytes: MANIFEST_BLOB_LIMIT });\n          const packInputs = { entries, screen, consented: checked.contentClasses, read: async (filePath: string) => (await packReader.readBlobs([filePath]))[0]! };"],
   ['M14-check-session-not-shared', 'check', CHECK, 'consented: checked.contentClasses, read: bodies.read,\n', 'consented: checked.contentClasses,\n'],
   ['M15-check-session-not-closed', 'check', CHECK, '      } finally {\n        await bodies.close();\n      }', '      } finally {\n        void bodies;\n      }'],
+  // R-BLOB-SESSIONS-1 finding 1: the close kept but moved out of its `finally`, so a read that throws leaks the session.
+  ['M16-own-close-outside-finally', 'helpers', BODIES, '  try { return await body(own.read); } finally { await own.close(); }', '  const result = await body(own.read);\n  await own.close();\n  return result;'],
+  ['M17-render-close-outside-finally', 'render', RENDER, '  try {\n    return {\n' + MEMBERS + '    };\n  } finally {\n    await bodies.close();\n  }\n}', '  {\n    const result = {\n' + MEMBERS + '    };\n    await bodies.close();\n    return result;\n  }\n}'],
+  ['M18-check-close-outside-finally', 'check', CHECK, '      } finally {\n        await bodies.close();\n      }', '      } finally {\n        void bodies;\n      }\n      await bodies.close();'],
   // Screening is unchanged and still refuses: the excluded-body arm.
   ['M12-excluded-body-admitted', 'screen', MEMBER, "if (screened.kind === 'excluded')", "if (screened.kind === ('never' as string))"],
 ];

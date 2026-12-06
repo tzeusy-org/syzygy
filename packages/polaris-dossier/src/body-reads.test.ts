@@ -229,6 +229,35 @@ describe('every single-blob member of a render and of a check reads through sess
     expect(JSON.stringify(shared)).toBe(JSON.stringify(alone));
   });
 
+  // R-BLOB-SESSIONS-1 finding 1: a read that throws still closes every session opened, shared or own.
+  it('closes every session when a read throws, in the render\'s shared members and in the check\'s two sessions', async () => {
+    const failing = (fail: string) => {
+      const tally = { sessions: 0, closed: 0 };
+      const openReader = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+        const inner = openPinnedObjectReader(options);
+        return { ...inner, openBlobSession: () => {
+          tally.sessions += 1;
+          const session = inner.openBlobSession!();
+          return {
+            readBlob: (p) => (p === fail ? Promise.reject(new Error('planted read failure')) : session.readBlob(p)),
+            close: () => { tally.closed += 1; return session.close(); },
+          };
+        } };
+      };
+      return { tally, openReader };
+    };
+    const render = failing('CHANGELOG.md');
+    await expect(renderBodyMembers(PACKED, HEAD, { openReader: render.openReader }, V2, BOTH, lister(PACKED))).rejects.toThrow('planted read failure');
+    expect(render.tally).toEqual({ sessions: 1, closed: 1 });
+    const entries = await lister(PACKED).listTree();
+    for (const fail of ['src/f1.ts', 'src/f0.test.ts']) {
+      const check = failing(fail);
+      await expect(deriveCheckBodyFacts({ clonePath: PACKED, pinned: HEAD, openReader: check.openReader, entries, screen: V2, consented: BOTH }))
+        .rejects.toThrow('planted read failure');
+      expect(check.tally, fail).toEqual({ sessions: 2, closed: 2 });
+    }
+  });
+
   it('each render member alone opens one reader and one session and calls readBlobs never', async () => {
     for (const member of [renderManifestFacts, renderTestNames, renderChangelogTimeline]) {
       const { tally, bounds, openReader } = counted();

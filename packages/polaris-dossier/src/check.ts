@@ -6,7 +6,7 @@ import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, s
 import { hasPillarForm, SESSION_ID_PATTERN } from './draft-schema.js';
 import { executionFlags } from './execution-flags.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
-import { openBodyReads, withBodyReads } from './body-reads.js';
+import { openBoundBodyReads, withBodyReads } from './body-reads.js';
 import { isoOf } from './iso-of.js';
 import type { Outcome } from './outcome.js';
 import { readRunRecord } from './run-record.js';
@@ -338,7 +338,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
       // The check's single-blob members (syzygy-5dhm.141): every 1 MiB-bound read below, the manifests, the test names, the reference
       // tables and the harvests, goes through one blob session of one reader bound at `MANIFEST_BLOB_LIMIT`, so the object store is opened
       // once for all of them; the TypeScript files keep a session of their own reader bound at `IMPORT_BLOB_LIMIT` (256 KiB).
-      const bodies = openBodyReads(deps.openReader, subject.clone.path, pinned, MANIFEST_BLOB_LIMIT);
+      const bodies = openBoundBodyReads(deps.openReader, subject.clone.path, pinned, MANIFEST_BLOB_LIMIT);
       try {
         ({ manifestFacts, importFacts, testNames } = await deriveCheckBodyFacts({
           clonePath: subject.clone.path, pinned, openReader: deps.openReader, entries, screen, consented: checked.contentClasses, read: bodies.read,
@@ -804,16 +804,16 @@ export function checkSalience(treeFacts: Pick<TreeFacts, 'facts' | 'unitsNotList
  * salience ranking of the top-unit advice alone). Each file is read alone through a blob session of a reader on the clone bound as before:
  * the manifests and test files through one session of a reader whose object bound is `MANIFEST_BLOB_LIMIT` (1 MiB), the TypeScript files
  * through a session of their own reader bound at `IMPORT_BLOB_LIMIT` (256 KiB), so a file over its bound is refused as it was. The 1 MiB
- * reads go through `read` where the caller shares one (the check shares it with the reference tables and harvests), else through a
- * session of their own. */
+ * reads go through `read` where the caller shares one (`checkSubject` always does, sharing it with the reference tables and harvests),
+ * else through a session of their own (the tests and the syzygy-5dhm.141 measurement call it without one). */
 export async function deriveCheckBodyFacts(inputs: {
   readonly clonePath: string; readonly pinned: string; readonly openReader: CheckDeps['openReader']; readonly entries: readonly TreeEntry[];
   readonly screen: DossierScreen; readonly consented: readonly string[] | null; readonly read?: (path: string) => Promise<VerifiedBlob>;
 }): Promise<{ readonly manifestFacts: ManifestFacts; readonly importFacts: ImportFacts; readonly testNames: TestNames }> {
   const { clonePath, pinned, openReader, entries, screen, consented } = inputs;
-  return withBodyReads(inputs.read, () => openBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT), async (read) => {
+  return withBodyReads(inputs.read, () => openBoundBodyReads(openReader, clonePath, pinned, MANIFEST_BLOB_LIMIT), async (read) => {
     const manifestFacts = await deriveManifestFacts({ entries, screen, consented, read });
-    const importFacts = await withBodyReads(undefined, () => openBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT),
+    const importFacts = await withBodyReads(undefined, () => openBoundBodyReads(openReader, clonePath, pinned, IMPORT_BLOB_LIMIT),
       (imports) => deriveImportFacts({ entries, screen, consented, manifestFacts, read: imports }));
     const testNames = await deriveTestNames({ entries, screen, consented, read });
     return { manifestFacts, importFacts, testNames };

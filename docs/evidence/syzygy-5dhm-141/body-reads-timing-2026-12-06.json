@@ -25,7 +25,7 @@
   "command": "npx tsx --conditions=source docs/evidence/syzygy-5dhm-141/body_reads_measure.mts <clone> 91277459f3efe4a8803c45533fc13311a894c22d <label> 3",
   "before": {
     "codeAt": "91277459f3efe4a8803c45533fc13311a894c22d",
-    "reads": "render: manifest facts, test names and the changelog timeline one readBlobs([path]) call per file, rough edges and docs and code through the syzygy-5dhm.138 session; check: three readers, one readBlobs([path]) call per file",
+    "reads": "render: manifest facts, test names and the changelog timeline one readBlobs([path]) call per file, rough edges and docs and code through the syzygy-5dhm.138 session; check: three readers, one readBlobs([path]) call per file; the before check timing ran the measure script's verbatim copy of the three inline readers checkSubject held at the subject commit, not checkSubject itself (R-BLOB-SESSIONS-1 finding 6)",
     "render": {
       "digests": {
         "changelogTimeline": "6ce806e717cae7c57c822a39e4e2e1601941e971a4262472c5a958ca3ea5d668",

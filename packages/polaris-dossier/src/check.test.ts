@@ -1625,6 +1625,28 @@ describe('check: the command', () => {
     expect(byRevision(JSON.stringify(viaSessions))).toBe(byRevision(JSON.stringify(perCall)));
   });
 
+  // R-BLOB-SESSIONS-1 finding 1: a table read that throws still closes the check's shared 1 MiB session.
+  it('closes the shared 1 MiB session when a reference-table read throws (syzygy-5dhm.141)', async () => {
+    const tally = { sessions: [] as (number | undefined)[], closed: 0 };
+    const failing = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const inner = withNav(options);
+      return { ...inner, algorithm: inner.algorithm,
+        openBlobSession: () => {
+          tally.sessions.push(options.maxObjectBytes);
+          return {
+            readBlob: async (p: string) => { if (p === 'cmd/get.json') throw new Error('planted read failure'); return (await inner.readBlobs([p]))[0]!; },
+            close: async () => { tally.closed += 1; },
+          };
+        } } as PinnedObjectReader;
+    };
+    const run = await briefedRun();
+    writeDraft(run, valid());
+    await expect(checkDraft(run, {}, navDeps({ openReader: failing, shapePacks: injectedPackSet([{ ...harvestPack, recognizers: commandPack.recognizers }]) })))
+      .rejects.toThrow('planted read failure');
+    expect(tally.sessions).toEqual([1024 * 1024, 256 * 1024]);
+    expect(tally.closed).toBe(2);
+  });
+
   it('carries the Unknown harvests member where the tree cannot be listed and the pack set declares a harvester', async () => {
     const run = await briefedRun();
     let listings = 0;

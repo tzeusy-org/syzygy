@@ -36,7 +36,7 @@ import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './ex
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
 import { GitObjectReadRefusal, openPinnedObjectReader, type PinnedObjectReader, type TreeEntry, type VerifiedBlob } from './git-object-reader.js';
-import { openBodyReads as openBoundBodyReads, withBodyReads, type BodyReads } from './body-reads.js';
+import { openBoundBodyReads, withBodyReads, type BodyReads } from './body-reads.js';
 import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type ManifestFacts } from './manifest-facts.js';
 import { importFactsDigest } from './import-facts.js';
 import { topUnitCoverage, withTopUnitCoverage } from './top-unit-coverage.js';
@@ -267,6 +267,8 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
       run, revision: draftRev.revision, pinned, repositoryId: subject.repository.repositoryId, reader, isSecretPath: secretPathOf(screen),
       policy: (deps.currencyPolicy ?? (() => readCurrencyPolicy(deps.sources.recordsRoot)))(),
     }),
+    // Its own 1 MiB session, not the one `renderBodyMembers` opens later: the maps are read at one of two points (before the draft's bases
+    // for a v15 draft, after them otherwise), so sharing would hold a session open across the steps between.
     manifestFacts: await renderManifestFacts(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader),
   });
   // A v15 draft's bases (version 2.35) are drawn from the maps as this render derives them, so for it alone the maps are read before the
