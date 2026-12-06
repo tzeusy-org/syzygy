@@ -18,6 +18,8 @@ import { REVISION_FILE, RUN_LAYOUT } from './state-directory.js';
 import { isoOf } from './iso-of.js';
 import { RUN_TREE_BOUNDS, isMissingEntry, readBoundedText } from './run-tree-read.js';
 import { agentHome, agentsRoot, readRecord } from './run-dir.js';
+import { credentialRemovalLine, removeAgentCredential, type CredentialRemoval } from './agent-credential.js';
+import { SESSION_ROLES } from './session-usage.js';
 
 /** `syzygy polaris <url>`: the one-command dossier run, stated by the adopted REQ-polaris-generation-048 ("Declared URL dossier
  * supervisor"; first built from the one-command-run candidates of `polaris-dossier-one-command-run/` as a prototype under owner direction
@@ -275,9 +277,10 @@ function stop(options: Options): number {
   const state = readState(options.stateRoot, options.run!);
   if (state === null) return refuse(`no launched run ${options.run} under ${options.stateRoot}`);
   if (tmuxHas(state.tmuxSession)) spawnSync('tmux', ['kill-session', '-t', state.tmuxSession], { stdio: 'ignore' });
+  const removals = endRoleSessions(state.run, state.tmuxSession);
   state.stopped ??= new Date().toISOString();
   saveState(options.stateRoot, state);
-  process.stdout.write(`Stopped run ${state.runId}; every session it started has ended.\n  resume: syzygy polaris --resume ${state.runId}\n`);
+  process.stdout.write(`Stopped run ${state.runId}; every session it started has ended.\n  ${credentialRemovalLine(removals)}\n  resume: syzygy polaris --resume ${state.runId}\n`);
   return 0;
 }
 
@@ -331,6 +334,9 @@ async function supervise(options: Options, ports: CliPorts): Promise<number> {
   saveState(options.stateRoot, state);
   const brokers = new Map<ViewRole, Broker>();
   const onExit = (): void => {
+    // The window is going away, so a copy left behind is reported on stderr, where the operator's terminal or log still sees it.
+    const removals = endRoleSessions(state.run, state.tmuxSession);
+    if (removals.some((removal) => removal.outcome === 'failed')) process.stderr.write(`syzygy polaris: ${credentialRemovalLine(removals)}\n`);
     state.stopped ??= new Date().toISOString();
     saveState(options.stateRoot, state);
     for (const broker of brokers.values()) broker.close();
@@ -338,12 +344,24 @@ async function supervise(options: Options, ports: CliPorts): Promise<number> {
   };
   process.on('SIGHUP', onExit); process.on('SIGTERM', onExit); process.on('SIGINT', onExit);
 
-  for (const plan of state.sessions) {
-    const launched = launchSession(options, ports, state, plan, brokers, screen);
-    if (typeof launched === 'string') return fail(launched);
+  // A launch that refuses or throws, and an error in the loop, end the sessions already started and remove their credential copies.
+  let launchRefusal: string | null = null;
+  try {
+    for (const plan of state.sessions) {
+      launchRefusal = launchSession(options, ports, state, plan, brokers, screen);
+      if (launchRefusal !== null) break;
+    }
+    if (launchRefusal === null) {
+      saveState(options.stateRoot, state);
+      return await loop(options, ports, state, screen);
+    }
+  } catch (cause) {
+    const removals = endRoleSessions(state.run, state.tmuxSession);
+    if (removals.some((removal) => removal.outcome === 'failed')) process.stderr.write(`syzygy polaris: ${credentialRemovalLine(removals)}\n`);
+    throw cause;
   }
-  saveState(options.stateRoot, state);
-  return loop(options, ports, state, screen);
+  screen.event(credentialRemovalLine(endRoleSessions(state.run, state.tmuxSession)));
+  return fail(launchRefusal);
 }
 
 /** What the supervisor's clone step runs, injectable for a test: git, and the file system around the clone path. */
@@ -551,6 +569,20 @@ function prepareAgentHome(run: string, role: ViewRole, cwd: string, clone: strin
   const seedFile = path.join(config, '.claude.json');
   if (!fs.existsSync(seedFile)) fs.writeFileSync(seedFile, JSON.stringify(seed, null, 2), { mode: 0o600 });
   return home;
+}
+
+/** End every role session of a run and then remove each role home's credential copy (syzygy-7enq). Called on every way a supervised
+ * run ends: the loop's end (closed, deadline, blocked or refused), a launch that fails, an error in the loop, a signal to the supervisor
+ * and `--stop`. Each window is killed before the copies go, so no session is left running without its credential file; only the
+ * credential file goes, so the transcripts the session-usage reader needs stay (close has already read them; status and render read
+ * them again). A later `--resume` copies the credential afresh when it relaunches a role (`prepareAgentHome`). */
+export function endRoleSessions(run: string, tmuxSession: string, kill: (target: string) => void = killWindow): CredentialRemoval[] {
+  for (const role of SESSION_ROLES) kill(`${tmuxSession}:${role}`);
+  return SESSION_ROLES.map((role) => removeAgentCredential(run, role));
+}
+
+function killWindow(target: string): void {
+  spawnSync('tmux', ['kill-window', '-t', target], { stdio: 'ignore' });
 }
 
 function prepareShim(run: string): string {
@@ -945,7 +977,7 @@ async function loop(options: Options, ports: CliPorts, state: SupervisorState, s
     ]);
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
-  for (const role of ['author', 'inventory', 'fidelity', 'design'] as const) spawnSync('tmux', ['kill-window', '-t', `${state.tmuxSession}:${role}`], { stdio: 'ignore' });
+  screen.event(credentialRemovalLine(endRoleSessions(run, state.tmuxSession)));
   screen.event(`run ended: ${phase}`);
   screen.draw(endScreen(state.runId, run, phase, state.done !== undefined));
   await new Promise(() => { /* keep the window */ });

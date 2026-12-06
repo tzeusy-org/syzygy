@@ -18,5 +18,7 @@ write no file yourself. Otherwise:
   from here, with the kind your prompt names, until it validates.
 - newcomer reader (a review kind): the same, but answer the packet's
   questions from its pages alone, citing each page section you used, and
-  never from anything you already know about the project. Your answers
+  never from anything you already know about the project. Answer each
+  question from its own read (30 seconds, 5 minutes or everything), using
+  the packet's copy of a page at that read where it has one. Your answers
   are advice and never decide readiness.

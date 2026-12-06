@@ -25,6 +25,7 @@ import { LOCAL_CSS, LOCAL_MACHINE_VIEW, anchorAttributes, anchorDetails, disclos
 import { SHAPE_CSS, shapeLegend, shapeOfType, type ShapeName } from './dossier-element-shapes.js';
 import { ACCOUNT_PART_PATHS, ACCOUNT_REPORT, REPORT_CSS, reportIdentifiers, reportLead, reportList, reportPart, reportPartId } from './dossier-report.js';
 import { QUANTITATIVE_CHART_CSS, quantitativeChartMarkup } from './dossier-quantitative.js';
+import { PROFILE_FLAMEGRAPH_CSS, profileFlamegraphsMarkup } from './dossier-flamegraph.js';
 import { DRAFT_PREVIEW_CSP_META, DRAFT_PREVIEW_CSS, MARKING_LABEL, escapeHtml as escape } from './draft-preview.js';
 import { assertInertSvg } from './svg-inert.js';
 import { citationLabel, drawSourceLines, rangesOnSource, sourceByteRange, sourceLines, type CitationRange, type SourceHighlight } from './dossier-source-lines.js';
@@ -317,8 +318,6 @@ export const DOSSIER_THEME_CSS = `:root{--void:${tokens.dark.canvas};--panel:${t
   + `border-radius:${tokens.radius.panel};padding:${tokens.spacing.cardInset} ${tokens.spacing.standard}}.pole-map>ol>li>a{font-weight:${tokens.type.strongWeight};`
   + `font-size:${tokens.type.poleHeading}}.pole-map>ol>li>ul{margin:${tokens.spacing.compact} ${tokens.spacing.none} ${tokens.spacing.none};padding-left:${tokens.spacing.listInset};`
   + `font-size:${tokens.type.poleMap}}`
-  + `.contents li[data-hue]>a::before{content:"";display:inline-block;width:${tokens.length.poleMarker};height:${tokens.length.poleMarker};border-radius:${tokens.radius.circle};`
-  + `background:var(--accent);margin-right:${tokens.spacing.markerGap};vertical-align:${tokens.type.middleMarkerAlign}}`
   + '.pole-map,.about-this-run>summary{font-family:var(--font-serif)}.legend-line{border-top-color:var(--muted)}'
   + `li.card{background:var(--accent-tint);border-top:${tokens.line.emphasis} solid var(--accent)}th{background:color-mix(in srgb,var(--accent) ${tokens.mix.tableHeading},var(--panel))}`
   + `ol.steps>li::before{border-color:var(--accent);background:var(--accent-tint)}.eyebrow{color:var(--accent)}`
@@ -1062,6 +1061,19 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const architectureWidths = new Set<number>();
   const chartView = local?.quantitativeCharts;
   const quantitative = new Map((withheld ? [] : chartView?.figures ?? []).map((chart) => [chart.id, chart]));
+  const flamegraphView = withheld ? undefined : local?.profileFlamegraphs;
+  const flamegraphsOn = (from: string, kind: 'section' | 'pillar', target: string): string => {
+    if (flamegraphView === undefined) return '';
+    const { home } = flamegraphView;
+    if (home.kind !== kind || home.target !== target) return '';
+    if (flamegraphView.state === 'drawn') {
+      for (const figure of flamegraphView.figures) {
+        drawnFigures.add(figure.id);
+        figureHomes.push({ id: figure.id, title: figure.caption, home: { page: from, fragment: 'figure-' + figure.id, label: 'Figure' } });
+      }
+    }
+    return profileFlamegraphsMarkup(flamegraphView);
+  };
   const diagram = (from: string, asDrafted: DraftDiagram, index: number, asHero = false): string => {
     if (asDrafted.disposition.kind !== 'produced') return notice(from, asDrafted.id, asDrafted.disposition, asHero);
     const chart = quantitative.get(asDrafted.id);
@@ -1484,15 +1496,14 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const referenceLinks = [...(testNames === undefined ? [] : [TEST_NAMES_PAGE]), ...(roughEdges === undefined ? [] : [ROUGH_EDGES_PAGE]), ...(docsAndCode === undefined ? [] : [DOCS_AND_CODE_PAGE]), ...(releaseTimeline === undefined ? [] : [CHANGELOG_TIMELINE_PAGE]), ...(cliffs === undefined ? [] : [CLIFFS_PAGE]), ...(salience === undefined ? [] : [SALIENCE_PAGE]), ...(sizeCoverage === undefined ? [] : [SIZE_COVERAGE_PAGE]), ...(atlasPages === undefined ? [] : [ATLAS_PAGE])];
   const findingLinks = local === undefined ? [] : [{ path: FIND_BY_TASK_PAGE, title: 'Find by task' }, { path: NAME_INDEX_PAGE, title: 'Index' }];
   const readingGroups = [
-    ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [], hue: null })),
+    ...[overview, ...findingLinks].map(link => ({ title: link.title, link, dives: [] })),
     ...poles.map(pole => ({
       title: pole.label,
       link: pole.path === null ? null : { path: pole.path, title: pole.label },
       dives: diveLinks.filter(dive => pole.sections.includes(dive.sectionId)),
-      hue: pole.hue,
     })),
-    ...[contentsLink, ...standaloneDives, glossaryLink, sourceIndexLink, ...(maps === undefined ? [] : COMPUTED_MAPS), ...referenceLinks]
-      .map(link => ({ title: link.title, link, dives: [], hue: null })),
+    ...[...(local === undefined ? [contentsLink] : []), ...standaloneDives, glossaryLink, sourceIndexLink, ...(maps === undefined ? [] : COMPUTED_MAPS), ...referenceLinks]
+      .map(link => ({ title: link.title, link, dives: [] })),
   ];
   // How the dossier was made stays apart from its subject. The appendix is the last page of the reading order.
   const reportLinks = [...(hasAccountReport ? [ACCOUNT_REPORT] : []), ...standaloneLocalPages, { path: 'size-report.html', title: 'Size report' }, ...(local === undefined ? [] : [{ path: APPENDIX, title: 'Appendix' }])];
@@ -1507,7 +1518,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     if (group.link === null && group.dives.length === 0) return '';
     const label = group.link === null ? escape(group.title) : navigationLink(from, group.link);
     const dives = group.dives.length === 0 ? '' : `<ol class="pole-dive-links">${navigationItems(from, group.dives)}</ol>`;
-    return `<li${poleHueAttr(group.hue)}>${label}${dives}</li>`;
+    return `<li>${label}${dives}</li>`;
   }).join('');
   const nav = (from: string): string => `<span class="eyebrow">${escape(title)}</span><ol>${sidebarItems(from)}${reviewReport(from)}`;
   const readingOrder = [...readingGroups.flatMap(group => [...(group.link === null ? [] : [group.link]), ...group.dives]), ...reportLinks];
@@ -1593,7 +1604,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
   const add = (path: string, depth: number, pageTitle: string, main: string | (() => { markup: string; styles: string }), mapCss = ''): void => {
     pageTitles.set(path, pageTitle);
     const draw = (markup: string, styles: string): string =>
-      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${shapePages.has(path) ? SHAPE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
+      page(`${pageTitle} — ${title}`, path, nav(path), legended(path, markup), chrome, `${figureKindsCss(figurePages.has(path), containmentPages.has(path), [...(stateWidths.get(path) ?? [])])}${htmlFiguresCss(htmlFigurePages.get(path))}${markup.includes(QUESTION_SPAN_OPEN) ? FIGURE_QUESTION_CSS : ''}${markup.includes('class="quantitative-chart"') ? QUANTITATIVE_CHART_CSS : ''}${markup.includes('class="profile-flamegraph"') || markup.includes('class="profile-flamegraph-omitted"') ? PROFILE_FLAMEGRAPH_CSS : ''}${basePages.has(path) ? BASE_FIGURE_CSS : ''}${shapePages.has(path) ? SHAPE_CSS : ''}${figureLayerCss(walkPages.has(path), zoomPages.has(path), heroPolePages.has(path))}${codeFramePages.has(path) ? CODE_FRAME_CSS : ''}${depthPages.has(path) ? DEPTH_CSS : ''}${ribbon(path) === '' ? '' : RIBBON_CSS}${analogyPages.has(path) ? ANALOGY_CSS : ''}`, styles, subsectionPages.has(path));
     if (typeof main === 'string' && local?.runningExample !== undefined && narrative(path)) { files.set(path, ''); deferredNarrative.set(path, () => draw(main, mapCss)); }
     else if (typeof main === 'string') files.set(path, draw(main, mapCss));
     else {
@@ -1646,7 +1657,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const figures = draft.diagrams.map((d, i) => (d.home === undefined || (d.home.kind === 'deep-dive' && !deepPaths.has(d.home.id))) && d.sectionId === section.id
       ? depthOf('figures', 2, diagram(from, d, i), d.disposition.kind !== 'produced') : '').join('')
       // A v26 deployment page with no placement of its own (version 2.77): the deployment view, after the figures whose home it is.
-      + deploymentOn('section', section.id);
+      + deploymentOn('section', section.id)
+      + flamegraphsOn(from, 'section', section.id);
     const dives = draft.deepDives.filter(dive => dive.sectionId === section.id).map(dive => dive.disposition.kind === 'produced'
       ? `<li><a href="${escape(href(from, deepPaths.get(dive.id)!))}">Explore: ${escape(dive.title)}</a></li>` : `<li>${notice(from, dive.id, dive.disposition)}</li>`).join('');
     // An operator-agent section leads with its diagrams (syzygy-mea.10.4); the provider mode's bytes are pinned, so its figures follow.
@@ -1718,7 +1730,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
         content = claim('p', identity, 'unknown', `${escape(row.reason)} ${marking('unknown')}`, '',
           row.reason === 'Reason withheld' ? 'excluded-content' : 'missing-evidence');
       }
-      return `<li data-pillar-id="${escape(row.id)}" data-pillar-disposition="${row.disposition}"><h3>${escape(row.title)}</h3>${content}</li>`;
+      const flamegraphs = row.id === 'performance-and-cost' ? flamegraphsOn(from, 'pillar', 'performance-and-cost') : '';
+      return `<li data-pillar-id="${escape(row.id)}" data-pillar-disposition="${row.disposition}"><h3>${escape(row.title)}</h3>${content}${flamegraphs}</li>`;
     }).join('');
     return `<section id="pillar-map" data-reading-level="1"><h2>Pillar map</h2><ol>${rows}</ol></section>`;
   };
@@ -1754,6 +1767,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const disclosure = reason === null ? '' : `<p>${mapReason(reason)}</p>`;
     return `<section aria-labelledby="system-map" data-system-map-state="${state}"><h2 id="system-map">System map</h2>${disclosure}</section>`;
   };
+  const overviewComputedMaps = maps === undefined ? ''
+    : `<nav class="overview-computed-maps" aria-label="Computed maps"><h2>Computed maps</h2><ol>${COMPUTED_MAPS.map(m => `<li><a href="${m.path}">${m.title}</a></li>`).join('')}</ol></nav>`;
   // Claim ids are unique across the dossier, so each page's banner carries its own.
   const bannerFor = (claimId: string): string => stop === null ? '' : claim('aside', claimId, 'unknown',
     `<strong>Incomplete dossier.</strong> The run stopped (${escape(stop.shown)}) ${stop.lastStage === null ? 'before any stage completed' : `after the ${escape(stop.lastStage)} stage`}${view.drafted && view.review === null ? '; no fidelity review covers this draft, so every generated sentence is Unknown' : ''}. ${marking('unknown')}`,
@@ -1764,7 +1779,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const policy = claim('aside', 'draft-layer/policy-state', 'unknown',
       `<strong>The draft layer is Unknown (unconsented-source-or-provider).</strong> No part of the agent's draft is shown: under the owner's reading of RFC7-20 an operator-computed draft renders only while every condition holds, and ${why.length === 1 ? 'one does' : `${why.length} do`} not. ${marking('unknown')}<ul class="item-details">${why.map(reason => `<li>${escape(reason)}</li>`).join('')}</ul> The source pages Syzygy read and screened, and how this run was made, remain readable.`,
       ' class="policy-state" data-unknown-reason="unconsented-source-or-provider"', 'unconsented-source-or-provider');
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${systemMapNotice()}${derivedRegion}`);
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Draft layer Unknown</span><h1>${escape(title)}</h1>${policy}</header>${systemMapNotice()}${overviewComputedMaps}${derivedRegion}`);
   } else {
     termsShown.clear();
     place = 'Overview';
@@ -1791,7 +1806,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const architectureCss = systemMap === undefined ? '' : ARCHITECTURE_CSS + [...architectureWidths].map(architectureWidthQuery).join('');
     const overviewFigures = overviewDrawn === '' ? '' : `<section id="overview-figures" data-reading-level="1" data-topics="">${overviewDrawn}</section>`;
     const legacyPillars = local?.pillars?.kind === 'legacy' ? '<p>Pillars not accounted</p>' : '';
-    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`, architectureCss);
+    add(from, 0, 'Overview', `<header data-reading-level="0"><span class="eyebrow">Polaris · Editorial draft</span><h1>${escape(draft.title)}</h1>${banner}${introduction}${overviewQuestions}${legacyPillars}</header>${overviewFigures}${overviewComputedMaps}${poleMap}${pillarMap()}${sections}${missingList}${derivedRegion}`, architectureCss);
   }
 
   // --- find by task (the index-and-task-routes change): the draft's task routes, right after the overview in the reading order. A step is a claim block and
@@ -1868,10 +1883,12 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     add(path, 1, dive.title, `<section id="deep-dive-${escape(dive.id)}" data-reading-level="2"${topicAttr(dive.id)}${sectionHue(dive.sectionId)}><span class="eyebrow">Deep dive · <a href="${escape(sectionHref(path, parent.id))}">${escape(parent.title)}</a></span><h1>${escape(dive.title)}</h1>${bannerFor(`run-stopped/dive/${dive.id}`)}${diveFigures}${dive.paragraphs.map(b => block(path, b)).join('')}</section>`);
   }
 
-  // --- contents
-  const contents = `<ol>${local === undefined ? '' : `<li><a href="${FIND_BY_TASK_PAGE}">Find by task</a></li><li><a href="${NAME_INDEX_PAGE}">Index</a></li>`}${(withheld ? [] : draft.sections).map(section => `<li><a href="${escape(sectionHref('contents.html', section.id))}">${escape(section.title)}</a>${draft.deepDives.some(dive => dive.sectionId === section.id && deepPaths.has(dive.id))
-    ? `<ol>${draft.deepDives.filter(dive => dive.sectionId === section.id && deepPaths.has(dive.id)).map(dive => `<li><a href="${escape(href('contents.html', deepPaths.get(dive.id)!))}">${escape(dive.title)}</a></li>`).join('')}</ol>` : ''}</li>`).join('')}<li><a href="glossary.html">Glossary</a></li><li><a href="sources/index.html">Sources</a></li>${maps === undefined ? '' : COMPUTED_MAPS.map(m => `<li><a href="${m.path}">${m.title}</a></li>`).join('')}${referenceLinks.map(link => `<li><a href="${link.path}">${link.title}</a></li>`).join('')}${local === undefined ? `${reportItems('contents.html')}</ol>` : `</ol><h2 id="about-this-run">${ABOUT_THIS_RUN}</h2><p>How this dossier was made, apart from what it says about the project.</p><ol>${reportItems('contents.html')}</ol>`}`;
-  add('contents.html', 1, 'Contents', `<section id="contents"><h1>Contents</h1>${contents}</section>`);
+  // --- contents (provider mode only; in operator-agent mode the persistent navigation provides the contents)
+  if (local === undefined) {
+    const contents = `<ol>${draft.sections.map(section => `<li><a href="${escape(sectionHref('contents.html', section.id))}">${escape(section.title)}</a>${draft.deepDives.some(dive => dive.sectionId === section.id && deepPaths.has(dive.id))
+      ? `<ol>${draft.deepDives.filter(dive => dive.sectionId === section.id && deepPaths.has(dive.id)).map(dive => `<li><a href="${escape(href('contents.html', deepPaths.get(dive.id)!))}">${escape(dive.title)}</a></li>`).join('')}</ol>` : ''}</li>`).join('')}<li><a href="glossary.html">Glossary</a></li><li><a href="sources/index.html">Sources</a></li>${reportItems('contents.html')}</ol>`;
+    add('contents.html', 1, 'Contents', `<section id="contents"><h1>Contents</h1>${contents}</section>`);
+  }
 
   // --- glossary: inventory terms, each an Inferred claim; for an operator-agent run, the understanding record's terminology
   const entries = local !== undefined ? [] : (view.inventory as { entries?: unknown } | null)?.entries;
@@ -2118,6 +2135,7 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
       title,
       draftLayer: local.draftLayer,
       ...(chartView === undefined || withheld ? {} : { quantitativeCharts: chartView }),
+      ...(flamegraphView === undefined ? {} : { profileFlamegraphs: flamegraphView }),
       ...(pillarRows === undefined ? {} : { pillars: pillarRows.map(row => ({
         ...row, marking: row.disposition === 'unknown' ? 'unknown' : 'inferred',
       })) }),

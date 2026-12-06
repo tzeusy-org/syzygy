@@ -32,6 +32,35 @@ addition, followed by the declared-source five-requirement replacement recorded 
 [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), A-4.
 These are separate from the five.
 
+[Observed] For Polaris generator work activity (REQ-polaris-generation-028),
+RFC8-13 and RFC8-16 now supply the predicate for an effective bound with
+no admissible timed worker signal. Preserve the tracker claim and report
+`activity-undetermined` with the missing-signal reason and observation
+route. The frozen `WORK-STATE-CONTRACT.md` lines 71–78 say the case still
+has no accepted fallback and refuse on that basis. The frozen
+`CAPABILITY-COVERAGE.md` lines 48–52 call the case explicitly unresolved.
+Both statements are superseded for this input by the installed predicate.
+[Current clauses](../.syzygy/governance/contracts/rfcs/RFC-0008/state-vocabulary-and-cost.md#36-activity-and-liveness)
+[Work-state contract, lines 71–78](changes/polaris-manifesto-generation/WORK-STATE-CONTRACT.md#L71-L78)
+[Capability coverage, lines 48–52](changes/polaris-manifesto-generation/CAPABILITY-COVERAGE.md#L48-L52).
+
+[Observed] `APPLICABILITY-DECISIONS.md` lines 34–40 record a separate
+unperformed draft and supply no reviewed N/A. The conditional refusal in
+`EXECUTION-PHASES.md` lines 41–56 and REQ-polaris-generation-028 still
+applies when the selected profile cannot derive its required live work
+view. Live profile admission still requires an effective mapping and
+implemented support for the case. Without either, refuse before
+commission, scheduler or provider effects. Phase A remains mechanics
+exercised with fixtures, without a live work-state consumer or effect.
+[Unknown] Implementation support in a selected live profile requires
+profile-specific evidence. `syzygy-oj20.6` carries reconciliation of the
+frozen companion statements and the existing accounting and commission
+wording under CC-IMPACT-6.
+[Applicability decisions, lines 34–40](changes/polaris-manifesto-generation/APPLICABILITY-DECISIONS.md#L34-L40)
+[Execution phases, lines 41–56](changes/polaris-manifesto-generation/EXECUTION-PHASES.md#L41-L56)
+[REQ-polaris-generation-028](changes/polaris-manifesto-generation/specs/polaris-generation/spec.md#L1596-L1615)
+[Impact record](../docs/launch-gate/trajectory/READINESS-REPAIR-IMPACT.md#affected-or-previously-lagging).
+
 | Directory | What it specifies | State | First act · latest binding outcome |
 |---|---|---|---|
 | [`project-registration-and-honest-shape-visibility`](changes/project-registration-and-honest-shape-visibility) | Capability 1 — project registration and honest shape visibility | **Adopted 2026-08-20, and implemented.** Amend only through CC-REV-2. *(Marked 2026-10-15: CAP1-REQ-011 and CAP1-REQ-046 are fully replaced by the adopted overlay `cap1-trusted-bootstrap-consent` v1.0, row below; their amended text is not yet implemented.)* | [`CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md`](../.syzygy/governance/decisions/CAPABILITY-1-SPECIFICATION-ADOPTION-ACT.md) · [`CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md`](../.syzygy/governance/decisions/CAPABILITY-1-READABILITY-SUCCESSOR-ACT.md) (2026-09-29) |
@@ -136,7 +165,9 @@ These are separate from the five.
 | [`dossier-checked-ask`](changes/dossier-checked-ask) | One bounded checked answer for a supported operator-local dossier run. | **Agent adoption** A-391 in [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), tag `polaris-dossier-checked-ask-v2.96`. | [Semantic delta](changes/dossier-checked-ask/SEMANTIC-DELTA.md) |
 | [`dossier-review-reports`](changes/dossier-review-reports) | A combined report for freshly issued expanded local dossiers and preserved layouts for saved runs. | **Agent adoption** A-392 in [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), tag `polaris-dossier-review-reports-v2.97`. | [Semantic delta](changes/dossier-review-reports/SEMANTIC-DELTA.md) |
 | [`dossier-newcomer-probe`](changes/dossier-newcomer-probe) | A site-only newcomer reader session answers the seven frozen questions with page locations; advice only, ungraded. | **Agent adoption** A-399 in [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), tag `polaris-dossier-newcomer-probe-v2.82`. | [Semantic delta](changes/dossier-newcomer-probe/SEMANTIC-DELTA.md) |
-| [`dossier-shape-vocabulary`](changes/dossier-shape-vocabulary) | Shape vocabulary 2.81: one table maps each model element type to one shape (a store a cylinder, an external system a box in a dash-dot frame, a module the rounded box), drawn by every figure kind that draws a model element within the rounded box's bounds; each figure drawing any other shape carries a shape legend generated from the table for exactly the shapes it draws; figures of no model, the overview architecture hero and the provider mode keep their bytes. | **Agent adoption** A-409 in [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), tag `polaris-dossier-shape-vocabulary-v2.81`. | [Semantic delta](changes/dossier-shape-vocabulary/SEMANTIC-DELTA.md) |
+| [`dossier-newcomer-depth`](changes/dossier-newcomer-depth) | Each newcomer question carries a reading depth, and counted answers are reported by read; grading unchanged. | **Agent adoption** A-409 in [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), tag `polaris-dossier-newcomer-depth-v2.98`. | [Semantic delta](changes/dossier-newcomer-depth/SEMANTIC-DELTA.md) |
+| [`dossier-page-chrome`](changes/dossier-page-chrome) | Operator-agent mode omits `contents.html`, links computed maps on the overview below the system map, removes status-like `data-hue` dots from nav items, sets `.review-status` gap to the section-break token, and flags status-like nav colour in design review criteria; provider mode unchanged. | **Agent adoption** A-413 in [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), tag `polaris-dossier-page-chrome-v2.99`. | [Semantic delta](changes/dossier-page-chrome/SEMANTIC-DELTA.md) |
+| [`dossier-profile-flamegraphs`](changes/dossier-profile-flamegraphs) | Render committed profile data (collapsed stacks, pprof text, speedscope JSON) as static inert SVG icicle flamegraphs on performance-and-cost under bounded parsing and SEC-5 screening, or omit with reason. | **Agent adoption** A-414 in [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md), tag `polaris-dossier-profile-flamegraphs-v2.100`. | [Semantic delta](changes/dossier-profile-flamegraphs/SEMANTIC-DELTA.md) |
 | [`polaris-omission-advice-screening`](changes/polaris-omission-advice-screening) | Draft REQ-polaris-generation-034 change to withhold secret-matching omission advice identifiers, count them in each list, and report Unknown when screening is unavailable | **Candidate.** Agent adoption and implementation pending | [Draft semantic delta](changes/polaris-omission-advice-screening/SEMANTIC-DELTA.md) |
 | [`polaris-lexical-import-report`](changes/polaris-lexical-import-report) | Draft explicit TypeScript lexical-import assessment for the operator-agent check report using already admitted pinned bytes | **Superseded** by `dossier-import-facts`, never adopted; kept as history | [Draft semantic delta](changes/polaris-lexical-import-report/SEMANTIC-DELTA.md) |
 | [`polaris-source-example-advice`](changes/polaris-source-example-advice) | One immediate advisory for a known absent code selection in a supported operator-agent draft. | `A-334` in [AGENT-ADOPTIONS.md](../.syzygy/governance/decisions/AGENT-ADOPTIONS.md) applies when the exact version tag is verified, `polaris-dossier-source-example-advice-v2.36` | [Semantic delta](changes/polaris-source-example-advice/SCREENING-SUCCESSOR-DELTA.md) |

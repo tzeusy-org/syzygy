@@ -94,9 +94,10 @@ describe('the infrastructure map (infrastructure recognizers)', () => {
     expect(page).not.toContain('<figure');
     expect(page).not.toContain('.map-forms');
     expect(page).not.toContain('<script');
-    // The region's line and the contents page link it fourth; machine.json holds its facts and file entries exactly as the member does.
+    // The overview and persistent nav link it fourth; machine.json holds its facts and file entries exactly as the member does.
+    expect(files.get('index.html')).toContain('<nav class="overview-computed-maps" aria-label="Computed maps"><h2>Computed maps</h2><ol><li><a href="maps/directories.html">Directory map</a></li><li><a href="maps/units.html">Unit map</a></li><li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol></nav>');
     expect(files.get('index.html')).toContain('<p class="derived-maps">Computed maps: <a href="maps/directories.html">Directory map</a> · <a href="maps/units.html">Unit map</a> · <a href="maps/ci.html">CI pipeline map</a> · <a href="maps/infrastructure.html">Infrastructure map</a>.</p></section>');
-    expect(files.get('contents.html')).toContain('<li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol>');
+    expect(files.get('index.html')).toContain('<li><a href="maps/ci.html">CI pipeline map</a></li><li><a href="maps/infrastructure.html">Infrastructure map</a></li></ol>');
     const machine = JSON.parse(files.get('machine.json')!);
     const m = scenarioMember() as Extract<LocalManifestFacts, { state: 'derived' }>;
     expect(machine.computedMaps.infrastructure).toEqual({ figures: 0, facts: m.facts, files: [file('compose.yaml', 8), file('Makefile', 1)] });

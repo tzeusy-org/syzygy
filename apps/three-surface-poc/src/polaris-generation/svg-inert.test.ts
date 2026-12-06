@@ -112,6 +112,23 @@ describe('assertInertSvg allow-list boundary', () => {
     }
   });
 
+  it('keeps committed-profile flamegraph attributes inert and narrowly formed', () => {
+    const withFrame = (attrs: string): string => beforeClose('<g ' + attrs + '><rect x="8" y="8" width="100" height="26"></rect></g>')(valid);
+    const good = 'data-flamegraph-frame="flamegraph-1-frame-1" data-flamegraph-module-slot="2" data-flamegraph-depth="1" data-flamegraph-weight="50" data-flamegraph-share="50.0"';
+    expect(() => assertInertSvg(withFrame(good))).not.toThrow();
+    for (const bad of [
+      'data-flamegraph-frame="flamegraph-0-frame-1"',
+      'data-flamegraph-frame="free text"',
+      'data-flamegraph-module-slot="7"',
+      'data-flamegraph-depth="-1"',
+      'data-flamegraph-weight="-5"',
+      'data-flamegraph-share="1e2"',
+      'onclick="alert(1)"',
+    ]) {
+      expect(() => assertInertSvg(withFrame(bad)), bad).toThrow('unsafe-svg');
+    }
+  });
+
   it('refuses non-SVG input outright', () => {
     for (const input of ['', '<g></g>', 'text', '<svg xmlns="http://www.w3.org/2000/svg"/>']) {
       expect(() => assertInertSvg(input)).toThrow('unsafe-svg');

@@ -767,13 +767,7 @@ describe('render', () => {
         expect(folded.endsWith('</ol></details>'), file).toBe(true);
       }
     }
-    const contents = files.get('contents.html')!.split('<section id="contents">')[1]!.split('</section>')[0]!;
-    const heading = contents.indexOf('<h2 id="about-this-run">About this run</h2>');
-    expect(heading).toBeGreaterThan(0);
-    for (const path of report) {
-      expect(contents.indexOf(`href="${path}"`), path).toBeGreaterThan(heading);
-    }
-    expect(contents.indexOf('href="sources/index.html"')).toBeLessThan(heading);
+    expect(files.has('contents.html')).toBe(false);
   });
 
   it('folds exactly the pages the one page-class definition classes as run pages (scripts/dossier_page_classes.json, syzygy-5dhm.136)', async () => {
@@ -798,9 +792,7 @@ describe('render', () => {
         expect(linked, file).toEqual(runPages);
       }
     }
-    const contents = files.get('contents.html')!.split('<section id="contents">')[1]!.split('</section>')[0]!;
-    const after = contents.slice(contents.indexOf('<h2 id="about-this-run">About this run</h2>'));
-    expect([...after.matchAll(/href="([^"#]*)/gu)].map(match => match[1]!)).toEqual(runPages);
+    expect(files.has('contents.html')).toBe(false);
   });
 
   it('opens each run report and account part with the fixture’s actual population counts', async () => {
@@ -1062,7 +1054,7 @@ describe('render', () => {
     // A narrative page's legend explains the dagger (dossier spec v1.5), once.
     expect(reading.split('<span class="legend-sample">\u2020N</span> on a citation counts the N lines of that citation\'s file that screening withheld.').length - 1).toBe(1);
     expect(reading).not.toContain('<p class="redaction-legend">');
-    expect(site.get('contents.html')!).not.toContain('<p class="redaction-legend">');
+    expect(site.get('glossary.html')!).not.toContain('<p class="redaction-legend">');
   });
 
   // P-116 (screening scope version 5, C): a redacted body the project-documentation exemption admitted is scanned at a page that cannot
@@ -1471,7 +1463,7 @@ describe('render: figure homes (schema v5)', () => {
     expect(index.indexOf('</header>')).toBeLessThan(index.indexOf(caption('zq-overview figure')));
     expect(index.indexOf(caption('zq-overview figure'))).toBeLessThan(index.indexOf('<section id="section-core-ideas"'));
     // In a region of its own at reading level 1, carrying no topics, that holds the overview figure and nothing else.
-    const region = index.slice(index.indexOf('<section id="overview-figures"'), index.indexOf('<section id="section-core-ideas"'));
+    const region = index.slice(index.indexOf('<section id="overview-figures"'), index.indexOf('<nav class="overview-computed-maps"'));
     expect(region.startsWith('<section id="overview-figures" data-reading-level="1" data-topics="">')).toBe(true);
     expect(region.endsWith('</section>')).toBe(true);
     expect(count(region, '<figure')).toBe(1);
@@ -1780,10 +1772,10 @@ describe('rendered-design review (S9b)', () => {
     const leaky: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'index.html' ? page.replace('</main>', `<p>${input.local.reviewStatus.map((item) => item.text).join(' ')}</p></main>`) : page])) });
     expect(await renderRun(run, renderDeps({ renderer: leaky }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'stating the rendered-design review in the review-status region changed the pages outside that region, so the review of record cannot be decided from them' } });
     // A page with no region, or two, cannot be compared outside it.
-    const bare: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'contents.html' ? page.replace(REGION, '') : page])) });
-    expect(await renderRun(run, renderDeps({ renderer: bare }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'the rendered pages cannot be compared outside the review-status region: contents.html does not hold exactly one review-status region' } });
-    const twice: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'contents.html' ? page.replace('</main>', `${regionOf(page)}</main>`) : page])) });
-    expect(await renderRun(run, renderDeps({ renderer: twice }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'the rendered pages cannot be compared outside the review-status region: contents.html does not hold exactly one review-status region' } });
+    const bare: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'glossary.html' ? page.replace(REGION, '') : page])) });
+    expect(await renderRun(run, renderDeps({ renderer: bare }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'the rendered pages cannot be compared outside the review-status region: glossary.html does not hold exactly one review-status region' } });
+    const twice: DossierRenderer = (input) => ({ files: new Map([...renderLocalDossier(input).files].map(([file, page]) => [file, file === 'glossary.html' ? page.replace('</main>', `${regionOf(page)}</main>`) : page])) });
+    expect(await renderRun(run, renderDeps({ renderer: twice }))).toMatchObject({ ok: false, refusal: { stage: 'render', reason: 'the rendered pages cannot be compared outside the review-status region: glossary.html does not hold exactly one review-status region' } });
     expect(fs.existsSync(path.join(run, 'site'))).toBe(false);
   });
 
@@ -1866,8 +1858,8 @@ describe('rendered-design review (S9b)', () => {
       findings: v.findings.map((row: Doc) => ({ ...row, page: tokenFor(row.page) })),
     };
     const sites = ['$.packetSha256', '$.sessionId', ...v.pageReview.map((_row: Doc, i: number) => `$.pageReview[${i}].page`), '$.findings[0].page'];
-    // The verdict names 23 rendered pages, its packet, its session and the page named by its finding.
-    expect(sites).toHaveLength(26);
+    // The verdict names 22 rendered pages, its packet, its session and the page named by its finding.
+    expect(sites).toHaveLength(25);
     fs.writeFileSync(path.join(handed.report.directory, 'verdict.json'), JSON.stringify(leaky, null, 2));
     const checked = await reviewCheck(run, { kind: 'design' }, hand());
     if (!checked.ok) throw new Error(checked.refusal.reason);
@@ -3498,7 +3490,7 @@ describe('render: atlas pages (version 2.73)', () => {
     expect(atlas.cards[0]).toEqual({ id: '_atlas-1', domain: 'libs/', page: 'atlas/1-1.html', path: 'libs/p001/package.json', rule: 'npm-package-manifest', name: 'p001', nameState: 'declared', dependents: null });
     expect(atlas.cards[300]).toMatchObject({ path: 'libs/p301/package.json', page: 'atlas/1-7.html', name: null, nameState: 'unknown' });
     expect(files.get('atlas/1-1.html')).toContain('<code class="atlas-path" data-provenance="derived">libs/p001/package.json</code> <span class="atlas-name" data-provenance="derived" data-epistemic="inferred">p001</span>');
-    expect(files.get('contents.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/index.html">Atlas</a></li>');
+    expect(files.get('index.html')).toContain('<li><a href="reference/coverage.html">Size and coverage</a></li><li><a href="atlas/index.html">Atlas</a></li>');
     expect(files.get('reference/coverage.html')).toContain('<p class="atlas-state">Atlas: published, by the manifest condition of rule atlas-trigger version 1.</p>');
     const sizeReport = files.get('size-report.json')!;
     for (const page of ['atlas/index.html', 'atlas/1-7.html']) expect(sizeReport).toContain(`"${page}"`);
@@ -4483,5 +4475,136 @@ describe('the operator pillar map (v28)', () => {
     expect(overview).toContain('Reason withheld');
     expect(overview).toContain('Applicability evidence is unresolved');
     expect(overview + JSON.stringify(machine)).not.toContain(secret);
+  });
+
+  it('renders committed profile flamegraphs on performance-and-cost and omits withheld, oversize, malformed or absent profiles', async () => {
+    const saved = { origin, commit, fixturePolicy };
+    const withProfileRepo = async (
+      filesToWrite: Record<string, string>,
+      options: { readonly mode?: 'reviewed-covered' | 'typed-section' | 'pillar-fallback' | 'pre-v28' } = {},
+    ) => {
+      const mode = options.mode ?? 'typed-section';
+      const repo = path.join(tempDir('dossier-profile-origin-'), 'repository');
+      await execFileAsync('git', ['clone', '-q', '--no-hardlinks', saved.origin, repo], { env: GIT_ENV });
+      const git = async (...args: string[]) => (await execFileAsync('git', ['-C', repo, ...args], { env: GIT_ENV })).stdout.trim();
+      for (const [rel, body] of Object.entries(filesToWrite)) {
+        fs.mkdirSync(path.dirname(path.join(repo, rel)), { recursive: true });
+        fs.writeFileSync(path.join(repo, rel), body);
+        await git('add', '--', rel);
+      }
+      if (Object.keys(filesToWrite).length > 0) {
+        await git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'profile fixture');
+      }
+      origin = repo;
+      commit = await git('rev-parse', 'HEAD');
+      fixturePolicy = policyFixture().bytes;
+      const doc = draftWithOmittedArchitecture();
+      if (mode === 'pre-v28') {
+        doc.schemaVersion = 'polaris-dossier-local-draft-v27';
+        delete doc.pillars;
+        delete doc.systemMapDeclarations;
+        doc.hero = { omitted: doc.hero.omitted };
+        return renderedPillars(await prepared(doc, false));
+      }
+      doc.schemaVersion = 'polaris-dossier-local-draft-v30';
+      if (mode === 'typed-section') {
+        doc.sections[0].pageType = 'performance-and-cost';
+        doc.sections[0].viewOmitted = 'No quantitative chart in this fixture.';
+      }
+      const perf = doc.pillars.find((row: Doc) => row.id === 'performance-and-cost');
+      delete perf.unknown;
+      perf.covered = ['core-ideas'];
+      const run = mode === 'reviewed-covered'
+        ? await prepared(doc, true, extra(), {
+          verdict: (value, spans) => {
+            const anySpan = spans.slice(0, 1).map((span) => span.id);
+            for (const row of value.blockSupport as Doc[]) {
+              if (row.verdict === 'supported' && Array.isArray(row.spanIds) && row.spanIds.length === 0) row.spanIds = anySpan;
+            }
+          },
+        })
+        : await prepared(doc, false);
+      return renderedPillars(run);
+    };
+    try {
+      // 1. Valid committed collapsed stacks, pprof text, and speedscope JSON render as static SVG flamegraphs (Inferred, captioned with path).
+      const valid = await withProfileRepo({
+        'docs/profiles/cpu.folded.txt': 'main;net/http.Serve;encoding/json.Marshal 60\nmain;db.Query 40\n',
+        'docs/profiles/cpu.pprof.txt': 'Type: cpu\nShowing top 2 nodes out of 10\nflat flat% sum% cum cum%\n500ms 50% 50% 500ms 50% net/http.Serve\n500ms 50% 100% 500ms 50% runtime.mallocgc\n',
+        'profiles/cpu.speedscope.json': JSON.stringify({
+          version: '0.0.1',
+          shared: { frames: [{ name: 'run', file: 'src/app.ts' }, { name: 'parse', file: 'src/parser.ts' }] },
+          profiles: [{ type: 'sampled', unit: 'milliseconds', samples: [[0, 1]], weights: [25] }],
+        }),
+      });
+      expect(valid.machine.profileFlamegraphs).toMatchObject({
+        rule: { id: 'committed-profile', version: 1 },
+        state: 'drawn',
+        omissionReason: null,
+        home: { kind: 'section', target: 'core-ideas' },
+      });
+      expect(valid.machine.profileFlamegraphs.figures.map((f: Doc) => [f.path, f.format, f.label, f.caption])).toEqual([
+        ['docs/profiles/cpu.folded.txt', 'collapsed-stacks', 'inferred', 'profile as committed in docs/profiles/cpu.folded.txt'],
+        ['docs/profiles/cpu.pprof.txt', 'pprof-text', 'inferred', 'profile as committed in docs/profiles/cpu.pprof.txt'],
+        ['profiles/cpu.speedscope.json', 'speedscope-json', 'inferred', 'profile as committed in profiles/cpu.speedscope.json'],
+      ]);
+      expect(valid.overview).toContain('Flamegraph: profile as committed in docs/profiles/cpu.folded.txt');
+      expect(valid.overview).toContain('<svg class="flamegraph-drawing"');
+      expect(valid.overview).not.toContain('<script');
+
+      // 2. Absent profile data (and set-apart-only test fixtures) -> omitted with no-profile-data reason.
+      const absent = await withProfileRepo({ 'tests/fixtures/sample.folded.txt': 'main;test_only 10\n' });
+      expect(absent.machine.profileFlamegraphs).toMatchObject({ state: 'omitted', omissionReason: 'no-profile-data', setApart: 1, figures: [] });
+      expect(absent.overview).toContain('data-profile-omission-reason="no-profile-data"');
+      expect(absent.overview).not.toContain('<svg class="flamegraph-drawing"');
+
+      // 3. Withheld profile blob (secret token in stack) -> yields NO figure and leaks ZERO bytes.
+      const secret = ['gh', 'p_', 'q'.repeat(36)].join('');
+      const withheld = await withProfileRepo({ 'docs/profiles/secret.folded.txt': `main;auth(${secret}) 100\n` });
+      expect(withheld.machine.profileFlamegraphs).toMatchObject({ state: 'omitted', omissionReason: 'withheld-by-screening', figures: [] });
+      expect(withheld.overview).not.toContain('<svg class="flamegraph-drawing"');
+      expect(withheld.overview + JSON.stringify(withheld.machine)).not.toContain(secret);
+
+      // 4. Oversize profile blob -> refused with oversize reason and yields NO figure.
+      const oversize = await withProfileRepo({ 'docs/profiles/huge.folded.txt': 'a;b 1\n'.repeat(90_000) });
+      expect(oversize.machine.profileFlamegraphs).toMatchObject({ state: 'omitted', omissionReason: 'refused-oversize', figures: [] });
+      expect(oversize.overview).toContain('data-profile-omission-reason="refused-oversize"');
+
+      // 5. Malformed profile blob -> refused with malformed reason and yields NO figure.
+      const malformed = await withProfileRepo({ 'docs/profiles/bad.folded.txt': 'main;missing_weight\n' });
+      expect(malformed.machine.profileFlamegraphs).toMatchObject({ state: 'omitted', omissionReason: 'refused-malformed', figures: [] });
+      expect(malformed.overview).toContain('data-profile-omission-reason="refused-malformed"');
+      expect(malformed.overview).toContain('line 1');
+
+      // 6. Reviewed covered performance-and-cost pillar (without pageType) homes on the covered section itself.
+      const reviewedCovered = await withProfileRepo({ 'docs/profiles/cpu.folded.txt': 'main;work 10\n' }, { mode: 'reviewed-covered' });
+      expect(reviewedCovered.machine.profileFlamegraphs).toMatchObject({ state: 'drawn', home: { kind: 'section', target: 'core-ideas' } });
+      expect(reviewedCovered.overview).toContain('<svg class="flamegraph-drawing"');
+
+      // 7. Without a resolved performance-and-cost section or pageType, the flamegraph homes on the performance-and-cost pillar row itself.
+      const pillarHome = await withProfileRepo({ 'docs/profiles/cpu.folded.txt': 'main;work 10\n' }, { mode: 'pillar-fallback' });
+      expect(pillarHome.machine.profileFlamegraphs).toMatchObject({ state: 'drawn', home: { kind: 'pillar', target: 'performance-and-cost' } });
+      expect(pillarHome.overview).toContain('<svg class="flamegraph-drawing"');
+
+      // 8. Pre-v28 draft and withheld draft layer emit no profileFlamegraphs member or markup.
+      const preV28 = await withProfileRepo({ 'docs/profiles/cpu.folded.txt': 'main;work 10\n' }, { mode: 'pre-v28' });
+      expect(preV28.machine).not.toHaveProperty('profileFlamegraphs');
+      expect(preV28.overview).not.toContain('profile-flamegraph');
+
+      const docWithProfile = draftWithOmittedArchitecture();
+      docWithProfile.schemaVersion = 'polaris-dossier-local-draft-v30';
+      const runWithProfile = await prepared(docWithProfile, false);
+      const { renderer: capRenderer, inputs: capInputs } = capturing();
+      const captured = await renderRun(runWithProfile, renderDeps({ renderer: capRenderer }));
+      if (!captured.ok) throw new Error(captured.refusal.reason);
+      const withheldFiles = renderLocalDossier({
+        ...capInputs[0]!,
+        local: { ...capInputs[0]!.local, draftLayer: { state: 'unknown', reason: 'missing-declaration', why: ['fixture'] } },
+      }).files;
+      expect(JSON.parse(withheldFiles.get('machine.json')!)).not.toHaveProperty('profileFlamegraphs');
+      expect(withheldFiles.get('index.html')).not.toContain('profile-flamegraph');
+    } finally {
+      ({ origin, commit, fixturePolicy } = saved);
+    }
   });
 });

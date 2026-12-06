@@ -106,8 +106,8 @@ scripts/context_load.py rfcs/RFC-0004/README.md \
   craft:testing-and-verification.md
 ```
 
-Measured: **30,654 words ≈ 41,383 estimated tokens** (words × 1.35), or
-**55,079 estimated tokens** at chars ÷ 4 over 220,317 characters. Both
+Measured: **30,598 words ≈ 41,307 estimated tokens** (words × 1.35), or
+**55,003 estimated tokens** at chars ÷ 4 over 220,011 characters. Both
 estimates breach the proposed trigger; the verdict does not depend on which
 heuristic is chosen, and the second figure is stated so that it cannot.
 
@@ -294,7 +294,7 @@ them.
 ## Packet digest
 
 sha256 over the mandatory files concatenated in listed order:
-`55057d135a5df824…` (recompute: `cat <mandatory files> | sha256sum`, with
+`fe7609965caecf1e…` (recompute: `cat <mandatory files> | sha256sum`, with
 `doctrine:` resolved to `.syzygy/governance/doctrine/` and `craft:` to
 `.syzygy/governance/policies/craft-and-care/`). Measured, not compiled, by
 `scripts/context_load.py`.

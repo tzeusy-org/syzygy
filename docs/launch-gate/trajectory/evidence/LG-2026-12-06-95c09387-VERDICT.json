@@ -1,0 +1,134 @@
+{
+  "instrument_version": "1.1",
+  "instrument_sha256": "97b1fd3a7b778679a1bb492ff737699ec1c5d098741dc8f7e5e9c8464fd47d73",
+  "subject_commit": "95c0938786ae7327626eb285c8dd91b41be015b1",
+  "subject_tree": "48c38cde10c903a1fd8a820865f80632c83ef1c6",
+  "coordination_actor": "coordinator:codex-20261206-f58b3fe1",
+  "reviewer": {
+    "family": "GPT-6",
+    "exact_version": null,
+    "fresh_authoring_context": true,
+    "deviation": "Prior verdict incidentally printed inside fixed current-state material and excluded from scoring; no prior raw consulted."
+  },
+  "raw": "LG-2026-12-06-95c09387-RAW.md",
+  "raw_sha256": "9ebd8607687e2ecfc3b1a48e8b8378ca507452a211fd18201c07080f875d454d",
+  "sweep": "LG-2026-12-06-95c09387-SWEEP.json",
+  "sweep_sha256": "d9b1c390a41f79ded0e3f6cd348571d7139484b1a133182a73b8b0b7aac8fca0",
+  "verdict": "NOT READY",
+  "counts": {
+    "scored": 38,
+    "Met": 26,
+    "Unknown": 4,
+    "Not met": 8
+  },
+  "counts_a_f": {
+    "Met": 19,
+    "Unknown": 4,
+    "Not met": 8
+  },
+  "counts_p": {
+    "Met": 7
+  },
+  "questions": {
+    "A1": "Met",
+    "A2": "Met",
+    "A3": "Met",
+    "A4": "Met",
+    "A5": "Met",
+    "A6": "Unknown(available effort, spend and calendar are unspecified)",
+    "B1": "Met",
+    "B2": "Met",
+    "B3": "Met",
+    "B4": "Met",
+    "B5": "Met",
+    "C1": "Not met",
+    "C2": "Met",
+    "C3": "Not met",
+    "C4": "Not met",
+    "C5": "Met",
+    "C6": "Met",
+    "D1": "Met",
+    "D2": "Met",
+    "D3": "Not met",
+    "D4": "Not met",
+    "E1": "Met",
+    "E2": "Not met",
+    "E3": "Not met",
+    "E4": "Met",
+    "E5": "Met",
+    "E6": "Met",
+    "F1": "Unknown(comparable finding identity and severity are missing)",
+    "F2": "Unknown(no comparable artifact-count trend and route/retirement coverage is partial)",
+    "F3": "Unknown(owner-facing bounded-packet completion was not evidenced for reserved decisions)",
+    "F4": "Not met",
+    "P1": "Met",
+    "P2": "Met",
+    "P3": "Met",
+    "P4": "Met",
+    "P5": "Met",
+    "P6": "Met",
+    "P7": "Met"
+  },
+  "section4": {
+    "all_e_met": false,
+    "e_blockers": [
+      "E2",
+      "E3"
+    ],
+    "no_not_met_in_a_d": false,
+    "a_d_blockers": [
+      "C1",
+      "C3",
+      "C4",
+      "D3",
+      "D4"
+    ],
+    "f1_diverging": null,
+    "g1_completed": true,
+    "explicit_owner_deferrals": []
+  },
+  "exercise_summary": {
+    "near_misses": [
+      "rejected",
+      "rejected",
+      "rejected"
+    ],
+    "d1": {
+      "result": "Met",
+      "bounded_path_word_count": 6555
+    },
+    "d2": {
+      "result": "Met",
+      "routine_rule": "POC-REQ-043",
+      "authority_rule": "RFC8-12",
+      "seam_rule": "RFC8-10",
+      "fixed_tasks_exercised": 3
+    },
+    "e1": {
+      "form": "Met",
+      "home": "Met",
+      "granularity": "Met",
+      "acceptance_authority": "Met",
+      "change_process": "Met"
+    },
+    "e3": {
+      "reopen": [
+        "Determine the normalized result when one captured work item satisfies the RFC8-13 active and merged predicates together."
+      ],
+      "rfc8_clause_denominator": 32,
+      "trace_concepts": 17
+    },
+    "e4": {
+      "fixed_candidates_exercised": 5,
+      "primary_routing": [
+        "shape",
+        "spec",
+        "spec",
+        "shape",
+        "spec"
+      ],
+      "result": "Met"
+    },
+    "g1": "Test compatibility and consumer cutover when governing requirements and machine answer shapes are superseded."
+  }
+}

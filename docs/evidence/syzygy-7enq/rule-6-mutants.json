@@ -1,0 +1,186 @@
+{
+  "format": "rule-6-mutants/1",
+  "bead": "syzygy-7enq",
+  "commit": "007a4801551959d9726a52a847df9098a0f44333",
+  "mutants": [
+    {
+      "id": "stop-keeps-copies",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "  const removals = endRoleSessions(state.run, state.tmuxSession);\n  state.stopped",
+      "new": "  const removals: CredentialRemoval[] = [];\n  state.stopped",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "signal-keeps-copies",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "    const removals = endRoleSessions(state.run, state.tmuxSession);\n    if (removals.some((removal) => removal.outcome === 'failed')) process.stderr.write(`syzygy polaris: ${credentialRemovalLine(removals)}\\n`);\n    state.stopped",
+      "new": "    const removals: CredentialRemoval[] = [];\n    if (removals.some((removal) => removal.outcome === 'failed')) process.stderr.write(`syzygy polaris: ${credentialRemovalLine(removals)}\\n`);\n    state.stopped",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "signal-failure-silent",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "    if (removals.some((removal) => removal.outcome === 'failed')) process.stderr.write(`syzygy polaris: ${credentialRemovalLine(removals)}\\n`);\n    state.stopped",
+      "new": "    void removals;\n    state.stopped",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "loop-error-keeps-copies",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "  } catch (cause) {\n    const removals = endRoleSessions(state.run, state.tmuxSession);",
+      "new": "  } catch (cause) {\n    const removals: CredentialRemoval[] = [];",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "handlers-after-launch",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "  process.on('SIGHUP', onExit); process.on('SIGTERM', onExit); process.on('SIGINT', onExit);\n",
+      "new": "",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "loop-removes-early",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "  for (;;) {\n    const deadline",
+      "new": "  endRoleSessions(run, state.tmuxSession);\n  for (;;) {\n    const deadline",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "launch-refusal-keeps-copies",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "  screen.event(credentialRemovalLine(endRoleSessions(state.run, state.tmuxSession)));\n  return fail(launchRefusal);",
+      "new": "  return fail(launchRefusal);",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "loop-end-keeps-copies",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "  screen.event(credentialRemovalLine(endRoleSessions(run, state.tmuxSession)));\n  screen.event(`run ended",
+      "new": "  for (const role of ['author', 'inventory', 'fidelity', 'design'] as const) spawnSync('tmux', ['kill-window', '-t', `${state.tmuxSession}:${role}`], { stdio: 'ignore' });\n  screen.event(`run ended",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "remove-before-kill",
+      "file": "packages/polaris-dossier/src/polaris.ts",
+      "old": "  for (const role of SESSION_ROLES) kill(`${tmuxSession}:${role}`);\n  return SESSION_ROLES.map((role) => removeAgentCredential(run, role));",
+      "new": "  const out = SESSION_ROLES.map((role) => removeAgentCredential(run, role));\n  for (const role of SESSION_ROLES) kill(`${tmuxSession}:${role}`);\n  return out;",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "no-unlink",
+      "file": "packages/polaris-dossier/src/agent-credential.ts",
+      "old": "  try { unlink(file); } catch (cause) {",
+      "new": "  try { void unlink; } catch (cause) {",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "enoent-unlink-is-failure",
+      "file": "packages/polaris-dossier/src/agent-credential.ts",
+      "old": "    if (code(cause) === 'ENOENT') return { role, outcome: 'absent' };\n    return { role, outcome: 'failed', why: `${file} cannot be removed",
+      "new": "    return { role, outcome: 'failed', why: `${file} cannot be removed",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "no-recheck",
+      "file": "packages/polaris-dossier/src/agent-credential.ts",
+      "old": "  return { role, outcome: 'failed', why: `${file} stands again after removal` };",
+      "new": "  return { role, outcome: 'removed' };",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "follows-linked-home",
+      "file": "packages/polaris-dossier/src/agent-credential.ts",
+      "old": "    if (!stat.isDirectory()) return { role, outcome: 'failed', why: `${dir} is not a directory",
+      "new": "    if (false) return { role, outcome: 'failed', why: `${dir} is not a directory",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "deletes-link-target",
+      "file": "packages/polaris-dossier/src/agent-credential.ts",
+      "old": "  try { unlink(file); }",
+      "new": "  try { unlink(fs.realpathSync(file)); }",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "directory-removed",
+      "file": "packages/polaris-dossier/src/agent-credential.ts",
+      "old": "  if (stat.isDirectory()) return { role, outcome: 'failed', why: `${file} is a directory` };",
+      "new": "  if (stat.isDirectory()) { fs.rmSync(file, { recursive: true }); return { role, outcome: 'removed' }; }",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "failures-hidden",
+      "file": "packages/polaris-dossier/src/agent-credential.ts",
+      "old": "  return failed.length === 0 ? head :",
+      "new": "  return true ? head :",
+      "check": "npx vitest run packages/polaris-dossier/src/agent-credential.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "runner-home-inside-work",
+      "file": "scripts/benchmark_session.mjs",
+      "old": "  const home = `${options.work}.home`;",
+      "new": "  const home = `${options.work}/.home`;",
+      "check": "npx vitest run --project integration packages/polaris-dossier/src/benchmark-session-runner.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "runner-credential-0644",
+      "file": "scripts/benchmark_session.mjs",
+      "old": "fs.chmodSync(path.join(config, '.credentials.json'), 0o600);",
+      "new": "fs.chmodSync(path.join(config, '.credentials.json'), 0o644);",
+      "check": "npx vitest run --project integration packages/polaris-dossier/src/benchmark-session-runner.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "runner-home-0755",
+      "file": "scripts/benchmark_session.mjs",
+      "old": "  fs.chmodSync(home, 0o700);",
+      "new": "  fs.chmodSync(home, 0o755);",
+      "check": "npx vitest run --project integration packages/polaris-dossier/src/benchmark-session-runner.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "runner-no-purge",
+      "file": "scripts/benchmark_session.mjs",
+      "old": "else if (entry.isFile() && strings.some((value) => fs.readFileSync(full).includes(value)))",
+      "new": "else if (entry.isFile() && false)",
+      "check": "npx vitest run --project integration packages/polaris-dossier/src/benchmark-session-runner.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "runner-home-kept",
+      "file": "scripts/benchmark_session.mjs",
+      "old": "    fs.rmSync(home, { recursive: true, force: true });",
+      "new": "    void home;",
+      "check": "npx vitest run --project integration packages/polaris-dossier/src/benchmark-session-runner.test.ts",
+      "outcome": "killed"
+    },
+    {
+      "id": "runner-no-deny",
+      "file": "scripts/benchmark_session.mjs",
+      "old": "  const denied = TOOLS.map((tool) => `${tool}(/${home}/**)`);",
+      "new": "  const denied = [];",
+      "check": "npx vitest run --project integration packages/polaris-dossier/src/benchmark-session-runner.test.ts",
+      "outcome": "killed"
+    }
+  ],
+  "killed": 22,
+  "total": 22,
+  "note": "[Observed] Eleven mutants of polaris.ts are killed by the call-site source pin in agent-credential.test.ts, not by driving the supervisor (it needs tmux and a live agent tool). The six runner mutants edited scripts/benchmark_session.mjs, a frozen part of benchmark protocol version 3, in place for one test run each and restored it byte for byte."
+}

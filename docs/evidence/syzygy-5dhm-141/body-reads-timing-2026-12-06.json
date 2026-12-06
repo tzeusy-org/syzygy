@@ -1,0 +1,165 @@
+{
+  "subject": {
+    "tree": "syzygy (this repository)",
+    "commit": "91277459f3efe4a8803c45533fc13311a894c22d",
+    "policy": "polaris-butlers-project-shape-secrets dossier-declared-source/2.0.0",
+    "consented": [
+      "code-content",
+      "project-documentation"
+    ],
+    "renderMembers": [
+      "changelogTimeline",
+      "docsAndCode",
+      "manifestFacts",
+      "roughEdges",
+      "testNames"
+    ],
+    "checkMembers": [
+      "importFacts",
+      "manifestFacts",
+      "testNames"
+    ],
+    "measuredOn": "tzeusy, a one-commit-checked-out clone of this repository at the subject commit, warm page cache; before and after run one after the other, nothing else running"
+  },
+  "basis": "docs/evidence/syzygy-5dhm-141/body_reads_measure.mts, run with npx tsx --conditions=source against the clone path and the subject commit, three runs each; each member digest is sha256 of JSON.stringify of the member",
+  "command": "npx tsx --conditions=source docs/evidence/syzygy-5dhm-141/body_reads_measure.mts <clone> 91277459f3efe4a8803c45533fc13311a894c22d <label> 3",
+  "before": {
+    "codeAt": "91277459f3efe4a8803c45533fc13311a894c22d",
+    "reads": "render: manifest facts, test names and the changelog timeline one readBlobs([path]) call per file, rough edges and docs and code through the syzygy-5dhm.138 session; check: three readers, one readBlobs([path]) call per file; the before check timing ran the measure script's verbatim copy of the three inline readers checkSubject held at the subject commit, not checkSubject itself (R-BLOB-SESSIONS-1 finding 6)",
+    "render": {
+      "digests": {
+        "changelogTimeline": "6ce806e717cae7c57c822a39e4e2e1601941e971a4262472c5a958ca3ea5d668",
+        "docsAndCode": "b3b1b93a0a7c34b11020f2382b101b97c672b9807a8aaeb26530d1a0886dec4c",
+        "manifestFacts": "6f1523c8ae7cc99b79c81f6d4b973448810cfc912316c719e8381ac11cb53692",
+        "roughEdges": "2de8083a3dc769164c19c5f688abbac7d589252821e6512c58baf2639459d06c",
+        "testNames": "169a57db42bacebe64f722321d1f5937dfdb157815f2941187ba9f647d6c9c1e"
+      },
+      "samples": [
+        {
+          "elapsedMs": 49373,
+          "readersOpened": 4,
+          "readBlobsCalls": 282,
+          "sessionsOpened": 1
+        },
+        {
+          "elapsedMs": 48549,
+          "readersOpened": 4,
+          "readBlobsCalls": 282,
+          "sessionsOpened": 1
+        },
+        {
+          "elapsedMs": 43686,
+          "readersOpened": 4,
+          "readBlobsCalls": 282,
+          "sessionsOpened": 1
+        }
+      ],
+      "medianMs": 48549
+    },
+    "check": {
+      "digests": {
+        "importFacts": "4f630ce68f17c3b569263eb5dc6a2e33ffdc010ff22cce8762c298696f3849b0",
+        "manifestFacts": "6f1523c8ae7cc99b79c81f6d4b973448810cfc912316c719e8381ac11cb53692",
+        "testNames": "169a57db42bacebe64f722321d1f5937dfdb157815f2941187ba9f647d6c9c1e"
+      },
+      "samples": [
+        {
+          "elapsedMs": 23362,
+          "readersOpened": 3,
+          "readBlobsCalls": 751,
+          "sessionsOpened": 0
+        },
+        {
+          "elapsedMs": 21026,
+          "readersOpened": 3,
+          "readBlobsCalls": 751,
+          "sessionsOpened": 0
+        },
+        {
+          "elapsedMs": 21463,
+          "readersOpened": 3,
+          "readBlobsCalls": 751,
+          "sessionsOpened": 0
+        }
+      ],
+      "medianMs": 21463
+    }
+  },
+  "after": {
+    "codeAt": "3eea610663733a707bf18f680002ec7f65bd9f8d",
+    "reads": "render: manifest facts through its own session, the four members after the maps through one shared 1 MiB session; check: manifests and test names through one 1 MiB session, TypeScript files through one 256 KiB session",
+    "render": {
+      "digests": {
+        "changelogTimeline": "6ce806e717cae7c57c822a39e4e2e1601941e971a4262472c5a958ca3ea5d668",
+        "docsAndCode": "b3b1b93a0a7c34b11020f2382b101b97c672b9807a8aaeb26530d1a0886dec4c",
+        "manifestFacts": "6f1523c8ae7cc99b79c81f6d4b973448810cfc912316c719e8381ac11cb53692",
+        "roughEdges": "2de8083a3dc769164c19c5f688abbac7d589252821e6512c58baf2639459d06c",
+        "testNames": "169a57db42bacebe64f722321d1f5937dfdb157815f2941187ba9f647d6c9c1e"
+      },
+      "samples": [
+        {
+          "elapsedMs": 32324,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        },
+        {
+          "elapsedMs": 30958,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        },
+        {
+          "elapsedMs": 31309,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        }
+      ],
+      "medianMs": 31309
+    },
+    "check": {
+      "digests": {
+        "importFacts": "4f630ce68f17c3b569263eb5dc6a2e33ffdc010ff22cce8762c298696f3849b0",
+        "manifestFacts": "6f1523c8ae7cc99b79c81f6d4b973448810cfc912316c719e8381ac11cb53692",
+        "testNames": "169a57db42bacebe64f722321d1f5937dfdb157815f2941187ba9f647d6c9c1e"
+      },
+      "samples": [
+        {
+          "elapsedMs": 6390,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        },
+        {
+          "elapsedMs": 5974,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        },
+        {
+          "elapsedMs": 5756,
+          "readersOpened": 2,
+          "readBlobsCalls": 0,
+          "sessionsOpened": 2
+        }
+      ],
+      "medianMs": 5974
+    }
+  },
+  "identical": {
+    "render": true,
+    "check": true
+  },
+  "medianSpeedup": {
+    "renderMs": [
+      48549,
+      31309
+    ],
+    "checkMs": [
+      21463,
+      5974
+    ]
+  },
+  "notMeasured": "check's reference tables and harvests: no shipped shape pack declares a recognizer or harvester, so a real check reads none; their session wiring is pinned by check.test.ts (syzygy-5dhm.141 case) and mutants M13 to M15"
+}
