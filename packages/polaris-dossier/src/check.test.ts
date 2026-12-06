@@ -1438,7 +1438,9 @@ describe('check: the command', () => {
   const FORGED: Record<string, string> = { 'src/main.rs': 'fn main() {}\n', 'cmd/get.json': '{\n  "GET": {\n    "summary": "Returns the value."\n  }\n}\n' };
   const withCommands = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
     const real = openPinnedObjectReader(options);
-    return { ...real, algorithm: real.algorithm,
+    // The forged files exist only in this double's `readBlobs`, so it offers no blob session: the real one would read the real tree
+    // (syzygy-5dhm.141), and every single-blob read falls back to `readBlobs([path])` here.
+    return { ...real, algorithm: real.algorithm, openBlobSession: undefined,
       readBlobs: async (paths) => Promise.all(paths.map(async (p) => (p in FORGED
         ? { path: p, mode: '100644', id: 'f'.repeat(40), bytes: new TextEncoder().encode(FORGED[p]!) }
         : (await real.readBlobs([p]))[0]!))),
@@ -1585,6 +1587,64 @@ describe('check: the command', () => {
     expect(full.referenceTables?.state === 'derived' ? full.referenceTables.tables.map((t) => t.inferred) : undefined).toEqual([100, 100, 100, 100]);
     expect(full.harvests?.state === 'derived' ? full.harvests.harvests[0]!.files : undefined)
       .toEqual([{ path: 'mkdocs.yml', epistemic: 'unknown', unknownReason: 'over-read-limit', parseFault: null, facts: null, valuesLeftOut: null }]);
+  });
+
+  // syzygy-5dhm.141: the reference tables and harvests read through the one 1 MiB blob session the manifests and test names share, and
+  // the TypeScript files through their own 256 KiB session; the members are the same as one `readBlobs([path])` call per file.
+  it('reads the manifests, test names, reference tables and harvests through one 1 MiB blob session, equal to one call per file (syzygy-5dhm.141)', async () => {
+    const tally = { readBlobs: new Map<number | undefined, number>(), sessions: [] as (number | undefined)[], closed: 0, read: new Map<number | undefined, string[]>() };
+    const withSessions = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const inner = withNav(options);
+      const bound = options.maxObjectBytes;
+      return { ...inner, algorithm: inner.algorithm,
+        readBlobs: (paths) => { tally.readBlobs.set(bound, (tally.readBlobs.get(bound) ?? 0) + 1); return inner.readBlobs(paths); },
+        // A session over the double's own reads, so the forged files stay reachable through it.
+        openBlobSession: () => {
+          tally.sessions.push(bound);
+          return {
+            readBlob: async (p: string) => { tally.read.set(bound, [...(tally.read.get(bound) ?? []), p]); return (await inner.readBlobs([p]))[0]!; },
+            close: async () => { tally.closed += 1; },
+          };
+        } } as PinnedObjectReader;
+    };
+    const packs = injectedPackSet([{ ...harvestPack, recognizers: commandPack.recognizers }]);
+    const run = await briefedRun();
+    writeDraft(run, valid());
+    const viaSessions = report(await checkDraft(run, {}, navDeps({ openReader: withSessions, shapePacks: packs })));
+    writeDraft(run, valid());
+    const perCall = report(await checkDraft(run, {}, navDeps({ shapePacks: packs })));
+    // Two sessions, one per bound, both closed; no single-blob read at either bound goes through `readBlobs`.
+    expect(tally.sessions).toEqual([1024 * 1024, 256 * 1024]);
+    expect(tally.closed).toBe(2);
+    expect(tally.readBlobs.get(1024 * 1024)).toBeUndefined();
+    expect(tally.readBlobs.get(256 * 1024)).toBeUndefined();
+    expect(tally.read.get(1024 * 1024)).toEqual(expect.arrayContaining(['cmd/get.json', 'mkdocs.yml']));
+    expect(viaSessions.referenceTables?.state).toBe('derived');
+    expect(viaSessions.harvests?.state).toBe('derived');
+    const byRevision = (text: string): string => text.replace(/rev-[01]\b/gu, 'rev-N').replace(/"(revision|supersedes|thisRevision)":\s*(\d+|null)/gu, '"$1": N');
+    expect(byRevision(JSON.stringify(viaSessions))).toBe(byRevision(JSON.stringify(perCall)));
+  });
+
+  // R-BLOB-SESSIONS-1 finding 1: a table read that throws still closes the check's shared 1 MiB session.
+  it('closes the shared 1 MiB session when a reference-table read throws (syzygy-5dhm.141)', async () => {
+    const tally = { sessions: [] as (number | undefined)[], closed: 0 };
+    const failing = (options: PinnedObjectReaderOptions): PinnedObjectReader => {
+      const inner = withNav(options);
+      return { ...inner, algorithm: inner.algorithm,
+        openBlobSession: () => {
+          tally.sessions.push(options.maxObjectBytes);
+          return {
+            readBlob: async (p: string) => { if (p === 'cmd/get.json') throw new Error('planted read failure'); return (await inner.readBlobs([p]))[0]!; },
+            close: async () => { tally.closed += 1; },
+          };
+        } } as PinnedObjectReader;
+    };
+    const run = await briefedRun();
+    writeDraft(run, valid());
+    await expect(checkDraft(run, {}, navDeps({ openReader: failing, shapePacks: injectedPackSet([{ ...harvestPack, recognizers: commandPack.recognizers }]) })))
+      .rejects.toThrow('planted read failure');
+    expect(tally.sessions).toEqual([1024 * 1024, 256 * 1024]);
+    expect(tally.closed).toBe(2);
   });
 
   it('carries the Unknown harvests member where the tree cannot be listed and the pack set declares a harvester', async () => {
