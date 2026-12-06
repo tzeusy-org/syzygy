@@ -195,6 +195,21 @@ def selftest() -> int:
                 failures.append(f'{name} was not refused')
             except Refusal:
                 pass
+        global git
+        real_git = git
+
+        def failing_git(repo, args, data=None):
+            if args[0] == 'write-tree':
+                raise Refusal('a git step failed (selftest)')
+            return real_git(repo, args, data)
+        git = failing_git
+        try:
+            make(tree, 'r', build, root / 'x7')
+            failures.append('a failing git step was not refused')
+        except Refusal:
+            pass
+        finally:
+            git = real_git
         if any(p.name.startswith('x') or p.name.endswith('.building') for p in root.iterdir()):
             failures.append(f'a refused build left a directory behind: {sorted(p.name for p in root.iterdir())}')
     print('selftest', 'FAIL' if failures else 'PASS', *failures, sep='\n  ' if failures else ' ')
