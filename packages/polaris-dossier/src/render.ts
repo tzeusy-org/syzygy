@@ -33,7 +33,7 @@ import { baseViewsAt, edgeRelationsAt, expandFigureModel, type RecordImportFacts
 import type { ImportFactsInput } from './relation-witness.js';
 import { isCheckRecordOf, readCheckRecord } from './check-record-read.js';
 import { CREDENTIAL_CHECK_DISCLOSURE, credentialFindings, credentialStepCheck, storedBriefArm, type CredentialBreachFinding, type CredentialStepResult } from './credential-probe.js';
-import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, hasArchitectureMapForm, hasChartForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
+import { ALIASES_FIELD, TERM_FIELD, hasPillarForm, hasTermForm, hasArchitectureMapForm, hasChartForm, hasSubsystemForm, CONTAINMENT_KIND, hasDeploymentViewForm, EXAMPLE_FIELD, STATE_KIND, UNDERSTANDING_ITEMS, hasExampleForm, hasStateForm, hasPageViewForm, QUESTION_FIELD, WORTH_KNOWING_FIELD, WORTH_KNOWING_NONE_FIELD, hasContainmentForm, hasDepthForm, hasHtmlFigureForm, isHtmlFigureKind, hasFigureKindForm, hasModelForm, hasRelationForm, hasSubsectionForm, hasThesisBasisForm, hasBaseForm, hasWithheldHeroIdentity, hasWorthKnowingForm, heroOf } from './draft-schema.js';
 import { EXECUTION_FLAGS_BASIS, executionFlags, type ExecutionFlags } from './execution-flags.js';
 import type { CredentialProbe } from './execution-rule.js';
 import { RECORDS_WITHIN_REACH } from './gate-sources.js';
@@ -67,6 +67,7 @@ import { CLASS_NOT_CONSENTED, unconsentedClass, unconsentedText } from './class-
 import { placementSubjectOf, screenLoaderOf, type DossierScreen, type ScreenExclusion } from './screen.js';
 import { deriveSizeMap, sizedPaths, type SizeEntry, type SizeMap } from './size-coverage.js';
 import { deriveAtlas, type Atlas, type AtlasImports } from './atlas.js';
+import { subsystemPartitionOfRecord } from './subsystem-record.js';
 import { readBriefRecord } from './run-dir.js';
 import { COMBINED_REVIEW_REPORT_LAYOUT, RUN_LAYOUT } from './state-directory.js';
 import { continuationOf } from './waiting-sessions.js';
@@ -218,7 +219,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
       && typeof section['id'] === 'string' && isRecord(section['disposition']) && section['disposition']['kind'] === 'produced'
       ? [section['id']] : [])
     : [];
-  // The draft as written, its pages' types kept, for the question-kind coverage (version 2.104), as check reads it.
+  // The draft as written, its pages' types kept, for the question-kind coverage (version 2.105), as check reads it.
   const paged = doc;
   doc = withoutPageScaffolding(withoutFigurePlan(doc));
   // A v16 draft's walks (version 2.40): checked again here without the maps, as check reports them; drawn from `walked` below, and every
@@ -320,9 +321,9 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const salience = deriveSalience({ structure: derivedStructure, imports: importFactsOfRecord(run, draftRev.revision), testNames });
   // Version 2.84 (syzygy-5dhm.78): which of the ranking's top units the reading content cites, stated as a count on the review page.
   const topUnits = topUnitCoverage(figureDoc, salience);
-  // Version 2.104 (syzygy-5dhm.132): which kinds of newcomer question some place of the reading content answers per major unit, decided
+  // Version 2.105 (syzygy-5dhm.132): which kinds of newcomer question some place of the reading content answers per major unit, decided
   // from the schema's kinds of place and the units of the tree this render listed, stated on the review page after the top units. A draft
-  // before page types (schema v24) gets no group, so every page of it keeps the bytes version 2.101 renders.
+  // before page types (schema v24) gets no group, so every page of it keeps the bytes version 2.102 renders.
   const kindCoverage = hasPageViewForm(doc['schemaVersion']) ? questionKindCoverage(paged, figureDoc, deriveTreeFacts(derived.listedTree, secretPathOf(screen))) : undefined;
   // Version 2.70 (syzygy-3efd.47): the pinned tree's size and coverage in first-party bytes, each size read from its object's header alone.
   const sized = await renderSizeMap(derivedStructure, reader, screen, figureDoc);
@@ -331,6 +332,10 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // the rendered revision's stored import edges; it reads no blob.
   const atlas: Atlas = deriveAtlas({ sizeMap, structure: derivedStructure, entries: sized.entries, screen: sized.screen, inspected: sized.inspected,
     manifest: manifestFacts, imports: importEdgesOfRecord(run, draftRev.revision, sized.entries === null ? null : new Set(sized.entries.map((entry) => entry.path))) });
+  // Version 2.102 (syzygy-fnry.10, review R-SUBSYS-SPEC-1 note 5): a v31 draft's subsystem partition, check's, read back from the rendered
+  // revision's check record under its closed form and re-screened against the listing the size map read; the render derives none.
+  const subsystemPartition = hasSubsystemForm(doc['schemaVersion'])
+    ? subsystemPartitionOfRecord(subsystemMemberOfRecord(run, draftRev.revision), sized.entries, sized.screen, doc['subsystems']) : undefined;
   // Version 2.40: a v16 draft's walks, each step's node as this render draws it; a walk the render cannot resolve is left out.
   const walks = walksAt(walked, bases.resolved);
   // Version 2.50: a v17 draft's view levels, for its figures' two attributes and its zoom links.
@@ -361,7 +366,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const profileFlamegraphs = hasPillarForm(doc['schemaVersion']) && input.local.draftLayer.state === 'editorial-draft'
     ? await renderProfileFlamegraphs(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, evaluationBinding, profileFlamegraphHome(input.local, performanceCostSections))
     : undefined;
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: ((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: ((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
@@ -485,6 +490,15 @@ export function importEdgesOfRecord(run: string, revision: number, tree: Readonl
     edges.push({ from, to });
   }
   return { state: 'derived', edges, scanned };
+}
+
+/** The `subsystemPartition` member of the rendered revision's check record (version 2.102), as read under the record read bound;
+ * undefined where the record cannot be read or holds none. Its form is checked by `subsystemPartitionOfRecord`. */
+function subsystemMemberOfRecord(run: string, revision: number): unknown {
+  let record: unknown;
+  try { record = readCheckRecord(path.join(run, RUN_LAYOUT.checks, `rev-${revision}.json`)); } catch { return undefined; }
+  if (!isCheckRecordOf(record, revision) || !isRecord(record)) return undefined;
+  return record['subsystemPartition'];
 }
 
 /** An import unit as an edge names it: a `package.json` path, of the pinned tree where the tree could be listed. */
@@ -1193,6 +1207,24 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     if (home['kind'] === 'overview') return { sectionId: '', home: { kind: 'overview' } };
     return { sectionId: text(home['target'])! };
   };
+  // Version 2.102: a v31 draft's subsystem cards, each block a section paragraph's form, and its deferrals, by subsystem identity. The first
+  // entry naming a subsystem stands; check refuses a draft naming one twice.
+  const subsystemCards = hasSubsystemForm(doc['schemaVersion']) && isRecord(doc['subsystems']) ? (() => {
+    const member = doc['subsystems'] as Readonly<Record<string, unknown>>;
+    const cards = new Map<string, { summary: DraftParagraph; responsibilities: DraftParagraph[] }>();
+    const deferred = new Set<string>();
+    for (const card of list(member['cards'])) {
+      if (!isRecord(card)) continue;
+      const id = text(card['subsystem']);
+      if (id === undefined || cards.has(id) || !isRecord(card['summary'])) continue;
+      cards.set(id, { summary: paragraph(card['summary']), responsibilities: list(card['responsibilities']).filter((block) => isRecord(block)).map(paragraph) });
+    }
+    for (const entry of list(member['deferred'])) {
+      const id = isRecord(entry) ? text(entry['subsystem']) : undefined;
+      if (id !== undefined && !cards.has(id)) deferred.add(id);
+    }
+    return { cards, deferred };
+  })() : undefined;
   const draft: DossierDraft = {
     title: title(doc['title']),
     introduction: paragraph(doc['introduction']),
@@ -1424,7 +1456,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
   };
 
   const quotationCount = showAgentAccounts ? [...blocks.values()].reduce((n, block) => n + block.segments.filter((part) => part.kind === 'quotation').length, 0) : 0;
-  const disclosure = disclosureItems({ opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts });
+  const disclosure = disclosureItems({ opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts, scouts: hasSubsystemForm(doc['schemaVersion']) });
   const reviewStatus: LocalDisclosureItem[] = [
     review.counts
       ? { id: 'review-status/fidelity', text: `Fidelity review: one counts, bound to packet ${review.packetSha256} rebuilt at this render; its verdict, ${review.verdict.readiness}, is the review session's.${fidelityContinuation!.continuing ? ' Its reviewer continued across revisions (see the review page).' : ''}`, label: 'Inferred' }
@@ -1490,6 +1522,7 @@ export function buildLocalInput(inputs: BuildInputs): Built {
     local: {
       draft, withheldTitle: `Dossier of ${subject.repository.url} at ${pinned.slice(0, 12)}`, draftLayer, blocks, glossary, disclosure,
       ...(pillars === undefined ? {} : { pillars }),
+      ...(subsystemCards === undefined ? {} : { subsystemCards }),
       sourceAnchors, pages: combinedReport ? pages : pages.map(({ report: _, ...page }) => page), reviewStatus, withheldElements, citationLines,
       authoring: { tool: declared.agentTool, model: declared.model },
       ...(localBases === undefined ? {} : { bases: localBases }),
@@ -1603,13 +1636,18 @@ const UNDERSTANDING_HEADINGS:Readonly<Record<(typeof UNDERSTANDING_ITEMS)[number
 };
 
 /** The run disclosure REQ-polaris-generation-036 requires on every page and in the machine view. */
+/** Version 2.102's run disclosure for a v31 render, verbatim from the specification. */
+export const SCOUT_DISCLOSURE = 'The authoring session may have used subagents as scouts; Syzygy did not observe them, and their model and tool are Inferred from the brief\'s instruction alone.';
+
 function disclosureItems(inputs: {
   readonly opened: Extract<OpenedRun, { ok: true }>; readonly draftLayer: LocalDraftLayer; readonly executionList: readonly Readonly<Record<string, unknown>>[];
   readonly flags: ExecutionFlags; readonly quotationCount: number; readonly credential: CredentialStepResult; readonly clean: (value: string) => string;
   readonly brief: Readonly<Record<string, unknown>> | undefined;
   readonly combinedReport: boolean; readonly showAgentAccounts: boolean;
+  /** A v31 draft (version 2.102): its brief let the authoring session start scouts. */
+  readonly scouts: boolean;
 }): LocalDisclosureItem[] {
-  const { opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts } = inputs;
+  const { opened, draftLayer, executionList, flags, quotationCount, credential, clean, brief, combinedReport, showAgentAccounts, scouts } = inputs;
   const { subject, declared } = opened;
   const rule = isRecord(brief) && isRecord(brief['executionRule']) ? brief['executionRule'] : {};
   const commands = executionList.map((entry) => clean(text(entry['command']) ?? ''));
@@ -1620,6 +1658,7 @@ function disclosureItems(inputs: {
     { id: 'source-screening-boundary', text: 'SEC-2 and SEC-5 require the agent to send content only to its declared provider and never send secrets. Syzygy screens its own reads and artifacts; actual agent transmissions and compliance are not observed.', label: null },
     showAgentAccounts ? { id: 'read-account', text: 'The agent\'s account of what it read is its own report (Discovery): self-reported, never complete or verified.', label: 'Inferred' }
       : { id: 'read-account', text: 'The agent’s Discovery account is unavailable with the draft.', label: 'Unknown' },
+    ...(scouts ? [{ id: 'scouts', text: SCOUT_DISCLOSURE, label: 'Inferred' as const }] : []),
     rule['arm'] === 'permitting'
       ? { id: 'execution-rule', text: `The brief permitted building and running the observed project from the authoring session, under the owner's execution choice it names (who entered the choice is the operator's declaration). What that costs, as D9 states: ${isRecord(rule['cost']) ? text(rule['cost']['text']) ?? '' : ''}`, label: 'Inferred' }
       : { id: 'execution-rule', text: 'The brief carried SEC-3\'s rule: no building or running of the observed project outside an explicit, opt-in execution profile, and it granted none.', label: 'Inferred' },
