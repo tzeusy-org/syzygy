@@ -20,7 +20,7 @@ import { figureFit, type FigureFit } from './figure-fit.js';
 import { admittedSectionPaths, pillarDepthAdvice, screenPillarCitationMetadata, type PillarDepthAdvice } from './pillar-check.js';
 import { architectureDeclarationFindings, architectureHeroFindings, overflowSelection, withArchitectureOverflow } from './architecture-map.js';
 import { systemMapCandidateAdvice, type SystemMapCandidateAdvice } from './architecture-inventory.js';
-import { readingDifference, readingLedger, type ReadingDifference, type ReadingLedger } from './reading-ledger.js';
+import { readingDifference, readingLedger, withoutProseMeasures, type ReadingDifference, type ReadingLedger } from './reading-ledger.js';
 import { citationReach, isWithheldElement, reviewReachAdvice, type ReviewReachAdvice } from './review-reach.js';
 import { screenCensusReport, withheldCensus, type ScreenCensusReport } from './census.js';
 import { deriveStructure, deriveTreeFacts, premiseHeldPaths, secretOrUnder, structureUnknown, type StructureRecord, type TreeFacts } from './derive.js';
@@ -609,9 +609,11 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     try { writeRunAdvice(run, runAdvice); } catch { fileWritten = false; }
     if (full) mechanismAdvice = { file: fileWritten ? RUN_ADVICE_FILE : null, thisRevision: mechanismEntries(stored).length, inRun: runAdvice.occurrences };
   }
-  // Check's report carries only `author`-class advice: its `figureFit` leaves out every `mechanism` entry, `examined` unchanged. Where the
-  // bounded form was written, the report carries no `figureFit` and lists the full record's findings as `findingsLeftOut`.
+  // Check's report carries only `author`-class advice: its `figureFit` leaves out every `mechanism` entry, `examined` unchanged, and its
+  // `readingLedger` omits `proseMeasures` (version 2.105), which stays in the check record for the review report, editor and design reviewer.
+  // Where the bounded form was written, the report carries no `figureFit` and lists the full record's findings as `findingsLeftOut`.
   const reportFit = fit === undefined || !full ? {} : { figureFit: { ...fit, entries: fit.entries.filter((entry) => figureFitClass(entry) === 'author') } };
+  const reportLedger = ledger === undefined || !full ? {} : { readingLedger: withoutProseMeasures(ledger) };
   const leftOut = full ? {} : { findingsLeftOut: findings };
   // Version 2.102: a bounded record carries neither subsystem member, so the report states the partition Unknown and the receipt null.
   const boundedSubsystems = full || subsystemPartition === undefined ? {}
@@ -696,7 +698,7 @@ export async function checkSubject<R extends object, G>(runDir: string, file: st
     try { coverageOfWalks = computeWalkCoverage(walked, findings, checkBaseMaps(treeFacts, manifestFacts)); } catch { coverageOfWalks = undefined; }
   }
   return { ok: true, report: withoutWithheldIdentities({
-    command: plan.command, run, checkFile, ...written, ...boundedSubsystems, ...reportFit, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
+    command: plan.command, run, checkFile, ...written, ...boundedSubsystems, ...reportFit, ...reportLedger, ...leftOut, ...(mechanismAdvice === undefined ? {} : { mechanismAdvice }), disclosures, ...(screenCensus === undefined ? {} : { screenCensus }),
     ...(structureRecord === undefined ? {} : { structureRecord }), ...(referenceTables === undefined ? {} : { referenceTables }),
     ...(harvests === undefined ? {} : { harvests }),
     ...(advice === undefined ? {} : { readerAdvice: advice }), ...(depthAdvice === undefined ? {} : { pillarDepthAdvice: depthAdvice }), ...(difference === undefined ? {} : { readingDifference: difference }), ...(reach === undefined ? {} : { reviewReach: reach }),

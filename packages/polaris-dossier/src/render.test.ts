@@ -4772,3 +4772,64 @@ describe('the operator pillar map (v28)', () => {
     expect(fs.existsSync(path.join(run, 'site'))).toBe(false);
   });
 });
+
+describe('render: prose measures on review.html and design packet (version 2.105)', () => {
+  it('shows per-page prose measures on review.html, Unknown on first run, run-over-run delta on second run, and carries them into the design packet', async () => {
+    const stateRoot = tempDir('dossier-prose-state-');
+    const makeRun = async (runId: string, doc: Doc, checkedAtMs: number): Promise<string> => {
+      const clone = path.join(tempDir('dossier-prose-clone-'), 'kestrel');
+      execFileSync('git', ['clone', '-q', '--no-hardlinks', origin, clone], { env: GIT_ENV });
+      const run = path.join(stateRoot, runId);
+      fs.mkdirSync(run, { recursive: true });
+      const parsed = parseRunConfig(JSON.stringify({
+        operator: 'Tzeusy', agentTool: 'claude-code', agentToolVersion: '2.1.0', agentProvider: 'anthropic', model: 'claude-opus-5-5',
+        deadline: 'PT1H', agentTokenBudget: 100_000, maxRepairCycles: 3, maxQuestions: 1, audience: 'an operator', operatorIsOwner: true,
+      }));
+      if (!parsed.ok) throw new Error('fixture configuration refused');
+      fs.writeFileSync(path.join(run, 'run.json'), encodeRunRecord(parsed.config, subject(clone)));
+      const brief = await issueBrief(run, { sources: sources(), now: () => NOW, loadScreen: async () => buildDossierScreen(fixturePolicy, true, null, fixtureVisibility) });
+      if (!brief.ok) throw new Error(`fixture brief refused: ${brief.refusal.reason}`);
+      fs.mkdirSync(path.join(run, 'drafts'), { recursive: true });
+      fs.writeFileSync(path.join(run, 'drafts', 'next.json'), JSON.stringify(doc, null, 2));
+      const checked = await checkDraft(run, {}, { ...checkDeps(), now: () => checkedAtMs });
+      if (!checked.ok || checked.report.outcome !== 'passed') throw new Error(`fixture check failed: ${JSON.stringify(checked)}`);
+      expect(JSON.stringify(checked.report)).not.toContain('proseMeasures');
+      return run;
+    };
+
+    const firstDoc = draft();
+    firstDoc.introduction.text = 'This section describes Kestrel. According to the README, see below for `start_server`.';
+    const firstId = `run-${'1'.repeat(32)}`;
+    const firstRun = await makeRun(firstId, firstDoc, LATER);
+    const firstRendered = await renderRun(firstRun, renderDeps({ now: () => LATER + 500 }));
+    if (!firstRendered.ok) throw new Error(firstRendered.refusal.reason);
+    const firstReview = readSite(firstRendered.report.site).get('review.html')!;
+    expect(firstReview).toContain('id="review-prose-measures"');
+    expect(firstReview).toContain('Prose measures');
+    expect(firstReview).toContain('Change from the previous run is Unknown at this render');
+    expect(firstReview).toContain('Apparatus phrases: 3');
+    expect(firstReview).toContain('Opening is an answer: no');
+    expect(firstReview.toLowerCase()).not.toContain('<script');
+
+    const secondDoc = draft();
+    secondDoc.introduction.text = 'Kestrel is a small HTTP server. For example, it answers 10 requests a second.';
+    const secondId = `run-${'2'.repeat(32)}`;
+    const secondRun = await makeRun(secondId, secondDoc, LATER + 10_000);
+    const secondRendered = await renderRun(secondRun, renderDeps({ now: () => LATER + 10_500 }));
+    if (!secondRendered.ok) throw new Error(secondRendered.refusal.reason);
+    const secondFiles = readSite(secondRendered.report.site);
+    const secondReview = secondFiles.get('review.html')!;
+    expect(secondReview).toContain('id="review-prose-measures"');
+    expect(secondReview).toContain(`Compared with previous run ${firstId}`);
+    expect(secondReview).toContain('Apparatus phrases: 0 [delta: -3]');
+    expect(secondReview).toContain('Opening is an answer: yes [delta: no -&gt; yes]');
+    expect(secondReview.toLowerCase()).not.toContain('<script');
+
+    // Design packet carries review.html with the prose measures and run-over-run delta to the design reviewer.
+    const designPkt = await reviewPacket(secondRun, { kind: 'design' }, { sources: sources(), now: () => LATER + 11_000 });
+    if (!designPkt.ok) throw new Error(designPkt.refusal.reason);
+    const pktJson = fs.readFileSync(path.join(designPkt.report.directory, 'packet.json'), 'utf8');
+    expect(pktJson).toContain('review-prose-measures');
+    expect(pktJson).toContain(`Compared with previous run ${firstId}`);
+  });
+});

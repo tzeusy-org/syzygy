@@ -8,6 +8,10 @@ import { hasDepthForm, hasHomeForm, hasSubsectionForm, heroOf, WORTH_KNOWING_FIE
 import { readRunRecord } from './run-record.js';
 import { REVISION_FILE, RUN_ID, RUN_LAYOUT } from './state-directory.js';
 import { RUN_TREE_BOUNDS, readBoundedText } from './run-tree-read.js';
+import {
+  ProseAccumulator, compareProseMeasures, storedProseMeasures,
+  type PageProseMeasures, type ProseMeasures, type ProseMeasuresComparison,
+} from './prose-measures.js';
 
 /** The reading ledger (REQ-polaris-generation-034 version 2.4, syzygy-3efd.21): per narrative page the draft lays out on, the words of
  * its own prose, the reading minutes, the figures, the reader advisories per counted standard and the figure-fit counts, computed from
@@ -28,7 +32,8 @@ export type AdvisoryCounts = Readonly<Record<ReaderStandardId, number>>;
 export interface FigureFitCounts { readonly notFittingAt1440: number; readonly notFittingAt390: number; readonly unknown: number }
 /** One reading depth's words and minutes (version 2.65): the words the entry's units place at that depth or a shallower one. */
 export interface LedgerDepth { readonly depth: 1 | 2 | 3; readonly proseWords: number; readonly readingMinutes: number }
-/** The numbers a page, and the draft, carry. `depths` is a v21 draft's alone (version 2.65), immediately after `readingMinutes`. */
+/** The numbers a page, and the draft, carry. `depths` is a v21 draft's alone (version 2.65), immediately after `readingMinutes`.
+ * `proseMeasures` (version 2.105) is stored in the check record's ledger and omitted from the author's check output. */
 export interface LedgerNumbers {
   readonly proseWords: number;
   readonly readingMinutes: number;
@@ -36,6 +41,7 @@ export interface LedgerNumbers {
   readonly figures: number;
   readonly advisories: AdvisoryCounts;
   readonly figureFit: FigureFitCounts;
+  readonly proseMeasures?: ProseMeasures;
 }
 export interface LedgerPage extends LedgerNumbers { readonly page: string; readonly units: readonly string[] }
 export interface LedgerDraft extends LedgerNumbers { readonly unplacedUnits: number }
@@ -93,6 +99,7 @@ class Tally {
   figures = 0;
   readonly advisories: Record<ReaderStandardId, number> = { 'RS-13': 0, 'RS-14': 0, 'RS-16': 0, 'RS-17': 0, 'RS-19': 0 };
   readonly figureFit = { notFittingAt1440: 0, notFittingAt390: 0, unknown: 0 };
+  readonly prose = new ProseAccumulator();
   add(words: readonly [number, number, number]): void {
     this.proseWords += words[0] + words[1] + words[2];
     words.forEach((count, d) => { this.depthWords[d]! += count; });
@@ -101,7 +108,7 @@ class Tally {
     const [one, two, three] = this.depthWords;
     const depths = [one, one + two, one + two + three].map((words, d) => ({ depth: (d + 1) as 1 | 2 | 3, proseWords: words, readingMinutes: minutes(words) }));
     return { proseWords: this.proseWords, readingMinutes: minutes(this.proseWords), ...(withDepths ? { depths } : {}), figures: this.figures,
-      advisories: { ...this.advisories }, figureFit: { ...this.figureFit } };
+      advisories: { ...this.advisories }, figureFit: { ...this.figureFit }, proseMeasures: this.prose.measures() };
   }
 }
 
@@ -164,26 +171,32 @@ export function readingLedger(subject: unknown, fit: FigureFit, advice: ReaderAd
     const landing = page('index.html');
     landing.units.push(unit);
     landing.tally.add(words);
+    landing.tally.prose.addOverviewBlock(block);
     draft.add(words);
+    draft.prose.addOverviewBlock(block);
   }
   sections.forEach((section, i) => {
     if (!produced(section)) return;
     const words = sectionDepthWords(doc, section);
     draft.add(words);
+    draft.prose.addSection(doc, section);
     const at = sectionPages[i]!;
     if (at === null) { unplacedUnits += 1; return; }
     const entry = page(at);
     entry.units.push(`section:${text(section['id']) ?? ''}`);
     entry.tally.add(words);
+    entry.tally.prose.addSection(doc, section);
   });
   dives.forEach((dive, i) => {
     if (!produced(dive)) return;
     // A deep dive's page carries no depth, so every word of it is at depth 1 (version 2.65).
     const words: [number, number, number] = [containerProseWords(doc, dive, 'deepDives'), 0, 0];
     draft.add(words);
+    draft.prose.addDeepDive(dive);
     const entry = page(divePages[i]!);
     entry.units.push(`deep-dive:${text(dive['id']) ?? ''}`);
     entry.tally.add(words);
+    entry.tally.prose.addDeepDive(dive);
   });
 
   // Figures: a produced diagram, on the page of its home (v5 and later) or of its `sectionId` section. A figure homed on a deep dive with
@@ -244,6 +257,20 @@ export function readingLedger(subject: unknown, fit: FigureFit, advice: ReaderAd
   };
 }
 
+/** Strip `proseMeasures` from every page and the draft summary, for the author's check output (version 2.105). */
+export function withoutProseMeasures(ledger: ReadingLedger): ReadingLedger {
+  const strip = <T extends LedgerNumbers>(entry: T): T => {
+    const { proseMeasures: _omitted, ...rest } = entry;
+    return rest as T;
+  };
+  return {
+    format: ledger.format,
+    wordsPerMinute: ledger.wordsPerMinute,
+    pages: ledger.pages.map(strip),
+    draft: strip(ledger.draft),
+  };
+}
+
 // --- The difference from the previous run of the same repository ------------------------------------------------------------------
 
 export type PageChange = 'unchanged' | 'changed' | 'added' | 'removed';
@@ -273,6 +300,7 @@ export type ReadingDifference =
   | { readonly state: 'unknown'; readonly why: string; readonly unreadableRuns: number; readonly unreadableCheckRecords: number };
 
 export const NO_EARLIER_LEDGER = 'no earlier run of this repository in the state root holds a reading ledger that could be read';
+export const NO_EARLIER_PROSE_MEASURES = 'the previous run of this repository in the state root predates prose measures';
 export const STATE_ROOT_UNLISTABLE = 'the state root could not be listed';
 export const DRAFT_DOES_NOT_PARSE = 'this draft does not parse, so it has no reading ledger';
 /** Version 2.11: the reason where check wrote the record's bounded form, which keeps no ledger although the draft parsed. */
@@ -289,10 +317,16 @@ const numbersOf = (value: unknown): LedgerNumbers | undefined => {
   if (![value['proseWords'], value['readingMinutes'], value['figures']].every(count)) return undefined;
   if (!LEDGER_STANDARDS.every((standard) => count(advisories[standard]))) return undefined;
   if (![fit['notFittingAt1440'], fit['notFittingAt390'], fit['unknown']].every(count)) return undefined;
+  let proseMeasures: ProseMeasures | undefined;
+  if (Object.hasOwn(value, 'proseMeasures')) {
+    proseMeasures = storedProseMeasures(value['proseMeasures']);
+    if (proseMeasures === undefined) return undefined;
+  }
   return {
     proseWords: value['proseWords'] as number, readingMinutes: value['readingMinutes'] as number, figures: value['figures'] as number,
     advisories: Object.fromEntries(LEDGER_STANDARDS.map((standard) => [standard, advisories[standard] as number])) as AdvisoryCounts,
     figureFit: { notFittingAt1440: fit['notFittingAt1440'] as number, notFittingAt390: fit['notFittingAt390'] as number, unknown: fit['unknown'] as number },
+    ...(proseMeasures === undefined ? {} : { proseMeasures }),
   };
 };
 
@@ -342,21 +376,24 @@ export function compareLedgers(before: ReadingLedger, after: ReadingLedger): { r
   return { pages, draft: { before: { ...numbers(before.draft), unplacedUnits: before.draft.unplacedUnits }, after: { ...numbers(after.draft), unplacedUnits: after.draft.unplacedUnits }, delta: { ...minus(after.draft, before.draft), unplacedUnits: after.draft.unplacedUnits - before.draft.unplacedUnits } } };
 }
 
-/** The previous run's ledger: among the other run directories of the state root whose run record names this repository identity, each
- * run's candidate is the ledger of its highest-numbered check record that parses, carries a ledger of this format and was checked before
- * `checkedAt`; the previous run is the one whose candidate was checked latest, a tie going to the greatest run identity. What cannot be
- * read is counted, never passed over: a check record whose `checkedAt` is malformed, or whose own `revision` is not the one its file name
- * says, is unreadable; one validly checked at or after `checkedAt` is passed over uncounted. Nothing is matched by directory name beyond the run-identity form, or by URL.
- * `ledger` is `undefined` for a draft that does not parse and `'bounded'` where check wrote the record's bounded form (version 2.11);
- * either is Unknown with both counts 0, and the state root is not listed. */
-export function readingDifference(run: string, repositoryId: string, checkedAt: string, ledger: ReadingLedger | undefined | 'bounded'): ReadingDifference {
-  if (ledger === undefined) return { state: 'unknown', why: DRAFT_DOES_NOT_PARSE, unreadableRuns: 0, unreadableCheckRecords: 0 };
-  if (ledger === 'bounded') return { state: 'unknown', why: BOUNDED_FORM_HAS_NO_LEDGER, unreadableRuns: 0, unreadableCheckRecords: 0 };
+interface PreviousLedgerHit {
+  readonly runId: string;
+  readonly revision: number;
+  readonly pinnedRevision: string;
+  readonly checkedAt: string;
+  readonly ledger: ReadingLedger;
+}
+
+type PreviousLedgerScan =
+  | { readonly ok: true; readonly best: PreviousLedgerHit | undefined; readonly unreadableRuns: number; readonly unreadableCheckRecords: number }
+  | { readonly ok: false; readonly why: string };
+
+function findPreviousLedger(run: string, repositoryId: string, checkedAt: string): PreviousLedgerScan {
   const root = path.dirname(run), self = path.basename(run);
   let names: fs.Dirent[];
-  try { names = fs.readdirSync(root, { withFileTypes: true }); } catch { return { state: 'unknown', why: STATE_ROOT_UNLISTABLE, unreadableRuns: 0, unreadableCheckRecords: 0 }; }
+  try { names = fs.readdirSync(root, { withFileTypes: true }); } catch { return { ok: false, why: STATE_ROOT_UNLISTABLE }; }
   let unreadableRuns = 0, unreadableCheckRecords = 0;
-  let best: { readonly runId: string; readonly revision: number; readonly pinnedRevision: string; readonly checkedAt: string; readonly ledger: ReadingLedger } | undefined;
+  let best: PreviousLedgerHit | undefined;
   for (const entry of names) {
     if (!entry.isDirectory() || !RUN_ID.test(entry.name) || entry.name === self) continue;
     const dir = path.join(root, entry.name);
@@ -388,11 +425,54 @@ export function readingDifference(run: string, repositoryId: string, checkedAt: 
       break;
     }
   }
+  return { ok: true, best, unreadableRuns, unreadableCheckRecords };
+}
+
+/** The previous run's ledger: among the other run directories of the state root whose run record names this repository identity, each
+ * run's candidate is the ledger of its highest-numbered check record that parses, carries a ledger of this format and was checked before
+ * `checkedAt`; the previous run is the one whose candidate was checked latest, a tie going to the greatest run identity. What cannot be
+ * read is counted, never passed over: a check record whose `checkedAt` is malformed, or whose own `revision` is not the one its file name
+ * says, is unreadable; one validly checked at or after `checkedAt` is passed over uncounted. Nothing is matched by directory name beyond the run-identity form, or by URL.
+ * `ledger` is `undefined` for a draft that does not parse and `'bounded'` where check wrote the record's bounded form (version 2.11);
+ * either is Unknown with both counts 0, and the state root is not listed. */
+export function readingDifference(run: string, repositoryId: string, checkedAt: string, ledger: ReadingLedger | undefined | 'bounded'): ReadingDifference {
+  if (ledger === undefined) return { state: 'unknown', why: DRAFT_DOES_NOT_PARSE, unreadableRuns: 0, unreadableCheckRecords: 0 };
+  if (ledger === 'bounded') return { state: 'unknown', why: BOUNDED_FORM_HAS_NO_LEDGER, unreadableRuns: 0, unreadableCheckRecords: 0 };
+  const scanned = findPreviousLedger(run, repositoryId, checkedAt);
+  if (!scanned.ok) return { state: 'unknown', why: scanned.why, unreadableRuns: 0, unreadableCheckRecords: 0 };
+  const { best, unreadableRuns, unreadableCheckRecords } = scanned;
   if (best === undefined) return { state: 'unknown', why: NO_EARLIER_LEDGER, unreadableRuns, unreadableCheckRecords };
   const compared = compareLedgers(best.ledger, ledger);
   return {
     state: 'compared',
     against: { runId: best.runId, revision: best.revision, pinnedRevision: best.pinnedRevision, checkedAt: best.checkedAt },
     pages: compared.pages, draft: compared.draft, unreadableRuns, unreadableCheckRecords,
+  };
+}
+
+/** Run-over-run prose-measures difference against the previous run of the same repository in the state root (version 2.105).
+ * Returns `unknown` when no earlier ledger exists or when the previous run's ledger predates `proseMeasures`. */
+export function proseMeasuresDifference(
+  run: string,
+  repositoryId: string,
+  checkedAt: string,
+  current: { readonly pages: readonly PageProseMeasures[]; readonly draft: ProseMeasures },
+): ProseMeasuresComparison {
+  const scanned = findPreviousLedger(run, repositoryId, checkedAt);
+  if (!scanned.ok) return { state: 'unknown', why: scanned.why, unreadableRuns: 0, unreadableCheckRecords: 0 };
+  const { best, unreadableRuns, unreadableCheckRecords } = scanned;
+  if (best === undefined) return { state: 'unknown', why: NO_EARLIER_LEDGER, unreadableRuns, unreadableCheckRecords };
+  if (best.ledger.draft.proseMeasures === undefined || best.ledger.pages.some((entry) => entry.proseMeasures === undefined)) {
+    return { state: 'unknown', why: NO_EARLIER_PROSE_MEASURES, unreadableRuns, unreadableCheckRecords };
+  }
+  const earlierPages: PageProseMeasures[] = best.ledger.pages.map((entry) => ({ page: entry.page, measures: entry.proseMeasures! }));
+  const compared = compareProseMeasures({ pages: earlierPages, draft: best.ledger.draft.proseMeasures }, current);
+  return {
+    state: 'compared',
+    against: { runId: best.runId, revision: best.revision, pinnedRevision: best.pinnedRevision, checkedAt: best.checkedAt },
+    pages: compared.pages,
+    draft: compared.draft,
+    unreadableRuns,
+    unreadableCheckRecords,
   };
 }

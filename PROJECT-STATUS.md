@@ -770,6 +770,15 @@ from 10,156 to 10,125 words (31 words shorter); historical brief v35, retained b
 check, rendered pages, `machine.json` and provider mode are unchanged.
 With the dossier house style version effective, Polaris has 41 requirements and 968 scenarios.
 
+[Dossier prose measures amendment 2.105](openspec/changes/dossier-prose-measures) is agent-adopted in A-422.
+Model-free prose measures (`prose-measures` v1) are stored per narrative page and on `draft` in the
+check record's `readingLedger`, omitted from author-facing `check` output, never set readiness, and
+shown on `review.html` (`id="review-prose-measures"`, carried into the design review packet and
+exported for the editor) with run-over-run differences against the previous run of the same
+repository (or `Unknown` when no earlier run carries them); pre-version-2.105 ledgers stay readable
+and provider mode is unchanged.
+With the dossier prose measures version effective, Polaris has 41 requirements and 971 scenarios.
+
 
 **Implementation is in progress.**
 

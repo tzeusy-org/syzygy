@@ -43,6 +43,8 @@ import { MANIFEST_BLOB_LIMIT, deriveManifestFacts, manifestFactsUnknown, type Ma
 import { importFactsDigest } from './import-facts.js';
 import { topUnitCoverage, withTopUnitCoverage } from './top-unit-coverage.js';
 import { questionKindCoverage, withQuestionKindCoverage } from './question-kind-coverage.js';
+import { deepDivePage, proseMeasuresDifference, sectionPlacement } from './reading-ledger.js';
+import { proseMeasuresOfDraft, withProseMeasures } from './prose-measures.js';
 import { deriveTestNames, testNamesUnknown, type TestNames } from './test-names.js';
 import { deriveRoughEdges, roughEdgesUnknown, type RoughEdges } from './rough-edges.js';
 import { changelogTimelineUnknown, deriveChangelogTimeline, type ChangelogTimeline } from './changelog-timeline.js';
@@ -328,6 +330,11 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   // from the schema's kinds of place and the units of the tree this render listed, stated on the review page after the top units. A draft
   // before page types (schema v24) gets no group, so every page of it keeps the bytes version 2.104 renders.
   const kindCoverage = hasPageViewForm(doc['schemaVersion']) ? questionKindCoverage(paged, figureDoc, deriveTreeFacts(derived.listedTree, secretPathOf(screen))) : undefined;
+  // Version 2.105 (syzygy-5dhm.40): model-free prose measures per page, compared with the previous run of this repository, shown on review.html.
+  const currentProse = proseMeasuresOfDraft(figureDoc, { ...sectionPlacement(figureDoc), deepDivePage });
+  const checkedAt = typeof draftRev.check['checkedAt'] === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(draftRev.check['checkedAt'])
+    ? draftRev.check['checkedAt'] : new Date(now).toISOString();
+  const proseMeasures = { ...currentProse, comparison: proseMeasuresDifference(run, subject.repository.repositoryId, checkedAt, currentProse) };
   // Version 2.70 (syzygy-3efd.47): the pinned tree's size and coverage in first-party bytes, each size read from its object's header alone.
   const sized = await renderSizeMap(derivedStructure, reader, screen, figureDoc);
   const sizeMap = sized.sizeMap;
@@ -369,7 +376,7 @@ export async function renderRun(runDir: string, deps: RenderDeps): Promise<Rende
   const profileFlamegraphs = hasPillarForm(doc['schemaVersion']) && input.local.draftLayer.state === 'editorial-draft'
     ? await renderProfileFlamegraphs(subject.clone.path, pinned, deps, screen, opened.contentClasses, reader, evaluationBinding, profileFlamegraphHome(input.local, performanceCostSections))
     : undefined;
-  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: ((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
+  const built = { ...input, local: { ...input.local, ...(quantitativeCharts === undefined ? {} : { quantitativeCharts }), ...(profileFlamegraphs === undefined ? {} : { profileFlamegraphs }), pages: withProseMeasures(((pages) => (kindCoverage === undefined ? pages : withQuestionKindCoverage(pages, kindCoverage)))(withTopUnitCoverage(input.local.pages, topUnits)), proseMeasures), derivedStructure, manifestFacts, ...(deploymentPages === undefined ? {} : { deploymentView: deploymentView(manifestFacts), deploymentPages }), testNames, roughEdges, docsAndCode, changelogTimeline, limitsAndDefaults, salience, sizeMap, atlas, ...(subsystemPartition === undefined ? {} : { subsystemPartition }), ...(edgeRelations === undefined ? {} : { edgeRelations: await edgeRelations }), ...(model === undefined ? {} : { model }), ...(systemMap === undefined ? {} : { systemMap }), ...(walks.size === 0 ? {} : { walks }), ...(viewLevels.size === 0 ? {} : { viewLevels }), ...(codeMarks.size === 0 ? {} : { codeMarks }), ...(heroRegions.size === 0 ? {} : { heroRegions }) } };
 
   const renderer = deps.renderer;
   const draw = (local: LocalRenderInput): ReadonlyMap<string, string> | string => {
