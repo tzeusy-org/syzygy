@@ -9,7 +9,7 @@ const render = () => renderLocalDossier(readingInput()).files;
 const main = (html: string): string => html.slice(html.indexOf('<main'));
 const ID = READING_SOURCE.sourceId;
 
-it('links the screened sources index from an Unknown GitHub draft', () => {
+it('links screened exact evidence through Sources from an Unknown GitHub draft', () => {
   const input = readingInput();
   const draftLayer = { state: 'unknown', reason: 'missing-declaration', why: ['The fixture lacks a declaration.'] } as const;
   const site = (sourceLocator: string) => renderLocalDossier({ ...input, local: { ...input.local, draftLayer, sourceLocator } }).files;
@@ -18,8 +18,15 @@ it('links the screened sources index from an Unknown GitHub draft', () => {
   const banner = (files: ReadonlyMap<string, string>) => files.get('index.html')!.match(/<aside class="policy-state"[^>]*>.*?<\/aside>/u)?.[0];
   expect(banner(hosted)).toContain('The <a href="sources/index.html">sources index</a> records what Syzygy read and screened. GitHub access is unverified.');
   expect(banner(ordinary)).toContain('The source pages Syzygy read and screened, and how this run was made, remain readable.');
-  expect([...hosted.keys()].filter(file => file.startsWith('sources/'))).toEqual(['sources/index.html']);
+  const sourceLeaf = 'sources/6e042a3d943e7663eb4d591e.html';
+  const sourcePages = (files: ReadonlyMap<string, string>) => [...files.keys()].filter(file => file.startsWith('sources/'));
+  expect(sourcePages(ordinary)).toEqual(['sources/index.html', sourceLeaf]);
+  expect(sourcePages(hosted)).toEqual(sourcePages(ordinary));
   expect(hosted.get('sources/index.html')).toContain('Access to the pinned files is unverified.');
+  expect(hosted.get('sources/index.html')).toContain(`href="../${sourceLeaf}#exact-text">Read screened local source</a>`);
+  expect(hosted.get(sourceLeaf)).toContain('<section id="exact-text"');
+  expect(hosted.get(sourceLeaf)).toContain(`id="L1" data-line="1">${READING_QUOTE}`);
+  expect(hosted.get('index.html')).not.toContain('data-claim-id="forms"');
 });
 
 describe('Poles: a landing page with the why section and a map, then one page per Pole (dossier spec v1.5)', () => {

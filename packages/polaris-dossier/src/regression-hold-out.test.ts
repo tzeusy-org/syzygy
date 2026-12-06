@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { BRIEF_TOPICS, DOSSIER_GUIDANCE, QUOTATION_RULE, READABILITY_GUIDANCE, REVIEW_REACH_RULE, VOICE_RULES } from './brief.js';
 import { HOLD_OUT_WINDOW, heldOutQuestionsIn, holdOutWords, readKeyFacts, readKeyQuestions } from './regression-hold-out.testkit.js';
@@ -16,6 +17,7 @@ import { HOLD_OUT_WINDOW, heldOutQuestionsIn, holdOutWords, readKeyFacts, readKe
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const QUESTIONS = readKeyQuestions(ROOT);
 const FACTS = readKeyFacts(ROOT);
+const ARCHIVED_SITE = 'packages/polaris-dossier/src/render-fixtures/prechrome-site.json.gz';
 
 /** Every file under `relative`, as repository-relative POSIX paths; a missing root is an error, never an empty population. */
 function filesUnder(relative: string): string[] {
@@ -44,8 +46,10 @@ const FILE_KINDS: Readonly<Record<string, 'searched' | 'test-support'>> = {
   // The benchmark's frozen session prompts (docs/polaris-generation/benchmark-v3/) are handed to sessions as text.
   '.txt': 'searched',
 };
-const kindOf = (file: string): 'searched' | 'test-support' | 'unclassified' =>
-  FILE_KINDS[Object.keys(FILE_KINDS).find((suffix) => file.endsWith(suffix)) ?? ''] ?? 'unclassified';
+const kindOf = (file: string): 'searched' | 'test-support' | 'unclassified' => {
+  if (file === ARCHIVED_SITE) return 'searched';
+  return FILE_KINDS[Object.keys(FILE_KINDS).find((suffix) => file.endsWith(suffix)) ?? ''] ?? 'unclassified';
+};
 
 /** What an authoring session can be handed: the dossier package's sources (the brief, the packets and every string or data file they
  * are built from), the provider mode's generation sources, the installed agent texts and the authoring kit. */
@@ -58,6 +62,10 @@ const WALKED: readonly string[] = [
   ...filesUnder('docs/polaris-generation'),
 ];
 const POPULATION: readonly string[] = WALKED.filter((file) => kindOf(file) === 'searched');
+
+const PLAIN_TEXT = POPULATION.filter(file => file !== ARCHIVED_SITE);
+// The full source and archive sweeps compete for CPU with other unit workers.
+const SEARCH_TIMEOUT_MS = 30_000;
 const BRIEF_FIXTURE = [...BRIEF_TOPICS.map((topic) => topic.text), DOSSIER_GUIDANCE, ...READABILITY_GUIDANCE, ...VOICE_RULES, QUOTATION_RULE, REVIEW_REACH_RULE].join('\n\n');
 
 describe('the regression key is held out of authoring text', () => {
@@ -83,6 +91,9 @@ describe('the regression key is held out of authoring text', () => {
     expect(kindOf('packages/polaris-dossier/src/brief.test.ts')).toBe('test-support');
     expect(kindOf('packages/polaris-dossier/src/full-run.testkit.ts')).toBe('test-support');
     expect(kindOf('packages/polaris-dossier/src/shape-packs/default.json')).toBe('searched');
+    expect(kindOf(ARCHIVED_SITE)).toBe('searched');
+    expect(POPULATION).toContain(ARCHIVED_SITE);
+    expect(kindOf('packages/polaris-dossier/src/render-fixtures/another.json.gz')).toBe('unclassified');
     expect(kindOf('packages/polaris-dossier/src/notes.txt')).toBe('searched');
     expect(kindOf('packages/polaris-dossier/src/notes.rst')).toBe('unclassified');
     expect(kindOf('packages/polaris-dossier/src/render.css')).toBe('unclassified');
@@ -97,16 +108,26 @@ describe('the regression key is held out of authoring text', () => {
       'packages/polaris-dossier/README.md', 'apps/three-surface-poc/src/polaris-generation/dossier-render.ts', '.claude/skills/polaris-dossier/SKILL.md',
       '.codex/skills/polaris-dossier/SKILL.md', 'docs/polaris-generation/AUTHORING.md']) expect(POPULATION).toContain(required);
     expect(POPULATION.filter((file) => file.includes('.test.') || file.includes('.testkit.'))).toEqual([]);
-    const hits = POPULATION.flatMap((file) => heldOutQuestionsIn(fs.readFileSync(path.join(ROOT, file), 'utf8'), QUESTIONS).map((id) => `${file}: ${id}`));
+    const hits = PLAIN_TEXT.flatMap((file) => heldOutQuestionsIn(fs.readFileSync(path.join(ROOT, file), 'utf8'), QUESTIONS).map((id) => `${file}: ${id}`));
     expect(hits).toEqual([]);
-  });
+  }, SEARCH_TIMEOUT_MS);
 
   it('finds no required fact of the key in the same files, and finds one once it is put in a text', () => {
-    const hits = POPULATION.flatMap((file) => heldOutQuestionsIn(fs.readFileSync(path.join(ROOT, file), 'utf8'), FACTS).map((id) => `${file}: ${id}`));
+    const hits = PLAIN_TEXT.flatMap((file) => heldOutQuestionsIn(fs.readFileSync(path.join(ROOT, file), 'utf8'), FACTS).map((id) => `${file}: ${id}`));
     expect(hits).toEqual([]);
     expect(heldOutQuestionsIn(BRIEF_FIXTURE, FACTS)).toEqual([]);
     for (const { id, question } of FACTS) expect(heldOutQuestionsIn(`${BRIEF_FIXTURE}\n- ${question}\n`, FACTS)).toEqual([id]);
-  });
+  }, SEARCH_TIMEOUT_MS);
+
+  it('searches each saved archive member for held-out questions and required facts', () => {
+    const archive = fs.readFileSync(path.join(ROOT, ARCHIVED_SITE));
+    const members = Object.entries(JSON.parse(gunzipSync(archive).toString('utf8')) as Record<string, string>);
+    // Bind the search to the complete saved site that the archive oracle installs.
+    expect(members).toHaveLength(27);
+    const key = [...QUESTIONS, ...FACTS];
+    const hits = members.flatMap(([member, body]) => heldOutQuestionsIn(body, key).map(id => `${member}: ${id}`));
+    expect(hits).toEqual([]);
+  }, SEARCH_TIMEOUT_MS);
 
   it('finds none in the brief fixture, and refuses the fixture once one key question is put in it', () => {
     expect(BRIEF_FIXTURE.length).toBeGreaterThan(5000);
