@@ -1,7 +1,7 @@
 import { readConfigurationDetectors, readScopeDetectors } from '@syzygy/polaris-generation-core/live';
 import { isRecord, sha256 } from '@syzygy/support';
 import { compileDetectors, detectSecrets, type SecretDetector } from '@syzygy/three-surface-poc-core/screening';
-import type { Opponent } from './benchmark-win-rule.js';
+import { DIMENSIONS, type Dimension, type Opponent, type TermOutcome } from './benchmark-win-rule.js';
 import { BENCHMARK_VERDICT_FORMAT_V4, type BenchmarkVerdictV4 } from './benchmark-win-rule-v4.js';
 import { corpusRefusals, corpusSeal, type Corpus, type CorpusEntry } from './corpus.js';
 
@@ -158,9 +158,15 @@ export function buildFullReachDetectorScreen(policyBytes: Uint8Array): FullReach
   }
   const scopeRead = readScopeDetectors(scope, policyDetectorIds);
   if (!scopeRead.ok) return refuse(scopeRead.why);
+  if (scopeRead.detectors.length === 0) {
+    return refuse('policy carries no scopeDetectors');
+  }
   const allDetectorIds = [...policyDetectorIds, ...scopeRead.detectors.map((d) => d.id)];
   const configRead = readConfigurationDetectors(scope, allDetectorIds);
   if (!configRead.ok) return refuse(configRead.why);
+  if (configRead.detectors.length === 0) {
+    return refuse('policy carries no configurationDetectors');
+  }
 
   const combined: readonly SecretDetector[] = [
     ...(policyDetectors as readonly SecretDetector[]),
@@ -380,8 +386,10 @@ export function fullReachManifestRefusals(value: unknown, corpus?: Corpus): stri
     const dc = policy['detectorCounts'];
     if (!isRecord(dc) || !isCount(dc['policy']) || !isCount(dc['scope']) || !isCount(dc['configuration']) || !isCount(dc['total'])) {
       out.push('$.policy.detectorCounts: policy, scope, configuration and total must be non-negative integers');
-    } else if (dc['total'] === 0 || dc['total'] !== dc['policy'] + dc['scope'] + dc['configuration']) {
-      out.push('$.policy.detectorCounts.total: must be positive and equal policy + scope + configuration');
+    } else if (dc['policy'] === 0 || dc['scope'] === 0 || dc['configuration'] === 0) {
+      out.push('$.policy.detectorCounts: policy, scope, and configuration counts must each be positive');
+    } else if (dc['total'] !== dc['policy'] + dc['scope'] + dc['configuration']) {
+      out.push('$.policy.detectorCounts.total: must equal policy + scope + configuration');
     }
   }
 
@@ -476,6 +484,127 @@ export interface PublishValidationOptions {
 const isPlainOpponent = (value: unknown): value is Opponent =>
   typeof value === 'string' && (PLAIN_OPPONENT_ARMS as readonly string[]).includes(value);
 
+const TERM_OUTCOMES: readonly TermOutcome[] = Object.freeze(['pass', 'loss', 'unresolved', 'unknown']);
+const OPPONENT_DIMENSIONS: ReadonlySet<Dimension> = new Set(['truth', 'cost']);
+const isDimension = (value: unknown): value is Dimension =>
+  typeof value === 'string' && (DIMENSIONS as readonly string[]).includes(value);
+const isTermOutcome = (value: unknown): value is TermOutcome =>
+  typeof value === 'string' && (TERM_OUTCOMES as readonly string[]).includes(value);
+
+function validateDimensionList(value: unknown, at: string, out: string[]): Dimension[] | undefined {
+  if (!Array.isArray(value) || !value.every(isDimension)) {
+    out.push(`${at}: must be an array of valid dimensions (${DIMENSIONS.join(', ')})`);
+    return undefined;
+  }
+  if (new Set(value).size !== value.length) {
+    out.push(`${at}: must not contain duplicate dimensions`);
+    return undefined;
+  }
+  return value;
+}
+
+function sameDimensionSet(actual: readonly Dimension[], expected: readonly Dimension[]): boolean {
+  return actual.length === expected.length && expected.every((dim) => actual.includes(dim));
+}
+
+function validateVerdictV4(
+  verdict: unknown,
+  armKey: Opponent,
+  protocolSha256: unknown,
+  run: unknown,
+  subject: unknown,
+  at: string,
+  out: string[],
+): void {
+  if (!isRecord(verdict)) {
+    out.push(`${at}: must be a BenchmarkVerdictV4 object`);
+    return;
+  }
+  if (verdict['format'] !== BENCHMARK_VERDICT_FORMAT_V4) {
+    out.push(`${at}.format: expected ${BENCHMARK_VERDICT_FORMAT_V4}`);
+  }
+  if (verdict['opponent'] !== armKey) {
+    out.push(`${at}.opponent: expected ${armKey}, got ${String(verdict['opponent'])}; results must not conflate arms`);
+  }
+  if (verdict['protocolSha256'] !== protocolSha256) {
+    out.push(`${at}.protocolSha256: must match document protocolSha256`);
+  }
+  if (typeof run === 'string' && verdict['run'] !== run) {
+    out.push(`${at}.run: must match entry run`);
+  }
+  if (isRecord(subject) && (!isRecord(verdict['subject'])
+    || verdict['subject']['repository'] !== subject['repository']
+    || verdict['subject']['commit'] !== subject['commit'])) {
+    out.push(`${at}.subject: must match entry subject`);
+  }
+  const verdictOutcome = verdict['verdict'];
+  const validVerdictOutcome = ['win', 'loss', 'unresolved'].includes(verdictOutcome as string);
+  if (!validVerdictOutcome) {
+    out.push(`${at}.verdict: must be win, loss, or unresolved`);
+  }
+  if (!isRecord(verdict['reported'])) {
+    out.push(`${at}.reported: must be an object`);
+  }
+
+  const lost = validateDimensionList(verdict['lost'], `${at}.lost`, out);
+  const open = validateDimensionList(verdict['open'], `${at}.open`, out);
+
+  const terms = verdict['terms'];
+  if (!isRecord(terms)) {
+    out.push(`${at}.terms: must be an object covering all five dimensions`);
+    return;
+  }
+  const termKeys = Object.keys(terms);
+  const unexpectedKeys = termKeys.filter((key) => !isDimension(key));
+  if (unexpectedKeys.length > 0) {
+    out.push(`${at}.terms: unexpected dimension(s): ${unexpectedKeys.sort().join(', ')}`);
+  }
+
+  const outcomes = new Map<Dimension, TermOutcome>();
+  let allTermsValid = unexpectedKeys.length === 0;
+  for (const dimension of DIMENSIONS) {
+    const term = terms[dimension];
+    if (!isRecord(term)) {
+      out.push(`${at}.terms.${dimension}: missing or not an object`);
+      allTermsValid = false;
+      continue;
+    }
+    if (!isTermOutcome(term['outcome'])) {
+      out.push(`${at}.terms.${dimension}.outcome: must be one of ${TERM_OUTCOMES.join(', ')}`);
+      allTermsValid = false;
+    } else {
+      outcomes.set(dimension, term['outcome']);
+    }
+    if (typeof term['why'] !== 'string' || term['why'].length === 0) {
+      out.push(`${at}.terms.${dimension}.why: must be a non-empty string`);
+      allTermsValid = false;
+    }
+    const expectedAgainst = OPPONENT_DIMENSIONS.has(dimension) ? armKey : 'source-reader';
+    if (term['against'] !== expectedAgainst) {
+      out.push(`${at}.terms.${dimension}.against: expected ${expectedAgainst}, got ${String(term['against'])}; terms must not conflate arms`);
+      allTermsValid = false;
+    }
+  }
+
+  if (allTermsValid) {
+    const expectedLost = DIMENSIONS.filter((dimension) => outcomes.get(dimension) === 'loss');
+    const expectedOpen = DIMENSIONS.filter((dimension) => {
+      const outcome = outcomes.get(dimension);
+      return outcome === 'unresolved' || outcome === 'unknown';
+    });
+    if (lost !== undefined && !sameDimensionSet(lost, expectedLost)) {
+      out.push(`${at}.lost: must match dimensions with outcome loss (${expectedLost.join(', ') || 'none'})`);
+    }
+    if (open !== undefined && !sameDimensionSet(open, expectedOpen)) {
+      out.push(`${at}.open: must match dimensions with outcome unresolved or unknown (${expectedOpen.join(', ') || 'none'})`);
+    }
+    const expectedVerdict = expectedLost.length > 0 ? 'loss' : expectedOpen.length > 0 ? 'unresolved' : 'win';
+    if (validVerdictOutcome && verdictOutcome !== expectedVerdict) {
+      out.push(`${at}.verdict: expected ${expectedVerdict} from terms, got ${String(verdictOutcome)}`);
+    }
+  }
+}
+
 /** Validate a published benchmark results document. Strictly requires an explicit arm identifier on every
  * result, rejects missing/unknown/mixed arms, enforces verdict-arm consistency, and requires a verified
  * public-corpus full-reach manifest for every `full-reach` result. */
@@ -539,31 +668,7 @@ export function publishedResultsRefusals(value: unknown, options: PublishValidat
         out.push(`${at}.run: must be a non-empty run id`);
       }
 
-      const verdict = entry['verdict'];
-      if (!isRecord(verdict)) {
-        out.push(`${at}.verdict: must be a BenchmarkVerdictV4 object`);
-      } else {
-        if (verdict['format'] !== BENCHMARK_VERDICT_FORMAT_V4) {
-          out.push(`${at}.verdict.format: expected ${BENCHMARK_VERDICT_FORMAT_V4}`);
-        }
-        if (verdict['opponent'] !== armKey) {
-          out.push(`${at}.verdict.opponent: expected ${armKey}, got ${String(verdict['opponent'])}; results must not conflate arms`);
-        }
-        if (verdict['protocolSha256'] !== protocolSha256) {
-          out.push(`${at}.verdict.protocolSha256: must match document protocolSha256`);
-        }
-        if (typeof run === 'string' && verdict['run'] !== run) {
-          out.push(`${at}.verdict.run: must match entry run`);
-        }
-        if (isRecord(subject) && (!isRecord(verdict['subject'])
-          || verdict['subject']['repository'] !== subject['repository']
-          || verdict['subject']['commit'] !== subject['commit'])) {
-          out.push(`${at}.verdict.subject: must match entry subject`);
-        }
-        if (!['win', 'loss', 'unresolved'].includes(verdict['verdict'] as string)) {
-          out.push(`${at}.verdict.verdict: must be win, loss, or unresolved`);
-        }
-      }
+      validateVerdictV4(entry['verdict'], armKey, protocolSha256, run, subject, `${at}.verdict`, out);
 
       if (isRecord(subject) && typeof subject['repository'] === 'string' && typeof subject['commit'] === 'string' && typeof run === 'string') {
         const key = `${armKey}\0${subject['repository']}\0${subject['commit']}\0${run}`;

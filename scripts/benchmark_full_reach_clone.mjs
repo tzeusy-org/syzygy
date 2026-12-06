@@ -37,7 +37,7 @@ import { build } from 'esbuild';
 const SCRIPT = fileURLToPath(import.meta.url);
 const ROOT = path.resolve(path.dirname(SCRIPT), '..');
 const MODULE_SRC = path.join(ROOT, 'packages/polaris-dossier/src/benchmark-full-reach.ts');
-const DEFAULT_CORPUS = path.join(ROOT, 'docs/polaris-generation/dossier-corpus-v2.json');
+const DEFAULT_CORPUS_REL = 'docs/polaris-generation/dossier-corpus-v2.json';
 const DEFAULT_POLICY_REL = '.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json';
 const MAX_BUFFER = 1 << 28;
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
@@ -75,12 +75,12 @@ function insideGitWorkTree(targetPath) {
     probe = parent;
   }
   try {
-    const out = execFileSync('git', ['-C', probe, 'rev-parse', '--is-inside-work-tree'], {
+    const out = execFileSync('git', ['-C', probe, 'rev-parse', '--is-inside-work-tree', '--is-inside-git-dir'], {
       env: cleanGitEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
       encoding: 'utf8',
     });
-    return out.trim() === 'true';
+    return out.split(/\r?\n/u).some((line) => line.trim() === 'true');
   } catch {
     return false;
   }
@@ -139,37 +139,68 @@ export function parseLsTree(raw) {
   return entries;
 }
 
-function readJsonFile(filePath) {
+function readBoundedRegularFile(filePath, label) {
+  let stat;
+  try {
+    stat = fs.lstatSync(filePath);
+  } catch {
+    refuse(`${label} cannot be read: ${filePath}`);
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    refuse(`${label} must be a regular file (not a symlink or directory)`);
+  }
+  if (stat.size > MAX_JSON_BYTES) {
+    refuse(`${label} exceeds ${MAX_JSON_BYTES} bytes`);
+  }
   const bytes = fs.readFileSync(filePath);
-  if (bytes.length > MAX_JSON_BYTES) refuse(`${filePath} exceeds ${MAX_JSON_BYTES} bytes`);
+  if (bytes.length > MAX_JSON_BYTES) {
+    refuse(`${label} exceeds ${MAX_JSON_BYTES} bytes`);
+  }
+  return bytes;
+}
+
+function readCommittedFile(relPath, label) {
+  const abs = path.join(ROOT, relPath);
+  const onDisk = readBoundedRegularFile(abs, label);
+  try {
+    const committed = execFileSync('git', ['-C', ROOT, '--no-replace-objects', 'show', `HEAD:${relPath}`], {
+      env: cleanGitEnv(),
+      maxBuffer: MAX_JSON_BYTES,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    if (!committed.equals(onDisk)) refuse(`${label} ${relPath} differs from committed HEAD bytes`);
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    refuse(`could not verify committed ${label} ${relPath} against HEAD`);
+  }
+  return onDisk;
+}
+
+function parseJsonBytes(bytes, label) {
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
-    refuse(`${filePath} is not valid UTF-8 JSON`);
+    refuse(`${label} is not valid UTF-8 JSON`);
   }
+}
+
+function readJsonFile(filePath, label = filePath) {
+  return parseJsonBytes(readBoundedRegularFile(filePath, label), label);
+}
+
+function readCorpusJson(corpusPath) {
+  if (corpusPath !== undefined) {
+    return readJsonFile(path.resolve(corpusPath), '--corpus');
+  }
+  return parseJsonBytes(readCommittedFile(DEFAULT_CORPUS_REL, 'default corpus'), DEFAULT_CORPUS_REL);
 }
 
 function readPolicyBytes(policyFile) {
   if (policyFile !== undefined) {
     const resolved = path.resolve(policyFile);
-    if (!fs.existsSync(resolved) || fs.lstatSync(resolved).isSymbolicLink()) refuse('--policy-file must be a regular file');
-    return { policyPath: path.relative(ROOT, resolved) || resolved, bytes: fs.readFileSync(resolved) };
+    return { policyPath: path.relative(ROOT, resolved) || resolved, bytes: readBoundedRegularFile(resolved, '--policy-file') };
   }
-  const abs = path.join(ROOT, DEFAULT_POLICY_REL);
-  if (!fs.existsSync(abs) || fs.lstatSync(abs).isSymbolicLink()) refuse(`default policy missing: ${DEFAULT_POLICY_REL}`);
-  const onDisk = fs.readFileSync(abs);
-  try {
-    const committed = execFileSync('git', ['-C', ROOT, '--no-replace-objects', 'show', `HEAD:${DEFAULT_POLICY_REL}`], {
-      env: cleanGitEnv(),
-      maxBuffer: MAX_JSON_BYTES,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    if (!committed.equals(onDisk)) refuse(`default policy ${DEFAULT_POLICY_REL} differs from committed HEAD bytes`);
-  } catch (error) {
-    if (error instanceof Refusal) throw error;
-    refuse(`could not verify committed policy ${DEFAULT_POLICY_REL} against HEAD`);
-  }
-  return { policyPath: DEFAULT_POLICY_REL, bytes: onDisk };
+  return { policyPath: DEFAULT_POLICY_REL, bytes: readCommittedFile(DEFAULT_POLICY_REL, 'default policy') };
 }
 
 async function loadFullReachModule() {
@@ -197,14 +228,14 @@ function isInside(parentDir, candidate) {
 }
 
 export async function buildFullReachCopy(mod, options) {
-  const { clone, subject, commit, out, corpusPath = DEFAULT_CORPUS, policyFile, manifestOut } = options;
-  const corpus = readJsonFile(path.resolve(corpusPath));
+  const { clone, subject, commit, out, corpusPath, policyFile, manifestOut } = options;
+  const corpus = readCorpusJson(corpusPath);
   const corpusCheck = mod.checkPublicCorpusSubject(corpus, subject, commit);
   if (!corpusCheck.ok) refuse(corpusCheck.why);
 
   const outDir = path.resolve(out);
   if (existsOrSymlink(outDir)) refuse(`${outDir} already exists`);
-  if (insideGitWorkTree(path.dirname(outDir))) refuse('--out lies inside a Git work tree');
+  if (insideGitWorkTree(path.dirname(outDir))) refuse('--out lies inside a Git repository');
 
   const workDir = path.join(path.dirname(outDir), `.${path.basename(outDir)}.building`);
   if (existsOrSymlink(workDir)) refuse(`${workDir} already exists`);
@@ -233,11 +264,8 @@ export async function buildFullReachCopy(mod, options) {
   if (resolvedCommit !== commit) refuse(`the clone does not hold commit ${commit}`);
 
   const entries = parseLsTree(git(['ls-tree', '-r', '-z', '--full-tree', commit]));
-  const blobCache = new Map();
-  const bytesOf = (entry) => {
-    if (!blobCache.has(entry.oid)) blobCache.set(entry.oid, git(['cat-file', 'blob', entry.oid]));
-    return blobCache.get(entry.oid);
-  };
+  // Read blobs transiently so secret-flagged or binary-omitted payloads are never cached in memory.
+  const bytesOf = (entry) => git(['cat-file', 'blob', entry.oid]);
 
   const kept = [];
   const omittedByReason = {
@@ -265,6 +293,7 @@ export async function buildFullReachCopy(mod, options) {
   if (kept.length === 0) refuse('full-reach copy would be empty');
   omittedSecretPathDigests.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
+  let manifestWritten = false;
   fs.mkdirSync(workDir, { recursive: false });
   try {
     for (const file of kept) {
@@ -335,13 +364,17 @@ export async function buildFullReachCopy(mod, options) {
     const manifestProblems = mod.fullReachManifestRefusals(manifest, corpus);
     if (manifestProblems.length > 0) refuse(`constructed manifest failed validation: ${manifestProblems.join('; ')}`);
 
-    fs.renameSync(workDir, outDir);
     if (manifestPath !== undefined) {
       fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
       fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { flag: 'wx', mode: 0o644 });
+      manifestWritten = true;
     }
+    fs.renameSync(workDir, outDir);
     return manifest;
   } catch (error) {
+    if (manifestWritten && manifestPath !== undefined) {
+      fs.rmSync(manifestPath, { force: true });
+    }
     fs.rmSync(workDir, { recursive: true, force: true });
     throw error;
   }
@@ -400,8 +433,8 @@ async function selftest() {
     runGit(['commit', '-q', '-m', 'synthetic']);
     const commit = runGit(['rev-parse', 'HEAD']).trim();
 
-    // Load the real v2 corpus and substitute C01's commit with our synthetic commit, re-sealing it.
-    const realCorpus = readJsonFile(DEFAULT_CORPUS);
+    // Load the committed default v2 corpus and substitute C01's commit with our synthetic commit, re-sealing it.
+    const realCorpus = readCorpusJson(undefined);
     const corpusCopy = structuredClone(realCorpus);
     corpusCopy.entries[0].commit = commit;
     // Re-seal using canonical JSON helper from corpus module via a quick deterministic override:
@@ -473,6 +506,14 @@ async function selftest() {
     await expectRefused('inside git work tree', () => buildFullReachCopy(mod, {
       clone: repo, subject: corpusCopy.entries[0].repository, commit, out: path.join(repo, 'nested-out'), corpusPath: corpusFile,
     }));
+    await expectRefused('inside git dir', () => buildFullReachCopy(mod, {
+      clone: repo, subject: corpusCopy.entries[0].repository, commit, out: path.join(repo, '.git', 'nested-out'), corpusPath: corpusFile,
+    }));
+    const corpusLink = path.join(scratch, 'corpus-link.json');
+    fs.symlinkSync(corpusFile, corpusLink);
+    await expectRefused('symlink corpus file', () => buildFullReachCopy(mod, {
+      clone: repo, subject: corpusCopy.entries[0].repository, commit, out: path.join(scratch, 'x3'), corpusPath: corpusLink,
+    }));
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
@@ -515,8 +556,8 @@ async function main(argv) {
   if (options.selftest) return await selftest();
   const mod = await loadFullReachModule();
   if (options.validatePublished !== undefined) {
-    const doc = readJsonFile(path.resolve(options.validatePublished));
-    const corpus = options.corpusPath !== undefined ? readJsonFile(path.resolve(options.corpusPath)) : undefined;
+    const doc = readJsonFile(path.resolve(options.validatePublished), '--validate-published');
+    const corpus = readCorpusJson(options.corpusPath);
     const refusals = mod.publishedResultsRefusals(doc, { corpus, protocolSha256: options.protocolSha256 });
     if (refusals.length > 0) {
       process.stdout.write(`${JSON.stringify({ ok: false, refusals }, null, 2)}\n`);

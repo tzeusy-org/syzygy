@@ -219,6 +219,51 @@ describe('benchmark_full_reach_clone.mjs', () => {
     const mixedRes = await run('node', [SCRIPT, '--validate-published', mixedPublished, '--corpus', sealedCorpusPath, '--protocol-sha256', protocolSha]);
     expect(mixedRes.status).toBe(1);
     expect((JSON.parse(mixedRes.stdout) as { ok: boolean }).ok).toBe(false);
+
+    // Running --validate-published WITHOUT --corpus must enforce the committed default corpus
+    // and refuse a full-reach result for a non-corpus repository (exit 1).
+    const nonCorpusSubject = { repository: 'https://github.com/example/not-in-default-corpus', commit: pinnedCommit };
+    const nonCorpusVerdict = (() => {
+      const scored = scoreBenchmarkV4({
+        format: BENCHMARK_RECORD_FORMAT_V4,
+        protocolSha256: protocolSha,
+        subject: nonCorpusSubject,
+        run: 'run-1',
+        pass: 1,
+        opponent: FULL_REACH_ARM,
+        models: { polaris: [PROTOCOL_MODEL], opponent: [PROTOCOL_MODEL], mayAsk: [PROTOCOL_MODEL], sourceReader: [PROTOCOL_MODEL], others: [PROTOCOL_MODEL] },
+        artifactAlone: { polaris: alone, opponent: alone },
+        claims: { polaris: tally, opponent: tally },
+        cost: { polarisTokens: 4000, opponentTokens: 2000 },
+        reportedCost: { polarisSeconds: 100, opponentSeconds: 50, polarisOperatorMinutes: 0, opponentOperatorMinutes: 0 },
+        withAsking: { polaris: asking, sourceReader: asking },
+      }, protocolSha);
+      if (!scored.ok) throw new Error(scored.refusals.join('; '));
+      return scored.verdict;
+    })();
+    const nonCorpusPublished = path.join(scratch, 'published-non-corpus.json');
+    fs.writeFileSync(nonCorpusPublished, JSON.stringify({
+      format: PUBLISHED_BENCHMARK_RESULTS_FORMAT,
+      protocolSha256: protocolSha,
+      byArm: {
+        'full-reach': [{
+          arm: FULL_REACH_ARM,
+          subject: nonCorpusSubject,
+          protocolSha256: protocolSha,
+          run: 'run-1',
+          verdict: nonCorpusVerdict,
+          fullReachManifest: {
+            ...manifest,
+            subject: { ...manifest.subject, repository: nonCorpusSubject.repository, commit: nonCorpusSubject.commit },
+          },
+        }],
+      },
+    }));
+    const defaultCorpusRefused = await run('node', [SCRIPT, '--validate-published', nonCorpusPublished, '--protocol-sha256', protocolSha]);
+    expect(defaultCorpusRefused.status).toBe(1);
+    const defaultRefusalBody = JSON.parse(defaultCorpusRefused.stdout) as { ok: boolean; refusals: string[] };
+    expect(defaultRefusalBody.ok).toBe(false);
+    expect(defaultRefusalBody.refusals.some((r) => r.includes('not in the corpus'))).toBe(true);
   });
 
   it('refuses non-corpus, synthetic, pre-existing output, and pre-existing .building fail-closed without deleting user files', async () => {
@@ -258,5 +303,23 @@ describe('benchmark_full_reach_clone.mjs', () => {
     ]);
     expect(preBuildingRes.status).toBe(2);
     expect(fs.readFileSync(path.join(preBuilding, 'sentinel.txt'), 'utf8')).toBe('do-not-delete\n');
+
+    // Refuses --out inside a bare Git directory (--is-inside-git-dir).
+    const insideBare = await run('node', [
+      SCRIPT, '--clone', bareDir, '--subject', subjectRepo,
+      '--commit', pinnedCommit, '--corpus', sealedCorpusPath, '--out', path.join(bareDir, 'nested-out'),
+    ]);
+    expect(insideBare.status).toBe(2);
+    expect(insideBare.stderr).toContain('inside a Git repository');
+
+    // Refuses symlink JSON input before reading it.
+    const corpusSymlink = path.join(scratch, 'corpus-symlink.json');
+    fs.symlinkSync(sealedCorpusPath, corpusSymlink);
+    const symlinkRes = await run('node', [
+      SCRIPT, '--clone', bareDir, '--subject', subjectRepo,
+      '--commit', pinnedCommit, '--corpus', corpusSymlink, '--out', path.join(scratch, 'refused-symlink'),
+    ]);
+    expect(symlinkRes.status).toBe(2);
+    expect(symlinkRes.stderr).toContain('regular file');
   });
 });

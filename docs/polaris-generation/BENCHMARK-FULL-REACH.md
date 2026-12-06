@@ -28,10 +28,11 @@ Built by `scripts/benchmark_full_reach_clone.mjs` backed by
 
 1. **Public corpus repositories only (fail-closed):** the builder validates the
    sealed corpus file (`docs/polaris-generation/dossier-corpus-v2.json` by
-   default, checking `corpusRefusals` and `corpusSeal`) and requires an exact
-   match on repository URL and 40-character pinned commit with
-   `visibility: "public"`. Any non-corpus, `private`, `synthetic` (such as
-   `C14`), or unpinned repository is refused before a single blob is read.
+   default, verified against committed `HEAD` bytes and checked with
+   `corpusRefusals` and `corpusSeal`) and requires an exact match on repository
+   URL and 40-character pinned commit with `visibility: "public"`. Any
+   non-corpus, `private`, `synthetic` (such as `C14`), or unpinned repository
+   is refused before a single blob is read.
 2. **Retained files:** every regular UTF-8 file (`100644` or `100755`, no NUL
    bytes) whose path and body match no secret detector is copied byte-for-byte
    (mode `0644`), **including** files that `equal-reach` omits for
@@ -48,9 +49,11 @@ Built by `scripts/benchmark_full_reach_clone.mjs` backed by
      submodules `160000`).
 4. **Fail-closed safety:** refuses pre-existing `--out` or `.building` staging
    directories (never deletes an existing directory), refuses `--out` inside
-   any Git work tree, refuses detector compilation or runtime errors, and never
-   prints secret content or raw paths of secret-flagged files (manifests record
-   only sorted SHA-256 digests of omitted secret paths).
+   any Git work tree or `.git` directory, refuses policies missing base, scope,
+   or configuration detectors, refuses detector compilation or runtime errors,
+   writes `--manifest-out` before renaming the staging directory into `--out`,
+   and never prints secret content or raw paths of secret-flagged files
+   (manifests record only sorted SHA-256 digests of omitted secret paths).
 
 ## Commands
 
@@ -83,10 +86,15 @@ never conflates `equal-reach` and `full-reach` results.
 enforce:
 
 - every published result carries an explicit, valid opponent arm matching both
-  its `byArm` bucket and `verdict.opponent`;
+  its `byArm` bucket, `verdict.opponent`, and `verdict.terms.truth.against` /
+  `verdict.terms.cost.against` (with `answer-economy`, `comprehension`, and
+  `depth` bound to `source-reader`, and `verdict`/`lost`/`open` consistent with
+  `terms`);
 - missing, unknown, or mixed arms (such as placing an `equal-reach` verdict
   under `full-reach` or vice versa) are refused;
 - every `full-reach` result carries a verified
   `polaris-benchmark-full-reach-manifest/1` bound to the same public corpus
-  subject and pinned commit;
+  subject and pinned commit, checked against the committed default corpus
+  (`docs/polaris-generation/dossier-corpus-v2.json`) unless `--corpus` is
+  supplied;
 - non-`full-reach` results cannot carry a `fullReachManifest`.

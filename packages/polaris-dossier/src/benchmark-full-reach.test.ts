@@ -206,6 +206,22 @@ describe('full-reach secret-detector-only screening', () => {
     expect(buildFullReachDetectorScreen(Buffer.from('not json')).ok).toBe(false);
     expect(buildFullReachDetectorScreen(Buffer.from(JSON.stringify({ policyId: 'x', policyVersion: '1', publicSourceScope: {}, detectors: [] }))).ok).toBe(false);
 
+    // SEC-5: policies missing scopeDetectors or configurationDetectors must be refused.
+    const realPolicyDoc = JSON.parse(POLICY_BYTES.toString('utf8')) as {
+      publicSourceScope: Record<string, unknown>;
+    };
+    const withoutScope = structuredClone(realPolicyDoc);
+    delete withoutScope.publicSourceScope['scopeDetectors'];
+    const noScopeLoad = buildFullReachDetectorScreen(Buffer.from(JSON.stringify(withoutScope)));
+    expect(noScopeLoad.ok).toBe(false);
+    if (!noScopeLoad.ok) expect(noScopeLoad.why).toContain('scopeDetectors');
+
+    const withoutConfig = structuredClone(realPolicyDoc);
+    delete withoutConfig.publicSourceScope['configurationDetectors'];
+    const noConfigLoad = buildFullReachDetectorScreen(Buffer.from(JSON.stringify(withoutConfig)));
+    expect(noConfigLoad.ok).toBe(false);
+    if (!noConfigLoad.ok) expect(noConfigLoad.why).toContain('configurationDetectors');
+
     const throwingScreen = { matchesSecret: () => { throw new Error('detector crashed'); } };
     const refused = classifyFullReachEntry(throwingScreen, { mode: '100644', type: 'blob', oid: 'a'.repeat(40), path: 'src/a.ts' }, () => Buffer.from('ok'));
     expect(refused.outcome).toBe('refuse');
@@ -224,6 +240,19 @@ describe('full-reach manifest and per-arm published results validation', () => {
       ...manifest,
       subject: { ...manifest.subject, repository: 'https://github.com/example/other' },
     }, CORPUS_V2).length).toBeGreaterThan(0);
+    // SEC-5: zero policy, scope, or configuration detector counts must be refused.
+    expect(fullReachManifestRefusals({
+      ...manifest,
+      policy: { ...manifest.policy, detectorCounts: { policy: 10, scope: 0, configuration: 5, total: 15 } },
+    }, CORPUS_V2).some((r) => r.includes('detectorCounts'))).toBe(true);
+    expect(fullReachManifestRefusals({
+      ...manifest,
+      policy: { ...manifest.policy, detectorCounts: { policy: 10, scope: 4, configuration: 0, total: 14 } },
+    }, CORPUS_V2).some((r) => r.includes('detectorCounts'))).toBe(true);
+    expect(fullReachManifestRefusals({
+      ...manifest,
+      policy: { ...manifest.policy, detectorCounts: { policy: 0, scope: 4, configuration: 5, total: 9 } },
+    }, CORPUS_V2).some((r) => r.includes('detectorCounts'))).toBe(true);
   });
 
   it('publishes results strictly partitioned per arm and rejects missing, unknown, or mixed arms', () => {
@@ -290,5 +319,76 @@ describe('full-reach manifest and per-arm published results validation', () => {
     // Duplicate (arm, subject, run) is refused.
     const duplicate = publishResultsByArm([equalResult, equalResult], { protocolSha256: PROTOCOL_SHA });
     expect(duplicate.ok).toBe(false);
+  });
+
+  it('validates verdict.terms, lost, open, verdict consistency, and reported against mixed or forged terms', () => {
+    const entry = CORPUS_V2.entries[1]!;
+    const subject = { repository: entry.repository, commit: entry.commit };
+    const manifest = makeManifest(entry);
+    const baseVerdict = makeVerdict(FULL_REACH_ARM, subject, 'run-1');
+    const wrap = (verdict: unknown) => publishedResultsRefusals({
+      format: PUBLISHED_BENCHMARK_RESULTS_FORMAT,
+      protocolSha256: PROTOCOL_SHA,
+      byArm: {
+        'full-reach': [{
+          arm: FULL_REACH_ARM,
+          subject,
+          protocolSha256: PROTOCOL_SHA,
+          run: 'run-1',
+          verdict,
+          fullReachManifest: manifest,
+        }],
+      },
+    }, { corpus: CORPUS_V2, protocolSha256: PROTOCOL_SHA });
+
+    expect(wrap(baseVerdict)).toEqual([]);
+
+    // Mixed term: equal-reach truth term smuggled inside a full-reach verdict.
+    const mixedTruth = structuredClone(baseVerdict);
+    (mixedTruth.terms.truth as { against: string }).against = EQUAL_REACH_ARM;
+    expect(wrap(mixedTruth).some((r) => r.includes('terms.truth.against'))).toBe(true);
+
+    // Mixed term: non-source-reader against on comprehension.
+    const badComprehension = structuredClone(baseVerdict);
+    (badComprehension.terms.comprehension as { against: string }).against = FULL_REACH_ARM;
+    expect(wrap(badComprehension).some((r) => r.includes('terms.comprehension.against'))).toBe(true);
+
+    // Missing dimension or extra unexpected dimension in terms.
+    const missingTerm = structuredClone(baseVerdict) as unknown as { terms: Record<string, unknown> };
+    delete missingTerm.terms['cost'];
+    expect(wrap(missingTerm).some((r) => r.includes('terms.cost'))).toBe(true);
+
+    const extraTerm = structuredClone(baseVerdict) as unknown as { terms: Record<string, unknown> };
+    extraTerm.terms['bogus'] = { outcome: 'pass', why: 'x', against: FULL_REACH_ARM };
+    expect(wrap(extraTerm).some((r) => r.includes('unexpected dimension'))).toBe(true);
+
+    // Malformed term outcome / empty why.
+    const badOutcome = structuredClone(baseVerdict);
+    (badOutcome.terms.cost as { outcome: string }).outcome = 'maybe';
+    expect(wrap(badOutcome).some((r) => r.includes('terms.cost.outcome'))).toBe(true);
+    const emptyWhy = structuredClone(baseVerdict);
+    (emptyWhy.terms.cost as { why: string }).why = '';
+    expect(wrap(emptyWhy).some((r) => r.includes('terms.cost.why'))).toBe(true);
+
+    // Contradictory verdict / lost / open relative to terms.
+    const forgedWin = structuredClone(baseVerdict);
+    (forgedWin.terms.cost as { outcome: string }).outcome = 'loss';
+    expect(wrap(forgedWin).some((r) => r.includes('.lost'))).toBe(true);
+    expect(wrap(forgedWin).some((r) => r.includes('.verdict: expected loss'))).toBe(true);
+
+    const forgedOpen = structuredClone(baseVerdict);
+    (forgedOpen.open as string[]).push('truth');
+    expect(wrap(forgedOpen).some((r) => r.includes('.open'))).toBe(true);
+
+    const dupLost = structuredClone(baseVerdict);
+    (dupLost.terms.cost as { outcome: string }).outcome = 'loss';
+    (dupLost as { verdict: string }).verdict = 'loss';
+    (dupLost as unknown as { lost: string[] }).lost = ['cost', 'cost'];
+    expect(wrap(dupLost).some((r) => r.includes('duplicate dimensions'))).toBe(true);
+
+    // Missing reported object is refused.
+    const noReported = structuredClone(baseVerdict) as unknown as Record<string, unknown>;
+    noReported['reported'] = null;
+    expect(wrap(noReported).some((r) => r.includes('.reported'))).toBe(true);
   });
 });
