@@ -132,6 +132,11 @@ describe('the packet\'s shorter reads', () => {
     expect(JSON.parse(one.bytes).readingDepth).toEqual({ marked: false, copies: [{ depth: 1, read: '30 seconds', files: [] }, { depth: 2, read: '5 minutes', files: [] }] });
   });
 
+  it('counts the site as marking a depth where any one page marks one', () => {
+    expect(built(site(INDEX_BODY, '<section id="source-a"><p>A.</p></section>')).depthMarked).toBe(true);
+    expect(built(site('<section id="overview"><p>Plain.</p></section>', SHORT_BODY)).depthMarked).toBe(true);
+  });
+
   it('leaves the packet unbuilt, with why, where a page\'s deeper wrapper does not close', () => {
     const broken = site(`<section id="overview"><div class="depth" data-depth="3"><p>open</p></section>`);
     expect(buildNewcomerPacket(input(broken))).toEqual({
