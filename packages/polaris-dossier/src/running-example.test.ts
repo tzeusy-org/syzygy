@@ -208,8 +208,11 @@ const afterLegend = (page: string, length: number): string => {
 const withoutRibbon = (page: string): string => page.replace(/<nav class="example-ribbon"[^]*?<\/nav>/u, '').replace(/\.example-ribbon\{[^]*?\.example-passes-by\{[^}]*\}/u, '');
 
 /** Version 2.101 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
- * render whatever the draft's schema; removing exactly those gives back the earlier version's bytes, so nothing else moved. */
+ * render whatever the draft's schema; R13 S1 (syzygy-5dhm.63) adds `PRINT_CSS` and `#print-citations` on cited pages. Removing exactly
+ * those gives back the earlier version's bytes, so nothing else moved. */
 const withoutBasis = (body: string): string => body
+  .replace(/\.print-citations\{display:none\}@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\}@media print\{[\s\S]*?\.print-cite-number\{[^}]*\}\}/u, '')
+  .replace(/<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations<\/h2><ol>.*?<\/ol><\/section>/su, '')
   .replace(/<p class="basis-note"(?: id="basis-[a-z-]+")? data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
   .replace(/<details class="details test-names-appendix" id="basis-[a-z-]+">/gu, '<details class="details test-names-appendix">')
   .replaceAll('<th scope="col">Basis</th>', '')
@@ -669,8 +672,8 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
       'index.html': '3c36e104719f77b49863f55a5f863b4149ca5159bebd975ca98e3a3f780af122',
       'machine.json': 'a99b8cc1c32e675910c71748de4170e6f9082b9f81345a548c54e16eceeb9b6d',
       'review.html': '816c67de090db83256587cac6943232243375612d0916751b9790ce1087775b7',
-      'size-report.html': '164b6ff0270b0b669ded2bf6396d169a3e9c6850560213ebc57fe83802e5d111',
-      'size-report.json': 'bf9aeb21142fe481b6bb9f194e4b7a699ec24d200a7fe8669b7ab4fbc167a69a',
+      'size-report.html': 'a6969ff8f442e7f02f36bc0c9bbb2dadbf22ec84e3692e14473d60951d8d16fc',
+      'size-report.json': '9ae07d0f3e8c080227a247c5674f7e605bfc5ba8f2a2dcaf7e0153d2bead9f6b',
     });
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
