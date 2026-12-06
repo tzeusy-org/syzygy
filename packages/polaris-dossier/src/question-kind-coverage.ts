@@ -8,7 +8,7 @@ import { PILLARS_FIELD } from './pillars.js';
 import { MAJOR_UNIT_LIMIT, MAJOR_UNIT_RULE, MAJOR_UNIT_SHARE, WHOLE_REPOSITORY, majorUnits } from './question-kinds.js';
 
 /**
- * The structural floor per question kind (REQ-polaris-generation-034 version 2.104, syzygy-5dhm.132 part 2, pursuit 2026-11-21b move R29).
+ * The structural floor per question kind (REQ-polaris-generation-034 version 2.105, syzygy-5dhm.132 part 2, pursuit 2026-11-21b move R29).
  *
  * The comprehension pilot's newest dossier answered 4 percent of the "where do I change this" questions and 29 percent of the structure
  * ones. This rule says, for each major unit of the repository (rule `major-unit` version 1: the whole repository, and each top-level
@@ -190,7 +190,7 @@ function decide(draft: unknown, readingDraft: unknown, facts: TreeFacts | undefi
   };
 }
 
-/** Check's report member (version 2.104): the coverage with a note, never a finding. */
+/** Check's report member (version 2.105): the coverage with a note, never a finding. */
 export type QuestionKindCoverageReport = QuestionKindCoverage & { readonly note: string };
 
 export const QUESTION_KIND_COVERAGE_NOTE = `Report only: it sets no outcome and is not stored in the check record. By rule \`${QUESTION_KIND_COVERAGE.id}\` version ${QUESTION_KIND_COVERAGE.version}, for each major unit (the whole repository, and each top-level directory holding at least 1 in ${MAJOR_UNIT_SHARE} of the pinned tree's listed files, at most ${MAJOR_UNIT_LIMIT}, largest first), \`gaps\` lists the kinds of newcomer question (purpose, structure, mechanism, rationale, change: where to change something, limits) that no place of the draft's reading content answers. What a place answers is decided from the schema's own kinds alone: the introduction, the section \`whySection\` names, the pillars a section covers, a section's or deep dive's page type, a diagram's kind and home, a presentation element's kind or a callout's tone, a task route; never from its words and never from \`questionKinds\`. A place answers for a directory when a citation inside it names a path under that directory. Inferred: a place's kind says what the author set out to answer there, not that a reader learns it.`;
@@ -200,7 +200,7 @@ export const questionKindCoverageReport = (coverage: QuestionKindCoverage): Ques
 const unitWords = (unit: string): string => (unit === WHOLE_REPOSITORY ? 'the whole repository' : `${unit}/`);
 const kindList = (kinds: readonly string[]): string => (kinds.length <= 1 ? kinds.join('') : `${kinds.slice(0, -1).join(', ')} and ${kinds[kinds.length - 1]}`);
 
-/** The review page's group (version 2.104): one Inferred item counting the gaps, one detail per major unit; an Unknown coverage is one
+/** The review page's group (version 2.105): one Inferred item counting the gaps, one detail per major unit; an Unknown coverage is one
  * Unknown item with its reason, never a count of zero. */
 export function questionKindCoverageGroup(coverage: QuestionKindCoverage): LocalPageGroup {
   const heading = 'Question kinds per major unit';
@@ -219,7 +219,7 @@ export function questionKindCoverageGroup(coverage: QuestionKindCoverage): Local
   return { id: 'review-question-kinds', heading, note, empty: 'None.', items: [{ id: 'review/question-kinds/count', marking: 'inferred', unknownReason: null, title: 'Question-kind coverage', text, details, sourceIds: [] }] };
 }
 
-/** The pages with the group on the review page, after the top-unit coverage group (version 2.104). */
+/** The pages with the group on the review page, after the top-unit coverage group (version 2.105). */
 export function withQuestionKindCoverage(pages: readonly LocalPage[], coverage: QuestionKindCoverage): readonly LocalPage[] {
   return pages.map((page) => (page.path !== 'review.html' ? page : {
     ...page, groups: page.groups.flatMap((group) => (group.id === 'review-top-units' ? [group, questionKindCoverageGroup(coverage)] : [group])),
