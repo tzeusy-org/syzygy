@@ -42,14 +42,14 @@ under another digest is refused, and a change to any part is a new version.
 
 For each subject, before any session of it starts:
 1. The screened tree of the pinned commit is built by `scripts/dossier_pilot_screened_tree.mjs`, with a manifest naming the subject, the commit, and the dossier run's own screening policy (`.syzygy/governance/policies/POLARIS-DOSSIER-DECLARED-SOURCE-POLICY-v3.json`, `dossier-declared-source/3.0.0`, the policy `packages/polaris-dossier/src/policy-snapshot.ts` binds), configured `projectDocumentation: true, visibility: public`. The first run writes nothing and reports the counts; they go into the manifest, and the second run writes the tree and must reproduce them.
-2. `scripts/benchmark_screened_clone_v4.py` makes the shared clone from that tree: one commit, fixed author and date, every blob byte-identical to the tree.
+2. `scripts/benchmark_screened_clone_v4.py` makes the shared clone from that tree and the JSON the build printed: one commit, fixed author and date, every blob byte-identical to the tree. It refuses a tree whose file count or bytes differ from what the build wrote, so a raw clone passed by mistake is refused.
 3. `scripts/benchmark_tree_facts_v4.py` writes the counts file from the shared clone.
 
 | Arm | What it is | Reach |
 |---|---|---|
 | `polaris` | A fresh launched dossier run, `syzygy polaris --clone <shared clone> <url>`, at the run limits below. Its reader text is converted with `scripts/dossier_site_to_text.py --reader`. | The shared clone. The run screens it again, as a private repository (its commit is not the remote's trunk), so the dossier may see fewer files than the plain arm, never more. The run's own screen counts are recorded. |
 | `equal-reach` | One plain session over the shared clone, given `plain-author.txt` and then `plain-revise.txt`, with `--keep` on its output. | The shared clone. |
-| sensitivity | The `equal-reach` session's first-turn text, kept by `--keep` before the revision. Read alone and claim-checked like an arm; reported, never judged. | As `equal-reach`. |
+| sensitivity | The `equal-reach` session's first-turn text, kept by `--keep` before the revision. Read alone, graded and claim-checked like an arm, but by its own grader and its own claim checker, so that no checker or grader sees two near-identical texts side by side; reported, never judged. | As `equal-reach`. |
 | `source-reader` | A reader session given the shared clone and the questions, and no text. | The shared clone. |
 | may-ask reader | One per dossier run: the reader text and the shared clone. | The text and the shared clone. |
 
@@ -87,50 +87,65 @@ version 3's.
 tool reported for it. The dossier run declares its model in `run.json`
 (`--model claude-opus-5-5`), and its close record's `sessionUsage` counts each
 role's tokens; by its specification that member carries only numbers, closed
-labels and fixed reasons, so it names no model. A record's `models.polaris`
-is therefore the declared model, and the per-session model of a dossier run
-is Unknown (`no-per-session-model`), stated in the calibration or pass result. Recording it needs
-an amendment of the session-usage requirement, which this protocol does not
-make.
+labels and fixed reasons, so it names no model. The models each role's
+session actually used are in the transcripts in the run's private agent homes,
+which also hold the copied agent credential; this project keeps agent
+sessions out of those homes, so the benchmark does not read them. A record's
+`models.polaris` is therefore the declared model, and the per-session model of
+a dossier run is Unknown (`no-per-session-model`), stated in the calibration or
+pass result. Recording it needs an amendment of the session-usage requirement
+(a closed label per role), which this protocol does not make.
+
+**The Syzygy commit.** Which claims are derived-shown depends on the notes the
+Syzygy renderer writes, and the renderer is not frozen here. Every calibration
+or pass result names the Syzygy commit each dossier run used, and a pass does
+not aggregate runs made at different Syzygy commits.
 
 **Budgets, in counted tokens.** A counted token is one of the four kinds the
 agent tool reports and both sides sum: input, output, cache creation and cache
-read. Cache reads dominate (version 3's runs: most of 61.4M and 45.8M).
-- per dossier run: 100,000,000 declared; a run over it is reported as over, never stopped by the benchmark;
+read. Cache reads dominate: [Observed] 96.9% of 61,425,872 and 96.8% of 45,842,536 in version 3's two Redis runs (the `sessionUsage` of each run's `record.json`, summed over the four roles).
+- per dossier run: 100,000,000 declared; a run over it is reported as over, never stopped by the benchmark. The figure is above the largest run version 3 measured (61.4M on Redis), so it declares what such runs spend rather than a cut the author would have to meet; the brief shows it as a token count with no unit, and the author is not told it counts cache reads;
 - per subject, benchmark sessions: at most 40,000,000 (version 3's Redis sessions counted about 21M);
 - a corpus pass (eleven subjects, two runs each): 11 × (2 × 100,000,000 + 40,000,000) = 2,640,000,000 counted tokens. A pass that reaches it stops starting new subjects, and every subject not run is counted as not won.
-Every calibration or pass result reports each side's four kinds beside the totals the rule judges.
+Every calibration or pass result reports each side's four kinds beside the totals the rule judges. No script keeps the running total: the operator sums the turn logs and each run's `sessionUsage` before starting each subject.
 
 ## Claims
 
 The population, draw and tally are `benchmark_claim_sample_v4.py`'s, whose
 docstring holds the rules exactly. In words:
-- pages are joined with a page break, which ends every table and scope;
-- a heading is a Markdown heading (one to six `#` and a space); `#define X 1` is text;
-- a table row is drawn as one sentence with its header's column names and its heading; the header row is not drawn, nor a rule row;
-- a derivation note (`Evidence:`, with `Derived by Syzygy` or a bracketed label before it, to the first `revision <commit>.`) is cut from its line and kept as the basis of the sentence it follows;
-- a paragraph opening `Computed by Syzygy` or `Derived by Syzygy` that names a revision is a scope basis for its own sentences and for every table row after it, to the next heading at its level or above. Prose after it does not take it;
+- pages are joined with a page break, which ends every table, scope and open code fence;
+- a heading is a Markdown heading (one to six `#` and a space); `#define X 1` is text, and a setext heading (a line of `=` or `-` under text) is read as prose in every arm;
+- a table row is drawn as one sentence with its header's column names and its heading; the header row is not drawn, nor a rule row. A row with another number of cells than the header starts a new table. Two tables of the same width with only blank lines between them are read as one; the converter marks no table end. A heading naming Syzygy is written as `""`;
+- a derivation note is `Derived by Syzygy` (and an optional bracketed label) or a bracketed label, then `Evidence:`; a bare `Evidence:` is not one. It is cut from its line up to the first `revision <commit>.`, or else to its first sentence end, and kept as the basis of the sentence it follows. Each sample records how many notes were cut from its text and their words;
+- a paragraph opening `Computed by Syzygy` or `Derived by Syzygy` that names a revision is a scope basis for its own sentences and for every table row after it, to the next heading at its level or above (to the first heading, for one before any heading). Prose after it does not take it;
 - the checker input holds only neutral ids and sentences, as in version 3: no basis reaches the checker.
 
 The checker (`claim-checker.txt`) gets the shared clone and the counts file.
 
 **The derived-shown rule.** A counted sentence the checker marks `not-found`
 is tallied `derivedShown`, not `notFound`, when one of its bases:
-1. names a rule and its version;
+1. names a rule and its version, as Syzygy writes them: `by rule <name> version <n>`, a list of such, or `by rule <name>, each at version <n>`, a rule name being lower-case words joined by hyphens;
 2. names `revision <the shared clone's commit>`, the revision the run read;
-3. names only paths that exist in the shared clone.
+3. names, in any of five phrasings (`source path X;`, `declared in X,`, `file text of X at`, `line N of X,`, `lists a file at X;`), only paths that exist in the shared clone outside its `.git`. A path in another phrasing is not checked, and a basis that names no path, as every scope basis does, meets this condition.
 
-A `contradicted` sentence stays an error whatever its basis. `derivedShown`
-counts among the 80 sampled claims and is neither supported nor an error, so
-a text that leans on it has fewer claims checked against the tree; its count
-is reported for every arm. The rule is the same for every arm: a plain text
-that wrote such a note would earn it too.
+A `contradicted` sentence stays an error whatever its basis. In the truth
+term a `derivedShown` claim counts exactly as a `supported` one does: it is
+one of the 80 counted claims and not an error. The tally splits it by an own
+note or a scope basis alone, and the verdict reports `truthIfDerivedCounted`,
+the truth term as it would be with every derived-shown claim counted as an
+error, beside the judged term.
+
+What this rule is and is not:
+- [Observed] It was designed after version 3's Redis errors were seen, to answer them. [Inferred] Replayed over version 3's Redis tallies with every table-row and derived not-found exempt (the review's replay, `docs/reviews/syzygy-5dhm.144/01-REVIEW-RAW.md` finding 3), run 1 would go from 8/80 (a truth loss) to 2/80 (no loss) and run 2 from 15/80 to 5/80 (still a loss). That is why the counted-as-errors term is reported beside it.
+- It is the same text rule for every arm, but in practice only the Polaris arm can earn it: no plain prompt tells the plain arm the note's form or the shared clone's commit.
+- It is a text pattern, not provenance. A sentence the dossier's author wrote with such a note, or a table the author wrote below a Syzygy scope paragraph within its section, earns it as Syzygy's own would.
+- It exempts a claim because the dossier says how it was derived, not because the derivation is right. A derived figure the checker can test against the tree or the counts file and finds wrong is still `contradicted`.
 
 ## The win rule
 
 `benchmark-win-rule-v4.ts` keeps version 3's terms, thresholds, the weaker-run
-rule and the subject rule, and changes two things:
-- each claim tally carries `derivedShown`, and its five counts must sum to `sampled`;
+rule and the subject rule, and changes three things:
+- each claim tally carries `derivedShown`, and its five counts must sum to `sampled`; the verdict reports it per arm, and `truthIfDerivedCounted`;
 - a record may carry `sensitivity` (the first-turn text's artifact-alone figures and claim tally), reported in the verdict and never judged.
 
 ## Calibration
@@ -153,9 +168,9 @@ and what to repair before the corpus pass.
 ## Limits
 
 - [Inferred] Every rating, grade and claim check is a model's judgment, by the same model that wrote the arms.
-- [Observed] The shared clone's commit is not the subject's upstream commit; its tree is the screened tree of that commit. The dossier names the shared clone's commit as its revision.
+- [Inferred] The shared clone's commit is not the subject's upstream commit; its tree is the screened tree of that commit. The dossier names the shared clone's commit as its revision (`packages/polaris-dossier/src/polaris.ts`, `setUp`, takes the clone's HEAD); the calibration records which it named.
 - [Inferred] The dossier run screens the shared clone again as a private repository; any file it withholds that the plain arm reads narrows the dossier's reach, and the record reports the two counts.
-- [Observed] File modes are not kept: every file of the shared clone is mode 100644, so the dossier cannot see which files were executable.
+- [Inferred] File modes are not kept: the clone builder writes every file as mode 100644 (`benchmark_screened_clone_v4.py`; its selftest's pinned tree id holds the modes), so no session can see which files were executable.
 - [Inferred] `derivedShown` exempts a not-found claim on the evidence that the dossier says how it derived it, not that the derivation is right; a wrong derived figure the checker can test is still `contradicted`. The counts file lets the checker test most counting claims, so the exemption is meant for what it cannot reach, such as what Syzygy's own sessions read.
 - [Inferred] The scrub is a fixed word list, as in version 3, and unbracketed epistemic words may still mark the Polaris arm.
 - [Observed] The session view enforces what a benchmark session can read; its network is left open, as in version 3.
@@ -166,5 +181,24 @@ Each item of `syzygy-5dhm.144`, and what version 4 does:
 1. Statistics rows: drawn with their headers, checkable against the counts file, and a not-found claim that shows its derivation is `derivedShown` by a fixed rule, reported, never silently dropped.
 2. Equal reach: one shared clone for every session, the dossier run's included.
 3. Budgets: stated in counted tokens; the run budget is 100M, and the corpus budget is recomputed above.
-4. Model ids: named per benchmark session; for the dossier's sessions, Unknown with a stated reason until the session-usage requirement records them.
+4. Model ids: named per benchmark session; for the dossier's sessions, Unknown with a stated reason (their only record is in the agent homes, which the benchmark does not open) until the session-usage requirement records them.
 5. The sampler's selftest scrubs a bare "Polaris", and a scrub replacement is capitalized only where a sentence starts.
+
+## Repairs from the version 4 review
+
+Each finding of `docs/reviews/syzygy-5dhm.144/01-REVIEW-RAW.md` (REVISE, over
+`9a5e01d09`), by number, and what was done before the freeze:
+1. Scope boundaries: selftest cases now fail when a scope crosses a same-level heading, a page break or (for a scope before any heading) the first heading; a scope before any heading now closes there. The scope still reaches author tables in its section; that is disclosed under the rule, and the tally splits scope exemptions from own-note ones.
+2. A note needs its `Derived by Syzygy` or bracketed-label prefix, and one with no revision ends at its first sentence end; the protocol states the rule as the code applies it, and each sample counts the notes cut and their words.
+3. The protocol says a derived-shown claim counts as a non-error inside the 80, discloses that the rule was designed after the version 3 errors, and the verdict reports the truth term with them counted as errors.
+4. Condition 3 is stated exactly; `.git` is excluded; each of the five phrasings has a selftest case; a rule name must be hyphenated and follow `by`, so prose about "a rule of thumb" does not pass.
+5. The practical asymmetry and the text-pattern nature of the rule are disclosed; the tally reports derived-shown by kind. Provenance through the converter is not done: the converter is a frozen version 3 part.
+6. A row of another width starts a new table, with a selftest case; same-width adjacent tables remain one, disclosed.
+7. The dossier's per-session models stay Unknown: they are in the agent homes, which hold the copied credential and which the benchmark does not open.
+8. Both claims are relabelled [Inferred] with their anchors, and the cache-read figure cites its records.
+9. The clone builder takes the build's JSON and refuses a tree whose counts differ, pins literal commit and tree ids computed independently, passes paths as `./<path>` and the index NUL-terminated, and refuses an empty directory.
+10. The reason for 100M and the brief's missing unit are stated; no ledger script is added, and the operator sums before each subject.
+11. A heading naming Syzygy is not written into a row; the sensitivity arm gets its own checker and grader.
+12. The win rule's tests refuse a sensitivity share above its possible points and a negative word count.
+13. Results name each run's Syzygy commit, and a pass does not aggregate across Syzygy commits.
+14. A page break closes an open fence; setext headings are disclosed; the integration test's comment no longer says every selftest runs mutations.

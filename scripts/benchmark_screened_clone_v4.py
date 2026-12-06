@@ -3,11 +3,12 @@
 
 The protocol is docs/polaris-generation/BENCHMARK-v4.md; this file is frozen with it.
 
-    python3 scripts/benchmark_screened_clone_v4.py --tree <screened tree> --subject <repository> --commit <pinned commit> \
-        --policy-sha256 <digest> --out <new directory>
+    python3 scripts/benchmark_screened_clone_v4.py --tree <screened tree> --build <build.json> --subject <repository> --out <new directory>
     python3 scripts/benchmark_screened_clone_v4.py --selftest
 
-The screened tree is what scripts/dossier_pilot_screened_tree.mjs wrote for the subject's pinned commit. This script copies it, byte for
+The screened tree is what scripts/dossier_pilot_screened_tree.mjs wrote for the subject's pinned commit, and --build is the JSON that
+script printed when it wrote it: the pinned commit and the policy digest are taken from it, and the tree is refused unless its file
+count and bytes equal the build's `written` figures (so a raw clone passed by mistake is refused). This script copies it, byte for
 byte, into --out and makes --out a Git repository with exactly one commit whose tree is that copy, so that the dossier run
 (`syzygy polaris --clone <out> <url>`), the plain arm, the key, the readers and the claim checker all read the same files. The commit is
 deterministic: the same tree, subject, commit and policy digest always give the same commit id.
@@ -18,7 +19,8 @@ deterministic: the same tree, subject, commit and policy digest always give the 
 - author and committer are fixed (`Benchmark screened copy <screened-copy@invalid>`, 2000-01-01T00:00:00Z), and the message names the
   subject, the pinned commit and the policy digest;
 - Git runs with no system or global configuration, no hooks and no signing, and nothing from the tree is executed;
-- --out must not exist, and must not lie inside a Git work tree;
+- --out must not exist, and must not lie inside a Git work tree; the tree must hold no symbolic link, special file, `.git` entry or
+  empty directory;
 - after the commit, every working-tree file is hashed again and compared with its blob, and the file count with the tree's.
 Prints one JSON object: the commit id, the tree id, the file and byte counts, and whether the tree holds a `.gitattributes` file. Exit 0
 when made and verified, 2 on any refusal. Nothing is fetched or sent.
@@ -33,6 +35,9 @@ import subprocess
 import sys
 import tempfile
 
+# The selftest tree's ids, computed independently from Git's object format (SHA-1 over `<type> <length>\0<body>`), not by this script.
+PINNED_COMMIT = '6ad8a9de66d4b71fe67ad4971e2699dd005867b4'
+PINNED_TREE = '03b5d3c19f16a9a532ef9c1d49390b56b4769cf8'
 IDENTITY = ('Benchmark screened copy', 'screened-copy@invalid', '946684800 +0000')
 ATTRIBUTES = '* -text -eol -filter -ident -working-tree-encoding -diff -merge\n'
 
@@ -73,17 +78,22 @@ def files_of(tree: pathlib.Path) -> list:
     for path in sorted(tree.rglob('*')):
         if path.is_symlink() or not (path.is_file() or path.is_dir()):
             raise Refusal(f'the tree holds something that is not a regular file or directory: {path.relative_to(tree)}')
+        if path.is_dir() and not any(path.iterdir()):
+            raise Refusal(f'the tree holds an empty directory, which a commit cannot hold: {path.relative_to(tree)}')
         if path.is_file():
             relative = path.relative_to(tree).as_posix()
             if relative == '.git' or relative.startswith('.git/') or '/.git/' in f'/{relative}':
                 raise Refusal('the tree holds a .git entry')
+            if '\n' in relative:
+                raise Refusal('a path holds a newline')
             out.append(relative)
     return out
 
 
-def make(tree: pathlib.Path, subject: str, commit: str, policy: str, out: pathlib.Path) -> dict:
-    if not re.fullmatch(r'[0-9a-f]{40}', commit) or not re.fullmatch(r'[0-9a-f]{64}', policy):
-        raise Refusal('--commit is a full commit id and --policy-sha256 a SHA-256')
+def make(tree: pathlib.Path, subject: str, build: dict, out: pathlib.Path) -> dict:
+    commit, policy = build.get('commit'), build.get('policySha256')
+    if not isinstance(commit, str) or not re.fullmatch(r'[0-9a-f]{40}', commit) or not isinstance(policy, str) or not re.fullmatch(r'[0-9a-f]{64}', policy):
+        raise Refusal('the build names no full commit id and policy SHA-256')
     if not tree.is_dir():
         raise Refusal('--tree is not a directory')
     if out.exists():
@@ -93,15 +103,20 @@ def make(tree: pathlib.Path, subject: str, commit: str, policy: str, out: pathli
     paths = files_of(tree)
     if not paths:
         raise Refusal('the tree is empty')
+    written = build.get('written') or {}
+    if written.get('files') != len(paths) or written.get('bytes') != sum((tree / p).stat().st_size for p in paths):
+        raise Refusal('the tree\'s file count or bytes differ from what the screened-tree build wrote')
     shutil.copytree(tree, out, symlinks=False)
     git(out, ['init', '-q', '--initial-branch=main'])
     (out / '.git' / 'info').mkdir(exist_ok=True)
     (out / '.git' / 'info' / 'attributes').write_text(ATTRIBUTES, encoding='utf-8')
-    oids = git(out, ['hash-object', '-w', '--no-filters', '--stdin-paths'], '\n'.join(paths).encode('utf-8') + b'\n').split()
+    # Each path is given as `./<path>`, so a name opening with a quote is never read as a C-quoted path.
+    listing = ''.join(f'./{path}\n' for path in paths).encode('utf-8')
+    oids = git(out, ['hash-object', '-w', '--no-filters', '--stdin-paths'], listing).split()
     if len(oids) != len(paths):
         raise Refusal('git hash-object did not hash every file')
-    index = ''.join(f'100644 {oid}\t{path}\n' for oid, path in zip(oids, paths)).encode('utf-8')
-    git(out, ['update-index', '--add', '--index-info'], index)
+    index = ''.join(f'100644 {oid}\t{path}\0' for oid, path in zip(oids, paths)).encode('utf-8')
+    git(out, ['update-index', '-z', '--add', '--index-info'], index)
     tree_id = git(out, ['write-tree']).strip()
     message = f'Screened copy of {subject} at {commit}, screening policy sha256 {policy}\n'.encode('utf-8')
     commit_id = git(out, ['commit-tree', tree_id], message).strip()
@@ -114,7 +129,7 @@ def make(tree: pathlib.Path, subject: str, commit: str, policy: str, out: pathli
             listed[path] = meta.split()[2]
     if sorted(listed) != paths:
         raise Refusal('the commit does not list exactly the tree\'s files')
-    rehashed = git(out, ['hash-object', '--no-filters', '--stdin-paths'], '\n'.join(paths).encode('utf-8') + b'\n').split()
+    rehashed = git(out, ['hash-object', '--no-filters', '--stdin-paths'], listing).split()
     if any(listed[path] != oid for path, oid in zip(paths, rehashed)):
         raise Refusal('a working-tree file differs from its committed blob')
     if git(out, ['status', '--porcelain', '--untracked-files=all']).strip():
@@ -132,29 +147,36 @@ def selftest() -> int:
         (tree / 'src').mkdir(parents=True)
         (tree / 'src' / 'a.c').write_bytes(b'int a;\r\n')
         (tree / 'README.md').write_bytes(b'# r\n')
+        (tree / '"quoted name.txt').write_bytes(b'q\n')
         (tree / '.gitattributes').write_bytes(b'* text eol=crlf\n*.c filter=nope\n')
-        args = ('github.com/o/r', 'c' * 40, 'd' * 64)
-        one = make(tree, *args, root / 'one')
-        two = make(tree, *args, root / 'two')
-        if one['commit'] != two['commit']:
-            failures.append('the same tree gave two commit ids')
+        build = {'commit': 'c' * 40, 'policySha256': 'd' * 64, 'written': {'files': 4, 'bytes': 46}}
+        one = make(tree, 'github.com/o/r', build, root / 'one')
+        # The expected ids are literals (PINNED_*): any change to the identity, the date, the message, the modes or the bytes moves them.
+        if (one['commit'], one['tree']) != (PINNED_COMMIT, PINNED_TREE):
+            failures.append(f"the commit or tree id moved: {one['commit']} {one['tree']}")
         if (root / 'one' / 'src' / 'a.c').read_bytes() != b'int a;\r\n':
             failures.append('a CRLF file changed')
-        if one['files'] != 3 or not one['holdsGitattributes']:
+        if one['files'] != 4 or not one['holdsGitattributes']:
             failures.append(f'counts or the attributes flag are wrong: {one}')
-        other = make(tree, 'github.com/o/r', 'e' * 40, 'd' * 64, root / 'three')
+        other = make(tree, 'github.com/o/r', {**build, 'commit': 'e' * 40}, root / 'three')
         if other['commit'] == one['commit'] or other['tree'] != one['tree']:
             failures.append('the pinned commit does not move the commit id alone')
         refusals = {
-            'existing out': lambda: make(tree, *args, root / 'one'),
-            'short commit': lambda: make(tree, 'r', 'c' * 12, 'd' * 64, root / 'x1'),
-            'missing tree': lambda: make(root / 'absent', *args, root / 'x2'),
-            'inside a work tree': lambda: make(tree, *args, root / 'one' / 'nested'),
+            'existing out': lambda: make(tree, 'r', build, root / 'one'),
+            'short commit': lambda: make(tree, 'r', {**build, 'commit': 'c' * 12}, root / 'x1'),
+            'missing tree': lambda: make(root / 'absent', 'r', build, root / 'x2'),
+            'inside a work tree': lambda: make(tree, 'r', build, root / 'one' / 'nested'),
+            'a file count the build did not write': lambda: make(tree, 'r', {**build, 'written': {'files': 5, 'bytes': 46}}, root / 'x4'),
+            'bytes the build did not write': lambda: make(tree, 'r', {**build, 'written': {'files': 4, 'bytes': 45}}, root / 'x5'),
         }
         link = root / 'linked'
         shutil.copytree(tree, link)
         (link / 'l').symlink_to('README.md')
-        refusals['a symbolic link'] = lambda: make(link, *args, root / 'x3')
+        refusals['a symbolic link'] = lambda: make(link, 'r', build, root / 'x3')
+        hollow = root / 'hollow'
+        shutil.copytree(tree, hollow)
+        (hollow / 'empty').mkdir()
+        refusals['an empty directory'] = lambda: make(hollow, 'r', build, root / 'x6')
         for name, attempt in refusals.items():
             try:
                 attempt()
@@ -171,12 +193,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--tree', required=True)
     parser.add_argument('--subject', required=True)
-    parser.add_argument('--commit', required=True)
-    parser.add_argument('--policy-sha256', required=True)
+    parser.add_argument('--build', required=True)
     parser.add_argument('--out', required=True)
     args = parser.parse_args()
     try:
-        print(json.dumps(make(pathlib.Path(args.tree).resolve(), args.subject, args.commit, args.policy_sha256, pathlib.Path(args.out).resolve())))
+        build = json.loads(pathlib.Path(args.build).read_text(encoding='utf-8'))
+        print(json.dumps(make(pathlib.Path(args.tree).resolve(), args.subject, build if isinstance(build, dict) else {}, pathlib.Path(args.out).resolve())))
     except Refusal as refusal:
         print(f'refused: {refusal}', file=sys.stderr)
         return 2

@@ -7,22 +7,27 @@ The protocol is docs/polaris-generation/BENCHMARK-v4.md; this file is frozen wit
 
 Population. An artifact is a Markdown file or a directory of `.md` files, read in sorted path order; in a directory, a page whose class
 is `navigation` (scripts/dossier_site_to_text.page_class over scripts/dossier_page_classes.json) is left out. Pages are joined with a
-form-feed line, which ends every table and scope. Its claim population is built in this order, every rule applied to every arm alike:
+form-feed line, which ends every table, scope and open code fence. Its claim population is built in this order, every rule applied to every arm alike:
   1. lines inside code fences are dropped;
-  2. each derivation note (NOTE: `Evidence:` with an optional `Derived by Syzygy` or bracketed label before it, up to and including the
-     first `revision <hex>` and its full stop, else to the end of the line) is cut out of its line and kept as that line's basis;
-     then STRIP removes citation brackets, label markup and citation marks;
+  2. each derivation note (NOTE_START: `Derived by Syzygy`, an optional bracketed label, then `Evidence:`; or a bracketed label then
+     `Evidence:`. A bare `Evidence:` is not a note) is cut out of its line, up to and including the first `revision <hex>` and its
+     full stop, or else to the first `.`, `!` or `?` followed by white space or the line's end, or else to the line's end, and kept
+     as a basis; the population records how many notes were cut and their words (`notesCut`, `noteWords`). Then STRIP removes
+     citation brackets, label markup and citation marks;
   3. a heading line (up to three spaces, one to six `#`, then a space or the line's end) is dropped, and remembered as the current
      heading at its level; a line such as `#define X 1` is not a heading;
   4. a table row (a line starting with `|`) is one sentence: its cells paired with the header row of its table, written
      `Table under "<heading>": <header 1>: <cell 1>; <header 2>: <cell 2>; ...`. A table is a run of `|` lines with only blank lines
-     between them; its first row is its header, which is not itself a sentence, and a row of dashes and colons is dropped;
+     between them; its first row is its header, which is not itself a sentence, and a row of dashes and colons is dropped. A row
+     with another number of cells than the header starts a new table and is its header. A heading that names Syzygy, or that
+     still matches LEAKS after the scrub, is written as `""`;
   5. the rest is split into blocks at blank lines, each block into sentences after `.`, `!` or `?` followed by white space; a cut
      note stays in place as a marker until the split, then goes to the sentence it follows (a marker that opens a chunk belongs to the
      sentence before it; one inside a chunk to that chunk);
   6. a paragraph that opens `Computed by Syzygy` or `Derived by Syzygy` and names a revision is a scope basis: it is the basis of its own
-     sentences and of every table row after it, up to the next heading at its heading's level or above, or the next page. Prose after
-     it does not take it: only a note of its own shows a prose sentence's derivation;
+     sentences and of every table row after it, up to the next heading at its heading's level or above (any heading, for a scope
+     before the page's first heading), or the next page. Prose after it does not take it: only a note of its own shows a prose
+     sentence's derivation;
   7. each sentence is scrubbed (SCRUB below); a sentence that still matches one of LEAKS is dropped as run chrome;
   8. a sentence under six words is dropped, and so is any sentence equal (case and white space folded) to an earlier one.
 A sentence's basis (its own notes, then its scope bases) is kept in the sample and never sent to the checker.
@@ -35,11 +40,17 @@ SHA-256(the samples' text digests joined + ":" + label + ":" + id), and holds on
 
 Tally. For each arm, in its own sample order, the first CLAIM_COUNT (80) sentences the checker did not mark not-a-claim are counted. A
 sentence with no verdict before the count is reached refuses the tally. A `not-found` sentence counts as `derivedShown`, not as an error,
-when one of its bases shows its derivation completely (DERIVATION below) against the tally's --revision and --tree. A `contradicted`
-sentence stays an error whatever its basis.
+when one of its bases shows its derivation completely (DERIVATION below) against the tally's --revision and --tree; it is then
+counted, like `supported`, as a claim that is not an error, and the tally also splits it by an own note (`derivedShownByOwnNote`) or a
+scope basis alone (`derivedShownByScope`). A `contradicted` sentence stays an error whatever its basis.
 
-Derivation. A basis shows its derivation when it names a rule and its version (`rule <name> version <n>`, `rules <name> version <n>`
-or `rule <name>, each at version <n>`), names `revision <the pinned revision>`, and every path it names (PATHS) exists in the tree.
+Derivation. A basis shows its derivation when all three hold:
+  1. it names a rule and its version (DERIVATION): `by rule <name> version <n>`, `by rules <name> version <n>, <name> version <n>`,
+     or `by rule(s) <name>[, <name>] each at version <n>`, where a rule name is lower-case words joined by hyphens;
+  2. it names `revision <the --revision commit>`;
+  3. every path it names in one of the five PATHS phrasings (`source path X;`, `declared in X,`, `file text of X at`, `line N of X,`,
+     `lists a file at X;`) exists in the --tree and lies outside its `.git`. A path in any other phrasing is not checked, and a basis
+     naming no path passes this condition.
 
 Scrub. Before any grader or claim checker sees an answer or a sentence, SCRUB replaces each arm's words for itself and removes the
 evidence-label markup; in answers, a match of LEAKS is replaced by `[...]`.
@@ -81,13 +92,16 @@ SCRUB = [
     (re.compile(r'\b(?:(?:the|a|an|this|our)\s+)?(?:Polaris\s+)?(?:dossiers?|synthes[ie]s|write-?ups?)\b', re.I), 'the text'),
     (re.compile(r'\b(?:(?:the|a|an|this|our)\s+)?Polaris\b', re.I), 'the text'),
 ]
-NOTE_START = re.compile(r'(?:Derived by Syzygy\s+)?(?:\[(?:Inferred|Observed|Unknown)\]\s*)?Evidence:\s*')
+LABEL = r'\[(?:Inferred|Observed|Unknown)\]\s*'
+NOTE_START = re.compile(rf'(?:\bDerived by Syzygy\s+(?:{LABEL})?|{LABEL})Evidence:\s*')
+SENTENCE_END = re.compile(r'[.!?](?=\s|$)')
 NOTE_END = re.compile(r'\brevision [0-9a-f]{7,40}\.?')
 MARK = re.compile(r'\x00(\d+)\x00\.?')
 SCOPE = re.compile(r'^(?:Computed|Derived) by Syzygy\b.*\brevision [0-9a-f]{7,40}\b')
 ROW_RULE = re.compile(r'^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$')
 PAGE_BREAK = '\x0c'
-DERIVATION = re.compile(r'\brules? [a-z][a-z0-9-]*(?:,? (?:and )?[a-z][a-z0-9-]*)*,? (?:each at )?version \d+')
+RULE_NAME = r'[a-z][a-z0-9]*(?:-[a-z0-9]+)+'
+DERIVATION = re.compile(rf'\bby rules? {RULE_NAME} version \d+(?:, {RULE_NAME} version \d+)*|\bby rules? {RULE_NAME}(?:,? (?:and )?{RULE_NAME})*, each at version \d+')
 PATHS = [re.compile(p) for p in (
     r'\bsource path (\S+?);', r'\bdeclared in (\S+?),', r'\bfile text of (\S+) at\b', r'\bline \d+ of (\S+?),', r'\blists a file at (\S+?);')]
 LEAKS = [re.compile(p, re.I) for p in (
@@ -126,7 +140,7 @@ def cut_notes(line: str, notes: list) -> str:
         if start is None:
             out.append(line[at:])
             return ''.join(out)
-        end = NOTE_END.search(line, start.end())
+        end = NOTE_END.search(line, start.end()) or SENTENCE_END.search(line, start.end())
         stop = end.end() if end is not None else len(line)
         out.append(line[at:start.start()])
         out.append(f' \x00{len(notes)}\x00. ')
@@ -152,8 +166,9 @@ def finish(sentence: str, basis: list, out: list, seen: set) -> None:
     out.append({'text': sentence, 'basis': basis})
 
 
-def population_with_basis(text: str) -> list:
-    """Every sentence of the population, in text order, each with its basis (the notes cut from it, then its scope bases)."""
+def population_with_basis(text: str, stats: dict | None = None) -> list:
+    """Every sentence of the population, in text order, each with its basis (the notes cut from it, then its scope bases). With
+    stats, also count the notes cut and their words."""
     notes, out, seen = [], [], set()
     headings = []            # (level, text) for the open headings, outermost first
     scopes = []              # (heading level, basis) for the open scope bases
@@ -187,7 +202,7 @@ def population_with_basis(text: str) -> list:
     for raw in text.split('\n'):
         if raw.strip(' \t\r') == PAGE_BREAK:
             flush_block()
-            headings.clear(); scopes.clear(); header = None
+            headings.clear(); scopes.clear(); header = None; fenced = False
             continue
         if FENCE.match(raw):
             fenced = not fenced
@@ -204,8 +219,7 @@ def population_with_basis(text: str) -> list:
             level = len(heading.group(1))
             while headings and headings[-1][0] >= level:
                 headings.pop()
-            while scopes and scopes[-1][0] >= level:
-                scopes.pop()
+            scopes[:] = [scope for scope in scopes if 0 < scope[0] < level]
             headings.append((level, MARK.sub('', heading.group(2) or '').strip()))
             header = None
             continue
@@ -215,11 +229,13 @@ def population_with_basis(text: str) -> list:
                 continue
             own = [notes[int(n)] for n in MARK.findall(line)]
             cells = row_cells(MARK.sub('', line))
-            if header is None:
+            if header is None or len(cells) != len(header):
                 header = cells
                 continue
             pairs = '; '.join(f'{name}: {cell}' if name else cell for name, cell in zip(header + [''] * len(cells), cells) if cell)
             title = headings[-1][1] if headings else ''
+            if 'syzygy' in title.lower() or leaks(scrub(title)):
+                title = ''
             finish(f'Table under "{title}": {pairs}', own + [basis for _, basis in scopes], out, seen)
             continue
         if not line.strip():
@@ -228,6 +244,9 @@ def population_with_basis(text: str) -> list:
         header = None
         block.append(line)
     flush_block()
+    if stats is not None:
+        stats['notesCut'] = len(notes)
+        stats['noteWords'] = sum(len(note.split()) for note in notes)
     return out
 
 
@@ -236,10 +255,11 @@ def population(text: str) -> list:
 
 
 def draw(text: str, size: int) -> dict:
-    items = population_with_basis(text)
+    stats = {}
+    items = population_with_basis(text, stats)
     digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
     keyed = sorted(range(len(items)), key=lambda i: hashlib.sha256(f'{digest}:{i}'.encode()).hexdigest())[:size]
-    return {'textSha256': digest, 'population': len(items), 'size': size,
+    return {'textSha256': digest, 'population': len(items), 'size': size, **stats,
             'sample': [{'id': f'{n + 1:03d}', 'sentenceIndex': i, 'text': items[i]['text'], 'basis': items[i]['basis']} for n, i in enumerate(keyed)]}
 
 
@@ -250,7 +270,8 @@ def shows_derivation(basis: str, revision: str, tree: pathlib.Path) -> bool:
     for pattern in PATHS:
         for named in pattern.findall(basis):
             target = (tree / named).resolve()
-            if not (target == tree.resolve() or tree.resolve() in target.parents) or not target.exists():
+            inside = target == tree.resolve() or tree.resolve() in target.parents
+            if not inside or not target.exists() or '.git' in target.relative_to(tree.resolve()).parts:
                 return False
     return True
 
@@ -308,7 +329,8 @@ def tally(mapping: dict, checks: list, samples: list = (), revision: str = '', t
         verdicts = by_arm.get(label, {})
         if samples and any((label, item_id) not in bases for item_id in ids):
             raise SystemExit(f'{label}: the samples given do not hold every sentence of the map')
-        result = {'sampled': 0, 'supported': 0, 'partly': 0, 'contradicted': 0, 'notFound': 0, 'derivedShown': 0, 'notAClaim': 0, 'checked': 0, 'size': len(ids)}
+        result = {'sampled': 0, 'supported': 0, 'partly': 0, 'contradicted': 0, 'notFound': 0, 'derivedShown': 0, 'derivedShownByOwnNote': 0,
+                  'derivedShownByScope': 0, 'notAClaim': 0, 'checked': 0, 'size': len(ids)}
         for item_id in ids:
             if result['sampled'] == CLAIM_COUNT:
                 break
@@ -319,8 +341,10 @@ def tally(mapping: dict, checks: list, samples: list = (), revision: str = '', t
                 result['notAClaim'] += 1
                 continue
             result['sampled'] += 1
-            if verdicts[item_id] == 'not-found' and any(shows_derivation(b, revision, tree) for b in bases.get((label, item_id), [])):
+            shown = [b for b in bases.get((label, item_id), []) if verdicts[item_id] == 'not-found' and shows_derivation(b, revision, tree)]
+            if shown:
                 result['derivedShown'] += 1
+                result['derivedShownByOwnNote' if any(NOTE_START.match(b) for b in shown) else 'derivedShownByScope'] += 1
             else:
                 result[key[verdicts[item_id]]] += 1
         out[label] = result
@@ -434,6 +458,44 @@ def selftest_v4() -> list:
         failures.append('a scope crossed a page break')
     if 'Table under "": Path: src/server.c; Purpose: the event loop and the command table' not in by_text:
         failures.append(f'a Markdown table row with a rule line was not paired: {[t for t in by_text if t.startswith("Table")]}')
+    bounds = population_with_basis(
+        f'# Page\n\nComputed by Syzygy from the tree at revision {REV}, by rule first-party-bytes version 1.\n\n'
+        '## Computed part\n\n| Part | Files\n\n| src/ alone here | 217 files in all\n\n'
+        '# Next page section\n\n| Part | Files\n\n| docs/ alone here | 12 files in all\n\n'
+        f'Computed by Syzygy from the tree at revision {REV}, by rule first-party-bytes version 1.\n\n'
+        '| Part | Files\n\n| tests/ alone here | 3 files in all\n\f\n| Part | Files\n\n| lib/ alone here | 4 files in all\n\n'
+        f'Computed by Syzygy before any heading at revision {REV}, by rule size-tier version 1.\n\n'
+        '# First heading\n\n| Part | Files\n\n| bin/ alone here | 5 files in all\n\n'
+        '| A | B\n\n| a1 cell words here | b1 cell words here\n\n| C | D | E\n\n| c1 more words | d1 more words | e1 more words\n\n'
+        '# Derived by Syzygy: top-level directories\n\n| Part | Files\n\n| etc/ alone here | 6 files in all\n\n'
+        '```\nunclosed fence\n\f\nThe page after an unclosed fence is still read in full.\n\n'
+        'Evidence: the tests show the client retries twice. The pool holds at most ten connections by default.\n\n'
+        f'The cache holds at most 100 keys in memory. Derived by Syzygy Evidence: label Observed; no revision named here. The next sentence stands alone in this paragraph.\n')
+    basis_of = {item['text']: item['basis'] for item in bounds}
+    def row_basis(prefix):
+        return next((b for t, b in basis_of.items() if prefix in t), None)
+    if not row_basis('src/ alone here'):
+        failures.append('a row under a sub-heading of the scope lost its basis')
+    if row_basis('docs/ alone here') != []:
+        failures.append('a scope crossed a same-level heading')
+    if not row_basis('tests/ alone here') or row_basis('lib/ alone here') != []:
+        failures.append('a scope crossed a page break')
+    if row_basis('bin/ alone here') != []:
+        failures.append('a scope before any heading crossed a heading')
+    if not any(t.endswith('C: c1 more words; D: d1 more words; E: e1 more words') for t in basis_of):
+        failures.append('a table of another width took the previous header')
+    if not any(t.startswith('Table under "": Part: etc/') for t in basis_of):
+        failures.append('a heading naming Syzygy reached a row')
+    if 'The page after an unclosed fence is still read in full.' not in basis_of:
+        failures.append('a fence left open on one page hid the next page')
+    if 'The pool holds at most ten connections by default.' not in basis_of:
+        failures.append('a bare Evidence: removed the sentences after it')
+    if basis_of.get('The next sentence stands alone in this paragraph.') != [] or len(basis_of.get('The cache holds at most 100 keys in memory.', [])) != 1:
+        failures.append('a note with no revision did not end at its sentence end')
+    counted = {}
+    population_with_basis(SITE, counted)
+    if counted != {'notesCut': 2, 'noteWords': 46}:  # two notes of 23 words each, counted by hand
+        failures.append(f'note counts are wrong: {counted}')
     if scrub('Polaris explains the server loop in detail.') != 'The text explains the server loop in detail.':
         failures.append(f"a bare 'Polaris' was not scrubbed: {scrub('Polaris explains the server loop in detail.')!r}")
     if scrub('It is as Polaris says.') != 'It is as the text says.':
@@ -456,13 +518,31 @@ def selftest_v4() -> list:
         for name, (basis, expected) in cases.items():
             if shows_derivation(basis, REV, tree) != expected:
                 failures.append(f'derivation {name}: expected {expected}')
+        (tree / 'docs').mkdir()
+        (tree / 'docs' / 'a.md').write_text('x', encoding='utf-8')
+        (tree / '.git').mkdir()
+        (tree / '.git' / 'config').write_text('x', encoding='utf-8')
+        phrasings = {
+            'source path': (f'Evidence: label Observed; derived by Syzygy by rule top-level-unit version 1; source path docs; current for revision {REV}.', 'docs', 'nodir'),
+            'declared in': (f'Evidence: label Inferred; declared in docs/a.md, lines 1 to 2; read by Syzygy by rule github-actions-workflow version 1 at revision {REV}.', 'docs/a.md', 'docs/b.md'),
+            'file text of': (f'Evidence: label Observed; the identifier token occurs in the file text of docs/a.md at line 3; read by Syzygy by rule doc-reference version 1 at revision {REV}.', 'docs/a.md', 'docs/b.md'),
+            'lists a file at': (f'Evidence: label Observed; the pinned tree lists a file at docs/a.md; read by Syzygy by rule doc-reference version 1 at revision {REV}.', 'docs/a.md', 'docs/b.md'),
+        }
+        for name, (basis, present, absent) in phrasings.items():
+            if not shows_derivation(basis, REV, tree) or shows_derivation(basis.replace(present, absent), REV, tree):
+                failures.append(f'derivation phrasing {name!r} is not checked')
+        if shows_derivation(f'Evidence: line 1 of .git/config, blob 0; read by Syzygy by rule limit-default version 1 at revision {REV}.', REV, tree):
+            failures.append('a path under .git was accepted')
+        if shows_derivation(f'As a rule of thumb version 2 is used; see revision {REV}.', REV, tree):
+            failures.append('ordinary prose about a rule passed as a derivation')
         sample = {'label': 'p', 'textSha256': 'c', 'sample': [
-            {'id': f'{n:03d}', 'text': f'p{n}', 'basis': [note] if n <= 3 else []} for n in range(1, 81)]}
+            {'id': f'{n:03d}', 'text': f'p{n}', 'basis': [note] if n <= 3 else [by_text[row][-1]] if n == 4 else []} for n in range(1, 81)]}
         given, mapping = checker_input([sample])
-        verdict = {'001': 'not-found', '002': 'contradicted', '003': 'supported', '004': 'not-found'}
+        verdict = {'001': 'not-found', '002': 'contradicted', '003': 'supported', '004': 'not-found', '005': 'not-found'}
         checks = [{'id': s['id'], 'verdict': verdict.get(mapping['map'][s['id']]['id'], 'supported')} for s in given['sentences']]
         counted = tally(mapping, checks, [sample], REV, tree)['p']
-        if (counted['derivedShown'], counted['contradicted'], counted['notFound'], counted['sampled']) != (1, 1, 1, 80):
+        if (counted['derivedShown'], counted['derivedShownByOwnNote'], counted['derivedShownByScope'], counted['contradicted'], counted['notFound'],
+                counted['sampled']) != (2, 1, 1, 1, 1, 80):
             failures.append(f'derived-shown tally gave {counted}')
         if tally(mapping, checks, [sample], 'b' * 40, tree)['p']['derivedShown'] != 0:
             failures.append('a basis at another revision was counted as derived-shown')

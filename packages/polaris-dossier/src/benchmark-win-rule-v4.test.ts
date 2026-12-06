@@ -122,6 +122,9 @@ describe('benchmark win rule v4', () => {
     expect(verdict.terms.truth.outcome).toBe('pass');
     expect(verdict.reported.claimErrorRate.polaris).toBe(0);
     expect(verdict.reported.derivedShown).toEqual({ polaris: 10, opponent: 0 });
+    expect(verdict.reported.truthIfDerivedCounted.outcome).toBe('loss');
+    expect(verdict.reported.truthIfDerivedCounted.why).toContain('10/80 against 0/80');
+    expect(score().reported.truthIfDerivedCounted).toEqual(score().terms.truth);
     // Ten not-found claims are errors: Fisher one-sided p for 10/80 against 0/80 is 0.000724 (Python, math.comb).
     const errors = score({ claims: { polaris: { sampled: 80, supported: 70, partly: 0, contradicted: 0, notFound: 10, derivedShown: 0 }, opponent: tally(0) } });
     expect(errors.terms.truth.outcome).toBe('loss');
@@ -145,5 +148,8 @@ describe('benchmark win rule v4', () => {
     expect(score({ sensitivity: null }).reported.sensitivity).toBeNull();
     expect(recordRefusalsV4(record({ sensitivity: { artifactAlone: alone(), claims: { sampled: 1 } } }), DIGEST).join(' ')).toContain('$.sensitivity.claims');
     expect(recordRefusalsV4(record({ sensitivity: 'x' }), DIGEST).join(' ')).toContain('$.sensitivity');
+    const overAwarded = { ...alone(), comprehension: { awarded: 21, possible: 20 } };
+    expect(recordRefusalsV4(record({ sensitivity: { artifactAlone: overAwarded, claims: null } }), DIGEST).join(' ')).toContain('$.sensitivity.artifactAlone.comprehension');
+    expect(recordRefusalsV4(record({ sensitivity: { artifactAlone: { ...alone(), words: -1 }, claims: null } }), DIGEST).join(' ')).toContain('$.sensitivity.artifactAlone: notStated');
   });
 });

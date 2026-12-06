@@ -9,7 +9,9 @@ import { claimErrorRate, claimErrors, fisherOneSided, mustBeBetter, tolerance, t
  *   rule for every arm). It is counted among the sampled claims and is neither supported nor an error, and the verdict reports it per arm.
  *   A contradicted sentence stays an error whatever its basis;
  * - a record may carry a `sensitivity` arm (the plain session's text after its first turn alone), reported beside the verdict and never
- *   judged.
+ *   judged;
+ * - the verdict reports `truthIfDerivedCounted`: the truth term as it would be with every derived-shown claim counted as an error, never
+ *   judged, so a reader sees how much the derived-shown rule moved the judged term.
  * Pure: it reads no file and calls no model. Every model-graded figure stays Inferred however it is totalled, and a missing figure is
  * Unknown, never zero (VIS-2). */
 
@@ -79,6 +81,7 @@ export interface BenchmarkVerdictV4 {
     readonly artifactAlone: Readonly<Record<'polaris' | 'opponent', { comprehension: number | null; depth: number | null; tasks: number | null; notStated: number | null; words: number | null }>>;
     readonly claimErrorRate: Readonly<Record<'polaris' | 'opponent', number | null>>;
     readonly derivedShown: Readonly<Record<'polaris' | 'opponent', number | null>>;
+    readonly truthIfDerivedCounted: Term;
     readonly sensitivity: { readonly artifactAlone: ReturnType<typeof reportedAlone>; readonly claimErrorRate: number | null; readonly derivedShown: number | null } | null;
     readonly truthUpperBound: number | null;
     readonly claimsForMargin: number | null;
@@ -258,6 +261,9 @@ export function recordRefusalsV4(value: unknown, protocolSha256: string): string
   return out;
 }
 
+/** A tally with every derived-shown claim moved to not-found. */
+const asErrors = (tally: ClaimTallyV4 | null): ClaimTallyV4 | null => (tally === null ? null : { ...tally, notFound: tally.notFound + tally.derivedShown, derivedShown: 0 });
+
 const reportedAlone = (one: ArtifactAlone) => ({ comprehension: share(one.comprehension), depth: share(one.depth), tasks: share(one.tasks), notStated: one.notStated, words: one.words });
 
 /** Apply the version 4 win rule to one record (one dossier run against one opponent), under the protocol digest the caller holds frozen. */
@@ -290,6 +296,7 @@ export function scoreBenchmarkV4(value: unknown, protocolSha256: string): ScoreR
       artifactAlone: { polaris: reportedAlone(record.artifactAlone.polaris), opponent: reportedAlone(record.artifactAlone.opponent) },
       claimErrorRate: { polaris: polarisRate, opponent: opponentRate },
       derivedShown: { polaris: polaris?.derivedShown ?? null, opponent: opponent?.derivedShown ?? null },
+      truthIfDerivedCounted: truthTerm({ ...record, claims: { polaris: asErrors(polaris), opponent: asErrors(opponent) } }),
       sensitivity: record.sensitivity === undefined || record.sensitivity === null ? null : {
         artifactAlone: reportedAlone(record.sensitivity.artifactAlone),
         claimErrorRate: claimErrorRate(record.sensitivity.claims), derivedShown: record.sensitivity.claims?.derivedShown ?? null,

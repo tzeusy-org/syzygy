@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // Benchmark protocol version 4's scripts (docs/polaris-generation/BENCHMARK-v4.md, syzygy-5dhm.144), run as a reader runs them. Each
-// Python script's selftest holds its own fixtures and mutations; this file runs them, and the sampler's three commands end to end.
+// Python script's selftest holds its own fixtures; this file runs them, and the sampler's three commands end to end.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const script = (name: string) => path.join(ROOT, 'scripts', name);
 const run = (command: string, args: readonly string[]) => spawnSync(command, [...args], { encoding: 'utf8', cwd: ROOT });
