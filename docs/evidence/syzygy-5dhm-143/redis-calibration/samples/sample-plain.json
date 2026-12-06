@@ -1,0 +1,739 @@
+{
+  "format": "polaris-benchmark-claim-sample/3",
+  "label": "plain",
+  "textSha256": "8c900218d42f082f936614eeb6d4f9a6db260779ce12e26ce9d61c693afba1f8",
+  "population": 146,
+  "size": 300,
+  "sample": [
+    {
+      "id": "001",
+      "sentenceIndex": 114,
+      "text": "Security scope:** reports that depend on 32-bit, non-Linux, or outdated toolchains \"may be considered out of scope\" (`SECURITY.md:55-63`)."
+    },
+    {
+      "id": "002",
+      "sentenceIndex": 49,
+      "text": "checks authentication and transaction restrictions (`:4577-4583`); 4."
+    },
+    {
+      "id": "003",
+      "sentenceIndex": 54,
+      "text": "Execute and propagate.** `call()` (`server.c:3992`) runs `cmd->proc` (for example `hsetCommand`), times it for the slowlog and latency stats, and handles **propagation**."
+    },
+    {
+      "id": "004",
+      "sentenceIndex": 15,
+      "text": "Without Redis they would have to build these themselves."
+    },
+    {
+      "id": "005",
+      "sentenceIndex": 42,
+      "text": "Read and parse.** `readQueryFromClient()` (`src/networking.c:3893`) reads from the socket, and `processInputBuffer()` (`networking.c:3690`) parses RESP into `argv`."
+    },
+    {
+      "id": "006",
+      "sentenceIndex": 2,
+      "text": "the C server core (`src/`); - vendored third-party C libraries (`deps/`), which `deps/Makefile` builds: hiredis, linenoise, lua, jemalloc, hdr_histogram, fpconv, tre, and xxhash; - one in-tree module, vector sets (`modules/vector-sets/`); - a build layer that clones, builds, and bundles four external modules (Query Engine, JSON, Time Series, and probabilistic structures); - a large Tcl test suite (`tests/`), plus C test modules (`tests/modules/*.c`)."
+    },
+    {
+      "id": "007",
+      "sentenceIndex": 69,
+      "text": "`utils/generate-command-code.py` turns the specs into `commands.def`, or `commands_with_reply_schema.def` (`generate-command-code.py:578`)."
+    },
+    {
+      "id": "008",
+      "sentenceIndex": 68,
+      "text": "The spec contains the summary, complexity, `since`, arity, `function`, command flags, ACL categories, key specs, a reply schema, and the arguments (`hset.json`)."
+    },
+    {
+      "id": "009",
+      "sentenceIndex": 131,
+      "text": "After changing `deps/` or cached build options, run `make distclean` (`README.md:371-384`)."
+    },
+    {
+      "id": "010",
+      "sentenceIndex": 1,
+      "text": "`00-RELEASENOTES` starts with 8.10.2, which came after 8.10.1, 8.10 GA, and RC1/RC2."
+    },
+    {
+      "id": "011",
+      "sentenceIndex": 132,
+      "text": "Run:** `./src/redis-server redis.conf` runs the core alone."
+    },
+    {
+      "id": "012",
+      "sentenceIndex": 126,
+      "text": "Opt-in or disabled features:** GCRA is \"disabled by default\" (`server.h:893`)."
+    },
+    {
+      "id": "013",
+      "sentenceIndex": 64,
+      "text": "bio threads** (`bio.c`, `bio.h`) have three workers: closing files, AOF fsync, and lazy free."
+    },
+    {
+      "id": "014",
+      "sentenceIndex": 136,
+      "text": "For TLS, run `./utils/gen-test-certs.sh`, then `./runtest --tls`."
+    },
+    {
+      "id": "015",
+      "sentenceIndex": 59,
+      "text": "Types** are defined in `server.h:875-904` and **encodings** in `object.h:75-90`."
+    },
+    {
+      "id": "016",
+      "sentenceIndex": 66,
+      "text": "Active defragmentation** (`defrag.c`) relies on jemalloc, which is the default allocator on Linux (`README.md:399`)."
+    },
+    {
+      "id": "017",
+      "sentenceIndex": 39,
+      "text": "Event loop.** `aeMain()` (`src/ae.c:497`) is a small reactor whose backend is chosen at compile time (`ae_epoll.c`, `ae_kqueue.c`, `ae_evport.c`, or `ae_select.c`)."
+    },
+    {
+      "id": "018",
+      "sentenceIndex": 137,
+      "text": "Config:** add options in `src/config.c` and document them in `redis.conf`."
+    },
+    {
+      "id": "019",
+      "sentenceIndex": 30,
+      "text": "Each command runs atomically with no locks, so MULTI/EXEC and scripts get isolation for free."
+    },
+    {
+      "id": "020",
+      "sentenceIndex": 104,
+      "text": "TLS peer identity is not checked by default.** TLS checks only that a certificate chains to the CA, not that it belongs to that peer."
+    },
+    {
+      "id": "021",
+      "sentenceIndex": 134,
+      "text": "Another option is `make run [modules] ARGS=...`."
+    },
+    {
+      "id": "022",
+      "sentenceIndex": 52,
+      "text": "checks for too few replicas, a read-only replica, loading state, and busy scripts (`:4716-4808`); 8."
+    },
+    {
+      "id": "023",
+      "sentenceIndex": 44,
+      "text": "Those threads hand clients back to the main thread through mutex-protected lists and event notifiers (`iothread.c:20-49`)."
+    },
+    {
+      "id": "024",
+      "sentenceIndex": 130,
+      "text": "Useful flags: `BUILD_TLS=yes|module`, `MALLOC=libc`, `BUILD_COMPRESSION=yes`, `USE_SYSTEMD=yes`, `V=1`, `LTO=0`."
+    },
+    {
+      "id": "025",
+      "sentenceIndex": 79,
+      "text": "Each top-level target is a thin wrapper around `scripts/<target>.sh`, and YAML parsing lives only in `scripts/lib/manifest.sh`."
+    },
+    {
+      "id": "026",
+      "sentenceIndex": 91,
+      "text": "The manifesto calls this the \"persist-by-fork approach\"."
+    },
+    {
+      "id": "027",
+      "sentenceIndex": 31,
+      "text": "Scaling out happens by sharding (Cluster), not by adding locks."
+    },
+    {
+      "id": "028",
+      "sentenceIndex": 139,
+      "text": "New data type or encoding.** A recent complete example is `t_array.c` plus `sparsearray.c`."
+    },
+    {
+      "id": "029",
+      "sentenceIndex": 48,
+      "text": "looks up the command (`lookupCommand`, `:3649`) and checks that it exists and that its arity is right (`:4529-4536`); 3."
+    },
+    {
+      "id": "030",
+      "sentenceIndex": 60,
+      "text": "Small collections use compact encodings (`listpack.c`, `intset.c`, or a template hash)."
+    },
+    {
+      "id": "031",
+      "sentenceIndex": 26,
+      "text": "The API is the data structure** (point 3)."
+    },
+    {
+      "id": "032",
+      "sentenceIndex": 140,
+      "text": "Expect to touch: - the type and encoding constants (`server.h`, `object.h`) and `object.c`; - the `t_<type>.c` command file and the command JSONs; - `rdb.c` (RDB type and load validation), the AOF rewrite in `aof.c`, `defrag.c`, and `db.c` (COPY and other key-level operations); - `redis-check-rdb.c`; - tests."
+    },
+    {
+      "id": "033",
+      "sentenceIndex": 51,
+      "text": "runs eviction and the OOM check (`performEvictions`, `:4656`); 7."
+    },
+    {
+      "id": "034",
+      "sentenceIndex": 135,
+      "text": "Test:** `make test` runs the core Tcl suites."
+    },
+    {
+      "id": "035",
+      "sentenceIndex": 35,
+      "text": "It is **off by default**: `hash-min-template-entries 0`, `redis.conf:2218-2243` | `src/t_hash.c`, encodings `OBJ_ENCODING_TMPL_LP/TMPL_ARRAY` (`src/object.h:89-90`) | | Streams, HyperLogLog, geo | `src/t_stream.c`, `hyperloglog.c`, `geo.c`/`geohash*.c` | | **Array** type: sparse and index-addressable, `AR*` commands since 8.8.0 (`src/commands/arset.json:6`), for example `ARSET`, `ARGET`, `ARSCAN`, `ARRING` | `src/t_array.c`, `src/sparsearray.c`, `OBJ_ARRAY` (`server.h:898`) | | GCRA rate-limiter type."
+    },
+    {
+      "id": "036",
+      "sentenceIndex": 19,
+      "text": "Module authors.** They extend Redis with new commands and data types through the Modules API (`src/redismodule.h`; examples in `src/modules/hello*.c`)."
+    },
+    {
+      "id": "037",
+      "sentenceIndex": 4,
+      "text": "`src/commands.def` is also absent, but it is generated (§5.3)."
+    },
+    {
+      "id": "038",
+      "sentenceIndex": 92,
+      "text": "What it costs:** - One instance executes commands on about one core, so one slow command (`KEYS`, a large `SORT`, a long script) stalls every client."
+    },
+    {
+      "id": "039",
+      "sentenceIndex": 65,
+      "text": "Lazy free (`lazyfree.c`) backs `UNLINK` and the async forms of `FLUSH*`."
+    },
+    {
+      "id": "040",
+      "sentenceIndex": 61,
+      "text": "They convert to full structures (`dict.c`, `quicklist.c`, `rax.c`, or the skiplist in `t_zset.c`) once they pass thresholds in the `redis.conf` ADVANCED CONFIG section, such as `hash-max-listpack-entries 512` (`redis.conf:2215`)."
+    },
+    {
+      "id": "041",
+      "sentenceIndex": 63,
+      "text": "`childinfo.c` reports progress back to the parent."
+    },
+    {
+      "id": "042",
+      "sentenceIndex": 17,
+      "text": "Operators and SREs.** They get: - persistence (RDB, AOF/multi-part AOF, the new `BACKUP` command, and `preload-file` restore); - replication and Cluster sharding; - ACLs and TLS; - observability (slowlog, latency monitor, hotkeys, `INFO`)."
+    },
+    {
+      "id": "043",
+      "sentenceIndex": 41,
+      "text": "`serverCron()` (`server.c:1562`) runs `hz` times per second (default `hz 10`, `redis.conf:2529`) for periodic work: expiry, incremental rehashing, `replicationCron` (`replication.c:5078`), `clusterCron` (`cluster_legacy.c:4820`), and stats."
+    },
+    {
+      "id": "044",
+      "sentenceIndex": 87,
+      "text": "Threads are used only for I/O and a few background jobs, and the system scales out by sharding instead of shared-memory concurrency.** Sources: `MANIFESTO` point 7, `redis.conf:1390-1416`, `iothread.c`."
+    },
+    {
+      "id": "045",
+      "sentenceIndex": 145,
+      "text": "Documentation changes go to the separate `redis/docs` repo (`CONTRIBUTING.md:85-87`)."
+    },
+    {
+      "id": "046",
+      "sentenceIndex": 27,
+      "text": "Redis \"will avoid intermediate layers in API, so that the complexity is obvious\"."
+    },
+    {
+      "id": "047",
+      "sentenceIndex": 101,
+      "text": "Replication is asynchronous (`:589`), so a failover can lose writes the client saw acknowledged."
+    },
+    {
+      "id": "048",
+      "sentenceIndex": 98,
+      "text": "It gives predictable latency, but RAM bounds the dataset size and its cost (point 2)."
+    },
+    {
+      "id": "049",
+      "sentenceIndex": 8,
+      "text": "Disk-oriented databases are too slow for many of these jobs, and their data model fits them poorly."
+    },
+    {
+      "id": "050",
+      "sentenceIndex": 141,
+      "text": "Security posture:** recent fixes cluster around malformed RDB and RESTORE payloads, ACL bypasses in multi-key, scripted, or queued commands, TLS identity, and the blocked-client lifecycle (`00-RELEASENOTES:29-53,194`)."
+    },
+    {
+      "id": "051",
+      "sentenceIndex": 111,
+      "text": "Platform and build constraints:** - Solaris support is \"best effort\" (`README.md:311`)."
+    },
+    {
+      "id": "052",
+      "sentenceIndex": 72,
+      "text": "Modules API.** `src/redismodule.h` is the C ABI."
+    },
+    {
+      "id": "053",
+      "sentenceIndex": 122,
+      "text": "The multi-port section is a list of unresolved questions (`TLS.md:207-216`)."
+    },
+    {
+      "id": "054",
+      "sentenceIndex": 116,
+      "text": "Vector sets are labelled \"(beta)\"** (`README.md:173`)."
+    },
+    {
+      "id": "055",
+      "sentenceIndex": 118,
+      "text": "Security patches across versions:** \"Security fixes are tested only against the specific versions for which they are provided."
+    },
+    {
+      "id": "056",
+      "sentenceIndex": 16,
+      "text": "Client libraries cover most languages (`README.md:114-127`)."
+    },
+    {
+      "id": "057",
+      "sentenceIndex": 32,
+      "text": "Code efficiency and a fight against complexity** (points 4, 6, 10)."
+    },
+    {
+      "id": "058",
+      "sentenceIndex": 21,
+      "text": "Code from 8.0 on is tri-licensed RSALv2/SSPLv1/AGPLv3 (`README.md:467`, `LICENSE.txt`), and contributors sign a CLA (`CONTRIBUTING.md:1-68`)."
+    },
+    {
+      "id": "059",
+      "sentenceIndex": 78,
+      "text": "The flow is: - `make modules-update` clones each module into `modules/<name>/src/` (§2 of `MODULES.md`); - `make bootstrap` installs each module's toolchain (§3); - `make build` builds Redis first, then each module, and stops at the first failure (§4); - `make sync-redis-conf` writes an untracked `redis-full.conf`: the core `redis.conf` plus `loadmodule` lines and each module's inlined `module.conf` (§6); - `make tarball` creates a byte-reproducible release with that module config baked into `redis.conf` (§9)."
+    },
+    {
+      "id": "060",
+      "sentenceIndex": 40,
+      "text": "`beforeSleep()` (`server.c:1947`) runs on every iteration and does work such as flushing client replies and handling AOF writes and fsync."
+    },
+    {
+      "id": "061",
+      "sentenceIndex": 105,
+      "text": "With a shared CA, you must set `tls-expected-peer-name` (`TLS.md:100-133`)."
+    },
+    {
+      "id": "062",
+      "sentenceIndex": 70,
+      "text": "`src/commands.c` `#include`s the generated file through the `MAKE_CMD` macro (`commands.c:4-13`)."
+    },
+    {
+      "id": "063",
+      "sentenceIndex": 108,
+      "text": "Sentinel does not support the TLS module (`TLS.md:18`)."
+    },
+    {
+      "id": "064",
+      "sentenceIndex": 77,
+      "text": "`modules/modules.yaml` is described as the \"single source of truth\" that pins each module's repo and `ref:` (`modules/MODULES.md:20`)."
+    },
+    {
+      "id": "065",
+      "sentenceIndex": 22,
+      "text": "The idea the rest follows from is stated in `MANIFESTO`:"
+    },
+    {
+      "id": "066",
+      "sentenceIndex": 57,
+      "text": "The keyspace.** Each `redisDb` (`server.h:1226-1241`) holds: - `keys` and `expires`, each a `kvstore` (`src/kvstore.c`)."
+    },
+    {
+      "id": "067",
+      "sentenceIndex": 85,
+      "text": "CI** lives in `.github/workflows/`: ci, daily, codeql, coverity, codecov, external, spell-check, reply-schemas-linter, and modules-build-flow."
+    },
+    {
+      "id": "068",
+      "sentenceIndex": 88,
+      "text": "What it buys:** - Every command, transaction, and script is atomic without locks, which keeps the data-structure code simple and fast."
+    },
+    {
+      "id": "069",
+      "sentenceIndex": 117,
+      "text": "Pre-releases are not suitable for production use.\" (`00-RELEASENOTES:120,134`)."
+    },
+    {
+      "id": "070",
+      "sentenceIndex": 73,
+      "text": "Modules are `.so` files loaded with `loadmodule`."
+    },
+    {
+      "id": "071",
+      "sentenceIndex": 47,
+      "text": "runs module command filters (`:4483`); 2."
+    },
+    {
+      "id": "072",
+      "sentenceIndex": 36,
+      "text": "Compiled out by default**; build with `-DENABLE_GCRA` (`server.h:893-904`) | `src/gcra.c` | | Vector sets (HNSW similarity search, \"beta\") | `modules/vector-sets/hnsw.c` | | Bundled modules: JSON, Query Engine (full-text search, secondary indexes, vector search), Time Series, Bloom/Cuckoo/Count-Min/Top-K/t-digest | cloned into `modules/<name>/src/` (§5.4) | | Key and field expiry; eviction under `maxmemory` | `src/expire.c`, `src/evict.c`, `src/ebuckets.c`/`estore.c` (field-level expiry) | | Persistence: fork-based RDB snapshots, AOF and multi-part AOF, `BACKUP START/SEAL/CLEANUP`, `preload-file` | `src/rdb.c`, `src/aof.c`, `src/rio.c`, `redis.conf:1467-1692` | | Replication: asynchronous, partial resync through a backlog, an RDB channel, and optional zstd stream compression (new in 8.10) | `src/replication.c`, `src/client_comp.c` (zstd behind `USE_COMPRESSION`) | | Redis Cluster: 16384 slots (`cluster.h:23`), gossip bus, failover, atomic slot migration, per-slot stats | `src/cluster.c`, `cluster_legacy.c`, `cluster_asm.h`, `cluster_slot_stats.c` | | Transactions (MULTI/EXEC/WATCH) | `src/multi.c` | | Scripting: Lua `EVAL` and `FUNCTION` libraries | `src/eval.c`, `script.c`, `script_lua.c`, `functions.c`, `function_lua.c` | | Pub/Sub (including sharded), keyspace notifications, client-side caching (tracking) | `src/pubsub.c`, `notify.c`, `tracking.c` | | Blocking commands (BLPOP, XREAD BLOCK, and others) | `src/blocked.c`, `src/timeout.c` | | TLS, either built in or as a module | `src/tls.c`, `TLS.md` (`acl.c` is not in this snapshot) | | Observability | `slowlog.c`, `latency.c`, `hotkeys.c` (top-K keys by CPU or network, built on `chk.c`) | | Modules API | `src/redismodule.h`, `src/modules/`, `tests/modules/` |"
+    },
+    {
+      "id": "073",
+      "sentenceIndex": 124,
+      "text": "Directions in the manifesto:** Redis \"will continue to explore alternative options (where data can be optionally stored on disk, say)\", and \"in the future we may explore parallelism only for I/O\" (points 2 and 7)."
+    },
+    {
+      "id": "074",
+      "sentenceIndex": 18,
+      "text": "All of it is configured through one heavily commented `redis.conf`."
+    },
+    {
+      "id": "075",
+      "sentenceIndex": 83,
+      "text": "Module suites** run with `make test <module> [TEST=...]`."
+    },
+    {
+      "id": "076",
+      "sentenceIndex": 143,
+      "text": "Report vulnerabilities through the channels in `SECURITY.md`."
+    },
+    {
+      "id": "077",
+      "sentenceIndex": 29,
+      "text": "The core is single-threaded** (point 7)."
+    },
+    {
+      "id": "078",
+      "sentenceIndex": 96,
+      "text": "The manifesto says plainly there is \"no way to make the more complex multi-keys API distributed in an opaque way\" (point 8)."
+    },
+    {
+      "id": "079",
+      "sentenceIndex": 100,
+      "text": "With `appendfsync everysec` (`:1550`), \"Redis can lose just one second of writes\" (`:1476`)."
+    },
+    {
+      "id": "080",
+      "sentenceIndex": 99,
+      "text": "Durability is not synchronous by default.** - The shipped `redis.conf` has `appendonly no` (`:1491`)."
+    },
+    {
+      "id": "081",
+      "sentenceIndex": 90,
+      "text": "Fork-based snapshots can rely on copy-on-write of a single process's memory."
+    },
+    {
+      "id": "082",
+      "sentenceIndex": 67,
+      "text": "Each command has a JSON spec at `src/commands/<name>.json`."
+    },
+    {
+      "id": "083",
+      "sentenceIndex": 107,
+      "text": "TLS sync I/O is \"hackish\" and its timeouts \"may not be so accurate\" (`TLS.md:189-191`)."
+    },
+    {
+      "id": "084",
+      "sentenceIndex": 82,
+      "text": "The `./runtest` entry point is documented (`README.md:362`, `TLS.md:28`) but is not in this snapshot."
+    },
+    {
+      "id": "085",
+      "sentenceIndex": 112,
+      "text": "The full bundle needs CMake 3.25–3.31.6 (CMake 4.x is not supported), LLVM 21, and Rust 1.94 (`README.md:219-221`)."
+    },
+    {
+      "id": "086",
+      "sentenceIndex": 5,
+      "text": "Where this guide describes these files, it relies on the docs, the Makefiles, and the `#include`s that mention them, and it says so."
+    },
+    {
+      "id": "087",
+      "sentenceIndex": 53,
+      "text": "queues the command if a MULTI is open (`:4840`), otherwise runs it with `call()` (`:4844`)."
+    },
+    {
+      "id": "088",
+      "sentenceIndex": 119,
+      "text": "Applicability or portability to other versions or forks has not been evaluated.\" (`SECURITY.md:70-72`)."
+    },
+    {
+      "id": "089",
+      "sentenceIndex": 89,
+      "text": "Execution is deterministic, so replication and the AOF are just replays of the command stream (§5.1 step 5)."
+    },
+    {
+      "id": "090",
+      "sentenceIndex": 3,
+      "text": "About this snapshot.** Some files that the docs and Makefiles refer to are not in the tree I read: > - core sources `src/module.c`, `src/acl.c`, `src/sentinel.c`, `src/redis-cli.c`, `src/debug.c`; > - the top-level `Makefile` and the `runtest` scripts; > - `modules/modules.yaml`, `modules/Makefile`, `modules/manifest.mk`, and `docker/Dockerfile.noble`; > - several `deps/` subdirectories, such as `jemalloc` and `lua`."
+    },
+    {
+      "id": "091",
+      "sentenceIndex": 33,
+      "text": "The goal is to \"solve 95% of the problem with 5% of the code\"."
+    },
+    {
+      "id": "092",
+      "sentenceIndex": 103,
+      "text": "The cluster bus has no authentication of its own.** Any host that can reach the bus port can join the cluster unless `tls-cluster` is enabled (`TLS.md:79-95`; release note #15722)."
+    },
+    {
+      "id": "093",
+      "sentenceIndex": 56,
+      "text": "Replaying that command stream reproduces the dataset."
+    },
+    {
+      "id": "094",
+      "sentenceIndex": 76,
+      "text": "External bundled modules** (search, JSON, time series, bloom) are not vendored."
+    },
+    {
+      "id": "095",
+      "sentenceIndex": 84,
+      "text": "Test names that contain `:` must be passed as `TEST=` (`MODULES.md` §7)."
+    },
+    {
+      "id": "096",
+      "sentenceIndex": 20,
+      "text": "Redis Ltd.** It stewards the project and also sells Redis Software and Redis Cloud (`README.md:81-82`)."
+    },
+    {
+      "id": "097",
+      "sentenceIndex": 10,
+      "text": "Each value in that keyspace is a real data structure (string, list, hash, set, sorted set, stream, array, and others), and clients change values with small atomic commands."
+    },
+    {
+      "id": "098",
+      "sentenceIndex": 121,
+      "text": "The TLS threading design is open:** \"The solution is *probably* to manage independent AE loops… This *may potentially* improve overall performance\" and \"I *believe* that getting rid of syncio completely… is *probably* a better move\" (`TLS.md:184-192`)."
+    },
+    {
+      "id": "099",
+      "sentenceIndex": 37,
+      "text": "Startup.** `main()` (`src/server.c:8051`) loads the config (`config.c`) and calls `initServer()` (`server.c:2999`)."
+    },
+    {
+      "id": "100",
+      "sentenceIndex": 11,
+      "text": "The README calls it \"the preferred, fastest, and most feature-rich cache, data structure server, and document and vector query engine\" (`README.md:39`)."
+    },
+    {
+      "id": "101",
+      "sentenceIndex": 115,
+      "text": "Licensing:** Intel SVS LeanVec/LVQ optimizations cannot be used under AGPLv3 or SSPLv1, only under RSALv2 (`README.md:440-443`)."
+    },
+    {
+      "id": "102",
+      "sentenceIndex": 93,
+      "text": "This is why the slowlog, latency monitor, and `-BUSY` handling exist."
+    },
+    {
+      "id": "103",
+      "sentenceIndex": 58,
+      "text": "A `kvstore` is an array of dicts; in cluster mode there is one dict per slot; - `subexpires`, an `estore` used for hash-field TTLs; - bookkeeping for blocked and WATCHed keys."
+    },
+    {
+      "id": "104",
+      "sentenceIndex": 14,
+      "text": "They get sub-millisecond reads and writes (`README.md:58`) and ready-made semantics: counters, blocking pops, sorted-set ranking, TTLs, and streams with consumer groups."
+    },
+    {
+      "id": "105",
+      "sentenceIndex": 28,
+      "text": "Every command spec in `src/commands/*.json` has a `complexity` field (for example `src/commands/hset.json:4`)."
+    },
+    {
+      "id": "106",
+      "sentenceIndex": 102,
+      "text": "Network defaults are local-only:** `bind 127.0.0.1 -::1` and `protected-mode yes` (`redis.conf:88,112`)."
+    },
+    {
+      "id": "107",
+      "sentenceIndex": 62,
+      "text": "Forked children** handle RDB saves and AOF rewrites: `rdbSave` (`rdb.c:2180`) and `rewriteAppendOnlyFileBackground` (`aof.c:3197`)."
+    },
+    {
+      "id": "108",
+      "sentenceIndex": 127,
+      "text": "The processor-clock monotonic source is opt-in on non-ARM CPUs, with a link to TSC pitfalls (`README.md:413-423`)."
+    },
+    {
+      "id": "109",
+      "sentenceIndex": 120,
+      "text": "The supported-versions table there lists 8.6.x down to 6.2.x and does not mention 8.8 or 8.10 (`SECURITY.md:12-22`), so the support status of this code line is not stated."
+    },
+    {
+      "id": "110",
+      "sentenceIndex": 74,
+      "text": "`moduleLoad` is declared at `server.h:3232`; its implementation, `module.c`, is missing from this snapshot."
+    },
+    {
+      "id": "111",
+      "sentenceIndex": 13,
+      "text": "Application developers** who build \"real-time data-driven applications\" (`README.md:39`)."
+    },
+    {
+      "id": "112",
+      "sentenceIndex": 113,
+      "text": "The default LTO build needs a toolchain that `make bootstrap` does not install (`modules/README.md:67-73`)."
+    },
+    {
+      "id": "113",
+      "sentenceIndex": 38,
+      "text": "It also calls `populateCommandTable()` (`server.c:3521`), which builds the command dict from the generated table."
+    },
+    {
+      "id": "114",
+      "sentenceIndex": 9,
+      "text": "Redis is a network server that keeps a keyspace **in memory**."
+    },
+    {
+      "id": "115",
+      "sentenceIndex": 34,
+      "text": "| Capability | Where it lives | |---|---| | Strings, bitmaps, bitfields | `src/t_string.c`, `src/bitops.c` | | Lists, sets, sorted sets | `src/t_list.c`, `t_set.c`, `t_zset.c` | | Hashes, including per-field TTL and the new **template (\"compact\") encoding** that shares field names across keys (8.10)."
+    },
+    {
+      "id": "116",
+      "sentenceIndex": 24,
+      "text": "Most of the design follows from this:"
+    },
+    {
+      "id": "117",
+      "sentenceIndex": 55,
+      "text": "Writes are collected through `alsoPropagate()` (`server.c:3772`) and sent to the AOF and replicas as one atomic unit."
+    },
+    {
+      "id": "118",
+      "sentenceIndex": 0,
+      "text": "This repository is the source of **Redis Open Source** on the 8.10 release line."
+    },
+    {
+      "id": "119",
+      "sentenceIndex": 125,
+      "text": "The second has since landed in `iothread.c`."
+    },
+    {
+      "id": "120",
+      "sentenceIndex": 75,
+      "text": "A module-owned value is stored as `OBJ_MODULE`, and RDB dispatches it by a 64-bit module type ID (`server.h:882-892`)."
+    },
+    {
+      "id": "121",
+      "sentenceIndex": 109,
+      "text": "redis-benchmark and `redis-cli --slave/--rdb` still lack TLS support (`TLS.md:197-205`)."
+    },
+    {
+      "id": "122",
+      "sentenceIndex": 25,
+      "text": "Performance stays predictable whether the dataset holds 10k keys or 40M."
+    },
+    {
+      "id": "123",
+      "sentenceIndex": 50,
+      "text": "checks for cluster redirection (`getNodeByQuery`, `:4610`); 6."
+    },
+    {
+      "id": "124",
+      "sentenceIndex": 97,
+      "text": "A related choice is **memory first**."
+    },
+    {
+      "id": "125",
+      "sentenceIndex": 94,
+      "text": "I/O threads only offload socket work and parsing."
+    },
+    {
+      "id": "126",
+      "sentenceIndex": 86,
+      "text": "Commands execute on one main thread."
+    },
+    {
+      "id": "127",
+      "sentenceIndex": 129,
+      "text": "Build:** `make`, or `make build redis` for the core only."
+    },
+    {
+      "id": "128",
+      "sentenceIndex": 45,
+      "text": "Commands always execute on the main thread.** 4."
+    },
+    {
+      "id": "129",
+      "sentenceIndex": 123,
+      "text": "Solaris:** Redis \"may compile\" there but is \"not guaranteed to work as well\" (`README.md:311`)."
+    },
+    {
+      "id": "130",
+      "sentenceIndex": 23,
+      "text": "Redis is a DSL for abstract data types, implemented as an efficient, (mostly) single-threaded, in-memory TCP daemon.** \"Commands manipulate a key space where keys are binary-safe strings and values are different kinds of abstract data types\"; and \"the essence of a data type isn't just the kind of operations that the data types support, but also the space and time complexity\" (`MANIFESTO` point 1; also points 2, 3, 7)."
+    },
+    {
+      "id": "131",
+      "sentenceIndex": 106,
+      "text": "TLS gaps:** - \"Multi-threading I/O is not currently supported for TLS\" (`TLS.md:183`)."
+    },
+    {
+      "id": "132",
+      "sentenceIndex": 46,
+      "text": "Dispatch.** `processCommand()` (`server.c:4467`) does the following, in order: 1."
+    },
+    {
+      "id": "133",
+      "sentenceIndex": 81,
+      "text": "Core Tcl suites:** - `tests/unit/` (data types, ACL, expire, maxmemory, functions, `gcra.tcl`, `hotkeys.tcl`, and others); - `tests/unit/cluster/` (including `cluster-bus-port-protected-mode.tcl` and `tls-peer-impersonation.tcl`); - `tests/unit/moduleapi/`, which drives the modules in `tests/modules/*.c`; - `tests/integration/` (replication, psync2, AOF, RDB, `backup.tcl`, `corrupt-dump*.tcl`); - `tests/cluster/`."
+    },
+    {
+      "id": "134",
+      "sentenceIndex": 80,
+      "text": "In-tree module.** `modules/vector-sets/` (HNSW in `hnsw.c`) is not in the manifest."
+    },
+    {
+      "id": "135",
+      "sentenceIndex": 110,
+      "text": "Some features need others enabled:** `repl-compression` works only when `io-threads > 1` (`redis.conf:892`), and only with zstd."
+    },
+    {
+      "id": "136",
+      "sentenceIndex": 7,
+      "text": "Examples are caches, sessions, counters, queues, leaderboards, rate limiters, messaging, and now vectors for AI retrieval."
+    },
+    {
+      "id": "137",
+      "sentenceIndex": 12,
+      "text": "It lists these use cases: caching, session store, data-structure server, NoSQL store, search and query, event store and message broker, vector store for GenAI, and real-time analytics (`README.md:43-52`)."
+    },
+    {
+      "id": "138",
+      "sentenceIndex": 138,
+      "text": "Never add `loadmodule` lines to `redis.conf` by hand (`modules/README.md:148-149`)."
+    },
+    {
+      "id": "139",
+      "sentenceIndex": 43,
+      "text": "With `io-threads > 1` (disabled by default, `redis.conf:1388-1421`), reads, parsing, and writes move to I/O threads (`src/iothread.c`, `IOThreadMain` at `:975`)."
+    },
+    {
+      "id": "140",
+      "sentenceIndex": 71,
+      "text": "CI validates replies against the schemas (`.github/workflows/reply-schemas-linter.yml`, `utils/reply_schema_linter.js`, `utils/req-res-log-validator.py`)."
+    },
+    {
+      "id": "141",
+      "sentenceIndex": 95,
+      "text": "Multi-key operations work in Cluster only when all keys hash to the same slot."
+    },
+    {
+      "id": "142",
+      "sentenceIndex": 144,
+      "text": "Process:** for major features or semantic changes, open an issue and get agreement before writing code (`CONTRIBUTING.md:91-116`)."
+    },
+    {
+      "id": "143",
+      "sentenceIndex": 6,
+      "text": "Applications need shared state that is very fast to read and write."
+    },
+    {
+      "id": "144",
+      "sentenceIndex": 133,
+      "text": "From a git checkout, `./src/redis-server redis-full.conf` also loads the modules."
+    },
+    {
+      "id": "145",
+      "sentenceIndex": 128,
+      "text": "Query Engine timeouts:** the `RETURN` mode returns \"best-effort partial results\" (`00-RELEASENOTES:166`)."
+    },
+    {
+      "id": "146",
+      "sentenceIndex": 142,
+      "text": "Validate persisted or replicated input defensively."
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "format": "polaris-benchmark-key-freeze/2",
+  "subject": {
+    "repository": "github.com/redis/redis",
+    "commit": "498ecd0d6d007db11ddb3aea9428552598a78622"
+  },
+  "protocolFreeze": "docs/evidence/syzygy-5dhm-143/protocol-freeze.json",
+  "key": {
+    "sha256": "cb1390a70b2a13d5e4d915fc897f19a81a71651186e6b9968252fab20f4d2d88",
+    "comprehension": 16,
+    "evaluation": 7,
+    "heldOut": 9,
+    "depth": 12,
+    "tasks": 5
+  },
+  "questions": {
+    "sha256": "72bfcfba8cbe06d0ca07c8c35304929c1e87fb5788c66e4f223ed8445c8172da"
+  },
+  "deviation": "[Observed] The key session wrote nine held-out questions where key.txt asks for eight. The key is kept as written: it was digested before any reader started, and changing it would change bytes the digest binds.",
+  "statement": "[Observed] Committed after the key session ended and before any reader, grader or claim checker started. The key itself stays in evaluator custody until every arm is graded, and is published with the calibration after scoring."
+}
