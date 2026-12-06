@@ -433,8 +433,11 @@ const oldNames = (version: string): Doc => {
 };
 const digest = (body: string): string => createHash('sha256').update(body, 'utf8').digest('hex');
 /** Version 2.101 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
- * render whatever the draft's schema; removing exactly those gives back the earlier version's bytes, so nothing else moved. */
+ * render whatever the draft's schema; R13 S1 (syzygy-5dhm.63) adds `PRINT_CSS` and `#print-citations` on cited pages. Removing exactly
+ * those gives back the earlier version's bytes, so nothing else moved. */
 const withoutBasis = (body: string): string => body
+  .replace(/\.print-citations\{display:none\}@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\}@media print\{[\s\S]*?\.print-cite-number\{[^}]*\}\}/u, '')
+  .replace(/<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations<\/h2><ol>.*?<\/ol><\/section>/su, '')
   .replace(/<p class="basis-note"(?: id="basis-[a-z-]+")? data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
   .replace(/<details class="details test-names-appendix" id="basis-[a-z-]+">/gu, '<details class="details test-names-appendix">')
   .replaceAll('<th scope="col">Basis</th>', '')
@@ -558,8 +561,8 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_OLD_NAMES,
       'index.html': '3bf2473b7792426e611e150cb16bf144494ba121bd0929be9030da3cb4d975c5',
-      'size-report.html': '81212154eb5b1dfc280048588540f32ee70d884ac8059d8399733178b3022cb5',
-      'size-report.json': 'e6957d3ce156355809c413db7194eee0fd5ee9f85489f49aeed06de534d03164',
+      'size-report.html': 'fdeb89638c091604172e0dd81b139b15e854d375a1666e11bdc9708180765c61',
+      'size-report.json': '2feb9d838ac11761f0490072d957e64c4f1467ae40f4b99524a1999f10639bdb',
     });
   });
 
@@ -571,8 +574,8 @@ describe('state figure: byte identity with version 2.66 after the v2.88 legacy n
     expect(digests(files)).toEqual({
       ...V266_SEQUENCE,
       'index.html': '1fc1ad40ec4817f9fc1ae4bb976283660a231070d60b44114e693a44982b0aef',
-      'size-report.html': '8a5ea91fb21099a9e61c95911497875cf3caa1b4152325db6fc0ba3fdad0b511',
-      'size-report.json': 'c30cbedc2ff921b1ccd8247243a2cc114f9e5440425cb450867acd518a8d3843',
+      'size-report.html': '9ecc6d0635accca278228bd0c58ec5900c75060787ff70d080fb2cb614e84950',
+      'size-report.json': '6eaddf0d0e5c73adc33ede982b088c640e6c9bfba0accf8d281bd82688448336',
     });
     for (const [name, body] of files) {
       expect(body, name).not.toContain('data-figure-width="504"');

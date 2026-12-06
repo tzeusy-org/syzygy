@@ -352,9 +352,14 @@ const READING_NAV_CSS = `.contents a[aria-current="page"]{font-weight:${tokens.t
   + `.reading-order a{min-height:${tokens.length.pageTurnTarget};padding:${tokens.spacing.small} ${tokens.spacing.none};overflow-wrap:anywhere}`;
 
 /** Print stylesheet and reduced-motion rules for operator-agent dossiers (R13 S1, syzygy-5dhm.63):
- * forces the light palette regardless of screen theme, hides navigation chrome, starts Poles on new pages,
- * flattens panels and pop-overs, prints `<details>` open where supported, keeps figures whole, and displays
- * numbered citation notes with file, lines and commit so paper stays checkable. */
+ * forces the light palette regardless of screen theme, hides navigation chrome (including `.depth-switch`
+ * via `.reading-legend>p` without adding depth tokens to non-depth pages), starts Poles that follow
+ * preceding document content on new pages (including Pole 7+ with `hue: null`, without forcing an orphan
+ * leading page on standalone `poles/N.html` or `deep-dives/*.html`), flattens panels/details/asides/navs
+ * and hides pop-overs, prints `<details>` open via standard CSS `::details-content` (Chromium 131+ /
+ * Safari 18.4+ / Firefox 143+; no `<script>` is allowed on rendered pages, and Chrome <131 PDF export in
+ * R13 S2 opens `<details>` via CDP), keeps figures whole, and displays numbered citation notes with file,
+ * lines and commit so paper stays checkable. */
 export const PRINT_CSS = `.print-citations{display:none}`
   + `@media (prefers-reduced-motion:reduce){`
   + `*,*::before,*::after{animation-duration:${tokens.timing.immediate}!important;animation-iteration-count:${tokens.timing.singleIteration}!important;`
@@ -369,12 +374,12 @@ export const PRINT_CSS = `.print-citations{display:none}`
   + `--h3:${tokens.light.thirdPole};--h3t:${tokens.light.thirdPoleWash};--h4:${tokens.light.fourthPole};--h4t:${tokens.light.fourthPoleWash};`
   + `--h5:${tokens.light.fifthPole};--h5t:${tokens.light.fifthPoleWash};--h6:${tokens.light.sixthPole};--h6t:${tokens.light.sixthPoleWash};color-scheme:light}`
   + `body{background:var(--void);color:var(--ink)}`
-  + `.skip,.contents,.desktop-contents,.mobile-contents,.nav-panel,.reading-order,.view-switch{display:none!important}`
+  + `.skip,.contents,.desktop-contents,.mobile-contents,.nav-panel,.reading-order,.view-switch,.reading-legend>p{display:none!important}`
   + `.layout,.reading-column{display:block;max-width:none;padding:${tokens.spacing.none};margin:${tokens.spacing.none}}`
   + `header,main,footer{width:auto;max-width:none;margin:${tokens.spacing.none}}`
-  + `section[data-pole],section[data-hue]{break-before:page;page-break-before:always}`
+  + `.pole-map~section[id^="section-"],header~section[data-pole],section[data-pole]~section[data-pole]{break-before:page;page-break-before:always}`
   + `.cite-pop,.term-pop{display:none!important}`
-  + `.pipeline-notice,.run-disclosure,.review-status,.callout,.deep-dive,.note,.group-note,.reading-legend,li.card,.pole-map>ol>li,details.details{position:static;border-radius:${tokens.radius.none};box-shadow:none;overflow:visible;max-height:none}`
+  + `.pipeline-notice,.run-disclosure,.review-status,.callout,.deep-dive,.note,.group-note,.reading-legend,li.card,.pole-map>ol>li,details,details.details,main aside,main aside[aria-label="Analogy"],main nav,main nav[aria-label="On this page"],.unresolved-asset,blockquote.exact-source{position:static;border-radius:${tokens.radius.none};box-shadow:none;overflow:visible;max-height:none}`
   + `details::details-content{display:block;content-visibility:visible}`
   + `figure,.diagram-scroll,.figure-html,figure.code-excerpt{break-inside:avoid;page-break-inside:avoid;overflow:visible}`
   + `.table-scroll,.architecture-map .architecture-drawing,figure.code-excerpt pre{overflow:visible}`
@@ -400,7 +405,7 @@ function page(title: string, path: string, nav: string, main: string, chrome?: P
   const turn = chrome?.pageTurn(path) ?? '';
   const column = turn === '' ? `${content}${printNotes}` : `<div class="reading-column">${content}${turn}${printNotes}</div>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${DRAFT_PREVIEW_CSP_META}<title>${escape(title)}</title><style>${DESIGN_TOKENS_CSS}
-${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${PRINT_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}
+${DRAFT_PREVIEW_CSS}${DOSSIER_CSS}${chrome === undefined ? '' : `${LOCAL_CSS}${DOSSIER_THEME_CSS}${READING_NAV_CSS}${LOCAL_REFLOW_CSS.get(path) ?? ''}${path === FIND_BY_TASK_PAGE || path === NAME_INDEX_PAGE ? FINDING_CSS : ''}`}${figureKinds}${subsections ? SUBSECTION_CSS : ''}${mapCss}${chrome === undefined ? '' : PRINT_CSS}
 </style></head><body><a class="skip" href="#content">Skip to content</a><div class="pipeline-notice">${chrome?.notice ?? 'Generated dossier draft — not reviewed or adopted'}</div>${chrome?.disclosure(path) ?? ''}<div class="layout">${chrome === undefined ? `<nav class="contents desktop-contents" aria-label="Dossier">${nav}</nav>` : `<details class="contents desktop-contents nav-panel" open><summary>Contents</summary><nav aria-label="Dossier">${nav}</nav></details>`}<details class="contents mobile-contents"><summary>In this dossier</summary><nav aria-label="${chrome === undefined ? 'Dossier' : 'Dossier (mobile)'}">${nav}</nav></details>${column}</div></body></html>`;
 }
 
@@ -618,7 +623,8 @@ export function renderDossierSite(input: DossierSiteInput & { readonly local?: L
     const items = entries.map(entry => {
       const sortedRanges = [...entry.ranges].sort((a, b) => a.start - b.start || a.end - b.end);
       const lineText = sortedRanges.length > 0 ? citationLabel(sortedRanges) : undefined;
-      const location = lineText !== undefined && lineText !== '' ? lineText : entry.byteFragments.length > 0 ? entry.byteFragments.join(', ') : 'whole file';
+      const locations = [...(lineText !== undefined && lineText !== '' ? [lineText] : []), ...entry.byteFragments];
+      const location = locations.length > 0 ? locations.join(', ') : 'whole file';
       return `<li value="${entry.number}"><span class="print-cite-number">[${entry.number}]</span> <code>${escape(entry.path)}</code>, ${escape(location)}, commit <code>${escape(entry.commit)}</code>${escape(entry.redactionWords)}</li>`;
     }).join('');
     return `<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations</h2><ol>${items}</ol></section>`;

@@ -208,8 +208,11 @@ const afterLegend = (page: string, length: number): string => {
 const withoutRibbon = (page: string): string => page.replace(/<nav class="example-ribbon"[^]*?<\/nav>/u, '').replace(/\.example-ribbon\{[^]*?\.example-passes-by\{[^}]*\}/u, '');
 
 /** Version 2.101 (syzygy-5dhm.146) adds a basis note before each computed table or list and a marker ending each row or item, at every
- * render whatever the draft's schema; removing exactly those gives back the earlier version's bytes, so nothing else moved. */
+ * render whatever the draft's schema; R13 S1 (syzygy-5dhm.63) adds `PRINT_CSS` and `#print-citations` on cited pages. Removing exactly
+ * those gives back the earlier version's bytes, so nothing else moved. */
 const withoutBasis = (body: string): string => body
+  .replace(/\.print-citations\{display:none\}@media \(prefers-reduced-motion:reduce\)\{[^}]*\}\}@media print\{[\s\S]*?\.print-cite-number\{[^}]*\}\}/u, '')
+  .replace(/<section id="print-citations" class="print-citations" aria-label="Citations"><h2>Citations<\/h2><ol>.*?<\/ol><\/section>/su, '')
   .replace(/<p class="basis-note"(?: id="basis-[a-z-]+")? data-basis-population="[a-z-]+">[^<]*<\/p>/gu, '')
   .replace(/<details class="details test-names-appendix" id="basis-[a-z-]+">/gu, '<details class="details test-names-appendix">')
   .replaceAll('<th scope="col">Basis</th>', '')
@@ -667,8 +670,8 @@ describe('the running example\'s premise: the render (version 2.71)', () => {
     expect(digests).toEqual({
       ...STORED_RENDER_DIGESTS,
       'index.html': '3c36e104719f77b49863f55a5f863b4149ca5159bebd975ca98e3a3f780af122',
-      'size-report.html': '51516033f628f13c3f458855fbef1355857dc11e8550ebddf50da997688b7e69',
-      'size-report.json': '82ac520a3689687b1b2ea19104136362ddc84d7cd9bfe4d25d065225d4ef50ec',
+      'size-report.html': '3fc2de1a5e7a7db71a31f70c82c75ce25589299077e575cb9d1b0522212f9823',
+      'size-report.json': '84411a9afed1f6a77fc68aa05dc675c00598df68ba770ab09f70fd9068c4eac4',
     });
     // A new check of the same draft reports the premise.
     expect(await findingsOf(P, { ...stored, pinnedRevision: '' })).toEqual({ outcome: 'findings', findings: [PREMISE_FINDING] });
