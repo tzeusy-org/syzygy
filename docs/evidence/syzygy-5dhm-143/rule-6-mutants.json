@@ -196,5 +196,15 @@
       "why": "The sampler selftest has no bare \"Polaris\" case: its one case, \"Polaris dossier\", is scrubbed by the first pattern too. Probed directly, the frozen scrub turns \"Polaris keeps one copy; polaris says so.\" into \"The text keeps one copy; the text says so.\" The selftest sits inside a frozen part, so adding the case is a version 4 change."
     }
   ],
-  "history": "A first run at 9187983a0 left weaker-errors-ignored surviving too: the test gave the run with more errors the earlier id. d9df27f3a gave it the later id, and this run kills it."
+  "history": "A first run at 9187983a0 left weaker-errors-ignored surviving too: the test gave the run with more errors the earlier id. d9df27f3a gave it the later id, and this run kills it.",
+  "holdOutMutant": {
+    "label": "Observed",
+    "file": "docs/polaris-generation/benchmark-v3/grader.txt",
+    "old": "(file end)",
+    "new": "appended line: What is Redis, where does it keep its data, and what kinds of application problems is it meant to solve?",
+    "check": "npx vitest run packages/polaris-dossier/src/regression-hold-out.test.ts",
+    "outcome": "killed",
+    "why": "After .txt was classified searched, a held-out question planted in a frozen prompt fails the hold-out test (1 failed of 7); the prompt was restored byte for byte.",
+    "commitBase": "the commit that classifies .txt"
+  }
 }
